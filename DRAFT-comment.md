@@ -1,6 +1,6 @@
 <!-- Draft reply in the thread under Stuart's comment ZazvD9KPXahuZQuGC ("Still lacking: a useful
      full formalisation"), also touching Vanessa Kosoy's question (xu8XebnqwRdeTjjaF). Not posted.
-     Fourth revision, 2026-11-30: third referee pass's four edits applied. -->
+     Fifth revision, 2026-11-30: referee verdict "postable"; its three optional wording tweaks applied. -->
 
 On a full formalisation: here is an attempt, machine-checked in Lean 4 + Mathlib:
 https://github.com/emberian/soa-lean (theorem statements only, proofs omitted: `STATEMENTS.md`).
@@ -29,15 +29,17 @@ and every universal machine dominates it.
    repo: invariance, K(f x) ≤ K(x) + c for computable f, and Kraft.) Then the answer depends on
    which cheap tests exist, i.e. on L again:
    - Against a test that must encode the shared content, a cheap test matching only your copy
-     (e.g. "my first observation is the room-A plaque") drives the answer towards 1/3 as the
-     content gets complex. A cheap test matching both copies ("my first observation is a room
-     plaque") keeps the halfer share bounded instead.
+     (e.g. "my first observation is the room-A plaque") brings the answer within any δ of 1/3
+     for all but finitely many contents. A cheap test matching both copies ("my first observation is a room
+     plaque") keeps the halfer share bounded away from zero instead (2/5 at equal weights, for every
+     content).
    - Which of these cheap tests exist depends on how the distinguishing observation can be
      described, and that varies with the description language. I first thought this made
      early and late room labels come apart, but that turned out to be an artefact of which
      tests I put in each mixture.
 
-   Your condition 4 holds for early-label Beauty (swapping the label is a constant-cost map).
+   Your condition 4 holds for early-label Beauty in this sense: the test matching both copies is
+   the single-copy test with the label dropped, which provably costs at most a constant more.
    Whether it yields a halfer share depends on which tests the mixture includes.
 
 3. **The §1.7.1 information sentence.** Given the coin, the slot and census bridges induce
