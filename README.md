@@ -13,7 +13,12 @@ Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem de
 |---|---|
 | `SOA.lean` | Stuart's two four-world problems (incubator Sleeping Beauty, Sailor's Child), over ℚ |
 | `SOA/General.lean` | any measurable world space, any finite set of candidate observers, `ℝ≥0∞` weights |
-| `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (work in progress, see below) |
+| `SOA/ContentAddressed.lean` | bridges that pick observers by the content of their stream: SSA over "observers sharing my history" (Stuart's informal rule), SIA, existential; order invariance `late_eq_early`; told vs untold Sailor's Child |
+| `SOA/InfoCriterion.lean` | Stuart's 2026-11-30 §1.7.1 information-theoretic criterion, formalised with Mathlib `IndepFun`; it does not determine the answer |
+| `SOA/Multiverse.lean` | §3.1 and its footnote: single universe = multiverse = copied worlds exactly, for bridges that pay for the address |
+| `SOA/Forgetful.lean` | §2.3: Wednesday is 2/3 under stream death and 1/2 under merger |
+| `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (see below) |
+| `STATEMENTS.md` | every declaration's statement, proofs omitted, for review |
 
 ## `SOA/Solomonoff/`: the same results for real universal machines
 
@@ -29,6 +34,9 @@ headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 | `Measure.lean` | `M` is a semimeasure (`M_nil`, `M_le_one`, `sum_M_append_singleton_le`); cylinder and block-independence lemmas; dominance `Simulates.dominates`, `Universal.mutual_dominance` (the invariance theorem); `M_eq_tsum_of_programMachine`: Stuart's `P_L(h) = Σ_{q→h} 2^{-|q|}` over a prefix-free program set *is* `M`, for `h ≠ []` |
 | `Combinators.lean` | `Simulates.trans`; the `switch k U D` machine (U behind `k` zero bits, D otherwise) is universal whenever U is |
 | `LDependence.lean` | `universal_cond_unconstrained`: for any universal `U` and any machine `D`, universal machines' conditional `cond _ h h'` converge to `D`'s. `cond_switch_error` gives the rate `2·2^{-k}/M_D(h)`. Universality constrains no finite conditional prediction. |
+| `PrefixUniversal.lean` | no program-then-stream machine is `Universal` (it cannot copy its input); `prefixUniversalMachine` simulates and dominates every program machine, and its `M` is Stuart's `P_L` over a prefix-free language |
+| `Semicomputable.lean` | `lowerSemicomputable_M`: `M U` is approximable from below by a computable monotone sequence |
+| `Convergence.lean` | Solomonoff's convergence theorem: `Σ_t E[(error)²] ≤ ln(1/c)/2` for a `c`-dominated measure (binary Pinsker proved here); `≤ \|w\|·ln 2/2` when `U` simulates `T` after `w`; instantiated on the universal machine |
 | `Incubator.lean` | an explicit computable incubator machine (world bits, slot/census bridge with dyadic weights `a`, `c`, index bit, reveal). `cond (incubator j m k) [wake, labelA] [heads] = (a+2c)/(3a+4c)` exactly, and `cond_eq_labelPost` matches the toy model's `labelPost`. Pre-label: `preLabel_heads`, `cond_early_heads` give the same value. `universal_thirder_and_halfer`: from any universal machine, universal machines whose Sleeping-Beauty prediction tends to `1/3`, and others tending to `1/2`. |
 
 Known cleanup: `LDependence.lean` (`ldep_*`) and `Incubator.lean` (`inc_*`) re-prove a few
