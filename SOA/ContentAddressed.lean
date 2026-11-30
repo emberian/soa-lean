@@ -1276,7 +1276,7 @@ theorem lateC_single_determines (d : List Signal) (t : Test)
     exact absurd hA Bool.false_ne_true
 
 /-- **Late label: single-copy tests are as light as the content is complex.** For `ε > 0`, only
-finitely many contents `d` admit a test of weight `≥ ε` that matches exactly one late copy. -/
+finitely many contents `d` have a test of weight `≥ ε` that matches exactly one late copy. -/
 theorem lateC_single_finite (U : SOA.Solomonoff.MonoMachine Test) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
     {d : List Signal | ∃ t : Test, t.eval (lateC d true) = true ∧
       t.eval (lateC d false) = false ∧ ε ≤ testWeight U t}.Finite := by
