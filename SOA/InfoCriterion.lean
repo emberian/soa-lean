@@ -3,6 +3,13 @@ import SOA
 /-!
 # Stuart's information criterion (SOA post §1.7.1) on the finite model
 
+**Headline: `cond_law_slot_eq_census`.** Given the coin, the slot bridge (thirder) and the census
+bridge (halfer) induce the *same* law on everything else (auxiliary variable, location, stream).
+So no property of the law given the coin, informational or otherwise, separates the two
+bridges. Stuart's criterion is a statement about *world models*: which variable "A/B" denotes,
+and whether it is tied to the agent's identity. Read per problem, it matches his verdicts
+(`criterion_per_problem`); it does not decide between bridges within one world model.
+
 The post (edit of 2026-11-30) ends §1.7.1 with: "In terms of information theory, in Sleeping
 Beauty, both T/H and A/B always provide relevant information about the agent's properties,
 while in the Sailor's Child, A/B is irrelevant given T."
@@ -13,54 +20,50 @@ The model of `SOA.lean` has three random variables, which the post writes with t
 * `G`, the auxiliary world variable (`auxV`): the room heads-Beauty is created in, or the port
   that comes first in the guide;
 * `X`, the location of the observer whose stream the bridge outputs (`locV`): "I am in room /
-  city `X`". On heads `X = G` on every run that outputs a stream; on tails it is set by the bridge.
+  city `X`". On heads `X = G` on every run that outputs a stream; on tails it is set by the
+  bridge.
 
 together with the observer's stream `S` (`streamV`). `law b K` is the `P_L`-weight of these four
 variables for the bridge `b` and the life kernel `K`, as a finite measure. Conditional
 independence given `C = c` is Mathlib's `IndepFun` under the conditional measure
 `(law b K)[|C = c]`.
 
+**Per-problem reading.** In Beauty, Stuart's "A/B given T" is *which agent she is*, i.e. `X`;
+the variable `G` on tails is a dummy introduced by the model, and the world model that ties
+"A/B" to the agent identifies `X` with `G`: that is the bridge `tracking`. In the Sailor's
+Child "A/B" is `G`, the port order, and the bridge is `slot`. With these readings `G` is
+relevant given tails in Beauty and the answer is `1/2`, irrelevant given tails for the Sailor
+and the answer is `1/3`, as Stuart says (`criterion_per_problem`). Taking "A/B" to be `G` in
+*both* problems (reading 1 below) the criterion holds for slot and census alike.
+
 ## Main results
 
 * `gIrrelevant_iff`: `G ⊥ (X, S) | C = c` is the 2×2 rank condition on the weights.
-* Reading "A/B = G": `slot_gIrrelevant_tails`, `census_gIrrelevant_tails` (it holds for both
+* Reading "A/B = G": `gIrrelevant_slot_tails`, `gIrrelevant_census_tails` (it holds for both
   bridges, for every kernel), `gIrrelevant_congr` with `slot_condLaw_eq_census` (slot and census
   have proportional laws given each coin value, so *no* criterion on the conditional law given
-  the coin separates them), `tracking_not_gIrrelevant_tails` (it fails for a bridge that reads
+  the coin separates them), `not_gIrrelevant_tracking_tails` (it fails for a bridge that reads
   `G`; so it is not true "under every bridge").
-* The answers nevertheless differ (`SOA.slot_post`, `SOA.census_post`); and the halfer bridge
+* The answers nevertheless differ (`SOA.labelPost_slot`, `SOA.labelPost_census`); and the halfer
+  bridge
   `tracking`, under which `G` *is* relevant given tails, gives the same `1/2` as `census`
-  (`tracking_post`). The criterion is neither necessary nor sufficient for the halfer answer.
+  (`labelPost_tracking`). The criterion is neither necessary nor sufficient for the halfer answer.
 * Reading "A/B = X": `locUncertain_of_shared` (before the room label the stream does not fix
   `X`), `not_locUncertain_of_exclusive` (once the history is `A`-only, as in §1.8 from the
   start and in the Sailor's Child, it does, under every bridge). This reading puts §1.8 with the
-  Sailor's Child, while `SOA.history_irrelevant` shows §1.8 and the Sailor's Child get the same
+  Sailor's Child, while `SOA.post_eq_post_of_A_history` shows §1.8 and the Sailor's Child get the
+      same
   answer under any one bridge (`early_label_eq_sailor`).
 * What separates `slot` from `census` is whether existence is informative about the coin:
-  `labelPost_eq_existence` (for symmetric bridges `labelPost b = P(C = H | the bridge outputs a
-  stream)`), `halfer_iff_existence_uninformative`, `census_existence_uninformative`,
-  `slot_existence_informative`.
+  `labelPost_eq_existMass_div` (for symmetric bridges `labelPost b = P(C = H | the bridge outputs a
+  stream)`), `labelPost_eq_half_iff_existMass_eq`, `existMass_census_heads`,
+  `existMass_slot_tails`.
 -/
 
 open MeasureTheory ProbabilityTheory
 open scoped ENNReal
 
 namespace SOA
-
-/-! ### Finite-type and measurable structure on `Coin` and `Side` -/
-
-instance instFintypeCoin : Fintype Coin := ⟨{.H, .T}, fun c => by cases c <;> simp⟩
-instance instFintypeSide : Fintype Side := ⟨{.A, .B}, fun c => by cases c <;> simp⟩
-instance instMeasurableSpaceCoin : MeasurableSpace Coin := ⊤
-instance instMeasurableSpaceSide : MeasurableSpace Side := ⊤
-instance : DiscreteMeasurableSpace Coin := ⟨fun _ => trivial⟩
-instance : DiscreteMeasurableSpace Side := ⟨fun _ => trivial⟩
-
-theorem Coin.sum_eq {M : Type*} [AddCommMonoid M] (f : Coin → M) : ∑ c, f c = f .H + f .T :=
-  Finset.sum_pair (by decide)
-
-theorem Side.sum_eq {M : Type*} [AddCommMonoid M] (f : Side → M) : ∑ x, f x = f .A + f .B :=
-  Finset.sum_pair (by decide)
 
 namespace InfoCriterion
 
@@ -302,8 +305,8 @@ variable. The tails world itself does not depend on `G`, so every bridge that on
 the world's occupants is blind; `slot` and `census` are. -/
 def TailsBlind (b : Bridge) : Prop := ∀ x, b.sel ⟨.T, .A⟩ x = b.sel ⟨.T, .B⟩ x
 
-theorem slot_tailsBlind : TailsBlind slot := fun _ => rfl
-theorem census_tailsBlind : TailsBlind census := fun _ => rfl
+theorem tailsBlind_slot : TailsBlind slot := fun _ => rfl
+theorem tailsBlind_census : TailsBlind census := fun _ => rfl
 
 /-- Under a `G`-blind bridge, `G ⊥ (X, S) | C = T`, for every life kernel. -/
 theorem gIrrelevant_tails_of_tailsBlind (b : Bridge) (K : Side → Hist → ℚ)
@@ -331,19 +334,19 @@ theorem sum_mass_tails_half (b : Bridge) (hb : ∀ g x, b.sel ⟨.T, g⟩ x = 1 
   ring
 
 /-- **Reading 1 holds for the thirder bridge.** -/
-theorem slot_gIrrelevant_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
+theorem gIrrelevant_slot_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
     (hK0 : ∑ x, ∑ s, K x s ≠ 0) : GIrrelevant slot K .T :=
   gIrrelevant_tails_of_tailsBlind slot K (fun _ _ => by norm_num [slot]) hK
     (by rw [sum_mass_tails_half slot (fun _ _ => rfl)]; exact mul_ne_zero (by norm_num) hK0)
-    slot_tailsBlind
+    tailsBlind_slot
 
 /-- **Reading 1 holds for the halfer bridge too.** -/
-theorem census_gIrrelevant_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
+theorem gIrrelevant_census_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
     (hK0 : ∑ x, ∑ s, K x s ≠ 0) : GIrrelevant census K .T :=
   gIrrelevant_tails_of_tailsBlind census K
     (fun w _ => by cases h : w.coin <;> simp [census, h]) hK
     (by rw [sum_mass_tails_half census (fun _ _ => rfl)]; exact mul_ne_zero (by norm_num) hK0)
-    census_tailsBlind
+    tailsBlind_census
 
 /-- On heads `G` is who exists, so it is relevant to the agent under any bridge that outputs
 both possible heads occupants, as soon as the two occupants' lives have some support. -/
@@ -367,13 +370,13 @@ theorem tracking_symmetric : tracking.Symmetric := by
   intro c s r
   cases s <;> cases r <;> rfl
 
-theorem tracking_post : labelPost tracking = 1 / 2 := by
+theorem labelPost_tracking : labelPost tracking = 1 / 2 := by
   norm_num [labelPost, sHA, sTA, sTB, tracking]
 
 /-- **Reading 1 is not bridge-independent.** Under `tracking`, `G` is relevant given tails.
 So "the tails world does not depend on `G`" does not make `G` irrelevant to the agent under
 every bridge; it does under every `G`-blind bridge. -/
-theorem tracking_not_gIrrelevant_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
+theorem not_gIrrelevant_tracking_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
     (hpos : ∑ g, ∑ y, mass tracking K (.T, g, y) ≠ 0) {s s' : Hist}
     (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) : ¬ GIrrelevant tracking K .T := by
   rw [gIrrelevant_iff tracking K (fun _ _ => by simp only [tracking]; split_ifs <;> norm_num) hK
@@ -447,12 +450,26 @@ theorem criterion_does_not_determine_answer (K : Side → Hist → ℚ) (hK : �
     simp only [mass_slot]
     simp only [← Finset.mul_sum]
     exact mul_ne_zero (by norm_num) hcH
-  refine ⟨⟨slot_gIrrelevant_tails K hK hK0, ?_⟩, ⟨census_gIrrelevant_tails K hK hK0, ?_⟩,
-    slot_post, census_post⟩
+  refine ⟨⟨gIrrelevant_slot_tails K hK hK0, ?_⟩, ⟨gIrrelevant_census_tails K hK hK0, ?_⟩,
+    labelPost_slot, labelPost_census⟩
   · exact not_gIrrelevant_heads slot K (fun _ _ => by norm_num [slot]) hK hsH
       (by norm_num [slot]) (by norm_num [slot]) hs hs'
   · exact not_gIrrelevant_heads census K (fun w _ => by cases h : w.coin <;> simp [census, h])
       hK hcH (by norm_num [census]) (by norm_num [census]) hs hs'
+
+/-! ### Per-problem reading -/
+
+/-- **Read per problem, the criterion matches Stuart.** Beauty, with "A/B" the agent's identity
+(the world model `tracking`, in which `X = G`): `A/B` is relevant given tails and the answer is
+`1/2`. The Sailor's Child, with "A/B" the port order (`slot`): irrelevant given tails, answer
+`1/3`. -/
+theorem criterion_per_problem (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s) {s s' : Hist}
+    (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) (hK0 : ∑ x, ∑ s, K x s ≠ 0)
+    (hpos : ∑ g, ∑ y, mass tracking K (.T, g, y) ≠ 0) :
+    (¬ GIrrelevant tracking K .T ∧ labelPost tracking = 1 / 2) ∧
+      (GIrrelevant slot K .T ∧ labelPost slot = 1 / 3) :=
+  ⟨⟨not_gIrrelevant_tracking_tails K hK hpos hs hs', labelPost_tracking⟩,
+    ⟨gIrrelevant_slot_tails K hK hK0, labelPost_slot⟩⟩
 
 /-! ### Reading 2: "A/B" is the location `X` -/
 
@@ -494,7 +511,7 @@ theorem not_locUncertain_of_exclusive (b : Bridge) (hb : ∀ w x, 0 ≤ b.sel w 
 /-- **Reading 2 puts §1.8 with the Sailor's Child, and under any one bridge they get the same
 answer.** For any bridge, any `A`-only history of Beauty told her room before validation
 (`K₁`, §1.8) and any `A`-only history of the Amsterdam child (`K₂`): neither stream leaves the
-location uncertain, and the posteriors on heads coincide (`SOA.history_irrelevant`). Stuart's
+location uncertain, and the posteriors on heads coincide (`SOA.post_eq_post_of_A_history`). Stuart's
 §1.8 halfer verdict and §1.7.1 thirder verdict therefore cannot both follow from one bridge;
 reading 2 sides with neither by itself. -/
 theorem early_label_eq_sailor (b : Bridge) (hb : ∀ w x, 0 ≤ b.sel w x)
@@ -506,7 +523,7 @@ theorem early_label_eq_sailor (b : Bridge) (hb : ∀ w x, 0 ≤ b.sel w x)
     ¬ LocUncertain b K₁ h₁ ∧ ¬ LocUncertain b K₂ h₂ ∧ post b K₁ h₁ = post b K₂ h₂ :=
   ⟨not_locUncertain_of_exclusive b hb K₁ hK₁ h₁ hB₁,
     not_locUncertain_of_exclusive b hb K₂ hK₂ h₂ hB₂,
-    history_irrelevant b K₁ K₂ h₁ h₂ hB₁ hA₁ hB₂ hA₂⟩
+    post_eq_post_of_A_history hb hK₁ hK₂ hB₁ hA₁ hB₂ hA₂⟩
 
 /-! ### What does separate the bridges: existence is informative about the coin -/
 
@@ -527,24 +544,24 @@ theorem existMass_tails (b : Bridge) (hs : b.Symmetric) :
   ring
 
 /-- For a symmetric bridge the answer is `P(C = H | the bridge outputs a stream)`. -/
-theorem labelPost_eq_existence (b : Bridge) (hs : b.Symmetric) :
+theorem labelPost_eq_existMass_div (b : Bridge) (hs : b.Symmetric) :
     labelPost b = existMass b .H / (existMass b .H + existMass b .T) := by
   rw [existMass_heads b hs, existMass_tails b hs, labelPost,
     show 1 / 2 * sHA b + 1 / 2 * (sTA b + sTB b) = 1 / 2 * (sHA b + sTA b + sTB b) by ring,
     mul_div_mul_left _ _ (by norm_num)]
 
 /-- **The halfer bridges are exactly those for which existence says nothing about the coin.** -/
-theorem halfer_iff_existence_uninformative (b : Bridge) (hs : b.Symmetric)
+theorem labelPost_eq_half_iff_existMass_eq (b : Bridge) (hs : b.Symmetric)
     (hpos : 0 < existMass b .H + existMass b .T) :
     labelPost b = 1 / 2 ↔ existMass b .H = existMass b .T := by
-  rw [labelPost_eq_existence b hs, div_eq_iff hpos.ne']
+  rw [labelPost_eq_existMass_div b hs, div_eq_iff hpos.ne']
   constructor <;> intro h <;> linarith
 
-theorem census_existence_uninformative : existMass census .H = existMass census .T := by
+theorem existMass_census_heads : existMass census .H = existMass census .T := by
   rw [existMass_heads _ census_symmetric, existMass_tails _ census_symmetric]
   norm_num [sHA, sTA, sTB, census]
 
-theorem slot_existence_informative : existMass slot .T = 2 * existMass slot .H := by
+theorem existMass_slot_tails : existMass slot .T = 2 * existMass slot .H := by
   rw [existMass_heads _ slot_symmetric, existMass_tails _ slot_symmetric]
   norm_num [sHA, sTA, sTB, slot]
 
@@ -570,9 +587,9 @@ example : (GIrrelevant slot sharedLife .T ∧ ¬ GIrrelevant slot sharedLife .H)
     (by rw [sum_sharedLife]; norm_num)
 
 example : GIrrelevant census divergentLife .T ∧ ¬ GIrrelevant tracking divergentLife .T := by
-  refine ⟨census_gIrrelevant_tails _ (fun x s => by unfold divergentLife; split_ifs <;> norm_num)
+  refine ⟨gIrrelevant_census_tails _ (fun x s => by unfold divergentLife; split_ifs <;> norm_num)
     (by rw [sum_divergentLife]; norm_num), ?_⟩
-  refine tracking_not_gIrrelevant_tails _
+  refine not_gIrrelevant_tracking_tails _
     (fun x s => by unfold divergentLife; split_ifs <;> norm_num) ?_ (s := true) (s' := false)
     (by norm_num [divergentLife]) (by norm_num [divergentLife])
   simp only [Fintype.sum_prod_type, mass_tails, tracking, Side.sum_eq, divergentLife]
@@ -585,6 +602,30 @@ example : LocUncertain census sharedLife true ∧ ¬ LocUncertain census diverge
     not_locUncertain_of_exclusive census (fun w _ => by cases h : w.coin <;> simp [census, h])
       divergentLife (fun x s => by unfold divergentLife; split_ifs <;> norm_num) true
       (by norm_num [divergentLife])⟩
+
+
+/-! ### Deprecated names -/
+
+@[deprecated tailsBlind_slot (since := "2026-11-30")]
+alias slot_tailsBlind := tailsBlind_slot
+@[deprecated tailsBlind_census (since := "2026-11-30")]
+alias census_tailsBlind := tailsBlind_census
+@[deprecated gIrrelevant_slot_tails (since := "2026-11-30")]
+alias slot_gIrrelevant_tails := gIrrelevant_slot_tails
+@[deprecated gIrrelevant_census_tails (since := "2026-11-30")]
+alias census_gIrrelevant_tails := gIrrelevant_census_tails
+@[deprecated labelPost_tracking (since := "2026-11-30")]
+alias tracking_post := labelPost_tracking
+@[deprecated not_gIrrelevant_tracking_tails (since := "2026-11-30")]
+alias tracking_not_gIrrelevant_tails := not_gIrrelevant_tracking_tails
+@[deprecated labelPost_eq_existMass_div (since := "2026-11-30")]
+alias labelPost_eq_existence := labelPost_eq_existMass_div
+@[deprecated labelPost_eq_half_iff_existMass_eq (since := "2026-11-30")]
+alias halfer_iff_existence_uninformative := labelPost_eq_half_iff_existMass_eq
+@[deprecated existMass_census_heads (since := "2026-11-30")]
+alias census_existence_uninformative := existMass_census_heads
+@[deprecated existMass_slot_tails (since := "2026-11-30")]
+alias slot_existence_informative := existMass_slot_tails
 
 end InfoCriterion
 

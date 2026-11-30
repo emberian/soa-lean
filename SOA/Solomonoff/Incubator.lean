@@ -550,7 +550,7 @@ theorem cond_eq_labelPost (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + 
     cond (incubator j m k) [wake, labelA] [heads] =
       ENNReal.ofReal (labelPost (mix ((m : ℚ) / 2 ^ j) ((k : ℚ) / 2 ^ j) slot census) : ℝ) := by
   rw [cond_labelA_heads j m k hmk, weights_div,
-    mix_slot_census_post _ _ (by positivity) (by positivity) (by
+    labelPost_mix_slot_census _ _ (by positivity) (by
       have : (0 : ℚ) < m + k := by exact_mod_cast hpos
       rw [← add_div]; positivity)]
   have e : ((m : ℚ) / 2 ^ j + 2 * (k / 2 ^ j)) / (3 * (m / 2 ^ j) + 4 * (k / 2 ^ j)) =

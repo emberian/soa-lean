@@ -22,12 +22,13 @@ SOA's semimeasure is a weighted sum over observation streams. What happens to th
   three weights)`.
 * `post_wednesday_death`: on Wednesday with stream death, `P(H) = w_HMon / (w_HMon + w_TTue)`.
 * `post_wednesday_merger`: on Wednesday with merger, `P(H) = w_HMon / (sum of the three)`.
-* `census_wednesday_death` (`= 2/3`, the post's "two-thirder" value), `census_wednesday_merger`
-  (`= 1/2`), `census_awake` (`= 1/2`): Stuart's weights `(1/2, 1/4, 1/4)`, i.e. the coin prior
+* `post_death_censusWeights` (`= 2/3`, the post's "two-thirder" value), `post_merger_censusWeights`
+  (`= 1/2`), `post_awake_censusWeights` (`= 1/2`): Stuart's weights `(1/2, 1/4, 1/4)`, i.e. the
+      coin prior
   times the census bridge of `SOA.census`.
-* `slot_wednesday_death` (`= 1/2`), `slot_wednesday_merger` (`= 1/3`): the same two readings
+* `post_death_slotWeights` (`= 1/2`), `post_merger_slotWeights` (`= 1/3`): the same two readings
   under the slot bridge's weights `(1/4, 1/4, 1/4)`.
-* `wednesday_mass_death`, `wednesday_mass_merger`: under stream death the Wednesday extensions
+* `sum_rho_death_wednesday`, `sum_rho_merger_wednesday`: under stream death the Wednesday extensions
   of an awakening history carry `w_TMon · K e` less mass than the history itself (the
   semimeasure loses the dead stream); under merger no mass is lost.
 
@@ -162,7 +163,7 @@ theorem post_awake (r : Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e
 
 /-! ### Mass bookkeeping: death loses the `(T, Mon)` stream, merger loses nothing -/
 
-theorem wednesday_mass_death (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
+theorem sum_rho_death_wednesday (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
     (hKd : ∑ f, Kd f = 1) :
     ∑ f, rho .death w Kw Kd [e, f] = rho .death w Kw Kd [e] - w .tMon * Kw e := by
   simp only [rho, rhoOn_wednesday, rhoOn_awake, Awakening.sum_eq, hKd, ← Finset.mul_sum]
@@ -170,7 +171,7 @@ theorem wednesday_mass_death (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : �
     not_true_eq_false, add_zero, mul_one]
   ring
 
-theorem wednesday_mass_merger (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
+theorem sum_rho_merger_wednesday (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
     (hKd : ∑ f, Kd f = 1) :
     ∑ f, rho .merger w Kw Kd [e, f] = rho .merger w Kw Kd [e] := by
   simp only [rho, rhoOn_wednesday, rhoOn_awake, Awakening.sum_eq, hKd, ← Finset.mul_sum]
@@ -198,30 +199,30 @@ theorem censusWeights_eq : censusWeights = fun a => match a with
   funext a; cases a <;> norm_num [censusWeights, SOA.census]
 
 /-- **The post's "two-thirder".** -/
-theorem census_wednesday_death (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+theorem post_death_censusWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
     post .death censusWeights Kw Kd [e, f] = 2 / 3 := by
   rw [post_wednesday_death _ _ _ _ _ he hf]
   norm_num [censusWeights, SOA.census]
 
 /-- **The merger reading of footnote 5r2d68xam4e: back to `1/2`.** -/
-theorem census_wednesday_merger (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+theorem post_merger_censusWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
     post .merger censusWeights Kw Kd [e, f] = 1 / 2 := by
   rw [post_wednesday_merger _ _ _ _ _ he hf]
   norm_num [censusWeights, SOA.census]
 
 /-- In the experiment SOA is a halfer, under either reading. -/
-theorem census_awake (r : Reading) (Kw Kd : α → ℚ) (e : α) (he : Kw e ≠ 0)
+theorem post_awake_censusWeights (r : Reading) (Kw Kd : α → ℚ) (e : α) (he : Kw e ≠ 0)
     (hKd : ∑ f, Kd f = 1) :
     post r censusWeights Kw Kd [e] = 1 / 2 := by
   rw [post_awake _ _ _ _ _ he hKd]
   norm_num [censusWeights, SOA.census]
 
-theorem slot_wednesday_death (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+theorem post_death_slotWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
     post .death slotWeights Kw Kd [e, f] = 1 / 2 := by
   rw [post_wednesday_death _ _ _ _ _ he hf]
   norm_num [slotWeights, SOA.slot]
 
-theorem slot_wednesday_merger (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+theorem post_merger_slotWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
     post .merger slotWeights Kw Kd [e, f] = 1 / 3 := by
   rw [post_wednesday_merger _ _ _ _ _ he hf]
   norm_num [slotWeights, SOA.slot]
@@ -231,22 +232,40 @@ theorem slot_wednesday_merger (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) 
 /-- Two possible awakening experiences, two possible Wednesday experiences, fair. -/
 example : post .death censusWeights (fun _ : Bool => (1 / 2 : ℚ)) (fun _ => 1 / 2)
     [true, false] = 2 / 3 :=
-  census_wednesday_death _ _ _ _ (by norm_num) (by norm_num)
+  post_death_censusWeights _ _ _ _ (by norm_num) (by norm_num)
 
 example : post .merger censusWeights (fun _ : Bool => (1 / 2 : ℚ)) (fun _ => 1 / 2)
     [true, false] = 1 / 2 :=
-  census_wednesday_merger _ _ _ _ (by norm_num) (by norm_num)
+  post_merger_censusWeights _ _ _ _ (by norm_num) (by norm_num)
 
 /-- The two readings really differ, and the dead stream really loses mass. -/
 example : post .death censusWeights (fun _ : Bool => (1 / 2 : ℚ)) (fun _ => 1 / 2) [true, false]
     ≠ post .merger censusWeights (fun _ : Bool => (1 / 2 : ℚ)) (fun _ => 1 / 2) [true, false] := by
-  rw [census_wednesday_death _ _ _ _ (by norm_num) (by norm_num),
-    census_wednesday_merger _ _ _ _ (by norm_num) (by norm_num)]
+  rw [post_death_censusWeights _ _ _ _ (by norm_num) (by norm_num),
+    post_merger_censusWeights _ _ _ _ (by norm_num) (by norm_num)]
   norm_num
 
 example : ∑ f, rho .death censusWeights (fun _ : Bool => (1 / 2 : ℚ)) (fun _ => 1 / 2) [true, f]
     < rho .death censusWeights (fun _ : Bool => (1 / 2 : ℚ)) (fun _ => 1 / 2) [true] := by
-  rw [wednesday_mass_death _ _ _ _ (by norm_num)]
+  rw [sum_rho_death_wednesday _ _ _ _ (by norm_num)]
   simp [censusWeights, SOA.census]
+
+
+/-! ### Deprecated names -/
+
+@[deprecated post_death_censusWeights (since := "2026-11-30")]
+alias census_wednesday_death := post_death_censusWeights
+@[deprecated post_merger_censusWeights (since := "2026-11-30")]
+alias census_wednesday_merger := post_merger_censusWeights
+@[deprecated post_awake_censusWeights (since := "2026-11-30")]
+alias census_awake := post_awake_censusWeights
+@[deprecated post_death_slotWeights (since := "2026-11-30")]
+alias slot_wednesday_death := post_death_slotWeights
+@[deprecated post_merger_slotWeights (since := "2026-11-30")]
+alias slot_wednesday_merger := post_merger_slotWeights
+@[deprecated sum_rho_death_wednesday (since := "2026-11-30")]
+alias wednesday_mass_death := sum_rho_death_wednesday
+@[deprecated sum_rho_merger_wednesday (since := "2026-11-30")]
+alias wednesday_mass_merger := sum_rho_merger_wednesday
 
 end SOA.Forgetful

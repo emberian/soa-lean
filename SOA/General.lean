@@ -10,31 +10,40 @@ import Mathlib
 * observers `O`: a finite set of candidate observers (who exists is up to the world);
 * a **bridge** `b.sel w o : ℝ≥0∞`: the program weight that, given world `w`, sends
   observer `o`'s stream to the output tape;
-* a life kernel `K o h`: weight of history `h` for observer `o`. It depends on the
-  observer, not on the rest of the world.
+* a life kernel `K o h`: weight of history `h` for observer `o`. **It depends on the
+  observer, not on the rest of the world.** This is the modelling assumption of the whole
+  file (in Stuart's problems: the coin decides whether the other observer exists and does not
+  otherwise affect your life). `postDep` allows a world-dependent kernel `K w o h`;
+  `postDep_eq_labelPost_of_exclusive` states the cancellation under the exact condition it
+  needs (on `o`'s history the kernel is the same in every world), and
+  `postDep_ne_labelPost_example` shows that it fails without that condition: an exclusive
+  history whose likelihood depends on the world is evidence about the world beyond existence.
 
 `joint μ b K h E = ∫⁻ w in E, Σ_o b.sel w o * K o h ∂μ` is the `P_L`-weight of
 "world in `E`, and the output begins with `h`".
 
 Results:
 
-* `post_exclusive`: given a history that only `o` can have, the posterior on any event
+* `post_eq_labelPost_of_exclusive`: given a history that only `o` can have, the posterior on any
+  event
   `E` is `∫⁻_E sel(·, o) / ∫⁻ sel(·, o)`. The life history drops out entirely.
-* `history_irrelevant`: so any two such histories, under any two kernels, agree.
-* `sia_bridge`: a bridge that gives every existing observer the same fixed weight
+* `post_eq_post_of_exclusive`: so any two such histories, under any two kernels, agree.
+* `labelPost_addressBridge`: a bridge that gives every existing observer the same fixed weight
   (fixed addresses; halts on empty ones) yields **exactly SIA**.
-* `ssa_bridge` (a definitional characterisation): the census bridge on a reference class `R`
-  is **exactly SSA with reference class `R`**, for every `R`; `census_total` is the
+* `labelPost_censusBridge` (a definitional characterisation): the census bridge on a reference
+  class `R`
+  is **exactly SSA with reference class `R`**, for every `R`; `sum_censusBridge_sel` is the
   substantive fact behind it (the census hands out total weight one in every world).
-* `mixture_exclusive`: `P_L` sums over bridges, so the SOA answer is
+* `post_mix_of_exclusive`: `P_L` sums over bridges, so the SOA answer is
   `Σ aᵢ ∫⁻_E selᵢ / Σ aᵢ Zᵢ`, with `Zᵢ = ∫⁻ selᵢ(·, o)`. That is an average of the SSA and SIA
   answers, weighted by description length (`aᵢ`) times an evidence factor `Zᵢ` that is the
   same for every `o`-only history. Experience after one becomes distinguishable cannot
   move the weights.
-* `dilutedBy_tendsto_sia`: SSA with a reference class diluted by bystanders tends to SIA as
+* `tendsto_labelPost_dilutedBy`: SSA with a reference class diluted by bystanders tends to SIA as
   the bystander counts grow, when the counts in different worlds differ by amounts that stay
-  bounded (count `a k + d w`); `diluted_tendsto_sia` is the case of equal counts.
-  `dilutedBy_heads_only_not_sia` and `dilutedBy_proportional_not_sia` show that the condition
+  bounded (count `a k + d w`); `tendsto_labelPost_diluted` is the case of equal counts.
+  `tendsto_labelPost_dilutedBy_headsOnly` and `labelPost_dilutedBy_proportional` show that the
+  condition
   cannot be dropped: bystanders in heads worlds only give limit `0`, and counts `k` versus
   `2k + 1` (both tending to infinity uniformly) give `2/3`, while SIA gives `1/2`.
 
@@ -50,6 +59,7 @@ variable {W O H : Type*}
 
 /-- A bridge rule: program weight for "given world `w`, output observer `o`'s stream". -/
 structure Bridge (W O : Type*) where
+  /-- `sel w o`: program weight for "in world `w`, output observer `o`'s stream". -/
   sel : W → O → ℝ≥0∞
 
 /-- `P_L`-weight of: the world lies in `E`, and the output stream begins with `h`. -/
@@ -73,7 +83,7 @@ noncomputable def labelPost [MeasurableSpace W]
 def Exclusive (K : O → H → ℝ≥0∞) (o : O) (h : H) : Prop :=
   (∀ o', o' ≠ o → K o' h = 0) ∧ K o h ≠ 0 ∧ K o h ≠ ∞
 
-theorem joint_exclusive [MeasurableSpace W] [Fintype O]
+theorem joint_eq_of_exclusive [MeasurableSpace W] [Fintype O]
     (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
     (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
     joint μ b K h E = (∫⁻ w in E, b.sel w o ∂μ) * K o h := by
@@ -84,21 +94,107 @@ theorem joint_exclusive [MeasurableSpace W] [Fintype O]
   simp_rw [this]
   exact lintegral_mul_const' _ _ hx.2.2
 
-/-- **Life history cancels.** -/
-theorem post_exclusive [MeasurableSpace W] [Fintype O]
+/-- **Life history cancels.** This uses that the life kernel `K o h` does not depend on the
+world; see `postDep_eq_labelPost_of_exclusive` for the condition with a world-dependent kernel
+and `postDep_ne_labelPost_example` for the failure without it. -/
+theorem post_eq_labelPost_of_exclusive [MeasurableSpace W] [Fintype O]
     (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
     (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
     post μ b K h E = labelPost μ b o E := by
-  rw [post, joint_exclusive μ b K o h hx, joint_exclusive μ b K o h hx,
+  rw [post, joint_eq_of_exclusive μ b K o h hx, joint_eq_of_exclusive μ b K o h hx,
     ENNReal.mul_div_mul_right _ _ hx.2.1 hx.2.2, Measure.restrict_univ, labelPost]
 
 /-- **Timing of validation, divergence of lives: irrelevant.** -/
-theorem history_irrelevant [MeasurableSpace W] [Fintype O]
+theorem post_eq_post_of_exclusive [MeasurableSpace W] [Fintype O]
     (μ : Measure W) (b : Bridge W O) {H₁ H₂ : Type*}
     (K₁ : O → H₁ → ℝ≥0∞) (K₂ : O → H₂ → ℝ≥0∞) (o : O) (h₁ : H₁) (h₂ : H₂)
     (hx₁ : Exclusive K₁ o h₁) (hx₂ : Exclusive K₂ o h₂) (E : Set W) :
     post μ b K₁ h₁ E = post μ b K₂ h₂ E := by
-  rw [post_exclusive μ b K₁ o h₁ hx₁, post_exclusive μ b K₂ o h₂ hx₂]
+  rw [post_eq_labelPost_of_exclusive μ b K₁ o h₁ hx₁, post_eq_labelPost_of_exclusive μ b K₂ o h₂
+      hx₂]
+
+/-! ## Finite world spaces -/
+
+/-- The uniform law on a finite world space (`Ω = |W|` equiprobable worlds). -/
+noncomputable def uniform (W : Type*) [Fintype W] [MeasurableSpace W] : Measure W :=
+  (Fintype.card W : ℝ≥0∞)⁻¹ • Measure.count
+
+theorem uniform_singleton [Fintype W] [MeasurableSpace W] [MeasurableSingletonClass W]
+    [Nonempty W] (w : W) : uniform W {w} = (Fintype.card W : ℝ≥0∞)⁻¹ := by
+  simp [uniform]
+
+/-- On a finite world space, integrals over an event are finite sums. -/
+theorem lintegral_restrict_fintype [Fintype W] [MeasurableSpace W] [MeasurableSingletonClass W]
+    (μ : Measure W) (S : Set W) (g : W → ℝ≥0∞) :
+    ∫⁻ w in S, g w ∂μ = ∑ w, S.indicator g w * μ {w} := by
+  rw [lintegral_fintype]
+  refine Finset.sum_congr rfl fun w _ => ?_
+  rw [Measure.restrict_apply (measurableSet_singleton w)]
+  by_cases hw : w ∈ S
+  · rw [Set.indicator_of_mem hw, Set.singleton_inter_of_mem hw]
+  · rw [Set.indicator_of_notMem hw, Set.singleton_inter_of_notMem hw, measure_empty, zero_mul,
+      mul_zero]
+
+/-! ### World-dependent life kernels -/
+
+/-- `P_L`-weight of "world in `E`, output begins with `h`" when the life kernel may depend on
+the world: `K w o h`. -/
+noncomputable def jointDep [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (h : H) (E : Set W) : ℝ≥0∞ :=
+  ∫⁻ w in E, ∑ o, b.sel w o * K w o h ∂μ
+
+/-- `P(world ∈ E | h)` with a world-dependent life kernel. -/
+noncomputable def postDep [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (h : H) (E : Set W) : ℝ≥0∞ :=
+  jointDep μ b K h E / jointDep μ b K h Set.univ
+
+theorem postDep_const [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
+    postDep μ b (fun _ => K) h E = post μ b K h E := rfl
+
+/-- **Life history cancels, under the exact condition it needs.** If in every world only `o`
+can have the history `h`, and `o`'s weight for `h` is the same number `k` in every world, the
+posterior is the label posterior. -/
+theorem postDep_eq_labelPost_of_exclusive [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (o : O) (h : H)
+    (hother : ∀ w o', o' ≠ o → K w o' h = 0) {k : ℝ≥0∞} (hk : ∀ w, K w o h = k)
+    (hk0 : k ≠ 0) (hkt : k ≠ ∞) (E : Set W) :
+    postDep μ b K h E = labelPost μ b o E := by
+  classical
+  have e : ∀ S, jointDep μ b K h S = joint μ b (fun o' h' => if o' = o then k else 0) h S := by
+    intro S
+    unfold jointDep joint
+    congr 1
+    funext w
+    refine Finset.sum_congr rfl fun o' _ => ?_
+    by_cases ho : o' = o
+    · subst ho; simp [hk]
+    · simp [ho, hother w o' ho]
+  rw [postDep, e, e]
+  exact post_eq_labelPost_of_exclusive μ b _ o h
+    ⟨fun o' ho => by simp [ho], by simpa using hk0, by simpa using hkt⟩ E
+
+/-- **Without that condition the cancellation fails.** Two equiprobable worlds, one observer
+who exists in both with the same bridge weight, so the label posterior on `true` is `1/2`; but
+her history is twice as likely in world `true`, so the posterior is `2/3`. -/
+theorem postDep_ne_labelPost_example :
+    postDep Measure.count (⟨fun _ _ => 1⟩ : Bridge Bool Unit)
+        (fun w _ _ => bif w then 1 else 2⁻¹) () {true} = (1 + 2⁻¹)⁻¹ ∧
+      labelPost Measure.count (⟨fun _ _ => 1⟩ : Bridge Bool Unit) () {true} = 2⁻¹ ∧
+      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ 2⁻¹ := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [postDep, jointDep, jointDep, lintegral_restrict_fintype, Measure.restrict_univ,
+      lintegral_fintype]
+    simp
+  · rw [labelPost, lintegral_restrict_fintype, lintegral_fintype]
+    simp [one_add_one_eq_two]
+  · intro h
+    have h' := congrArg (·⁻¹) h
+    simp only [inv_inv] at h'
+    have hlt : (1 : ℝ≥0∞) + 2⁻¹ < 1 + 1 :=
+      ENNReal.add_lt_add_left ENNReal.one_ne_top (ENNReal.inv_lt_one.2 ENNReal.one_lt_two)
+    rw [one_add_one_eq_two] at hlt
+    exact hlt.ne h'
 
 /-! ## Classical anthropic theories are bridges -/
 
@@ -114,7 +210,7 @@ noncomputable def addressBridge (alive : W → O → Prop) [∀ w o, Decidable (
     (c : ℝ≥0∞) : Bridge W O :=
   ⟨fun w o => if alive w o then c else 0⟩
 
-theorem sia_bridge [MeasurableSpace W]
+theorem labelPost_addressBridge [MeasurableSpace W]
     (μ : Measure W) (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
     (c : ℝ≥0∞) (hc0 : c ≠ 0) (hc : c ≠ ∞) (o : O) (hm : MeasurableSet {w | alive w o})
     (E : Set W) (hE : MeasurableSet E) :
@@ -140,16 +236,17 @@ noncomputable def censusBridge [DecidableEq O] (R : W → Finset O) : Bridge W O
   ⟨fun w o => if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0⟩
 
 /-- Every SSA reference class is a bridge: the census bridge on `R` *is* SSA(`R`).
-Together with `sia_bridge`: each bridge program inside `P_L` implements one classical
+Together with `labelPost_addressBridge`: each bridge program inside `P_L` implements one classical
 theory, so choosing the bridge is choosing the theory. -/
-theorem ssa_bridge [MeasurableSpace W] [DecidableEq O]
+theorem labelPost_censusBridge [MeasurableSpace W] [DecidableEq O]
     (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) :
     labelPost μ (censusBridge R) o E = ssaPost μ R o E := rfl
 
 /-- A bridge census over `R` gives the census-bridge weight `1/|R w|` only to members, and the
 total weight it hands out in each world is exactly one whenever `R w` is nonempty. That
 normalisation is what makes it SSA, and it is the only difference from `addressBridge`. -/
-theorem census_total [Fintype O] [DecidableEq O] (R : W → Finset O) (w : W) (hne : (R w).Nonempty) :
+theorem sum_censusBridge_sel [Fintype O] [DecidableEq O] (R : W → Finset O) (w : W) (hne : (R
+    w).Nonempty) :
     ∑ o, (censusBridge R).sel w o = 1 := by
   simp only [censusBridge]
   rw [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter,
@@ -167,13 +264,13 @@ noncomputable def mix {ι : Type*} [Fintype ι] (a : ι → ℝ≥0∞) (b : ι 
 history only `o` can have, the posterior is `Σ aᵢ·∫⁻_E selᵢ / Σ aᵢ·Zᵢ`. The bridge weights
 `aᵢ·Zᵢ` do not depend on the history: no experience after it becomes distinguishable,
 validation included, can shift them. -/
-theorem mixture_exclusive [MeasurableSpace W] [Fintype O] {ι : Type*} [Fintype ι]
+theorem post_mix_of_exclusive [MeasurableSpace W] [Fintype O] {ι : Type*} [Fintype ι]
     (μ : Measure W) (a : ι → ℝ≥0∞)
     (b : ι → Bridge W O) (o : O) (hb : ∀ i, Measurable fun w => (b i).sel w o)
     (K : O → H → ℝ≥0∞) (h : H) (hx : Exclusive K o h) (E : Set W) :
     post μ (mix a b) K h E =
       (∑ i, a i * ∫⁻ w in E, (b i).sel w o ∂μ) / ∑ i, a i * ∫⁻ w, (b i).sel w o ∂μ := by
-  rw [post_exclusive μ _ K o h hx, labelPost]
+  rw [post_eq_labelPost_of_exclusive μ _ K o h hx, labelPost]
   simp only [mix]
   rw [lintegral_finsetSum _ (fun i _ => (hb i).const_mul (a i)),
     lintegral_finsetSum _ (fun i _ => (hb i).const_mul (a i))]
@@ -221,10 +318,10 @@ world-dependent offset `d w` that does not grow with `k`. Then the SSA answer fo
 history tends to the SIA answer, for every finite world measure.
 
 The condition is that the counts become *relatively* equal across worlds, not merely large:
-`dilutedBy_proportional_not_sia` has bystander counts `k` and `2k + 1` (both `→ ∞` uniformly)
-and limit `2/3 ≠ 1/2`, and `dilutedBy_heads_only_not_sia` puts bystanders in heads worlds
+`labelPost_dilutedBy_proportional` has bystander counts `k` and `2k + 1` (both `→ ∞` uniformly)
+and limit `2/3 ≠ 1/2`, and `tendsto_labelPost_dilutedBy_headsOnly` puts bystanders in heads worlds
 only (limit `0`). -/
-theorem dilutedBy_tendsto_sia [MeasurableSpace W] [DecidableEq O]
+theorem tendsto_labelPost_dilutedBy [MeasurableSpace W] [DecidableEq O]
     (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
     (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
     (a : ℕ → ℕ) (ha : Filter.Tendsto a Filter.atTop Filter.atTop) (d : W → ℕ) (hd : Measurable d)
@@ -288,14 +385,15 @@ bystanders whose histories differ from theirs. As `n → ∞` the SSA answer for
 history tends to the SIA answer, for every world measure. This is why an experiment that
 programs cannot pick out more cheaply than "an observer somewhere in the cosmos" gives
 thirder answers, whatever the history graph looks like. The bystander count may also depend
-on the world: `dilutedBy_tendsto_sia`. -/
-theorem diluted_tendsto_sia [MeasurableSpace W] [DecidableEq O]
+on the world: `tendsto_labelPost_dilutedBy`. -/
+theorem tendsto_labelPost_diluted [MeasurableSpace W] [DecidableEq O]
     (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
     (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
     (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
     Filter.Tendsto (fun n => labelPost μ (diluted S n) o E) Filter.atTop
       (nhds (siaPost μ (fun w o => o ∈ S w) o E)) :=
-  dilutedBy_tendsto_sia μ S o hm hcard id Filter.tendsto_id (fun _ => 0) measurable_const E hpos
+  tendsto_labelPost_dilutedBy μ S o hm hcard id Filter.tendsto_id (fun _ => 0) measurable_const E
+      hpos
 
 /-! ### Dilution that is not uniform across worlds does not give SIA
 
@@ -316,7 +414,7 @@ theorem labelPost_bool (b : Bridge Bool Unit) :
 
 /-- Bystanders in heads worlds only (`k` of them): the SSA answer tends to `0`, not to SIA's
 `1/2`. -/
-theorem dilutedBy_heads_only_not_sia :
+theorem tendsto_labelPost_dilutedBy_headsOnly :
     Filter.Tendsto (fun k : ℕ => labelPost Measure.count
         (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit)) fun w => bif w then k else 0)
         () {true}) Filter.atTop (nhds 0) ∧
@@ -334,7 +432,7 @@ theorem dilutedBy_heads_only_not_sia :
 
 /-- Bystander counts `k` in heads worlds and `2k + 1` in tails worlds: both go to infinity
 uniformly, yet the SSA answer is `(1 + 2⁻¹)⁻¹ = 2/3` at every stage, not SIA's `1/2`. -/
-theorem dilutedBy_proportional_not_sia (k : ℕ) :
+theorem labelPost_dilutedBy_proportional (k : ℕ) :
     labelPost Measure.count
         (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit))
           fun w => bif w then k else 2 * k + 1) () {true} = (1 + 2⁻¹)⁻¹ ∧
@@ -363,5 +461,31 @@ theorem dilutedBy_proportional_not_sia (k : ℕ) :
       ENNReal.add_lt_add_left ENNReal.one_ne_top (ENNReal.inv_lt_one.2 ENNReal.one_lt_two)
     rw [one_add_one_eq_two] at hlt
     exact hlt.ne h'
+
+
+/-! ### Deprecated names -/
+
+@[deprecated joint_eq_of_exclusive (since := "2026-11-30")]
+alias joint_exclusive := joint_eq_of_exclusive
+@[deprecated post_eq_labelPost_of_exclusive (since := "2026-11-30")]
+alias post_exclusive := post_eq_labelPost_of_exclusive
+@[deprecated post_eq_post_of_exclusive (since := "2026-11-30")]
+alias history_irrelevant := post_eq_post_of_exclusive
+@[deprecated labelPost_addressBridge (since := "2026-11-30")]
+alias sia_bridge := labelPost_addressBridge
+@[deprecated labelPost_censusBridge (since := "2026-11-30")]
+alias ssa_bridge := labelPost_censusBridge
+@[deprecated sum_censusBridge_sel (since := "2026-11-30")]
+alias census_total := sum_censusBridge_sel
+@[deprecated post_mix_of_exclusive (since := "2026-11-30")]
+alias mixture_exclusive := post_mix_of_exclusive
+@[deprecated tendsto_labelPost_dilutedBy (since := "2026-11-30")]
+alias dilutedBy_tendsto_sia := tendsto_labelPost_dilutedBy
+@[deprecated tendsto_labelPost_diluted (since := "2026-11-30")]
+alias diluted_tendsto_sia := tendsto_labelPost_diluted
+@[deprecated tendsto_labelPost_dilutedBy_headsOnly (since := "2026-11-30")]
+alias dilutedBy_heads_only_not_sia := tendsto_labelPost_dilutedBy_headsOnly
+@[deprecated labelPost_dilutedBy_proportional (since := "2026-11-30")]
+alias dilutedBy_proportional_not_sia := labelPost_dilutedBy_proportional
 
 end SOA.General

@@ -19,3 +19,18 @@ ldep_indep_take_shift~tapeMeasure_take_mem_shift_mem, ldep_map_shift~measurePres
 - Forgetful: death 2/3, merger 1/2 (census weights); slot weights 1/2 and 1/3; mass loss lemma.
 - Added instances Fintype/MeasurableSpace/DiscreteMeasurableSpace for SOA.Coin, SOA.Side in InfoCriterion.lean
   (SOA.lean derives neither); if SOA.lean later derives Fintype, drop mine.
+
+## Quest 3 (unification) + audit fixes + Sculpture
+- SOA.lean now imports SOA.General; the 4-world model is General at prior = General.uniform World,
+  Bridge.toGeneral (occupancy-masked ofReal), liftKernel. ofReal_post / ofReal_labelPost exact.
+  post_eq_labelPost_of_A_history now DERIVED from General.post_eq_labelPost_of_exclusive; it gained
+  hypotheses b.Nonneg and K ≥ 0 (signed rational weights dropped; not program weights).
+  const = addressBridge (rfl) -> SIA; census.toGeneral = censusBridge occupants -> SSA; toGeneral_mix.
+- Instances Coin/Side/World Fintype/MeasurableSpace/Discrete moved to SOA.lean (+ Coin/Side/World.sum_eq).
+- General: uniform, uniform_singleton, lintegral_restrict_fintype moved here from Multiverse.
+  postDep (world-dependent kernel), postDep_eq_labelPost_of_exclusive, postDep_ne_labelPost_example.
+- labelPost_mix_slot_census: dropped unused 0 ≤ a; Incubator call site fixed.
+- Renames with @[deprecated] aliases in SOA.lean, General, InfoCriterion, Multiverse, Forgetful.
+- NOTE: `lake build SOA` builds the whole SOA *library* (globs), not the root module: ran twice by mistake.
+- Sculpture.lean: sculpture invariance; census violates; uniform principle => thirder after label;
+  exception = counterpart map; labelled kernels have swap counterpart for both problems.
