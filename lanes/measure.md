@@ -35,3 +35,32 @@ Only warnings: `PMF.bernoulli_apply` deprecated, forced by the frozen `coin := P
   Σ_{q∈D} 2^{-|q|} ≤ 1. So `M = P_L` holds exactly for nonempty h only.
 - `IsProgramMachine` is a hypothesis on a given computable `U` (not a constructor), so no
   computability side conditions on D/out are needed; `firstBit` shows it is satisfiable.
+
+## Quest 2 (quality pass + semicomputability), 2026-11-30
+- Basic.lean: `module` + `public import Mathlib` + `@[expose] public section` (kills the module
+  warning); `coin := ProbabilityTheory.bernoulliMeasure true false ⟨2⁻¹, _, _⟩` (non-deprecated);
+  docs. No other definition changed.
+- Measure.lean: `coin_singleton` reproved for the new coin; new `Tape.take_add`, `bitWords`
+  (+ `mem_bitWords`, `nodup_bitWords`, `length_bitWords`), `produces_nil`,
+  `tapeMeasure_take_mem_and_shift_mem` (independence for ANY set of words),
+  `tapeMeasure_take_mem` (count formula), `measurePreserving_shift` now one line via
+  `Measure.map_infinitePi_infinitePi_of_inj`, instance `M_firstBit_true`.
+- LDependence.lean: all `ldep_*` measure duplicates deleted; uses Measure API. Headline names
+  unchanged. Helpers renamed `tendsto_inv_two_pow_mix`, `abs_mix_div_sub_div_le`; switch set lemma
+  `produces_switch`.
+- Semicomputable.lean (new): `LowerSemicomputable`, `prefixCount`, `computable_prefixCount`,
+  `M_eq_iSup_prefixCount`, `monotone_prefixCount_mul`, `lowerSemicomputable_M`,
+  `Computable.list_countP`, `primrec_bitWords`, worked examples.
+- Curated linters (flexible, multiGoal, longLine, cdot, lambdaSyntax, refine, unusedSectionVars,
+  docPrime, show, native) clean on Measure/LDependence/Semicomputable. `linter.all` is dominated
+  by minImports/upstreamable/tactic-analysis noise and very slow; not used as the gate.
+- Non-computability of M: not attempted (needs a halting reduction against a fixed universal U).
+
+## Quest 3: Convergence.lean (Solomonoff 1978 / Hutter 2005 §3.2), DONE
+- `two_mul_sq_le_binaryKL` (binary Pinsker, via monotoneOn/antitoneOn of deriv on the gap),
+  `two_mul_sq_le_kl_sub` (against a subprobability), `kl_step` (chain rule + Pinsker per word).
+- `IsBitMeasure`, `IsBitSemimeasure`, `condFalse`, `wordsOfLength`, `expectedSqError`, `logRatio`.
+- `sum_expectedSqError_le`: hμ hν (0 < c) (∀ x, c μ x ≤ ν x) → Σ_{t<n} E ≤ log(1/c)/2.
+- `sum_expectedSqError_M_le`: Simulates U T w → IsBitMeasure (M T ·).toReal →
+  Σ_{t<n} E ≤ |w| * log 2 / 2.
+- Instance: `copyMachine`, `M_copyMachine`, `isBitMeasure_M_copy`, `exists_bound_universal_copy`.

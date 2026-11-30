@@ -3,28 +3,31 @@ import SOA.Solomonoff.Basic
 /-!
 # Measure theory of the fair-coin tape and basic facts about `M`
 
-Lane A ("measure"). Builds only on the frozen `SOA.Solomonoff.Basic`.
-
-## Generic definitions introduced here (used by other lanes)
+## Definitions
 
 * `Tape.shift k ω := fun i => ω (i + k)`: the tape with its first `k` bits dropped.
   `Tape.shift w.length (Tape.prepend w ω) = ω` (`Tape.shift_prepend`), and conversely
   `ω.take w.length = w → Tape.prepend w (Tape.shift w.length ω) = ω`
-  (`Tape.prepend_shift_of_take_eq`).
+  (`Tape.prepend_shift_of_take_eq`); `Tape.take_add` splits a read into two.
+* `bitWords n`: the explicit list of all `2 ^ n` bit words of length `n`.
+* `IsProgramMachine U D out`: `U` reads one program from `D` and then streams `out`.
 
 ## Main results
 
-* `measurableSet_take_mem`, `measurableSet_produces`, `measurable_shift`,
-  `measurable_prepend`: measurability.
-* `tapeMeasure_take_eq`: the cylinder `{ω | ω.take n = p}` has measure `2⁻¹ ^ n`.
-* `tapeMeasure_take_eq_shift_mem` (split / independence): the first `k` bits and the shifted
-  tape are independent: `μ {ω | ω.take k = w ∧ shift k ω ∈ S} = 2⁻¹ ^ k * μ S`;
-  `tapeMeasure_take_mem_shift_mem` is the finset version, `measurePreserving_shift` and
-  `tapeMeasure_image_prepend` are corollaries.
+* `coin_singleton`: `coin` is the fair coin.
+* `measurableSet_take_mem`, `measurableSet_produces`, `measurable_shift`, `measurable_prepend`.
+* `tapeMeasure_take_eq`: the cylinder `{ω | ω.take n = p}` has measure `2⁻¹ ^ n`;
+  `tapeMeasure_take_mem`: `{ω | ω.take k ∈ P}` has measure `#(length-k words in P) * 2⁻¹ ^ k`.
+* Independence of the first `k` bits from the shifted rest:
+  `tapeMeasure_take_mem_and_shift_mem` (any set `P` of words),
+  `tapeMeasure_take_eq_shift_mem` (one word), `tapeMeasure_take_mem_shift_mem` (a finset),
+  `tapeMeasure_image_prepend`; `measurePreserving_shift`.
 * `M_nil`, `M_le_one`, `M_append_le`, `sum_M_append_singleton_le`: `M U` is a semimeasure.
-* `Simulates.dominates`, `Universal.dominates`, `Universal.mutual_dominance`: dominance.
+* `Simulates.dominates`, `Universal.dominates`, `Universal.mutual_dominance`: dominance, the
+  lower half of the invariance theorem (Solomonoff 1964, Zvonkin–Levin 1970).
 * `tapeMeasure_exists_prefix_mem`, `M_eq_tsum_of_programMachine`: Armstrong's
-  `P_L(h) = Σ_{q → h} 2^{-|q|}` for a program-then-stream machine over a prefix-free set.
+  `P_L(h) = Σ_{q → h} 2^{-|q|}` for a program-then-stream machine over a prefix-free set
+  (nonempty `h`), with the instance `M_firstBit_true`.
 -/
 
 open MeasureTheory Measure Set
@@ -130,6 +133,47 @@ lemma Tape.image_prepend (w : List Bool) (S : Set Tape) :
   · rintro ⟨h1, h2⟩
     exact ⟨_, h2, Tape.prepend_shift_of_take_eq h1⟩
 
+/-- Reading `k + m` bits is reading `k` bits and then `m` bits of the shifted tape. -/
+lemma Tape.take_add (ω : Tape) (k m : ℕ) :
+    ω.take (k + m) = ω.take k ++ (Tape.shift k ω).take m := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  rcases lt_or_ge i k with hi | hi
+  · rw [List.getElem_append_left (by simpa using hi)]
+    simp
+  · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le' hi
+    rw [List.getElem_append_right (by simp)]
+    simp
+
+/-! ### Bit words -/
+
+/-- All `2 ^ n` bit words of length `n`, as an explicit list. -/
+def bitWords : ℕ → List (List Bool)
+  | 0 => [[]]
+  | n + 1 => (bitWords n).flatMap fun w => [false :: w, true :: w]
+
+@[simp] theorem mem_bitWords {n : ℕ} {w : List Bool} : w ∈ bitWords n ↔ w.length = n := by
+  induction n generalizing w with
+  | zero => simp [bitWords]
+  | succ n ih =>
+    cases w with
+    | nil => simp [bitWords]
+    | cons b w => cases b <;> simp [bitWords, ih]
+
+theorem nodup_bitWords (n : ℕ) : (bitWords n).Nodup := by
+  induction n with
+  | zero => simp [bitWords]
+  | succ n ih =>
+    refine List.nodup_flatMap.2 ⟨fun w _ => by simp, ih.imp fun {a b} hab => ?_⟩
+    intro x hx hx'
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hx'
+    rcases hx with rfl | rfl <;> rcases hx' with h | h <;> simp_all
+
+theorem length_bitWords (n : ℕ) : (bitWords n).length = 2 ^ n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [bitWords, ih, pow_succ]
+
 /-! ### Measurability -/
 
 lemma measurable_shift (k : ℕ) : Measurable (Tape.shift k) :=
@@ -163,9 +207,26 @@ lemma measurableSet_produces (U : MonoMachine α) (h : List α) : MeasurableSet 
 
 /-! ### The cylinder measure and the split lemma -/
 
-lemma coin_singleton (b : Bool) : coin {b} = 2⁻¹ := by
-  rw [coin, PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton b)]
-  cases b <;> simp [PMF.bernoulli_apply, ENNReal.one_sub_inv_two]
+/-- `coin` is the fair coin: each side has probability `1/2`. -/
+theorem coin_singleton (b : Bool) : coin {b} = 2⁻¹ := by
+  have hp : ((unitInterval.toNNReal ⟨2⁻¹, by norm_num, by norm_num⟩ : NNReal) : ℝ≥0∞) = 2⁻¹ := by
+    have : unitInterval.toNNReal ⟨2⁻¹, by norm_num, by norm_num⟩ = 2⁻¹ := by
+      ext
+      simp
+    rw [this, ENNReal.coe_inv two_ne_zero, ENNReal.coe_ofNat]
+  have hq : ((unitInterval.toNNReal (unitInterval.symm ⟨2⁻¹, by norm_num, by norm_num⟩) :
+      NNReal) : ℝ≥0∞) = 2⁻¹ := by
+    have : unitInterval.toNNReal (unitInterval.symm ⟨2⁻¹, by norm_num, by norm_num⟩) = 2⁻¹ := by
+      ext
+      simp only [unitInterval.coe_toNNReal, unitInterval.coe_symm_eq, NNReal.coe_inv,
+        NNReal.coe_ofNat]
+      norm_num
+    rw [this, ENNReal.coe_inv two_ne_zero, ENNReal.coe_ofNat]
+  cases b
+  · rw [coin, ProbabilityTheory.bernoulliMeasure_apply_of_notMem_of_mem _
+      (measurableSet_singleton _) (by simp) rfl, hq]
+  · rw [coin, ProbabilityTheory.bernoulliMeasure_apply_of_mem_of_notMem _
+      (measurableSet_singleton _) rfl (by simp), hp]
 
 private lemma two_pow_mul_inv_two_pow (k : ℕ) (x : ℝ≥0∞) : 2 ^ k * (2⁻¹ ^ k * x) = x := by
   rw [← mul_assoc, ← mul_pow, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow,
@@ -276,37 +337,50 @@ theorem tapeMeasure_take_mem_shift_mem {k : ℕ} (P : Finset (List Bool))
 
 /-- The shift is measure preserving. -/
 theorem measurePreserving_shift (k : ℕ) :
-    MeasurePreserving (Tape.shift k) tapeMeasure tapeMeasure := by
-  refine ⟨measurable_shift k, ?_⟩
-  ext S hS
-  rw [Measure.map_apply (measurable_shift k) hS]
+    MeasurePreserving (Tape.shift k) tapeMeasure tapeMeasure :=
+  ⟨measurable_shift k, Measure.map_infinitePi_infinitePi_of_inj (P := fun _ : ℕ => coin)
+    (f := fun i => i + k) (add_left_injective k)⟩
+
+/-- **Independence of the first `k` bits from the rest**, for an arbitrary set `P` of words. -/
+theorem tapeMeasure_take_mem_and_shift_mem (k : ℕ) (P : Set (List Bool)) {S : Set Tape}
+    (hS : MeasurableSet S) :
+    tapeMeasure {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} =
+      tapeMeasure {ω | ω.take k ∈ P} * tapeMeasure S := by
   classical
-  let P : Finset (List Bool) := (Finset.univ : Finset (Fin k → Bool)).image List.ofFn
-  have hP : ∀ w ∈ P, w.length = k := by
-    intro w hc
-    simp only [P, Finset.mem_image] at hc
-    obtain ⟨f, -, rfl⟩ := hc
-    simp
-  have hcard : P.card = 2 ^ k := by
-    rw [Finset.card_image_of_injective _ List.ofFn_injective, Finset.card_univ, Fintype.card_fun,
-      Fintype.card_bool, Fintype.card_fin]
-  have hset : Tape.shift k ⁻¹' S = {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} := by
+  set F : Finset (List Bool) := ((bitWords k).filter (· ∈ P)).toFinset
+  have hF : ∀ w ∈ F, w.length = k := fun w hw => by
+    simp only [F, List.mem_toFinset, List.mem_filter, mem_bitWords] at hw
+    exact hw.1
+  have hset : ∀ S : Set Tape, {ω : Tape | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} =
+      {ω | ω.take k ∈ F ∧ Tape.shift k ω ∈ S} := fun S => by
     ext ω
-    simp only [Set.mem_preimage, Set.mem_ofPred_eq, iff_and_self]
-    intro _
-    simp only [P, Finset.mem_image, Finset.mem_univ, true_and]
-    exact ⟨_, rfl⟩
-  rw [hset, tapeMeasure_take_mem_shift_mem P hP hS, hcard]
-  push_cast
-  rw [mul_assoc, two_pow_mul_inv_two_pow]
+    simp [F]
+  have huniv : {ω : Tape | ω.take k ∈ P} = {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ Set.univ} := by
+    simp only [Set.mem_univ, and_true]
+  rw [huniv, hset, hset, tapeMeasure_take_mem_shift_mem F hF hS,
+    tapeMeasure_take_mem_shift_mem F hF MeasurableSet.univ, measure_univ, mul_one]
+
+/-- The probability that the first `k` bits form a word in `P` is the number of length-`k` words
+in `P` times `2⁻¹ ^ k`. -/
+theorem tapeMeasure_take_mem (k : ℕ) (P : Set (List Bool)) [DecidablePred (· ∈ P)] :
+    tapeMeasure {ω | ω.take k ∈ P} = (bitWords k).countP (· ∈ P) * 2⁻¹ ^ k := by
+  set F : Finset (List Bool) := ((bitWords k).filter (· ∈ P)).toFinset
+  have hF : ∀ w ∈ F, w.length = k := fun w hw => by
+    simp only [F, List.mem_toFinset, List.mem_filter, mem_bitWords] at hw
+    exact hw.1
+  have hset : {ω : Tape | ω.take k ∈ P} = {ω | ω.take k ∈ F ∧ Tape.shift k ω ∈ Set.univ} := by
+    ext ω
+    simp [F]
+  rw [hset, tapeMeasure_take_mem_shift_mem F hF MeasurableSet.univ, measure_univ, mul_one,
+    List.toFinset_card_of_nodup ((nodup_bitWords k).filter _), List.countP_eq_length_filter]
 
 /-! ### `M U` is a semimeasure -/
 
+@[simp] theorem produces_nil (U : MonoMachine α) : Produces U [] = Set.univ :=
+  Set.eq_univ_of_forall fun _ => ⟨0, List.nil_prefix⟩
+
 @[simp] theorem M_nil (U : MonoMachine α) : M U [] = 1 := by
-  have : Produces U [] = Set.univ := by
-    ext ω
-    simp [Produces]
-  rw [M, this, measure_univ]
+  rw [M, produces_nil, measure_univ]
 
 theorem M_le_one (U : MonoMachine α) (h : List α) : M U h ≤ 1 := prob_le_one
 
@@ -334,8 +408,7 @@ lemma Produces.disjoint_singleton (U : MonoMachine α) (h : List α) {a b : α} 
   have hn' := hn.trans (U.run_take_prefix ω (le_max_left n m))
   have hm' := hm.trans (U.run_take_prefix ω (le_max_right n m))
   have heq := (List.prefix_of_prefix_length_le hn' hm' (by simp)).eq_of_length (by simp)
-  simp at heq
-  exact hab heq
+  exact hab (by simpa using List.append_cancel_left heq)
 
 /-- **Semimeasure inequality.** -/
 theorem sum_M_append_singleton_le (U : MonoMachine α) (h : List α) (s : Finset α) :
@@ -485,5 +558,17 @@ theorem isProgramMachine_firstBit :
     | nil => rfl
     | cons b p' =>
       exact absurd (List.prefix_append [b] p') (H [b] (by cases b <;> simp))
+
+/-- `M_eq_tsum_of_programMachine` at work: `firstBit` outputs a word beginning with `true` with
+probability `1/2`. -/
+theorem M_firstBit_true : M firstBit [true] = 2⁻¹ := by
+  rw [M_eq_tsum_of_programMachine isPrefixFree_bits isProgramMachine_firstBit (by simp),
+    tsum_eq_single ⟨[true], by simp⟩]
+  · simp
+  · rintro ⟨q, hq⟩ hne
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hq
+    rcases hq with rfl | rfl
+    · simp
+    · exact absurd rfl hne
 
 end SOA.Solomonoff
