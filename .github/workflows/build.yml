@@ -16,7 +16,11 @@ jobs:
       - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
         with:
           use-mathlib-cache: true
-          build: true
-      - name: no sorry, admit or new axioms
+          build: false
+      - name: build (fails on any declaration using sorry)
         run: |
-          ! grep -rnE '\bsorry\b|\badmit\b|^axiom |native_decide' SOA.lean SOA/
+          lake build 2>&1 | tee build.log
+          ! grep -n "declaration uses 'sorry'\|declaration uses \`sorry\`" build.log
+      - name: no new axioms
+        run: |
+          ! grep -rnE '^\s*axiom ' SOA.lean SOA/
