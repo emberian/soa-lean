@@ -1,4 +1,4 @@
-import SOA.Solomonoff.Basic
+import SOA.Solomonoff.Measure
 
 /-!
 # A universal monotone machine exists
@@ -21,9 +21,6 @@ variable {α : Type} [Primcodable α]
 
 /-! ### Tape prefixes -/
 
-theorem Tape.length_take (ω : Tape) (n : ℕ) : (ω.take n).length = n := by
-  simp [Tape.take]
-
 theorem Tape.take_succ (ω : Tape) (n : ℕ) : ω.take (n + 1) = ω.take n ++ [ω n] := by
   simp only [Tape.take]
   rw [List.ofFn_succ', List.concat_eq_append]
@@ -37,16 +34,6 @@ theorem Tape.take_take (ω : Tape) {n m : ℕ} (h : n ≤ m) : (ω.take m).take 
 
 theorem Tape.take_prefix (ω : Tape) {n m : ℕ} (h : n ≤ m) : ω.take n <+: ω.take m := by
   rw [← Tape.take_take ω h]; exact List.take_prefix _ _
-
-theorem Tape.take_prepend (c : List Bool) (ω : Tape) (m : ℕ) :
-    (Tape.prepend c ω).take (c.length + m) = c ++ ω.take m := by
-  apply List.ext_getElem
-  · simp [Tape.length_take]
-  · intro i h1 h2
-    simp only [Tape.take, List.getElem_ofFn, Tape.prepend, List.getElem_append]
-    by_cases hi : i < c.length
-    · simp [hi]
-    · simp [hi]
 
 namespace UMachine
 
@@ -297,13 +284,13 @@ theorem universalMachine_simulates (T : MonoMachine α) {c : Code}
         (Tape.prepend (header (encode c)) ω).take ((header (encode c)).length + n) :=
       Tape.take_prefix _ (Nat.le_add_left _ _)
     have := (universalMachine α).mono _ _ hpre
-    rw [Tape.take_prepend] at this
+    rw [Tape.take_prepend_add] at this
     exact this.trans (sim_prefix hc _)
   · rintro ⟨n, hn⟩
     obtain ⟨m, hm⟩ := sim_complete hc ω n
     refine ⟨(header (encode c)).length + m, ?_⟩
     show h <+: urun _
-    rw [Tape.take_prepend]
+    rw [Tape.take_prepend_add]
     exact hn.trans hm
 
 theorem universalMachine_universal (α : Type) [Primcodable α] :

@@ -39,9 +39,13 @@ are, the coin only decides whether the *other* observer exists. Then:
 Your §1.8 answer survives without the extra conditions: for any symmetric bridge, learning
 the label early or late leaves `P(H)` unchanged.
 
-Points 1–4 are proved for a structured family of programs. In progress in the same repo:
-deriving them for actual universal machines. We already have an explicit universal monotone
-machine, built from Mathlib's partial-recursive codes and proved universal. Your informal
-rule (SSA over the agents you could be, Simple Bayes otherwise) reads to me as a *choice* of
-bridge prior rather than something `P_L` delivers. Which bridges are short in a reasonable
-`L` looks like where the anthropic content now lives.
+Points 1–4 are proved for a structured family of programs. The same repo also builds
+Solomonoff's semimeasure from scratch (monotone machines, an explicit universal machine,
+dominance). There, an explicit computable incubator machine has
+`P(heads | wake, room A) = (a+2c)/(3a+4c)` exactly. For *every* universal machine there are
+universal machines whose prediction for that same observation tends to 1/3, and others whose
+prediction tends to 1/2. Universality, on its own, doesn't decide Sleeping Beauty.
+
+Your informal rule (SSA over the agents you could be, Simple Bayes otherwise) reads to me as a
+*choice* of bridge prior rather than something `P_L` delivers. Which bridges are short in a
+reasonable `L` looks like where the anthropic content now lives.

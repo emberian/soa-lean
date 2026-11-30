@@ -1,9 +1,35 @@
-import SOA.Solomonoff.Basic
+import SOA.Solomonoff.LDependence
+import SOA
 
 /-!
-# The incubator as a monotone machine
+# Incubator Sleeping Beauty as a real monotone machine
 
-WIP
+`SOA.lean` computes Stuart Armstrong's incubator problem with an abstract bridge weight
+`Bridge.sel`. Here the same problem is a computable monotone machine on fair coin flips, with
+the world part, the bridge part and the life part read off the input tape:
+
+* bit 0: the coin (`true` = heads); bit 1: the auxiliary variable (the room heads-Beauty is in);
+* bits `2 … j+1`: a bridge number `x < 2^j`. `x < m` is slot code (weight `a = m/2^j`),
+  `m ≤ x < m + k` is census code (weight `c = k/2^j`), the rest outputs nothing;
+* bit `j+2`: the index bit. The slot bridge names a room with it and outputs nothing if the
+  room is empty; the census bridge uses it only in tails worlds, where there are two subjects;
+* output: the chosen observer's life, `[wake, label, reveal]` (`incubator`) or
+  `[wake, reveal, label]` (`incubatorEarly`).
+
+Results (all in `ℝ≥0∞`, for `m + k ≤ 2^j`):
+
+* `cond_labelA_heads`, `cond_labelB_heads`: `cond (incubator j m k) [wake, labelA] [heads]
+  = (a + 2c)/(3a + 4c)`, and the same for label `B`.
+* `preLabel_heads`, `cond_early_heads`: before the label (Stuart's §1.8) the prediction is the
+  same number.
+* `cond_slot`, `cond_census`: pure slot code is thirder (`1/3`), pure census code halfer (`1/2`).
+* `cond_eq_labelPost`: the number is `SOA.labelPost (mix a c slot census)` of the toy model.
+* `universal_incubator`, `universal_thirder_and_halfer`: from any universal machine, universal
+  machines whose predictions tend to any of these values (via lane C's `switch`).
+
+Cylinder measures are proved here under `inc_` names (`inc_cyl`, `inc_window_sum`,
+`inc_coin_singleton`); `Measure.lean` has `tapeMeasure_take_eq` and `coin_singleton` for the
+same facts on lists, to be deduplicated.
 -/
 
 open MeasureTheory
@@ -33,31 +59,41 @@ def reveal (c : Bool) : Obs := if c then heads else tails
 /-- Little-endian value of a bit list. -/
 def bitsVal (l : List Bool) : ℕ := l.foldr (fun b n => b.toNat + 2 * n) 0
 
+/-! The life part: `life r c` is the stream of the observer in room `r` (`true` = room `A`) in a
+world whose coin is `c` (`true` = heads). Given who you are, the coin enters your stream only
+through its reveal, which is the one modelling assumption of `SOA.lean`. -/
+
+/-- Room label, then the coin reveal (Stuart's Figure 1 shape). -/
+def lateReveal (r c : Bool) : List Obs := [wake, label r, reveal c]
+
+/-- The coin reveal comes before the room label. -/
+def earlyReveal (r c : Bool) : List Obs := [wake, reveal c, label r]
+
 /-- Slot bridge, index bit `i` names a room; output its occupant, or nothing if it is empty.
 `c` is the coin (`true` = heads), `s` the auxiliary variable (the room heads-Beauty is in). -/
-def slotOut (c s i : Bool) : List Obs :=
-  if c = true ∧ s ≠ i then [] else [wake, label i, reveal c]
+def slotOut (life : Bool → Bool → List Obs) (c s i : Bool) : List Obs :=
+  if c = true ∧ s ≠ i then [] else life i c
 
 /-- Census bridge: pick uniformly among the subjects who exist. In a heads world there is one
 subject (room `s`) and the index bit is not used; in a tails world it picks the room. -/
-def censusOut (c s i : Bool) : List Obs :=
-  if c = true then [wake, label s, reveal c] else [wake, label i, reveal c]
+def censusOut (life : Bool → Bool → List Obs) (c s i : Bool) : List Obs :=
+  if c = true then life s c else life i c
 
 /-- What a full window of `j + 3` bits outputs: coin `c`, auxiliary `s`, bridge number `x`
 (slot if `x < m`, census if `m ≤ x < m + k`, otherwise not an experimental stream), index `i`. -/
-def decode (m k : ℕ) (c s : Bool) (x : ℕ) (i : Bool) : List Obs :=
-  if x < m then slotOut c s i else if x < m + k then censusOut c s i else []
+def decode (life : Bool → Bool → List Obs) (m k : ℕ) (c s : Bool) (x : ℕ) (i : Bool) : List Obs :=
+  if x < m then slotOut life c s i else if x < m + k then censusOut life c s i else []
 
 /-- The bridge number: bits `2, …, j + 1` of the input, little-endian. -/
 def bridgeBits (j : ℕ) (p : List Bool) : ℕ := bitsVal ((p.drop 2).take j)
 
-def incRun (j m k : ℕ) (p : List Bool) : List Obs :=
+def incRun (life : Bool → Bool → List Obs) (j m k : ℕ) (p : List Bool) : List Obs :=
   if j + 3 ≤ p.length then
-    decode m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p) (p.getD (j + 2) false)
+    decode life m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p) (p.getD (j + 2) false)
   else []
 
-theorem incRun_mono (j m k : ℕ) (p q : List Bool) (hpq : p <+: q) :
-    incRun j m k p <+: incRun j m k q := by
+theorem incRun_mono (life : Bool → Bool → List Obs) (j m k : ℕ) (p q : List Bool) (hpq : p <+: q) :
+    incRun life j m k p <+: incRun life j m k q := by
   obtain ⟨r, rfl⟩ := hpq
   unfold incRun
   by_cases hp : j + 3 ≤ p.length
@@ -73,10 +109,10 @@ theorem incRun_mono (j m k : ℕ) (p q : List Bool) (hpq : p <+: q) :
   · simp only [hp, ↓reduceIte]
     exact List.nil_prefix
 
-theorem incRun_primrec (j m k : ℕ) : Primrec (incRun j m k) := by
-  have hS : Primrec fun t : Bool × Bool × Bool => slotOut t.1 t.2.1 t.2.2 :=
+theorem incRun_primrec (life : Bool → Bool → List Obs) (j m k : ℕ) : Primrec (incRun life j m k) := by
+  have hS : Primrec fun t : Bool × Bool × Bool => slotOut life t.1 t.2.1 t.2.2 :=
     Primrec.dom_finite _
-  have hC : Primrec fun t : Bool × Bool × Bool => censusOut t.1 t.2.1 t.2.2 :=
+  have hC : Primrec fun t : Bool × Bool × Bool => censusOut life t.1 t.2.1 t.2.2 :=
     Primrec.dom_finite _
   have hbit : ∀ n, Primrec fun p : List Bool => p.getD n false := fun n =>
     (Primrec.list_getD false).comp Primrec.id (Primrec.const n)
@@ -91,7 +127,7 @@ theorem incRun_primrec (j m k : ℕ) : Primrec (incRun j m k) := by
         (Primrec.nat_double.comp Primrec.snd)).comp₂ Primrec₂.right
     exact (Primrec.list_foldr hf (Primrec.const 0) hh).of_eq fun p => rfl
   have hd : Primrec fun p : List Bool =>
-      decode m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p) (p.getD (j + 2) false) := by
+      decode life m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p) (p.getD (j + 2) false) := by
     unfold decode
     refine Primrec.ite (Primrec.nat_lt.comp hx (Primrec.const m)) (hS.comp ht) ?_
     exact Primrec.ite (Primrec.nat_lt.comp hx (Primrec.const (m + k))) (hC.comp ht)
@@ -100,14 +136,14 @@ theorem incRun_primrec (j m k : ℕ) : Primrec (incRun j m k) := by
   exact Primrec.ite (Primrec.nat_le.comp (Primrec.const (j + 3)) Primrec.list_length) hd
     (Primrec.const [])
 
-/-- **The incubator machine.** Reads the coin, the auxiliary variable, `j` bridge bits and an
-index bit, then outputs `[wake, label, reveal]` for the observer its bridge picks (or nothing
-when the slot bridge names an empty room). Slot weight `a = m / 2^j`, census weight
-`c = k / 2^j`. -/
-def incubator (j m k : ℕ) : MonoMachine Obs where
-  run := incRun j m k
-  mono := incRun_mono j m k
-  comp := (incRun_primrec j m k).to_comp
+/-- **An incubator machine.** Reads the coin, the auxiliary variable, `j` bridge bits and an
+index bit (the first `j + 3` bits), then outputs the life `life r c` of the observer its bridge
+picks, or nothing at all when the slot bridge names an empty room. Slot weight `a = m / 2^j`,
+census weight `c = k / 2^j`; the other `2^j - m - k` bridge numbers output nothing. -/
+def incubatorWith (life : Bool → Bool → List Obs) (j m k : ℕ) : MonoMachine Obs where
+  run := incRun life j m k
+  mono := incRun_mono life j m k
+  comp := (incRun_primrec life j m k).to_comp
 
 
 /-! ## Cylinder measures of the fair-coin tape -/
@@ -120,8 +156,8 @@ theorem inc_measurable_window (K : ℕ) : Measurable (window K) :=
 
 theorem inc_coin_singleton (b : Bool) : coin {b} = 2⁻¹ := by
   unfold coin
-  rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton b), PMF.bernoulli_apply]
-  cases b <;> simp [ENNReal.one_sub_inv_two]
+  rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton b)]
+  cases b <;> simp [PMF.bernoulli, ENNReal.one_sub_inv_two]
 
 /-- A cylinder of length `K` has measure `2⁻¹ ^ K`. -/
 theorem inc_cyl (K : ℕ) (f : Fin K → Bool) :
@@ -170,7 +206,7 @@ theorem inc_bitsVal_ofFn (j : ℕ) (g : Fin j → Bool) :
     ring
 
 theorem inc_getD_take (ω : Tape) {n i : ℕ} (hi : i < n) : (ω.take n).getD i false = ω i := by
-  simp [Tape.take, List.getD_eq_getElem?_getD, List.getElem?_ofFn, hi]
+  simp [Tape.take, List.getD_eq_getElem?_getD, hi]
 
 theorem inc_bridgeBits_take (j : ℕ) (ω : Tape) {n : ℕ} (hn : j + 2 ≤ n) :
     bridgeBits j (ω.take n) = tapeVal j ω := by
@@ -182,8 +218,8 @@ theorem inc_bridgeBits_take (j : ℕ) (ω : Tape) {n : ℕ} (hn : j + 2 ≤ n) :
   · intro i h1 h2
     simp [Tape.take, List.getElem_take, List.getElem_drop, add_comm]
 
-theorem inc_incRun_take (j m k : ℕ) (ω : Tape) {n : ℕ} (hn : j + 3 ≤ n) :
-    incRun j m k (ω.take n) = decode m k (ω 0) (ω 1) (tapeVal j ω) (ω (j + 2)) := by
+theorem inc_incRun_take (life : Bool → Bool → List Obs) (j m k : ℕ) (ω : Tape) {n : ℕ} (hn : j + 3 ≤ n) :
+    incRun life j m k (ω.take n) = decode life m k (ω 0) (ω 1) (tapeVal j ω) (ω (j + 2)) := by
   have hl : j + 3 ≤ (ω.take n).length := by simp [Tape.take, hn]
   simp only [incRun, hl, ↓reduceIte]
   rw [inc_getD_take ω (by omega), inc_getD_take ω (by omega), inc_getD_take ω (by omega),
@@ -225,88 +261,314 @@ theorem inc_unpack_bijective (j : ℕ) : Function.Bijective (unpack j) := by
   · simp [Fintype.card_prod, Fintype.card_bool, Fintype.card_fin]
     ring
 
-theorem inc_produces (j m k : ℕ) {h : List Obs} (hh : h ≠ []) :
-    Produces (incubator j m k) h =
-      {ω | (fun w => h <+: decode m k (unpack j w).1 (unpack j w).2.1
-          (unpack j w).2.2.2 (unpack j w).2.2.1) (window (j + 3) ω)} := by
+/-- What a window must contain for the machine's output to begin with `h`. -/
+def winPred (life : Bool → Bool → List Obs) (j m k : ℕ) (h : List Obs)
+    (w : Fin (j + 3) → Bool) : Prop :=
+  h <+: decode life m k (unpack j w).1 (unpack j w).2.1 (unpack j w).2.2.2 (unpack j w).2.2.1
+
+instance (life : Bool → Bool → List Obs) (j m k : ℕ) (h : List Obs) :
+    DecidablePred (winPred life j m k h) := fun _ => by unfold winPred; infer_instance
+
+theorem inc_produces (life : Bool → Bool → List Obs) (j m k : ℕ) {h : List Obs}
+    (hh : h ≠ []) :
+    Produces (incubatorWith life j m k) h = {ω | winPred life j m k h (window (j + 3) ω)} := by
   ext ω
   obtain ⟨e0, e1, e2, e3⟩ := inc_unpack_window j ω
-  simp only [Set.mem_ofPred_eq, e0, e1, e2, e3]
+  simp only [Set.mem_ofPred_eq, winPred, e0, e1, e2, e3]
   constructor
   · rintro ⟨n, hn⟩
-    change h <+: incRun j m k _ at hn
+    change h <+: incRun life j m k _ at hn
     by_cases hjn : j + 3 ≤ n
-    · rwa [inc_incRun_take j m k ω hjn] at hn
+    · rwa [inc_incRun_take life j m k ω hjn] at hn
     · have hl : ¬ j + 3 ≤ (ω.take n).length := by simpa [Tape.take] using hjn
       simp only [incRun, hl, ↓reduceIte, List.prefix_nil] at hn
       exact absurd hn hh
   · intro hd
-    exact ⟨j + 3, by change h <+: incRun j m k _; rwa [inc_incRun_take j m k ω le_rfl]⟩
-
+    exact ⟨j + 3, by change h <+: incRun life j m k _; rwa [inc_incRun_take life j m k ω le_rfl]⟩
 
 /-! ## The semimeasure, summed over the world, the bridge and the index -/
 
 /-- Summing over the `2 ^ j` bridge numbers: `m` of them pick the slot bridge, `k` the census
 bridge, the rest output nothing. -/
-theorem inc_sum_bridge (m k N : ℕ) (hmk : m + k ≤ N) (c s i : Bool) {h : List Obs}
-    (hh : h ≠ []) (q : ℝ≥0∞) :
-    ∑ y : Fin N, (if h <+: decode m k c s y i then q else 0) =
-      m * (if h <+: slotOut c s i then q else 0) + k * (if h <+: censusOut c s i then q else 0) := by
-  rw [Fin.sum_univ_eq_sum_range (fun y => if h <+: decode m k c s y i then q else 0) N]
+theorem inc_sum_bridge (life : Bool → Bool → List Obs) (m k N : ℕ) (hmk : m + k ≤ N)
+    (c s i : Bool) {h : List Obs} (hh : h ≠ []) (q : ℝ≥0∞) :
+    ∑ y : Fin N, (if h <+: decode life m k c s y i then q else 0) =
+      m * (if h <+: slotOut life c s i then q else 0) +
+        k * (if h <+: censusOut life c s i then q else 0) := by
+  rw [Fin.sum_univ_eq_sum_range (fun y => if h <+: decode life m k c s y i then q else 0) N]
   obtain ⟨r, rfl⟩ : ∃ r, N = m + k + r := ⟨N - (m + k), by omega⟩
   rw [Finset.sum_range_add, Finset.sum_range_add]
-  have e1 : ∀ y ∈ Finset.range m, (if h <+: decode m k c s y i then q else 0) =
-      (if h <+: slotOut c s i then q else 0) := by
+  have e1 : ∀ y ∈ Finset.range m, (if h <+: decode life m k c s y i then q else 0) =
+      (if h <+: slotOut life c s i then q else 0) := by
     intro y hy
     rw [Finset.mem_range] at hy
     simp [decode, hy]
-  have e2 : ∀ y ∈ Finset.range k, (if h <+: decode m k c s (m + y) i then q else 0) =
-      (if h <+: censusOut c s i then q else 0) := by
+  have e2 : ∀ y ∈ Finset.range k, (if h <+: decode life m k c s (m + y) i then q else 0) =
+      (if h <+: censusOut life c s i then q else 0) := by
     intro y hy
     rw [Finset.mem_range] at hy
     simp [decode, hy]
-  have e3 : ∀ y ∈ Finset.range r, (if h <+: decode m k c s (m + k + y) i then q else 0) = 0 := by
+  have e3 : ∀ y ∈ Finset.range r,
+      (if h <+: decode life m k c s (m + k + y) i then q else 0) = 0 := by
     intro y _
-    simp [decode, List.prefix_nil, hh]
+    have n1 : ¬ m + k + y < m := by omega
+    have n2 : ¬ m + k + y < m + k := by omega
+    simp [decode, n1, n2, List.prefix_nil, hh]
   rw [Finset.sum_congr rfl e1, Finset.sum_congr rfl e2, Finset.sum_congr rfl e3]
   simp
 
-/-- `M` of the incubator machine, for any nonempty history: each (coin, auxiliary, index)
+/-- `M` of an incubator machine, for any nonempty history: each (coin, auxiliary, index)
 triple has weight `2⁻¹ ^ 3`, the slot bridge `m / 2 ^ j`, the census bridge `k / 2 ^ j`. -/
-theorem inc_M (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) {h : List Obs} (hh : h ≠ []) :
-    M (incubator j m k) h = ∑ c : Bool, ∑ s : Bool, ∑ i : Bool,
-      ((m : ℝ≥0∞) * (if h <+: slotOut c s i then 2⁻¹ ^ (j + 3) else 0) +
-        k * (if h <+: censusOut c s i then 2⁻¹ ^ (j + 3) else 0)) := by
-  rw [M, inc_produces j m k hh, inc_window_sum,
-    (inc_unpack_bijective j).sum_comp (fun x =>
-      if h <+: decode m k x.1 x.2.1 x.2.2.2 x.2.2.1 then (2⁻¹ : ℝ≥0∞) ^ (j + 3) else 0)]
+theorem inc_M (life : Bool → Bool → List Obs) (j m k : ℕ) (hmk : m + k ≤ 2 ^ j)
+    {h : List Obs} (hh : h ≠ []) :
+    M (incubatorWith life j m k) h = ∑ c : Bool, ∑ s : Bool, ∑ i : Bool,
+      ((m : ℝ≥0∞) * (if h <+: slotOut life c s i then 2⁻¹ ^ (j + 3) else 0) +
+        k * (if h <+: censusOut life c s i then 2⁻¹ ^ (j + 3) else 0)) := by
+  rw [M, inc_produces life j m k hh, inc_window_sum]
+  simp only [winPred]
+  rw [(inc_unpack_bijective j).sum_comp (fun x =>
+      if h <+: decode life m k x.1 x.2.1 x.2.2.2 x.2.2.1 then (2⁻¹ : ℝ≥0∞) ^ (j + 3) else 0)]
   simp only [Fintype.sum_prod_type]
   refine Finset.sum_congr rfl fun c _ => Finset.sum_congr rfl fun s _ =>
     Finset.sum_congr rfl fun i _ => ?_
-  exact inc_sum_bridge m k (2 ^ j) hmk c s i hh _
+  exact inc_sum_bridge life m k (2 ^ j) hmk c s i hh _
 
-theorem M_wake_labelA_heads (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) :
+/-! ## The incubator: label first, then the coin -/
+
+/-- **The incubator machine** (Stuart's Figure 1 stream: wake, room label, coin reveal). -/
+def incubator (j m k : ℕ) : MonoMachine Obs := incubatorWith lateReveal j m k
+
+/-- The same experiment with the coin revealed before the room label. -/
+def incubatorEarly (j m k : ℕ) : MonoMachine Obs := incubatorWith earlyReveal j m k
+
+section
+variable (j m k : ℕ) (hmk : m + k ≤ 2 ^ j)
+include hmk
+
+theorem M_wake_labelA_heads :
     M (incubator j m k) [wake, labelA, heads] = (m + 2 * k) * 2⁻¹ ^ (j + 3) := by
-  rw [inc_M j m k hmk (by simp)]
-  simp [Fintype.sum_bool, slotOut, censusOut, label, reveal, wake, labelA, labelB, heads, tails]
+  rw [incubator, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, lateReveal, label, reveal, wake, labelA, labelB,
+    heads, tails]
   ring
 
-theorem M_wake_labelA (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) :
+theorem M_wake_labelA :
     M (incubator j m k) [wake, labelA] = (3 * m + 4 * k) * 2⁻¹ ^ (j + 3) := by
-  rw [inc_M j m k hmk (by simp)]
-  simp [Fintype.sum_bool, slotOut, censusOut, label, reveal, wake, labelA, labelB, heads, tails]
+  rw [incubator, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, lateReveal, label, reveal, wake, labelA, labelB,
+    heads, tails]
   ring
 
-theorem M_wake_heads (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) :
-    M (incubator j m k) [wake, heads] = (2 * m + 4 * k) * 2⁻¹ ^ (j + 3) := by
-  rw [inc_M j m k hmk (by simp)]
-  simp [Fintype.sum_bool, slotOut, censusOut, label, reveal, wake, labelA, labelB, heads, tails]
+theorem M_wake_labelB_heads :
+    M (incubator j m k) [wake, labelB, heads] = (m + 2 * k) * 2⁻¹ ^ (j + 3) := by
+  rw [incubator, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, lateReveal, label, reveal, wake, labelA, labelB,
+    heads, tails]
   ring
 
-theorem M_wake (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) :
+theorem M_wake_labelB :
+    M (incubator j m k) [wake, labelB] = (3 * m + 4 * k) * 2⁻¹ ^ (j + 3) := by
+  rw [incubator, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, lateReveal, label, reveal, wake, labelA, labelB,
+    heads, tails]
+  ring
+
+theorem M_wake :
     M (incubator j m k) [wake] = (6 * m + 8 * k) * 2⁻¹ ^ (j + 3) := by
-  rw [inc_M j m k hmk (by simp)]
-  simp [Fintype.sum_bool, slotOut, censusOut, label, reveal, wake, labelA, labelB, heads, tails]
+  rw [incubator, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, lateReveal, label, reveal, wake, labelA, labelB,
+    heads, tails]
   ring
+
+theorem M_early_wake_heads :
+    M (incubatorEarly j m k) [wake, heads] = (2 * m + 4 * k) * 2⁻¹ ^ (j + 3) := by
+  rw [incubatorEarly, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, earlyReveal, label, reveal, wake, labelA, labelB,
+    heads, tails]
+  ring
+
+theorem M_early_wake :
+    M (incubatorEarly j m k) [wake] = (6 * m + 8 * k) * 2⁻¹ ^ (j + 3) := by
+  rw [incubatorEarly, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, earlyReveal, label, reveal, wake, labelA, labelB,
+    heads, tails]
+  ring
+
+end
+
+/-! ## Conditional predictions -/
+
+theorem inc_scale_ne_zero (j : ℕ) : (2⁻¹ : ℝ≥0∞) ^ (j + 3) ≠ 0 :=
+  pow_ne_zero _ (ENNReal.inv_ne_zero.2 ENNReal.ofNat_ne_top)
+
+theorem inc_scale_ne_top (j : ℕ) : (2⁻¹ : ℝ≥0∞) ^ (j + 3) ≠ ⊤ :=
+  ENNReal.pow_ne_top (ENNReal.inv_ne_top.2 two_ne_zero)
+
+/-- The dyadic weights: `(a + 2c)/(3a + 4c)` with `a = m/2^j`, `c = k/2^j` is
+`(m + 2k)/(3m + 4k)`. -/
+theorem inc_weights (j m k : ℕ) :
+    ((m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j)) /
+        (3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j)) =
+      ((m : ℝ≥0∞) + 2 * k) / (3 * m + 4 * k) := by
+  have h0 : ((2 : ℝ≥0∞) ^ j)⁻¹ ≠ 0 := ENNReal.inv_ne_zero.2 (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
+  have h1 : ((2 : ℝ≥0∞) ^ j)⁻¹ ≠ ⊤ := ENNReal.inv_ne_top.2 (pow_ne_zero _ two_ne_zero)
+  have ha : (m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j) = (m + 2 * k) * (2 ^ j)⁻¹ := by
+    simp only [div_eq_mul_inv]; ring
+  have hb : 3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j) =
+      (3 * m + 4 * k) * (2 ^ j)⁻¹ := by
+    simp only [div_eq_mul_inv]; ring
+  rw [ha, hb, ENNReal.mul_div_mul_right _ _ h0 h1]
+
+section
+variable (j m k : ℕ) (hmk : m + k ≤ 2 ^ j)
+include hmk
+
+/-- **After the label.** The `A`-observer's prediction that the coin is revealed heads is
+`(a + 2c)/(3a + 4c)`, `a = m/2^j` the slot weight and `c = k/2^j` the census weight. -/
+theorem cond_labelA_heads :
+    cond (incubator j m k) [wake, labelA] [heads] =
+      ((m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j)) /
+        (3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j)) := by
+  rw [inc_weights, cond, List.cons_append, List.cons_append, List.nil_append,
+    M_wake_labelA_heads j m k hmk, M_wake_labelA j m k hmk,
+    ENNReal.mul_div_mul_right _ _ (inc_scale_ne_zero j) (inc_scale_ne_top j)]
+
+/-- The same for the `B`-observer. -/
+theorem cond_labelB_heads :
+    cond (incubator j m k) [wake, labelB] [heads] =
+      ((m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j)) /
+        (3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j)) := by
+  rw [inc_weights, cond, List.cons_append, List.cons_append, List.nil_append,
+    M_wake_labelB_heads j m k hmk, M_wake_labelB j m k hmk,
+    ENNReal.mul_div_mul_right _ _ (inc_scale_ne_zero j) (inc_scale_ne_top j)]
+
+/-- **Before the label** (Stuart's §1.8), on the label-first stream: the total weight of the
+heads continuations of `[wake]`, whichever label comes next, over `M [wake]`. -/
+theorem preLabel_heads :
+    (M (incubator j m k) [wake, labelA, heads] + M (incubator j m k) [wake, labelB, heads]) /
+        M (incubator j m k) [wake] =
+      ((m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j)) /
+        (3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j)) := by
+  rw [inc_weights, M_wake_labelA_heads j m k hmk, M_wake_labelB_heads j m k hmk,
+    M_wake j m k hmk, ← add_mul,
+    show (m : ℝ≥0∞) + 2 * k + (m + 2 * k) = 2 * (m + 2 * k) by ring,
+    show (6 * m + 8 * k : ℝ≥0∞) = 2 * (3 * m + 4 * k) by ring,
+    ENNReal.mul_div_mul_right _ _ (inc_scale_ne_zero j) (inc_scale_ne_top j),
+    ENNReal.mul_div_mul_left _ _ two_ne_zero ENNReal.ofNat_ne_top]
+
+/-- On the label-first stream the symbol after `wake` is always a label, so the literal
+`cond … [wake] [heads]` is `0`; the pre-label question is `preLabel_heads` there, or
+`cond_early_heads` on the reveal-first stream. -/
+theorem cond_wake_heads_late :
+    cond (incubator j m k) [wake] [heads] = 0 := by
+  rw [cond, List.cons_append, List.nil_append, incubator, inc_M _ j m k hmk (by simp)]
+  simp [slotOut, censusOut, lateReveal, label, reveal, wake, labelA, labelB, heads, tails]
+
+/-- **Before the label, as a literal `cond`** (Stuart's §1.8): when the coin is revealed before
+the room label, `cond … [wake] [heads]` is the same number as after the label. -/
+theorem cond_early_heads :
+    cond (incubatorEarly j m k) [wake] [heads] =
+      ((m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j)) /
+        (3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j)) := by
+  rw [inc_weights, cond, List.cons_append, List.nil_append,
+    M_early_wake_heads j m k hmk, M_early_wake j m k hmk,
+    ENNReal.mul_div_mul_right _ _ (inc_scale_ne_zero j) (inc_scale_ne_top j),
+    show (2 * m + 4 * k : ℝ≥0∞) = 2 * (m + 2 * k) by ring,
+    show (6 * m + 8 * k : ℝ≥0∞) = 2 * (3 * m + 4 * k) by ring,
+    ENNReal.mul_div_mul_left _ _ two_ne_zero ENNReal.ofNat_ne_top]
+
+end
+
+/-- Pure slot bridge (`k = 0`): thirder. -/
+theorem cond_slot (j m : ℕ) (hm : 0 < m) (hmj : m ≤ 2 ^ j) :
+    cond (incubator j m 0) [wake, labelA] [heads] = 3⁻¹ := by
+  rw [cond_labelA_heads j m 0 (by simpa using hmj), inc_weights]
+  have : (m : ℝ≥0∞) ≠ 0 := by exact_mod_cast hm.ne'
+  simp only [Nat.cast_zero, mul_zero, add_zero]
+  rw [show (3 : ℝ≥0∞) * m = m * 3 by ring, ENNReal.div_eq_inv_mul, ENNReal.mul_inv (by simp [this])
+    (by simp), mul_comm, ← mul_assoc, ENNReal.mul_inv_cancel this (ENNReal.natCast_ne_top m),
+    one_mul]
+
+/-- Pure census bridge (`m = 0`): halfer. -/
+theorem cond_census (j k : ℕ) (hk : 0 < k) (hkj : k ≤ 2 ^ j) :
+    cond (incubator j 0 k) [wake, labelA] [heads] = 2⁻¹ := by
+  rw [cond_labelA_heads j 0 k (by simpa using hkj), inc_weights]
+  have : (k : ℝ≥0∞) ≠ 0 := by exact_mod_cast hk.ne'
+  simp only [Nat.cast_zero, mul_zero, zero_add]
+  have h0 : (2 : ℝ≥0∞) * k ≠ 0 := mul_ne_zero two_ne_zero this
+  have h1 : (2 : ℝ≥0∞) * k ≠ ⊤ := ENNReal.mul_ne_top ENNReal.ofNat_ne_top (ENNReal.natCast_ne_top k)
+  rw [show (4 : ℝ≥0∞) * k = 2 * (2 * k) by ring, ENNReal.div_eq_inv_mul,
+    ENNReal.mul_inv (Or.inl two_ne_zero) (Or.inl ENNReal.ofNat_ne_top), mul_assoc,
+    ENNReal.inv_mul_cancel h0 h1, mul_one]
+
+/-- **The toy model's number, from a real semimeasure.** The incubator machine's prediction is
+`SOA.labelPost (mix a c slot census)` of `SOA.lean`, with `a = m/2^j`, `c = k/2^j`. -/
+theorem cond_eq_labelPost (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
+    cond (incubator j m k) [wake, labelA] [heads] =
+      ENNReal.ofReal (labelPost (mix ((m : ℚ) / 2 ^ j) ((k : ℚ) / 2 ^ j) slot census) : ℝ) := by
+  rw [cond_labelA_heads j m k hmk, inc_weights,
+    mix_slot_census_post _ _ (by positivity) (by positivity) (by
+      have : (0 : ℚ) < m + k := by exact_mod_cast hpos
+      rw [← add_div]; positivity)]
+  have e : ((m : ℚ) / 2 ^ j + 2 * (k / 2 ^ j)) / (3 * (m / 2 ^ j) + 4 * (k / 2 ^ j)) =
+      ((m + 2 * k : ℕ) : ℚ) / ((3 * m + 4 * k : ℕ) : ℚ) := by
+    push_cast
+    have : (2 : ℚ) ^ j ≠ 0 := by positivity
+    field_simp
+  have hd : (0 : ℝ) < ((3 * m + 4 * k : ℕ) : ℝ) := by exact_mod_cast (by omega : 0 < 3 * m + 4 * k)
+  rw [e, Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast, ENNReal.ofReal_div_of_pos hd,
+    ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
+  push_cast
+  rfl
+
+/-! ## Every universal machine is a limit of universal machines that answer this way -/
+
+theorem M_wake_labelA_ne_zero (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
+    M (incubator j m k) [wake, labelA] ≠ 0 := by
+  rw [M_wake_labelA j m k hmk]
+  refine mul_ne_zero ?_ (inc_scale_ne_zero j)
+  have : (3 * m + 4 * k : ℕ) ≠ 0 := by omega
+  exact_mod_cast this
+
+/-- **Corollary.** For every universal `U` and all dyadic weights `a = m/2^j`, `c = k/2^j`
+(`0 < m + k ≤ 2^j`), the machines `switch n U (incubator j m k)` are universal and their
+post-label prediction of heads tends to `(a + 2c)/(3a + 4c)`. -/
+theorem universal_incubator {U : MonoMachine Obs} (hU : Universal U) (j m k : ℕ)
+    (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
+    (∀ n, Universal (switch n U (incubator j m k))) ∧
+      Filter.Tendsto (fun n => cond (switch n U (incubator j m k)) [wake, labelA] [heads])
+        Filter.atTop
+        (nhds (((m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j)) /
+          (3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j)))) := by
+  rw [← cond_labelA_heads j m k hmk]
+  exact universal_cond_unconstrained hU _ _ _ (M_wake_labelA_ne_zero j m k hmk hpos)
+
+/-- In particular, from any universal machine: universal machines whose `A`-observer
+prediction tends to the thirder `1/3`, and others whose prediction tends to the halfer `1/2`. -/
+theorem universal_thirder_and_halfer {U : MonoMachine Obs} (hU : Universal U) :
+    (∀ n, Universal (switch n U (incubator 0 1 0))) ∧
+      Filter.Tendsto (fun n => cond (switch n U (incubator 0 1 0)) [wake, labelA] [heads])
+        Filter.atTop (nhds 3⁻¹) ∧
+    (∀ n, Universal (switch n U (incubator 0 0 1))) ∧
+      Filter.Tendsto (fun n => cond (switch n U (incubator 0 0 1)) [wake, labelA] [heads])
+        Filter.atTop (nhds 2⁻¹) := by
+  obtain ⟨h1, h2⟩ := universal_cond_unconstrained hU (incubator 0 1 0) [wake, labelA] [heads]
+    (M_wake_labelA_ne_zero 0 1 0 (by norm_num) (by norm_num))
+  obtain ⟨h3, h4⟩ := universal_cond_unconstrained hU (incubator 0 0 1) [wake, labelA] [heads]
+    (M_wake_labelA_ne_zero 0 0 1 (by norm_num) (by norm_num))
+  rw [cond_slot 0 1 (by norm_num) (by norm_num)] at h2
+  rw [cond_census 0 1 (by norm_num) (by norm_num)] at h4
+  exact ⟨h1, h2, h3, h4⟩
+
+#print axioms universal_incubator
+#print axioms universal_thirder_and_halfer
+#print axioms cond_labelA_heads
+#print axioms cond_labelB_heads
+#print axioms preLabel_heads
+#print axioms cond_wake_heads_late
+#print axioms cond_early_heads
+#print axioms cond_slot
+#print axioms cond_census
+#print axioms cond_eq_labelPost
 
 end SOA.Solomonoff.Incubator

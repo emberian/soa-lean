@@ -185,7 +185,7 @@ theorem tapeMeasure_take_eq_shift_mem {k : ℕ} {w : List Bool} (hc : w.length =
   have hν_apply : ∀ T, MeasurableSet T →
       ν T = 2 ^ k * tapeMeasure {ω | ω.take k = w ∧ Tape.shift k ω ∈ T} := by
     intro T hT
-    simp only [ν, Measure.smul_apply, smul_eq_mul]
+    simp only [ν, smul_apply, smul_eq_mul]
     rw [Measure.map_apply (measurable_shift k) hT, Measure.restrict_apply (measurable_shift k hT)]
     congr 2
     ext ω
@@ -199,7 +199,7 @@ theorem tapeMeasure_take_eq_shift_mem {k : ℕ} {w : List Bool} (hc : w.length =
     have hset : {ω : Tape | ω.take k = w ∧ Tape.shift k ω ∈ (s : Set ℕ).pi t} =
         (↑(Finset.range k ∪ s.map (addRightEmbedding k)) : Set ℕ).pi t' := by
       ext ω
-      simp only [Set.mem_setOf_eq, Set.mem_pi, Finset.coe_union, Finset.coe_range,
+      simp only [Set.mem_ofPred_eq, Set.mem_pi, Finset.coe_union, Finset.coe_range,
         Finset.coe_map, Set.mem_union, Set.mem_Iio, Set.mem_image, Finset.mem_coe,
         addRightEmbedding_apply, Tape.shift_apply, Tape.take_eq_iff, t']
       constructor
@@ -212,7 +212,7 @@ theorem tapeMeasure_take_eq_shift_mem {k : ℕ} {w : List Bool} (hc : w.length =
       · intro H
         refine ⟨⟨rfl, fun i hi => ?_⟩, fun i hi => ?_⟩
         · have := H i (Or.inl hi)
-          rw [dif_pos hi] at this
+          rw [dite_eq_left_of_eq_true (eq_true hi)] at this
           exact Set.mem_singleton_iff.1 this
         · simpa using H (i + k) (Or.inr ⟨i, hi, rfl⟩)
     have hdisj : Disjoint (Finset.range k) (s.map (addRightEmbedding k)) := by
@@ -292,7 +292,7 @@ theorem measurePreserving_shift (k : ℕ) :
       Fintype.card_bool, Fintype.card_fin]
   have hset : Tape.shift k ⁻¹' S = {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} := by
     ext ω
-    simp only [Set.mem_preimage, Set.mem_setOf_eq, iff_and_self]
+    simp only [Set.mem_preimage, Set.mem_ofPred_eq, iff_and_self]
     intro _
     simp only [P, Finset.mem_image, Finset.mem_univ, true_and]
     exact ⟨_, rfl⟩
@@ -373,5 +373,117 @@ theorem Universal.mutual_dominance {U V : MonoMachine α} (hU : Universal U) (hV
   refine ⟨min C₁ C₂, by simp [hC₁, hC₂], fun h => ⟨?_, ?_⟩⟩
   · exact (mul_le_mul_left (min_le_left _ _) _).trans (h₁ h)
   · exact (mul_le_mul_left (min_le_right _ _) _).trans (h₂ h)
+
+/-! ### Armstrong's `P_L(h) = Σ_{q → h} 2^{-|q|}` for program-then-stream machines -/
+
+open InformationTheory
+
+/-- For a prefix-free set `D` of programs and any property `R` of programs, the probability that
+the tape begins with a program in `D` having property `R` is `Σ_{q ∈ D, R q} 2^{-|q|}`. -/
+theorem tapeMeasure_exists_prefix_mem {D : Set (List Bool)} (hD : IsPrefixFree D)
+    (R : List Bool → Prop) [DecidablePred R] :
+    tapeMeasure {ω | ∃ q ∈ D, ω.take q.length = q ∧ R q} =
+      ∑' q : D, if R q then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length else 0 := by
+  have hset : {ω : Tape | ∃ q ∈ D, ω.take q.length = q ∧ R q} =
+      ⋃ q ∈ D ∩ {q | R q}, {ω | ω.take q.length = q} := by
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Set.mem_inter_iff, exists_prop]
+    constructor
+    · rintro ⟨q, hq, h1, h2⟩
+      exact ⟨q, ⟨hq, h2⟩, h1⟩
+    · rintro ⟨q, ⟨hq, h2⟩, h1⟩
+      exact ⟨q, hq, h1, h2⟩
+  rw [hset, measure_biUnion (Set.to_countable _)]
+  · rw [tsum_subtype (D ∩ {q | R q}) (fun q => tapeMeasure {ω | ω.take q.length = q}),
+      tsum_subtype D (fun q => if R q then (2⁻¹ : ℝ≥0∞) ^ q.length else 0)]
+    congr 1
+    funext q
+    by_cases hq : q ∈ D <;> by_cases hR : R q <;>
+      simp [Set.indicator, hq, hR, tapeMeasure_take_eq rfl]
+  · intro q hq q' hq' hne
+    rw [Function.onFun, Set.disjoint_left]
+    intro ω h1 h2
+    rcases Tape.take_eq_take_prefix h1 h2 with h | h
+    · exact hne (hD _ hq.1 _ hq'.1 h)
+    · exact hne (hD _ hq'.1 _ hq.1 h).symm
+  · intro q _
+    exact measurableSet_take_eq _ _
+
+/-- `U` is a *program-then-stream* machine for the program set `D` with outputs `out`: while its
+input contains no complete program from `D` it outputs nothing, and once its input `p` begins with
+a program `q ∈ D` its output is `out q (p.length - q.length)`, the output of program `q` after
+`p.length - q.length` further steps (the further input bits only serve as a clock). Program `q`
+*outputs* `h` (Armstrong's `q → h`) when `∃ n, h <+: out q n`. -/
+def IsProgramMachine (U : MonoMachine α) (D : Set (List Bool)) (out : List Bool → ℕ → List α) :
+    Prop :=
+  ∀ p : List Bool, (∀ q ∈ D, q <+: p → U.run p = out q (p.length - q.length)) ∧
+    ((∀ q ∈ D, ¬ q <+: p) → U.run p = [])
+
+open scoped Classical in
+/-- **Armstrong's `P_L`.** For a program-then-stream machine over a prefix-free program set `D`,
+`M U h = Σ_{q ∈ D, q → h} 2^{-|q|}` for every nonempty `h`. (For `h = []` the left side is `1`
+while the right side is the Kraft sum `Σ_{q ∈ D} 2^{-|q|} ≤ 1`.) -/
+theorem M_eq_tsum_of_programMachine {U : MonoMachine α} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hD : IsPrefixFree D) (hU : IsProgramMachine U D out)
+    {h : List α} (hh : h ≠ []) :
+    M U h = ∑' q : D,
+      if ∃ n, h <+: out q n then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length else 0 := by
+  rw [M, ← tapeMeasure_exists_prefix_mem hD (fun q => ∃ n, h <+: out q n)]
+  congr 1
+  ext ω
+  constructor
+  · rintro ⟨N, hN⟩
+    by_cases hq : ∃ q ∈ D, q <+: ω.take N
+    · obtain ⟨q, hqD, hqp⟩ := hq
+      have hlen : q.length ≤ N := by simpa using hqp.length_le
+      refine ⟨q, hqD, (Tape.prefix_take_iff hlen).1 hqp, N - q.length, ?_⟩
+      have := (hU (ω.take N)).1 q hqD hqp
+      rw [this, Tape.length_take] at hN
+      exact hN
+    · push Not at hq
+      rw [(hU (ω.take N)).2 hq, List.prefix_nil] at hN
+      exact absurd hN hh
+  · rintro ⟨q, hqD, hq, n, hn⟩
+    have hqp : q <+: ω.take (q.length + n) := (Tape.prefix_take_iff (by simp)).2 hq
+    refine ⟨q.length + n, ?_⟩
+    rw [(hU _).1 q hqD hqp, Tape.length_take, Nat.add_sub_cancel_left]
+    exact hn
+
+/-! #### A concrete program-then-stream machine (the hypotheses above are satisfiable) -/
+
+/-- Reads one bit and outputs it: the program-then-stream machine for `D = {[false], [true]}`
+with `out q _ = q`. -/
+def firstBit : MonoMachine Bool where
+  run p := p.head?.toList
+  mono p q hpq := by
+    cases p with
+    | nil => exact List.nil_prefix
+    | cons b p' =>
+      obtain ⟨r, rfl⟩ := hpq
+      simp
+  comp := by
+    refine (Primrec.list_casesOn Primrec.id (Primrec.const [])
+      (Primrec.list_cons.comp (Primrec.fst.comp Primrec.snd) (Primrec.const [])).to₂).to_comp.of_eq
+      fun p => ?_
+    cases p <;> rfl
+
+theorem isPrefixFree_bits : IsPrefixFree ({[false], [true]} : Set (List Bool)) := by
+  intro x hx y hy hxy
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx hy
+  rcases hx with rfl | rfl <;> rcases hy with rfl | rfl <;> simp_all
+
+theorem isProgramMachine_firstBit :
+    IsProgramMachine firstBit {[false], [true]} (fun q _ => q) := by
+  intro p
+  constructor
+  · intro q hq hqp
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hq
+    obtain ⟨r, rfl⟩ := hqp
+    rcases hq with rfl | rfl <;> rfl
+  · intro H
+    cases p with
+    | nil => rfl
+    | cons b p' =>
+      exact absurd (List.prefix_append [b] p') (H [b] (by cases b <;> simp))
 
 end SOA.Solomonoff

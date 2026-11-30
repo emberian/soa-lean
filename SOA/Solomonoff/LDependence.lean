@@ -212,4 +212,71 @@ theorem universal_cond_unconstrained {U : MonoMachine α} (hU : Universal U)
       Tendsto (fun k => cond (switch k U D) h h') atTop (𝓝 (cond D h h')) :=
   ⟨fun k => switch_universal k D hU, tendsto_cond_switch U D h h' hD⟩
 
+/-! ### Quantitative version -/
+
+theorem ldep_M_append_le (T : MonoMachine α) (h h' : List α) : M T (h ++ h') ≤ M T h :=
+  measure_mono fun _ ⟨n, hn⟩ => ⟨n, (List.prefix_append h h').trans hn⟩
+
+theorem ldep_real_bound {A x y X Y : ℝ} (hA0 : 0 < A) (hA : A ≤ 1 / 2) (hx0 : 0 ≤ x)
+    (hx1 : x ≤ 1) (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hX0 : 0 ≤ X) (hXY : X ≤ Y) (hY : 0 < Y) :
+    |(A * x + (1 - A) * X) / (A * y + (1 - A) * Y) - X / Y| ≤ 2 * A / Y := by
+  have hDn : 0 < A * y + (1 - A) * Y := by nlinarith
+  have hDn' : (1 - A) * Y ≤ A * y + (1 - A) * Y := by nlinarith
+  rw [div_sub_div _ _ hDn.ne' hY.ne', abs_div, abs_of_pos (mul_pos hDn hY)]
+  have hnum : (A * x + (1 - A) * X) * Y - (A * y + (1 - A) * Y) * X = A * (x * Y - y * X) := by
+    ring
+  rw [hnum, div_le_div_iff₀ (mul_pos hDn hY) hY, abs_mul, abs_of_pos hA0]
+  have h1 : |x * Y - y * X| ≤ Y := by
+    rw [abs_le]; constructor <;> nlinarith
+  have h2 : A * |x * Y - y * X| * Y ≤ A * Y * Y := by
+    have := mul_le_mul_of_nonneg_left h1 hA0.le
+    nlinarith
+  have h3 : A * Y * Y ≤ 2 * A * ((A * y + (1 - A) * Y) * Y) := by
+    have : Y ≤ 2 * (A * y + (1 - A) * Y) := by nlinarith
+    have := mul_le_mul_of_nonneg_left this (mul_nonneg hA0.le hY.le)
+    nlinarith
+  linarith
+
+/-- **Quantitative headline.** For `k ≥ 1` the switch machine's conditional prediction is within
+`2 * 2⁻¹ ^ k / M D h` of `D`'s (as real numbers). So `2 * 2⁻¹ ^ k < ε * M D h` gives error `< ε`. -/
+theorem cond_switch_error (U D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) {k : ℕ}
+    (hk : 1 ≤ k) :
+    |(cond (switch k U D) h h').toReal - (cond D h h').toReal| ≤
+      2 * (2⁻¹ : ℝ) ^ k / (M D h).toReal := by
+  have fin : ∀ (T : MonoMachine α) (g : List α), M T g ≠ ⊤ := fun T g =>
+    ne_top_of_le_ne_top ENNReal.one_ne_top (ldep_M_le_one T g)
+  have hreal : ∀ (T : MonoMachine α) (g : List α), (M T g).toReal ≤ 1 := fun T g =>
+    ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using ldep_M_le_one T g)
+  have ha : ((2⁻¹ : ℝ≥0∞) ^ k).toReal = (2⁻¹ : ℝ) ^ k := by
+    simp [ENNReal.toReal_pow, ENNReal.toReal_inv]
+  have hale : (2⁻¹ : ℝ≥0∞) ^ k ≤ 1 := pow_le_one₀ (by positivity) (ENNReal.inv_le_one.2 one_le_two)
+  have hfa : (2⁻¹ : ℝ≥0∞) ^ k ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hale
+  have hsub : (1 - (2⁻¹ : ℝ≥0∞) ^ k).toReal = 1 - (2⁻¹ : ℝ) ^ k := by
+    rw [ENNReal.toReal_sub_of_le hale ENNReal.one_ne_top, ha, ENNReal.toReal_one]
+  have hfs : (1 - (2⁻¹ : ℝ≥0∞) ^ k) ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top tsub_le_self
+  unfold cond
+  simp only [M_switch]
+  rw [ENNReal.toReal_div, ENNReal.toReal_div,
+    ENNReal.toReal_add (ENNReal.mul_ne_top hfa (fin _ _)) (ENNReal.mul_ne_top hfs (fin _ _)),
+    ENNReal.toReal_add (ENNReal.mul_ne_top hfa (fin _ _)) (ENNReal.mul_ne_top hfs (fin _ _))]
+  simp only [ENNReal.toReal_mul, ha, hsub]
+  apply ldep_real_bound
+  · positivity
+  · calc (2⁻¹ : ℝ) ^ k ≤ 2⁻¹ ^ 1 := pow_le_pow_of_le_one (by norm_num) (by norm_num) hk
+      _ = 1 / 2 := by norm_num
+  · exact ENNReal.toReal_nonneg
+  · exact hreal _ _
+  · exact ENNReal.toReal_nonneg
+  · exact hreal _ _
+  · exact ENNReal.toReal_nonneg
+  · exact ENNReal.toReal_mono (fin _ _) (ldep_M_append_le D h h')
+  · exact ENNReal.toReal_pos hD (fin _ _)
+
 end SOA.Solomonoff
+
+#print axioms SOA.Solomonoff.M_switch
+#print axioms SOA.Solomonoff.tendsto_cond_switch
+#print axioms SOA.Solomonoff.universal_cond_unconstrained
+#print axioms SOA.Solomonoff.switch_universal
+#print axioms SOA.Solomonoff.Simulates.trans
+#print axioms SOA.Solomonoff.cond_switch_error

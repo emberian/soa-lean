@@ -15,20 +15,24 @@ Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem de
 | `SOA/General.lean` | any measurable world space, any finite set of candidate observers, `ℝ≥0∞` weights |
 | `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (work in progress, see below) |
 
-## Status of `SOA/Solomonoff/` (work in progress)
+## `SOA/Solomonoff/`: the same results for real universal machines
 
-The aim is to replace the assumed program decomposition with real universal machines.
+Solomonoff's semimeasure, built from scratch: monotone machines on fair-coin tapes, with
+`M U h` = the probability that `U`'s output begins with `h`. Everything below builds, and every
+headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 
-| file | status |
+| file | main results |
 |---|---|
-| `Basic.lean` | frozen definitions: monotone machines, the tape measure, `M`, `cond`, `Simulates`, `Universal`. Builds. |
-| `Universal.lean` | **done**: `exists_universal : ∃ U : MonoMachine α, Universal U`, built explicitly from `Nat.Partrec.Code.evaln`, with a `Primrec` run function. Axioms: the standard three. |
-| `Audit.lean` | the `Universal` predicate is not trivial: `silent_not_universal`. |
-| `Measure.lean` | in progress: cylinder measures, independence of tape blocks, semimeasure inequalities, dominance (`Simulates U T c → 2^{-|c|} M_T ≤ M_U`). |
-| `Combinators.lean`, `LDependence.lean` | in progress: universality does not constrain any finite conditional prediction. |
-| `Incubator.lean` | in progress: an explicit computable incubator machine whose exact conditional is `(a+2c)/(3a+4c)`. |
+| `Basic.lean` | definitions: `MonoMachine`, `tapeMeasure`, `M`, `cond`, `Simulates`, `Universal` |
+| `Universal.lean` | `exists_universal : ∃ U : MonoMachine α, Universal U`, built explicitly from `Nat.Partrec.Code.evaln`; its run function is `Primrec` |
+| `Audit.lean` | `silent_not_universal`: the `Universal` predicate is not trivial |
+| `Measure.lean` | `M` is a semimeasure (`M_nil`, `M_le_one`, `sum_M_append_singleton_le`); cylinder and block-independence lemmas; dominance `Simulates.dominates`, `Universal.mutual_dominance` (the invariance theorem); `M_eq_tsum_of_programMachine`: Stuart's `P_L(h) = Σ_{q→h} 2^{-|q|}` over a prefix-free program set *is* `M`, for `h ≠ []` |
+| `Combinators.lean` | `Simulates.trans`; the `switch k U D` machine (U behind `k` zero bits, D otherwise) is universal whenever U is |
+| `LDependence.lean` | `universal_cond_unconstrained`: for any universal `U` and any machine `D`, universal machines' conditional `cond _ h h'` converge to `D`'s. `cond_switch_error` gives the rate `2·2^{-k}/M_D(h)`. Universality constrains no finite conditional prediction. |
+| `Incubator.lean` | an explicit computable incubator machine (world bits, slot/census bridge with dyadic weights `a`, `c`, index bit, reveal). `cond (incubator j m k) [wake, labelA] [heads] = (a+2c)/(3a+4c)` exactly, and `cond_eq_labelPost` matches the toy model's `labelPost`. Pre-label: `preLabel_heads`, `cond_early_heads` give the same value. `universal_thirder_and_halfer`: from any universal machine, universal machines whose Sleeping-Beauty prediction tends to `1/3`, and others tending to `1/2`. |
 
-Files marked "in progress" may not compile yet. `lake build SOA SOA.General SOA.Solomonoff.Universal SOA.Solomonoff.Audit` builds everything marked done.
+Known cleanup: `LDependence.lean` (`ldep_*`) and `Incubator.lean` (`inc_*`) re-prove a few
+tape lemmas that `Measure.lean` also proves, because they were written in parallel.
 
 ## The model
 
