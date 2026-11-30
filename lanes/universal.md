@@ -29,3 +29,16 @@
   counts k (heads) vs 2k+1 (tails), SSA answer is exactly (1+1/2)⁻¹ = 2/3 at every k, SIA 1/2.
   `dilutedBy_heads_only_not_sia`: bystanders only in heads worlds, limit 0.
 - Instance binders made per-declaration (no `omit`), docstrings.
+
+## Round 3: Complexity.lean (Kolmogorov complexity)
+- Definition chosen: `Km U h` = shortest cylinder program (every tape beginning with q makes U's
+  output begin with h); `KU U x := Km U [x]`. Works for any frozen-universal U (e.g.
+  universalMachine), not the prefixUniversalMachine: programs of progMachine include clock bits,
+  so their length is not |c| + |q|.
+- Proved: Simulates.Km_le, Universal.Km_le / KU_le (invariance over all monotone machines),
+  PrefixMachine (partial computable, prefix-free domain) + KP + toMono, Universal.KU_le_KP,
+  Universal.Km_map_le / KU_map_le (computable f), twoPowNeg_Km_le_M (2^{-Km} ≤ M, const 1),
+  tsum_twoPowNeg_KU_le_one (Kraft), Universal.Km_lt_top / KU_lt_top, exists_lt_KU (unbounded
+  over infinite alphabets), PrefixMachine.pure + KP_pure instance.
+- Not done: converse KP_univ ≤ KU + c; pairing/conditional K (cylinder programs are not
+  self-delimiting, so concatenations cannot be parsed without the converse).
