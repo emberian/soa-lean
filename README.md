@@ -1,12 +1,21 @@
-# SOA, formalised: where the halfer/thirder split comes from
+# Anthropics on observer streams, formalised
 
 [![build](https://github.com/emberian/soa-lean/actions/workflows/build.yml/badge.svg)](https://github.com/emberian/soa-lean/actions/workflows/build.yml)
 
-An audit of Stuart Armstrong, [*Stream of Observations Assumption (SOA): a consistent
-anthropic probability theory that seems to avoid the paradoxes*](https://www.lesswrong.com/posts/T2wrZFgALd7i5DCzC)
-(LessWrong, 2026-11-29). Stuart says in the comments that a "useful full
-formalisation" is still missing. This repo gives one for the part of the post that carries
-its main claim.
+A machine-checked theory of anthropic reasoning in which the prior is Solomonoff's universal
+semimeasure over an observer's own stream of observations, rather than a prior over worlds. A
+program that outputs your stream has to generate a world, pick *whose* stream to output (a
+**bridge**), and generate that observer's life. Classical anthropic theories reappear as kinds
+of bridge: a census over a reference class is SSA, a fixed-address bridge is SIA, and a test on
+the stream's content is SSA over the observers who pass it. The repo builds this from the
+machines up: an explicit universal machine, the invariance and convergence theorems, Kolmogorov
+complexity, and composite world/bridge/life machines whose semimeasure *is* the bridge mixture.
+It then works out what follows.
+
+The starting point was Stuart Armstrong's [*Stream of Observations Assumption
+(SOA)*](https://www.lesswrong.com/posts/T2wrZFgALd7i5DCzC) (LessWrong, 2026-11-29), which proposes
+this prior. Its Sleeping Beauty / Sailor's Child analysis is one application here. The
+development is not limited to it; see "Further directions" below.
 
 Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem depends only on
 `propext`, `Classical.choice` and `Quot.sound`.
@@ -133,6 +142,20 @@ The results say *what* the answer depends on (bridge description length, and the
 bridge's reference class relative to the experiment). For stream-blind bridges the post's
 validation/divergence story does not enter. For content-addressed bridges it can enter,
 through which tests are cheap; see `ContentAddressed.lean`.
+
+## Further directions (in progress)
+
+- **Anthropic shadow and quantum immortality** (`SOA/Shadow.lean`). A semimeasure loses mass
+  when a stream ends. Conjecture: conditioning *with* that loss (SOA) makes survival ordinary
+  evidence of low risk, with no shadow and no quantum immortality. Renormalising over
+  continuing streams gives both, and they are the same switch.
+- **Anthropic decision theory as bridges** (`SOA/Decision.lean`). Slot posterior with per-copy
+  payoff ≡ world prior with total payoff; census posterior ≡ world prior with average payoff.
+- **Validation cancels** (`SOA/Validation.lean`). The life may depend arbitrarily on an
+  environment/world-model independent of the experiment, and the validation integral still
+  cancels. Plus §2.2 asymmetric duplication (`SOA/Duplication.lean`).
+- Next: Doomsday and birth rank as bridges; the Kraft–Chaitin theorem (the converse
+  complexity bound).
 
 ## Corrections to the Gemini draft this started from
 
