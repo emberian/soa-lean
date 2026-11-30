@@ -58,3 +58,17 @@ statement: predicate-bridge SOA is a halfer to the extent a cheap test matches e
 sharing your non-indexical content. Order of information is irrelevant at equal test prices
 (late_eq_early). Untold Sailor: no cheap pair test + null prefix diluted -> thirder-leaning.
 Told Sailor: cheap pair test "told" -> halfer-leaning, diverging from Stuart's verdict.
+
+## Round 3 (referee audit)
+- Sailor's children now have distinct lives: sailorLife r = [room r, childhood r, validate],
+  toldLife r = [room r, childhood r, told, validate]; earlyLife is early-label Beauty only.
+- sailor_rest_not_pair: no label-blind rest test matches both untold lives. sailor_rest 1/3,
+  sailor_null (n+2)/(3n+4), sailor_pair_mix (a+b)/(3a+2b) for any both-matching test.
+- Pricing with lane B's KU: Test codes (start/rest/both/told), testWeight U t = 2^{-KU U t};
+  testWeight_rest_ge (∃ c uniform, 2^{-c} w(start g) ≤ w(rest g.tail), via KU_map_le on
+  dropLabel); testWeight_finite (Kraft); earlyBeauty_priced ((1+2^{-c})/(3+2·2^{-c}) ≤ P);
+  told_priced (δ·w(single) ≤ w(told) ⇒ (1+δ)/(3+2δ) ≤ P); untold_priced (hypothesis hpair:
+  w(t) ≤ ε w(single) for a both-matching t ⇒ P ≤ (1+ε)/(3+2ε)). hpair is a lower bound on K,
+  not available; it is the only hypothesis separating told from untold.
+- Docs: post_censusTarget restored; prefix reading ≠ Stuart's rule; late_eq_early assumes equal
+  pricing = condition 4.

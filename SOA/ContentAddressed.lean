@@ -1,4 +1,5 @@
 import SOA.General
+import SOA.Solomonoff.Complexity
 
 /-!
 # Content-addressed and predicate bridges
@@ -25,7 +26,12 @@ incubator and Sailor's Child problems.
 * `post_censusBridge`: a census over any reference class `R` is SSA(`R`) for every history.
 * `post_predCensus`: a **predicate census** ("pick uniformly among observers whose stream
   satisfies `φ`") is SSA with reference class `select P φ`; `post_censusTarget` is the case
-  `φ = startsWith g`, SSA over "observers sharing my history up to `g`".
+  `φ = startsWith g`: SSA over the observers whose history begins with `g`. This prefix
+  reading is *not* Armstrong's rule ("the agents you could be / could have been", which
+  includes the post-anthropic copy who does not share your history): read literally after the
+  label it gives `1/3` (`lateBeauty_full`), and for §1.8 its only both-copy target is the null
+  history, diluted by bystanders (`early_null`). Matching the other copy after the divergence
+  needs a non-prefix, label-blind test (`restIsShared`, `Test.rest`).
 * `post_predHalt`, `post_haltTarget`: the **halting** version ("name an observer, output it if
   its stream satisfies `φ`, else halt") is SIA, for every history whose continuations satisfy `φ`.
 * `post_firstTarget_self`: "output the first observer with history `g`" is existential
@@ -44,7 +50,7 @@ experimental places and `n` bystanders who are always alive (`population n life`
   label `(2w₀ + w_A + w_B)/(4w₀ + 3w_A + 3w_B)` (`lateBeauty_mix_pre`); equal when
   `w_A = w_B` (`lateBeauty_pre_eq_post`). The evidence ratio shared : room-A target is `4/3`
   before the label and `2/3` after (`lateBeauty_evidence`): history moves bridge weights.
-* Early label / untold Sailor's child (`earlyLife r = [room r, validate]`): target "null
+* Early-label Beauty (`earlyLife r = [room r, validate]`): target "null
   history" (shared with the bystanders) gives `(n+2)/(3n+4)` (`early_null`), target "own
   place" `1/3` (`early_full`, halting version `early_halt`), the §1.8 orbit `{h_A, f h_A}`
   `1/2` (`early_orbit`). Single target (`a`) plus orbit (`b`): `(a + b)/(3a + 2b)`
@@ -54,27 +60,46 @@ experimental places and `n` bystanders who are always alive (`population n life`
 * **Order invariance** (`late_eq_early`): price each bridge by its test. Early-label Beauty
   with the label-blind pair test `restIsShared` and the two full histories gives
   `(w_P + w_A)/(2w_P + 3w_A)` (`earlyBeauty_mix`), the same function of the weights as
-  late-label Beauty (`lateBeauty_mix`). With equal weights the order in which the label arrives
-  is irrelevant. This supports Armstrong's §1.8 *answer* (same as §1.6) by a mechanism other
-  than his condition 4.
-* Told Sailor's child (`toldLife r = [room r, told, validate]`): the predicate "has been
-  told who the father is" gives `1/2` (`told_shared`); mixed with the single target,
-  `(a + c)/(3a + 2c)` (`told_mix`).
+  late-label Beauty (`lateBeauty_mix`). `late_eq_early` *assumes* the label-blind pair test is
+  priced like the shared prefix; a cheap test matching `h_A` and `f h_A` is exactly
+  Armstrong's §1.8 condition 4, so this lands on his condition 4. `earlyBeauty_priced` proves
+  the needed price comparison from `KU` (`testWeight_rest_ge`: dropping the label costs a
+  constant `c` depending only on the universal machine), giving the bound
+  `(1 + 2^{-c})/(3 + 2·2^{-c}) ≤ P(H | h_A)` uniformly in the content.
+* Untold Sailor's child (`sailorLife r = [room r, childhood r, validate]`, lives differ after
+  the divergence): no label-blind rest test matches both (`sailor_rest_not_pair`); the own-rest
+  test gives `1/3` (`sailor_rest`), the null target `(n+2)/(3n+4)` (`sailor_null`); single
+  test plus any test matching both lives gives `(a + b)/(3a + 2b)` (`sailor_pair_mix`).
+* Told Sailor's child (`toldLife r = [room r, childhood r, told, validate]`): the predicate
+  "has been told who the father is" gives `1/2` (`told_shared`); mixed with the single
+  target, `(a + c)/(3a + 2c)` (`told_mix`, `told_mix_full`).
+* Pricing (`Test`, `testWeight U t = 2^{-KU U t}`): `testWeight_rest_ge`,
+  `testWeight_finite`, `earlyBeauty_priced`, `told_priced`, `untold_priced`.
 
 The weights `a i` stand for `2^{-K(test)}`; nothing here computes `K`. Every comparison between
 weights (such as `b ≤ a` in `early_orbit_mix_le`) is a hypothesis.
 
 ## Verdict
 
-SOA via predicate bridges is a halfer to the extent that there is a cheap test matching exactly
-the copies that share your non-indexical content (`post_predCensus`, the mixtures above). The
-untold Sailor's children have no cheap pair test, and their shared null prefix is diluted by
-bystanders (`early_null`): thirder-leaning. Told Sailor's children have one ("told the father
-is #ID", `told_shared`, `told_mix`): halfer-leaning, which diverges from Armstrong's own
-thirder verdict for the Sailor's child.
-
-Reference: S. Armstrong, *Stream of Observations Assumption* (LessWrong, 2026-11-29), §1.6–1.8,
-saved in `source/post.md`.
+Census bridges priced by `2^{-K(test)}` give SSA over whatever their test matches. The answer
+leans halfer exactly to the extent that some cheap test matches both copies that share the
+non-indexical content of your stream, the copy you are and the one you could have been.
+* Early-label Beauty: the label-blind test is the single test with the label dropped, and that
+  costs at most a constant (`testWeight_rest_ge`, from `Universal.KU_map_le`). So the halfer
+  part is bounded below uniformly (`earlyBeauty_priced`). This is Armstrong's condition 4,
+  proved for this case rather than assumed.
+* Told Sailor's child: if the token test "told the father is #ID" weighs at least `δ` times
+  the single-history test, the answer is at least `(1 + δ)/(3 + 2δ)` (`told_priced`). The
+  comparison is a hypothesis. The model has one told life, so "most lives" is not expressible
+  here, and the token's own cost (it must encode the ID) is not analysed. Kraft
+  (`testWeight_finite`) is the heuristic reason to expect it: long single histories are
+  eventually lighter than any fixed test. Armstrong's verdict for the Sailor's child is thirder;
+  he does not discuss a told child.
+* Untold Sailor's child: no label-blind test matches both lives (`sailor_rest_not_pair`). The
+  thirder answer (`untold_priced`) needs one hypothesis, `hpair`: every test matching both
+  lives costs `log₂(1/ε)` bits more than one life. That is a *lower* bound on complexity, the
+  direction `SOA.Solomonoff.Complexity` does not provide. It is the only hypothesis separating
+  the told and untold children.
 -/
 
 open MeasureTheory
@@ -234,6 +259,12 @@ theorem post_predCensus (μ : Measure W) (P : Population W O α) (φ : List α �
     post μ P (predCensus P φ) h E = ssaPost μ P (select P φ) h E :=
   post_censusBridge μ P _ h E
 
+/-- A census over a content target `g` is SSA over the observers whose history begins with
+`g`. -/
+theorem post_censusTarget (μ : Measure W) (P : Population W O α) (g h : List α) (E : Set W) :
+    post μ P (censusTarget P g) h E = ssaPost μ P (matching P g) h E :=
+  post_predCensus μ P _ h E
+
 /-- **A predicate halting bridge is SIA** for every history all of whose continuations satisfy
 `φ`. -/
 theorem post_predHalt (μ : Measure W) (P : Population W O α) {φ : List α → Bool} {h : List α}
@@ -357,7 +388,34 @@ inductive Signal
   | told
   /-- A bystander's life, unrelated to the experiment. -/
   | elsewhere
+  /-- An episode of a life (canals, the American Revolution, …), indexed by `k`. -/
+  | scene (k : ℕ)
   deriving DecidableEq
+
+/-- `Signal` as `Fin 5 ⊕ ℕ`. -/
+def Signal.equivSum : Signal ≃ Fin 5 ⊕ ℕ where
+  toFun
+    | .validate => .inl 0
+    | .room true => .inl 1
+    | .room false => .inl 2
+    | .told => .inl 3
+    | .elsewhere => .inl 4
+    | .scene k => .inr k
+  invFun
+    | .inl 0 => .validate
+    | .inl 1 => .room true
+    | .inl 2 => .room false
+    | .inl 3 => .told
+    | .inl 4 => .elsewhere
+    | .inr k => .scene k
+  left_inv x := by
+    rcases x with _ | ⟨_ | _⟩ | _ | _ | _ <;> rfl
+  right_inv x := by
+    rcases x with i | k
+    · fin_cases i <;> rfl
+    · rfl
+
+instance : Primcodable Signal := Primcodable.ofEquiv _ Signal.equivSum
 
 /-- Observers: the two experimental places and `n` bystanders. -/
 abbrev Agent (n : ℕ) := Bool ⊕ Fin n
@@ -376,11 +434,21 @@ def population (n : ℕ) (life : Bool → List Signal) : Population World (Agent
 /-- Figure 1: validation, then the room label. -/
 def lateLife (r : Bool) : List Signal := [Signal.validate, Signal.room r]
 
-/-- Figure 3 / the Sailor's child: the place first, then validation. -/
+/-- Figure 3, early-label Beauty: the room label first, then the validation history, which is
+the same for both copies. -/
 def earlyLife (r : Bool) : List Signal := [Signal.room r, Signal.validate]
 
-/-- The Sailor's child who is told "your father is sailor #ID" before validating. -/
-def toldLife (r : Bool) : List Signal := [Signal.room r, Signal.told, Signal.validate]
+/-- The scene that fills the Amsterdam (`true`) or Boston (`false`) childhood. -/
+def childhood (r : Bool) : Signal := Signal.scene (if r then 0 else 1)
+
+/-- The untold Sailor's child: city of birth, then a childhood whose content differs between
+the two cities, then validation. No label-blind test matches both lives
+(`sailor_rest_not_pair`). -/
+def sailorLife (r : Bool) : List Signal := [Signal.room r, childhood r, Signal.validate]
+
+/-- The told Sailor's child: as `sailorLife`, but told "your father is sailor #ID" before
+validating. The two lives still differ in content. -/
+def toldLife (r : Bool) : List Signal := [Signal.room r, childhood r, Signal.told, Signal.validate]
 
 /-- Counting the observers a predicate selects in the four-world population. -/
 theorem card_select_population (n : ℕ) (life : Bool → List Signal) (φ : List Signal → Bool)
@@ -584,7 +652,7 @@ theorem null_formula (n : ℕ) :
 section Early
 variable (n : ℕ)
 
-/-- Sailor's child (or early-label Beauty), target = the null history before the divergence,
+/-- Early-label Beauty, target = the null history before the divergence,
 shared with the `n` bystanders: SSA over everybody. -/
 theorem early_null :
     post prior (population n earlyLife) (censusTarget (population n earlyLife) [])
@@ -740,12 +808,12 @@ theorem earlyBeauty_mix (wP wA wB : ℝ≥0∞) :
 
 end Early
 
-/-- **Order invariance for predicate bridges.** Price each bridge by its test. Late-label
-Beauty has the tests {shared pre-label prefix, full `A` history, full `B` history}; early-label
-Beauty has {label-blind "the rest is the shared content", full `A`, full `B`}. Both have one
-test matching the two copies and two matching one copy each, so with equal weights
-(`w_shared = w_pair`) the two posteriors on heads agree: the order in which the label arrives
-is irrelevant. -/
+/-- **Order invariance at equal prices.** Late-label Beauty has the tests {shared pre-label
+prefix, full `A` history, full `B` history}; early-label Beauty has {label-blind "the rest is
+the shared content", full `A`, full `B`}. Both have one test matching the two copies and two
+matching one copy each, so if the pair test is priced like the shared prefix the posteriors
+agree. That pricing assumption is Armstrong's §1.8 condition 4 (a cheap test matching `h_A`
+and `f h_A`); `earlyBeauty_priced` derives the price comparison from `KU`. -/
 theorem late_eq_early (n : ℕ) (w wA wB : ℝ≥0∞) :
     post prior (population n lateLife) (lateTargets n w wA wB) (lateLife true) headsEv =
       post prior (population n earlyLife) (earlyTargets n w wA wB) (earlyLife true) headsEv := by
@@ -763,14 +831,15 @@ theorem told_shared :
     post prior (population n toldLife) (predCensus (population n toldLife) toldPred)
       (toldLife true) headsEv = 2⁻¹ := by
   rw [post_predCensus, ssaPost, post_heads]
-  simp only [toldLife, ssaWeight_population, toldPred, startsWith, card_select_population,
-    aliveIn, Bool.not_true, BEq.rfl, Bool.or_true, List.mem_cons, reduceCtorEq,
-    List.not_mem_nil, or_self, or_false, or_true, decide_true, List.prefix_rfl,
-    Bool.and_self, and_self, ↓reduceIte, beq_false, Bool.or_self, Bool.false_eq_true,
-    List.cons_prefix_cons, Signal.room.injEq, Bool.true_eq_false, and_true, decide_false,
-    Bool.and_false, add_zero, List.prefix_nil, Nat.cast_one, inv_one, mul_one, beq_true,
-    and_false, CharP.cast_eq_zero, zero_add, Bool.not_false, Bool.or_false, Nat.reduceAdd,
-    Nat.cast_ofNat, one_mul, one_div, inv_inj]
+  simp only [toldLife, childhood, ↓reduceIte, ssaWeight_population, toldPred, startsWith,
+    card_select_population, aliveIn, Bool.not_true, BEq.rfl, Bool.or_true, List.mem_cons,
+    reduceCtorEq, List.not_mem_nil, or_self, or_false, or_true, decide_true,
+    List.prefix_rfl, Bool.and_self, and_self, beq_false, Bool.or_self, Bool.false_eq_true,
+    List.cons_prefix_cons, Signal.room.injEq, Bool.true_eq_false, Signal.scene.injEq,
+    zero_ne_one, and_true, decide_false, Bool.and_false, add_zero, List.prefix_nil,
+    Nat.cast_one, inv_one, mul_one, beq_true, and_false, CharP.cast_eq_zero, zero_add,
+    Bool.not_false, Bool.or_false, Nat.reduceAdd, Nat.cast_ofNat, one_mul, one_div,
+    inv_inj]
   rw [ENNReal.inv_two_add_inv_two, one_add_one_eq_two]
 
 /-- The told child, target = own childhood `[room A]`: **thirder**. -/
@@ -778,17 +847,18 @@ theorem told_single :
     post prior (population n toldLife) (censusTarget (population n toldLife) [Signal.room true])
       (toldLife true) headsEv = 3⁻¹ := by
   rw [censusTarget, post_predCensus, ssaPost, post_heads]
-  simp only [toldLife, ssaWeight_population, startsWith, card_select_population, aliveIn,
-    Bool.not_true, BEq.rfl, Bool.or_true, List.cons_prefix_cons, List.nil_prefix,
-    and_self, decide_true, List.prefix_rfl, Bool.and_self, ↓reduceIte, beq_false,
-    Bool.or_self, Bool.false_eq_true, Signal.room.injEq, Bool.true_eq_false, and_true,
-    decide_false, add_zero, reduceCtorEq, List.prefix_nil, Nat.cast_one, inv_one, mul_one,
-    beq_true, and_false, CharP.cast_eq_zero, ENNReal.inv_zero, zero_mul, Bool.not_false,
-    Bool.or_false, one_div, inv_inj]
+  simp only [toldLife, childhood, ↓reduceIte, ssaWeight_population, startsWith,
+    card_select_population, aliveIn, Bool.not_true, BEq.rfl, Bool.or_true,
+    List.cons_prefix_cons, List.nil_prefix, and_self, decide_true, List.prefix_rfl,
+    Bool.and_self, beq_false, Bool.or_self, Bool.false_eq_true, Signal.room.injEq,
+    Bool.true_eq_false, and_true, decide_false, Signal.scene.injEq, zero_ne_one, add_zero,
+    reduceCtorEq, List.prefix_nil, Nat.cast_one, inv_one, mul_one, beq_true, and_false,
+    CharP.cast_eq_zero, ENNReal.inv_zero, zero_mul, Bool.not_false, Bool.or_false,
+    one_div, inv_inj]
   norm_num
 
-/-- (H3) Mixture of the single target (weight `a`) and the "told" predicate (weight `c`):
-`(a + c)/(3a + 2c)`. With `K(told) ≤ K(single) + O(1)` the halfer part is not suppressed. -/
+/-- (H3) Mixture of the single test `[room A]` (weight `a`) and the "told" predicate
+(weight `c`): `(a + c)/(3a + 2c)`. -/
 theorem told_mix (a c : ℝ≥0∞) :
     post prior (population n toldLife)
       (censusMix ![a, c] ![select (population n toldLife) (startsWith [Signal.room true]),
@@ -797,30 +867,306 @@ theorem told_mix (a c : ℝ≥0∞) :
   rw [post_censusMix _ _ _ _ _ (fun _ => measurable_of_countable _)]
   simp only [evidence, setLIntegral_prior, lintegral_prior, Fin.sum_univ_two,
     Matrix.cons_val_zero, Matrix.cons_val_one]
-  simp only [headsEv, toldLife, Set.indicator_apply, Set.mem_ofPred_eq,
-    ssaWeight_population, startsWith, card_select_population, aliveIn, beq_true,
-    Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, List.cons_prefix_cons,
-    List.nil_prefix, and_self, decide_true, List.prefix_rfl, Bool.and_self, and_true,
-    beq_false, Signal.room.injEq, Bool.true_eq_false, decide_false, Bool.false_eq_true,
-    and_false, ↓reduceIte, add_zero, reduceCtorEq, List.prefix_nil, Nat.cast_ite,
-    Nat.cast_one, CharP.cast_eq_zero, ite_mul, one_mul, zero_mul, Fintype.sum_prod_type,
+  simp only [headsEv, toldLife, childhood, ↓reduceIte, Set.indicator_apply,
+    Set.mem_ofPred_eq, ssaWeight_population, startsWith, card_select_population, aliveIn,
+    beq_true, Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
+    List.cons_prefix_cons, List.nil_prefix, and_self, decide_true, List.prefix_rfl,
+    Bool.and_self, and_true, beq_false, Bool.false_eq_true, Signal.room.injEq,
+    Bool.true_eq_false, decide_false, Signal.scene.injEq, zero_ne_one, and_false,
+    add_zero, reduceCtorEq, List.prefix_nil, Nat.cast_ite, Nat.cast_one,
+    CharP.cast_eq_zero, ite_mul, one_mul, zero_mul, Fintype.sum_prod_type,
     Fintype.univ_bool, Finset.sum_ite_irrel, Finset.mem_singleton, not_false_eq_true,
     Finset.sum_insert, or_true, inv_one, Finset.sum_singleton, or_false,
     Finset.sum_const_zero, Finset.sum_ite_eq', Finset.mem_insert, mul_one, toldPred,
     List.mem_cons, List.not_mem_nil, or_self, Bool.and_false, Nat.cast_add]
   exact orbit_algebra a c
 
+/-- The same with the single test = the child's whole history. -/
+theorem told_mix_full (a c : ℝ≥0∞) :
+    post prior (population n toldLife)
+      (censusMix ![a, c] ![select (population n toldLife) (startsWith (toldLife true)),
+        select (population n toldLife) toldPred])
+      (toldLife true) headsEv = (a + c) / (3 * a + 2 * c) := by
+  rw [post_censusMix _ _ _ _ _ (fun _ => measurable_of_countable _)]
+  simp only [evidence, setLIntegral_prior, lintegral_prior, Fin.sum_univ_two,
+    Matrix.cons_val_zero, Matrix.cons_val_one]
+  simp only [headsEv, toldLife, childhood, ↓reduceIte, Set.indicator_apply,
+    Set.mem_ofPred_eq, ssaWeight_population, startsWith, Bool.and_self,
+    card_select_population, aliveIn, beq_true, Bool.or_eq_true, Bool.not_eq_eq_eq_not,
+    Bool.not_true, List.prefix_rfl, decide_true, and_true, beq_false, Bool.false_eq_true,
+    List.cons_prefix_cons, Signal.room.injEq, Bool.true_eq_false, Signal.scene.injEq,
+    zero_ne_one, and_self, decide_false, and_false, add_zero, reduceCtorEq,
+    List.prefix_nil, Nat.cast_ite, Nat.cast_one, CharP.cast_eq_zero, ite_mul, one_mul,
+    zero_mul, Fintype.sum_prod_type, Fintype.univ_bool, Finset.sum_ite_irrel,
+    Finset.mem_singleton, not_false_eq_true, Finset.sum_insert, or_true, inv_one,
+    Finset.sum_singleton, or_false, Finset.sum_const_zero, Finset.sum_ite_eq',
+    Finset.mem_insert, mul_one, toldPred, List.mem_cons, List.not_mem_nil, or_self,
+    Bool.and_false, Nat.cast_add]
+  exact orbit_algebra a c
+
 end Told
+
+/-! ## The untold Sailor's child, with lives that differ -/
+
+section Sailor
+variable (n : ℕ)
+
+/-- The label-blind test "after the first symbol, my stream is `c`". For early-label Beauty
+with `c = [validate]` it matches both copies (it is `restIsShared`); for the Sailor's children
+it matches only one. -/
+def restIs (c : List Signal) (s : List Signal) : Bool := decide (s.tail = c)
+
+theorem restIs_validate : restIs [Signal.validate] = restIsShared := rfl
+
+/-- **No label-blind rest test matches both untold children**: their lives differ after the
+first symbol. -/
+theorem sailor_rest_not_pair (c : List Signal) :
+    ¬ (restIs c (sailorLife true) = true ∧ restIs c (sailorLife false) = true) := by
+  rintro ⟨h1, h2⟩
+  simp only [restIs, sailorLife, List.tail_cons] at h1 h2
+  have h2 := of_decide_eq_true h2
+  subst h2
+  simp [childhood] at h1
+
+/-- The untold child's own-rest test matches only the child: **thirder**. -/
+theorem sailor_rest :
+    post prior (population n sailorLife)
+      (predCensus (population n sailorLife) (restIs (sailorLife true).tail))
+      (sailorLife true) headsEv = 3⁻¹ := by
+  rw [post_predCensus, ssaPost, post_heads]
+  simp only [sailorLife, childhood, ↓reduceIte, List.tail_cons, ssaWeight_population,
+    restIs, startsWith, card_select_population, aliveIn, Bool.not_true, BEq.rfl,
+    Bool.or_true, decide_true, List.prefix_rfl, Bool.and_self, and_self, beq_false,
+    Bool.or_self, Bool.false_eq_true, List.cons.injEq, Signal.scene.injEq, one_ne_zero,
+    and_true, decide_false, List.cons_prefix_cons, Signal.room.injEq, Bool.true_eq_false,
+    zero_ne_one, add_zero, List.nil_eq, reduceCtorEq, List.prefix_nil, Nat.cast_one,
+    inv_one, mul_one, beq_true, and_false, CharP.cast_eq_zero, ENNReal.inv_zero, zero_mul,
+    Bool.not_false, Bool.or_false, one_div, inv_inj]
+  norm_num
+
+/-- The null target (before the divergence, shared with the bystanders). -/
+theorem sailor_null :
+    post prior (population n sailorLife) (censusTarget (population n sailorLife) [])
+      (sailorLife true) headsEv = ((n : ℝ≥0∞) + 2) / (3 * n + 4) := by
+  rw [censusTarget, post_predCensus, ssaPost, post_heads]
+  simp only [sailorLife, childhood, ↓reduceIte, ssaWeight_population, startsWith,
+    List.nil_prefix, decide_true, Bool.true_and, card_select_population, aliveIn,
+    Bool.not_true, BEq.rfl, Bool.or_true, List.prefix_rfl, and_self, beq_false,
+    Bool.or_self, Bool.false_eq_true, List.cons_prefix_cons, Signal.room.injEq,
+    Bool.true_eq_false, Signal.scene.injEq, zero_ne_one, and_true, decide_false, add_zero,
+    reduceCtorEq, List.prefix_nil, Nat.cast_one, Nat.cast_add, one_mul, beq_true,
+    and_false, CharP.cast_eq_zero, zero_add, zero_mul, Bool.not_false, Bool.or_false,
+    Nat.reduceAdd, Nat.cast_ofNat]
+  exact null_formula n
+
+/-- Single test (weight `a`, the child's own history) plus any test `φ` that matches both
+children's lives and no bystander (weight `b`): `(a + b)/(3a + 2b)`. -/
+theorem sailor_pair_mix (φ : List Signal → Bool) (hA : φ (sailorLife true) = true)
+    (hB : φ (sailorLife false) = true) (hX : φ [Signal.elsewhere] = false) (a b : ℝ≥0∞) :
+    post prior (population n sailorLife)
+      (censusMix ![a, b] ![select (population n sailorLife) (startsWith (sailorLife true)),
+        select (population n sailorLife) φ])
+      (sailorLife true) headsEv = (a + b) / (3 * a + 2 * b) := by
+  simp only [sailorLife, childhood, ↓reduceIte, Bool.false_eq_true] at hA hB
+  rw [post_censusMix _ _ _ _ _ (fun _ => measurable_of_countable _)]
+  simp only [evidence, setLIntegral_prior, lintegral_prior, Fin.sum_univ_two,
+    Matrix.cons_val_zero, Matrix.cons_val_one]
+  simp only [headsEv, sailorLife, childhood, ↓reduceIte, Set.indicator_apply,
+    Set.mem_ofPred_eq, ssaWeight_population, startsWith, Bool.and_self,
+    card_select_population, aliveIn, beq_true, Bool.or_eq_true, Bool.not_eq_eq_eq_not,
+    Bool.not_true, List.prefix_rfl, decide_true, and_true, beq_false, Bool.false_eq_true,
+    List.cons_prefix_cons, Signal.room.injEq, Bool.true_eq_false, Signal.scene.injEq,
+    zero_ne_one, and_self, decide_false, and_false, add_zero, reduceCtorEq,
+    List.prefix_nil, Nat.cast_ite, Nat.cast_one, CharP.cast_eq_zero, ite_mul, one_mul,
+    zero_mul, Fintype.sum_prod_type, Fintype.univ_bool, Finset.sum_ite_irrel,
+    Finset.mem_singleton, not_false_eq_true, Finset.sum_insert, or_true, inv_one,
+    Finset.sum_singleton, or_false, Finset.sum_const_zero, Finset.sum_ite_eq',
+    Finset.mem_insert, mul_one, hA, hB, Bool.and_false, hX, Nat.cast_add]
+  exact orbit_algebra a b
+
+end Sailor
+
+/-! ## Pricing tests by description complexity
+
+Tests are data: `Test` codes a prefix test, a label-blind rest test, a pair of prefixes, or the
+"told" token. A census bridge on test `t` has program weight `testWeight U t = 2^{-KU U t}`,
+with `KU` from `SOA.Solomonoff.Complexity` and `U` any universal machine over `Test`. -/
+
+/-- Codes for tests. -/
+abbrev Test := List Signal ⊕ List Signal ⊕ (List Signal × List Signal) ⊕ Unit
+
+/-- "The stream begins with `g`". -/
+def Test.start (g : List Signal) : Test := .inl g
+/-- "After the first symbol the stream is `c`" (label-blind). -/
+def Test.rest (c : List Signal) : Test := .inr (.inl c)
+/-- "The stream begins with `g` or with `g'`". -/
+def Test.both (g g' : List Signal) : Test := .inr (.inr (.inl (g, g')))
+/-- "I have been told who my father is". -/
+def Test.told : Test := .inr (.inr (.inr ()))
+
+/-- What a test code means. -/
+def Test.eval : Test → List Signal → Bool
+  | .inl g, s => startsWith g s
+  | .inr (.inl c), s => restIs c s
+  | .inr (.inr (.inl (g, g'))), s => startsWith g s || startsWith g' s
+  | .inr (.inr (.inr _)), s => toldPred s
+
+/-- Drop the label from a prefix test: `start (x :: c) ↦ rest c`. -/
+def Test.dropLabel : Test → Test
+  | .inl g => Test.rest g.tail
+  | t => t
+
+theorem Test.computable_dropLabel : Computable Test.dropLabel := by
+  refine (Primrec.sumCasesOn Primrec.id
+    ((Primrec.sumInr.comp (Primrec.sumInl.comp (Primrec.list_tail.comp Primrec.snd))).to₂)
+    ((Primrec.sumInr.comp Primrec.snd).to₂)).to_comp.of_eq fun t => ?_
+  rcases t with g | t <;> rfl
+
+/-- Program weight of the census bridge on test `t`. -/
+noncomputable def testWeight (U : SOA.Solomonoff.MonoMachine Test) (t : Test) : ℝ≥0∞ :=
+  SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.KU U t)
+
+theorem twoPowNeg_add_nat (k : ℕ∞) (c : ℕ) :
+    SOA.Solomonoff.twoPowNeg (k + c) = 2⁻¹ ^ c * SOA.Solomonoff.twoPowNeg k := by
+  induction k using ENat.recTopCoe with
+  | top => simp
+  | coe k => rw [← ENat.natCast_add, SOA.Solomonoff.twoPowNeg_coe, SOA.Solomonoff.twoPowNeg_coe,
+      pow_add, mul_comm]
+
+/-- **The label-blind test costs at most a constant more than the labelled one**, with one
+constant `c` for all contents `g` (`Universal.KU_map_le` applied to `Test.dropLabel`). -/
+theorem testWeight_rest_ge {U : SOA.Solomonoff.MonoMachine Test}
+    (hU : SOA.Solomonoff.Universal U) :
+    ∃ c : ℕ, ∀ g : List Signal, 2⁻¹ ^ c * testWeight U (Test.start g) ≤
+      testWeight U (Test.rest g.tail) := by
+  obtain ⟨c, hc⟩ := hU.KU_map_le (U := U) Test.dropLabel Test.computable_dropLabel
+  refine ⟨c, fun g => ?_⟩
+  rw [testWeight, testWeight, ← twoPowNeg_add_nat]
+  exact SOA.Solomonoff.twoPowNeg_antitone (hc (Test.start g))
+
+theorem testWeight_pos {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
+    (t : Test) : testWeight U t ≠ 0 := by
+  have h := hU.KU_lt_top t
+  rw [testWeight]
+  generalize SOA.Solomonoff.KU U t = k at h ⊢
+  induction k using ENat.recTopCoe with
+  | top => exact absurd h (lt_irrefl _)
+  | coe k => simp
+
+theorem testWeight_ne_top (U : SOA.Solomonoff.MonoMachine Test) (t : Test) :
+    testWeight U t ≠ ⊤ := by
+  rw [testWeight]
+  induction SOA.Solomonoff.KU U t using ENat.recTopCoe with
+  | top => simp
+  | coe k => simp
+
+/-- **Kraft**: for every `ε > 0` only finitely many tests have weight at least `ε`. Hence any
+fixed test is heavier than all but finitely many single-history tests. This is the heuristic
+behind `told_priced`'s hypothesis; it is not applied to a family of lives in this file. -/
+theorem testWeight_finite (U : SOA.Solomonoff.MonoMachine Test) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
+    {t | ε ≤ testWeight U t}.Finite :=
+  ENNReal.finite_const_le_of_tsum_ne_top
+    (ne_top_of_le_ne_top ENNReal.one_ne_top (SOA.Solomonoff.tsum_twoPowNeg_KU_le_one U)) hε
+
+/-- `(1+δ)/(3+2δ) ≤ (a+b)/(3a+2b)` when `δ a ≤ b`. -/
+theorem mix_ge_of_le (a b δ : ℝ≥0∞) (ha : a ≠ 0) (hat : a ≠ ⊤) (hbt : b ≠ ⊤) (hδt : δ ≠ ⊤)
+    (h : δ * a ≤ b) : (1 + δ) / (3 + 2 * δ) ≤ (a + b) / (3 * a + 2 * b) := by
+  have h' := ENNReal.toReal_mono hbt h
+  rw [ENNReal.toReal_mul] at h'
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (ENNReal.div_ne_top (by finiteness)
+    (by simp [ha])), ENNReal.toReal_div, ENNReal.toReal_div]
+  rw [ENNReal.toReal_add (by finiteness) (by finiteness), ENNReal.toReal_add (by finiteness)
+    (by finiteness), ENNReal.toReal_add (by finiteness) (by finiteness),
+    ENNReal.toReal_add (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_mul, ENNReal.toReal_one, ENNReal.toReal_ofNat]
+  have ha' : 0 < a.toReal := ENNReal.toReal_pos ha hat
+  have hb0 := ENNReal.toReal_nonneg (a := b)
+  have hd0 := ENNReal.toReal_nonneg (a := δ)
+  rw [div_le_div_iff₀ (by positivity) (by positivity)]
+  nlinarith
+
+/-- `(a+b)/(3a+2b) ≤ (1+ε)/(3+2ε)` when `b ≤ ε a`. -/
+theorem mix_le_of_le (a b ε : ℝ≥0∞) (ha : a ≠ 0) (hat : a ≠ ⊤) (hεt : ε ≠ ⊤)
+    (h : b ≤ ε * a) : (a + b) / (3 * a + 2 * b) ≤ (1 + ε) / (3 + 2 * ε) := by
+  have hbt : b ≠ ⊤ := ne_top_of_le_ne_top (by finiteness) h
+  have h' := ENNReal.toReal_mono (by finiteness) h
+  rw [ENNReal.toReal_mul] at h'
+  rw [← ENNReal.toReal_le_toReal (ENNReal.div_ne_top (by finiteness) (by simp [ha]))
+    (ENNReal.div_ne_top (by finiteness) (by simp)), ENNReal.toReal_div, ENNReal.toReal_div]
+  rw [ENNReal.toReal_add (by finiteness) (by finiteness), ENNReal.toReal_add (by finiteness)
+    (by finiteness), ENNReal.toReal_add (by finiteness) (by finiteness),
+    ENNReal.toReal_add (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_mul, ENNReal.toReal_one, ENNReal.toReal_ofNat]
+  have ha' : 0 < a.toReal := ENNReal.toReal_pos ha hat
+  have hb0 := ENNReal.toReal_nonneg (a := b)
+  have he0 := ENNReal.toReal_nonneg (a := ε)
+  rw [div_le_div_iff₀ (by positivity) (by positivity)]
+  nlinarith
+
+section Priced
+variable (n : ℕ) {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
+include hU
+
+/-- **Early-label Beauty, priced by complexity.** With the label-blind pair test and the
+single test weighted by `2^{-KU}`, the answer is at least `(1 + 2^{-c})/(3 + 2·2^{-c})` for a
+constant `c` that depends only on `U` (the cost of dropping a label), not on the content. This is
+Armstrong's §1.8 condition 4 (a cheap map `h_A ↦ h_B`), now a theorem rather than an
+assumption. -/
+theorem earlyBeauty_priced : ∃ c : ℕ, ∀ wB : ℝ≥0∞,
+    (1 + 2⁻¹ ^ c) / (3 + 2 * 2⁻¹ ^ c) ≤
+      post prior (population n earlyLife)
+        (earlyTargets n (testWeight U (Test.rest [Signal.validate]))
+          (testWeight U (Test.start (earlyLife true))) wB) (earlyLife true) headsEv := by
+  obtain ⟨c, hc⟩ := testWeight_rest_ge hU
+  refine ⟨c, fun wB => ?_⟩
+  have h := hc (earlyLife true)
+  simp only [earlyLife, List.tail_cons] at h
+  rw [earlyBeauty_mix]
+  refine (mix_ge_of_le _ _ _ (testWeight_pos hU _) (testWeight_ne_top U _)
+    (testWeight_ne_top U _) (by finiteness) h).trans_eq ?_
+  congr 1 <;> rw [earlyLife] <;> ring
+
+/-- **Told Sailor's child, priced by complexity.** The token test `Test.told` has a fixed
+weight. Whenever the single-history test weighs at most `δ⁻¹` times it, the answer is at least
+`(1 + δ)/(3 + 2δ)`. The weight comparison is a hypothesis (see `testWeight_finite` for why it
+is expected for long lives). -/
+theorem told_priced (δ : ℝ≥0∞) (hδ : δ ≠ ⊤)
+    (h : δ * testWeight U (Test.start (toldLife true)) ≤ testWeight U Test.told) :
+    (1 + δ) / (3 + 2 * δ) ≤
+      post prior (population n toldLife)
+        (censusMix ![testWeight U (Test.start (toldLife true)), testWeight U Test.told]
+          ![select (population n toldLife) (startsWith (toldLife true)),
+            select (population n toldLife) toldPred]) (toldLife true) headsEv := by
+  rw [told_mix_full]
+  exact mix_ge_of_le _ _ _ (testWeight_pos hU _) (testWeight_ne_top U _) (testWeight_ne_top U _)
+    hδ h
+
+/-- **Untold Sailor's child, priced by complexity, under the one hypothesis that separates
+it from the told child**: every test matching both lives costs at least `log₂(1/ε)` bits more
+than the child's own history (`hpair`). That is a *lower* bound on complexity, which
+`SOA.Solomonoff.Complexity` does not provide; it is the claim that the cheapest description
+of the pair must encode both lives. Under it the answer is at most `(1 + ε)/(3 + 2ε)`. -/
+theorem untold_priced (ε : ℝ≥0∞) (hε : ε ≠ ⊤) (t : Test)
+    (hA : t.eval (sailorLife true) = true) (hB : t.eval (sailorLife false) = true)
+    (hX : t.eval [Signal.elsewhere] = false)
+    (hpair : testWeight U t ≤ ε * testWeight U (Test.start (sailorLife true))) :
+    post prior (population n sailorLife)
+      (censusMix ![testWeight U (Test.start (sailorLife true)), testWeight U t]
+        ![select (population n sailorLife) (startsWith (sailorLife true)),
+          select (population n sailorLife) t.eval]) (sailorLife true) headsEv ≤
+      (1 + ε) / (3 + 2 * ε) := by
+  rw [sailor_pair_mix n t.eval hA hB hX]
+  exact mix_le_of_le _ _ _ (testWeight_pos hU _) (testWeight_ne_top U _) hε hpair
+
+end Priced
 
 /-! ## Instances and checks -/
 
-/-- Condition 4 is not necessary for a near-halfer answer: with no bystanders (`n = 0`) the
-cheapest target, the null history before the divergence, already gives the Sailor's child
-`1/2`. What makes the Sailor's child a thirder is that the shared prefix is shared with many
-others (`early_null`), i.e. dilution, not the complexity of `f`. -/
-example : post prior (population 0 earlyLife) (censusTarget (population 0 earlyLife) [])
-    (earlyLife true) headsEv = 2⁻¹ := by
-  rw [early_null]
+/-- With no bystanders (`n = 0`) the null target already gives the untold Sailor's child
+`1/2`: the thirder answer also needs the shared null prefix to be diluted (`sailor_null`). -/
+example : post prior (population 0 sailorLife) (censusTarget (population 0 sailorLife) [])
+    (sailorLife true) headsEv = 2⁻¹ := by
+  rw [sailor_null]
   norm_num
   rw [div_eq_mul_inv, mul_comm, inv_four_mul_two]
 
@@ -886,5 +1232,14 @@ example :
 #print axioms told_mix
 #print axioms earlyBeauty_mix
 #print axioms late_eq_early
+#print axioms sailor_rest_not_pair
+#print axioms sailor_rest
+#print axioms sailor_null
+#print axioms sailor_pair_mix
+#print axioms testWeight_rest_ge
+#print axioms testWeight_finite
+#print axioms earlyBeauty_priced
+#print axioms told_priced
+#print axioms untold_priced
 
 end SOA.ContentAddressed
