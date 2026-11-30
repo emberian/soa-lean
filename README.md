@@ -1,21 +1,30 @@
-# Anthropics on observer streams, formalised
+# Solomonoff induction in Lean 4, with applications to anthropics
 
 [![build](https://github.com/emberian/soa-lean/actions/workflows/build.yml/badge.svg)](https://github.com/emberian/soa-lean/actions/workflows/build.yml)
 
-A machine-checked theory of anthropic reasoning in which the prior is Solomonoff's universal
-semimeasure over an observer's own stream of observations, rather than a prior over worlds. A
-program that outputs your stream has to generate a world, pick *whose* stream to output (a
-**bridge**), and generate that observer's life. Classical anthropic theories reappear as kinds
-of bridge: a census over a reference class is SSA, a fixed-address bridge is SIA, and a test on
-the stream's content is SSA over the observers who pass it. The repo builds this from the
-machines up: an explicit universal machine, the invariance and convergence theorems, Kolmogorov
-complexity, and composite world/bridge/life machines whose semimeasure *is* the bridge mixture.
-It then works out what follows.
+Mostly this is a machine-checked development of **algorithmic probability** on top of Mathlib,
+none of which Mathlib currently has (`SOA/Solomonoff/`):
 
-The starting point was Stuart Armstrong's [*Stream of Observations Assumption
-(SOA)*](https://www.lesswrong.com/posts/T2wrZFgALd7i5DCzC) (LessWrong, 2026-11-29), which proposes
-this prior. Its Sleeping Beauty / Sailor's Child analysis is one application here. The
-development is not limited to it; see "Further directions" below.
+- monotone machines on fair-coin tapes and Solomonoff's semimeasure `M`;
+- an explicit **universal machine** built from `Nat.Partrec.Code`, with a primitive recursive
+  run function;
+- dominance and the **invariance theorem**;
+- **Solomonoff's convergence theorem** (summed expected squared error `≤ ln(1/c)/2`, via a
+  binary Pinsker inequality proved here);
+- **lower semicomputability** of `M`;
+- **Kolmogorov complexity** with invariance, computable-map bounds, Kraft, and `2^{-K} ≤ M`;
+- prefix-free "program-then-stream" languages and their universal machine;
+- universality leaves one-shot predictions unconstrained (cf. Leike & Hutter 2015);
+- composite machines whose semimeasure is an exact mixture.
+
+The **application** is anthropic reasoning with the prior taken over an observer's own stream of
+observations, as Stuart Armstrong proposes in [*Stream of Observations Assumption
+(SOA)*](https://www.lesswrong.com/posts/T2wrZFgALd7i5DCzC) (LessWrong, 2026-11-29). A program that
+outputs your stream must generate a world, pick *whose* stream to output (a **bridge**), and
+generate that observer's life. Classical anthropic theories reappear as kinds of bridge: a
+census over a reference class is SSA, a fixed-address bridge is SIA, and a test on the stream's
+content is SSA over the observers who pass it. The Sleeping Beauty / Sailor's Child analysis of
+that post is one worked application; further directions are listed below.
 
 Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem depends only on
 `propext`, `Classical.choice` and `Quot.sound`.
@@ -157,6 +166,32 @@ through which tests are cheap; see `ContentAddressed.lean`.
 - Next: Doomsday and birth rank as bridges; the Kraft–Chaitin theorem (the converse
   complexity bound).
 
+## Related work
+
+- **Markus P. Müller, *Law without law*** (*Quantum* 4, 301, 2020; arXiv:1712.01826). Takes a
+  universal prior over observer states as fundamental, which is the same move SOA makes. Müller
+  derives physics-like regularities from it; here the object of study is the bridge from
+  world-generating programs to a single observer's stream.
+- **Demski & Garrabrant, *Embedded Agency*** (arXiv:1902.09469), and the "bridge hypotheses" of the
+  naturalized-induction discussions. They name the problem `Bridge` formalises: how a prior over
+  worlds connects to one agent's observations.
+- **Sandved-Smith, Fields, Doctor, Laukkonen & Hohwy, *There is no self-evidence*** (PsyArXiv
+  m78z2, 2026). Argues, from active inference and quantum reference frames, that an agent cannot
+  gather evidence for the boundary separating it from its environment: the self/world partition
+  is a prior, not an observation. The bridge here is a formal counterpart of that partition (which
+  observer's stream is "mine"), and part of their thesis becomes a theorem in this setting. For
+  bridges that do not read the stream, the posterior weight of each bridge is its prior weight
+  times a factor fixed by existence alone, the same for every later history that only one
+  observer could have (and with a life that does not depend on the rest of the world)
+  (`post_mix_of_exclusive`, `likelihood_slot_div_census_of_A_history`). No experience evidences
+  the partition. Universality does not pin it down either (`universal_cond_unconstrained`). The
+  boundary is also sharper here: bridges that test the stream's content *can* be discriminated by
+  experience (`lateBeauty_evidence`). So "no self-evidence" holds exactly for partitions that make
+  no reference to what the observer sees. Their argument is physical (entanglement entropy across
+  one's own boundary is unmeasurable); this one is algorithmic and Bayesian.
+- Brian Tomasik, *Anthropics without Reference Classes*; Leike & Hutter, *Bad Universal Priors
+  and Notions of Optimality* (COLT 2015); Radford Neal, arXiv:math/0608592 (the Sailor's Child).
+
 ## Corrections to the Gemini draft this started from
 
 Its core intuition is right: one Solomonoff mixture, and the answer is set by how a program
@@ -182,17 +217,3 @@ picks the observer. Much of the rest had to go:
 - **One correction to my own first draft:** I first claimed a history before the label gives
   no evidence between the slot and census bridges. Lean said otherwise. The ratio is `3/4`
   before and after the label, which strengthens result 3.
-
-## Prior art
-
-- Markus P. Müller, *Law without law: from observer states to physics via algorithmic
-  information theory*, Quantum 4, 301 (2020), arXiv:1712.01826. Takes a universal prior
-  directly over observer-state histories as fundamental, which is essentially SOA's postulate.
-- Brian Tomasik, *Anthropics without Reference Classes* (reducing-suffering.org).
-- Jan Leike and Marcus Hutter, *Bad Universal Priors and Notions of Optimality*, COLT 2015,
-  arXiv:1510.04931. The "universality constrains no finite prediction" phenomenon;
-  `universal_cond_unconstrained` is a mechanised version for monotone machines.
-- Radford M. Neal, *Puzzles of Anthropic Reasoning Resolved Using Full Non-indexical
-  Conditioning*, arXiv:math/0608592 (origin of the Sailor's Child).
-- "Bridge hypotheses" from the naturalized-induction discussions name the object `Bridge`
-  models here.
