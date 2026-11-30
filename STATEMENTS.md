@@ -1197,11 +1197,11 @@ theorem mix_le_of_le (a b ε : ℝ≥0∞) (ha : a ≠ 0) (hat : a ≠ ⊤) (hε
 ```
 
 ```lean
-/-- **Early-label Beauty, priced by complexity.** With the label-blind pair test and the
-single test weighted by `2^{-KU}`, the answer is at least `(1 + 2^{-c})/(3 + 2·2^{-c})` for a
-constant `c` that depends only on `U` (the cost of dropping a label), not on the content. This is
-Armstrong's §1.8 condition 4 (a cheap map `h_A ↦ h_B`), now a theorem rather than an
-assumption. -/
+/-- **Early-label Beauty, relative to the full-history single test.** In the mixture of the
+label-blind pair test and the *full-history* single test, both weighted by `2^{-KU}`, the answer
+is at least `(1 + 2^{-c})/(3 + 2·2^{-c})`, `c` depending only on `U`. The bound is relative to
+that single test: the cheap label test `start [room A]` also matches only the `A`-copy, and
+with it included the answer tends to `1/3` for complex content (`earlyC_thirder`). -/
 theorem earlyBeauty_priced : ∃ c : ℕ, ∀ wB : ℝ≥0∞,
     (1 + 2⁻¹ ^ c) / (3 + 2 * 2⁻¹ ^ c) ≤
       post prior (population n earlyLife)
@@ -1238,6 +1238,132 @@ theorem untold_priced (ε : ℝ≥0∞) (hε : ε ≠ ⊤) (t : Test)
         ![select (population n sailorLife) (startsWith (sailorLife true)),
           select (population n sailorLife) t.eval]) (sailorLife true) headsEv ≤
       (1 + ε) / (3 + 2 * ε)
+```
+
+```lean
+/-- **Two tests, general form.** A single test `φ₁` matching only the `A`-life and a pair test
+`φ₂` matching both lives (neither matching a bystander), weights `a`, `b`:
+`P(H | life true) = (a + b)/(3a + 2b)`. -/
+theorem post_two_tests (n : ℕ) (life : Bool → List Signal) (φ₁ φ₂ : List Signal → Bool)
+    (h1A : φ₁ (life true) = true) (h1B : φ₁ (life false) = false)
+    (h1X : φ₁ [Signal.elsewhere] = false) (h2A : φ₂ (life true) = true)
+    (h2B : φ₂ (life false) = true) (h2X : φ₂ [Signal.elsewhere] = false)
+    (hpB : startsWith (life true) (life false) = false)
+    (hpX : startsWith (life true) [Signal.elsewhere] = false) (a b : ℝ≥0∞) :
+    post prior (population n life)
+      (censusMix ![a, b] ![select (population n life) φ₁, select (population n life) φ₂])
+      (life true) headsEv = (a + b) / (3 * a + 2 * b)
+```
+
+```lean
+/-- Early-label Beauty with shared content `c`: the label, then `c`. -/
+def earlyC (c : List Signal) (r : Bool) : List Signal := Signal.room r :: c
+```
+
+```lean
+/-- **Early label, with the cheap label test.** Adding the single test `start [room A]`
+(weight `W`) to the label-blind pair test `rest c` (weight `b`): `(W + b)/(3W + 2b)`. -/
+theorem earlyC_mix (n : ℕ) (c : List Signal) (hc : c ≠ []) (W b : ℝ≥0∞) :
+    post prior (population n (earlyC c))
+      (censusMix ![W, b] ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
+        select (population n (earlyC c)) (Test.rest c).eval]) (earlyC c true) headsEv =
+      (W + b) / (3 * W + 2 * b)
+```
+
+```lean
+/-- **Early-label Beauty tends to the thirder answer for complex content.** For every `δ > 0`,
+all but finitely many shared contents give `P(H | h_A) ≤ (1 + δ)/(3 + 2δ)` (which tends to `1/3`
+as `δ → 0`), because the label test `start [room A]` has fixed weight while, by Kraft, the pair
+test `rest c` is light for all but finitely many `c`. -/
+theorem earlyC_thirder {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
+    (n : ℕ) {δ : ℝ≥0∞} (hδ : δ ≠ 0) (hδt : δ ≠ ⊤) :
+    {c : List Signal | c ≠ [] ∧ (1 + δ) / (3 + 2 * δ) <
+      post prior (population n (earlyC c))
+        (censusMix ![testWeight U (Test.start [Signal.room true]), testWeight U (Test.rest c)]
+          ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
+            select (population n (earlyC c)) (Test.rest c).eval])
+          (earlyC c true) headsEv}.Finite
+```
+
+```lean
+/-- Late-label Beauty with shared content `validate :: d`: the content, then the label. -/
+def lateC (d : List Signal) (r : Bool) : List Signal := Signal.validate :: d ++ [Signal.room r]
+```
+
+```lean
+/-- The contents a test could single out. -/
+def Test.candidates : Test → List (List Signal)
+  | .inl g => [g.dropLast.tail]
+  | .inr (.inl e) => [e.dropLast]
+  | .inr (.inr (.inl (g, g'))) => [g.dropLast.tail, g'.dropLast.tail]
+  | .inr (.inr (.inr _)) => []
+```
+
+```lean
+theorem eq_of_prefix_concat {g L : List Signal} {x y : Signal}
+    (h1 : g <+: L ++ [x]) (h2 : ¬ g <+: L ++ [y]) : g = L ++ [x]
+```
+
+```lean
+/-- **Every test in our language that matches exactly one late-label copy encodes the
+content**: `d` is among the test's candidates. (The told token matches both or neither.) -/
+theorem lateC_single_determines (d : List Signal) (t : Test)
+    (hA : t.eval (lateC d true) = true) (hB : t.eval (lateC d false) = false) :
+    d ∈ t.candidates
+```
+
+```lean
+/-- **Late label: single-copy tests are as light as the content is complex.** For `ε > 0`, only
+finitely many contents `d` admit a test of weight `≥ ε` that matches exactly one late copy. -/
+theorem lateC_single_finite (U : SOA.Solomonoff.MonoMachine Test) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
+    {d : List Signal | ∃ t : Test, t.eval (lateC d true) = true ∧
+      t.eval (lateC d false) = false ∧ ε ≤ testWeight U t}.Finite
+```
+
+```lean
+/-- **Late label: the pair test costs at most a constant more than the content.**
+`start (validate :: d)` is a computable function of `d`. -/
+theorem lateC_pair_ge {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
+    (V : SOA.Solomonoff.MonoMachine (List Signal)) :
+    ∃ c : ℕ, ∀ d, 2⁻¹ ^ c * SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.KU V d) ≤
+      testWeight U (Test.start (Signal.validate :: d))
+```
+
+```lean
+/-- Read the content off a prefix or rest test. -/
+def Test.decode : Test → List Signal
+  | .inl g => g.reverse.tail.reverse.tail
+  | .inr (.inl e) => e.reverse.tail.reverse
+  | _ => []
+```
+
+```lean
+theorem Test.computable_decode : Computable Test.decode
+```
+
+```lean
+/-- **Late label: the full-history single test is no heavier than the content, up to a
+constant.** -/
+theorem lateC_single_le (V : SOA.Solomonoff.MonoMachine (List Signal))
+    (hV : SOA.Solomonoff.Universal V) (U : SOA.Solomonoff.MonoMachine Test) :
+    ∃ c : ℕ, ∀ d, 2⁻¹ ^ c * testWeight U (Test.start (lateC d true)) ≤
+      SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.KU V d)
+```
+
+```lean
+/-- **Late-label Beauty stays away from the thirder answer, uniformly in the content.** With
+the shared-prefix pair test and the full-history single test priced by `KU`, there is a
+constant `c` (depending only on the machines) with `(1 + 2^{-c})/(3 + 2·2^{-c}) ≤ P(H | h_A)`
+for every content. Contrast `earlyC_thirder`. -/
+theorem lateC_priced {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
+    {V : SOA.Solomonoff.MonoMachine (List Signal)} (hV : SOA.Solomonoff.Universal V) (n : ℕ) :
+    ∃ c : ℕ, ∀ d : List Signal, (1 + 2⁻¹ ^ c) / (3 + 2 * 2⁻¹ ^ c) ≤
+      post prior (population n (lateC d))
+        (censusMix ![testWeight U (Test.start (lateC d true)),
+            testWeight U (Test.start (Signal.validate :: d))]
+          ![select (population n (lateC d)) (Test.start (lateC d true)).eval,
+            select (population n (lateC d)) (Test.start (Signal.validate :: d)).eval])
+        (lateC d true) headsEv
 ```
 
 ```lean
