@@ -1,56 +1,52 @@
-<!-- DO NOT POST. Under revision (2026-11-30): point 3 ("history can't choose the bridge") is
-     only proved for bridges that do not read the observer's stream. Bridges that address an
-     observer by the content of their history are not covered yet, and may recover Stuart's
-     informal rule. Also not yet answered: Stuart's 09:11 edit adding an information-theoretic
-     criterion to section 1.7.1. -->
 <!-- Draft reply to Stuart's comment ZazvD9KPXahuZQuGC ("Still lacking: a useful full formalisation").
-     Not posted. -->
+     Not posted. Revised 2026-11-30 after the content-addressed and information-criterion lanes. -->
 
-On "a useful full formalisation": I've made a start in Lean 4 + Mathlib, machine-checked:
-https://github.com/emberian/soa-lean. It supports the consistency claim. It also suggests the
-halfer/thirder split comes from somewhere other than validation order.
+On the "useful full formalisation": I think the full version turns out to be useful. Here is
+one, machine-checked in Lean 4 + Mathlib: https://github.com/emberian/soa-lean (statements
+only: `STATEMENTS.md`). The short version is that your informal rule has an exact formal
+reading, your §1.8 answer survives, the three explanations offered for the split don't, and
+there is one case where your rule, made precise, disagrees with your verdict. (Prior art you
+may want: Markus Müller, "Law without law", *Quantum* 4, 301 (2020), takes a universal prior
+over observer-state histories as fundamental.)
 
-Split each program that outputs an observer's stream into a world part, a **bridge** part
-(code that chooses whose stream goes to the output tape) and a **life** part (that observer's
-history, given who they are). In both the incubator and the Sailor's Child, given who you
-are, the coin only decides whether the *other* observer exists. Then:
+Split each program that outputs an observer's stream into a world part, a **bridge** (code
+that chooses whose stream to output) and that observer's life.
 
-1. **Within any one bridge, life history cancels exactly.** For any history only the
-   room-A Beauty (or the Amsterdam child) could have, under *any* history kernel,
-   `P(H|h) = s_HA/(s_HA + s_TA + s_TB)`, where the `s` are the bridge's weights. Figures 1, 2
-   and 3 get identical answers. Shedding counterfactual probability multiplies the heads
-   worlds and the tails worlds by the same factor, because it is the same observer's stream
-   in both.
+1. **Bridges that don't read the stream.** Here the life history cancels exactly: for any
+   history only the room-A Beauty (or the Amsterdam child) could have, under any history
+   kernel, P(H|h) is fixed by the bridge's weights. So Figures 1–3 get identical answers, and
+   validation order cannot be what drives the split. §1.6.1 is a census bridge (pick among
+   the subjects who exist: 1/2), and §1.7.1 is a slot bridge (name the room or city, halt if
+   empty: 1/3).
 
-2. **§1.6.1 and §1.7.1 use different bridges.** "1/4 on each pair" is a census bridge (list
-   the subjects who exist, pick one): halfer exactly when `s_HA = s_TA + s_TB`. "Existence rules
-   out (H,B), the rest are equiprobable" is a slot bridge (name the room or city, output whoever
-   is there, halt if nobody is): thirder exactly when `2 s_HA = s_TA + s_TB`.
+2. **Bridges that address observers by what they see.** "Pick uniformly among observers whose
+   stream passes test φ" is *exactly* SSA with reference class {observers passing φ}. With φ
+   = "shares my history so far", that is your informal rule, as a theorem. Here the history
+   *does* move weight between bridges. And priced by their tests, early-label and late-label
+   Beauty give the *same* posterior, so information order doesn't matter, which supports your
+   §1.8 answer. What decides halfer vs thirder is whether some cheap test matches exactly the
+   copies who share your content. The untold Sailor's child: no such test, so thirder. But
+   once both children are told "your father is sailor #ID", that is a cheap test matching
+   both, and the told child leans halfer. Your verdict for the told Sailor's child is thirder.
 
-3. **History can't choose the bridge.** For every experimental history, before or after the
-   label, the slot bridge's likelihood is exactly 3/4 of the census bridge's: that's the
-   evidence from existing at all, and nothing later moves it. So `P_L` gives
-   `P(H|A) = (a+2c)/(3a+4c)`, where `a` and `c` are the description weights of the two
-   kinds of bridge code. You already accept `L`-dependence for multiverses (§3.1.3); this
-   puts it inside incubator Sleeping Beauty.
+3. **The new §1.7.1 sentence.** Formalised as conditional independence of A/B from the agent
+   given T, it holds for *both* the slot and the census bridge (given the coin, they have
+   literally the same law), yet they give 1/3 and 1/2. What actually separates them is
+   whether existence is informative about the coin.
 
-4. **In general** (any world measure): a census bridge on reference class R *is* SSA(R), and
-   a fixed-address bridge *is* SIA. `P_L` is a mixture of these, weighted by `2^{-K(bridge)}`
-   times an existence factor that no later experience can move. Census among n bystanders
-   tends to SIA as n → ∞. So SOA comes out a halfer only when its cheapest bridge picks out
-   exactly the experimental subjects. An unremarkable incubator in a populous universe gives a
-   thirder Beauty, whatever her history graph looks like.
+4. **Universality doesn't settle it.** From scratch: monotone machines, an explicit universal
+   machine, the invariance theorem, Solomonoff's convergence theorem (summed squared errors
+   ≤ ln(1/c)/2), and lower semicomputability of M. For every universal machine there are
+   universal machines whose P(heads | wake, room A) tends to 1/3, and others tending to 1/2
+   (cf. Leike & Hutter 2015). The convergence theorem says the constant can't add up across
+   many predictions, but a one-shot coin reveal can absorb all of it.
 
-Your §1.8 answer survives without the extra conditions: for any symmetric bridge, learning
-the label early or late leaves `P(H)` unchanged.
+Also checked: your §3.1 footnote is exact for bridges that pay for the address (single
+universe = multiverse = copied worlds); forgetful Beauty is 2/3 under stream death and 1/2
+under merger, as you say; and your prefix-free P_L is literally M of a machine that is
+universal among program machines (though no program-then-stream machine is universal for all
+monotone machines).
 
-Points 1–4 are proved for a structured family of programs. The same repo also builds
-Solomonoff's semimeasure from scratch (monotone machines, an explicit universal machine,
-dominance). There, an explicit computable incubator machine has
-`P(heads | wake, room A) = (a+2c)/(3a+4c)` exactly. For *every* universal machine there are
-universal machines whose prediction for that same observation tends to 1/3, and others whose
-prediction tends to 1/2. Universality, on its own, doesn't decide Sleeping Beauty.
-
-Your informal rule (SSA over the agents you could be, Simple Bayes otherwise) reads to me as a
-*choice* of bridge prior rather than something `P_L` delivers. Which bridges are short in a
-reasonable `L` looks like where the anthropic content now lives.
+The caveat that matters: "cheap test" means 2^{-K}, which nothing computes. So comparisons
+between test costs are stated assumptions in the Lean, not theorems. That seems to me exactly
+where the anthropic content of SOA now lives.
