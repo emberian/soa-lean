@@ -23,18 +23,23 @@ induces a bridge in any population (`Rule.bridge`). The original population is
 * (i) `slotRule_invariant`: the slot rule satisfies the principle (`1/3` both ways);
   `censusRule_not_invariant`: the census rule violates it (`1/2` with Boston's child, `1/3`
   with a sculpture).
-* (ii) `post_eq_third_of_invariant`: applied to *every* `A`-only history, the principle makes
-  Beauty a thirder after she sees her room label, under every rule; `not_invariant_of_halfer`:
-  Stuart's §1.6.1 verdict (halfer after the label) is incompatible with the principle for the
-  rule that produces it. The principle and §1.6.1 can only coexist with an exception.
-* (iii) `HasCounterpart K f h`: the other observer has, under the map `f`, a history with the
-  same weight as yours (§1.8 condition 4 without its complexity clause). `post_eq_third_unless`:
-  under the principle *restricted to histories without an admissible counterpart*, every such
-  history gets `1/3`; `counterpart_of_halfer`: a halfer answer forces an admissible counterpart.
-  `labelled_hasCounterpart`: but Beauty after the label and the Sailor's Child (with lives of
-  equal weight) are both `labelled` kernels, and the swap of the label is a counterpart for
-  each. So the exception separates them only through the clause "`f` is of low Kolmogorov
-  complexity in `L`", which is not a property of the weights: it is a choice of language.
+* (ii) `post_eq_third_of_invariant`, `not_invariant_of_halfer`: the *unscoped* principle (applied
+  to every `A`-only history) forces `1/3` for every such history, including Beauty after she
+  sees her room label. **This is not Stuart's principle.** His is scoped: it applies "in the
+  absence of anthropic uncertainty", and Figure-1 Beauty had that uncertainty before the label.
+  So (ii) does not contradict him; it shows only that the scope is doing real work.
+* (iii) `HasCounterpart K f h` is weight equality under `f`. It is §1.8 condition 4 with
+  conditions 1–3 (both histories validate specialisations of one model whose variable is
+  anthropic) and the complexity clause dropped, so it is much weaker than condition 4.
+  `counterpart_of_halfer` shows a counterpart is *necessary* for a halfer answer under the
+  restricted principle, not sufficient. `labelled_hasCounterpart` covers only `labelled`
+  kernels, where both lives have equal weight; with unequal weights no map is a counterpart.
+
+What this file supports: the sculpture principle distinguishes positional (slot) code from
+census code, and under any *single* rule the restricted principle cannot give Beauty-after-label
+1/2 while giving the Sailor's child 1/3 unless both have counterparts. The split therefore has
+to come from choosing a different rule for each problem. In Stuart's account that choice is
+made by which model the history validates.
 -/
 
 namespace SOA.Sculpture

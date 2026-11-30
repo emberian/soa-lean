@@ -15,10 +15,10 @@ Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem de
 |---|---|
 | `SOA.lean` | Stuart's two four-world problems (incubator Sleeping Beauty, Sailor's Child), over ℚ |
 | `SOA/General.lean` | any measurable world space, any finite set of candidate observers, `ℝ≥0∞` weights |
-| `SOA/ContentAddressed.lean` | bridges that pick observers by the content of their stream: SSA over "observers sharing my history" (Stuart's informal rule), SIA, existential; order invariance `late_eq_early`; told vs untold Sailor's Child |
+| `SOA/ContentAddressed.lean` | bridges that pick observers by the content of their stream: census over a test is SSA over the observers passing it, halting is SIA, first match is existential; tests priced by Kolmogorov complexity; told vs untold Sailor's Child under explicit weight hypotheses. Reading "shares my history so far" as Stuart's rule is *not* right (it gives 1/3 after the label) |
 | `SOA/InfoCriterion.lean` | Stuart's 2026-11-30 §1.7.1 information-theoretic criterion, formalised with Mathlib `IndepFun`; it does not determine the answer |
 | `SOA/Multiverse.lean` | §3.1 and its footnote: single universe = multiverse = copied worlds exactly, for bridges that pay for the address |
-| `SOA/Sculpture.lean` | Stuart's "sterile girlfriend" principle (replacing the other observer by a non-observer changes nothing): applied to every history it forces 1/3, including Beauty after the label; keeping §1.6.1 needs a counterpart map, which exists for both problems, so only the complexity clause of condition 4 separates them |
+| `SOA/Sculpture.lean` | Stuart's "sterile girlfriend" principle (replacing the other observer by a non-observer changes nothing) distinguishes slot code from census code. Under any single rule it cannot produce the Beauty/Sailor split, so the split comes from choosing a different rule per problem. (Its unscoped version also forces 1/3 for Beauty after the label, but Stuart's principle is scoped to the absence of anthropic uncertainty, so that is not a contradiction.) |
 | `SOA/Forgetful.lean` | §2.3: Wednesday is 2/3 under stream death and 1/2 under merger |
 | `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (see below) |
 | `STATEMENTS.md` | every declaration's statement, proofs omitted, for review |
@@ -83,8 +83,10 @@ stream-blind bridge.** For bridges that read the stream, see `SOA/ContentAddress
   That is the **slot** bridge: name a city, output whoever is there, halt if nobody is
   (`2·sHA = sTA + sTB`). Thirder.
 
-The same post computes the two problems with two different bridge rules. Nothing in the
-history graphs chooses between them (result 1).
+The same post computes the two problems with two different bridge rules. For stream-blind
+bridges nothing in the history graphs chooses between them (result 1). For content-addressed
+bridges the histories do matter (`sailor_rest_not_pair`: divergent lives remove the
+label-blind pair test).
 
 **3. History cannot pick the bridge** (`likelihood_slot_div_census_of_A_history`, `likelihood_slot_div_census_of_shared`).
 For every experimental history, before or after the label and however long, the slot bridge
@@ -105,17 +107,17 @@ Beauty itself.
   `Σ a_i·∫_E sel_i / Σ a_i·Z_i`, where for stream-blind bridges the evidence `Z_i` does not
   depend on the history. This is a statement *about* mixtures: we have not proved that the
   universal `M` decomposes as such a mixture (universal machines *dominate* the composite
-  machine; see `SOA/Solomonoff/Decomposition.lean` when it lands). Bridges that read the stream
+  machine: `SOA/Solomonoff/Decomposition.lean` proves that composite world/bridge/life
+  machines are *exactly* such a mixture, but not that the universal `M` is one). Bridges that read the stream
   are covered in `SOA/ContentAddressed.lean`, and there the history does move the weights.
 
 **5. Dilution: big reference classes make SSA into SIA** (`General.tendsto_labelPost_diluted`,
 `labelPost_censusAmong`).
 Put the subjects in a census class among `n` bystanders. For any world measure, the SSA
 answer tends to the SIA answer as `n → ∞`; in the four-world problem it is exactly
-`(n+2)/(3n+4)`. So SOA is a halfer only when its cheapest bridge's reference class is
-(about) exactly the experimental subjects. An incubator that programs cannot single out more
-cheaply than "some observer in the cosmos" gives a thirder Beauty, whatever her history graph
-looks like.
+`(n+2)/(3n+4)`. For census bridges, then, a halfer answer needs a reference class that is
+(about) exactly the experimental subjects. (This covers census bridges only; it is not a
+theorem about every bridge.)
 
 **What the post gets right.** Consistency: `P_L` is a semimeasure, so conditioning is a
 martingale. That's the real and nice part. §1.8 (early room information) also comes out as
@@ -128,8 +130,9 @@ condition 4.
 
 **What this does not settle.** Which bridge is shortest in a "reasonable" `L` is still open.
 The results say *what* the answer depends on (bridge description length, and the size of the
-bridge's reference class relative to the experiment), and that the post's
-validation/divergence story does not enter it.
+bridge's reference class relative to the experiment). For stream-blind bridges the post's
+validation/divergence story does not enter. For content-addressed bridges it can enter,
+through which tests are cheap; see `ContentAddressed.lean`.
 
 ## Corrections to the Gemini draft this started from
 
@@ -141,9 +144,10 @@ picks the observer. Much of the rest had to go:
   `(w2*w1)*w0 = (w1*w0)*w2`. `omega` was used on nonlinear goals, where it cannot work. Here
   the answers are *derived* from bridges and kernels, with theorems quantified over all
   kernels and all bridges.
-- **"§1.8 is mathematically broken": wrong.** The formalism gives Stuart's §1.8 answer.
-- **"SOA is MDL-SSA": wrong**, by Gemini's own Theorem 1. Slot bridges are SIA. It is a
-  mixture of SSA(`R`) and SIA.
+- **"§1.8 is mathematically broken": too strong.** For any symmetric stream-blind bridge the
+  formalism gives Stuart's §1.8 answer; under complexity-priced content tests it need not.
+- **"SOA is MDL-SSA": wrong**, by Gemini's own Theorem 1: slot bridges are SIA, not SSA.
+  (Whether the universal `M` is a mixture of SSA and SIA bridges is not proved.)
 - **The "Famous Sailor" counterexample is weak.** "The child in Amsterdam" is a cheap slot
   bridge too (cities are easy to name), so a famous father does not make census win. The
   correct form is the reference-class-size condition in result 5.

@@ -1,3 +1,8 @@
+<!-- DO NOT POST. Second referee pass (2026-11-30): point 2 strawmans the scoped
+     sterile-girlfriend principle; "condition 4 as a theorem" fails against the cheap
+     start-label test (early-label Beauty -> 1/3 for complex content); "any bijection" is false
+     for unequal weights; program-class claim lacks an incubator instance. Rewrite pending
+     lane D's early/late theorem. -->
 <!-- Draft reply in the thread under Stuart's comment ZazvD9KPXahuZQuGC ("Still lacking: a useful
      full formalisation"), also answering Vanessa Kosoy's question (xu8XebnqwRdeTjjaF). Not posted.
      Rewritten 2026-11-30 after the audit fixes; pending a second referee pass. -->
