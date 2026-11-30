@@ -172,9 +172,12 @@ through which tests are cheap; see `ContentAddressed.lean`.
   universal prior over observer states as fundamental, which is the same move SOA makes. Müller
   derives physics-like regularities from it; here the object of study is the bridge from
   world-generating programs to a single observer's stream.
-- **Demski & Garrabrant, *Embedded Agency*** (arXiv:1902.09469), and the "bridge hypotheses" of the
-  naturalized-induction discussions. They name the problem `Bridge` formalises: how a prior over
-  worlds connects to one agent's observations.
+- **Nate Soares, *Formalizing Two Problems of Realistic World-Models*** (MIRI TR 2015-3) poses
+  *naturalized induction* as open: what it means for a Turing machine to embed an agent, and how
+  the agent's observations are scored against environments that contain it. `Bridge`, and the
+  composite machines of `Decomposition.lean`, are one concrete formal answer for prediction.
+  Related: **Orseau & Ring, *Space-Time Embedded Intelligence*** (AGI 2012), and **Demski &
+  Garrabrant, *Embedded Agency*** (arXiv:1902.09469).
 - **Sandved-Smith, Fields, Doctor, Laukkonen & Hohwy, *There is no self-evidence*** (PsyArXiv
   m78z2, 2026). Argues, from active inference and quantum reference frames, that an agent cannot
   gather evidence for the boundary separating it from its environment: the self/world partition
