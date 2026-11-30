@@ -30,3 +30,31 @@ All: [propext, Classical.choice, Quot.sound].
 inc_coin_singleton = Measure.coin_singleton; inc_cyl ~ Measure.tapeMeasure_take_eq (mine is on
 Fin K → Bool windows); inc_window_sum is a finite-window sum formula, not in Measure.lean.
 Only warning: deprecated PMF.bernoulli, forced by frozen Basic.lean's `coin`.
+
+## Quest 2: content-addressed / predicate bridges (SOA/ContentAddressed.lean)
+Green; all headlines [propext, Classical.choice, Quot.sound]. Imports SOA.General only.
+General: post_censusBridge (census on R = SSA(R), any history), post_predCensus (predicate
+census = SSA over select φ), post_predHalt / post_haltTarget (halting = SIA when every
+continuation of h satisfies φ), post_firstTarget_self (first match at h = g = existential),
+post_censusMix (posterior = Σ a_i ∫_E ssaWeight_i / Σ a_i evidence_i(h)).
+Four-world (uniform prior on (heads?, heads-room A?), 2 places + n bystanders):
+- late label: shared target 1/2, full target 1/3, mix (w0+wA)/(2w0+3wA), pre-label
+  (2w0+wA+wB)/(4w0+3wA+3wB), equal iff... proved equal when wA=wB; evidence shared:full
+  4/3 before label, 2/3 after (history moves bridge weights by factor 2).
+- early label / untold Sailor: null target (n+2)/(3n+4), own place 1/3 (also halting), orbit
+  {h_A, f h_A} 1/2; single a + orbit b: (a+b)/(3a+2b); ≤ 2/5 IF b ≤ a (conditional only:
+  tests are priced by their own description, and the pair test need not be dearer);
+  likelihoods 3/4 vs 1/2.
+- order invariance (late_eq_early): early-label with label-blind pair test restIsShared,
+  earlyBeauty_mix = (wP+wA)/(2wP+3wA) = lateBeauty_mix with w_shared = w_pair.
+- told Sailor: predicate "told" 1/2; mix with single (a+c)/(3a+2c).
+Not proved (hypotheses on weights only): any relation between weights and K; H1's
+"pays twice" heuristic.
+
+## Corrected verdict (after root review)
+Earlier draft said early-label Beauty is never a halfer and that information order matters;
+that relied on b ≤ a, which is unjustified when bridges are priced by their tests. Correct
+statement: predicate-bridge SOA is a halfer to the extent a cheap test matches exactly the copies
+sharing your non-indexical content. Order of information is irrelevant at equal test prices
+(late_eq_early). Untold Sailor: no cheap pair test + null prefix diluted -> thirder-leaning.
+Told Sailor: cheap pair test "told" -> halfer-leaning, diverging from Stuart's verdict.
