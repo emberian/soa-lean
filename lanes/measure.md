@@ -64,3 +64,15 @@ Only warnings: `PMF.bernoulli_apply` deprecated, forced by the frozen `coin := P
 - `sum_expectedSqError_M_le`: Simulates U T w → IsBitMeasure (M T ·).toReal →
   Σ_{t<n} E ≤ |w| * log 2 / 2.
 - Instance: `copyMachine`, `M_copyMachine`, `isBitMeasure_M_copy`, `exists_bound_universal_copy`.
+
+## Quest 4: Decomposition.lean (world/bridge/life as a real machine), DONE
+- `PrefixDecoder P X` (run : P → List Bool → Option (X × ℕ), le_length, stable, Computable₂),
+  `ParamMachine P α`, `PrefixDecoder.codesOf/weight`, `isPrefixFree_codes`.
+- `seqEvent`, `tapeMeasure_seq` (independence of consecutive segments, any decoder).
+- `afterWorld`, `compositeRun`, `composite Wd Bd L : MonoMachine α`.
+- `worldEvent`, `bridgeEvent`, `worldMeasure`, `bridgeOf`, `lifeKernel`.
+- `tapeMeasure_produces_inter_worldEvent`, `M_composite` (h ≠ []), `post_eq_cond_composite`,
+  `Simulates.dominates_joint`, `Universal.dominates_joint`.
+- Instances: `bitDecoder`, `weight_bitDecoder`, `coinComposite`, `M_coinComposite`;
+  `fixedDecoder`; `Incubator.incWorld/incBridge/incLife`, `incubator_run_eq_composite`,
+  `M_incubator_eq_joint`.
