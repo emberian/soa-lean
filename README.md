@@ -1,5 +1,7 @@
 # SOA, formalised: where the halfer/thirder split comes from
 
+[![build](https://github.com/emberian/soa-lean/actions/workflows/build.yml/badge.svg)](https://github.com/emberian/soa-lean/actions/workflows/build.yml)
+
 An audit of Stuart Armstrong, [*Stream of Observations Assumption (SOA): a consistent
 anthropic probability theory that seems to avoid the paradoxes*](https://www.lesswrong.com/posts/T2wrZFgALd7i5DCzC)
 (LessWrong, 2026-11-29). Stuart says in the comments that a "useful full
