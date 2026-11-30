@@ -1,0 +1,137 @@
+# SOA, formalised: where the halfer/thirder split comes from
+
+An audit of Stuart Armstrong, [*Stream of Observations Assumption (SOA): a consistent
+anthropic probability theory that seems to avoid the paradoxes*](https://www.lesswrong.com/posts/T2wrZFgALd7i5DCzC)
+(LessWrong, 2026-11-29). Stuart says in the comments that a "useful full
+formalisation" is still missing. This repo gives one for the part of the post that carries
+its main claim.
+
+Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem depends only on
+`propext`, `Classical.choice` and `Quot.sound`.
+
+| file | scope |
+|---|---|
+| `SOA.lean` | Stuart's two four-world problems (incubator Sleeping Beauty, Sailor's Child), over ℚ |
+| `SOA/General.lean` | any measurable world space, any finite set of candidate observers, `ℝ≥0∞` weights |
+| `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (work in progress, see below) |
+
+## Status of `SOA/Solomonoff/` (work in progress)
+
+The aim is to replace the assumed program decomposition with real universal machines.
+
+| file | status |
+|---|---|
+| `Basic.lean` | frozen definitions: monotone machines, the tape measure, `M`, `cond`, `Simulates`, `Universal`. Builds. |
+| `Universal.lean` | **done**: `exists_universal : ∃ U : MonoMachine α, Universal U`, built explicitly from `Nat.Partrec.Code.evaln`, with a `Primrec` run function. Axioms: the standard three. |
+| `Audit.lean` | the `Universal` predicate is not trivial: `silent_not_universal`. |
+| `Measure.lean` | in progress: cylinder measures, independence of tape blocks, semimeasure inequalities, dominance (`Simulates U T c → 2^{-|c|} M_T ≤ M_U`). |
+| `Combinators.lean`, `LDependence.lean` | in progress: universality does not constrain any finite conditional prediction. |
+| `Incubator.lean` | in progress: an explicit computable incubator machine whose exact conditional is `(a+2c)/(3a+4c)`. |
+
+Files marked "in progress" may not compile yet. `lake build SOA SOA.General SOA.Solomonoff.Universal SOA.Solomonoff.Audit` builds everything marked done.
+
+## The model
+
+`P_L(h) = Σ_{q→h} 2^{-|q|}`. A program that outputs an observer's stream does three things:
+
+1. **world part**: generates a world (physics plus the coin and Stuart's auxiliary fair variable);
+2. **bridge part**: chooses *whose* sensory stream goes to the output tape;
+3. **life part**: that observer's history, given the world and who they are.
+
+`Bridge.sel w o` is the total program weight that outputs observer `o`'s stream in world `w`.
+The life kernel `K o h` is left arbitrary. Every theorem quantifies over all kernels, so
+Stuart's Figures 1, 2 and 3 are covered as special cases: room label after validation,
+divergent Amsterdam and Boston childhoods, room label before validation. His "shedding of
+counterfactual probability" along a history lives entirely in `K`.
+
+The one modelling assumption is one both problems already make: given who you are, the coin
+affects only whether the *other* observer exists. If it affected your life in some other way,
+that would be ordinary evidence about the coin, and nothing anthropic.
+
+## Results
+
+**1. Life history cancels exactly** (`post_of_A_history`, `history_irrelevant`;
+general: `General.post_exclusive`, `General.history_irrelevant`).
+Take any history only the A-observer could have. Under any bridge, `P(H | h)` equals
+`sHA / (sHA + sTA + sTB)`, a number fixed by the bridge alone. Validation timing and
+divergent lives multiply the heads worlds and the tails worlds by the same factor, because it
+is the same observer's stream in both. **Figures 1, 2 and 3 get the same answer under any one
+bridge.** The mechanism the post proposes for the split cannot produce it.
+
+**2. Stuart's two answers are two different bridges** (`halfer_iff`, `thirder_iff`).
+- §1.6.1, Beauty: "`1/4` on each pair; seeing A leaves `1/2`". That is the **census** bridge:
+  list the subjects who exist, pick one (`sHA = sTA + sTB`). Halfer.
+- §1.7.1, Sailor's Child: "existence rules out (H,B); the remaining pairs are equiprobable".
+  That is the **slot** bridge: name a city, output whoever is there, halt if nobody is
+  (`2·sHA = sTA + sTB`). Thirder.
+
+The same post computes the two problems with two different bridge rules. Nothing in the
+history graphs chooses between them (result 1).
+
+**3. History cannot pick the bridge** (`bridge_evidence_bounded`, `bridge_evidence_shared`).
+For every experimental history, before or after the label and however long, the slot bridge
+has exactly `3/4` of the census bridge's likelihood. That factor is the evidence from
+existing at all. No later observation moves it, so "validation" cannot select a bridge.
+`P_L` sums over both, giving `P(H | A) = (a + 2c)/(3a + 4c)` (`mix_slot_census_post`), where
+`a` and `c` are `2^{-description length}` of the two kinds of bridge code. This number can be
+anywhere between `1/3` and `1/2`, depending on `L`. §3.1.3 of the post accepts
+`L`-dependence for multiverse questions; this result shows it reaches incubator Sleeping
+Beauty itself.
+
+**4. Classical anthropics are bridges, and `P_L` mixes them** (`General.ssa_bridge`,
+`General.sia_bridge`, `General.mixture_exclusive`).
+- The census bridge on a reference class `R` *is* SSA(`R`), for every `R`.
+- A fixed-address bridge (constant weight on whoever exists, halt on empty addresses) *is*
+  SIA.
+- `P_L` is a mixture of bridges with weights `2^{-K(bridge)}` times that existence evidence,
+  and no later experience moves those weights. **SOA = a description-length-weighted
+  average of SSA-for-various-`R` and SIA.** §2.6 of the post says the reference class "is
+  not something you get to choose: the history `h` will give it to you". Formally the
+  reference class is the bridge, and results 1 and 3 show the history cannot give it.
+
+**5. Dilution: big reference classes make SSA into SIA** (`General.diluted_tendsto_sia`,
+`censusAmong_post`).
+Put the subjects in a census class among `n` bystanders. For any world measure, the SSA
+answer tends to the SIA answer as `n → ∞`; in the four-world problem it is exactly
+`(n+2)/(3n+4)`. So SOA is a halfer only when its cheapest bridge's reference class is
+(about) exactly the experimental subjects. An incubator that programs cannot single out more
+cheaply than "some observer in the cosmos" gives a thirder Beauty, whatever her history graph
+looks like.
+
+**What the post gets right.** Consistency: `P_L` is a semimeasure, so conditioning is a
+martingale. That's the real and nice part. §1.8 (early room information) also comes out as
+Stuart says: for any symmetric bridge, learning the label leaves `P(H)` unchanged
+(`pre_eq_post_of_symmetric`). It needs none of the four extra conditions in §1.8.
+
+**What this does not settle.** Which bridge is shortest in a "reasonable" `L` is still open.
+The results say *what* the answer depends on (bridge description length, and the size of the
+bridge's reference class relative to the experiment), and that the post's
+validation/divergence story does not enter it.
+
+## Corrections to the Gemini draft this started from
+
+Its core intuition is right: one Solomonoff mixture, and the answer is set by how a program
+picks the observer. Much of the rest had to go:
+
+- **Its Lean was a mirror.** `globalLeftHeads N := N + 2` and the `mix*` definitions typed in
+  the answers, then "proved" them. `soa_chain_rule` was the commutativity tautology
+  `(w2*w1)*w0 = (w1*w0)*w2`. `omega` was used on nonlinear goals, where it cannot work. Here
+  the answers are *derived* from bridges and kernels, with theorems quantified over all
+  kernels and all bridges.
+- **"§1.8 is mathematically broken": wrong.** The formalism gives Stuart's §1.8 answer.
+- **"SOA is MDL-SSA": wrong**, by Gemini's own Theorem 1. Slot bridges are SIA. It is a
+  mixture of SSA(`R`) and SIA.
+- **The "Famous Sailor" counterexample is weak.** "The child in Amsterdam" is a cheap slot
+  bridge too (cities are easy to name), so a famous father does not make census win. The
+  correct form is the reference-class-size condition in result 5.
+- **"Existential conditioning = FNC": not Neal's FNC**, which randomises fine detail and is
+  `1/3` from the start. Dropped.
+- **Citations I could not verify, not used:** "Tomasik 2014, *Anthropics without Reference
+  Classes*"; Hutter on simulations in *UAI*; "Nick Hay".
+- **One correction to my own first draft:** I first claimed a history before the label gives
+  no evidence between the slot and census bridges. Lean said otherwise. The ratio is `3/4`
+  before and after the label, which strengthens result 3.
+
+Prior-art pointer, to check before citing: "bridge hypotheses" from the
+naturalized-induction discussions (Rob Bensinger et al., MIRI-era LessWrong) name exactly
+the object `Bridge` models here.

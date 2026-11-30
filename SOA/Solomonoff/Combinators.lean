@@ -1,0 +1,158 @@
+import SOA.Solomonoff.Basic
+
+/-!
+# Combinators on monotone machines
+
+* `Simulates.trans`: simulation composes, so anything that simulates a universal machine is
+  universal.
+* `switch k U D`: read `k` bits; if they are all `false` run `U` on the rest of the input,
+  otherwise run `D` on the rest of the input. It simulates `U` after `k` zeros, hence is
+  universal whenever `U` is.
+-/
+
+namespace SOA.Solomonoff
+
+variable {α : Type} [Primcodable α]
+
+/-- Prepending `c ++ d` is prepending `d` and then `c`. -/
+theorem ldep_prepend_append (c d : List Bool) (ω : Tape) :
+    Tape.prepend (c ++ d) ω = Tape.prepend c (Tape.prepend d ω) := by
+  funext i
+  simp only [Tape.prepend, List.length_append, List.get_eq_getElem]
+  by_cases hc : i < c.length
+  · rw [dite_eq_left (by omega), dite_eq_left hc, List.getElem_append_left hc]
+  · rw [dite_eq_right hc]
+    by_cases hd : i < c.length + d.length
+    · rw [dite_eq_left hd, dite_eq_left (by omega), List.getElem_append_right (by omega)]
+    · rw [dite_eq_right hd, dite_eq_right (by omega)]
+      congr 1
+      omega
+
+/-- The first `c.length + m` bits of `c` prepended to `ω` are `c ++ ω.take m`. -/
+theorem ldep_take_prepend (c : List Bool) (ω : Tape) (m : ℕ) :
+    (Tape.prepend c ω).take (c.length + m) = c ++ ω.take m := by
+  apply List.ext_getElem
+  · simp [Tape.take]
+  · intro i h1 h2
+    simp only [Tape.take, List.getElem_ofFn, Tape.prepend, List.get_eq_getElem]
+    by_cases hc : i < c.length
+    · rw [dite_eq_left hc, List.getElem_append_left hc]
+    · rw [dite_eq_right hc, List.getElem_append_right (by omega)]
+      simp
+
+/-- A prefix of the first `n` bits with `n ≤ c.length` of `c` prepended. -/
+theorem ldep_take_prepend_of_le (c : List Bool) (ω : Tape) {n : ℕ} (hn : n ≤ c.length) :
+    (Tape.prepend c ω).take n = c.take n := by
+  apply List.ext_getElem
+  · simp [Tape.take]; omega
+  · intro i h1 h2
+    simp only [Tape.take, List.length_ofFn] at h1
+    simp only [Tape.take, List.getElem_ofFn, Tape.prepend, List.get_eq_getElem,
+      dite_eq_left (show i < c.length by omega), List.getElem_take]
+
+/-- Simulation composes: prefixes concatenate. -/
+theorem Simulates.trans {U V T : MonoMachine α} {c d : List Bool}
+    (hUV : Simulates U V c) (hVT : Simulates V T d) : Simulates U T (c ++ d) := by
+  intro ω h
+  rw [ldep_prepend_append, hUV (Tape.prepend d ω) h, hVT ω h]
+
+/-- A machine that simulates a universal machine is universal. -/
+theorem Simulates.universal {U V : MonoMachine α} {c : List Bool}
+    (hUV : Simulates U V c) (hV : Universal V) : Universal U := by
+  intro T
+  obtain ⟨d, hd⟩ := hV T
+  exact ⟨c ++ d, hUV.trans hd⟩
+
+/-- The run function of the switch machine. -/
+def switchRun (k : ℕ) (U D : MonoMachine α) (p : List Bool) : List α :=
+  if p.length < k then []
+  else if p.take k = List.replicate k false then U.run (p.drop k)
+  else D.run (p.drop k)
+
+theorem switchRun_mono (k : ℕ) (U D : MonoMachine α) (p q : List Bool) (hpq : p <+: q) :
+    switchRun k U D p <+: switchRun k U D q := by
+  unfold switchRun
+  by_cases hp : p.length < k
+  · rw [ite_eq_left hp]; exact List.nil_prefix
+  · have hq : ¬ q.length < k := by
+      have := hpq.length_le; omega
+    have htake : p.take k = q.take k := by
+      obtain ⟨t, rfl⟩ := hpq
+      rw [List.take_append_of_le_length (by omega)]
+    have hdrop : p.drop k <+: q.drop k := by
+      obtain ⟨t, rfl⟩ := hpq
+      rw [List.drop_append_of_le_length (by omega)]
+      exact List.prefix_append _ _
+    rw [ite_eq_right hp, ite_eq_right hq, htake]
+    split_ifs
+    · exact U.mono _ _ hdrop
+    · exact D.mono _ _ hdrop
+
+theorem switchRun_computable (k : ℕ) (U D : MonoMachine α) :
+    Computable (switchRun k U D) := by
+  have hlt : Computable fun p : List Bool => decide (p.length < k) :=
+    (Primrec.nat_lt.decide.comp Primrec.list_length (Primrec.const k)).to_comp
+  have heq : Computable fun p : List Bool => decide (p.take k = List.replicate k false) :=
+    (Primrec.eq.decide.comp (Primrec.list_take.comp (Primrec.const k) Primrec.id)
+      (Primrec.const (List.replicate k false))).to_comp
+  have hdrop : Computable fun p : List Bool => p.drop k :=
+    (Primrec.list_drop.comp (Primrec.const k) Primrec.id).to_comp
+  refine (Computable.cond hlt (Computable.const []) (Computable.cond heq
+    (U.comp.comp hdrop) (D.comp.comp hdrop))).of_eq ?_
+  intro p
+  unfold switchRun
+  by_cases h1 : p.length < k
+  · simp [h1]
+  · by_cases h2 : p.take k = List.replicate k false
+    · simp [h1, h2]
+    · simp [h1, h2]
+
+/-- The switch machine: after `k` zeros run `U`, after any other `k` bits run `D`. -/
+def switch (k : ℕ) (U D : MonoMachine α) : MonoMachine α where
+  run := switchRun k U D
+  mono := switchRun_mono k U D
+  comp := switchRun_computable k U D
+
+theorem switch_run (k : ℕ) (U D : MonoMachine α) (p : List Bool) :
+    (switch k U D).run p = switchRun k U D p := rfl
+
+/-- On `c ++ q` with `c` of length `k`, the switch machine dispatches on `c` and runs on `q`. -/
+theorem switch_run_append (k : ℕ) (U D : MonoMachine α) (c q : List Bool) (hc : c.length = k) :
+    (switch k U D).run (c ++ q) =
+      if c = List.replicate k false then U.run q else D.run q := by
+  subst hc
+  simp [switch_run, switchRun]
+
+theorem switch_run_of_lt (k : ℕ) (U D : MonoMachine α) (p : List Bool) (hp : p.length < k) :
+    (switch k U D).run p = [] := by
+  simp [switch_run, switchRun, hp]
+
+/-- The switch machine simulates `U` after `k` zeros. -/
+theorem switch_simulates (k : ℕ) (U D : MonoMachine α) :
+    Simulates (switch k U D) U (List.replicate k false) := by
+  intro ω h
+  constructor
+  · rintro ⟨n, hn⟩
+    by_cases hnk : n < k
+    · rw [ldep_take_prepend_of_le _ _ (by simp; omega), switch_run_of_lt _ _ _ _
+        (by simp; omega)] at hn
+      rw [List.prefix_nil.1 hn]
+      exact ⟨0, List.nil_prefix⟩
+    · obtain ⟨m, rfl⟩ : ∃ m, n = k + m := ⟨n - k, by omega⟩
+      have := ldep_take_prepend (List.replicate k false) ω m
+      rw [List.length_replicate] at this
+      rw [this, switch_run_append _ _ _ _ _ (List.length_replicate ..), ite_eq_left rfl] at hn
+      exact ⟨m, hn⟩
+  · rintro ⟨m, hm⟩
+    refine ⟨k + m, ?_⟩
+    have := ldep_take_prepend (List.replicate k false) ω m
+    rw [List.length_replicate] at this
+    rw [this, switch_run_append _ _ _ _ _ (List.length_replicate ..), ite_eq_left rfl]
+    exact hm
+
+/-- Every switch machine built on a universal `U` is universal. -/
+theorem switch_universal (k : ℕ) {U : MonoMachine α} (D : MonoMachine α) (hU : Universal U) :
+    Universal (switch k U D) :=
+  (switch_simulates k U D).universal hU
+
+end SOA.Solomonoff

@@ -1,0 +1,249 @@
+import Mathlib
+
+/-!
+# SOA as a mixture of bridge rules: the general statement
+
+`SOA.lean` handles Stuart's two four-world problems. This file covers any world space.
+
+* worlds `W`: any measurable space with any measure `μ` (continuous cosmological
+  parameters, unbounded populations, …). This is the world part of the programs;
+* observers `O`: a finite set of candidate observers (who exists is up to the world);
+* a **bridge** `b.sel w o : ℝ≥0∞`: the program weight that, given world `w`, sends
+  observer `o`'s stream to the output tape;
+* a life kernel `K o h`: weight of history `h` for observer `o`. It depends on the
+  observer, not on the rest of the world.
+
+`joint μ b K h E = ∫⁻ w in E, Σ_o b.sel w o * K o h ∂μ` is the `P_L`-weight of
+"world in `E`, and the output begins with `h`".
+
+Results:
+
+* `post_exclusive`: given a history that only `o` can have, the posterior on any event
+  `E` is `∫⁻_E sel(·, o) / ∫⁻ sel(·, o)`. The life history drops out entirely.
+* `history_irrelevant`: so any two such histories, under any two kernels, agree.
+* `sia_bridge`: a bridge that gives every existing observer the same fixed weight
+  (fixed addresses; halts on empty ones) yields **exactly SIA**.
+* `ssa_bridge`: the census bridge on a reference class `R` yields **exactly SSA with
+  reference class `R`**, for every `R`.
+* `mixture_exclusive`: `P_L` sums over bridges, so the SOA answer is
+  `Σ aᵢ ∫⁻_E selᵢ / Σ aᵢ Zᵢ`, with `Zᵢ = ∫⁻ selᵢ(·, o)`. That is an average of the SSA and SIA
+  answers, weighted by description length (`aᵢ`) times an evidence factor `Zᵢ` that is the
+  same for every `o`-only history. Experience after one becomes distinguishable cannot
+  move the weights.
+-/
+
+open MeasureTheory
+open scoped ENNReal
+
+namespace SOA.General
+
+variable {W O H : Type*} [MeasurableSpace W] [Fintype O]
+
+/-- A bridge rule: program weight for "given world `w`, output observer `o`'s stream". -/
+structure Bridge (W O : Type*) where
+  sel : W → O → ℝ≥0∞
+
+/-- `P_L`-weight of: the world lies in `E`, and the output stream begins with `h`. -/
+noncomputable def joint (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (E : Set W) : ℝ≥0∞ :=
+  ∫⁻ w in E, ∑ o, b.sel w o * K o h ∂μ
+
+/-- `P(world ∈ E | h)`. -/
+noncomputable def post (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (E : Set W) : ℝ≥0∞ :=
+  joint μ b K h E / joint μ b K h Set.univ
+
+/-- The posterior from the bare fact "I am observer `o`", with no life history. -/
+noncomputable def labelPost (μ : Measure W) (b : Bridge W O) (o : O) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, b.sel w o ∂μ) / ∫⁻ w, b.sel w o ∂μ
+
+/-- `h` is a history that only `o` can have. -/
+def Exclusive (K : O → H → ℝ≥0∞) (o : O) (h : H) : Prop :=
+  (∀ o', o' ≠ o → K o' h = 0) ∧ K o h ≠ 0 ∧ K o h ≠ ∞
+
+theorem joint_exclusive (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
+    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
+    joint μ b K h E = (∫⁻ w in E, b.sel w o ∂μ) * K o h := by
+  unfold joint
+  have : ∀ w, ∑ o', b.sel w o' * K o' h = b.sel w o * K o h := fun w =>
+    Finset.sum_eq_single o (fun o' _ ho' => by rw [hx.1 o' ho', mul_zero])
+      (fun h' => absurd (Finset.mem_univ o) h')
+  simp_rw [this]
+  exact lintegral_mul_const' _ _ hx.2.2
+
+/-- **Life history cancels.** -/
+theorem post_exclusive (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
+    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
+    post μ b K h E = labelPost μ b o E := by
+  rw [post, joint_exclusive μ b K o h hx, joint_exclusive μ b K o h hx,
+    ENNReal.mul_div_mul_right _ _ hx.2.1 hx.2.2, Measure.restrict_univ, labelPost]
+
+/-- **Timing of validation, divergence of lives: irrelevant.** -/
+theorem history_irrelevant (μ : Measure W) (b : Bridge W O) {H₁ H₂ : Type*}
+    (K₁ : O → H₁ → ℝ≥0∞) (K₂ : O → H₂ → ℝ≥0∞) (o : O) (h₁ : H₁) (h₂ : H₂)
+    (hx₁ : Exclusive K₁ o h₁) (hx₂ : Exclusive K₂ o h₂) (E : Set W) :
+    post μ b K₁ h₁ E = post μ b K₂ h₂ E := by
+  rw [post_exclusive μ b K₁ o h₁ hx₁, post_exclusive μ b K₂ o h₂ hx₂]
+
+/-! ## Classical anthropic theories are bridges -/
+
+/-- SIA for an exclusive history: weight each world by the number of observers with that
+history, i.e. by whether `o` exists. -/
+noncomputable def siaPost (μ : Measure W) (alive : W → O → Prop) (o : O) (E : Set W) :
+    ℝ≥0∞ :=
+  μ (E ∩ {w | alive w o}) / μ {w | alive w o}
+
+/-- Fixed-address bridge: weight `c` on every observer who exists (halt on empty addresses). -/
+noncomputable def addressBridge (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
+    (c : ℝ≥0∞) : Bridge W O :=
+  ⟨fun w o => if alive w o then c else 0⟩
+
+omit [Fintype O] in
+theorem sia_bridge (μ : Measure W) (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
+    (c : ℝ≥0∞) (hc0 : c ≠ 0) (hc : c ≠ ∞) (o : O) (hm : MeasurableSet {w | alive w o})
+    (E : Set W) (hE : MeasurableSet E) :
+    labelPost μ (addressBridge alive c) o E = siaPost μ alive o E := by
+  have key : ∀ S : Set W, MeasurableSet S →
+      ∫⁻ w in S, (addressBridge alive c).sel w o ∂μ = c * μ (S ∩ {w | alive w o}) := by
+    intro S hS
+    have : (fun w => (addressBridge alive c).sel w o) = {w | alive w o}.indicator (fun _ => c) := by
+      funext w; simp [addressBridge, Set.indicator]
+    rw [this, lintegral_indicator_const hm, Measure.restrict_apply hm, Set.inter_comm]
+  rw [labelPost, key E hE, ← Measure.restrict_univ (μ := μ), key _ MeasurableSet.univ,
+    Measure.restrict_univ, Set.univ_inter, ENNReal.mul_div_mul_left _ _ hc0 hc, siaPost]
+
+variable [DecidableEq O]
+
+/-- SSA with reference class `R` for an exclusive history: within each world, split the
+world's weight evenly over `R w`. -/
+noncomputable def ssaPost (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ) /
+    ∫⁻ w, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ
+
+/-- Census bridge on reference class `R`: list `R w`, choose a member uniformly. -/
+noncomputable def censusBridge (R : W → Finset O) : Bridge W O :=
+  ⟨fun w o => if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0⟩
+
+omit [Fintype O] in
+/-- Every SSA reference class is a bridge: the census bridge on `R` *is* SSA(`R`).
+Together with `sia_bridge`: each bridge program inside `P_L` implements one classical
+theory, so choosing the bridge is choosing the theory. -/
+theorem ssa_bridge (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) :
+    labelPost μ (censusBridge R) o E = ssaPost μ R o E := rfl
+
+omit [MeasurableSpace W] in
+/-- A bridge census over `R` gives the census-bridge weight `1/|R w|` only to members, and the
+total weight it hands out in each world is exactly one whenever `R w` is nonempty. That
+normalisation is what makes it SSA, and it is the only difference from `addressBridge`. -/
+theorem census_total (R : W → Finset O) (w : W) (hne : (R w).Nonempty) :
+    ∑ o, (censusBridge R).sel w o = 1 := by
+  simp only [censusBridge]
+  rw [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter,
+    Finset.sum_const, nsmul_eq_mul]
+  exact ENNReal.mul_inv_cancel (by simpa using hne.ne_empty) (by simp)
+
+/-! ## `P_L` is a mixture of bridges -/
+
+/-- The mixture of bridges with program weights `a i` (`≈ 2^{-K(bridge i)}`). -/
+noncomputable def mix {ι : Type*} [Fintype ι] (a : ι → ℝ≥0∞) (b : ι → Bridge W O) :
+    Bridge W O :=
+  ⟨fun w o => ∑ i, a i * (b i).sel w o⟩
+
+omit [DecidableEq O] in
+/-- **SOA's answer is a description-length-weighted average of SSA/SIA answers.** For any
+history only `o` can have, the posterior is `Σ aᵢ·∫⁻_E selᵢ / Σ aᵢ·Zᵢ`. The bridge weights
+`aᵢ·Zᵢ` do not depend on the history: no experience after it becomes distinguishable,
+validation included, can shift them. -/
+theorem mixture_exclusive {ι : Type*} [Fintype ι] (μ : Measure W) (a : ι → ℝ≥0∞)
+    (b : ι → Bridge W O) (o : O) (hb : ∀ i, Measurable fun w => (b i).sel w o)
+    (K : O → H → ℝ≥0∞) (h : H) (hx : Exclusive K o h) (E : Set W) :
+    post μ (mix a b) K h E =
+      (∑ i, a i * ∫⁻ w in E, (b i).sel w o ∂μ) / ∑ i, a i * ∫⁻ w, (b i).sel w o ∂μ := by
+  rw [post_exclusive μ _ K o h hx, labelPost]
+  simp only [mix]
+  rw [lintegral_finsetSum _ (fun i _ => (hb i).const_mul (a i)),
+    lintegral_finsetSum _ (fun i _ => (hb i).const_mul (a i))]
+  simp_rw [lintegral_const_mul _ (hb _)]
+
+/-! ## Dilution: SSA with a large reference class is SIA -/
+
+/-- Census over the subjects `S w` plus `n` bystanders who never share their history. -/
+noncomputable def diluted (S : W → Finset O) (n : ℕ) : Bridge W O :=
+  ⟨fun w o => if o ∈ S w then (((S w).card + n : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
+
+lemma nat_mul_inv_add (c n : ℕ) (hn : n ≠ 0) :
+    (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹ = (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹ := by
+  have hn' : (n : ℝ≥0∞) ≠ 0 := by exact_mod_cast hn
+  rw [← inv_inv ((n : ℝ≥0∞) * _)]
+  congr 1
+  rw [ENNReal.mul_inv (Or.inl hn') (Or.inl (ENNReal.natCast_ne_top n)), inv_inv, Nat.cast_add,
+    mul_add, ENNReal.inv_mul_cancel hn' (ENNReal.natCast_ne_top n), add_comm, mul_comm]
+
+lemma tendsto_nat_mul_inv_add (c : ℕ) :
+    Filter.Tendsto (fun n : ℕ => (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹) Filter.atTop (nhds 1) := by
+  have h0 : Filter.Tendsto (fun n : ℕ => (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹) Filter.atTop (nhds 0) := by
+    simpa using ENNReal.Tendsto.const_mul ENNReal.tendsto_inv_nat_nhds_zero (Or.inr (by simp))
+  have h1 : Filter.Tendsto (fun n : ℕ => (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹) Filter.atTop
+      (nhds 1) := by
+    have h2 : Filter.Tendsto (fun n : ℕ => 1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹) Filter.atTop
+        (nhds 1) := by simpa using (tendsto_const_nhds (x := (1 : ℝ≥0∞))).add h0
+    have h3 := tendsto_inv_iff.2 h2
+    rwa [inv_one] at h3
+  refine h1.congr' ?_
+  filter_upwards [Filter.eventually_ne_atTop 0] with n hn
+  rw [nat_mul_inv_add c n hn]
+
+omit [Fintype O] in
+/-- **SSA → SIA under dilution.** Put any number of subjects per world (`S w`) among `n`
+bystanders whose histories differ from theirs. As `n → ∞` the SSA answer for an exclusive
+history tends to the SIA answer, for every world measure. This is why an experiment that
+programs cannot pick out more cheaply than "an observer somewhere in the cosmos" gives
+thirder answers, whatever the history graph looks like. -/
+theorem diluted_tendsto_sia (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
+    (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
+    (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
+    Filter.Tendsto (fun n => labelPost μ (diluted S n) o E) Filter.atTop
+      (nhds (siaPost μ (fun w o => o ∈ S w) o E)) := by
+  -- scaled integrand: `n * sel_n`, tends to the indicator of `o ∈ S w`, dominated by it
+  set g : ℕ → W → ℝ≥0∞ := fun n w => (n : ℝ≥0∞) * (diluted S n).sel w o with hg
+  have hgm : ∀ n, Measurable (g n) := by
+    intro n
+    refine Measurable.const_mul ?_ _
+    refine Measurable.ite hm ?_ measurable_const
+    exact (measurable_from_nat.comp (hcard.add_const n)).inv
+  have hlim : ∀ w, Filter.Tendsto (fun n => g n w) Filter.atTop
+      (nhds ({w | o ∈ S w}.indicator (fun _ => (1 : ℝ≥0∞)) w)) := by
+    intro w
+    by_cases hw : o ∈ S w
+    · simpa [hg, diluted, hw] using tendsto_nat_mul_inv_add (S w).card
+    · simp [hg, diluted, hw]
+  have hbound : ∀ n w, g n w ≤ {w | o ∈ S w}.indicator (fun _ => (1 : ℝ≥0∞)) w := by
+    intro n w
+    by_cases hw : o ∈ S w
+    · simp only [hg, diluted, hw, ite_true, Set.indicator_of_mem (show w ∈ {w | o ∈ S w} from hw)]
+      rcases Nat.eq_zero_or_pos n with rfl | hn
+      · simp
+      · rw [nat_mul_inv_add _ _ hn.ne']
+        exact ENNReal.inv_le_one.mpr le_self_add
+    · simp [hg, diluted, hw]
+  have hint : ∀ ν : Measure W, IsFiniteMeasure ν →
+      Filter.Tendsto (fun n => ∫⁻ w, g n w ∂ν) Filter.atTop (nhds (ν {w | o ∈ S w})) := by
+    intro ν _
+    have e : ν {w | o ∈ S w} = ∫⁻ w, {w | o ∈ S w}.indicator (fun _ => (1 : ℝ≥0∞)) w ∂ν := by
+      rw [lintegral_indicator_const hm, one_mul]
+    rw [e]
+    refine tendsto_lintegral_of_dominated_convergence _ (fun n => hgm n)
+      (fun n => Filter.Eventually.of_forall (hbound n)) ?_ (Filter.Eventually.of_forall hlim)
+    rw [← e]; exact measure_ne_top _ _
+  have hE' := hint (μ.restrict E) inferInstance
+  have hU := hint μ inferInstance
+  rw [Measure.restrict_apply hm, Set.inter_comm] at hE'
+  have hdiv := ENNReal.Tendsto.div hE' (Or.inr hpos) hU (Or.inl (measure_ne_top _ _))
+  refine hdiv.congr' ?_
+  filter_upwards [Filter.eventually_ne_atTop 0] with n hn
+  simp only [hg, labelPost]
+  rw [lintegral_const_mul' _ _ (ENNReal.natCast_ne_top n),
+    lintegral_const_mul' _ _ (ENNReal.natCast_ne_top n),
+    ENNReal.mul_div_mul_left _ _ (by exact_mod_cast hn) (ENNReal.natCast_ne_top n)]
+
+end SOA.General
