@@ -1,15 +1,15 @@
 # Theorem and definition statements
 
-Auto-extracted from the Lean sources (proofs omitted). Generated for external review of the *statements*.
+Auto-extracted from the Lean sources (proofs omitted) for review of the *statements*. Deprecated aliases are omitted.
 
 
 ## `SOA.lean`
 
 ```lean
-theorem below quantifies over **all** kernels `K` and, where possible, over **all**
-bridges. Stuart's Figures 1, 2 and 3 are three kernels: room label after model validation;
-divergent Amsterdam and Boston childhoods; room label before validation. His "shedding of
-counterfactual probability" along a history lives entirely in `K`.
+theorem quantifies over **all** kernels `K` and, where possible, over **all** bridges.
+Stuart's Figures 1, 2 and 3 are three kernels: room label after model validation; divergent
+Amsterdam and Boston childhoods; room label before validation.
+-/
 ```
 
 ```lean
@@ -56,6 +56,31 @@ def occupied (w : World) (r : Side) : Prop :=
   match w.coin with
   | .H => w.aux = r
   | .T => True
+```
+
+```lean
+structure -/
+```
+
+```lean
+theorem Coin.sum_eq {M : Type*} [AddCommMonoid M] (f : Coin → M) : ∑ c, f c = f .H + f .T
+```
+
+```lean
+theorem Side.sum_eq {M : Type*} [AddCommMonoid M] (f : Side → M) : ∑ x, f x = f .A + f .B
+```
+
+```lean
+theorem World.sum_eq {M : Type*} [AddCommMonoid M] (f : World → M) :
+    ∑ w, f w = f ⟨.H, .A⟩ + f ⟨.H, .B⟩ + f ⟨.T, .A⟩ + f ⟨.T, .B⟩
+```
+
+```lean
+theorem World.card_eq : Fintype.card World = 4 := rfl
+```
+
+```lean
+theorem Side.card_eq : Fintype.card Side = 2 := rfl
 ```
 
 ```lean
@@ -118,11 +143,99 @@ def labelPost (b : Bridge) : ℚ := sHA b / (sHA b + sTA b + sTB b)
 ```
 
 ```lean
+/-- The prior: uniform on the four worlds. -/
+noncomputable abbrev prior : Measure World := General.uniform World
+```
+
+```lean
+theorem prior_singleton (w : World) : prior {w} = 4⁻¹
+```
+
+```lean
+/-- Program weights are nonnegative. -/
+def Bridge.Nonneg (b : Bridge) : Prop := ∀ w r, 0 ≤ b.sel w r
+```
+
+```lean
+/-- The bridge as a `General.Bridge`: its weight on occupied places (an empty place outputs
+no experimental stream). -/
+noncomputable def Bridge.toGeneral (b : Bridge) : General.Bridge World Side :=
+  ⟨fun w r => if occupied w r then ENNReal.ofReal (b.sel w r) else 0⟩
+```
+
+```lean
+/-- The life kernel with values in `ℝ≥0∞`. -/
+noncomputable def liftKernel (K : Side → Hist → ℚ) : Side → Hist → ℝ≥0∞ :=
+  fun r h => ENNReal.ofReal (K r h)
+```
+
+```lean
+/-- The event "the coin landed heads". -/
+def heads : Set World := {w | w.coin = .H}
+```
+
+```lean
+theorem weight_nonneg {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (w : World) : 0 ≤ weight b K h w
+```
+
+```lean
+theorem ofReal_weight {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (w : World) :
+    ENNReal.ofReal (weight b K h w) =
+      (∑ r, b.toGeneral.sel w r * liftKernel K r h) * prior {w}
+```
+
+```lean
+/-- `General.joint` of the embedded model is the rational weight. -/
+theorem joint_toGeneral {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (E : Set World) :
+    General.joint prior b.toGeneral (liftKernel K) h E =
+      ∑ w, E.indicator (fun w => ENNReal.ofReal (weight b K h w)) w
+```
+
+```lean
+theorem ofReal_massH {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) :
+    ENNReal.ofReal (massH b K h) = General.joint prior b.toGeneral (liftKernel K) h heads
+```
+
+```lean
+theorem ofReal_likelihood {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) :
+    ENNReal.ofReal (likelihood b K h) =
+      General.joint prior b.toGeneral (liftKernel K) h Set.univ
+```
+
+```lean
+/-- `ofReal (a / b) = ofReal a / ofReal b` when `0 ≤ a ≤ b` (both sides vanish if `b = 0`). -/
+theorem ofReal_div_of_le {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) :
+    ENNReal.ofReal (a / b) = ENNReal.ofReal a / ENNReal.ofReal b
+```
+
+```lean
+/-- **This file's posterior is `General.post`** at the uniform prior, for the event "heads". -/
+theorem ofReal_post {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) :
+    ENNReal.ofReal (post b K h) = General.post prior b.toGeneral (liftKernel K) h heads
+```
+
+```lean
+theorem labelPost_nonneg {b : Bridge} (hb : b.Nonneg) : 0 ≤ labelPost b
+```
+
+```lean
+/-- **This file's `labelPost` is `General.labelPost`** for the `A`-observer and "heads". -/
+theorem ofReal_labelPost {b : Bridge} (hb : b.Nonneg) :
+    ENNReal.ofReal (labelPost b) = General.labelPost prior b.toGeneral .A heads
+```
+
+```lean
 /-- **Master formula.** For any history `h` that only the `A`-observer can have (the room
 plaque says `A`; or a whole Amsterdam childhood), under any kernel `K`, the posterior on
-heads is fixed by the bridge alone. -/
-theorem post_of_A_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
-    (hB : K .B h = 0) (hA : K .A h ≠ 0) :
+heads is fixed by the bridge alone. This is `General.post_eq_labelPost_of_exclusive`. -/
+theorem post_eq_labelPost_of_A_history {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0) :
     post b K h = labelPost b
 ```
 
@@ -130,8 +243,9 @@ theorem post_of_A_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
 /-- **Figures 1, 2 and 3 are the same problem under any one bridge.** Two `A`-only
 histories, under two different life kernels (late room label, early room label, divergent
 Amsterdam and Boston childhoods, validation early or late), give the same posterior. -/
-theorem history_irrelevant (b : Bridge)
-    {H₁ H₂ : Type} (K₁ : Side → H₁ → ℚ) (K₂ : Side → H₂ → ℚ) (h₁ : H₁) (h₂ : H₂)
+theorem post_eq_post_of_A_history {b : Bridge} (hb : b.Nonneg)
+    {H₁ H₂ : Type} {K₁ : Side → H₁ → ℚ} {K₂ : Side → H₂ → ℚ} (hK₁ : ∀ r h, 0 ≤ K₁ r h)
+    (hK₂ : ∀ r h, 0 ≤ K₂ r h) {h₁ : H₁} {h₂ : H₂}
     (hB₁ : K₁ .B h₁ = 0) (hA₁ : K₁ .A h₁ ≠ 0)
     (hB₂ : K₂ .B h₂ = 0) (hA₂ : K₂ .A h₂ ≠ 0) :
     post b K₁ h₁ = post b K₂ h₂
@@ -145,7 +259,7 @@ def Bridge.Symmetric (b : Bridge) : Prop :=
 
 ```lean
 /-- Before the plaque the two observers' histories coincide (`K A h = K B h`). -/
-theorem post_of_shared_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
+theorem post_eq_of_shared_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
     (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
     post b K h =
       (b.sel ⟨.H, .A⟩ .A + b.sel ⟨.H, .B⟩ .B) /
@@ -156,18 +270,18 @@ theorem post_of_shared_history (b : Bridge) (K : Side → Hist → ℚ) (h : His
 ```lean
 /-- **Stuart's §1.8, done by the formalism.** For a symmetric bridge, learning the room
 label (early or late) leaves `P(H)` exactly where it was before the label. -/
-theorem pre_eq_post_of_symmetric (b : Bridge) (hs : b.Symmetric)
+theorem post_eq_labelPost_of_symmetric (b : Bridge) (hs : b.Symmetric)
     (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
     post b K h = labelPost b
 ```
 
 ```lean
-theorem halfer_iff (b : Bridge) (hpos : 0 < sHA b + sTA b + sTB b) :
+theorem labelPost_eq_half_iff (b : Bridge) (hpos : 0 < sHA b + sTA b + sTB b) :
     labelPost b = 1 / 2 ↔ sHA b = sTA b + sTB b
 ```
 
 ```lean
-theorem thirder_iff (b : Bridge) (hpos : 0 < sHA b + sTA b + sTB b) :
+theorem labelPost_eq_third_iff (b : Bridge) (hpos : 0 < sHA b + sTA b + sTB b) :
     labelPost b = 1 / 3 ↔ 2 * sHA b = sTA b + sTB b
 ```
 
@@ -193,25 +307,25 @@ def censusAmong (n : ℕ) : Bridge :=
 ```lean
 /-- Any bridge whose weight does not depend on who exists (fixed addresses, halting when an
 address is empty, among any number of addresses) is a thirder. -/
-theorem const_post (c : ℚ) (hc : c ≠ 0) : labelPost ⟨fun _ _ => c⟩ = 1 / 3
+theorem labelPost_const (c : ℚ) (hc : c ≠ 0) : labelPost ⟨fun _ _ => c⟩ = 1 / 3
 ```
 
 ```lean
-theorem slot_post : labelPost slot = 1 / 3 := const_post _ (by norm_num)
+theorem labelPost_slot : labelPost slot = 1 / 3 := labelPost_const _ (by norm_num)
 ```
 
 ```lean
-theorem census_post : labelPost census = 1 / 2
+theorem labelPost_census : labelPost census = 1 / 2
 ```
 
 ```lean
-theorem censusAmong_post (n : ℕ) :
+theorem labelPost_censusAmong (n : ℕ) :
     labelPost (censusAmong n) = ((n : ℚ) + 2) / (3 * n + 4)
 ```
 
 ```lean
 /-- Its distance from `1/3` is exactly `2 / (3(3n+4))`. At `n = 0` it is `1/2`. -/
-theorem censusAmong_gap (n : ℕ) :
+theorem labelPost_censusAmong_sub_third (n : ℕ) :
     labelPost (censusAmong n) - 1 / 3 = 2 / (3 * (3 * n + 4))
 ```
 
@@ -228,11 +342,52 @@ theorem censusAmong_symmetric (n : ℕ) : (censusAmong n).Symmetric := fun _ _ _
 ```
 
 ```lean
+theorem slot_nonneg : slot.Nonneg := fun _ _ => by norm_num [slot]
+```
+
+```lean
+theorem census_nonneg : census.Nonneg := fun w _ => by
+  cases h : w.coin <;> norm_num [census, h]
+```
+
+```lean
+/-- The occupants of a world: the reference class of the census bridge. -/
+def occupants (w : World) : Finset Side :=
+  match w.coin with
+  | .H => {w.aux}
+  | .T => Finset.univ
+```
+
+```lean
+/-- A constant bridge is `General.addressBridge` on the occupants. -/
+theorem toGeneral_const (c : ℚ) :
+    (⟨fun _ _ => c⟩ : Bridge).toGeneral = General.addressBridge occupied (ENNReal.ofReal c)
+```
+
+```lean
+/-- **Fixed-address bridges are SIA** (`General.labelPost_addressBridge`). -/
+theorem ofReal_labelPost_const {c : ℚ} (hc : 0 < c) :
+    ENNReal.ofReal (labelPost ⟨fun _ _ => c⟩) = General.siaPost prior occupied .A heads
+```
+
+```lean
+/-- The census bridge is `General.censusBridge` on the occupants. -/
+theorem toGeneral_census : census.toGeneral = General.censusBridge occupants
+```
+
+```lean
+/-- **The census bridge is SSA** with the occupants as reference class
+(`General.labelPost_censusBridge`). -/
+theorem ofReal_labelPost_census :
+    ENNReal.ofReal (labelPost census) = General.ssaPost prior occupants .A heads
+```
+
+```lean
 /-- **Validation cannot decide between the slot and the census bridge.** For every
 `A`-only history under every kernel, the slot bridge's likelihood is exactly `3/4` of the
 census bridge's. A lifetime of observation (validation included) multiplies both by the
 same factor. -/
-theorem bridge_evidence_bounded (K : Side → Hist → ℚ) (h : Hist)
+theorem likelihood_slot_div_census_of_A_history (K : Side → Hist → ℚ) (h : Hist)
     (hB : K .B h = 0) (hA : K .A h ≠ 0) :
     likelihood slot K h / likelihood census K h = 3 / 4
 ```
@@ -241,7 +396,7 @@ theorem bridge_evidence_bounded (K : Side → Hist → ℚ) (h : Hist)
 /-- The same ratio before the label. Both bridges see the same observer's stream; they
 differ only in how much weight the slot bridge spends on empty rooms, which is fixed by the
 setup. So "validation", however long, never moves the odds between them. -/
-theorem bridge_evidence_shared (K : Side → Hist → ℚ) (h : Hist)
+theorem likelihood_slot_div_census_of_shared (K : Side → Hist → ℚ) (h : Hist)
     (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
     likelihood slot K h / likelihood census K h = 3 / 4
 ```
@@ -256,8 +411,16 @@ def mix (a c : ℚ) (b₁ b₂ : Bridge) : Bridge := ⟨fun w r => a * b₁.sel 
 /-- **The answer is a property of `L`.** Under the slot/census mixture, `P(H | A)` is
 `(a + 2c)/(3a + 4c)`: anything between `1/3` and `1/2`, set by the relative description
 lengths of the two kinds of bridge code. -/
-theorem mix_slot_census_post (a c : ℚ) (_ha : 0 ≤ a) (hc : 0 ≤ c) (hac : 0 < a + c) :
+theorem labelPost_mix_slot_census (a c : ℚ) (hc : 0 ≤ c) (hac : 0 < a + c) :
     labelPost (mix a c slot census) = (a + 2 * c) / (3 * a + 4 * c)
+```
+
+```lean
+/-- A rational mixture of nonnegative bridges is `General.mix`. -/
+theorem toGeneral_mix {a c : ℚ} (ha : 0 ≤ a) (hc : 0 ≤ c) {b₁ b₂ : Bridge} (hb₁ : b₁.Nonneg)
+    (hb₂ : b₂.Nonneg) :
+    (mix a c b₁ b₂).toGeneral =
+      General.mix ![ENNReal.ofReal a, ENNReal.ofReal c] ![b₁.toGeneral, b₂.toGeneral]
 ```
 
 ```lean
@@ -276,264 +439,12 @@ theorem divergentLives_self_ne_zero (r : Side) (n : ℕ) : divergentLives r (n, 
 ```
 
 ```lean
+theorem divergentLives_nonneg (r : Side) (h : ℕ × Side) : 0 ≤ divergentLives r h
+```
+
+```lean
 /-- A kernel for the time before the label: both observers share every history. -/
 def sharedLife : Side → ℕ → ℚ := fun _ n => 1 / ((n : ℚ) + 2)
-```
-
-
-## `SOA/General.lean`
-
-```lean
-class `R`
-  is **exactly SSA with reference class `R`**, for every `R`; `census_total` is the
-  substantive fact behind it (the census hands out total weight one in every world).
-* `mixture_exclusive`: `P_L` sums over bridges, so the SOA answer is
-  `Σ aᵢ ∫⁻_E selᵢ / Σ aᵢ Zᵢ`, with `Zᵢ = ∫⁻ selᵢ(·, o)`. That is an average of the SSA and SIA
-  answers, weighted by description length (`aᵢ`) times an evidence factor `Zᵢ` that is the
-  same for every `o`-only history. Experience after one becomes distinguishable cannot
-  move the weights.
-* `dilutedBy_tendsto_sia`: SSA with a reference class diluted by bystanders tends to SIA as
-  the bystander counts grow, when the counts in different worlds differ by amounts that stay
-  bounded (count `a k + d w`); `diluted_tendsto_sia` is the case of equal counts.
-  `dilutedBy_heads_only_not_sia` and `dilutedBy_proportional_not_sia` show that the condition
-  cannot be dropped: bystanders in heads worlds only give limit `0`, and counts `k` versus
-  `2k + 1` (both tending to infinity uniformly) give `2/3`, while SIA gives `1/2`.
-```
-
-```lean
-/-- A bridge rule: program weight for "given world `w`, output observer `o`'s stream". -/
-structure Bridge (W O : Type*) where
-  sel : W → O → ℝ≥0∞
-```
-
-```lean
-/-- `P_L`-weight of: the world lies in `E`, and the output stream begins with `h`. -/
-noncomputable def joint [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    (E : Set W) : ℝ≥0∞ :=
-  ∫⁻ w in E, ∑ o, b.sel w o * K o h ∂μ
-```
-
-```lean
-/-- `P(world ∈ E | h)`. -/
-noncomputable def post [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    (E : Set W) : ℝ≥0∞ :=
-  joint μ b K h E / joint μ b K h Set.univ
-```
-
-```lean
-/-- The posterior from the bare fact "I am observer `o`", with no life history. -/
-noncomputable def labelPost [MeasurableSpace W]
-    (μ : Measure W) (b : Bridge W O) (o : O) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, b.sel w o ∂μ) / ∫⁻ w, b.sel w o ∂μ
-```
-
-```lean
-/-- `h` is a history that only `o` can have. -/
-def Exclusive (K : O → H → ℝ≥0∞) (o : O) (h : H) : Prop :=
-  (∀ o', o' ≠ o → K o' h = 0) ∧ K o h ≠ 0 ∧ K o h ≠ ∞
-```
-
-```lean
-theorem joint_exclusive [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
-    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
-    joint μ b K h E = (∫⁻ w in E, b.sel w o ∂μ) * K o h
-```
-
-```lean
-/-- **Life history cancels.** -/
-theorem post_exclusive [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
-    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
-    post μ b K h E = labelPost μ b o E
-```
-
-```lean
-/-- **Timing of validation, divergence of lives: irrelevant.** -/
-theorem history_irrelevant [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) {H₁ H₂ : Type*}
-    (K₁ : O → H₁ → ℝ≥0∞) (K₂ : O → H₂ → ℝ≥0∞) (o : O) (h₁ : H₁) (h₂ : H₂)
-    (hx₁ : Exclusive K₁ o h₁) (hx₂ : Exclusive K₂ o h₂) (E : Set W) :
-    post μ b K₁ h₁ E = post μ b K₂ h₂ E
-```
-
-```lean
-/-- SIA for an exclusive history: weight each world by the number of observers with that
-history, i.e. by whether `o` exists. -/
-noncomputable def siaPost [MeasurableSpace W]
-    (μ : Measure W) (alive : W → O → Prop) (o : O) (E : Set W) :
-    ℝ≥0∞ :=
-  μ (E ∩ {w | alive w o}) / μ {w | alive w o}
-```
-
-```lean
-/-- Fixed-address bridge: weight `c` on every observer who exists (halt on empty addresses). -/
-noncomputable def addressBridge (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
-    (c : ℝ≥0∞) : Bridge W O :=
-  ⟨fun w o => if alive w o then c else 0⟩
-```
-
-```lean
-theorem sia_bridge [MeasurableSpace W]
-    (μ : Measure W) (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
-    (c : ℝ≥0∞) (hc0 : c ≠ 0) (hc : c ≠ ∞) (o : O) (hm : MeasurableSet {w | alive w o})
-    (E : Set W) (hE : MeasurableSet E) :
-    labelPost μ (addressBridge alive c) o E = siaPost μ alive o E
-```
-
-```lean
-/-- SSA with reference class `R` for an exclusive history: within each world, split the
-world's weight evenly over `R w`. -/
-noncomputable def ssaPost [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ) /
-    ∫⁻ w, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ
-```
-
-```lean
-/-- Census bridge on reference class `R`: list `R w`, choose a member uniformly. -/
-noncomputable def censusBridge [DecidableEq O] (R : W → Finset O) : Bridge W O :=
-  ⟨fun w o => if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-/-- Every SSA reference class is a bridge: the census bridge on `R` *is* SSA(`R`).
-Together with `sia_bridge`: each bridge program inside `P_L` implements one classical
-theory, so choosing the bridge is choosing the theory. -/
-theorem ssa_bridge [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) :
-    labelPost μ (censusBridge R) o E = ssaPost μ R o E := rfl
-```
-
-```lean
-/-- A bridge census over `R` gives the census-bridge weight `1/|R w|` only to members, and the
-total weight it hands out in each world is exactly one whenever `R w` is nonempty. That
-normalisation is what makes it SSA, and it is the only difference from `addressBridge`. -/
-theorem census_total [Fintype O] [DecidableEq O] (R : W → Finset O) (w : W) (hne : (R w).Nonempty) :
-    ∑ o, (censusBridge R).sel w o = 1
-```
-
-```lean
-/-- The mixture of bridges with program weights `a i` (`≈ 2^{-K(bridge i)}`). -/
-noncomputable def mix {ι : Type*} [Fintype ι] (a : ι → ℝ≥0∞) (b : ι → Bridge W O) :
-    Bridge W O :=
-  ⟨fun w o => ∑ i, a i * (b i).sel w o⟩
-```
-
-```lean
-/-- **SOA's answer is a description-length-weighted average of SSA/SIA answers.** For any
-history only `o` can have, the posterior is `Σ aᵢ·∫⁻_E selᵢ / Σ aᵢ·Zᵢ`. The bridge weights
-`aᵢ·Zᵢ` do not depend on the history: no experience after it becomes distinguishable,
-validation included, can shift them. -/
-theorem mixture_exclusive [MeasurableSpace W] [Fintype O] {ι : Type*} [Fintype ι]
-    (μ : Measure W) (a : ι → ℝ≥0∞)
-    (b : ι → Bridge W O) (o : O) (hb : ∀ i, Measurable fun w => (b i).sel w o)
-    (K : O → H → ℝ≥0∞) (h : H) (hx : Exclusive K o h) (E : Set W) :
-    post μ (mix a b) K h E =
-      (∑ i, a i * ∫⁻ w in E, (b i).sel w o ∂μ) / ∑ i, a i * ∫⁻ w, (b i).sel w o ∂μ
-```
-
-```lean
-class is SIA -/
-```
-
-```lean
-/-- Census over the subjects `S w` plus `n` bystanders who never share their history. -/
-noncomputable def diluted [DecidableEq O] (S : W → Finset O) (n : ℕ) : Bridge W O :=
-  ⟨fun w o => if o ∈ S w then (((S w).card + n : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-lemma nat_mul_inv_add (c n : ℕ) (hn : n ≠ 0) :
-    (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹ = (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹
-```
-
-```lean
-lemma tendsto_nat_mul_inv_add (c : ℕ) :
-    Filter.Tendsto (fun n : ℕ => (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹) Filter.atTop (nhds 1)
-```
-
-```lean
-/-- Census over the subjects `S w` plus `n w` bystanders who never share their history; the
-number of bystanders may depend on the world. -/
-noncomputable def dilutedBy [DecidableEq O] (S : W → Finset O) (n : W → ℕ) : Bridge W O :=
-  ⟨fun w o => if o ∈ S w then (((S w).card + n w : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-theorem diluted_eq_dilutedBy [DecidableEq O] (S : W → Finset O) (n : ℕ) :
-    diluted S n = dilutedBy S fun _ => n := rfl
-```
-
-```lean
-/-- **SSA → SIA under dilution, with world-dependent bystander counts.** In world `w` at stage
-`k` there are `a k + d w` bystanders: a common count `a k → ∞` plus an arbitrary
-world-dependent offset `d w` that does not grow with `k`. Then the SSA answer for an exclusive
-history tends to the SIA answer, for every finite world measure.
-
-The condition is that the counts become *relatively* equal across worlds, not merely large:
-`dilutedBy_proportional_not_sia` has bystander counts `k` and `2k + 1` (both `→ ∞` uniformly)
-and limit `2/3 ≠ 1/2`, and `dilutedBy_heads_only_not_sia` puts bystanders in heads worlds
-only (limit `0`). -/
-theorem dilutedBy_tendsto_sia [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
-    (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
-    (a : ℕ → ℕ) (ha : Filter.Tendsto a Filter.atTop Filter.atTop) (d : W → ℕ) (hd : Measurable d)
-    (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
-    Filter.Tendsto (fun k => labelPost μ (dilutedBy S fun w => a k + d w) o E) Filter.atTop
-      (nhds (siaPost μ (fun w o => o ∈ S w) o E))
-```
-
-```lean
-/-- **SSA → SIA under dilution.** Put any number of subjects per world (`S w`) among `n`
-bystanders whose histories differ from theirs. As `n → ∞` the SSA answer for an exclusive
-history tends to the SIA answer, for every world measure. This is why an experiment that
-programs cannot pick out more cheaply than "an observer somewhere in the cosmos" gives
-thirder answers, whatever the history graph looks like. The bystander count may also depend
-on the world: `dilutedBy_tendsto_sia`. -/
-theorem diluted_tendsto_sia [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
-    (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
-    (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
-    Filter.Tendsto (fun n => labelPost μ (diluted S n) o E) Filter.atTop
-      (nhds (siaPost μ (fun w o => o ∈ S w) o E))
-```
-
-```lean
-/-- The SIA answer in the two-world model is `1/2`. -/
-theorem siaPost_bool :
-    siaPost Measure.count (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) ()
-      {true} = 2⁻¹
-```
-
-```lean
-/-- In the two-world model the posterior on heads is `sel true / (sel true + sel false)`. -/
-theorem labelPost_bool (b : Bridge Bool Unit) :
-    labelPost Measure.count b () {true} = b.sel true () / (b.sel true () + b.sel false ())
-```
-
-```lean
-/-- Bystanders in heads worlds only (`k` of them): the SSA answer tends to `0`, not to SIA's
-`1/2`. -/
-theorem dilutedBy_heads_only_not_sia :
-    Filter.Tendsto (fun k : ℕ => labelPost Measure.count
-        (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit)) fun w => bif w then k else 0)
-        () {true}) Filter.atTop (nhds 0) ∧
-      siaPost Measure.count (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) ()
-        {true} ≠ 0
-```
-
-```lean
-/-- Bystander counts `k` in heads worlds and `2k + 1` in tails worlds: both go to infinity
-uniformly, yet the SSA answer is `(1 + 2⁻¹)⁻¹ = 2/3` at every stage, not SIA's `1/2`. -/
-theorem dilutedBy_proportional_not_sia (k : ℕ) :
-    labelPost Measure.count
-        (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit))
-          fun w => bif w then k else 2 * k + 1) () {true} = (1 + 2⁻¹)⁻¹ ∧
-      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ siaPost Measure.count
-        (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) () {true}
 ```
 
 
@@ -543,13 +454,18 @@ theorem dilutedBy_proportional_not_sia (k : ℕ) :
 class `R` is SSA(`R`) for every history.
 * `post_predCensus`: a **predicate census** ("pick uniformly among observers whose stream
   satisfies `φ`") is SSA with reference class `select P φ`; `post_censusTarget` is the case
-  `φ = startsWith g`, SSA over "observers sharing my history up to `g`".
+  `φ = startsWith g`: SSA over the observers whose history begins with `g`. This prefix
+  reading is *not* Armstrong's rule ("the agents you could be / could have been", which
+  includes the post-anthropic copy who does not share your history): read literally after the
+  label it gives `1/3` (`lateBeauty_full`), and for §1.8 its only both-copy target is the null
+  history, diluted by bystanders (`early_null`). Matching the other copy after the divergence
+  needs a non-prefix, label-blind test (`restIsShared`, `Test.rest`).
 * `post_predHalt`, `post_haltTarget`: the **halting** version ("name an observer, output it if
   its stream satisfies `φ`, else halt") is SIA, for every history whose continuations satisfy `φ`.
 * `post_firstTarget_self`: "output the first observer with history `g`" is existential
   (non-indexical) conditioning at `h = g`.
 * `post_censusMix`: under a mixture of census bridges with program weights `a i`, bridge `i`
-  enters with weight `a i * evidence (R i) h`, and **the evidence depends on `h`**.
+  enters with weight `a i * evi …
 ```
 
 ```lean
@@ -712,6 +628,13 @@ theorem post_predCensus (μ : Measure W) (P : Population W O α) (φ : List α �
 ```
 
 ```lean
+/-- A census over a content target `g` is SSA over the observers whose history begins with
+`g`. -/
+theorem post_censusTarget (μ : Measure W) (P : Population W O α) (g h : List α) (E : Set W) :
+    post μ P (censusTarget P g) h E = ssaPost μ P (matching P g) h E
+```
+
+```lean
 /-- **A predicate halting bridge is SIA** for every history all of whose continuations satisfy
 `φ`. -/
 theorem post_predHalt (μ : Measure W) (P : Population W O α) {φ : List α → Bool} {h : List α}
@@ -805,7 +728,34 @@ inductive Signal
   | told
   /-- A bystander's life, unrelated to the experiment. -/
   | elsewhere
+  /-- An episode of a life (canals, the American Revolution, …), indexed by `k`. -/
+  | scene (k : ℕ)
   deriving DecidableEq
+```
+
+```lean
+/-- `Signal` as `Fin 5 ⊕ ℕ`. -/
+def Signal.equivSum : Signal ≃ Fin 5 ⊕ ℕ where
+  toFun
+    | .validate => .inl 0
+    | .room true => .inl 1
+    | .room false => .inl 2
+    | .told => .inl 3
+    | .elsewhere => .inl 4
+    | .scene k => .inr k
+  invFun
+    | .inl 0 => .validate
+    | .inl 1 => .room true
+    | .inl 2 => .room false
+    | .inl 3 => .told
+    | .inl 4 => .elsewhere
+    | .inr k => .scene k
+  left_inv x := by
+    rcases x with _ | ⟨_ | _⟩ | _ | _ | _ <;> rfl
+  right_inv x := by
+    rcases x with i | k
+    · fin_cases i <;> rfl
+    · rfl
 ```
 
 ```lean
@@ -834,13 +784,27 @@ def lateLife (r : Bool) : List Signal := [Signal.validate, Signal.room r]
 ```
 
 ```lean
-/-- Figure 3 / the Sailor's child: the place first, then validation. -/
+/-- Figure 3, early-label Beauty: the room label first, then the validation history, which is
+the same for both copies. -/
 def earlyLife (r : Bool) : List Signal := [Signal.room r, Signal.validate]
 ```
 
 ```lean
-/-- The Sailor's child who is told "your father is sailor #ID" before validating. -/
-def toldLife (r : Bool) : List Signal := [Signal.room r, Signal.told, Signal.validate]
+/-- The scene that fills the Amsterdam (`true`) or Boston (`false`) childhood. -/
+def childhood (r : Bool) : Signal := Signal.scene (if r then 0 else 1)
+```
+
+```lean
+/-- The untold Sailor's child: city of birth, then a childhood whose content differs between
+the two cities, then validation. No label-blind test matches both lives
+(`sailor_rest_not_pair`). -/
+def sailorLife (r : Bool) : List Signal := [Signal.room r, childhood r, Signal.validate]
+```
+
+```lean
+/-- The told Sailor's child: as `sailorLife`, but told "your father is sailor #ID" before
+validating. The two lives still differ in content. -/
+def toldLife (r : Bool) : List Signal := [Signal.room r, childhood r, Signal.told, Signal.validate]
 ```
 
 ```lean
@@ -954,7 +918,7 @@ theorem null_formula (n : ℕ) :
 ```
 
 ```lean
-/-- Sailor's child (or early-label Beauty), target = the null history before the divergence,
+/-- Early-label Beauty, target = the null history before the divergence,
 shared with the `n` bystanders: SSA over everybody. -/
 theorem early_null :
     post prior (population n earlyLife) (censusTarget (population n earlyLife) [])
@@ -1043,12 +1007,12 @@ theorem earlyBeauty_mix (wP wA wB : ℝ≥0∞) :
 ```
 
 ```lean
-/-- **Order invariance for predicate bridges.** Price each bridge by its test. Late-label
-Beauty has the tests {shared pre-label prefix, full `A` history, full `B` history}; early-label
-Beauty has {label-blind "the rest is the shared content", full `A`, full `B`}. Both have one
-test matching the two copies and two matching one copy each, so with equal weights
-(`w_shared = w_pair`) the two posteriors on heads agree: the order in which the label arrives
-is irrelevant. -/
+/-- **Order invariance at equal prices.** Late-label Beauty has the tests {shared pre-label
+prefix, full `A` history, full `B` history}; early-label Beauty has {label-blind "the rest is
+the shared content", full `A`, full `B`}. Both have one test matching the two copies and two
+matching one copy each, so if the pair test is priced like the shared prefix the posteriors
+agree. That pricing assumption is Armstrong's §1.8 condition 4 (a cheap test matching `h_A`
+and `f h_A`); `earlyBeauty_priced` derives the price comparison from `KU`. -/
 theorem late_eq_early (n : ℕ) (w wA wB : ℝ≥0∞) :
     post prior (population n lateLife) (lateTargets n w wA wB) (lateLife true) headsEv =
       post prior (population n earlyLife) (earlyTargets n w wA wB) (earlyLife true) headsEv
@@ -1075,13 +1039,205 @@ theorem told_single :
 ```
 
 ```lean
-/-- (H3) Mixture of the single target (weight `a`) and the "told" predicate (weight `c`):
-`(a + c)/(3a + 2c)`. With `K(told) ≤ K(single) + O(1)` the halfer part is not suppressed. -/
+/-- (H3) Mixture of the single test `[room A]` (weight `a`) and the "told" predicate
+(weight `c`): `(a + c)/(3a + 2c)`. -/
 theorem told_mix (a c : ℝ≥0∞) :
     post prior (population n toldLife)
       (censusMix ![a, c] ![select (population n toldLife) (startsWith [Signal.room true]),
         select (population n toldLife) toldPred])
       (toldLife true) headsEv = (a + c) / (3 * a + 2 * c)
+```
+
+```lean
+/-- The same with the single test = the child's whole history. -/
+theorem told_mix_full (a c : ℝ≥0∞) :
+    post prior (population n toldLife)
+      (censusMix ![a, c] ![select (population n toldLife) (startsWith (toldLife true)),
+        select (population n toldLife) toldPred])
+      (toldLife true) headsEv = (a + c) / (3 * a + 2 * c)
+```
+
+```lean
+/-- The label-blind test "after the first symbol, my stream is `c`". For early-label Beauty
+with `c = [validate]` it matches both copies (it is `restIsShared`); for the Sailor's children
+it matches only one. -/
+def restIs (c : List Signal) (s : List Signal) : Bool := decide (s.tail = c)
+```
+
+```lean
+theorem restIs_validate : restIs [Signal.validate] = restIsShared := rfl
+```
+
+```lean
+/-- **No label-blind rest test matches both untold children**: their lives differ after the
+first symbol. -/
+theorem sailor_rest_not_pair (c : List Signal) :
+    ¬ (restIs c (sailorLife true) = true ∧ restIs c (sailorLife false) = true)
+```
+
+```lean
+/-- The untold child's own-rest test matches only the child: **thirder**. -/
+theorem sailor_rest :
+    post prior (population n sailorLife)
+      (predCensus (population n sailorLife) (restIs (sailorLife true).tail))
+      (sailorLife true) headsEv = 3⁻¹
+```
+
+```lean
+/-- The null target (before the divergence, shared with the bystanders). -/
+theorem sailor_null :
+    post prior (population n sailorLife) (censusTarget (population n sailorLife) [])
+      (sailorLife true) headsEv = ((n : ℝ≥0∞) + 2) / (3 * n + 4)
+```
+
+```lean
+/-- Single test (weight `a`, the child's own history) plus any test `φ` that matches both
+children's lives and no bystander (weight `b`): `(a + b)/(3a + 2b)`. -/
+theorem sailor_pair_mix (φ : List Signal → Bool) (hA : φ (sailorLife true) = true)
+    (hB : φ (sailorLife false) = true) (hX : φ [Signal.elsewhere] = false) (a b : ℝ≥0∞) :
+    post prior (population n sailorLife)
+      (censusMix ![a, b] ![select (population n sailorLife) (startsWith (sailorLife true)),
+        select (population n sailorLife) φ])
+      (sailorLife true) headsEv = (a + b) / (3 * a + 2 * b)
+```
+
+```lean
+/-- Codes for tests. -/
+abbrev Test := List Signal ⊕ List Signal ⊕ (List Signal × List Signal) ⊕ Unit
+```
+
+```lean
+/-- "The stream begins with `g`". -/
+def Test.start (g : List Signal) : Test := .inl g
+```
+
+```lean
+/-- "After the first symbol the stream is `c`" (label-blind). -/
+def Test.rest (c : List Signal) : Test := .inr (.inl c)
+```
+
+```lean
+/-- "The stream begins with `g` or with `g'`". -/
+def Test.both (g g' : List Signal) : Test := .inr (.inr (.inl (g, g')))
+```
+
+```lean
+/-- "I have been told who my father is". -/
+def Test.told : Test := .inr (.inr (.inr ()))
+```
+
+```lean
+/-- What a test code means. -/
+def Test.eval : Test → List Signal → Bool
+  | .inl g, s => startsWith g s
+  | .inr (.inl c), s => restIs c s
+  | .inr (.inr (.inl (g, g'))), s => startsWith g s || startsWith g' s
+  | .inr (.inr (.inr _)), s => toldPred s
+```
+
+```lean
+/-- Drop the label from a prefix test: `start (x :: c) ↦ rest c`. -/
+def Test.dropLabel : Test → Test
+  | .inl g => Test.rest g.tail
+  | t => t
+```
+
+```lean
+theorem Test.computable_dropLabel : Computable Test.dropLabel
+```
+
+```lean
+/-- Program weight of the census bridge on test `t`. -/
+noncomputable def testWeight (U : SOA.Solomonoff.MonoMachine Test) (t : Test) : ℝ≥0∞ :=
+  SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.KU U t)
+```
+
+```lean
+theorem twoPowNeg_add_nat (k : ℕ∞) (c : ℕ) :
+    SOA.Solomonoff.twoPowNeg (k + c) = 2⁻¹ ^ c * SOA.Solomonoff.twoPowNeg k
+```
+
+```lean
+/-- **The label-blind test costs at most a constant more than the labelled one**, with one
+constant `c` for all contents `g` (`Universal.KU_map_le` applied to `Test.dropLabel`). -/
+theorem testWeight_rest_ge {U : SOA.Solomonoff.MonoMachine Test}
+    (hU : SOA.Solomonoff.Universal U) :
+    ∃ c : ℕ, ∀ g : List Signal, 2⁻¹ ^ c * testWeight U (Test.start g) ≤
+      testWeight U (Test.rest g.tail)
+```
+
+```lean
+theorem testWeight_pos {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
+    (t : Test) : testWeight U t ≠ 0
+```
+
+```lean
+theorem testWeight_ne_top (U : SOA.Solomonoff.MonoMachine Test) (t : Test) :
+    testWeight U t ≠ ⊤
+```
+
+```lean
+/-- **Kraft**: for every `ε > 0` only finitely many tests have weight at least `ε`. Hence any
+fixed test is heavier than all but finitely many single-history tests. This is the heuristic
+behind `told_priced`'s hypothesis; it is not applied to a family of lives in this file. -/
+theorem testWeight_finite (U : SOA.Solomonoff.MonoMachine Test) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
+    {t | ε ≤ testWeight U t}.Finite
+```
+
+```lean
+/-- `(1+δ)/(3+2δ) ≤ (a+b)/(3a+2b)` when `δ a ≤ b`. -/
+theorem mix_ge_of_le (a b δ : ℝ≥0∞) (ha : a ≠ 0) (hat : a ≠ ⊤) (hbt : b ≠ ⊤) (hδt : δ ≠ ⊤)
+    (h : δ * a ≤ b) : (1 + δ) / (3 + 2 * δ) ≤ (a + b) / (3 * a + 2 * b)
+```
+
+```lean
+/-- `(a+b)/(3a+2b) ≤ (1+ε)/(3+2ε)` when `b ≤ ε a`. -/
+theorem mix_le_of_le (a b ε : ℝ≥0∞) (ha : a ≠ 0) (hat : a ≠ ⊤) (hεt : ε ≠ ⊤)
+    (h : b ≤ ε * a) : (a + b) / (3 * a + 2 * b) ≤ (1 + ε) / (3 + 2 * ε)
+```
+
+```lean
+/-- **Early-label Beauty, priced by complexity.** With the label-blind pair test and the
+single test weighted by `2^{-KU}`, the answer is at least `(1 + 2^{-c})/(3 + 2·2^{-c})` for a
+constant `c` that depends only on `U` (the cost of dropping a label), not on the content. This is
+Armstrong's §1.8 condition 4 (a cheap map `h_A ↦ h_B`), now a theorem rather than an
+assumption. -/
+theorem earlyBeauty_priced : ∃ c : ℕ, ∀ wB : ℝ≥0∞,
+    (1 + 2⁻¹ ^ c) / (3 + 2 * 2⁻¹ ^ c) ≤
+      post prior (population n earlyLife)
+        (earlyTargets n (testWeight U (Test.rest [Signal.validate]))
+          (testWeight U (Test.start (earlyLife true))) wB) (earlyLife true) headsEv
+```
+
+```lean
+/-- **Told Sailor's child, priced by complexity.** The token test `Test.told` has a fixed
+weight. Whenever the single-history test weighs at most `δ⁻¹` times it, the answer is at least
+`(1 + δ)/(3 + 2δ)`. The weight comparison is a hypothesis (see `testWeight_finite` for why it
+is expected for long lives). -/
+theorem told_priced (δ : ℝ≥0∞) (hδ : δ ≠ ⊤)
+    (h : δ * testWeight U (Test.start (toldLife true)) ≤ testWeight U Test.told) :
+    (1 + δ) / (3 + 2 * δ) ≤
+      post prior (population n toldLife)
+        (censusMix ![testWeight U (Test.start (toldLife true)), testWeight U Test.told]
+          ![select (population n toldLife) (startsWith (toldLife true)),
+            select (population n toldLife) toldPred]) (toldLife true) headsEv
+```
+
+```lean
+/-- **Untold Sailor's child, priced by complexity, under the one hypothesis that separates
+it from the told child**: every test matching both lives costs at least `log₂(1/ε)` bits more
+than the child's own history (`hpair`). That is a *lower* bound on complexity, which
+`SOA.Solomonoff.Complexity` does not provide; it is the claim that the cheapest description
+of the pair must encode both lives. Under it the answer is at most `(1 + ε)/(3 + 2ε)`. -/
+theorem untold_priced (ε : ℝ≥0∞) (hε : ε ≠ ⊤) (t : Test)
+    (hA : t.eval (sailorLife true) = true) (hB : t.eval (sailorLife false) = true)
+    (hX : t.eval [Signal.elsewhere] = false)
+    (hpair : testWeight U t ≤ ε * testWeight U (Test.start (sailorLife true))) :
+    post prior (population n sailorLife)
+      (censusMix ![testWeight U (Test.start (sailorLife true)), testWeight U t]
+        ![select (population n sailorLife) (startsWith (sailorLife true)),
+          select (population n sailorLife) t.eval]) (sailorLife true) headsEv ≤
+      (1 + ε) / (3 + 2 * ε)
 ```
 
 ```lean
@@ -1091,19 +1247,511 @@ def beauty0 : Population World Bool Signal :=
 ```
 
 
+## `SOA/Forgetful.lean`
+
+```lean
+/-- The three awakenings of forgetful Sleeping Beauty. -/
+inductive Awakening
+  /-- Heads, Monday. -/
+  | hMon
+  /-- Tails, Monday. -/
+  | tMon
+  /-- Tails, Tuesday. -/
+  | tTue
+  deriving DecidableEq
+```
+
+```lean
+/-- The coin outcome of each awakening. -/
+def Awakening.coin : Awakening → Coin
+  | .hMon => .H
+  | .tMon => .T
+  | .tTue => .T
+```
+
+```lean
+/-- The two readings of Wednesday for the `(T, Mon)` stream. -/
+inductive Reading
+  /-- The `(T, Mon)` stream ends after Monday (§2.3). -/
+  | death
+  /-- The `(T, Mon)` stream merges with the `(T, Tue)` stream into one Wednesday. -/
+  | merger
+  deriving DecidableEq
+```
+
+```lean
+/-- The observation stream of awakening `a` whose awakening experience is `e` and whose
+Wednesday experience is `f`. Under stream death the `(T, Mon)` stream stops at `[e]`. -/
+def stream : Reading → Awakening → α → α → List α
+  | .death, .tMon, e, _ => [e]
+  | _, _, e, f => [e, f]
+```
+
+```lean
+/-- SOA's stream semimeasure restricted to awakenings in `S`: the weight of streams that begin
+with `h`. Each awakening `a` has weight `w a`; its awakening experience has law `Kw` and its
+Wednesday experience law `Kd`. -/
+def rhoOn (S : Awakening → Prop) [DecidablePred S] (r : Reading) (w : Awakening → ℚ)
+    (Kw Kd : α → ℚ) (h : List α) : ℚ :=
+  ∑ a, ∑ e, ∑ f, if S a ∧ h <+: stream r a e f then w a * Kw e * Kd f else 0
+```
+
+```lean
+/-- `ρ(h)`: total weight of streams beginning with `h`. -/
+def rho (r : Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (h : List α) : ℚ :=
+  rhoOn (fun _ => True) r w Kw Kd h
+```
+
+```lean
+/-- `P(H | h) = ρ(h, coin = H) / ρ(h)`. -/
+def post (r : Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (h : List α) : ℚ :=
+  rhoOn (fun a => a.coin = .H) r w Kw Kd h / rho r w Kw Kd h
+```
+
+```lean
+theorem Awakening.univ_eq : (Finset.univ : Finset Awakening) = {.hMon, .tMon, .tTue} := rfl
+```
+
+```lean
+theorem Awakening.sum_eq {M : Type} [AddCommMonoid M] (g : Awakening → M) :
+    ∑ a, g a = g .hMon + g .tMon + g .tTue
+```
+
+```lean
+theorem sum_wednesday (r : Reading) (a : Awakening) (w : Awakening → ℚ) (Kw Kd : α → ℚ)
+    (e f : α) :
+    (∑ e', ∑ f', if [e, f] <+: stream r a e' f' then w a * Kw e' * Kd f' else 0) =
+      if r = .death ∧ a = .tMon then 0 else w a * Kw e * Kd f
+```
+
+```lean
+theorem sum_awake (r : Reading) (a : Awakening) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α) :
+    (∑ e', ∑ f', if [e] <+: stream r a e' f' then w a * Kw e' * Kd f' else 0) =
+      w a * Kw e * ∑ f, Kd f
+```
+
+```lean
+theorem rhoOn_wednesday (S : Awakening → Prop) [DecidablePred S] (r : Reading)
+    (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e f : α) :
+    rhoOn S r w Kw Kd [e, f] =
+      (∑ a, if S a ∧ ¬ (r = .death ∧ a = .tMon) then w a else 0) * (Kw e * Kd f)
+```
+
+```lean
+theorem rhoOn_awake (S : Awakening → Prop) [DecidablePred S] (r : Reading) (w : Awakening → ℚ)
+    (Kw Kd : α → ℚ) (e : α) :
+    rhoOn S r w Kw Kd [e] = (∑ a, if S a then w a else 0) * (Kw e * ∑ f, Kd f)
+```
+
+```lean
+theorem post_wednesday_death (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e f : α)
+    (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+    post .death w Kw Kd [e, f] = w .hMon / (w .hMon + w .tTue)
+```
+
+```lean
+theorem post_wednesday_merger (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e f : α)
+    (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+    post .merger w Kw Kd [e, f] = w .hMon / (w .hMon + w .tMon + w .tTue)
+```
+
+```lean
+/-- During the experiment both readings agree: the awakening history `[e]` does not yet see
+whether the `(T, Mon)` stream continues. -/
+theorem post_awake (r : Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
+    (he : Kw e ≠ 0) (hKd : ∑ f, Kd f = 1) :
+    post r w Kw Kd [e] = w .hMon / (w .hMon + w .tMon + w .tTue)
+```
+
+```lean
+theorem sum_rho_death_wednesday (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
+    (hKd : ∑ f, Kd f = 1) :
+    ∑ f, rho .death w Kw Kd [e, f] = rho .death w Kw Kd [e] - w .tMon * Kw e
+```
+
+```lean
+theorem sum_rho_merger_wednesday (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
+    (hKd : ∑ f, Kd f = 1) :
+    ∑ f, rho .merger w Kw Kd [e, f] = rho .merger w Kw Kd [e]
+```
+
+```lean
+/-- SOA's in-experiment weights from the post: `1/2` on `(H, Mon)`, `1/4` on each tails
+awakening. They are the coin prior `1/2` times the census bridge `SOA.census` (weight `1` for
+the only heads awakening, `1/2` for each tails awakening). -/
+def censusWeights : Awakening → ℚ
+  | .hMon => 1 / 2 * SOA.census.sel ⟨.H, .A⟩ .A
+  | .tMon => 1 / 2 * SOA.census.sel ⟨.T, .A⟩ .A
+  | .tTue => 1 / 2 * SOA.census.sel ⟨.T, .A⟩ .B
+```
+
+```lean
+/-- The slot bridge `SOA.slot` (name a day, halt if she is asleep then) gives `1/4` to each
+awakening. -/
+def slotWeights : Awakening → ℚ
+  | .hMon => 1 / 2 * SOA.slot.sel ⟨.H, .A⟩ .A
+  | .tMon => 1 / 2 * SOA.slot.sel ⟨.T, .A⟩ .A
+  | .tTue => 1 / 2 * SOA.slot.sel ⟨.T, .A⟩ .B
+```
+
+```lean
+theorem censusWeights_eq : censusWeights = fun a => match a with
+    | .hMon => (1 / 2 : ℚ) | .tMon => 1 / 4 | .tTue => 1 / 4
+```
+
+```lean
+/-- **The post's "two-thirder".** -/
+theorem post_death_censusWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+    post .death censusWeights Kw Kd [e, f] = 2 / 3
+```
+
+```lean
+/-- **The merger reading of footnote 5r2d68xam4e: back to `1/2`.** -/
+theorem post_merger_censusWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+    post .merger censusWeights Kw Kd [e, f] = 1 / 2
+```
+
+```lean
+/-- In the experiment SOA is a halfer, under either reading. -/
+theorem post_awake_censusWeights (r : Reading) (Kw Kd : α → ℚ) (e : α) (he : Kw e ≠ 0)
+    (hKd : ∑ f, Kd f = 1) :
+    post r censusWeights Kw Kd [e] = 1 / 2
+```
+
+```lean
+theorem post_death_slotWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+    post .death slotWeights Kw Kd [e, f] = 1 / 2
+```
+
+```lean
+theorem post_merger_slotWeights (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+    post .merger slotWeights Kw Kd [e, f] = 1 / 3
+```
+
+
+## `SOA/General.lean`
+
+```lean
+class `R`
+  is **exactly SSA with reference class `R`**, for every `R`; `sum_censusBridge_sel` is the
+  substantive fact behind it (the census hands out total weight one in every world).
+* `post_mix_of_exclusive`: `P_L` sums over bridges, so the SOA answer is
+  `Σ aᵢ ∫⁻_E selᵢ / Σ aᵢ Zᵢ`, with `Zᵢ = ∫⁻ selᵢ(·, o)`. That is an average of the SSA and SIA
+  answers, weighted by description length (`aᵢ`) times an evidence factor `Zᵢ` that is the
+  same for every `o`-only history. Experience after one becomes distinguishable cannot
+  move the weights.
+* `tendsto_labelPost_dilutedBy`: SSA with a reference class diluted by bystanders tends to SIA as
+  the bystander counts grow, when the counts in different worlds differ by amounts that stay
+  bounded (count `a k + d w`); `tendsto_labelPost_diluted` is the case of equal counts.
+  `tendsto_labelPost_dilutedBy_headsOnly` and `labelPost_dilutedBy_proportional` show that the
+  condition
+  cannot be dropped: bystanders in heads worlds only give limit `0`, and counts `k` versus
+  `2k + 1` (both tending to infinity uniformly) give `2/3`, while SIA gives `1/2`.
+```
+
+```lean
+/-- A bridge rule: program weight for "given world `w`, output observer `o`'s stream". -/
+structure Bridge (W O : Type*) where
+  /-- `sel w o`: program weight for "in world `w`, output observer `o`'s stream". -/
+  sel : W → O → ℝ≥0∞
+```
+
+```lean
+/-- `P_L`-weight of: the world lies in `E`, and the output stream begins with `h`. -/
+noncomputable def joint [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (E : Set W) : ℝ≥0∞ :=
+  ∫⁻ w in E, ∑ o, b.sel w o * K o h ∂μ
+```
+
+```lean
+/-- `P(world ∈ E | h)`. -/
+noncomputable def post [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (E : Set W) : ℝ≥0∞ :=
+  joint μ b K h E / joint μ b K h Set.univ
+```
+
+```lean
+/-- The posterior from the bare fact "I am observer `o`", with no life history. -/
+noncomputable def labelPost [MeasurableSpace W]
+    (μ : Measure W) (b : Bridge W O) (o : O) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, b.sel w o ∂μ) / ∫⁻ w, b.sel w o ∂μ
+```
+
+```lean
+/-- `h` is a history that only `o` can have. -/
+def Exclusive (K : O → H → ℝ≥0∞) (o : O) (h : H) : Prop :=
+  (∀ o', o' ≠ o → K o' h = 0) ∧ K o h ≠ 0 ∧ K o h ≠ ∞
+```
+
+```lean
+theorem joint_eq_of_exclusive [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
+    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
+    joint μ b K h E = (∫⁻ w in E, b.sel w o ∂μ) * K o h
+```
+
+```lean
+/-- **Life history cancels.** This uses that the life kernel `K o h` does not depend on the
+world; see `postDep_eq_labelPost_of_exclusive` for the condition with a world-dependent kernel
+and `postDep_ne_labelPost_example` for the failure without it. -/
+theorem post_eq_labelPost_of_exclusive [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
+    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
+    post μ b K h E = labelPost μ b o E
+```
+
+```lean
+/-- **Timing of validation, divergence of lives: irrelevant.** -/
+theorem post_eq_post_of_exclusive [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) {H₁ H₂ : Type*}
+    (K₁ : O → H₁ → ℝ≥0∞) (K₂ : O → H₂ → ℝ≥0∞) (o : O) (h₁ : H₁) (h₂ : H₂)
+    (hx₁ : Exclusive K₁ o h₁) (hx₂ : Exclusive K₂ o h₂) (E : Set W) :
+    post μ b K₁ h₁ E = post μ b K₂ h₂ E
+```
+
+```lean
+/-- The uniform law on a finite world space (`Ω = |W|` equiprobable worlds). -/
+noncomputable def uniform (W : Type*) [Fintype W] [MeasurableSpace W] : Measure W :=
+  (Fintype.card W : ℝ≥0∞)⁻¹ • Measure.count
+```
+
+```lean
+theorem uniform_singleton [Fintype W] [MeasurableSpace W] [MeasurableSingletonClass W]
+    [Nonempty W] (w : W) : uniform W {w} = (Fintype.card W : ℝ≥0∞)⁻¹
+```
+
+```lean
+/-- On a finite world space, integrals over an event are finite sums. -/
+theorem lintegral_restrict_fintype [Fintype W] [MeasurableSpace W] [MeasurableSingletonClass W]
+    (μ : Measure W) (S : Set W) (g : W → ℝ≥0∞) :
+    ∫⁻ w in S, g w ∂μ = ∑ w, S.indicator g w * μ {w}
+```
+
+```lean
+/-- `P_L`-weight of "world in `E`, output begins with `h`" when the life kernel may depend on
+the world: `K w o h`. -/
+noncomputable def jointDep [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (h : H) (E : Set W) : ℝ≥0∞ :=
+  ∫⁻ w in E, ∑ o, b.sel w o * K w o h ∂μ
+```
+
+```lean
+/-- `P(world ∈ E | h)` with a world-dependent life kernel. -/
+noncomputable def postDep [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (h : H) (E : Set W) : ℝ≥0∞ :=
+  jointDep μ b K h E / jointDep μ b K h Set.univ
+```
+
+```lean
+theorem postDep_const [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
+    postDep μ b (fun _ => K) h E = post μ b K h E := rfl
+```
+
+```lean
+/-- **Life history cancels, under the exact condition it needs.** If in every world only `o`
+can have the history `h`, and `o`'s weight for `h` is the same number `k` in every world, the
+posterior is the label posterior. -/
+theorem postDep_eq_labelPost_of_exclusive [MeasurableSpace W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (o : O) (h : H)
+    (hother : ∀ w o', o' ≠ o → K w o' h = 0) {k : ℝ≥0∞} (hk : ∀ w, K w o h = k)
+    (hk0 : k ≠ 0) (hkt : k ≠ ∞) (E : Set W) :
+    postDep μ b K h E = labelPost μ b o E
+```
+
+```lean
+/-- **Without that condition the cancellation fails.** Two equiprobable worlds, one observer
+who exists in both with the same bridge weight, so the label posterior on `true` is `1/2`; but
+her history is twice as likely in world `true`, so the posterior is `2/3`. -/
+theorem postDep_ne_labelPost_example :
+    postDep Measure.count (⟨fun _ _ => 1⟩ : Bridge Bool Unit)
+        (fun w _ _ => bif w then 1 else 2⁻¹) () {true} = (1 + 2⁻¹)⁻¹ ∧
+      labelPost Measure.count (⟨fun _ _ => 1⟩ : Bridge Bool Unit) () {true} = 2⁻¹ ∧
+      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ 2⁻¹
+```
+
+```lean
+/-- SIA for an exclusive history: weight each world by the number of observers with that
+history, i.e. by whether `o` exists. -/
+noncomputable def siaPost [MeasurableSpace W]
+    (μ : Measure W) (alive : W → O → Prop) (o : O) (E : Set W) :
+    ℝ≥0∞ :=
+  μ (E ∩ {w | alive w o}) / μ {w | alive w o}
+```
+
+```lean
+/-- Fixed-address bridge: weight `c` on every observer who exists (halt on empty addresses). -/
+noncomputable def addressBridge (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
+    (c : ℝ≥0∞) : Bridge W O :=
+  ⟨fun w o => if alive w o then c else 0⟩
+```
+
+```lean
+theorem labelPost_addressBridge [MeasurableSpace W]
+    (μ : Measure W) (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
+    (c : ℝ≥0∞) (hc0 : c ≠ 0) (hc : c ≠ ∞) (o : O) (hm : MeasurableSet {w | alive w o})
+    (E : Set W) (hE : MeasurableSet E) :
+    labelPost μ (addressBridge alive c) o E = siaPost μ alive o E
+```
+
+```lean
+/-- SSA with reference class `R` for an exclusive history: within each world, split the
+world's weight evenly over `R w`. -/
+noncomputable def ssaPost [MeasurableSpace W] [DecidableEq O]
+    (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ) /
+    ∫⁻ w, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ
+```
+
+```lean
+/-- Census bridge on reference class `R`: list `R w`, choose a member uniformly. -/
+noncomputable def censusBridge [DecidableEq O] (R : W → Finset O) : Bridge W O :=
+  ⟨fun w o => if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0⟩
+```
+
+```lean
+/-- Every SSA reference class is a bridge: the census bridge on `R` *is* SSA(`R`).
+Together with `labelPost_addressBridge`: each bridge program inside `P_L` implements one classical
+theory, so choosing the bridge is choosing the theory. -/
+theorem labelPost_censusBridge [MeasurableSpace W] [DecidableEq O]
+    (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) :
+    labelPost μ (censusBridge R) o E = ssaPost μ R o E := rfl
+```
+
+```lean
+/-- A bridge census over `R` gives the census-bridge weight `1/|R w|` only to members, and the
+total weight it hands out in each world is exactly one whenever `R w` is nonempty. That
+normalisation is what makes it SSA, and it is the only difference from `addressBridge`. -/
+theorem sum_censusBridge_sel [Fintype O] [DecidableEq O] (R : W → Finset O) (w : W) (hne : (R
+    w).Nonempty) :
+    ∑ o, (censusBridge R).sel w o = 1
+```
+
+```lean
+/-- The mixture of bridges with program weights `a i` (`≈ 2^{-K(bridge i)}`). -/
+noncomputable def mix {ι : Type*} [Fintype ι] (a : ι → ℝ≥0∞) (b : ι → Bridge W O) :
+    Bridge W O :=
+  ⟨fun w o => ∑ i, a i * (b i).sel w o⟩
+```
+
+```lean
+/-- **SOA's answer is a description-length-weighted average of SSA/SIA answers.** For any
+history only `o` can have, the posterior is `Σ aᵢ·∫⁻_E selᵢ / Σ aᵢ·Zᵢ`. The bridge weights
+`aᵢ·Zᵢ` do not depend on the history: no experience after it becomes distinguishable,
+validation included, can shift them. -/
+theorem post_mix_of_exclusive [MeasurableSpace W] [Fintype O] {ι : Type*} [Fintype ι]
+    (μ : Measure W) (a : ι → ℝ≥0∞)
+    (b : ι → Bridge W O) (o : O) (hb : ∀ i, Measurable fun w => (b i).sel w o)
+    (K : O → H → ℝ≥0∞) (h : H) (hx : Exclusive K o h) (E : Set W) :
+    post μ (mix a b) K h E =
+      (∑ i, a i * ∫⁻ w in E, (b i).sel w o ∂μ) / ∑ i, a i * ∫⁻ w, (b i).sel w o ∂μ
+```
+
+```lean
+class is SIA -/
+```
+
+```lean
+/-- Census over the subjects `S w` plus `n` bystanders who never share their history. -/
+noncomputable def diluted [DecidableEq O] (S : W → Finset O) (n : ℕ) : Bridge W O :=
+  ⟨fun w o => if o ∈ S w then (((S w).card + n : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
+```
+
+```lean
+lemma nat_mul_inv_add (c n : ℕ) (hn : n ≠ 0) :
+    (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹ = (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹
+```
+
+```lean
+lemma tendsto_nat_mul_inv_add (c : ℕ) :
+    Filter.Tendsto (fun n : ℕ => (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹) Filter.atTop (nhds 1)
+```
+
+```lean
+/-- Census over the subjects `S w` plus `n w` bystanders who never share their history; the
+number of bystanders may depend on the world. -/
+noncomputable def dilutedBy [DecidableEq O] (S : W → Finset O) (n : W → ℕ) : Bridge W O :=
+  ⟨fun w o => if o ∈ S w then (((S w).card + n w : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
+```
+
+```lean
+theorem diluted_eq_dilutedBy [DecidableEq O] (S : W → Finset O) (n : ℕ) :
+    diluted S n = dilutedBy S fun _ => n := rfl
+```
+
+```lean
+/-- **SSA → SIA under dilution, with world-dependent bystander counts.** In world `w` at stage
+`k` there are `a k + d w` bystanders: a common count `a k → ∞` plus an arbitrary
+world-dependent offset `d w` that does not grow with `k`. Then the SSA answer for an exclusive
+history tends to the SIA answer, for every finite world measure.
+
+The condition is that the counts become *relatively* equal across worlds, not merely large:
+`labelPost_dilutedBy_proportional` has bystander counts `k` and `2k + 1` (both `→ ∞` uniformly)
+and limit `2/3 ≠ 1/2`, and `tendsto_labelPost_dilutedBy_headsOnly` puts bystanders in heads worlds
+only (limit `0`). -/
+theorem tendsto_labelPost_dilutedBy [MeasurableSpace W] [DecidableEq O]
+    (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
+    (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
+    (a : ℕ → ℕ) (ha : Filter.Tendsto a Filter.atTop Filter.atTop) (d : W → ℕ) (hd : Measurable d)
+    (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
+    Filter.Tendsto (fun k => labelPost μ (dilutedBy S fun w => a k + d w) o E) Filter.atTop
+      (nhds (siaPost μ (fun w o => o ∈ S w) o E))
+```
+
+```lean
+/-- **SSA → SIA under dilution.** Put any number of subjects per world (`S w`) among `n`
+bystanders whose histories differ from theirs. As `n → ∞` the SSA answer for an exclusive
+history tends to the SIA answer, for every world measure. This is why an experiment that
+programs cannot pick out more cheaply than "an observer somewhere in the cosmos" gives
+thirder answers, whatever the history graph looks like. The bystander count may also depend
+on the world: `tendsto_labelPost_dilutedBy`. -/
+theorem tendsto_labelPost_diluted [MeasurableSpace W] [DecidableEq O]
+    (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
+    (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
+    (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
+    Filter.Tendsto (fun n => labelPost μ (diluted S n) o E) Filter.atTop
+      (nhds (siaPost μ (fun w o => o ∈ S w) o E))
+```
+
+```lean
+/-- The SIA answer in the two-world model is `1/2`. -/
+theorem siaPost_bool :
+    siaPost Measure.count (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) ()
+      {true} = 2⁻¹
+```
+
+```lean
+/-- In the two-world model the posterior on heads is `sel true / (sel true + sel false)`. -/
+theorem labelPost_bool (b : Bridge Bool Unit) :
+    labelPost Measure.count b () {true} = b.sel true () / (b.sel true () + b.sel false ())
+```
+
+```lean
+/-- Bystanders in heads worlds only (`k` of them): the SSA answer tends to `0`, not to SIA's
+`1/2`. -/
+theorem tendsto_labelPost_dilutedBy_headsOnly :
+    Filter.Tendsto (fun k : ℕ => labelPost Measure.count
+        (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit)) fun w => bif w then k else 0)
+        () {true}) Filter.atTop (nhds 0) ∧
+      siaPost Measure.count (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) ()
+        {true} ≠ 0
+```
+
+```lean
+/-- Bystander counts `k` in heads worlds and `2k + 1` in tails worlds: both go to infinity
+uniformly, yet the SSA answer is `(1 + 2⁻¹)⁻¹ = 2/3` at every stage, not SIA's `1/2`. -/
+theorem labelPost_dilutedBy_proportional (k : ℕ) :
+    labelPost Measure.count
+        (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit))
+          fun w => bif w then k else 2 * k + 1) () {true} = (1 + 2⁻¹)⁻¹ ∧
+      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ siaPost Measure.count
+        (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) () {true}
+```
+
+
 ## `SOA/InfoCriterion.lean`
-
-```lean
-structure on `Coin` and `Side` -/
-```
-
-```lean
-theorem Coin.sum_eq {M : Type*} [AddCommMonoid M] (f : Coin → M) : ∑ c, f c = f .H + f .T
-```
-
-```lean
-theorem Side.sum_eq {M : Type*} [AddCommMonoid M] (f : Side → M) : ∑ x, f x = f .A + f .B
-```
 
 ```lean
 theorem indepFun_iff_singleton {Ω β γ : Type*} [MeasurableSpace Ω] [DiscreteMeasurableSpace Ω]
@@ -1240,11 +1888,11 @@ def TailsBlind (b : Bridge) : Prop := ∀ x, b.sel ⟨.T, .A⟩ x = b.sel ⟨.T,
 ```
 
 ```lean
-theorem slot_tailsBlind : TailsBlind slot := fun _ => rfl
+theorem tailsBlind_slot : TailsBlind slot := fun _ => rfl
 ```
 
 ```lean
-theorem census_tailsBlind : TailsBlind census := fun _ => rfl
+theorem tailsBlind_census : TailsBlind census := fun _ => rfl
 ```
 
 ```lean
@@ -1264,13 +1912,13 @@ theorem sum_mass_tails_half (b : Bridge) (hb : ∀ g x, b.sel ⟨.T, g⟩ x = 1 
 
 ```lean
 /-- **Reading 1 holds for the thirder bridge.** -/
-theorem slot_gIrrelevant_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
+theorem gIrrelevant_slot_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
     (hK0 : ∑ x, ∑ s, K x s ≠ 0) : GIrrelevant slot K .T
 ```
 
 ```lean
 /-- **Reading 1 holds for the halfer bridge too.** -/
-theorem census_gIrrelevant_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
+theorem gIrrelevant_census_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
     (hK0 : ∑ x, ∑ s, K x s ≠ 0) : GIrrelevant census K .T
 ```
 
@@ -1295,14 +1943,14 @@ theorem tracking_symmetric : tracking.Symmetric
 ```
 
 ```lean
-theorem tracking_post : labelPost tracking = 1 / 2
+theorem labelPost_tracking : labelPost tracking = 1 / 2
 ```
 
 ```lean
 /-- **Reading 1 is not bridge-independent.** Under `tracking`, `G` is relevant given tails.
 So "the tails world does not depend on `G`" does not make `G` irrelevant to the agent under
 every bridge; it does under every `G`-blind bridge. -/
-theorem tracking_not_gIrrelevant_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
+theorem not_gIrrelevant_tracking_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
     (hpos : ∑ g, ∑ y, mass tracking K (.T, g, y) ≠ 0) {s s' : Hist}
     (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) : ¬ GIrrelevant tracking K .T
 ```
@@ -1339,6 +1987,18 @@ theorem criterion_does_not_determine_answer (K : Side → Hist → ℚ) (hK : �
 ```
 
 ```lean
+/-- **Read per problem, the criterion matches Stuart.** Beauty, with "A/B" the agent's identity
+(the world model `tracking`, in which `X = G`): `A/B` is relevant given tails and the answer is
+`1/2`. The Sailor's Child, with "A/B" the port order (`slot`): irrelevant given tails, answer
+`1/3`. -/
+theorem criterion_per_problem (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s) {s s' : Hist}
+    (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) (hK0 : ∑ x, ∑ s, K x s ≠ 0)
+    (hpos : ∑ g, ∑ y, mass tracking K (.T, g, y) ≠ 0) :
+    (¬ GIrrelevant tracking K .T ∧ labelPost tracking = 1 / 2) ∧
+      (GIrrelevant slot K .T ∧ labelPost slot = 1 / 3)
+```
+
+```lean
 /-- Given tails and the agent's stream `s`, both locations keep positive weight: the stream does
 not tell the agent which room she is in. -/
 def LocUncertain (b : Bridge) (K : Side → Hist → ℚ) (s : Hist) : Prop :=
@@ -1372,7 +2032,7 @@ theorem not_locUncertain_of_exclusive (b : Bridge) (hb : ∀ w x, 0 ≤ b.sel w 
 /-- **Reading 2 puts §1.8 with the Sailor's Child, and under any one bridge they get the same
 answer.** For any bridge, any `A`-only history of Beauty told her room before validation
 (`K₁`, §1.8) and any `A`-only history of the Amsterdam child (`K₂`): neither stream leaves the
-location uncertain, and the posteriors on heads coincide (`SOA.history_irrelevant`). Stuart's
+location uncertain, and the posteriors on heads coincide (`SOA.post_eq_post_of_A_history`). Stuart's
 §1.8 halfer verdict and §1.7.1 thirder verdict therefore cannot both follow from one bridge;
 reading 2 sides with neither by itself. -/
 theorem early_label_eq_sailor (b : Bridge) (hb : ∀ w x, 0 ≤ b.sel w x)
@@ -1401,23 +2061,23 @@ theorem existMass_tails (b : Bridge) (hs : b.Symmetric) :
 
 ```lean
 /-- For a symmetric bridge the answer is `P(C = H | the bridge outputs a stream)`. -/
-theorem labelPost_eq_existence (b : Bridge) (hs : b.Symmetric) :
+theorem labelPost_eq_existMass_div (b : Bridge) (hs : b.Symmetric) :
     labelPost b = existMass b .H / (existMass b .H + existMass b .T)
 ```
 
 ```lean
 /-- **The halfer bridges are exactly those for which existence says nothing about the coin.** -/
-theorem halfer_iff_existence_uninformative (b : Bridge) (hs : b.Symmetric)
+theorem labelPost_eq_half_iff_existMass_eq (b : Bridge) (hs : b.Symmetric)
     (hpos : 0 < existMass b .H + existMass b .T) :
     labelPost b = 1 / 2 ↔ existMass b .H = existMass b .T
 ```
 
 ```lean
-theorem census_existence_uninformative : existMass census .H = existMass census .T
+theorem existMass_census_heads : existMass census .H = existMass census .T
 ```
 
 ```lean
-theorem slot_existence_informative : existMass slot .T = 2 * existMass slot .H
+theorem existMass_slot_tails : existMass slot .T = 2 * existMass slot .H
 ```
 
 ```lean
@@ -1443,8 +2103,8 @@ theorem sum_divergentLife : ∑ x, ∑ s, divergentLife x s = 2
 
 ```lean
 class has the same size;
-  `globalCensus_ne_example` shows that it differs otherwise (§3.1.2).
-* `copiedCensus_eq`, `joint_copied_census`: a census over all copies of a copied-parallel world
+  `joint_globalCensus_ne_example` shows that it differs otherwise (§3.1.2).
+* `copiedCensus_eq`, `joint_copiedCensus`: a census over all copies of a copied-parallel world
   is the copy-address bridge applied to the per-world census, so it agrees with the single
   universe for every reference class.
 -/
@@ -1465,11 +2125,6 @@ noncomputable def regionKernel (K : O → H → ℝ≥0∞) (S : Set V) : V × O
 ```
 
 ```lean
-theorem lintegral_restrict_fintype (μ : Measure V) (S : Set V) (g : V → ℝ≥0∞) :
-    ∫⁻ v in S, g v ∂μ = ∑ v, S.indicator g v * μ {v}
-```
-
-```lean
 theorem joint_dirac_unit (b : Bridge Unit (V × O)) (K' : V × O → H → ℝ≥0∞) (h : H) :
     joint (Measure.dirac ()) b K' h Set.univ = ∑ v, ∑ o, b.sel () (v, o) * K' (v, o) h
 ```
@@ -1477,7 +2132,7 @@ theorem joint_dirac_unit (b : Bridge Unit (V × O)) (K' : V × O → H → ℝ�
 ```lean
 /-- **Footnote 4xo6p3x6kky.** The multiverse with the region-address bridge gives every history
 and every region event exactly the single-universe weight. -/
-theorem joint_multiverse (μ : Measure V) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
+theorem joint_multiverseBridge (μ : Measure V) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
     (S : Set V) :
     joint (Measure.dirac ()) (multiverseBridge μ b) (regionKernel K S) h Set.univ =
       joint μ b K h S
@@ -1485,7 +2140,7 @@ theorem joint_multiverse (μ : Measure V) (b : Bridge V O) (K : O → H → ℝ�
 
 ```lean
 /-- Hence the posterior on regions is the single-universe posterior on worlds. -/
-theorem post_multiverse (μ : Measure V) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
+theorem post_multiverseBridge (μ : Measure V) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
     (S : Set V) :
     joint (Measure.dirac ()) (multiverseBridge μ b) (regionKernel K S) h Set.univ /
         joint (Measure.dirac ()) (multiverseBridge μ b) (regionKernel K Set.univ) h Set.univ =
@@ -1499,19 +2154,9 @@ def freeMultiverseBridge (b : Bridge V O) : Bridge Unit (V × O) :=
 ```
 
 ```lean
-/-- The uniform law on `Ω = |V|` equiprobable initial conditions. -/
-noncomputable def uniform (V : Type*) [Fintype V] [MeasurableSpace V] : Measure V :=
-  (Fintype.card V : ℝ≥0∞)⁻¹ • Measure.count
-```
-
-```lean
-theorem uniform_singleton [Nonempty V] (v : V) : uniform V {v} = (Fintype.card V : ℝ≥0∞)⁻¹
-```
-
-```lean
 /-- **SIA's factor `Ω`.** Without paying for the address, the multiverse gets `Ω` times the
 single-universe weight. -/
-theorem joint_multiverse_free [Nonempty V] (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
+theorem joint_freeMultiverseBridge [Nonempty V] (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
     (S : Set V) :
     joint (Measure.dirac ()) (freeMultiverseBridge b) (regionKernel K S) h Set.univ =
       Fintype.card V * joint (uniform V) b K h S
@@ -1531,7 +2176,7 @@ def copyKernel (n : ℕ) (K : O → H → ℝ≥0∞) : Fin n × O → H → ℝ
 ```lean
 /-- The copied-parallel model with the copy-address bridge is the single universe, for every
 event. -/
-theorem joint_copied (μ : Measure V) {n : ℕ} (hn : n ≠ 0) (b : Bridge V O)
+theorem joint_copiedBridge (μ : Measure V) {n : ℕ} (hn : n ≠ 0) (b : Bridge V O)
     (K : O → H → ℝ≥0∞) (h : H) (E : Set V) :
     joint μ (copiedBridge n b) (copyKernel n K) h E = joint μ b K h E
 ```
@@ -1544,7 +2189,7 @@ def freeCopiedBridge (n : ℕ) (b : Bridge V O) : Bridge V (Fin n × O) :=
 
 ```lean
 /-- **SIA's factor for copies.** -/
-theorem joint_copied_free (μ : Measure V) (n : ℕ) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
+theorem joint_freeCopiedBridge (μ : Measure V) (n : ℕ) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
     (E : Set V) :
     joint μ (freeCopiedBridge n b) (copyKernel n K) h E = n * joint μ b K h E
 ```
@@ -1576,7 +2221,7 @@ theorem joint_globalCensus_of_card_eq [Nonempty V] (R : V → Finset O) {r : ℕ
 `false` is in both reference classes, observer `true` only in region `true`'s. For the history
 that only `false` can have, the per-universe census gives weight `3/4`, the global census
 `2/3`. -/
-theorem globalCensus_ne_example :
+theorem joint_globalCensus_ne_example :
     let R : Bool → Finset Bool := fun v => if v then {false, true} else {false}
     let K : Bool → Unit → ℝ≥0∞ := fun o _ => if o then 0 else 1
     joint (Measure.dirac ()) (globalCensus R) (regionKernel K Set.univ) () Set.univ ≠
@@ -1598,191 +2243,211 @@ theorem copiedCensus_eq (n : ℕ) (R : V → Finset O) :
 ```lean
 /-- So the copied-parallel census agrees with the single universe for every reference class:
 copying multiplies every reference class by `n` and divides by `n` again. -/
-theorem joint_copied_census (μ : Measure V) {n : ℕ} (hn : n ≠ 0) (R : V → Finset O)
+theorem joint_copiedCensus (μ : Measure V) {n : ℕ} (hn : n ≠ 0) (R : V → Finset O)
     (K : O → H → ℝ≥0∞) (h : H) (E : Set V) :
     joint μ (copiedCensus n R) (copyKernel n K) h E = joint μ (censusBridge R) K h E
 ```
 
 
-## `SOA/Forgetful.lean`
+## `SOA/Sculpture.lean`
 
 ```lean
-/-- The three awakenings of forgetful Sleeping Beauty. -/
-inductive Awakening
-  /-- Heads, Monday. -/
-  | hMon
-  /-- Tails, Monday. -/
-  | tMon
-  /-- Tails, Tuesday. -/
-  | tTue
-  deriving DecidableEq
+/-- A bridge rule: the program weight of the observer at `r`, given the set of observers in
+the world. Positional code ignores the set; census code normalises over it. -/
+structure Rule where
+  /-- `weight s r`: weight of the observer at `r` when the observers present are `s`. -/
+  weight : Finset Side → Side → ℚ
 ```
 
 ```lean
-/-- The coin outcome of each awakening. -/
-def Awakening.coin : Awakening → Coin
-  | .hMon => .H
-  | .tMon => .T
-  | .tTue => .T
+/-- The bridge a rule induces in a population (`pop w` = the places holding an observer). -/
+def Rule.bridge (ρ : Rule) (pop : World → Finset Side) : Bridge :=
+  ⟨fun w r => if r ∈ pop w then ρ.weight (pop w) r else 0⟩
 ```
 
 ```lean
-/-- The two readings of Wednesday for the `(T, Mon)` stream. -/
-inductive Reading
-  /-- The `(T, Mon)` stream ends after Monday (§2.3). -/
-  | death
-  /-- The `(T, Mon)` stream merges with the `(T, Tue)` stream into one Wednesday. -/
-  | merger
-  deriving DecidableEq
+/-- Place `B` holds a non-observer (a sterile girlfriend, a ship model, nothing). The
+`A`-observer exists in exactly the same worlds as before. -/
+def sculpted (w : World) : Finset Side := (occupants w).filter (· = .A)
 ```
 
 ```lean
-/-- The observation stream of awakening `a` whose awakening experience is `e` and whose
-Wednesday experience is `f`. Under stream death the `(T, Mon)` stream stops at `[e]`. -/
-def stream : Reading → Awakening → α → α → List α
-  | .death, .tMon, e, _ => [e]
-  | _, _, e, f => [e, f]
+/-- **Sculpture invariance**: the `A`-observer's answer does not depend on whether the other
+place holds an observer. -/
+def SculptureInvariant (ρ : Rule) : Prop :=
+  labelPost (ρ.bridge occupants) = labelPost (ρ.bridge sculpted)
 ```
 
 ```lean
-/-- SOA's stream semimeasure restricted to awakenings in `S`: the weight of streams that begin
-with `h`. Each awakening `a` has weight `w a`; its awakening experience has law `Kw` and its
-Wednesday experience law `Kd`. -/
-def rhoOn (S : Awakening → Prop) [DecidablePred S] (r : Reading) (w : Awakening → ℚ)
-    (Kw Kd : α → ℚ) (h : List α) : ℚ :=
-  ∑ a, ∑ e, ∑ f, if S a ∧ h <+: stream r a e f then w a * Kw e * Kd f else 0
+/-- Fixed-address (slot) code: weight `1/2` on each place, whoever else exists. -/
+def slotRule : Rule := ⟨fun _ _ => 1 / 2⟩
 ```
 
 ```lean
-/-- `ρ(h)`: total weight of streams beginning with `h`. -/
-def rho (r : Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (h : List α) : ℚ :=
-  rhoOn (fun _ => True) r w Kw Kd h
+/-- Census code: pick uniformly among the observers present. -/
+def censusRule : Rule := ⟨fun s _ => 1 / s.card⟩
 ```
 
 ```lean
-/-- `P(H | h) = ρ(h, coin = H) / ρ(h)`. -/
-def post (r : Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (h : List α) : ℚ :=
-  rhoOn (fun a => a.coin = .H) r w Kw Kd h / rho r w Kw Kd h
+theorem Rule.nonneg_bridge {ρ : Rule} (hρ : ∀ s r, 0 ≤ ρ.weight s r) (pop : World → Finset Side) :
+    (ρ.bridge pop).Nonneg := fun w r => by
+  simp only [Rule.bridge]
+  split_ifs
+  · exact hρ _ _
+  · exact le_rfl
 ```
 
 ```lean
-theorem Awakening.univ_eq : (Finset.univ : Finset Awakening) = {.hMon, .tMon, .tTue} := rfl
+theorem sculpted_A (c : Coin) (g : Side) (hocc : occupied ⟨c, g⟩ .A) :
+    sculpted ⟨c, g⟩ = {.A}
 ```
 
 ```lean
-theorem Awakening.sum_eq {M : Type} [AddCommMonoid M] (g : Awakening → M) :
-    ∑ a, g a = g .hMon + g .tMon + g .tTue
+/-- **With a sculpture every rule is a thirder.** The lone `A`-observer gets the same weight
+`ρ {A} A` in all three worlds where she exists. -/
+theorem labelPost_sculpted (ρ : Rule) (h : ρ.weight {.A} .A ≠ 0) :
+    labelPost (ρ.bridge sculpted) = 1 / 3
 ```
 
 ```lean
-theorem sum_wednesday (r : Reading) (a : Awakening) (w : Awakening → ℚ) (Kw Kd : α → ℚ)
-    (e f : α) :
-    (∑ e', ∑ f', if [e, f] <+: stream r a e' f' then w a * Kw e' * Kd f' else 0) =
-      if r = .death ∧ a = .tMon then 0 else w a * Kw e * Kd f
+/-- Under the principle, every rule that outputs a lone observer answers `1/3`. -/
+theorem labelPost_eq_third_of_invariant {ρ : Rule} (hρ : SculptureInvariant ρ)
+    (h : ρ.weight {.A} .A ≠ 0) : labelPost (ρ.bridge occupants) = 1 / 3
 ```
 
 ```lean
-theorem sum_awake (r : Reading) (a : Awakening) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α) :
-    (∑ e', ∑ f', if [e] <+: stream r a e' f' then w a * Kw e' * Kd f' else 0) =
-      w a * Kw e * ∑ f, Kd f
+theorem labelPost_slotRule_occupants : labelPost (slotRule.bridge occupants) = 1 / 3
 ```
 
 ```lean
-theorem rhoOn_wednesday (S : Awakening → Prop) [DecidablePred S] (r : Reading)
-    (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e f : α) :
-    rhoOn S r w Kw Kd [e, f] =
-      (∑ a, if S a ∧ ¬ (r = .death ∧ a = .tMon) then w a else 0) * (Kw e * Kd f)
+theorem slotRule_invariant : SculptureInvariant slotRule
 ```
 
 ```lean
-theorem rhoOn_awake (S : Awakening → Prop) [DecidablePred S] (r : Reading) (w : Awakening → ℚ)
-    (Kw Kd : α → ℚ) (e : α) :
-    rhoOn S r w Kw Kd [e] = (∑ a, if S a then w a else 0) * (Kw e * ∑ f, Kd f)
+/-- With Boston's child, census answers `1/2` (it is `SOA.census` on the relevant worlds). -/
+theorem labelPost_censusRule_occupants : labelPost (censusRule.bridge occupants) = 1 / 2
 ```
 
 ```lean
-theorem post_wednesday_death (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e f : α)
-    (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
-    post .death w Kw Kd [e, f] = w .hMon / (w .hMon + w .tTue)
+theorem labelPost_censusRule_sculpted : labelPost (censusRule.bridge sculpted) = 1 / 3
 ```
 
 ```lean
-theorem post_wednesday_merger (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e f : α)
-    (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
-    post .merger w Kw Kd [e, f] = w .hMon / (w .hMon + w .tMon + w .tTue)
+theorem censusRule_not_invariant : ¬ SculptureInvariant censusRule
 ```
 
 ```lean
-/-- During the experiment both readings agree: the awakening history `[e]` does not yet see
-whether the `(T, Mon)` stream continues. -/
-theorem post_awake (r : Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
-    (he : Kw e ≠ 0) (hKd : ∑ f, Kd f = 1) :
-    post r w Kw Kd [e] = w .hMon / (w .hMon + w .tMon + w .tTue)
+/-- **The principle, applied uniformly, makes every `A`-only history thirder**: in particular
+Beauty after she sees the label `A`, under every nonnegative rule that outputs a lone observer. -/
+theorem post_eq_third_of_invariant {ρ : Rule} (hρ0 : ∀ s r, 0 ≤ ρ.weight s r)
+    (hρ : SculptureInvariant ρ) (h1 : ρ.weight {.A} .A ≠ 0) {K : Side → Hist → ℚ}
+    (hK : ∀ r h, 0 ≤ K r h) {h : Hist} (hB : K .B h = 0) (hA : K .A h ≠ 0) :
+    post (ρ.bridge occupants) K h = 1 / 3
 ```
 
 ```lean
-theorem wednesday_mass_death (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
-    (hKd : ∑ f, Kd f = 1) :
-    ∑ f, rho .death w Kw Kd [e, f] = rho .death w Kw Kd [e] - w .tMon * Kw e
+/-- **The principle contradicts §1.6.1.** If a rule gives the halfer answer to some `A`-only
+history (Beauty after the label), it violates sculpture invariance. -/
+theorem not_invariant_of_halfer {ρ : Rule} (hρ0 : ∀ s r, 0 ≤ ρ.weight s r)
+    (h1 : ρ.weight {.A} .A ≠ 0) {K : Side → Hist → ℚ} (hK : ∀ r h, 0 ≤ K r h) {h : Hist}
+    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hhalf : post (ρ.bridge occupants) K h = 1 / 2) :
+    ¬ SculptureInvariant ρ := fun hρ => by
+  rw [post_eq_third_of_invariant hρ0 hρ h1 hK hB hA] at hhalf
+  norm_num at hhalf
 ```
 
 ```lean
-theorem wednesday_mass_merger (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α)
-    (hKd : ∑ f, Kd f = 1) :
-    ∑ f, rho .merger w Kw Kd [e, f] = rho .merger w Kw Kd [e]
+/-- Beauty after the label, under census code, is the halfer of §1.6.1. -/
+theorem post_censusRule_after_label {K : Side → Hist → ℚ} (hK : ∀ r h, 0 ≤ K r h) {h : Hist}
+    (hB : K .B h = 0) (hA : K .A h ≠ 0) : post (censusRule.bridge occupants) K h = 1 / 2
 ```
 
 ```lean
-/-- SOA's in-experiment weights from the post: `1/2` on `(H, Mon)`, `1/4` on each tails
-awakening. They are the coin prior `1/2` times the census bridge `SOA.census` (weight `1` for
-the only heads awakening, `1/2` for each tails awakening). -/
-def censusWeights : Awakening → ℚ
-  | .hMon => 1 / 2 * SOA.census.sel ⟨.H, .A⟩ .A
-  | .tMon => 1 / 2 * SOA.census.sel ⟨.T, .A⟩ .A
-  | .tTue => 1 / 2 * SOA.census.sel ⟨.T, .A⟩ .B
+/-- The other observer has a counterpart of your history `h`: under the map `f`, a history of
+the same weight. This is §1.8 condition 4 ("a function `f` mapping `h_A` to `h_B`") without its
+clause "of low Kolmogorov complexity in `L`". -/
+def HasCounterpart (K : Side → Hist → ℚ) (f : Hist → Hist) (h : Hist) : Prop :=
+  K .B (f h) = K .A h
 ```
 
 ```lean
-/-- The slot bridge `SOA.slot` (name a day, halt if she is asleep then) gives `1/4` to each
-awakening. -/
-def slotWeights : Awakening → ℚ
-  | .hMon => 1 / 2 * SOA.slot.sel ⟨.H, .A⟩ .A
-  | .tMon => 1 / 2 * SOA.slot.sel ⟨.T, .A⟩ .A
-  | .tTue => 1 / 2 * SOA.slot.sel ⟨.T, .A⟩ .B
+/-- **The principle with the post-anthropic exception**, for an admissible class `F` of maps
+(Stuart: those of low complexity in `L`): for every `A`-only history without an admissible
+counterpart, the answer is the sculpted answer. -/
+def InvariantExcept (ρ : Rule) (F : Set (Hist → Hist)) (K : Side → Hist → ℚ) : Prop :=
+  ∀ h, K .B h = 0 → K .A h ≠ 0 → (¬ ∃ f ∈ F, HasCounterpart K f h) →
+    post (ρ.bridge occupants) K h = labelPost (ρ.bridge sculpted)
 ```
 
 ```lean
-theorem censusWeights_eq : censusWeights = fun a => match a with
-    | .hMon => (1 / 2 : ℚ) | .tMon => 1 / 4 | .tTue => 1 / 4
+/-- Under the restricted principle every history without an admissible counterpart is
+thirder. -/
+theorem post_eq_third_unless {ρ : Rule} {F : Set (Hist → Hist)} {K : Side → Hist → ℚ}
+    (hρ : InvariantExcept ρ F K) (h1 : ρ.weight {.A} .A ≠ 0) {h : Hist} (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (hno : ¬ ∃ f ∈ F, HasCounterpart K f h) :
+    post (ρ.bridge occupants) K h = 1 / 3
 ```
 
 ```lean
-/-- **The post's "two-thirder".** -/
-theorem census_wednesday_death (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
-    post .death censusWeights Kw Kd [e, f] = 2 / 3
+/-- **A halfer answer needs the exception**: under the restricted principle, an `A`-only
+history answered `1/2` (Beauty after the label, §1.6.1) has an admissible counterpart. -/
+theorem counterpart_of_halfer {ρ : Rule} {F : Set (Hist → Hist)} {K : Side → Hist → ℚ}
+    (hρ : InvariantExcept ρ F K) (h1 : ρ.weight {.A} .A ≠ 0) {h : Hist} (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (hhalf : post (ρ.bridge occupants) K h = 1 / 2) :
+    ∃ f ∈ F, HasCounterpart K f h
 ```
 
 ```lean
-/-- **The merger reading of footnote 5r2d68xam4e: back to `1/2`.** -/
-theorem census_wednesday_merger (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
-    post .merger censusWeights Kw Kd [e, f] = 1 / 2
+/-- A kernel whose histories end in a place label: the observer at `r` has history `(x, r)`
+with weight `π x`. Beauty after seeing her plaque (`x` = her shared history before it) and the
+Sailor's children with lives of equal weight (`x` = a life, `r` = its city) are both of this
+form. -/
+def labelled {X : Type} (π : X → ℚ) : Side → X × Side → ℚ :=
+  fun r p => if p.2 = r then π p.1 else 0
 ```
 
 ```lean
-/-- In the experiment SOA is a halfer, under either reading. -/
-theorem census_awake (r : Reading) (Kw Kd : α → ℚ) (e : α) (he : Kw e ≠ 0)
-    (hKd : ∑ f, Kd f = 1) :
-    post r censusWeights Kw Kd [e] = 1 / 2
+/-- Swap the label. -/
+def swapLabel {X : Type} (p : X × Side) : X × Side := (p.1, p.2.swap)
 ```
 
 ```lean
-theorem slot_wednesday_death (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
-    post .death slotWeights Kw Kd [e, f] = 1 / 2
+/-- **Condition 4 without the complexity clause holds for both problems.** In every labelled
+kernel, swapping the label is a counterpart of every `A`-history. -/
+theorem labelled_hasCounterpart {X : Type} (π : X → ℚ) (x : X) :
+    HasCounterpart (labelled π) swapLabel (x, .A)
 ```
 
 ```lean
-theorem slot_wednesday_merger (Kw Kd : α → ℚ) (e f : α) (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
-    post .merger slotWeights Kw Kd [e, f] = 1 / 3
+/-- `SOA.divergentLives` (the Sailor's children of `SOA.lean`) is a labelled kernel. -/
+theorem divergentLives_eq_labelled :
+    divergentLives = labelled fun n : ℕ => 1 / ((n : ℚ) + 2)
+```
+
+```lean
+/-- So with all maps admissible the exception covers the Sailor's Child too, and the restricted
+principle says nothing about it: the thirder verdict for the Sailor needs the swap to be
+inadmissible for him and admissible for Beauty, i.e. the complexity clause in `L`. -/
+theorem sailor_hasCounterpart (n : ℕ) :
+    ∃ f ∈ (Set.univ : Set (ℕ × Side → ℕ × Side)), HasCounterpart divergentLives f (n, .A)
+```
+
+
+## `SOA/Solomonoff/Audit.lean`
+
+```lean
+/-- The machine that never outputs anything (`silentMachine` over `Bool`). -/
+def silent : MonoMachine Bool := silentMachine Bool
+```
+
+```lean
+/-- The machine that outputs `[true]` on every input. -/
+def alwaysTrue : MonoMachine Bool :=
+  ⟨fun _ => [true], fun _ _ _ => List.prefix_refl _, Computable.const _⟩
+```
+
+```lean
+theorem silent_not_universal : ¬ Universal silent
 ```
 
 
@@ -1858,723 +2523,6 @@ def Simulates (U T : MonoMachine α) (c : List Bool) : Prop :=
 /-- A universal monotone machine: it simulates every monotone machine after some prefix. -/
 def Universal (U : MonoMachine α) : Prop :=
   ∀ T : MonoMachine α, ∃ c : List Bool, Simulates U T c
-```
-
-
-## `SOA/Solomonoff/Measure.lean`
-
-```lean
-theorem (Solomonoff 1964, Zvonkin–Levin 1970).
-* `tapeMeasure_exists_prefix_mem`, `M_eq_tsum_of_programMachine`: Armstrong's
-  `P_L(h) = Σ_{q → h} 2^{-|q|}` for a program-then-stream machine over a prefix-free set
-  (nonempty `h`), with the instance `M_firstBit_true`.
--/
-```
-
-```lean
-/-- The tape with its first `k` bits dropped. -/
-def Tape.shift (k : ℕ) (ω : Tape) : Tape := fun i => ω (i + k)
-```
-
-```lean
-lemma Tape.shift_apply (k : ℕ) (ω : Tape) (i : ℕ) : Tape.shift k ω i = ω (i + k) := rfl
-```
-
-```lean
-lemma Tape.length_take (ω : Tape) (n : ℕ) : (ω.take n).length = n
-```
-
-```lean
-lemma Tape.getElem_take (ω : Tape) (n i : ℕ) (hi : i < (ω.take n).length) :
-    (ω.take n)[i] = ω i
-```
-
-```lean
-lemma Tape.take_eq_iff {ω : Tape} {n : ℕ} {p : List Bool} :
-    ω.take n = p ↔ p.length = n ∧ ∀ i (hi : i < p.length), ω i = p[i]
-```
-
-```lean
-lemma Tape.take_prefix_take (ω : Tape) {n m : ℕ} (h : n ≤ m) : ω.take n <+: ω.take m
-```
-
-```lean
-/-- A word of length `≤ n` is a prefix of `ω.take n` iff it is `ω.take` of its length. -/
-lemma Tape.prefix_take_iff {ω : Tape} {n : ℕ} {q : List Bool} (hq : q.length ≤ n) :
-    q <+: ω.take n ↔ ω.take q.length = q
-```
-
-```lean
-/-- Two words read off the same tape are comparable. -/
-lemma Tape.take_eq_take_prefix {ω : Tape} {q q' : List Bool} (h : ω.take q.length = q)
-    (h' : ω.take q'.length = q') : q <+: q' ∨ q' <+: q
-```
-
-```lean
-lemma Tape.prepend_apply_lt (w : List Bool) (ω : Tape) {i : ℕ} (hi : i < w.length) :
-    Tape.prepend w ω i = w[i]
-```
-
-```lean
-lemma Tape.prepend_apply_add (w : List Bool) (ω : Tape) (i : ℕ) :
-    Tape.prepend w ω (i + w.length) = ω i
-```
-
-```lean
-lemma Tape.take_prepend (w : List Bool) (ω : Tape) :
-    (Tape.prepend w ω).take w.length = w
-```
-
-```lean
-lemma Tape.shift_prepend (w : List Bool) (ω : Tape) :
-    Tape.shift w.length (Tape.prepend w ω) = ω
-```
-
-```lean
-lemma Tape.prepend_shift_of_take_eq {ω : Tape} {w : List Bool} (h : ω.take w.length = w) :
-    Tape.prepend w (Tape.shift w.length ω) = ω
-```
-
-```lean
-lemma Tape.take_prepend_add (w : List Bool) (ω : Tape) (n : ℕ) :
-    (Tape.prepend w ω).take (w.length + n) = w ++ ω.take n
-```
-
-```lean
-/-- The tapes beginning with `w` are exactly the images of `Tape.prepend w`. -/
-lemma Tape.image_prepend (w : List Bool) (S : Set Tape) :
-    Tape.prepend w '' S = {ω | ω.take w.length = w ∧ Tape.shift w.length ω ∈ S}
-```
-
-```lean
-/-- Reading `k + m` bits is reading `k` bits and then `m` bits of the shifted tape. -/
-lemma Tape.take_add (ω : Tape) (k m : ℕ) :
-    ω.take (k + m) = ω.take k ++ (Tape.shift k ω).take m
-```
-
-```lean
-/-- All `2 ^ n` bit words of length `n`, as an explicit list. -/
-def bitWords : ℕ → List (List Bool)
-  | 0 => [[]]
-  | n + 1 => (bitWords n).flatMap fun w => [false :: w, true :: w]
-```
-
-```lean
-theorem mem_bitWords {n : ℕ} {w : List Bool} : w ∈ bitWords n ↔ w.length = n
-```
-
-```lean
-theorem nodup_bitWords (n : ℕ) : (bitWords n).Nodup
-```
-
-```lean
-theorem length_bitWords (n : ℕ) : (bitWords n).length = 2 ^ n
-```
-
-```lean
-lemma measurable_shift (k : ℕ) : Measurable (Tape.shift k)
-```
-
-```lean
-lemma measurable_prepend (w : List Bool) : Measurable (Tape.prepend w)
-```
-
-```lean
-/-- Any event about the first `n` bits is measurable. -/
-lemma measurableSet_take_mem (n : ℕ) (P : Set (List Bool)) :
-    MeasurableSet {ω : Tape | ω.take n ∈ P}
-```
-
-```lean
-lemma measurableSet_take_eq (n : ℕ) (p : List Bool) : MeasurableSet {ω : Tape | ω.take n = p}
-```
-
-```lean
-lemma measurableSet_produces (U : MonoMachine α) (h : List α) : MeasurableSet (Produces U h)
-```
-
-```lean
-lemma -/
-```
-
-```lean
-/-- `coin` is the fair coin: each side has probability `1/2`. -/
-theorem coin_singleton (b : Bool) : coin {b} = 2⁻¹
-```
-
-```lean
-/-- **Split / independence.** The first `k` bits of a fair-coin tape are independent of the rest:
-the probability that the tape starts with the word `w` (of length `k`) and its `k`-shift lies in
-`S` is `2⁻¹ ^ k * μ S`. -/
-theorem tapeMeasure_take_eq_shift_mem {k : ℕ} {w : List Bool} (hc : w.length = k)
-    {S : Set Tape} (hS : MeasurableSet S) :
-    tapeMeasure {ω | ω.take k = w ∧ Tape.shift k ω ∈ S} = 2⁻¹ ^ k * tapeMeasure S
-```
-
-```lean
-/-- The cylinder of a word `p` of length `n` has measure `2⁻¹ ^ n`. -/
-theorem tapeMeasure_take_eq {n : ℕ} {p : List Bool} (hp : p.length = n) :
-    tapeMeasure {ω | ω.take n = p} = 2⁻¹ ^ n
-```
-
-```lean
-/-- The tapes beginning with `w`, with the rest in `S`, have measure `2⁻¹ ^ |w| * μ S`. -/
-theorem tapeMeasure_image_prepend (w : List Bool) {S : Set Tape} (hS : MeasurableSet S) :
-    tapeMeasure (Tape.prepend w '' S) = 2⁻¹ ^ w.length * tapeMeasure S
-```
-
-```lean
-/-- **Split, finset version.** For a finite set `P` of words of length `k`, the probability that
-the first `k` bits lie in `P` and the `k`-shift lies in `S` is `#P * 2⁻¹ ^ k * μ S`. -/
-theorem tapeMeasure_take_mem_shift_mem {k : ℕ} (P : Finset (List Bool))
-    (hP : ∀ w ∈ P, w.length = k) {S : Set Tape} (hS : MeasurableSet S) :
-    tapeMeasure {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} = P.card * 2⁻¹ ^ k * tapeMeasure S
-```
-
-```lean
-/-- The shift is measure preserving. -/
-theorem measurePreserving_shift (k : ℕ) :
-    MeasurePreserving (Tape.shift k) tapeMeasure tapeMeasure
-```
-
-```lean
-/-- **Independence of the first `k` bits from the rest**, for an arbitrary set `P` of words. -/
-theorem tapeMeasure_take_mem_and_shift_mem (k : ℕ) (P : Set (List Bool)) {S : Set Tape}
-    (hS : MeasurableSet S) :
-    tapeMeasure {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} =
-      tapeMeasure {ω | ω.take k ∈ P} * tapeMeasure S
-```
-
-```lean
-/-- The probability that the first `k` bits form a word in `P` is the number of length-`k` words
-in `P` times `2⁻¹ ^ k`. -/
-theorem tapeMeasure_take_mem (k : ℕ) (P : Set (List Bool)) [DecidablePred (· ∈ P)] :
-    tapeMeasure {ω | ω.take k ∈ P} = (bitWords k).countP (· ∈ P) * 2⁻¹ ^ k
-```
-
-```lean
-theorem produces_nil (U : MonoMachine α) : Produces U [] = Set.univ
-```
-
-```lean
-theorem M_nil (U : MonoMachine α) : M U [] = 1
-```
-
-```lean
-theorem M_le_one (U : MonoMachine α) (h : List α) : M U h ≤ 1 := prob_le_one
-```
-
-```lean
-theorem Produces.mono {U : MonoMachine α} {h h' : List α} (hh : h <+: h') :
-    Produces U h' ⊆ Produces U h
-```
-
-```lean
-theorem M_mono_prefix (U : MonoMachine α) {h h' : List α} (hh : h <+: h') : M U h' ≤ M U h
-```
-
-```lean
-theorem M_append_le (U : MonoMachine α) (h h' : List α) : M U (h ++ h') ≤ M U h
-```
-
-```lean
-/-- Output read at two times is comparable: everything produced at time `n` is still there at any
-later time. -/
-lemma MonoMachine.run_take_prefix (U : MonoMachine α) (ω : Tape) {n m : ℕ} (h : n ≤ m) :
-    U.run (ω.take n) <+: U.run (ω.take m)
-```
-
-```lean
-lemma Produces.disjoint_singleton (U : MonoMachine α) (h : List α) {a b : α} (hab : a ≠ b) :
-    Disjoint (Produces U (h ++ [a])) (Produces U (h ++ [b]))
-```
-
-```lean
-/-- **Semimeasure inequality.** -/
-theorem sum_M_append_singleton_le (U : MonoMachine α) (h : List α) (s : Finset α) :
-    ∑ a ∈ s, M U (h ++ [a]) ≤ M U h
-```
-
-```lean
-/-- If `U` simulates `T` after the prefix `w`, then `U` dominates `T` with constant `2⁻¹ ^ |w|`. -/
-theorem Simulates.dominates {U T : MonoMachine α} {w : List Bool} (hs : Simulates U T w)
-    (h : List α) : 2⁻¹ ^ w.length * M T h ≤ M U h
-```
-
-```lean
-/-- A universal machine dominates every machine up to a nonzero multiplicative constant. -/
-theorem Universal.dominates {U : MonoMachine α} (hU : Universal U) (T : MonoMachine α) :
-    ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, C * M T h ≤ M U h
-```
-
-```lean
-/-- Two universal machines dominate each other up to nonzero constants. -/
-theorem Universal.mutual_dominance {U V : MonoMachine α} (hU : Universal U) (hV : Universal V) :
-    ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, C * M U h ≤ M V h ∧ C * M V h ≤ M U h
-```
-
-```lean
-/-- For a prefix-free set `D` of programs and any property `R` of programs, the probability that
-the tape begins with a program in `D` having property `R` is `Σ_{q ∈ D, R q} 2^{-|q|}`. -/
-theorem tapeMeasure_exists_prefix_mem {D : Set (List Bool)} (hD : IsPrefixFree D)
-    (R : List Bool → Prop) [DecidablePred R] :
-    tapeMeasure {ω | ∃ q ∈ D, ω.take q.length = q ∧ R q} =
-      ∑' q : D, if R q then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length else 0
-```
-
-```lean
-/-- `U` is a *program-then-stream* machine for the program set `D` with outputs `out`: while its
-input contains no complete program from `D` it outputs nothing, and once its input `p` begins with
-a program `q ∈ D` its output is `out q (p.length - q.length)`, the output of program `q` after
-`p.length - q.length` further steps (the further input bits only serve as a clock). Program `q`
-*outputs* `h` (Armstrong's `q → h`) when `∃ n, h <+: out q n`. -/
-def IsProgramMachine (U : MonoMachine α) (D : Set (List Bool)) (out : List Bool → ℕ → List α) :
-    Prop :=
-  ∀ p : List Bool, (∀ q ∈ D, q <+: p → U.run p = out q (p.length - q.length)) ∧
-    ((∀ q ∈ D, ¬ q <+: p) → U.run p = [])
-```
-
-```lean
-/-- **Armstrong's `P_L`.** For a program-then-stream machine over a prefix-free program set `D`,
-`M U h = Σ_{q ∈ D, q → h} 2^{-|q|}` for every nonempty `h`. (For `h = []` the left side is `1`
-while the right side is the Kraft sum `Σ_{q ∈ D} 2^{-|q|} ≤ 1`.) -/
-theorem M_eq_tsum_of_programMachine {U : MonoMachine α} {D : Set (List Bool)}
-    {out : List Bool → ℕ → List α} (hD : IsPrefixFree D) (hU : IsProgramMachine U D out)
-    {h : List α} (hh : h ≠ []) :
-    M U h = ∑' q : D,
-      if ∃ n, h <+: out q n then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length else 0
-```
-
-```lean
-/-- Reads one bit and outputs it: the program-then-stream machine for `D = {[false], [true]}`
-with `out q _ = q`. -/
-def firstBit : MonoMachine Bool where
-  run p := p.head?.toList
-  mono p q hpq := by
-    cases p with
-    | nil => exact List.nil_prefix
-    | cons b p' =>
-      obtain ⟨r, rfl⟩ := hpq
-      simp
-  comp := by
-    refine (Primrec.list_casesOn Primrec.id (Primrec.const [])
-      (Primrec.list_cons.comp (Primrec.fst.comp Primrec.snd) (Primrec.const [])).to₂).to_comp.of_eq
-      fun p => ?_
-    cases p <;> rfl
-```
-
-```lean
-theorem isPrefixFree_bits : IsPrefixFree ({[false], [true]} : Set (List Bool))
-```
-
-```lean
-theorem isProgramMachine_firstBit :
-    IsProgramMachine firstBit {[false], [true]} (fun q _ => q)
-```
-
-```lean
-/-- `M_eq_tsum_of_programMachine` at work: `firstBit` outputs a word beginning with `true` with
-probability `1/2`. -/
-theorem M_firstBit_true : M firstBit [true] = 2⁻¹
-```
-
-
-## `SOA/Solomonoff/Universal.lean`
-
-```lean
-class of universal machines is therefore not empty, and it is
-  not everything: `Audit.lean` shows a silent machine is not universal.
-```
-
-```lean
-theorem Tape.take_succ (ω : Tape) (n : ℕ) : ω.take (n + 1) = ω.take n ++ [ω n]
-```
-
-```lean
-theorem Tape.take_take (ω : Tape) {n m : ℕ} (h : n ≤ m) : (ω.take m).take n = ω.take n
-```
-
-```lean
-/-- Self-delimiting header naming the code with number `k`. -/
-def header (k : ℕ) : List Bool := List.replicate k true ++ [false]
-```
-
-```lean
-/-- Run code number `k` for `m` steps on input `q`, decoding a halting result as a list. -/
-def cand (k m : ℕ) (q : List Bool) : Option (List α) :=
-  (Code.evaln m (ofNat Code k) (encode q)).bind (decode (α := List α))
-```
-
-```lean
-/-- One simulation step on the input `r` read so far (after the header): at budget `|r|`, try
-the prefix of length `(unpair |r|).1`, and adopt its result only if it extends `out`. -/
-def simStep (k : ℕ) (r : List Bool) (out : List α) : List α :=
-  Option.casesOn (cand (α := α) k r.length (r.take r.length.unpair.1)) out fun y =>
-    if encode (y.take out.length) = encode out then y else out
-```
-
-```lean
-/-- Machine state: (header count, still in header?, simulated input, output). -/
-abbrev State (α : Type) := ℕ × Bool × List Bool × List α
-```
-
-```lean
-/-- Transition on one input bit. -/
-def step (s : State α) (b : Bool) : State α :=
-  bif s.2.1 then (bif b then (s.1 + 1, true, s.2.2.1, s.2.2.2) else (s.1, false, s.2.2.1, s.2.2.2))
-  else (s.1, false, s.2.2.1 ++ [b], simStep s.1 (s.2.2.1 ++ [b]) s.2.2.2)
-```
-
-```lean
-/-- Initial state. -/
-def init : State α := (0, true, [], [])
-```
-
-```lean
-/-- The universal machine's run function. -/
-def urun (p : List Bool) : List α := (p.foldl step (init (α := α))).2.2.2
-```
-
-```lean
-theorem simStep_extends (k : ℕ) (r : List Bool) (out : List α) : out <+: simStep k r out
-```
-
-```lean
-theorem step_extends (s : State α) (b : Bool) : s.2.2.2 <+: (step s b).2.2.2
-```
-
-```lean
-theorem foldl_extends (s : State α) (t : List Bool) : s.2.2.2 <+: (t.foldl step s).2.2.2
-```
-
-```lean
-theorem urun_mono (p q : List Bool) (h : p <+: q) : urun (α := α) p <+: urun q
-```
-
-```lean
-theorem cand_primrec :
-    Primrec fun a : ℕ × ℕ × List Bool => cand (α := α) a.1 a.2.1 a.2.2
-```
-
-```lean
-theorem simStep_primrec :
-    Primrec fun a : ℕ × List Bool × List α => simStep a.1 a.2.1 a.2.2
-```
-
-```lean
-theorem step_primrec : Primrec₂ (step (α := α))
-```
-
-```lean
-theorem urun_primrec : Primrec (urun (α := α))
-```
-
-```lean
-theorem foldl_header (n k : ℕ) (r : List Bool) (o : List α) :
-    (header k).foldl step ((n, true, r, o) : State α) = (n + k, false, r, o)
-```
-
-```lean
-theorem foldl_sim (k : ℕ) (w : List Bool) :
-    ∃ o : List α, w.foldl step ((k, false, [], []) : State α) = (k, false, w, o)
-```
-
-```lean
-theorem urun_header_append (k : ℕ) (w : List Bool) :
-    urun (α := α) (header k ++ w) = (w.foldl step ((k, false, [], []) : State α)).2.2.2
-```
-
-```lean
-theorem urun_header (k : ℕ) : urun (α := α) (header k) = []
-```
-
-```lean
-theorem urun_header_concat (k : ℕ) (w : List Bool) (b : Bool) :
-    urun (α := α) (header k ++ (w ++ [b])) = simStep k (w ++ [b]) (urun (header k ++ w))
-```
-
-```lean
-/-- `T.run` as a function on codes: decode a list of bits, run `T`, encode the output. -/
-def runCode (n : ℕ) : ℕ := encode (T.run ((decode (α := List Bool) n).getD []))
-```
-
-```lean
-theorem runCode_computable : Computable (runCode T)
-```
-
-```lean
-theorem exists_code : ∃ c : Code, ∀ n, Code.eval c n = Part.some (runCode T n)
-```
-
-```lean
-theorem cand_sound {m : ℕ} {q : List Bool} {y : List α} (h : cand (encode c) m q = some y) :
-    y = T.run q
-```
-
-```lean
-theorem cand_complete (q : List Bool) :
-    ∃ s, ∀ m, s ≤ m → cand (encode c) m q = some (T.run q)
-```
-
-```lean
-theorem sim_prefix (w : List Bool) : urun (α := α) (header (encode c) ++ w) <+: T.run w
-```
-
-```lean
-theorem sim_complete (ω : Tape) (n : ℕ) :
-    ∃ m, T.run (ω.take n) <+: urun (α := α) (header (encode c) ++ ω.take m)
-```
-
-```lean
-/-- The universal monotone machine over output alphabet `α`. -/
-def universalMachine (α : Type) [Primcodable α] : MonoMachine α where
-  run := urun
-  mono := urun_mono
-  comp := urun_primrec.to_comp
-```
-
-```lean
-/-- `universalMachine α` simulates `T` after the header naming any code of `T.run`. -/
-theorem universalMachine_simulates (T : MonoMachine α) {c : Code}
-    (hc : ∀ n, Code.eval c n = Part.some (runCode T n)) :
-    Simulates (universalMachine α) T (header (encode c))
-```
-
-```lean
-theorem universalMachine_universal (α : Type) [Primcodable α] :
-    Universal (universalMachine α)
-```
-
-```lean
-theorem exists_universal (α : Type) [Primcodable α] : ∃ U : MonoMachine α, Universal U
-```
-
-
-## `SOA/Solomonoff/PrefixUniversal.lean`
-
-```lean
-/-- On a tape that is constantly `false` after `w`, the first `w.length + m` bits are `w` followed
-by `m` zeros. -/
-theorem Tape.take_prepend_false (w : List Bool) (m : ℕ) :
-    (Tape.prepend w fun _ => false).take (w.length + m) = w ++ List.replicate m false
-```
-
-```lean
-/-- For a program-then-stream machine the output read off a tape depends only on the program at
-the start of the tape. -/
-theorem IsProgramMachine.produces_iff {U : MonoMachine α} {D : Set (List Bool)}
-    {out : List Bool → ℕ → List α} (hU : IsProgramMachine U D out) {q : List Bool} (hq : q ∈ D)
-    {ω ω' : Tape} (h : ω.take q.length = q) (h' : ω'.take q.length = q) (x : List α) :
-    (∃ n, x <+: U.run (ω.take n)) ↔ ∃ n, x <+: U.run (ω'.take n)
-```
-
-```lean
-/-- The machine that copies its input, writing `f b` for each bit `b`. -/
-def mapMachine (f : Bool → α) : MonoMachine α where
-  run p := p.map f
-  mono := by
-    rintro p q ⟨t, rfl⟩
-    exact ⟨t.map f, (List.map_append ..).symm⟩
-  comp := (Primrec.list_map Primrec.id ((Primrec.dom_bool f).comp Primrec.snd).to₂).to_comp
-```
-
-```lean
-/-- A program-then-stream machine simulates the copy machine after no prefix `c`: the copy
-machine's output depends on every bit of the tape. -/
-theorem IsProgramMachine.not_simulates_mapMachine {U : MonoMachine α} {D : Set (List Bool)}
-    {out : List Bool → ℕ → List α} (hU : IsProgramMachine U D out) {a b : α} (hab : a ≠ b)
-    (c : List Bool) : ¬ Simulates U (mapMachine fun x => bif x then a else b) c
-```
-
-```lean
-/-- **No program-then-stream machine is universal** (for an alphabet with two letters). -/
-theorem IsProgramMachine.not_universal {U : MonoMachine α} {D : Set (List Bool)}
-    {out : List Bool → ℕ → List α} (hU : IsProgramMachine U D out) {a b : α} (hab : a ≠ b) :
-    ¬ Universal U := fun hUniv =>
-  let ⟨c, hc⟩ := hUniv (mapMachine fun x => bif x then a else b)
-  hU.not_simulates_mapMachine hab c hc
-```
-
-```lean
-/-- `firstOutputAux W p n`: the least `i < n` such that `W` outputs something on `p.take i`. -/
-def firstOutputAux (W : MonoMachine α) (p : List Bool) : ℕ → Option ℕ
-  | 0 => none
-  | n + 1 => Option.casesOn (firstOutputAux W p n)
-      (bif (W.run (p.take n)).head?.isSome then some n else none) some
-```
-
-```lean
-theorem firstOutputAux_spec (W : MonoMachine α) (p : List Bool) (n : ℕ) :
-    (firstOutputAux W p n = none ↔ ∀ j < n, W.run (p.take j) = []) ∧
-      ∀ i, firstOutputAux W p n = some i ↔
-        i < n ∧ W.run (p.take i) ≠ [] ∧ ∀ j < i, W.run (p.take j) = []
-```
-
-```lean
-/-- The length of the shortest prefix of `p` on which `W` outputs something, if any. -/
-def firstOutput (W : MonoMachine α) (p : List Bool) : Option ℕ :=
-  firstOutputAux W p (p.length + 1)
-```
-
-```lean
-theorem firstOutput_eq_none_iff {W : MonoMachine α} {p : List Bool} :
-    firstOutput W p = none ↔ ∀ j ≤ p.length, W.run (p.take j) = []
-```
-
-```lean
-theorem firstOutput_eq_some_iff {W : MonoMachine α} {p : List Bool} {i : ℕ} :
-    firstOutput W p = some i ↔
-      i ≤ p.length ∧ W.run (p.take i) ≠ [] ∧ ∀ j < i, W.run (p.take j) = []
-```
-
-```lean
-/-- The programs of `progMachine W`: the shortest inputs on which `W` outputs something. -/
-def firstOutputs (W : MonoMachine α) : Set (List Bool) :=
-  {q | W.run q ≠ [] ∧ ∀ j < q.length, W.run (q.take j) = []}
-```
-
-```lean
-theorem isPrefixFree_firstOutputs (W : MonoMachine α) : IsPrefixFree (firstOutputs W)
-```
-
-```lean
-theorem firstOutput_eq_length {W : MonoMachine α} {p q : List Bool} (hq : q ∈ firstOutputs W)
-    (hqp : q <+: p) : firstOutput W p = some q.length
-```
-
-```lean
-/-- The run function of `progMachine W`: nothing until `W`'s first output, on the shortest prefix
-`q` of the input where it appears; from then on, `W` run on `q` followed by zeros, one zero per
-further input bit. -/
-def progRun (W : MonoMachine α) (p : List Bool) : List α :=
-  Option.casesOn (firstOutput W p) [] fun i =>
-    W.run (p.take i ++ List.replicate (p.length - i) false)
-```
-
-```lean
-theorem progRun_of_firstOutput {W : MonoMachine α} {p : List Bool} {i : ℕ}
-    (h : firstOutput W p = some i) :
-    progRun W p = W.run (p.take i ++ List.replicate (p.length - i) false)
-```
-
-```lean
-theorem progRun_of_firstOutput_none {W : MonoMachine α} {p : List Bool}
-    (h : firstOutput W p = none) : progRun W p = []
-```
-
-```lean
-theorem replicate_prefix_replicate {β : Type*} (b : β) {m m' : ℕ} (h : m ≤ m') :
-    List.replicate m b <+: List.replicate m' b
-```
-
-```lean
-theorem progRun_mono (W : MonoMachine α) (p p' : List Bool) (h : p <+: p') :
-    progRun W p <+: progRun W p'
-```
-
-```lean
-theorem firstOutput_computable (W : MonoMachine α) : Computable (firstOutput W)
-```
-
-```lean
-theorem progRun_computable (W : MonoMachine α) : Computable (progRun W)
-```
-
-```lean
-/-- **Program-then-stream form of a monotone machine.** It waits for `W`'s first output, takes
-the input read so far as its program, and afterwards ignores the tape, feeding `W` zeros. -/
-def progMachine (W : MonoMachine α) : MonoMachine α where
-  run := progRun W
-  mono := progRun_mono W
-  comp := progRun_computable W
-```
-
-```lean
-/-- `progMachine W` is a program-then-stream machine over the prefix-free set `firstOutputs W`;
-program `q` streams `W`'s output on `q` followed by zeros. -/
-theorem isProgramMachine_progMachine (W : MonoMachine α) :
-    IsProgramMachine (progMachine W) (firstOutputs W)
-      (fun q n => W.run (q ++ List.replicate n false))
-```
-
-```lean
-/-- **`progMachine` keeps simulations of program-then-stream machines.** Suppose `W` simulates a
-program-then-stream machine `T` after `c`, never outputs more on `c ++ w` than `T` does on `w`,
-and outputs nothing on `c` itself. Then `progMachine W` simulates `T` after `c` too. -/
-theorem progMachine_simulates {W T : MonoMachine α} {c : List Bool} {D : Set (List Bool)}
-    {out : List Bool → ℕ → List α} (hT : IsProgramMachine T D out) (hWT : Simulates W T c)
-    (hlag : ∀ w, W.run (c ++ w) <+: T.run w) (hc : W.run c = []) :
-    Simulates (progMachine W) T c
-```
-
-```lean
-/-- The universal program-then-stream machine: `progMachine` of `universalMachine α`. -/
-def prefixUniversalMachine (α : Type) [Primcodable α] : MonoMachine α :=
-  progMachine (universalMachine α)
-```
-
-```lean
-/-- Its programs: Armstrong's universal prefix-free language `L`. -/
-def prefixUniversalPrograms (α : Type) [Primcodable α] : Set (List Bool) :=
-  firstOutputs (universalMachine α)
-```
-
-```lean
-theorem isPrefixFree_prefixUniversalPrograms : IsPrefixFree (prefixUniversalPrograms α)
-```
-
-```lean
-theorem isProgramMachine_prefixUniversalMachine :
-    IsProgramMachine (prefixUniversalMachine α) (prefixUniversalPrograms α)
-      (fun q n => (universalMachine α).run (q ++ List.replicate n false))
-```
-
-```lean
-/-- **Universality among program-then-stream machines.** `prefixUniversalMachine α` simulates,
-on every tape, every program-then-stream machine. -/
-theorem prefixUniversalMachine_simulates {T : MonoMachine α} {D : Set (List Bool)}
-    {out : List Bool → ℕ → List α} (hT : IsProgramMachine T D out) :
-    ∃ c, Simulates (prefixUniversalMachine α) T c
-```
-
-```lean
-/-- **`P_L` for the universal language.** For nonempty `h`, `M` of the universal
-program-then-stream machine is Armstrong's `Σ_{q ∈ L, q → h} 2^{-|q|}` over its prefix-free
-program set `L = prefixUniversalPrograms α`. -/
-theorem M_prefixUniversalMachine {h : List α} (hh : h ≠ []) :
-    M (prefixUniversalMachine α) h = ∑' q : prefixUniversalPrograms α,
-      if ∃ n, h <+: (universalMachine α).run (q ++ List.replicate n false) then
-        (2⁻¹ : ENNReal) ^ (q : List Bool).length else 0
-```
-
-```lean
-/-- The universal `P_L` dominates `P_{L'}` of every program-then-stream machine. -/
-theorem prefixUniversalMachine_dominates {T : MonoMachine α} {D : Set (List Bool)}
-    {out : List Bool → ℕ → List α} (hT : IsProgramMachine T D out) :
-    ∃ C : ENNReal, C ≠ 0 ∧ ∀ h, C * M T h ≤ M (prefixUniversalMachine α) h
-```
-
-```lean
-/-- It is not universal in the frozen sense: it cannot simulate the copy machine. -/
-theorem prefixUniversalMachine_not_universal : ¬ Universal (prefixUniversalMachine Bool)
-```
-
-
-## `SOA/Solomonoff/Audit.lean`
-
-```lean
-/-- The machine that never outputs anything (`silentMachine` over `Bool`). -/
-def silent : MonoMachine Bool := silentMachine Bool
-```
-
-```lean
-/-- The machine that outputs `[true]` on every input. -/
-def alwaysTrue : MonoMachine Bool :=
-  ⟨fun _ => [true], fun _ _ _ => List.prefix_refl _, Computable.const _⟩
-```
-
-```lean
-theorem silent_not_universal : ¬ Universal silent
 ```
 
 
@@ -2679,128 +2627,274 @@ theorem switch_not_universal (k : ℕ) [Inhabited α] :
 ```
 
 
-## `SOA/Solomonoff/LDependence.lean`
+## `SOA/Solomonoff/Complexity.lean`
 
 ```lean
-/-- The tapes on which `switch k U D` produces `h`: those starting with `k` zeros whose shift
-makes `U` produce `h`, and the others, whose shift makes `D` produce `h`. -/
-theorem produces_switch (k : ℕ) (U D : MonoMachine α) (h : List α) :
-    Produces (switch k U D) h =
-      {ω | ω.take k ∈ ({List.replicate k false} : Set (List Bool)) ∧
-          Tape.shift k ω ∈ Produces U h} ∪
-      {ω | ω.take k ∈ ({List.replicate k false}ᶜ : Set (List Bool)) ∧
-          Tape.shift k ω ∈ Produces D h}
+/-- `q` describes `h` for `U`: on every tape beginning with `q`, the output of `U` eventually
+begins with `h`. -/
+def Describes (U : MonoMachine α) (q : List Bool) (h : List α) : Prop :=
+  ∀ ω : Tape, ω.take q.length = q → ∃ n, h <+: U.run (ω.take n)
 ```
 
 ```lean
-/-- The semimeasure of the switch machine is the `2⁻¹ ^ k`-mixture of those of `U` and `D`. -/
-theorem M_switch (k : ℕ) (U D : MonoMachine α) (h : List α) :
-    M (switch k U D) h = 2⁻¹ ^ k * M U h + (1 - 2⁻¹ ^ k) * M D h
+/-- Description complexity: the length of a shortest cylinder program for `h` (`⊤` if none). -/
+noncomputable def Km (U : MonoMachine α) (h : List α) : ℕ∞ :=
+  sInf ((fun q : List Bool => (q.length : ℕ∞)) '' {q | Describes U q h})
 ```
 
 ```lean
-/-- A `2⁻¹ ^ k`-mixture of `x` and `y` tends to `y`. -/
-theorem tendsto_inv_two_pow_mix (x y : ℝ≥0∞) (hx : x ≠ ⊤) :
-    Tendsto (fun k : ℕ => 2⁻¹ ^ k * x + (1 - 2⁻¹ ^ k) * y) atTop (𝓝 y)
+/-- Complexity of a single letter. -/
+noncomputable def KU (U : MonoMachine α) (x : α) : ℕ∞ := Km U [x]
 ```
 
 ```lean
-/-- **Universality does not constrain finite conditional predictions.** For any machines
-`U` and `D` and any history `h` that `D` gives positive weight, the switch machines
-`switch k U D` predict `h'` after `h` with probability tending to `D`'s prediction. -/
-theorem tendsto_cond_switch (U D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) :
-    Tendsto (fun k => cond (switch k U D) h h') atTop (𝓝 (cond D h h'))
+/-- `2^{-k}` for `k : ℕ∞`, with `2^{-⊤} = 0`. -/
+noncomputable def twoPowNeg : ℕ∞ → ℝ≥0∞
+  | ⊤ => 0
+  | (n : ℕ) => 2⁻¹ ^ n
 ```
 
 ```lean
-/-- Headline, packaged: when `U` is universal, every `switch k U D` is universal and their
-conditional predictions converge to `D`'s. -/
-theorem universal_cond_unconstrained {U : MonoMachine α} (hU : Universal U)
-    (D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) :
-    (∀ k, Universal (switch k U D)) ∧
-      Tendsto (fun k => cond (switch k U D) h h') atTop (𝓝 (cond D h h'))
+theorem twoPowNeg_top : twoPowNeg ⊤ = 0 := rfl
 ```
 
 ```lean
-/-- Perturbing the numerator and denominator of `X / Y` by an `A`-mixture moves it by at most
-`2 * A / Y`. -/
-theorem abs_mix_div_sub_div_le {A x y X Y : ℝ} (hA0 : 0 < A) (hA : A ≤ 1 / 2) (hx0 : 0 ≤ x)
-    (hx1 : x ≤ 1) (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hX0 : 0 ≤ X) (hXY : X ≤ Y) (hY : 0 < Y) :
-    |(A * x + (1 - A) * X) / (A * y + (1 - A) * Y) - X / Y| ≤ 2 * A / Y
+theorem twoPowNeg_coe (n : ℕ) : twoPowNeg n = 2⁻¹ ^ n := rfl
 ```
 
 ```lean
-/-- **Quantitative headline.** For `k ≥ 1` the switch machine's conditional prediction is within
-`2 * 2⁻¹ ^ k / M D h` of `D`'s (as real numbers). So `2 * 2⁻¹ ^ k < ε * M D h` gives error `< ε`. -/
-theorem cond_switch_error (U D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) {k : ℕ}
-    (hk : 1 ≤ k) :
-    |(cond (switch k U D) h h').toReal - (cond D h h').toReal| ≤
-      2 * (2⁻¹ : ℝ) ^ k / (M D h).toReal
-```
-
-
-## `SOA/Solomonoff/Semicomputable.lean`
-
-```lean
-theorem primrec_bitWords : Primrec bitWords
+theorem Km_le_of_describes {U : MonoMachine α} {q : List Bool} {h : List α}
+    (hq : Describes U q h) : Km U h ≤ q.length
 ```
 
 ```lean
-/-- Counting the elements of a computable list that pass a computable test is computable. -/
-theorem Computable.list_countP {β γ : Type} [Primcodable β] [Primcodable γ] [Inhabited γ]
-    {f : β → List γ} {p : β → γ → Bool} (hf : Computable f) (hp : Computable₂ p) :
-    Computable fun b => (f b).countP (p b)
+/-- A shortest cylinder program exists whenever the complexity is finite. -/
+theorem exists_describes_of_Km_ne_top {U : MonoMachine α} {h : List α} (hK : Km U h ≠ ⊤) :
+    ∃ q, Describes U q h ∧ (q.length : ℕ∞) = Km U h
 ```
 
 ```lean
-/-- `f : β → ℝ≥0∞` is *lower semicomputable*: it is the pointwise supremum of an increasing
-sequence of nonnegative rationals `num / den`, the pairs `(num, den)` computed by a computable
-function of the argument and the stage. -/
-def LowerSemicomputable {β : Type} [Primcodable β] (f : β → ℝ≥0∞) : Prop :=
-  ∃ q : β → ℕ → ℕ × ℕ, Computable₂ q ∧
-    (∀ b, Monotone fun n => ((q b n).1 : ℝ≥0∞) / (q b n).2) ∧
-    ∀ b, f b = ⨆ n, ((q b n).1 : ℝ≥0∞) / (q b n).2
+/-- If `q` describes `h` for `T` and `U` simulates `T` after `c`, then `c ++ q` describes `h`
+for `U`. -/
+theorem Simulates.describes {U T : MonoMachine α} {c q : List Bool} {h : List α}
+    (hs : Simulates U T c) (hq : Describes T q h) : Describes U (c ++ q) h
 ```
 
 ```lean
-/-- The number of length-`n` inputs `p` on which `U.run p` begins with `h`. -/
-def prefixCount (U : MonoMachine α) (h : List α) (n : ℕ) : ℕ :=
-  let : DecidableEq α := Encodable.decidableEqOfEncodable α
-  (bitWords n).countP fun p => decide (h <+: U.run p)
+/-- **Invariance.** Simulation after `c` costs at most `|c|` bits of complexity. -/
+theorem Simulates.Km_le {U T : MonoMachine α} {c : List Bool} (hs : Simulates U T c)
+    (h : List α) : Km U h ≤ Km T h + c.length
 ```
 
 ```lean
-theorem computable_prefixCount (U : MonoMachine α) : Computable₂ (prefixCount U)
+/-- **Invariance theorem.** A universal machine is optimal up to an additive constant. -/
+theorem Universal.Km_le {U : MonoMachine α} (hU : Universal U) (T : MonoMachine α) :
+    ∃ c : ℕ, ∀ h, Km U h ≤ Km T h + c
 ```
 
 ```lean
-/-- The tapes on which `U` has output a word beginning with `h` after reading `n` bits. -/
-theorem tapeMeasure_prefix_run (U : MonoMachine α) (h : List α) (n : ℕ) :
-    tapeMeasure {ω : Tape | ω.take n ∈ {p | h <+: U.run p}} = prefixCount U h n * 2⁻¹ ^ n
+theorem Universal.KU_le {U : MonoMachine α} (hU : Universal U) (T : MonoMachine α) :
+    ∃ c : ℕ, ∀ x, KU U x ≤ KU T x + c
 ```
 
 ```lean
-theorem monotone_setOf_prefix_run (U : MonoMachine α) (h : List α) :
-    Monotone fun n => {ω : Tape | ω.take n ∈ {p | h <+: U.run p}}
+/-- `2^{-Km U h} ≤ M U h`: the cylinder of a shortest program lies inside `Produces U h`. -/
+theorem twoPowNeg_Km_le_M (U : MonoMachine α) (h : List α) : twoPowNeg (Km U h) ≤ M U h
 ```
 
 ```lean
-theorem monotone_prefixCount_mul (U : MonoMachine α) (h : List α) :
-    Monotone fun n => (prefixCount U h n : ℝ≥0∞) * 2⁻¹ ^ n := fun n m hnm => by
-  simp only [← tapeMeasure_prefix_run]
-  exact measure_mono (monotone_setOf_prefix_run U h hnm)
+/-- **Kraft's inequality** for single letters. -/
+theorem tsum_twoPowNeg_KU_le_one (U : MonoMachine α) : ∑' x, twoPowNeg (KU U x) ≤ 1
 ```
 
 ```lean
-/-- `M U h` is the increasing limit of the dyadic approximations `prefixCount U h n * 2⁻¹ ^ n`. -/
-theorem M_eq_iSup_prefixCount (U : MonoMachine α) (h : List α) :
-    M U h = ⨆ n, (prefixCount U h n : ℝ≥0∞) * 2⁻¹ ^ n
+/-- The machine that outputs `h` on every input. -/
+def MonoMachine.const (h : List α) : MonoMachine α :=
+  ⟨fun _ => h, fun _ _ _ => List.prefix_rfl, Computable.const _⟩
 ```
 
 ```lean
-/-- **Lower semicomputability of `M`** (Zvonkin–Levin): for every monotone machine `U`, the
-function `h ↦ M U h` is lower semicomputable. -/
-theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U)
+theorem Km_const (h : List α) : Km (MonoMachine.const h) h = 0
+```
+
+```lean
+/-- A universal machine gives every finite output finite complexity. -/
+theorem Universal.Km_lt_top {U : MonoMachine α} (hU : Universal U) (h : List α) :
+    Km U h < ⊤
+```
+
+```lean
+theorem Universal.KU_lt_top {U : MonoMachine α} (hU : Universal U) (x : α) : KU U x < ⊤
+```
+
+```lean
+theorem twoPowNeg_antitone {m n : ℕ∞} (h : m ≤ n) : twoPowNeg n ≤ twoPowNeg m
+```
+
+```lean
+/-- Over an infinite alphabet the complexity of letters is unbounded (by Kraft). -/
+theorem exists_lt_KU [Infinite α] (U : MonoMachine α) (n : ℕ) : ∃ x, (n : ℕ∞) < KU U x
+```
+
+```lean
+theorem computable_list_map {f : α → β} (hf : Computable f) : Computable (List.map f)
+```
+
+```lean
+/-- Post-compose a machine with a computable map on letters. -/
+def MonoMachine.map (f : α → β) (hf : Computable f) (U : MonoMachine α) : MonoMachine β where
+  run p := (U.run p).map f
+  mono p q h := (U.mono p q h).map f
+  comp := (computable_list_map hf).comp U.comp
+```
+
+```lean
+theorem MonoMachine.Km_map_le (U : MonoMachine α) (f : α → β) (hf : Computable f) (h : List α) :
+    Km (U.map f hf) (h.map f) ≤ Km U h
+```
+
+```lean
+/-- **Computable maps cost a constant.** For universal `U` (alphabet `α`) and `V` (alphabet
+`β`) and computable `f`, `Km V (h.map f) ≤ Km U h + c_f`. -/
+theorem Universal.Km_map_le {U : MonoMachine α} {V : MonoMachine β} (hV : Universal V)
+    (f : α → β) (hf : Computable f) : ∃ c : ℕ, ∀ h, Km V (h.map f) ≤ Km U h + c
+```
+
+```lean
+theorem Universal.KU_map_le {U : MonoMachine α} {V : MonoMachine β} (hV : Universal V)
+    (f : α → β) (hf : Computable f) : ∃ c : ℕ, ∀ x, KU V (f x) ≤ KU U x + c
+```
+
+```lean
+/-- A prefix machine: a partial computable map on bit strings whose domain is prefix-free. -/
+structure PrefixMachine (α : Type) [Primcodable α] where
+  /-- The partial map from programs to outputs. -/
+  run : List Bool →. α
+  /-- No program is a proper prefix of another. -/
+  prefixFree : IsPrefixFree {q | (run q).Dom}
+  /-- The map is partial computable. -/
+  comp : Partrec run
+```
+
+```lean
+/-- Prefix complexity for `V`: the length of a shortest program with output `x`. -/
+noncomputable def KP (x : α) : ℕ∞ :=
+  sInf ((fun q : List Bool => (q.length : ℕ∞)) '' {q | x ∈ V.run q})
+```
+
+```lean
+theorem KP_le {q : List Bool} {x : α} (h : x ∈ V.run q) : V.KP x ≤ q.length
+```
+
+```lean
+theorem exists_eq_KP {x : α} (hK : V.KP x ≠ ⊤) :
+    ∃ q, x ∈ V.run q ∧ (q.length : ℕ∞) = V.KP x
+```
+
+```lean
+theorem exists_code : ∃ c : Code, ∀ q, Code.eval c (encode q) = (V.run q).map encode
+```
+
+```lean
+/-- A code computing `V.run` on encoded inputs. -/
+noncomputable def code : Code := Classical.choose V.exists_code
+```
+
+```lean
+theorem eval_code (q : List Bool) : Code.eval V.code (encode q) = (V.run q).map encode
+```
+
+```lean
+/-- Run `V` for `|p|` steps on the prefix `p.take j`. -/
+noncomputable def cand (p : List Bool) (j : ℕ) : Option α :=
+  (Code.evaln p.length V.code (encode (p.take j))).bind decode
+```
+
+```lean
+theorem mem_of_cand {p : List Bool} {j : ℕ} {y : α} (h : V.cand p j = some y) :
+    y ∈ V.run (p.take j)
+```
+
+```lean
+/-- At most one prefix of `p` is a program. -/
+theorem cand_unique {p : List Bool} {j j' : ℕ} {y y' : α} (hj : j ≤ p.length)
+    (hj' : j' ≤ p.length) (h : V.cand p j = some y) (h' : V.cand p j' = some y') : j = j'
+```
+
+```lean
+theorem cand_mono {p p' : List Bool} {j : ℕ} {y : α} (hj : j ≤ p.length) (hpp : p <+: p')
+    (h : V.cand p j = some y) : V.cand p' j = some y
+```
+
+```lean
+/-- The last prefix length `≤ |p|` at which `V` halts within `|p|` steps. -/
+noncomputable def idx (p : List Bool) : ℕ :=
+  Nat.findGreatest (fun j => (V.cand p j).isSome) p.length
+```
+
+```lean
+/-- The monotone machine of `V`: output `[V q]` once a program `q` has been read and has halted
+within the number of bits read. -/
+noncomputable def toMonoRun (p : List Bool) : List α := (V.cand p (V.idx p)).toList
+```
+
+```lean
+theorem toMonoRun_of_cand {p : List Bool} {j : ℕ} {y : α} (hj : j ≤ p.length)
+    (h : V.cand p j = some y) : V.toMonoRun p = [y]
+```
+
+```lean
+theorem toMonoRun_mono (p p' : List Bool) (hpp : p <+: p') :
+    V.toMonoRun p <+: V.toMonoRun p'
+```
+
+```lean
+theorem cand_primrec : Primrec fun a : List Bool × ℕ => V.cand a.1 a.2
+```
+
+```lean
+theorem toMonoRun_primrec : Primrec V.toMonoRun
+```
+
+```lean
+/-- `V` as a monotone machine. -/
+noncomputable def toMono : MonoMachine α where
+  run := V.toMonoRun
+  mono := V.toMonoRun_mono
+  comp := V.toMonoRun_primrec.to_comp
+```
+
+```lean
+/-- A program of `V` for `x` is a cylinder program for `x` on `V.toMono`. -/
+theorem describes_toMono {q : List Bool} {x : α} (h : x ∈ V.run q) :
+    Describes V.toMono q [x]
+```
+
+```lean
+theorem KU_toMono_le (x : α) : KU V.toMono x ≤ V.KP x
+```
+
+```lean
+/-- The prefix machine with the single program `[]`, which outputs `a`. -/
+def pure (a : α) : PrefixMachine α where
+  run q := ((if q = [] then some a else none : Option α) : Part α)
+  prefixFree := by
+    intro x hx y hy _
+    simp only [Set.mem_ofPred_eq] at hx hy
+    split_ifs at hx hy with h1 h2 <;> simp_all
+  comp := Computable.ofOption (Primrec.ite (Primrec.eq.comp Primrec.id (Primrec.const []))
+    (Primrec.const (some a)) (Primrec.const none)).to_comp
+```
+
+```lean
+theorem KP_pure (a : α) : (pure a).KP a = 0
+```
+
+```lean
+/-- **Invariance against prefix machines.** For universal `U` and any prefix machine `V`,
+`KU U x ≤ KP V x + c_V`. -/
+theorem Universal.KU_le_KP {U : MonoMachine α} (hU : Universal U) (V : PrefixMachine α) :
+    ∃ c : ℕ, ∀ x, KU U x ≤ V.KP x + c
 ```
 
 
@@ -2808,6 +2902,30 @@ theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U)
 
 ```lean
 theorem (binary alphabet)
+```
+
+```lean
+noncomputable def pinskerGap (y t : ℝ) : ℝ :=
+  y * log y - y * log t + (1 - y) * log (1 - y) - (1 - y) * log (1 - t) - 2 * (y - t) ^ 2
+```
+
+```lean
+theorem hasDerivAt_pinskerGap (y : ℝ) {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
+    HasDerivAt (pinskerGap y) ((t - y) * (2 * t - 1) ^ 2 / (t * (1 - t))) t
+```
+
+```lean
+theorem continuousOn_pinskerGap {y a b : ℝ} (ha : 0 < a) (hb : b < 1) :
+    ContinuousOn (pinskerGap y) (Set.Icc a b) := fun _ ht =>
+  (hasDerivAt_pinskerGap y (ha.trans_le ht.1) (ht.2.trans_lt hb)).continuousAt.continuousWithinAt
+```
+
+```lean
+theorem pinskerGap_zero : pinskerGap 0 = fun t => -log (1 - t) - 2 * t ^ 2
+```
+
+```lean
+theorem pinskerGap_one : pinskerGap 1 = fun t => -log t - 2 * (1 - t) ^ 2
 ```
 
 ```lean
@@ -2866,6 +2984,12 @@ noncomputable def expectedSqError (μ ν : List Bool → ℝ) (t : ℕ) : ℝ :=
 /-- Expected log-likelihood ratio of `μ` against `ν` on the first `n` bits. -/
 noncomputable def logRatio (μ ν : List Bool → ℝ) (n : ℕ) : ℝ :=
   ∑ x ∈ wordsOfLength n, μ x * log (μ x / ν x)
+```
+
+```lean
+theorem sum_flatMap_append (f : List Bool → ℝ) (l : List (List Bool)) :
+    ((l.flatMap fun w => [w ++ [false], w ++ [true]]).map f).sum =
+      (l.map fun w => f (w ++ [false]) + f (w ++ [true])).sum
 ```
 
 ```lean
@@ -2962,6 +3086,429 @@ theorem exists_bound_universal_copy :
     ∃ K : ℕ, ∀ n, ∑ t ∈ Finset.range n,
         expectedSqError (fun x => (M copyMachine x).toReal)
           (fun x => (M (universalMachine Bool) x).toReal) t ≤ K * log 2 / 2
+```
+
+
+## `SOA/Solomonoff/Decomposition.lean`
+
+```lean
+/-- A prefix decoder with parameter `P`: on input `p` it has either decided nothing yet (`none`)
+or decoded `x` from the first `k ≤ |p|` bits (`some (x, k)`), and then every input beginning with
+those `k` bits decodes the same. -/
+structure PrefixDecoder (P X : Type) [Primcodable P] [Primcodable X] where
+  /-- The decoder's answer on a finite input. -/
+  run : P → List Bool → Option (X × ℕ)
+  le_length : ∀ a p x k, run a p = some (x, k) → k ≤ p.length
+  stable : ∀ a p x k, run a p = some (x, k) → ∀ q, p.take k <+: q → run a q = some (x, k)
+  comp : Computable₂ run
+```
+
+```lean
+/-- A family of monotone machines, computable uniformly in the parameter. -/
+structure ParamMachine (P α : Type) [Primcodable P] [Primcodable α] where
+  /-- The output of machine `a` on a finite input. -/
+  run : P → List Bool → List α
+  mono : ∀ a p q, p <+: q → run a p <+: run a q
+  comp : Computable₂ run
+```
+
+```lean
+/-- The machine with parameter `a`. -/
+def ParamMachine.toMono (L : ParamMachine P α) (a : P) : MonoMachine α where
+  run := L.run a
+  mono := L.mono a
+  comp := L.comp.comp (Computable.const a) Computable.id
+```
+
+```lean
+/-- The codewords decoding to `x`. -/
+def codesOf (d : PrefixDecoder P X) (a : P) (x : X) : Set (List Bool) :=
+  {q | d.run a q = some (x, q.length)}
+```
+
+```lean
+/-- Total weight `Σ_{q decodes to x} 2^{-|q|}`. -/
+noncomputable def weight (d : PrefixDecoder P X) (a : P) (x : X) : ℝ≥0∞ :=
+  ∑' q : d.codesOf a x, (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length
+```
+
+```lean
+/-- A decoder that has decided on a tape prefix decided on the first `k` bits. -/
+theorem run_take_of_run_take {d : PrefixDecoder P X} {a : P} {ω : Tape} {n k : ℕ} {x : X}
+    (h : d.run a (ω.take n) = some (x, k)) :
+    k ≤ n ∧ ω.take k ∈ d.codesOf a x
+```
+
+```lean
+/-- Two codewords read off the same tape coincide, with the same value. -/
+theorem eq_of_take {d : PrefixDecoder P X} {a : P} {ω : Tape} {q q' : List Bool} {x x' : X}
+    (hq : q ∈ d.codesOf a x) (hq' : q' ∈ d.codesOf a x') (h : ω.take q.length = q)
+    (h' : ω.take q'.length = q') : q = q' ∧ x = x'
+```
+
+```lean
+/-- The codewords of a prefix decoder form a prefix-free set. -/
+theorem isPrefixFree_codes (d : PrefixDecoder P X) (a : P) :
+    InformationTheory.IsPrefixFree {q | ∃ x, q ∈ d.codesOf a x}
+```
+
+```lean
+/-- The tapes that begin with a codeword of `d` decoding to some `x`, followed by a tape in
+`S x`. -/
+def seqEvent (d : PrefixDecoder P X) (a : P) (S : X → Set Tape) : Set Tape :=
+  {ω | ∃ q x, q ∈ d.codesOf a x ∧ ω.take q.length = q ∧ Tape.shift q.length ω ∈ S x}
+```
+
+```lean
+theorem measurableSet_seqEvent (d : PrefixDecoder P X) (a : P) {S : X → Set Tape}
+    (hS : ∀ x, MeasurableSet (S x)) : MeasurableSet (seqEvent d a S)
+```
+
+```lean
+/-- **Consecutive tape segments are independent.** Reading a codeword of `d` and then a tape in
+`S x` has probability `Σ_x weight d a x * μ (S x)`. -/
+theorem tapeMeasure_seq (d : PrefixDecoder P X) (a : P) {S : X → Set Tape}
+    (hS : ∀ x, MeasurableSet (S x)) :
+    tapeMeasure (seqEvent d a S) = ∑' x, d.weight a x * tapeMeasure (S x)
+```
+
+```lean
+theorem drop_prefix_drop {p q : List Bool} (hpq : p <+: q) {k : ℕ} (hk : k ≤ p.length) :
+    p.drop k <+: q.drop k
+```
+
+```lean
+/-- After the world `w` is decoded: read a bridge choice from `r`, then run the chosen life. -/
+def afterWorld (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α) (w : W)
+    (r : List Bool) : List α :=
+  match Bd.run w r with
+  | some (some o, j) => L.run o (r.drop j)
+  | _ => []
+```
+
+```lean
+/-- Read a world, then a bridge choice, then run the chosen observer's life. -/
+def compositeRun (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
+    (L : ParamMachine O α) (p : List Bool) : List α :=
+  match Wd.run () p with
+  | some (w, k) => afterWorld Bd L w (p.drop k)
+  | none => []
+```
+
+```lean
+theorem afterWorld_of_run {w : W} {r : List Bool} {o : O} {j : ℕ}
+    (h : Bd.run w r = some (some o, j)) : afterWorld Bd L w r = L.run o (r.drop j)
+```
+
+```lean
+theorem afterWorld_eq_nil {w : W} {r : List Bool} (h : ∀ o j, Bd.run w r ≠ some (some o, j)) :
+    afterWorld Bd L w r = []
+```
+
+```lean
+theorem compositeRun_of_run {p : List Bool} {w : W} {k : ℕ} (h : Wd.run () p = some (w, k)) :
+    compositeRun Wd Bd L p = afterWorld Bd L w (p.drop k)
+```
+
+```lean
+theorem compositeRun_of_none {p : List Bool} (h : Wd.run () p = none) :
+    compositeRun Wd Bd L p = []
+```
+
+```lean
+theorem afterWorld_mono (w : W) {r r' : List Bool} (hr : r <+: r') :
+    afterWorld Bd L w r <+: afterWorld Bd L w r'
+```
+
+```lean
+theorem compositeRun_mono (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
+    (L : ParamMachine O α) (p q : List Bool) (hpq : p <+: q) :
+    compositeRun Wd Bd L p <+: compositeRun Wd Bd L q
+```
+
+```lean
+theorem compositeRun_computable (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
+    (L : ParamMachine O α) : Computable (compositeRun Wd Bd L)
+```
+
+```lean
+/-- The composite machine: world, then bridge, then life. -/
+def composite (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
+    (L : ParamMachine O α) : MonoMachine α where
+  run := compositeRun Wd Bd L
+  mono := compositeRun_mono Wd Bd L
+  comp := compositeRun_computable Wd Bd L
+```
+
+```lean
+/-- The tapes whose world code decodes to a world in `E`. -/
+def worldEvent (Wd : PrefixDecoder Unit W) (E : Set W) : Set Tape :=
+  seqEvent Wd () fun w => {_ω | w ∈ E}
+```
+
+```lean
+/-- The tapes on which, after the bridge code chosen in world `w`, observer `o`'s life produces
+`h`. -/
+def bridgeEvent (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α) (h : List α) (w : W) :
+    Set Tape :=
+  seqEvent Bd w fun y => {ω | ∃ o, y = some o ∧ ω ∈ Produces (L.toMono o) h}
+```
+
+```lean
+theorem take_add_drop (ω : Tape) (k m : ℕ) :
+    (ω.take (k + m)).drop k = (Tape.shift k ω).take m
+```
+
+```lean
+theorem exists_world_of_prefix {ω : Tape} {n : ℕ} {h : List α} (hh : h ≠ [])
+    (hn : h <+: compositeRun Wd Bd L (ω.take n)) :
+    ∃ w k, Wd.run () (ω.take n) = some (w, k)
+```
+
+```lean
+theorem exists_observer_of_prefix {w : W} {r : List Bool} {h : List α} (hh : h ≠ [])
+    (hn : h <+: afterWorld Bd L w r) : ∃ o j, Bd.run w r = some (some o, j)
+```
+
+```lean
+theorem produces_composite_inter_worldEvent (Wd : PrefixDecoder Unit W)
+    (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α) {h : List α} (hh : h ≠ [])
+    (E : Set W) :
+    Produces (composite Wd Bd L) h ∩ worldEvent Wd E =
+      seqEvent Wd () fun w => {ω | w ∈ E ∧ ω ∈ bridgeEvent Bd L h w}
+```
+
+```lean
+theorem produces_composite_subset_worldEvent (Wd : PrefixDecoder Unit W)
+    (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α) {h : List α} (hh : h ≠ []) :
+    Produces (composite Wd Bd L) h ⊆ worldEvent Wd univ
+```
+
+```lean
+/-- The world measure: world `w` has the total weight of its codes. -/
+noncomputable def worldMeasure [MeasurableSpace W] (Wd : PrefixDecoder Unit W) : Measure W :=
+  Measure.sum fun w => Wd.weight () w • Measure.dirac w
+```
+
+```lean
+/-- The bridge: in world `w`, observer `o` gets the total weight of the bridge codes naming it. -/
+noncomputable def bridgeOf (Bd : PrefixDecoder W (Option O)) : SOA.General.Bridge W O :=
+  ⟨fun w o => Bd.weight w (some o)⟩
+```
+
+```lean
+/-- The life kernel: `K o h = M (life machine of o) h`. -/
+noncomputable def lifeKernel (L : ParamMachine O α) : O → List α → ℝ≥0∞ :=
+  fun o h => M (L.toMono o) h
+```
+
+```lean
+theorem tapeMeasure_bridgeEvent [Fintype O] (Bd : PrefixDecoder W (Option O))
+    (L : ParamMachine O α) (h : List α) (w : W) :
+    tapeMeasure (bridgeEvent Bd L h w) = ∑ o, (bridgeOf Bd).sel w o * lifeKernel L o h
+```
+
+```lean
+/-- **Exact semimeasure, with a world event.** For nonempty `h`, the probability that the
+composite outputs something beginning with `h` from a world in `E` is `General.joint`. -/
+theorem tapeMeasure_produces_inter_worldEvent [MeasurableSpace W] [MeasurableSingletonClass W]
+    [Fintype O] (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
+    (L : ParamMachine O α) {h : List α} (hh : h ≠ []) {E : Set W} (hE : MeasurableSet E) :
+    tapeMeasure (Produces (composite Wd Bd L) h ∩ worldEvent Wd E) =
+      SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E
+```
+
+```lean
+/-- **Exact semimeasure.** For nonempty `h`, `M` of the composite machine is
+`General.joint … h univ`. -/
+theorem M_composite [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
+    (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α)
+    {h : List α} (hh : h ≠ []) :
+    M (composite Wd Bd L) h =
+      SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ
+```
+
+```lean
+/-- **`General.post` is a conditional probability of a real machine.** -/
+theorem post_eq_cond_composite [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
+    (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α)
+    {h : List α} (hh : h ≠ []) {E : Set W} (hE : MeasurableSet E) :
+    SOA.General.post (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E =
+      tapeMeasure (Produces (composite Wd Bd L) h ∩ worldEvent Wd E) /
+        M (composite Wd Bd L) h
+```
+
+```lean
+/-- If `U` simulates the composite after the prefix `c`, then `U` dominates the `General`
+mixture with constant `2⁻¹ ^ |c|`. -/
+theorem Simulates.dominates_joint [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
+    {U : MonoMachine α} {Wd : PrefixDecoder Unit W} {Bd : PrefixDecoder W (Option O)}
+    {L : ParamMachine O α} {c : List Bool} (hs : Simulates U (composite Wd Bd L) c)
+    {h : List α} (hh : h ≠ []) :
+    2⁻¹ ^ c.length * SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤
+      M U h
+```
+
+```lean
+/-- **Every universal machine dominates the `General` mixture** of any computable world sampler,
+bridge and life machine, with a constant independent of the history. -/
+theorem Universal.dominates_joint [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
+    {U : MonoMachine α} (hU : Universal U) (Wd : PrefixDecoder Unit W)
+    (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α) :
+    ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, h ≠ [] →
+      C * SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤ M U h
+```
+
+```lean
+/-- Reads one bit `b` and decodes it as `f b`. -/
+def bitDecoder (P : Type) [Primcodable P] {X : Type} [Primcodable X] {f : Bool → X}
+    (hf : Primrec f) : PrefixDecoder P X where
+  run _ p := p.head?.map fun b => (f b, 1)
+  le_length a p x k h := by
+    cases p with
+    | nil => simp at h
+    | cons b p =>
+      simp only [List.head?_cons, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      simp [← h.2]
+  stable a p x k h q hq := by
+    cases p with
+    | nil => simp at h
+    | cons b p =>
+      simp only [List.head?_cons, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      obtain ⟨t, rfl⟩ := hq
+      simp
+  comp := (Primrec.option_map (Primrec.list_head?.comp Primrec.snd)
+      (Primrec.pair (hf.comp Primrec.snd) (Primrec.const 1)).to₂).to_comp
+```
+
+```lean
+theorem weight_bitDecoder (P : Type) [Primcodable P] {X : Type} [Primcodable X] {f : Bool → X}
+    (hf : Primrec f) (hinj : Function.Injective f) (a : P) (b : Bool) :
+    (bitDecoder P hf).weight a (f b) = 2⁻¹
+```
+
+```lean
+/-- A fair-coin world: one bit. -/
+def coinWorld : PrefixDecoder Unit Bool := bitDecoder Unit Primrec.id
+```
+
+```lean
+/-- A bridge that reads one bit `b` and chooses observer `b`, in every world. -/
+def coinBridge : PrefixDecoder Bool (Option Bool) := bitDecoder Bool Primrec.option_some
+```
+
+```lean
+/-- The life of observer `b`: it outputs `[b]`. -/
+def constLife : ParamMachine Bool Bool where
+  run o _ := [o]
+  mono _ _ _ _ := List.prefix_refl _
+  comp := (Primrec.list_cons.comp Primrec.fst (Primrec.const [])).to_comp.to₂
+```
+
+```lean
+/-- The coin world composite: a fair coin, a fair choice of observer, who reports its name. -/
+def coinComposite : MonoMachine Bool := composite coinWorld coinBridge constLife
+```
+
+```lean
+/-- The composite's semimeasure computed by `M_composite` agrees with a direct count:
+each one-letter history has probability `1/2`. -/
+theorem M_coinComposite (b : Bool) : M coinComposite [b] = 2⁻¹
+```
+
+```lean
+/-- Reads exactly `n` bits and decodes them with `f`. -/
+def fixedDecoder (P : Type) [Primcodable P] {X : Type} [Primcodable X] (n : ℕ)
+    {f : P → List Bool → X} (hf : Primrec₂ f) : PrefixDecoder P X where
+  run a p := if n ≤ p.length then some (f a (p.take n), n) else none
+  le_length a p x k h := by
+    split_ifs at h with hn
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      rw [← h.2]
+      exact hn
+  stable a p x k h q hq := by
+    split_ifs at h with hn
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have hlen : n ≤ q.length := by simpa [hn] using hq.length_le
+    have htake : q.take n = p.take n := by
+      have := List.prefix_iff_eq_take.1 hq
+      rw [List.length_take, min_eq_left hn] at this
+      exact this.symm
+    simp [hlen, htake]
+  comp := by
+    refine (Primrec.ite (Primrec.nat_le.comp (Primrec.const n)
+      (Primrec.list_length.comp Primrec.snd))
+      (Primrec.option_some.comp (Primrec.pair (hf.comp Primrec.fst
+        (Primrec.list_take.comp (Primrec.const n) Primrec.snd)) (Primrec.const n)))
+      (Primrec.const none)).to_comp
+```
+
+```lean
+/-- The incubator's world: the coin and the auxiliary variable, two bits. -/
+def incWorld : PrefixDecoder Unit (Bool × Bool) :=
+  fixedDecoder Unit 2 (f := fun _ p => (p.getD 0 false, p.getD 1 false))
+    (Primrec.pair ((Primrec.list_getD false).comp Primrec.snd (Primrec.const 0))
+      ((Primrec.list_getD false).comp Primrec.snd (Primrec.const 1))).to₂
+```
+
+```lean
+/-- The bridge's choice in world `(c, s)` from bridge number `x` and index bit `i`: an observer
+`(room, coin)`, or `none`. -/
+def incChoice (m k : ℕ) (c s : Bool) (x : ℕ) (i : Bool) : Option (Bool × Bool) :=
+  if x < m then (if c = true ∧ s ≠ i then none else some (i, c))
+  else if x < m + k then some (if c = true then s else i, c) else none
+```
+
+```lean
+theorem primrec_bitsVal : Primrec bitsVal
+```
+
+```lean
+/-- The incubator's bridge: `j` bits of bridge number and an index bit. -/
+def incBridge (j m k : ℕ) : PrefixDecoder (Bool × Bool) (Option (Bool × Bool)) :=
+  fixedDecoder (Bool × Bool) (j + 1)
+    (f := fun cs r => incChoice m k cs.1 cs.2 (bitsVal (r.take j)) (r.getD j false)) (by
+      have hc : Primrec fun t : (Bool × Bool) × ℕ × Bool =>
+          incChoice m k t.1.1 t.1.2 t.2.1 t.2.2 := by
+        unfold incChoice
+        refine Primrec.ite (Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd)
+          (Primrec.const m)) (Primrec.dom_finite (fun u : Bool × Bool × Bool =>
+            if u.1 = true ∧ u.2.1 ≠ u.2.2 then none else some (u.2.2, u.1)) |>.comp
+            (Primrec.pair (Primrec.fst.comp Primrec.fst) (Primrec.pair
+              (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd)))) ?_
+        refine Primrec.ite (Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd)
+          (Primrec.const (m + k))) ?_ (Primrec.const none)
+        exact Primrec.dom_finite (fun u : Bool × Bool × Bool =>
+            some (if u.1 = true then u.2.1 else u.2.2, u.1)) |>.comp
+            (Primrec.pair (Primrec.fst.comp Primrec.fst) (Primrec.pair
+              (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd)))
+      exact hc.comp (Primrec.pair Pri …
+```
+
+```lean
+/-- The incubator's life machine: observer `(r, c)` outputs `life r c`. -/
+def incLife (life : Bool → Bool → List Obs) : ParamMachine (Bool × Bool) Obs where
+  run rc _ := life rc.1 rc.2
+  mono _ _ _ _ := List.prefix_refl _
+  comp := ((Primrec.dom_finite fun rc : Bool × Bool => life rc.1 rc.2).comp Primrec.fst).to_comp
+```
+
+```lean
+/-- **The incubator machine is a composite** of a two-bit world, a `(j + 1)`-bit bridge and the
+observers' lives. -/
+theorem incubator_run_eq_composite (life : Bool → Bool → List Obs) (j m k : ℕ) :
+    (incubatorWith life j m k).run = (composite incWorld (incBridge j m k) (incLife life)).run
+```
+
+```lean
+/-- So the incubator's semimeasure is a `General.joint` of its world, bridge and life parts. -/
+theorem M_incubator_eq_joint (life : Bool → Bool → List Obs) (j m k : ℕ) {h : List Obs}
+    (hh : h ≠ []) :
+    M (incubatorWith life j m k) h =
+      SOA.General.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
+        (lifeKernel (incLife life)) h univ
 ```
 
 
@@ -3324,4 +3871,987 @@ theorem universal_thirder_and_halfer {U : MonoMachine Obs} (hU : Universal U) :
     (∀ n, Universal (switch n U (incubator 0 0 1))) ∧
       Filter.Tendsto (fun n => cond (switch n U (incubator 0 0 1)) [wake, labelA] [heads])
         Filter.atTop (nhds 2⁻¹)
+```
+
+
+## `SOA/Solomonoff/LDependence.lean`
+
+```lean
+/-- The tapes on which `switch k U D` produces `h`: those starting with `k` zeros whose shift
+makes `U` produce `h`, and the others, whose shift makes `D` produce `h`. -/
+theorem produces_switch (k : ℕ) (U D : MonoMachine α) (h : List α) :
+    Produces (switch k U D) h =
+      {ω | ω.take k ∈ ({List.replicate k false} : Set (List Bool)) ∧
+          Tape.shift k ω ∈ Produces U h} ∪
+      {ω | ω.take k ∈ ({List.replicate k false}ᶜ : Set (List Bool)) ∧
+          Tape.shift k ω ∈ Produces D h}
+```
+
+```lean
+/-- The semimeasure of the switch machine is the `2⁻¹ ^ k`-mixture of those of `U` and `D`. -/
+theorem M_switch (k : ℕ) (U D : MonoMachine α) (h : List α) :
+    M (switch k U D) h = 2⁻¹ ^ k * M U h + (1 - 2⁻¹ ^ k) * M D h
+```
+
+```lean
+/-- A `2⁻¹ ^ k`-mixture of `x` and `y` tends to `y`. -/
+theorem tendsto_inv_two_pow_mix (x y : ℝ≥0∞) (hx : x ≠ ⊤) :
+    Tendsto (fun k : ℕ => 2⁻¹ ^ k * x + (1 - 2⁻¹ ^ k) * y) atTop (𝓝 y)
+```
+
+```lean
+/-- **Universality does not constrain finite conditional predictions.** For any machines
+`U` and `D` and any history `h` that `D` gives positive weight, the switch machines
+`switch k U D` predict `h'` after `h` with probability tending to `D`'s prediction. -/
+theorem tendsto_cond_switch (U D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) :
+    Tendsto (fun k => cond (switch k U D) h h') atTop (𝓝 (cond D h h'))
+```
+
+```lean
+/-- Headline, packaged: when `U` is universal, every `switch k U D` is universal and their
+conditional predictions converge to `D`'s. -/
+theorem universal_cond_unconstrained {U : MonoMachine α} (hU : Universal U)
+    (D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) :
+    (∀ k, Universal (switch k U D)) ∧
+      Tendsto (fun k => cond (switch k U D) h h') atTop (𝓝 (cond D h h'))
+```
+
+```lean
+/-- Perturbing the numerator and denominator of `X / Y` by an `A`-mixture moves it by at most
+`2 * A / Y`. -/
+theorem abs_mix_div_sub_div_le {A x y X Y : ℝ} (hA0 : 0 < A) (hA : A ≤ 1 / 2) (hx0 : 0 ≤ x)
+    (hx1 : x ≤ 1) (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hX0 : 0 ≤ X) (hXY : X ≤ Y) (hY : 0 < Y) :
+    |(A * x + (1 - A) * X) / (A * y + (1 - A) * Y) - X / Y| ≤ 2 * A / Y
+```
+
+```lean
+/-- **Quantitative headline.** For `k ≥ 1` the switch machine's conditional prediction is within
+`2 * 2⁻¹ ^ k / M D h` of `D`'s (as real numbers). So `2 * 2⁻¹ ^ k < ε * M D h` gives error `< ε`. -/
+theorem cond_switch_error (U D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) {k : ℕ}
+    (hk : 1 ≤ k) :
+    |(cond (switch k U D) h h').toReal - (cond D h h').toReal| ≤
+      2 * (2⁻¹ : ℝ) ^ k / (M D h).toReal
+```
+
+
+## `SOA/Solomonoff/Measure.lean`
+
+```lean
+theorem (Solomonoff 1964, Zvonkin–Levin 1970).
+* `tapeMeasure_exists_prefix_mem`, `M_eq_tsum_of_programMachine`: Armstrong's
+  `P_L(h) = Σ_{q → h} 2^{-|q|}` for a program-then-stream machine over a prefix-free set
+  (nonempty `h`), with the instance `M_firstBit_true`.
+-/
+```
+
+```lean
+/-- The tape with its first `k` bits dropped. -/
+def Tape.shift (k : ℕ) (ω : Tape) : Tape := fun i => ω (i + k)
+```
+
+```lean
+lemma Tape.shift_apply (k : ℕ) (ω : Tape) (i : ℕ) : Tape.shift k ω i = ω (i + k) := rfl
+```
+
+```lean
+lemma Tape.length_take (ω : Tape) (n : ℕ) : (ω.take n).length = n
+```
+
+```lean
+lemma Tape.getElem_take (ω : Tape) (n i : ℕ) (hi : i < (ω.take n).length) :
+    (ω.take n)[i] = ω i
+```
+
+```lean
+lemma Tape.take_eq_iff {ω : Tape} {n : ℕ} {p : List Bool} :
+    ω.take n = p ↔ p.length = n ∧ ∀ i (hi : i < p.length), ω i = p[i]
+```
+
+```lean
+lemma Tape.take_prefix_take (ω : Tape) {n m : ℕ} (h : n ≤ m) : ω.take n <+: ω.take m
+```
+
+```lean
+/-- A word of length `≤ n` is a prefix of `ω.take n` iff it is `ω.take` of its length. -/
+lemma Tape.prefix_take_iff {ω : Tape} {n : ℕ} {q : List Bool} (hq : q.length ≤ n) :
+    q <+: ω.take n ↔ ω.take q.length = q
+```
+
+```lean
+/-- Two words read off the same tape are comparable. -/
+lemma Tape.take_eq_take_prefix {ω : Tape} {q q' : List Bool} (h : ω.take q.length = q)
+    (h' : ω.take q'.length = q') : q <+: q' ∨ q' <+: q
+```
+
+```lean
+lemma Tape.prepend_apply_lt (w : List Bool) (ω : Tape) {i : ℕ} (hi : i < w.length) :
+    Tape.prepend w ω i = w[i]
+```
+
+```lean
+lemma Tape.prepend_apply_add (w : List Bool) (ω : Tape) (i : ℕ) :
+    Tape.prepend w ω (i + w.length) = ω i
+```
+
+```lean
+lemma Tape.take_prepend (w : List Bool) (ω : Tape) :
+    (Tape.prepend w ω).take w.length = w
+```
+
+```lean
+lemma Tape.shift_prepend (w : List Bool) (ω : Tape) :
+    Tape.shift w.length (Tape.prepend w ω) = ω
+```
+
+```lean
+lemma Tape.prepend_shift_of_take_eq {ω : Tape} {w : List Bool} (h : ω.take w.length = w) :
+    Tape.prepend w (Tape.shift w.length ω) = ω
+```
+
+```lean
+lemma Tape.take_prepend_add (w : List Bool) (ω : Tape) (n : ℕ) :
+    (Tape.prepend w ω).take (w.length + n) = w ++ ω.take n
+```
+
+```lean
+/-- The tapes beginning with `w` are exactly the images of `Tape.prepend w`. -/
+lemma Tape.image_prepend (w : List Bool) (S : Set Tape) :
+    Tape.prepend w '' S = {ω | ω.take w.length = w ∧ Tape.shift w.length ω ∈ S}
+```
+
+```lean
+/-- Reading `k + m` bits is reading `k` bits and then `m` bits of the shifted tape. -/
+lemma Tape.take_add (ω : Tape) (k m : ℕ) :
+    ω.take (k + m) = ω.take k ++ (Tape.shift k ω).take m
+```
+
+```lean
+/-- All `2 ^ n` bit words of length `n`, as an explicit list. -/
+def bitWords : ℕ → List (List Bool)
+  | 0 => [[]]
+  | n + 1 => (bitWords n).flatMap fun w => [false :: w, true :: w]
+```
+
+```lean
+theorem mem_bitWords {n : ℕ} {w : List Bool} : w ∈ bitWords n ↔ w.length = n
+```
+
+```lean
+theorem nodup_bitWords (n : ℕ) : (bitWords n).Nodup
+```
+
+```lean
+theorem length_bitWords (n : ℕ) : (bitWords n).length = 2 ^ n
+```
+
+```lean
+lemma measurable_shift (k : ℕ) : Measurable (Tape.shift k)
+```
+
+```lean
+lemma measurable_prepend (w : List Bool) : Measurable (Tape.prepend w)
+```
+
+```lean
+/-- Any event about the first `n` bits is measurable. -/
+lemma measurableSet_take_mem (n : ℕ) (P : Set (List Bool)) :
+    MeasurableSet {ω : Tape | ω.take n ∈ P}
+```
+
+```lean
+lemma measurableSet_take_eq (n : ℕ) (p : List Bool) : MeasurableSet {ω : Tape | ω.take n = p}
+```
+
+```lean
+lemma measurableSet_produces (U : MonoMachine α) (h : List α) : MeasurableSet (Produces U h)
+```
+
+```lean
+lemma -/
+```
+
+```lean
+/-- `coin` is the fair coin: each side has probability `1/2`. -/
+theorem coin_singleton (b : Bool) : coin {b} = 2⁻¹
+```
+
+```lean
+lemma two_pow_mul_inv_two_pow (k : ℕ) (x : ℝ≥0∞) : 2 ^ k * (2⁻¹ ^ k * x) = x
+```
+
+```lean
+/-- **Split / independence.** The first `k` bits of a fair-coin tape are independent of the rest:
+the probability that the tape starts with the word `w` (of length `k`) and its `k`-shift lies in
+`S` is `2⁻¹ ^ k * μ S`. -/
+theorem tapeMeasure_take_eq_shift_mem {k : ℕ} {w : List Bool} (hc : w.length = k)
+    {S : Set Tape} (hS : MeasurableSet S) :
+    tapeMeasure {ω | ω.take k = w ∧ Tape.shift k ω ∈ S} = 2⁻¹ ^ k * tapeMeasure S
+```
+
+```lean
+/-- The cylinder of a word `p` of length `n` has measure `2⁻¹ ^ n`. -/
+theorem tapeMeasure_take_eq {n : ℕ} {p : List Bool} (hp : p.length = n) :
+    tapeMeasure {ω | ω.take n = p} = 2⁻¹ ^ n
+```
+
+```lean
+/-- The tapes beginning with `w`, with the rest in `S`, have measure `2⁻¹ ^ |w| * μ S`. -/
+theorem tapeMeasure_image_prepend (w : List Bool) {S : Set Tape} (hS : MeasurableSet S) :
+    tapeMeasure (Tape.prepend w '' S) = 2⁻¹ ^ w.length * tapeMeasure S
+```
+
+```lean
+/-- **Split, finset version.** For a finite set `P` of words of length `k`, the probability that
+the first `k` bits lie in `P` and the `k`-shift lies in `S` is `#P * 2⁻¹ ^ k * μ S`. -/
+theorem tapeMeasure_take_mem_shift_mem {k : ℕ} (P : Finset (List Bool))
+    (hP : ∀ w ∈ P, w.length = k) {S : Set Tape} (hS : MeasurableSet S) :
+    tapeMeasure {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} = P.card * 2⁻¹ ^ k * tapeMeasure S
+```
+
+```lean
+/-- The shift is measure preserving. -/
+theorem measurePreserving_shift (k : ℕ) :
+    MeasurePreserving (Tape.shift k) tapeMeasure tapeMeasure
+```
+
+```lean
+/-- **Independence of the first `k` bits from the rest**, for an arbitrary set `P` of words. -/
+theorem tapeMeasure_take_mem_and_shift_mem (k : ℕ) (P : Set (List Bool)) {S : Set Tape}
+    (hS : MeasurableSet S) :
+    tapeMeasure {ω | ω.take k ∈ P ∧ Tape.shift k ω ∈ S} =
+      tapeMeasure {ω | ω.take k ∈ P} * tapeMeasure S
+```
+
+```lean
+/-- The probability that the first `k` bits form a word in `P` is the number of length-`k` words
+in `P` times `2⁻¹ ^ k`. -/
+theorem tapeMeasure_take_mem (k : ℕ) (P : Set (List Bool)) [DecidablePred (· ∈ P)] :
+    tapeMeasure {ω | ω.take k ∈ P} = (bitWords k).countP (· ∈ P) * 2⁻¹ ^ k
+```
+
+```lean
+theorem produces_nil (U : MonoMachine α) : Produces U [] = Set.univ
+```
+
+```lean
+theorem M_nil (U : MonoMachine α) : M U [] = 1
+```
+
+```lean
+theorem M_le_one (U : MonoMachine α) (h : List α) : M U h ≤ 1 := prob_le_one
+```
+
+```lean
+theorem Produces.mono {U : MonoMachine α} {h h' : List α} (hh : h <+: h') :
+    Produces U h' ⊆ Produces U h
+```
+
+```lean
+theorem M_mono_prefix (U : MonoMachine α) {h h' : List α} (hh : h <+: h') : M U h' ≤ M U h
+```
+
+```lean
+theorem M_append_le (U : MonoMachine α) (h h' : List α) : M U (h ++ h') ≤ M U h
+```
+
+```lean
+/-- Output read at two times is comparable: everything produced at time `n` is still there at any
+later time. -/
+lemma MonoMachine.run_take_prefix (U : MonoMachine α) (ω : Tape) {n m : ℕ} (h : n ≤ m) :
+    U.run (ω.take n) <+: U.run (ω.take m)
+```
+
+```lean
+lemma Produces.disjoint_singleton (U : MonoMachine α) (h : List α) {a b : α} (hab : a ≠ b) :
+    Disjoint (Produces U (h ++ [a])) (Produces U (h ++ [b]))
+```
+
+```lean
+/-- **Semimeasure inequality.** -/
+theorem sum_M_append_singleton_le (U : MonoMachine α) (h : List α) (s : Finset α) :
+    ∑ a ∈ s, M U (h ++ [a]) ≤ M U h
+```
+
+```lean
+/-- If `U` simulates `T` after the prefix `w`, then `U` dominates `T` with constant `2⁻¹ ^ |w|`. -/
+theorem Simulates.dominates {U T : MonoMachine α} {w : List Bool} (hs : Simulates U T w)
+    (h : List α) : 2⁻¹ ^ w.length * M T h ≤ M U h
+```
+
+```lean
+/-- A universal machine dominates every machine up to a nonzero multiplicative constant. -/
+theorem Universal.dominates {U : MonoMachine α} (hU : Universal U) (T : MonoMachine α) :
+    ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, C * M T h ≤ M U h
+```
+
+```lean
+/-- Two universal machines dominate each other up to nonzero constants. -/
+theorem Universal.mutual_dominance {U V : MonoMachine α} (hU : Universal U) (hV : Universal V) :
+    ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, C * M U h ≤ M V h ∧ C * M V h ≤ M U h
+```
+
+```lean
+/-- For a prefix-free set `D` of programs and any property `R` of programs, the probability that
+the tape begins with a program in `D` having property `R` is `Σ_{q ∈ D, R q} 2^{-|q|}`. -/
+theorem tapeMeasure_exists_prefix_mem {D : Set (List Bool)} (hD : IsPrefixFree D)
+    (R : List Bool → Prop) [DecidablePred R] :
+    tapeMeasure {ω | ∃ q ∈ D, ω.take q.length = q ∧ R q} =
+      ∑' q : D, if R q then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length else 0
+```
+
+```lean
+/-- `U` is a *program-then-stream* machine for the program set `D` with outputs `out`: while its
+input contains no complete program from `D` it outputs nothing, and once its input `p` begins with
+a program `q ∈ D` its output is `out q (p.length - q.length)`, the output of program `q` after
+`p.length - q.length` further steps (the further input bits only serve as a clock). Program `q`
+*outputs* `h` (Armstrong's `q → h`) when `∃ n, h <+: out q n`. -/
+def IsProgramMachine (U : MonoMachine α) (D : Set (List Bool)) (out : List Bool → ℕ → List α) :
+    Prop :=
+  ∀ p : List Bool, (∀ q ∈ D, q <+: p → U.run p = out q (p.length - q.length)) ∧
+    ((∀ q ∈ D, ¬ q <+: p) → U.run p = [])
+```
+
+```lean
+/-- **Armstrong's `P_L`.** For a program-then-stream machine over a prefix-free program set `D`,
+`M U h = Σ_{q ∈ D, q → h} 2^{-|q|}` for every nonempty `h`. (For `h = []` the left side is `1`
+while the right side is the Kraft sum `Σ_{q ∈ D} 2^{-|q|} ≤ 1`.) -/
+theorem M_eq_tsum_of_programMachine {U : MonoMachine α} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hD : IsPrefixFree D) (hU : IsProgramMachine U D out)
+    {h : List α} (hh : h ≠ []) :
+    M U h = ∑' q : D,
+      if ∃ n, h <+: out q n then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length else 0
+```
+
+```lean
+/-- Reads one bit and outputs it: the program-then-stream machine for `D = {[false], [true]}`
+with `out q _ = q`. -/
+def firstBit : MonoMachine Bool where
+  run p := p.head?.toList
+  mono p q hpq := by
+    cases p with
+    | nil => exact List.nil_prefix
+    | cons b p' =>
+      obtain ⟨r, rfl⟩ := hpq
+      simp
+  comp := by
+    refine (Primrec.list_casesOn Primrec.id (Primrec.const [])
+      (Primrec.list_cons.comp (Primrec.fst.comp Primrec.snd) (Primrec.const [])).to₂).to_comp.of_eq
+      fun p => ?_
+    cases p <;> rfl
+```
+
+```lean
+theorem isPrefixFree_bits : IsPrefixFree ({[false], [true]} : Set (List Bool))
+```
+
+```lean
+theorem isProgramMachine_firstBit :
+    IsProgramMachine firstBit {[false], [true]} (fun q _ => q)
+```
+
+```lean
+/-- `M_eq_tsum_of_programMachine` at work: `firstBit` outputs a word beginning with `true` with
+probability `1/2`. -/
+theorem M_firstBit_true : M firstBit [true] = 2⁻¹
+```
+
+
+## `SOA/Solomonoff/PrefixUniversal.lean`
+
+```lean
+/-- On a tape that is constantly `false` after `w`, the first `w.length + m` bits are `w` followed
+by `m` zeros. -/
+theorem Tape.take_prepend_false (w : List Bool) (m : ℕ) :
+    (Tape.prepend w fun _ => false).take (w.length + m) = w ++ List.replicate m false
+```
+
+```lean
+/-- For a program-then-stream machine the output read off a tape depends only on the program at
+the start of the tape. -/
+theorem IsProgramMachine.produces_iff {U : MonoMachine α} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hU : IsProgramMachine U D out) {q : List Bool} (hq : q ∈ D)
+    {ω ω' : Tape} (h : ω.take q.length = q) (h' : ω'.take q.length = q) (x : List α) :
+    (∃ n, x <+: U.run (ω.take n)) ↔ ∃ n, x <+: U.run (ω'.take n)
+```
+
+```lean
+/-- The machine that copies its input, writing `f b` for each bit `b`. -/
+def mapMachine (f : Bool → α) : MonoMachine α where
+  run p := p.map f
+  mono := by
+    rintro p q ⟨t, rfl⟩
+    exact ⟨t.map f, (List.map_append ..).symm⟩
+  comp := (Primrec.list_map Primrec.id ((Primrec.dom_bool f).comp Primrec.snd).to₂).to_comp
+```
+
+```lean
+/-- A program-then-stream machine simulates the copy machine after no prefix `c`: the copy
+machine's output depends on every bit of the tape. -/
+theorem IsProgramMachine.not_simulates_mapMachine {U : MonoMachine α} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hU : IsProgramMachine U D out) {a b : α} (hab : a ≠ b)
+    (c : List Bool) : ¬ Simulates U (mapMachine fun x => bif x then a else b) c
+```
+
+```lean
+/-- **No program-then-stream machine is universal** (for an alphabet with two letters). -/
+theorem IsProgramMachine.not_universal {U : MonoMachine α} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hU : IsProgramMachine U D out) {a b : α} (hab : a ≠ b) :
+    ¬ Universal U := fun hUniv =>
+  let ⟨c, hc⟩ := hUniv (mapMachine fun x => bif x then a else b)
+  hU.not_simulates_mapMachine hab c hc
+```
+
+```lean
+/-- `firstOutputAux W p n`: the least `i < n` such that `W` outputs something on `p.take i`. -/
+def firstOutputAux (W : MonoMachine α) (p : List Bool) : ℕ → Option ℕ
+  | 0 => none
+  | n + 1 => Option.casesOn (firstOutputAux W p n)
+      (bif (W.run (p.take n)).head?.isSome then some n else none) some
+```
+
+```lean
+theorem firstOutputAux_spec (W : MonoMachine α) (p : List Bool) (n : ℕ) :
+    (firstOutputAux W p n = none ↔ ∀ j < n, W.run (p.take j) = []) ∧
+      ∀ i, firstOutputAux W p n = some i ↔
+        i < n ∧ W.run (p.take i) ≠ [] ∧ ∀ j < i, W.run (p.take j) = []
+```
+
+```lean
+/-- The length of the shortest prefix of `p` on which `W` outputs something, if any. -/
+def firstOutput (W : MonoMachine α) (p : List Bool) : Option ℕ :=
+  firstOutputAux W p (p.length + 1)
+```
+
+```lean
+theorem firstOutput_eq_none_iff {W : MonoMachine α} {p : List Bool} :
+    firstOutput W p = none ↔ ∀ j ≤ p.length, W.run (p.take j) = []
+```
+
+```lean
+theorem firstOutput_eq_some_iff {W : MonoMachine α} {p : List Bool} {i : ℕ} :
+    firstOutput W p = some i ↔
+      i ≤ p.length ∧ W.run (p.take i) ≠ [] ∧ ∀ j < i, W.run (p.take j) = []
+```
+
+```lean
+/-- The programs of `progMachine W`: the shortest inputs on which `W` outputs something. -/
+def firstOutputs (W : MonoMachine α) : Set (List Bool) :=
+  {q | W.run q ≠ [] ∧ ∀ j < q.length, W.run (q.take j) = []}
+```
+
+```lean
+theorem isPrefixFree_firstOutputs (W : MonoMachine α) : IsPrefixFree (firstOutputs W)
+```
+
+```lean
+theorem firstOutput_eq_length {W : MonoMachine α} {p q : List Bool} (hq : q ∈ firstOutputs W)
+    (hqp : q <+: p) : firstOutput W p = some q.length
+```
+
+```lean
+/-- The run function of `progMachine W`: nothing until `W`'s first output, on the shortest prefix
+`q` of the input where it appears; from then on, `W` run on `q` followed by zeros, one zero per
+further input bit. -/
+def progRun (W : MonoMachine α) (p : List Bool) : List α :=
+  Option.casesOn (firstOutput W p) [] fun i =>
+    W.run (p.take i ++ List.replicate (p.length - i) false)
+```
+
+```lean
+theorem progRun_of_firstOutput {W : MonoMachine α} {p : List Bool} {i : ℕ}
+    (h : firstOutput W p = some i) :
+    progRun W p = W.run (p.take i ++ List.replicate (p.length - i) false)
+```
+
+```lean
+theorem progRun_of_firstOutput_none {W : MonoMachine α} {p : List Bool}
+    (h : firstOutput W p = none) : progRun W p = []
+```
+
+```lean
+theorem replicate_prefix_replicate {β : Type*} (b : β) {m m' : ℕ} (h : m ≤ m') :
+    List.replicate m b <+: List.replicate m' b
+```
+
+```lean
+theorem progRun_mono (W : MonoMachine α) (p p' : List Bool) (h : p <+: p') :
+    progRun W p <+: progRun W p'
+```
+
+```lean
+theorem firstOutput_computable (W : MonoMachine α) : Computable (firstOutput W)
+```
+
+```lean
+theorem progRun_computable (W : MonoMachine α) : Computable (progRun W)
+```
+
+```lean
+/-- **Program-then-stream form of a monotone machine.** It waits for `W`'s first output, takes
+the input read so far as its program, and afterwards ignores the tape, feeding `W` zeros. -/
+def progMachine (W : MonoMachine α) : MonoMachine α where
+  run := progRun W
+  mono := progRun_mono W
+  comp := progRun_computable W
+```
+
+```lean
+/-- `progMachine W` is a program-then-stream machine over the prefix-free set `firstOutputs W`;
+program `q` streams `W`'s output on `q` followed by zeros. -/
+theorem isProgramMachine_progMachine (W : MonoMachine α) :
+    IsProgramMachine (progMachine W) (firstOutputs W)
+      (fun q n => W.run (q ++ List.replicate n false))
+```
+
+```lean
+/-- **`progMachine` keeps simulations of program-then-stream machines.** Suppose `W` simulates a
+program-then-stream machine `T` after `c`, never outputs more on `c ++ w` than `T` does on `w`,
+and outputs nothing on `c` itself. Then `progMachine W` simulates `T` after `c` too. -/
+theorem progMachine_simulates {W T : MonoMachine α} {c : List Bool} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hT : IsProgramMachine T D out) (hWT : Simulates W T c)
+    (hlag : ∀ w, W.run (c ++ w) <+: T.run w) (hc : W.run c = []) :
+    Simulates (progMachine W) T c
+```
+
+```lean
+/-- The universal program-then-stream machine: `progMachine` of `universalMachine α`. -/
+def prefixUniversalMachine (α : Type) [Primcodable α] : MonoMachine α :=
+  progMachine (universalMachine α)
+```
+
+```lean
+/-- Its programs: Armstrong's universal prefix-free language `L`. -/
+def prefixUniversalPrograms (α : Type) [Primcodable α] : Set (List Bool) :=
+  firstOutputs (universalMachine α)
+```
+
+```lean
+theorem isPrefixFree_prefixUniversalPrograms : IsPrefixFree (prefixUniversalPrograms α)
+```
+
+```lean
+theorem isProgramMachine_prefixUniversalMachine :
+    IsProgramMachine (prefixUniversalMachine α) (prefixUniversalPrograms α)
+      (fun q n => (universalMachine α).run (q ++ List.replicate n false))
+```
+
+```lean
+/-- **Universality among program-then-stream machines.** `prefixUniversalMachine α` simulates,
+on every tape, every program-then-stream machine. -/
+theorem prefixUniversalMachine_simulates {T : MonoMachine α} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hT : IsProgramMachine T D out) :
+    ∃ c, Simulates (prefixUniversalMachine α) T c
+```
+
+```lean
+/-- **`P_L` for the universal language.** For nonempty `h`, `M` of the universal
+program-then-stream machine is Armstrong's `Σ_{q ∈ L, q → h} 2^{-|q|}` over its prefix-free
+program set `L = prefixUniversalPrograms α`. -/
+theorem M_prefixUniversalMachine {h : List α} (hh : h ≠ []) :
+    M (prefixUniversalMachine α) h = ∑' q : prefixUniversalPrograms α,
+      if ∃ n, h <+: (universalMachine α).run (q ++ List.replicate n false) then
+        (2⁻¹ : ENNReal) ^ (q : List Bool).length else 0
+```
+
+```lean
+/-- The universal `P_L` dominates `P_{L'}` of every program-then-stream machine. -/
+theorem prefixUniversalMachine_dominates {T : MonoMachine α} {D : Set (List Bool)}
+    {out : List Bool → ℕ → List α} (hT : IsProgramMachine T D out) :
+    ∃ C : ENNReal, C ≠ 0 ∧ ∀ h, C * M T h ≤ M (prefixUniversalMachine α) h
+```
+
+```lean
+/-- It is not universal in the frozen sense: it cannot simulate the copy machine. -/
+theorem prefixUniversalMachine_not_universal : ¬ Universal (prefixUniversalMachine Bool)
+```
+
+
+## `SOA/Solomonoff/ProgramLDependence.lean`
+
+```lean
+class of program-then-stream machines
+(`IsProgramMachine`), and no such machine is `Universal` in the frozen sense
+(`IsProgramMachine.not_universal`). The right notion there is `ProgramUniversal`: simulating
+every program-then-stream machine. `prefixUniversalMachine` is program-universal
+(`prefixUniversalMachine_programUniversal`). This file shows that within this class, as in the
+monotone class (`universal_cond_unconstrained`), universality leaves one-shot conditional
+predictions completely free.
+```
+
+```lean
+theorem holds for **every** target `D`. Take `D` to be the constant machine that outputs
+`[a, b]` (`isProgramMachine_const`): then `cond D [a] [b] = 1`, and there are program-universal
+languages `L` whose `P_L(b | a)` is as close to `1` as we like
+(`programUniversal_cond_tendsto_one`); with another `D`, as close to `0`. So the result is
+not about anthropics in particular, and in particular it is not evidence for halfer or thirder
+answers: it says that universality (in either class) does not constrain *one-shot* conditional
+predictions at all. Any argument that SOA gives a definite answer to a single anthropic
+question must constrain `L` beyond universality. The same holds for the monotone-class
+```
+
+```lean
+theorem `universal_cond_unconstrained` used in `Incubator.lean`.
+```
+
+```lean
+/-- `U` simulates every program-then-stream machine. -/
+def ProgramUniversal (U : MonoMachine α) : Prop :=
+  ∀ (T : MonoMachine α) (D : Set (List Bool)) (out : List Bool → ℕ → List α),
+    IsProgramMachine T D out → ∃ c, Simulates U T c
+```
+
+```lean
+theorem prefixUniversalMachine_programUniversal :
+    ProgramUniversal (prefixUniversalMachine α)
+```
+
+```lean
+theorem Universal.programUniversal {U : MonoMachine α} (hU : Universal U) :
+    ProgramUniversal U
+```
+
+```lean
+/-- A machine that simulates a program-universal machine is program-universal. -/
+theorem Simulates.programUniversal {U V : MonoMachine α} {c : List Bool}
+    (hUV : Simulates U V c) (hV : ProgramUniversal V) : ProgramUniversal U
+```
+
+```lean
+theorem switch_programUniversal (k : ℕ) {U : MonoMachine α} (D : MonoMachine α)
+    (hU : ProgramUniversal U) : ProgramUniversal (switch k U D)
+```
+
+```lean
+theorem isProgramMachine_const (h : List α) :
+    IsProgramMachine (MonoMachine.const h) {[]} (fun _ _ => h)
+```
+
+```lean
+theorem isPrefixFree_singleton_nil : IsPrefixFree ({[]} : Set (List Bool))
+```
+
+```lean
+theorem M_const {h x : List α} (hx : x <+: h) : M (MonoMachine.const h) x = 1
+```
+
+```lean
+/-- Program-universality is not trivial: the silent machine cannot simulate a constant one. -/
+theorem not_programUniversal_silent [Inhabited α] : ¬ ProgramUniversal (silentMachine α)
+```
+
+```lean
+/-- Programs of the switch machine: `k` bits, then a program of `U` (after `k` zeros) or of
+`D` (after any other `k` bits). -/
+def switchPrograms (k : ℕ) (DU DD : Set (List Bool)) : Set (List Bool) :=
+  {p | k ≤ p.length ∧ p.drop k ∈ (if p.take k = List.replicate k false then DU else DD)}
+```
+
+```lean
+/-- Streams of the switch machine's programs. -/
+def switchOut (k : ℕ) (outU outD : List Bool → ℕ → List α) (p : List Bool) (n : ℕ) : List α :=
+  if p.take k = List.replicate k false then outU (p.drop k) n else outD (p.drop k) n
+```
+
+```lean
+theorem isPrefixFree_switchPrograms (k : ℕ) {DU DD : Set (List Bool)} (hU : IsPrefixFree DU)
+    (hD : IsPrefixFree DD) : IsPrefixFree (switchPrograms k DU DD)
+```
+
+```lean
+theorem isProgramMachine_switch (k : ℕ) {U D : MonoMachine α} {DU DD : Set (List Bool)}
+    {outU outD : List Bool → ℕ → List α} (hU : IsProgramMachine U DU outU)
+    (hD : IsProgramMachine D DD outD) :
+    IsProgramMachine (switch k U D) (switchPrograms k DU DD) (switchOut k outU outD)
+```
+
+```lean
+/-- The switch machine's `M` is Armstrong's `P_L` for the language `switchPrograms`. -/
+theorem M_switch_eq_tsum (k : ℕ) {U D : MonoMachine α} {DU DD : Set (List Bool)}
+    {outU outD : List Bool → ℕ → List α} (hU : IsProgramMachine U DU outU)
+    (hD : IsProgramMachine D DD outD) (hDU : IsPrefixFree DU) (hDD : IsPrefixFree DD)
+    {h : List α} (hh : h ≠ []) :
+    M (switch k U D) h = ∑' q : switchPrograms k DU DD,
+      if ∃ n, h <+: switchOut k outU outD q n then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length
+      else 0
+```
+
+```lean
+/-- **Universality among program-then-stream machines does not constrain one-shot
+predictions.** For any program-then-stream machine `D` over a prefix-free language and any `h`
+with `M D h ≠ 0`, every `switch k (prefixUniversalMachine α) D` is a program-then-stream machine
+over a prefix-free language and is program-universal, and its prediction of `h'` after `h`
+tends to `D`'s. -/
+theorem programUniversal_cond_unconstrained {D : MonoMachine α} {DD : Set (List Bool)}
+    {outD : List Bool → ℕ → List α} (hD : IsProgramMachine D DD outD) (hDD : IsPrefixFree DD)
+    (h h' : List α) (hM : M D h ≠ 0) :
+    (∀ k, ProgramUniversal (switch k (prefixUniversalMachine α) D) ∧
+      IsPrefixFree (switchPrograms k (prefixUniversalPrograms α) DD) ∧
+      IsProgramMachine (switch k (prefixUniversalMachine α) D)
+        (switchPrograms k (prefixUniversalPrograms α) DD)
+        (switchOut k (fun q n => (universalMachine α).run (q ++ List.replicate n false)) outD)) ∧
+      Tendsto (fun k => cond (switch k (prefixUniversalMachine α) D) h h') atTop
+        (𝓝 (cond D h h'))
+```
+
+```lean
+/-- The generic instance: for any letters `a`, `b`, program-universal languages predict `b`
+after `a` with probability tending to `1`. -/
+theorem programUniversal_cond_tendsto_one (a b : α) :
+    (∀ k, ProgramUniversal (switch k (prefixUniversalMachine α) (MonoMachine.const [a, b]))) ∧
+      Tendsto (fun k => cond (switch k (prefixUniversalMachine α) (MonoMachine.const [a, b]))
+        [a] [b]) atTop (𝓝 1)
+```
+
+
+## `SOA/Solomonoff/Semicomputable.lean`
+
+```lean
+theorem primrec_bitWords : Primrec bitWords
+```
+
+```lean
+theorem rec_countP_eq {γ : Type} [Inhabited γ] (L : List γ) (p : γ → Bool) :
+    ∀ k ≤ L.length,
+      Nat.rec (motive := fun _ => ℕ) 0 (fun i acc => acc + _root_.cond (p (L.getI i)) 1 0) k =
+        (L.take k).countP p
+  | 0, _ => by simp
+  | k + 1, hk => by
+    have hk' : k < L.length := hk
+    rw [List.take_add_one, List.getElem?_eq_getElem hk', List.countP_append,
+      ← rec_countP_eq L p k hk'.le]
+    simp [List.getI_eq_getElem L hk', Bool.cond_eq_ite]
+```
+
+```lean
+/-- Counting the elements of a computable list that pass a computable test is computable. -/
+theorem Computable.list_countP {β γ : Type} [Primcodable β] [Primcodable γ] [Inhabited γ]
+    {f : β → List γ} {p : β → γ → Bool} (hf : Computable f) (hp : Computable₂ p) :
+    Computable fun b => (f b).countP (p b)
+```
+
+```lean
+/-- `f : β → ℝ≥0∞` is *lower semicomputable*: it is the pointwise supremum of an increasing
+sequence of nonnegative rationals `num / den`, the pairs `(num, den)` computed by a computable
+function of the argument and the stage. -/
+def LowerSemicomputable {β : Type} [Primcodable β] (f : β → ℝ≥0∞) : Prop :=
+  ∃ q : β → ℕ → ℕ × ℕ, Computable₂ q ∧
+    (∀ b, Monotone fun n => ((q b n).1 : ℝ≥0∞) / (q b n).2) ∧
+    ∀ b, f b = ⨆ n, ((q b n).1 : ℝ≥0∞) / (q b n).2
+```
+
+```lean
+/-- The number of length-`n` inputs `p` on which `U.run p` begins with `h`. -/
+def prefixCount (U : MonoMachine α) (h : List α) (n : ℕ) : ℕ :=
+  let : DecidableEq α := Encodable.decidableEqOfEncodable α
+  (bitWords n).countP fun p => decide (h <+: U.run p)
+```
+
+```lean
+theorem computable_prefixCount (U : MonoMachine α) : Computable₂ (prefixCount U)
+```
+
+```lean
+/-- The tapes on which `U` has output a word beginning with `h` after reading `n` bits. -/
+theorem tapeMeasure_prefix_run (U : MonoMachine α) (h : List α) (n : ℕ) :
+    tapeMeasure {ω : Tape | ω.take n ∈ {p | h <+: U.run p}} = prefixCount U h n * 2⁻¹ ^ n
+```
+
+```lean
+theorem monotone_setOf_prefix_run (U : MonoMachine α) (h : List α) :
+    Monotone fun n => {ω : Tape | ω.take n ∈ {p | h <+: U.run p}}
+```
+
+```lean
+theorem monotone_prefixCount_mul (U : MonoMachine α) (h : List α) :
+    Monotone fun n => (prefixCount U h n : ℝ≥0∞) * 2⁻¹ ^ n := fun n m hnm => by
+  simp only [← tapeMeasure_prefix_run]
+  exact measure_mono (monotone_setOf_prefix_run U h hnm)
+```
+
+```lean
+/-- `M U h` is the increasing limit of the dyadic approximations `prefixCount U h n * 2⁻¹ ^ n`. -/
+theorem M_eq_iSup_prefixCount (U : MonoMachine α) (h : List α) :
+    M U h = ⨆ n, (prefixCount U h n : ℝ≥0∞) * 2⁻¹ ^ n
+```
+
+```lean
+theorem mul_inv_two_pow_eq_div (c n : ℕ) :
+    (c : ℝ≥0∞) * 2⁻¹ ^ n = (c : ℝ≥0∞) / ((bitWords n).length : ℕ)
+```
+
+```lean
+/-- **Lower semicomputability of `M`** (Zvonkin–Levin): for every monotone machine `U`, the
+function `h ↦ M U h` is lower semicomputable. -/
+theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U)
+```
+
+
+## `SOA/Solomonoff/Universal.lean`
+
+```lean
+class of universal machines is therefore not empty, and it is
+  not everything: `Audit.lean` shows a silent machine is not universal.
+```
+
+```lean
+theorem Tape.take_succ (ω : Tape) (n : ℕ) : ω.take (n + 1) = ω.take n ++ [ω n]
+```
+
+```lean
+theorem Tape.take_take (ω : Tape) {n m : ℕ} (h : n ≤ m) : (ω.take m).take n = ω.take n
+```
+
+```lean
+/-- Self-delimiting header naming the code with number `k`. -/
+def header (k : ℕ) : List Bool := List.replicate k true ++ [false]
+```
+
+```lean
+/-- Run code number `k` for `m` steps on input `q`, decoding a halting result as a list. -/
+def cand (k m : ℕ) (q : List Bool) : Option (List α) :=
+  (Code.evaln m (ofNat Code k) (encode q)).bind (decode (α := List α))
+```
+
+```lean
+/-- One simulation step on the input `r` read so far (after the header): at budget `|r|`, try
+the prefix of length `(unpair |r|).1`, and adopt its result only if it extends `out`. -/
+def simStep (k : ℕ) (r : List Bool) (out : List α) : List α :=
+  Option.casesOn (cand (α := α) k r.length (r.take r.length.unpair.1)) out fun y =>
+    if encode (y.take out.length) = encode out then y else out
+```
+
+```lean
+/-- Machine state: (header count, still in header?, simulated input, output). -/
+abbrev State (α : Type) := ℕ × Bool × List Bool × List α
+```
+
+```lean
+/-- Transition on one input bit. -/
+def step (s : State α) (b : Bool) : State α :=
+  bif s.2.1 then (bif b then (s.1 + 1, true, s.2.2.1, s.2.2.2) else (s.1, false, s.2.2.1, s.2.2.2))
+  else (s.1, false, s.2.2.1 ++ [b], simStep s.1 (s.2.2.1 ++ [b]) s.2.2.2)
+```
+
+```lean
+/-- Initial state. -/
+def init : State α := (0, true, [], [])
+```
+
+```lean
+/-- The universal machine's run function. -/
+def urun (p : List Bool) : List α := (p.foldl step (init (α := α))).2.2.2
+```
+
+```lean
+theorem simStep_extends (k : ℕ) (r : List Bool) (out : List α) : out <+: simStep k r out
+```
+
+```lean
+theorem step_extends (s : State α) (b : Bool) : s.2.2.2 <+: (step s b).2.2.2
+```
+
+```lean
+theorem foldl_extends (s : State α) (t : List Bool) : s.2.2.2 <+: (t.foldl step s).2.2.2
+```
+
+```lean
+theorem urun_mono (p q : List Bool) (h : p <+: q) : urun (α := α) p <+: urun q
+```
+
+```lean
+theorem cand_primrec :
+    Primrec fun a : ℕ × ℕ × List Bool => cand (α := α) a.1 a.2.1 a.2.2
+```
+
+```lean
+theorem simStep_primrec :
+    Primrec fun a : ℕ × List Bool × List α => simStep a.1 a.2.1 a.2.2
+```
+
+```lean
+theorem step_primrec : Primrec₂ (step (α := α))
+```
+
+```lean
+theorem urun_primrec : Primrec (urun (α := α))
+```
+
+```lean
+theorem foldl_header (n k : ℕ) (r : List Bool) (o : List α) :
+    (header k).foldl step ((n, true, r, o) : State α) = (n + k, false, r, o)
+```
+
+```lean
+theorem foldl_sim (k : ℕ) (w : List Bool) :
+    ∃ o : List α, w.foldl step ((k, false, [], []) : State α) = (k, false, w, o)
+```
+
+```lean
+theorem urun_header_append (k : ℕ) (w : List Bool) :
+    urun (α := α) (header k ++ w) = (w.foldl step ((k, false, [], []) : State α)).2.2.2
+```
+
+```lean
+theorem urun_header (k : ℕ) : urun (α := α) (header k) = []
+```
+
+```lean
+theorem urun_header_concat (k : ℕ) (w : List Bool) (b : Bool) :
+    urun (α := α) (header k ++ (w ++ [b])) = simStep k (w ++ [b]) (urun (header k ++ w))
+```
+
+```lean
+/-- `T.run` as a function on codes: decode a list of bits, run `T`, encode the output. -/
+def runCode (n : ℕ) : ℕ := encode (T.run ((decode (α := List Bool) n).getD []))
+```
+
+```lean
+theorem runCode_computable : Computable (runCode T)
+```
+
+```lean
+theorem exists_code : ∃ c : Code, ∀ n, Code.eval c n = Part.some (runCode T n)
+```
+
+```lean
+theorem cand_sound {m : ℕ} {q : List Bool} {y : List α} (h : cand (encode c) m q = some y) :
+    y = T.run q
+```
+
+```lean
+theorem cand_complete (q : List Bool) :
+    ∃ s, ∀ m, s ≤ m → cand (encode c) m q = some (T.run q)
+```
+
+```lean
+theorem sim_prefix (w : List Bool) : urun (α := α) (header (encode c) ++ w) <+: T.run w
+```
+
+```lean
+theorem sim_complete (ω : Tape) (n : ℕ) :
+    ∃ m, T.run (ω.take n) <+: urun (α := α) (header (encode c) ++ ω.take m)
+```
+
+```lean
+/-- The universal monotone machine over output alphabet `α`. -/
+def universalMachine (α : Type) [Primcodable α] : MonoMachine α where
+  run := urun
+  mono := urun_mono
+  comp := urun_primrec.to_comp
+```
+
+```lean
+/-- `universalMachine α` simulates `T` after the header naming any code of `T.run`. -/
+theorem universalMachine_simulates (T : MonoMachine α) {c : Code}
+    (hc : ∀ n, Code.eval c n = Part.some (runCode T n)) :
+    Simulates (universalMachine α) T (header (encode c))
+```
+
+```lean
+theorem universalMachine_universal (α : Type) [Primcodable α] :
+    Universal (universalMachine α)
+```
+
+```lean
+theorem exists_universal (α : Type) [Primcodable α] : ∃ U : MonoMachine α, Universal U
 ```

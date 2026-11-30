@@ -18,6 +18,7 @@ Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem de
 | `SOA/ContentAddressed.lean` | bridges that pick observers by the content of their stream: SSA over "observers sharing my history" (Stuart's informal rule), SIA, existential; order invariance `late_eq_early`; told vs untold Sailor's Child |
 | `SOA/InfoCriterion.lean` | Stuart's 2026-11-30 §1.7.1 information-theoretic criterion, formalised with Mathlib `IndepFun`; it does not determine the answer |
 | `SOA/Multiverse.lean` | §3.1 and its footnote: single universe = multiverse = copied worlds exactly, for bridges that pay for the address |
+| `SOA/Sculpture.lean` | Stuart's "sterile girlfriend" principle (replacing the other observer by a non-observer changes nothing): applied to every history it forces 1/3, including Beauty after the label; keeping §1.6.1 needs a counterpart map, which exists for both problems, so only the complexity clause of condition 4 separates them |
 | `SOA/Forgetful.lean` | §2.3: Wednesday is 2/3 under stream death and 1/2 under merger |
 | `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (see below) |
 | `STATEMENTS.md` | every declaration's statement, proofs omitted, for review |
@@ -37,6 +38,9 @@ headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 | `Combinators.lean` | `Simulates.trans`; the `switch k U D` machine (U behind `k` zero bits, D otherwise) is universal whenever U is |
 | `LDependence.lean` | `universal_cond_unconstrained`: for any universal `U` and any machine `D`, universal machines' conditional `cond _ h h'` converge to `D`'s. `cond_switch_error` gives the rate `2·2^{-k}/M_D(h)`. Universality constrains no finite conditional prediction. |
 | `PrefixUniversal.lean` | no program-then-stream machine is `Universal` (it cannot copy its input); `prefixUniversalMachine` simulates and dominates every program machine, and its `M` is Stuart's `P_L` over a prefix-free language |
+| `Complexity.lean` | Kolmogorov complexity `Km`/`KU` (shortest cylinder program): invariance, `K(f x) ≤ K(x) + c_f`, Kraft, `2^{-K} ≤ M`; `KU ≤ KP_V + c` for every prefix machine (the converse needs Kraft–Chaitin, not done) |
+| `Decomposition.lean` | world/bridge/life composite machines: `M` of the composite *equals* General's `joint`, its conditional *is* General's `post`, and every universal machine dominates it |
+| `ProgramLDependence.lean` | the L-dependence result inside Stuart's prefix-free program class: switch languages stay program-universal and their one-shot predictions converge to any target (generic: it is a fact about universality, not about anthropics) |
 | `Semicomputable.lean` | `lowerSemicomputable_M`: `M U` is approximable from below by a computable monotone sequence |
 | `Convergence.lean` | Solomonoff's convergence theorem: `Σ_t E[(error)²] ≤ ln(1/c)/2` for a `c`-dominated measure (binary Pinsker proved here); `≤ \|w\|·ln 2/2` when `U` simulates `T` after `w`; instantiated on the universal machine |
 | `Incubator.lean` | an explicit computable incubator machine (world bits, slot/census bridge with dyadic weights `a`, `c`, index bit, reveal). `cond (incubator j m k) [wake, labelA] [heads] = (a+2c)/(3a+4c)` exactly, and `cond_eq_labelPost` matches the toy model's `labelPost`. Pre-label: `preLabel_heads`, `cond_early_heads` give the same value. `universal_thirder_and_halfer`: from any universal machine, universal machines whose Sleeping-Beauty prediction tends to `1/3`, and others tending to `1/2`. |
@@ -64,15 +68,15 @@ that would be ordinary evidence about the coin, and nothing anthropic.
 
 ## Results
 
-**1. Life history cancels exactly** (`post_of_A_history`, `history_irrelevant`;
-general: `General.post_exclusive`, `General.history_irrelevant`).
+**1. Life history cancels exactly** (`post_eq_labelPost_of_A_history`, `post_eq_post_of_exclusive`;
+general: `General.post_eq_labelPost_of_exclusive`, `General.post_eq_post_of_exclusive`).
 Take any history only the A-observer could have. Under any bridge that does not read the observer's stream (and with a life kernel that does not depend on the world), `P(H | h)` equals
 `sHA / (sHA + sTA + sTB)`, a number fixed by the bridge alone. Validation timing and
 divergent lives multiply the heads worlds and the tails worlds by the same factor, because it
 is the same observer's stream in both. **Figures 1, 2 and 3 get the same answer under any one
 stream-blind bridge.** For bridges that read the stream, see `SOA/ContentAddressed.lean`: there the history does move the bridge weights.
 
-**2. Stuart's two answers are two different bridges** (`halfer_iff`, `thirder_iff`).
+**2. Stuart's two answers are two different bridges** (`labelPost_eq_half_iff`, `labelPost_eq_third_iff`).
 - §1.6.1, Beauty: "`1/4` on each pair; seeing A leaves `1/2`". That is the **census** bridge:
   list the subjects who exist, pick one (`sHA = sTA + sTB`). Halfer.
 - §1.7.1, Sailor's Child: "existence rules out (H,B); the remaining pairs are equiprobable".
@@ -82,18 +86,18 @@ stream-blind bridge.** For bridges that read the stream, see `SOA/ContentAddress
 The same post computes the two problems with two different bridge rules. Nothing in the
 history graphs chooses between them (result 1).
 
-**3. History cannot pick the bridge** (`bridge_evidence_bounded`, `bridge_evidence_shared`).
+**3. History cannot pick the bridge** (`likelihood_slot_div_census_of_A_history`, `likelihood_slot_div_census_of_shared`).
 For every experimental history, before or after the label and however long, the slot bridge
 has exactly `3/4` of the census bridge's likelihood. That factor is the evidence from
 existing at all. For these two stream-blind bridges no later observation moves it; bridges that address observers by content behave differently (`lateBeauty_evidence`).
-`P_L` sums over both, giving `P(H | A) = (a + 2c)/(3a + 4c)` (`mix_slot_census_post`), where
+`P_L` sums over both, giving `P(H | A) = (a + 2c)/(3a + 4c)` (`labelPost_mix_slot_census`), where
 `a` and `c` are `2^{-description length}` of the two kinds of bridge code. This number can be
 anywhere between `1/3` and `1/2`, depending on `L`. §3.1.3 of the post accepts
 `L`-dependence for multiverse questions; this result shows it reaches incubator Sleeping
 Beauty itself.
 
-**4. Classical anthropics are bridges, and `P_L` mixes them** (`General.ssa_bridge`,
-`General.sia_bridge`, `General.mixture_exclusive`).
+**4. Classical anthropics are bridges, and `P_L` mixes them** (`General.labelPost_censusBridge`,
+`General.labelPost_addressBridge`, `General.post_mix_of_exclusive`).
 - The census bridge on a reference class `R` *is* SSA(`R`), for every `R`.
 - A fixed-address bridge (constant weight on whoever exists, halt on empty addresses) *is*
   SIA.
@@ -104,8 +108,8 @@ Beauty itself.
   machine; see `SOA/Solomonoff/Decomposition.lean` when it lands). Bridges that read the stream
   are covered in `SOA/ContentAddressed.lean`, and there the history does move the weights.
 
-**5. Dilution: big reference classes make SSA into SIA** (`General.diluted_tendsto_sia`,
-`censusAmong_post`).
+**5. Dilution: big reference classes make SSA into SIA** (`General.tendsto_labelPost_diluted`,
+`labelPost_censusAmong`).
 Put the subjects in a census class among `n` bystanders. For any world measure, the SSA
 answer tends to the SIA answer as `n → ∞`; in the four-world problem it is exactly
 `(n+2)/(3n+4)`. So SOA is a halfer only when its cheapest bridge's reference class is
@@ -116,7 +120,7 @@ looks like.
 **What the post gets right.** Consistency: `P_L` is a semimeasure, so conditioning is a
 martingale. That's the real and nice part. §1.8 (early room information) also comes out as
 Stuart says: for any symmetric bridge, learning the label leaves `P(H)` unchanged
-(`pre_eq_post_of_symmetric`). But under any one bridge, §1.8 and the Sailor's Child get the
+(`post_eq_labelPost_of_symmetric`). But under any one bridge, §1.8 and the Sailor's Child get the
 same answer (`InfoCriterion.early_label_eq_sailor`), so a bridge that makes §1.8 a halfer
 makes the Sailor's Child a halfer too. Stuart's four conditions are his device for separating
 the two, and in `ContentAddressed.lean` the separating mechanism turns out to be close to his
