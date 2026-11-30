@@ -130,12 +130,23 @@ picks the observer. Much of the rest had to go:
   correct form is the reference-class-size condition in result 5.
 - **"Existential conditioning = FNC": not Neal's FNC**, which randomises fine detail and is
   `1/3` from the start. Dropped.
-- **Citations I could not verify, not used:** "Tomasik 2014, *Anthropics without Reference
-  Classes*"; Hutter on simulations in *UAI*; "Nick Hay".
+- **Citations.** On re-checking, Tomasik's *Anthropics without Reference Classes* is real
+  (reducing-suffering.org) and does discuss Solomonoff priors over observer streams. The Hutter
+  simulation claim and "Nick Hay" are not used.
 - **One correction to my own first draft:** I first claimed a history before the label gives
   no evidence between the slot and census bridges. Lean said otherwise. The ratio is `3/4`
   before and after the label, which strengthens result 3.
 
-Prior-art pointer, to check before citing: "bridge hypotheses" from the
-naturalized-induction discussions (Rob Bensinger et al., MIRI-era LessWrong) name exactly
-the object `Bridge` models here.
+## Prior art
+
+- Markus P. Müller, *Law without law: from observer states to physics via algorithmic
+  information theory*, Quantum 4, 301 (2020), arXiv:1712.01826. Takes a universal prior
+  directly over observer-state histories as fundamental, which is essentially SOA's postulate.
+- Brian Tomasik, *Anthropics without Reference Classes* (reducing-suffering.org).
+- Jan Leike and Marcus Hutter, *Bad Universal Priors and Notions of Optimality*, COLT 2015,
+  arXiv:1510.04931. The "universality constrains no finite prediction" phenomenon;
+  `universal_cond_unconstrained` is a mechanised version for monotone machines.
+- Radford M. Neal, *Puzzles of Anthropic Reasoning Resolved Using Full Non-indexical
+  Conditioning*, arXiv:math/0608592 (origin of the Sailor's Child).
+- "Bridge hypotheses" from the naturalized-induction discussions name the object `Bridge`
+  models here.
