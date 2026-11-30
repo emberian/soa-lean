@@ -52,13 +52,23 @@ Results:
 
 namespace SOA
 
-inductive Coin | H | T
+/-- The fair coin of the experiment. -/
+inductive Coin
+  /-- Heads: one experimental observer. -/
+  | H
+  /-- Tails: two experimental observers. -/
+  | T
   deriving DecidableEq, Repr
 
 /-- Room `A`/`B` in Sleeping Beauty; Amsterdam/Boston in the Sailor's Child. -/
-inductive Side | A | B
+inductive Side
+  /-- Room `A` / Amsterdam. -/
+  | A
+  /-- Room `B` / Boston. -/
+  | B
   deriving DecidableEq, Repr
 
+/-- Exchange the two places. -/
 def Side.swap : Side → Side
   | .A => .B
   | .B => .A
@@ -66,7 +76,9 @@ def Side.swap : Side → Side
 /-- A world: the coin, and Stuart's independent fair auxiliary variable
 (where heads-Beauty is created / which port comes first in the guide). -/
 structure World where
+  /-- The coin. -/
   coin : Coin
+  /-- The auxiliary fair variable: where heads-Beauty is (which port comes first). -/
   aux : Side
   deriving DecidableEq, Repr
 
@@ -82,6 +94,7 @@ instance (w : World) (r : Side) : Decidable (occupied w r) := by
 /-- A bridge rule: the weight with which programs, having generated world `w`, output the
 stream of the observer at `r`. Only its values on occupied places matter. -/
 structure Bridge where
+  /-- `sel w r`: program weight for "in world `w`, output the stream of the observer at `r`". -/
   sel : World → Side → ℚ
 
 variable {Hist : Type}
@@ -91,9 +104,11 @@ def weight (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) (w : World) : ℚ
   (1 / 4) * ((if occupied w .A then b.sel w .A * K .A h else 0) +
              (if occupied w .B then b.sel w .B * K .B h else 0))
 
+/-- Joint weight of heads and the history `h`. -/
 def massH (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
   weight b K h ⟨.H, .A⟩ + weight b K h ⟨.H, .B⟩
 
+/-- Joint weight of tails and the history `h`. -/
 def massT (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
   weight b K h ⟨.T, .A⟩ + weight b K h ⟨.T, .B⟩
 
@@ -105,9 +120,13 @@ def likelihood (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
 def post (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
   massH b K h / likelihood b K h
 
-/-- The three bridge weights that decide everything for the `A`-observer. -/
+/-! The three bridge weights that decide everything for the `A`-observer. -/
+
+/-- Bridge weight for the `A`-observer in the heads world where heads-Beauty is at `A`. -/
 def sHA (b : Bridge) : ℚ := b.sel ⟨.H, .A⟩ .A
+/-- Bridge weight for the `A`-observer in the tails world with auxiliary variable `A`. -/
 def sTA (b : Bridge) : ℚ := b.sel ⟨.T, .A⟩ .A
+/-- Bridge weight for the `A`-observer in the tails world with auxiliary variable `B`. -/
 def sTB (b : Bridge) : ℚ := b.sel ⟨.T, .B⟩ .A
 
 /-- `P(H | "I am the A-observer")`, with no life history at all. -/
@@ -123,7 +142,7 @@ theorem post_of_A_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
     post b K h = labelPost b := by
   simp only [post, likelihood, massH, massT, weight, labelPost, sHA, sTA, sTB, occupied,
     hB, mul_zero]
-  simp
+  simp only [one_div, ↓reduceIte, reduceCtorEq, add_zero, mul_zero]
   by_cases hs : b.sel ⟨.H, .A⟩ .A + b.sel ⟨.T, .A⟩ .A + b.sel ⟨.T, .B⟩ .A = 0
   · have : b.sel ⟨.H, .A⟩ .A * K .A h + b.sel ⟨.T, .A⟩ .A * K .A h
         + b.sel ⟨.T, .B⟩ .A * K .A h = 0 := by
@@ -167,7 +186,7 @@ theorem post_of_shared_history (b : Bridge) (K : Side → Hist → ℚ) (h : His
       (b.sel ⟨.H, .A⟩ .A + b.sel ⟨.H, .B⟩ .B + b.sel ⟨.T, .A⟩ .A + b.sel ⟨.T, .A⟩ .B
         + b.sel ⟨.T, .B⟩ .A + b.sel ⟨.T, .B⟩ .B) := by
   simp only [post, likelihood, massH, massT, weight, occupied, ← hAB]
-  simp
+  simp only [one_div, ↓reduceIte, reduceCtorEq, add_zero, zero_add]
   set k := K .A h
   rw [show ∀ x y z u v w : ℚ,
       4⁻¹ * (x * k) + 4⁻¹ * (y * k) + (4⁻¹ * (z * k + u * k) + 4⁻¹ * (v * k + w * k))
@@ -259,7 +278,7 @@ theorem bridge_evidence_bounded (K : Side → Hist → ℚ) (h : Hist)
     (hB : K .B h = 0) (hA : K .A h ≠ 0) :
     likelihood slot K h / likelihood census K h = 3 / 4 := by
   simp only [likelihood, massH, massT, weight, occupied, slot, census, hB, mul_zero]
-  simp
+  simp only [one_div, ↓reduceIte, reduceCtorEq, add_zero, mul_zero, one_mul]
   rw [div_eq_div_iff]
   · ring
   · intro h0
@@ -274,7 +293,7 @@ theorem bridge_evidence_shared (K : Side → Hist → ℚ) (h : Hist)
     (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
     likelihood slot K h / likelihood census K h = 3 / 4 := by
   simp only [likelihood, massH, massT, weight, occupied, slot, census, ← hAB]
-  simp
+  simp only [one_div, ↓reduceIte, reduceCtorEq, add_zero, zero_add, one_mul]
   rw [div_eq_div_iff]
   · ring
   · intro h0
@@ -305,13 +324,28 @@ theorem mix_slot_census_post (a c : ℚ) (_ha : 0 ≤ a) (hc : 0 ≤ c) (hac : 0
 def divergentLives : Side → ℕ × Side → ℚ
   | r, (n, r') => if r = r' then 1 / ((n : ℚ) + 2) else 0
 
+theorem divergentLives_other (n : ℕ) : divergentLives .B (n, .A) = 0 := rfl
+
+theorem divergentLives_self_ne_zero (r : Side) (n : ℕ) : divergentLives r (n, r) ≠ 0 := by
+  simp only [divergentLives, ↓reduceIte]
+  positivity
+
 example : post slot divergentLives (17, .A) = 1 / 3 := by
-  rw [post_of_A_history _ _ _ (by simp [divergentLives]) (by simp [divergentLives]; positivity),
+  rw [post_of_A_history _ _ _ (divergentLives_other 17) (divergentLives_self_ne_zero .A 17),
     slot_post]
 
 example : post census divergentLives (17, .A) = 1 / 2 := by
-  rw [post_of_A_history _ _ _ (by simp [divergentLives]) (by simp [divergentLives]; positivity),
+  rw [post_of_A_history _ _ _ (divergentLives_other 17) (divergentLives_self_ne_zero .A 17),
     census_post]
+
+/-- A kernel for the time before the label: both observers share every history. -/
+def sharedLife : Side → ℕ → ℚ := fun _ n => 1 / ((n : ℚ) + 2)
+
+/-- The hypotheses of `pre_eq_post_of_symmetric` hold for `sharedLife`: before the label the
+census bridge already answers `1/2`. -/
+example : post census sharedLife 5 = 1 / 2 := by
+  rw [pre_eq_post_of_symmetric census census_symmetric sharedLife 5 rfl (by
+    simp only [sharedLife]; positivity), census_post]
 
 /-- And the halfer/thirder claims really disagree. -/
 example : labelPost slot ≠ labelPost census := by rw [slot_post, census_post]; norm_num

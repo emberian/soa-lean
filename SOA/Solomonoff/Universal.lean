@@ -11,6 +11,22 @@ revisited with an unbounded step budget). If that run halts with a list `y` exte
 output, `y` becomes the output; otherwise the output is kept. Monotonicity therefore holds for
 every code by construction, and for a code of a genuine monotone machine `T` every value
 `T.run q` is eventually reached, while the output never leaves `T`'s own output.
+
+## Main definitions
+
+* `universalMachine α : MonoMachine α`, built from `UMachine.urun`, a fold of `UMachine.step`
+  over the input; the whole run function is primitive recursive (`UMachine.urun_primrec`).
+
+## Main results
+
+* `universalMachine_simulates`: `universalMachine α` simulates `T` after `header (encode c)`
+  for every code `c` of `T.run` (one exists: `UMachine.exists_code`).
+* `universalMachine_universal`, `exists_universal`: universal monotone machines exist, for every
+  primcodable output alphabet. The class of universal machines is therefore not empty, and it is
+  not everything: `Audit.lean` shows a silent machine is not universal.
+
+Reference: monotone machines and the universal semimeasure, Zvonkin–Levin (1970). The
+construction is the usual dovetailing over codes, here with `Nat.Partrec.Code.evaln`.
 -/
 
 namespace SOA.Solomonoff
@@ -22,18 +38,12 @@ variable {α : Type} [Primcodable α]
 /-! ### Tape prefixes -/
 
 theorem Tape.take_succ (ω : Tape) (n : ℕ) : ω.take (n + 1) = ω.take n ++ [ω n] := by
-  simp only [Tape.take]
-  rw [List.ofFn_succ', List.concat_eq_append]
-  simp
+  rw [Tape.take, List.ofFn_succ', List.concat_eq_append]
+  rfl
 
 theorem Tape.take_take (ω : Tape) {n m : ℕ} (h : n ≤ m) : (ω.take m).take n = ω.take n := by
-  apply List.ext_getElem
-  · simp [Tape.length_take, h]
-  · intro i h1 h2
-    simp [Tape.take]
-
-theorem Tape.take_prefix (ω : Tape) {n m : ℕ} (h : n ≤ m) : ω.take n <+: ω.take m := by
-  rw [← Tape.take_take ω h]; exact List.take_prefix _ _
+  have := List.prefix_iff_eq_take.1 (ω.take_prefix_take h)
+  rwa [Tape.length_take, eq_comm] at this
 
 namespace UMachine
 
@@ -252,8 +262,9 @@ theorem sim_complete (ω : Tape) (n : ℕ) :
   · exact List.prefix_rfl
   · -- the current output and `T.run (ω.take n)` are both prefixes of `T.run (ω.take (m' + 1))`
     have h1 : urun (α := α) (header (encode c) ++ ω.take m') <+: T.run (ω.take (m' + 1)) :=
-      (sim_prefix hc _).trans (T.mono _ _ (Tape.take_prefix ω (Nat.le_succ m')))
-    have h2 : T.run (ω.take n) <+: T.run (ω.take (m' + 1)) := T.mono _ _ (Tape.take_prefix ω hnm)
+      (sim_prefix hc _).trans (T.mono _ _ (Tape.take_prefix_take ω (Nat.le_succ m')))
+    have h2 : T.run (ω.take n) <+: T.run (ω.take (m' + 1)) :=
+      T.mono _ _ (Tape.take_prefix_take ω hnm)
     rcases le_total (urun (α := α) (header (encode c) ++ ω.take m')).length
       (T.run (ω.take n)).length with hl | hl
     · exfalso; apply h
@@ -282,14 +293,14 @@ theorem universalMachine_simulates (T : MonoMachine α) {c : Code}
     refine ⟨n, hn.trans ?_⟩
     have hpre : (Tape.prepend (header (encode c)) ω).take n <+:
         (Tape.prepend (header (encode c)) ω).take ((header (encode c)).length + n) :=
-      Tape.take_prefix _ (Nat.le_add_left _ _)
+      Tape.take_prefix_take _ (Nat.le_add_left _ _)
     have := (universalMachine α).mono _ _ hpre
     rw [Tape.take_prepend_add] at this
     exact this.trans (sim_prefix hc _)
   · rintro ⟨n, hn⟩
     obtain ⟨m, hm⟩ := sim_complete hc ω n
     refine ⟨(header (encode c)).length + m, ?_⟩
-    show h <+: urun _
+    change h <+: urun _
     rw [Tape.take_prepend_add]
     exact hn.trans hm
 

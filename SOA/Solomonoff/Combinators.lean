@@ -1,13 +1,21 @@
-import SOA.Solomonoff.Basic
+import SOA.Solomonoff.Universal
 
 /-!
 # Combinators on monotone machines
 
-* `Simulates.trans`: simulation composes, so anything that simulates a universal machine is
-  universal.
+## Main definitions
+
 * `switch k U D`: read `k` bits; if they are all `false` run `U` on the rest of the input,
-  otherwise run `D` on the rest of the input. It simulates `U` after `k` zeros, hence is
-  universal whenever `U` is.
+  otherwise run `D` on the rest of the input.
+
+## Main results
+
+* `Simulates.trans`: simulation composes (prefixes concatenate), and `Simulates.universal`:
+  anything that simulates a universal machine is universal.
+* `switch_simulates`: `switch k U D` simulates `U` after `k` zeros, so `switch_universal`: it is
+  universal whenever `U` is, whatever `D` is. `switch_universal_universalMachine` instantiates
+  this with `universalMachine`, and `switch_not_universal` shows that the hypothesis on `U` is
+  needed.
 -/
 
 namespace SOA.Solomonoff
@@ -15,7 +23,7 @@ namespace SOA.Solomonoff
 variable {α : Type} [Primcodable α]
 
 /-- Prepending `c ++ d` is prepending `d` and then `c`. -/
-theorem ldep_prepend_append (c d : List Bool) (ω : Tape) :
+theorem Tape.prepend_append (c d : List Bool) (ω : Tape) :
     Tape.prepend (c ++ d) ω = Tape.prepend c (Tape.prepend d ω) := by
   funext i
   simp only [Tape.prepend, List.length_append, List.get_eq_getElem]
@@ -28,33 +36,16 @@ theorem ldep_prepend_append (c d : List Bool) (ω : Tape) :
       congr 1
       omega
 
-/-- The first `c.length + m` bits of `c` prepended to `ω` are `c ++ ω.take m`. -/
-theorem ldep_take_prepend (c : List Bool) (ω : Tape) (m : ℕ) :
-    (Tape.prepend c ω).take (c.length + m) = c ++ ω.take m := by
-  apply List.ext_getElem
-  · simp [Tape.take]
-  · intro i h1 h2
-    simp only [Tape.take, List.getElem_ofFn, Tape.prepend, List.get_eq_getElem]
-    by_cases hc : i < c.length
-    · rw [dite_eq_left hc, List.getElem_append_left hc]
-    · rw [dite_eq_right hc, List.getElem_append_right (by omega)]
-      simp
-
-/-- A prefix of the first `n` bits with `n ≤ c.length` of `c` prepended. -/
-theorem ldep_take_prepend_of_le (c : List Bool) (ω : Tape) {n : ℕ} (hn : n ≤ c.length) :
+/-- The first `n ≤ c.length` bits of `c` prepended to `ω` are the first `n` bits of `c`. -/
+theorem Tape.take_prepend_of_le (c : List Bool) (ω : Tape) {n : ℕ} (hn : n ≤ c.length) :
     (Tape.prepend c ω).take n = c.take n := by
-  apply List.ext_getElem
-  · simp [Tape.take]; omega
-  · intro i h1 h2
-    simp only [Tape.take, List.length_ofFn] at h1
-    simp only [Tape.take, List.getElem_ofFn, Tape.prepend, List.get_eq_getElem,
-      dite_eq_left (show i < c.length by omega), List.getElem_take]
+  rw [← Tape.take_take _ hn, Tape.take_prepend]
 
 /-- Simulation composes: prefixes concatenate. -/
 theorem Simulates.trans {U V T : MonoMachine α} {c d : List Bool}
     (hUV : Simulates U V c) (hVT : Simulates V T d) : Simulates U T (c ++ d) := by
   intro ω h
-  rw [ldep_prepend_append, hUV (Tape.prepend d ω) h, hVT ω h]
+  rw [Tape.prepend_append, hUV (Tape.prepend d ω) h, hVT ω h]
 
 /-- A machine that simulates a universal machine is universal. -/
 theorem Simulates.universal {U V : MonoMachine α} {c : List Bool}
@@ -134,18 +125,18 @@ theorem switch_simulates (k : ℕ) (U D : MonoMachine α) :
   constructor
   · rintro ⟨n, hn⟩
     by_cases hnk : n < k
-    · rw [ldep_take_prepend_of_le _ _ (by simp; omega), switch_run_of_lt _ _ _ _
+    · rw [Tape.take_prepend_of_le _ _ (by simp; omega), switch_run_of_lt _ _ _ _
         (by simp; omega)] at hn
       rw [List.prefix_nil.1 hn]
       exact ⟨0, List.nil_prefix⟩
     · obtain ⟨m, rfl⟩ : ∃ m, n = k + m := ⟨n - k, by omega⟩
-      have := ldep_take_prepend (List.replicate k false) ω m
+      have := Tape.take_prepend_add (List.replicate k false) ω m
       rw [List.length_replicate] at this
       rw [this, switch_run_append _ _ _ _ _ (List.length_replicate ..), ite_eq_left rfl] at hn
       exact ⟨m, hn⟩
   · rintro ⟨m, hm⟩
     refine ⟨k + m, ?_⟩
-    have := ldep_take_prepend (List.replicate k false) ω m
+    have := Tape.take_prepend_add (List.replicate k false) ω m
     rw [List.length_replicate] at this
     rw [this, switch_run_append _ _ _ _ _ (List.length_replicate ..), ite_eq_left rfl]
     exact hm
@@ -154,5 +145,27 @@ theorem switch_simulates (k : ℕ) (U D : MonoMachine α) :
 theorem switch_universal (k : ℕ) {U : MonoMachine α} (D : MonoMachine α) (hU : Universal U) :
     Universal (switch k U D) :=
   (switch_simulates k U D).universal hU
+
+/-- An instance of `switch_universal`: `switch k` on the universal machine. -/
+theorem switch_universal_universalMachine (k : ℕ) (D : MonoMachine α) :
+    Universal (switch k (universalMachine α) D) :=
+  switch_universal k D (universalMachine_universal α)
+
+/-- The machine that never outputs anything. -/
+def silentMachine (α : Type) [Primcodable α] : MonoMachine α :=
+  ⟨fun _ => [], fun _ _ _ => List.prefix_rfl, Computable.const _⟩
+
+/-- The universality hypothesis of `switch_universal` is needed: switching between two silent
+machines gives a silent machine, which is not universal for a nonempty alphabet. -/
+theorem switch_not_universal (k : ℕ) [Inhabited α] :
+    ¬ Universal (switch k (silentMachine α) (silentMachine α)) := by
+  intro hU
+  obtain ⟨c, hc⟩ := hU ⟨fun _ => [default], fun _ _ _ => List.prefix_rfl, Computable.const _⟩
+  obtain ⟨n, hn⟩ := (hc (fun _ => false) [default]).2 ⟨0, List.prefix_rfl⟩
+  have hsil : (switch k (silentMachine α) (silentMachine α)).run
+      ((Tape.prepend c fun _ => false).take n) = [] := by
+    simp only [switch_run, switchRun, silentMachine, ite_self]
+  rw [hsil] at hn
+  exact List.cons_ne_nil _ _ (List.prefix_nil.1 hn)
 
 end SOA.Solomonoff
