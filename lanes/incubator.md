@@ -72,3 +72,12 @@ Told Sailor: cheap pair test "told" -> halfer-leaning, diverging from Stuart's v
   not available; it is the only hypothesis separating told from untold.
 - Docs: post_censusTarget restored; prefix reading ≠ Stuart's rule; late_eq_early assumes equal
   pricing = condition 4.
+
+## Round 4 (referee S3)
+earlyC c r = room r :: c; lateC d r = validate :: d ++ [room r]. post_two_tests (general
+single+pair formula (a+b)/(3a+2b)); earlyC_mix (label test W + rest c b); earlyC_thirder (for
+δ>0 all but finitely many c give P ≤ (1+δ)/(3+2δ)); lateC_single_determines (every Test
+matching exactly one late copy has d among its candidates; told token can't); lateC_single_finite
+(Kraft); lateC_pair_ge / lateC_single_le (KU transfers); lateC_priced (∃ c uniform lower bound
+(1+2^-c)/(3+2·2^-c) for all d). Verdict: info order matters under complexity pricing.
+Scope gap: lateC_priced uses the full-history single test only; other single forms only finite.
