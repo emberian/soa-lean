@@ -42,3 +42,32 @@
   over infinite alphabets), PrefixMachine.pure + KP_pure instance.
 - Not done: converse KP_univ ≤ KU + c; pairing/conditional K (cylinder programs are not
   self-delimiting, so concatenations cannot be parsed without the converse).
+
+## Round 4: ProgramLDependence.lean + converse KP ≤ KU + c
+
+- ProgramUniversal U := simulates every program-then-stream machine. Proved:
+  prefixUniversalMachine_programUniversal, Simulates.programUniversal, switch_programUniversal,
+  isProgramMachine_switch / isPrefixFree_switchPrograms / M_switch_eq_tsum (the switch of two
+  program machines is a program machine over a prefix-free language, so its M is a P_L),
+  programUniversal_cond_unconstrained (any program machine D over a prefix-free set, M D h ≠ 0),
+  programUniversal_cond_tendsto_one (D = const [a, b]: P_L(b | a) → 1 for program-universal L),
+  not_programUniversal_silent. Docstring section: the theorem holds for every D, so it says
+  universality does not constrain one-shot predictions; nothing anthropic in particular.
+
+### Converse `KP_univ ≤ KU + c`: not proved. Exact obstruction
+1. `Describes U q [x]` IS r.e.: the set O_x = {ω | ∃ n, [x] <+: U.run (ω.take n)} is open and the
+   cylinder [q] is compact, so [q] ⊆ O_x iff ∃ N, every length-N extension w of q has
+   [x] <+: U.run w (monotonicity). Formalising needs König/compactness of Cantor space for this
+   cylinder form (Mathlib has compactness of `ℕ → Bool`; the finite-depth extraction is work).
+2. The O_x are pairwise disjoint (different first letters), so Σ_x λ(O_x) ≤ 1, and
+   λ(O_x) ≥ 2^{-KU U x}. One cannot just enumerate describing q's as programs: their set is not
+   prefix-free, and the minimal ones are not r.e. (minimality is Π1).
+3. The standard route is the Kraft–Chaitin (KC) theorem: from an r.e. sequence of requests
+   (k_i, x_i) with Σ 2^{-k_i} ≤ 1 build a prefix machine with a program of length k_i for x_i.
+   Requests: for each k, issue (k + 1, x) once the enumerated lower approximation of λ(O_x)
+   exceeds 2^{-k}. For fixed x the issued weights sum to at most 2^{-k₀} < λ(O_x) (k₀ the least
+   issued k), so the total is < Σ λ(O_x) ≤ 1, and KP(x) ≤ KU U x + 2 + c. KC itself (online
+   allocation of disjoint dyadic intervals, prefix-freeness and computability of the allocator) is
+   not in Mathlib and is the real cost: several hundred lines. Also needed: lower-semicomputability
+   of λ(O_x) uniformly in x (an r.e. union of cylinders), which lane Semicomputable may partly
+   supply.
