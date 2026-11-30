@@ -1,3 +1,8 @@
+<!-- DO NOT POST. Under revision (2026-11-30): point 3 ("history can't choose the bridge") is
+     only proved for bridges that do not read the observer's stream. Bridges that address an
+     observer by the content of their history are not covered yet, and may recover Stuart's
+     informal rule. Also not yet answered: Stuart's 09:11 edit adding an information-theoretic
+     criterion to section 1.7.1. -->
 <!-- Draft reply to Stuart's comment ZazvD9KPXahuZQuGC ("Still lacking: a useful full formalisation").
      Not posted. -->
 
