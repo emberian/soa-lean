@@ -1,3 +1,7 @@
+<!-- DO NOT POST. An independent audit (2026-11-30) found that points 2 and 4 and the opening
+     overstate the Lean: told vs untold Sailor's child are not separated in the model; "your rule
+     as a theorem" misreads "could have been"; late_eq_early assumes equal pricing and is condition
+     4 in disguise; universal_thirder_and_halfer is generic. Rewrite after the model fixes land. -->
 <!-- Draft reply to Stuart's comment ZazvD9KPXahuZQuGC ("Still lacking: a useful full formalisation").
      Not posted. Revised 2026-11-30 after the content-addressed and information-criterion lanes. -->
 

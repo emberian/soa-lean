@@ -66,11 +66,11 @@ that would be ordinary evidence about the coin, and nothing anthropic.
 
 **1. Life history cancels exactly** (`post_of_A_history`, `history_irrelevant`;
 general: `General.post_exclusive`, `General.history_irrelevant`).
-Take any history only the A-observer could have. Under any bridge, `P(H | h)` equals
+Take any history only the A-observer could have. Under any bridge that does not read the observer's stream (and with a life kernel that does not depend on the world), `P(H | h)` equals
 `sHA / (sHA + sTA + sTB)`, a number fixed by the bridge alone. Validation timing and
 divergent lives multiply the heads worlds and the tails worlds by the same factor, because it
 is the same observer's stream in both. **Figures 1, 2 and 3 get the same answer under any one
-bridge.** The mechanism the post proposes for the split cannot produce it.
+stream-blind bridge.** For bridges that read the stream, see `SOA/ContentAddressed.lean`: there the history does move the bridge weights.
 
 **2. Stuart's two answers are two different bridges** (`halfer_iff`, `thirder_iff`).
 - §1.6.1, Beauty: "`1/4` on each pair; seeing A leaves `1/2`". That is the **census** bridge:
@@ -85,7 +85,7 @@ history graphs chooses between them (result 1).
 **3. History cannot pick the bridge** (`bridge_evidence_bounded`, `bridge_evidence_shared`).
 For every experimental history, before or after the label and however long, the slot bridge
 has exactly `3/4` of the census bridge's likelihood. That factor is the evidence from
-existing at all. No later observation moves it, so "validation" cannot select a bridge.
+existing at all. For these two stream-blind bridges no later observation moves it; bridges that address observers by content behave differently (`lateBeauty_evidence`).
 `P_L` sums over both, giving `P(H | A) = (a + 2c)/(3a + 4c)` (`mix_slot_census_post`), where
 `a` and `c` are `2^{-description length}` of the two kinds of bridge code. This number can be
 anywhere between `1/3` and `1/2`, depending on `L`. §3.1.3 of the post accepts
@@ -97,11 +97,12 @@ Beauty itself.
 - The census bridge on a reference class `R` *is* SSA(`R`), for every `R`.
 - A fixed-address bridge (constant weight on whoever exists, halt on empty addresses) *is*
   SIA.
-- `P_L` is a mixture of bridges with weights `2^{-K(bridge)}` times that existence evidence,
-  and no later experience moves those weights. **SOA = a description-length-weighted
-  average of SSA-for-various-`R` and SIA.** §2.6 of the post says the reference class "is
-  not something you get to choose: the history `h` will give it to you". Formally the
-  reference class is the bridge, and results 1 and 3 show the history cannot give it.
+- A finite mixture of bridges with weights `a_i` gives the posterior
+  `Σ a_i·∫_E sel_i / Σ a_i·Z_i`, where for stream-blind bridges the evidence `Z_i` does not
+  depend on the history. This is a statement *about* mixtures: we have not proved that the
+  universal `M` decomposes as such a mixture (universal machines *dominate* the composite
+  machine; see `SOA/Solomonoff/Decomposition.lean` when it lands). Bridges that read the stream
+  are covered in `SOA/ContentAddressed.lean`, and there the history does move the weights.
 
 **5. Dilution: big reference classes make SSA into SIA** (`General.diluted_tendsto_sia`,
 `censusAmong_post`).
@@ -115,7 +116,11 @@ looks like.
 **What the post gets right.** Consistency: `P_L` is a semimeasure, so conditioning is a
 martingale. That's the real and nice part. §1.8 (early room information) also comes out as
 Stuart says: for any symmetric bridge, learning the label leaves `P(H)` unchanged
-(`pre_eq_post_of_symmetric`). It needs none of the four extra conditions in §1.8.
+(`pre_eq_post_of_symmetric`). But under any one bridge, §1.8 and the Sailor's Child get the
+same answer (`InfoCriterion.early_label_eq_sailor`), so a bridge that makes §1.8 a halfer
+makes the Sailor's Child a halfer too. Stuart's four conditions are his device for separating
+the two, and in `ContentAddressed.lean` the separating mechanism turns out to be close to his
+condition 4.
 
 **What this does not settle.** Which bridge is shortest in a "reasonable" `L` is still open.
 The results say *what* the answer depends on (bridge description length, and the size of the
