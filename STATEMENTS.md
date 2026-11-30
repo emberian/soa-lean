@@ -1372,6 +1372,26 @@ def beauty0 : Population World Bool Signal :=
   ⟨fun w r => aliveIn 0 w (.inl r), fun _ r => lateLife r⟩
 ```
 
+```lean
+def lastIsA (s : List Signal) : Bool := decide (s.getLast? = some (Signal.room true))
+```
+
+```lean
+theorem late_lastIsA_mix (n : ℕ) (d : List Signal) (W b : ℝ≥0∞) :
+    post prior (population n (lateC d))
+      (censusMix ![W, b] ![select (population n (lateC d)) lastIsA,
+        select (population n (lateC d)) (startsWith (Signal.validate :: d))])
+      (lateC d true) headsEv = (W + b) / (3 * W + 2 * b)
+```
+
+```lean
+theorem early_both_mix (n : ℕ) (c : List Signal) (W W' : ℝ≥0∞) :
+    post prior (population n (earlyC c))
+      (censusMix ![W, W'] ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
+        select (population n (earlyC c)) (Test.both [Signal.room true] [Signal.room false]).eval])
+      (earlyC c true) headsEv = (W + W') / (3 * W + 2 * W')
+```
+
 
 ## `SOA/Forgetful.lean`
 

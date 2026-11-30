@@ -85,19 +85,22 @@ weights (such as `b ≤ a` in `early_orbit_mix_le`) is a hypothesis.
 Census bridges priced by `2^{-K(test)}` give SSA over whatever their test matches. The answer
 leans halfer to the extent that the cheapest test matching both copies is not much dearer than
 the cheapest test matching only yours.
-* **Information order matters.** Early room information: the label test `start [room A]`
-  matches only the `A`-copy at a fixed price, while every pair test must carry the shared
-  content; by Kraft, for all but finitely many contents the answer is within any `δ` of the
-  thirder value (`earlyC_thirder`). Late room information: every test in our language that
-  matches exactly one copy must carry the content (`lateC_single_determines`,
-  `lateC_single_finite`), and the shared-prefix pair test costs at most a constant more than
-  the content (`lateC_pair_ge`, `lateC_single_le`), so the answer stays at least
-  `(1 + 2^{-c})/(3 + 2·2^{-c})` for every content (`lateC_priced`). Within this model this
-  contradicts §1.8's "the ordering of information shouldn't matter", and it supersedes the
-  earlier reading of `earlyBeauty_priced` as "condition 4 as a theorem".
-* Told Sailor's child: the token test "told the father is #ID" has a fixed weight and by Kraft
-  outweighs the single-history test of all but finitely many lives (`testWeight_finite`,
-  `told_priced`): halfer-leaning, where Armstrong says thirder.
+* **The answer depends on which cheap tests the mixture contains.** Early room information:
+  against the content pair test, the fixed-price label test `start [room A]` drives the answer
+  towards the thirder value for all but finitely many contents (`earlyC_thirder`). But the same
+  language also has a fixed-price test matching *both* early copies (`both [room A] [room B]`),
+  and with it the halfer share stays bounded for every content. Late room information: every
+  test in our language that matches exactly one copy must carry the content
+  (`lateC_single_determines`, `lateC_single_finite`), and against the shared-prefix pair test
+  the answer stays at least `(1 + 2^{-c})/(3 + 2·2^{-c})` (`lateC_priced`). A cheap
+  single-copy test outside our language ("last observation is plaque A") makes the late case
+  behave like the early one (`late_lastIsA_mix`). So the early/late contrast is an artefact of the test
+  language and of which tests enter each mixture. It is **not** a result that information order
+  matters in `P_L`. Condition 4 (a cheap `f` from `h_A` to `h_B`) holds for early-label Beauty;
+  whether it yields a halfer share depends on the mixture.
+* Told Sailor's child: if the token test "told the father is #ID" outweighs the single-history
+  test by a factor `δ`, the answer is at least `(1 + δ)/(3 + 2δ)` (`told_priced`). The
+  comparison is a hypothesis; Kraft (`testWeight_finite`) is the heuristic reason to expect it.
 * Untold Sailor's child: no label-blind test matches both lives (`sailor_rest_not_pair`); the
   thirder answer (`untold_priced`) needs the hypothesis `hpair`, a lower bound on complexity
   that `SOA.Solomonoff.Complexity` does not provide.
@@ -1165,7 +1168,7 @@ theorem untold_priced (ε : ℝ≥0∞) (hε : ε ≠ ⊤) (t : Test)
 
 end Priced
 
-/-! ## Families of shared contents: information order matters -/
+/-! ## Families of shared contents: early and late labels against particular test mixtures -/
 
 /-- **Two tests, general form.** A single test `φ₁` matching only the `A`-life and a pair test
 `φ₂` matching both lives (neither matching a bystander), weights `a`, `b`:
@@ -1450,5 +1453,64 @@ example :
 #print axioms lateC_pair_ge
 #print axioms lateC_single_le
 #print axioms lateC_priced
+
+/-! ## Mixture dependence (from the independent audit, checks L1 and E1)
+
+L1. Late label with one cheap, content-free single-copy test ("my last observation is the
+room-A plaque", outside the repo's `Test` language) against the shared-prefix pair test: the
+same `(W + b)/(3W + 2b)` as `earlyC_mix`. With `W` fixed and `b = 2^{-K}` of the content, the
+Kraft argument of `earlyC_thirder` applies verbatim, so late label also goes thirder. The
+early/late asymmetry is a property of the prefix-based test language. -/
+
+def lastIsA (s : List Signal) : Bool := decide (s.getLast? = some (Signal.room true))
+
+theorem late_lastIsA_mix (n : ℕ) (d : List Signal) (W b : ℝ≥0∞) :
+    post prior (population n (lateC d))
+      (censusMix ![W, b] ![select (population n (lateC d)) lastIsA,
+        select (population n (lateC d)) (startsWith (Signal.validate :: d))])
+      (lateC d true) headsEv = (W + b) / (3 * W + 2 * b) := by
+  have hlast : startsWith (lateC d true) (lateC d false) = false := by
+    simp only [startsWith, decide_eq_false_iff_not]
+    intro h
+    have := h.eq_of_length (by simp [lateC])
+    simp [lateC] at this
+  refine post_two_tests n (lateC d) _ _ ?_ ?_ ?_ ?_ ?_ ?_ hlast ?_ W b
+  · simp only [lastIsA, lateC, decide_eq_true_eq, List.getLast?_concat]
+  · simp only [lastIsA, lateC, decide_eq_false_iff_not, List.getLast?_concat]; simp
+  · simp [lastIsA]
+  · simp [startsWith, lateC]
+  · simp [startsWith, lateC]
+  · simp [startsWith]
+  · simp [startsWith, lateC]
+
+/-- Concretely: equal weights give 2/5, and the pair test absent gives 1/3, for every content. -/
+example (n : ℕ) (d : List Signal) :
+    post prior (population n (lateC d))
+      (censusMix ![1, 0] ![select (population n (lateC d)) lastIsA,
+        select (population n (lateC d)) (startsWith (Signal.validate :: d))])
+      (lateC d true) headsEv = 3⁻¹ := by
+  rw [late_lastIsA_mix]; norm_num
+
+/-! E1. Early label, inside the repo's own `Test` language: `Test.both [room A] [room B]`
+("my first observation is a room plaque") matches both copies and no bystander, encodes no
+content, and has fixed cost. Against the label test it gives `(W + W')/(3W + 2W')` with both
+weights independent of the content, so the answer stays a fixed amount above 1/3 for every
+content: `earlyC_thirder`'s mixture omits it. -/
+
+theorem early_both_mix (n : ℕ) (c : List Signal) (W W' : ℝ≥0∞) :
+    post prior (population n (earlyC c))
+      (censusMix ![W, W'] ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
+        select (population n (earlyC c)) (Test.both [Signal.room true] [Signal.room false]).eval])
+      (earlyC c true) headsEv = (W + W') / (3 * W + 2 * W') := by
+  refine post_two_tests n (earlyC c) _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ W W' <;>
+    simp [Test.eval, Test.start, Test.both, startsWith, earlyC]
+
+/-- Same weights: 2/5 for every content, never tending to 1/3. -/
+example (n : ℕ) (c : List Signal) :
+    post prior (population n (earlyC c))
+      (censusMix ![1, 1] ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
+        select (population n (earlyC c)) (Test.both [Signal.room true] [Signal.room false]).eval])
+      (earlyC c true) headsEv = 2 / 5 := by
+  rw [early_both_mix]; norm_num
 
 end SOA.ContentAddressed

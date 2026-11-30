@@ -81,3 +81,6 @@ matching exactly one late copy has d among its candidates; told token can't); la
 (Kraft); lateC_pair_ge / lateC_single_le (KU transfers); lateC_priced (∃ c uniform lower bound
 (1+2^-c)/(3+2·2^-c) for all d). Verdict: info order matters under complexity pricing.
 Scope gap: lateC_priced uses the full-history single test only; other single forms only finite.
+
+## Root note (third referee pass)
+The "information order matters" verdict above is withdrawn: it depends on which tests enter each mixture. `both [room A] [room B]` (in our language) keeps early-label Beauty bounded away from 1/3; a cheap "last observation is plaque A" test (outside our language) makes late-label behave like early-label. See the module Verdict.
