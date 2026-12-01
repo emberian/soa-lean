@@ -3329,6 +3329,13 @@ theorem one_lt_beauty_predictive_mass [MeasurableSingletonClass D] [Fintype D] (
     1 < ∑ x, fncJoint (General.uniform Bool) ν awake x Set.univ
 ```
 
+```lean
+/-- Non-vacuity of the hypothesis `∀ x, ν{x} ≠ 1`: a fair binary detail (a fly crawling up or
+down) satisfies it, so `beauty_not_lawOfTotalProbability` and
+`one_lt_beauty_predictive_mass` apply to it. -/
+theorem uniform_bool_singleton_ne_one (x : Bool) : General.uniform Bool {x} ≠ 1
+```
+
 
 ## `SOA/Forgetful.lean`
 
@@ -3839,8 +3846,12 @@ theorem labelPost_dilutedBy_proportional (k : ℕ) :
 ```lean
 theorem
 
-WIP header (rewritten at the end).
--/
+S. Armstrong, *Simplifying the anthropic impossibility result* (LessWrong, 2026-08-08,
+`source/armstrong/mi5YYtsdbioHEYxiY.md`), with the claims of his series it rests on: *I.
+Anthropic reasoning without duplicates is just standard Bayesian updating*
+(`wYgZnEQicfCGuEEC7.md`), *II. Anthropic reasoning with duplication is not consistent with the
+usual probability properties* (`GR3TqJebMsiLQBqjv.md`), and the SOA post's §2.2.1
+(`source/post.md`). D-SIA (post III) is in `SOA/DSIA.lean`.
 ```
 
 ```lean
@@ -4004,7 +4015,8 @@ Simple Bayes and the law of total probability, then the *anthropic multipliers*
 
 Without duplication every world contains exactly one `f`, and `x = 1` solves the system. With
 duplication a world containing two of the `f` forces a relation between their multipliers. -/
-theorem sum_occurs_mul_multiplier_eq_one [DecidableEq W] (hSB : SimpleBayes S Q) (hTP : TotalProbability S Q)
+theorem sum_occurs_mul_multiplier_eq_one [DecidableEq W] (hSB : SimpleBayes S Q)
+    (hTP : TotalProbability S Q)
     {g : List α} (hg : ∀ w, S.count w g = 1) (hgF : S.IsPartitionOn univ {g})
     {F : Finset (List α)} (hF : S.IsPartitionOn univ F) (hFna : ∀ f ∈ F, S.NonAnthropic f)
     (hFp : ∀ f ∈ F, S.Possible f) (w : W) :
@@ -4043,7 +4055,8 @@ theorem sum_through_of_isPartitionOn {E : Finset W} {F : Finset (List α)}
 
 ```lean
 /-- **Every stream theory satisfies the law of total probability.** -/
-theorem totalProbability_streamTheory [DecidableEq W] (a : W → O → ℝ) (hZ : ∑ w, S.through a w [] ≠ 0) :
+theorem totalProbability_streamTheory [DecidableEq W] (a : W → O → ℝ)
+    (hZ : ∑ w, S.through a w [] ≠ 0) :
     TotalProbability S (S.streamTheory a)
 ```
 
@@ -4131,7 +4144,8 @@ def monday : List (Obs Side) := [.sunday, .awake]
 /-- **Duplicate Sleeping Beauty.** Fair coin; on heads she wakes in room `A`; on tails she is
 duplicated after Sunday and a copy wakes in each room; on Tuesday each learns her room. -/
 noncomputable def setup : Setup Coin Side (Obs Side) :=
-  Setup.ofSplit (W := Coin) (O := Side) (α := Obs Side) (fun _ => 1 / 2) (fun _ => by norm_num) (by rw [Coin.sum_eq]; norm_num)
+  Setup.ofSplit (W := Coin) (O := Side) (α := Obs Side) (fun _ => 1 / 2) (fun _ => by norm_num)
+    (by rw [Coin.sum_eq]; norm_num)
     occupants (fun _ r => life r) 1
 ```
 
@@ -4401,7 +4415,8 @@ theorem soaTheory_h₀ (E : Finset Coin) :
 ```
 
 ```lean
-theorem soaTheory_ne_zero : ∑ c, setup.through (fun c r => setup.prior c * (b.sel c r).toReal) c [] ≠ 0
+theorem soaTheory_ne_zero :
+    ∑ c, setup.through (fun c r => setup.prior c * (b.sel c r).toReal) c [] ≠ 0
 ```
 
 ```lean
@@ -4500,7 +4515,8 @@ theorem through_prior_of_noDuplication (hS : S.NoDuplication) (w : W) (h : List 
 /-- **Post I, the consistency half.** Without duplication, the theory that weighs each life by
 its world's prior satisfies all three desiderata: Simple Bayes, regularity, total probability.
 Creation, death, and non-existence of agents are all allowed. -/
-theorem desiderata_siaStream [DecidableEq W] (hS : S.NoDuplication) (hne : ∃ w, (S.present w).Nonempty) :
+theorem desiderata_siaStream [DecidableEq W] (hS : S.NoDuplication)
+    (hne : ∃ w, (S.present w).Nonempty) :
     Desiderata S S.siaStream
 ```
 
