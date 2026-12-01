@@ -79,6 +79,20 @@ Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem de
 | `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (see below) |
 | `STATEMENTS.md` | every declaration's statement, proofs omitted, for review |
 
+## `SOA/Stream/`: the rebuilt anthropic foundations (audited)
+
+Stream-level hypotheses with no observer type, normalised weights, and §1.4 validation, built
+after the audits. Each file passed a Fable fidelity audit and re-check.
+
+| file | main results |
+|---|---|
+| `Semimeasure.lean` | semimeasures on finite streams, conditionals, sub-probability kernels on the prefix tree |
+| `Mixture.lean` | mixtures with Σ a ≤ 1 and their posteriors; `M U` = Σ 2^{-\|w\|} M_T + residual (`M_eq_tsum_add_residual`; the weight is of one code, so it is a lower bound) |
+| `Validation.lean` | `Validates` (Armstrong's §1.4, literally); validation from dominance in total variation (`ae_eventually_validatesInVariation`); the literal identity does *not* follow from dominance plus merging (`RareEvent.not_validates_rare`, a two-hypothesis prior) |
+| `Divergence.lean` | almost-sure separation of two kernels by affinity (the "true rule" is a choice of sampling measure) |
+| `Exception.lean` | an exception rule's odds against the global rule stay at the prior until its event; its share is bounded by its prior share |
+| `Experiment.lean` | **Armstrong's situation**: single-observer existence filters followed by one multi-observer event. Address and census are the same rule on the filters (`addressBridge_rule_eq_censusBridge_rule`), so their posterior odds stay at the prior (`posterior_address_div_census`) and the event is predicted by the prior mixture (`cond_mixture_filterThenEvent`). The repeated incubator's own address rule loses to census on every history (`leaky_le_halfer`); `thirder` is a typed-in direct model |
+
 ## `SOA/Solomonoff/`: algorithmic probability, and links to the bridge framework
 
 Solomonoff's semimeasure, built from scratch: monotone machines on fair-coin tapes, with

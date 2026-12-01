@@ -1,0 +1,1053 @@
+SOA/Stream/Semimeasure.lean:3:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:4:0: warning: source context
+'/-! # Sem'
+'/-!  # Se'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[31, 1189, 1191]
+SOA/Stream/Semimeasure.lean:28:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[1191, 1210, 1212]
+SOA/Stream/Semimeasure.lean:30:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[1212, 1232, 1234]
+SOA/Stream/Semimeasure.lean:32:0: warning: Imports increased by 803 to
+[Mathlib.Tactic.TypeStar]
+
+New imports: [Mathlib.Tactic.TypeStar]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[1234, 1255, 1257]
+SOA/Stream/Semimeasure.lean:34:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:34:4: warning: source context
+'/-! ### S'
+'/-!  ### '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[1257, 1280, 1282]
+SOA/Stream/Semimeasure.lean:39:2: warning: missing doc string for public field IsSemimeasure.nil_le
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+SOA/Stream/Semimeasure.lean:40:2: warning: missing doc string for public field IsSemimeasure.superadditive
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+SOA/Stream/Semimeasure.lean:36:0: warning: Imports increased by 2518 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:37:79: warning: source context
+' `h`. -/ s'
+' `h`.-/ st'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'IsSemimeasure' sOA/Stream/Semimeasure.lean:39:2: warning: missing doc string for public field IsSemimeasure.nil_le
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+'IsSemimeasure' sOA/Stream/Semimeasure.lean:40:2: warning: missing doc string for public field IsSemimeasure.superadditive
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+'IsSemimeasure' sOA/Stream/Semimeasure.lean:36:0: warning: Imports increased by 2518 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'IsSemimeasure' sOA/Stream/Semimeasure.lean:37:79: warning: source context
+' `h`. -/ s'
+' `h`.-/ st'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'IsSemimeasure' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[1282, 1641, 1643]
+SOA/Stream/Semimeasure.lean:45:2: warning: missing doc string for public field IsMeasure.nil
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+SOA/Stream/Semimeasure.lean:46:2: warning: missing doc string for public field IsMeasure.additive
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+SOA/Stream/Semimeasure.lean:42:0: warning: Imports increased by 2518 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:43:10: warning: source context
+'ries. -/ s'
+'ries.-/ st'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'IsMeasure' sOA/Stream/Semimeasure.lean:45:2: warning: missing doc string for public field IsMeasure.nil
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+'IsMeasure' sOA/Stream/Semimeasure.lean:46:2: warning: missing doc string for public field IsMeasure.additive
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+'IsMeasure' sOA/Stream/Semimeasure.lean:42:0: warning: Imports increased by 2518 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'IsMeasure' sOA/Stream/Semimeasure.lean:43:10: warning: source context
+'ries. -/ s'
+'ries.-/ st'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'IsMeasure' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[1643, 1899, 1901]
+SOA/Stream/Semimeasure.lean:48:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:49:22: warning: source context
+' `h`. -/ n'
+' `h`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond' sOA/Stream/Semimeasure.lean:48:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'cond' sOA/Stream/Semimeasure.lean:49:22: warning: source context
+' `h`. -/ n'
+' `h`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[1901, 2129, 2131]
+SOA/Stream/Semimeasure.lean:52:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[2131, 2154, 2156]
+SOA/Stream/Semimeasure.lean:54:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[2156, 2194, 2196]
+SOA/Stream/Semimeasure.lean:56:0: warning: Imports increased by 2528 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:57:34: warning: source context
+'e h {a}'
+'e h { a }'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'append_singleton_le' sOA/Stream/Semimeasure.lean:56:0: warning: Imports increased by 2528 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'append_singleton_le' sOA/Stream/Semimeasure.lean:57:34: warning: source context
+'e h {a}'
+'e h { a }'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'append_singleton_le' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2196, 2340, 2342]
+`simp` can be replaced with `grind` (64ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simp` can be replaced with `simp_all` (1ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (22ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:59:0: warning: Imports increased by 241 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:59:39: warning: source context
+'able. -/ t'
+'able.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'append_le' `simp` can be replaced with `grind` (64ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'append_le' `simp` can be replaced with `simp_all` (1ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'append_le' `simp` can be replaced with `aesop` (22ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'append_le' sOA/Stream/Semimeasure.lean:59:0: warning: Imports increased by 241 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'append_le' sOA/Stream/Semimeasure.lean:59:39: warning: source context
+'able. -/ t'
+'able.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'append_le' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2342, 2645, 2647]
+SOA/Stream/Semimeasure.lean:67:0: warning: Imports increased by 65 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'le_one' sOA/Stream/Semimeasure.lean:67:0: warning: Imports increased by 65 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'le_one' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2647, 2771, 2773]
+SOA/Stream/Semimeasure.lean:70:0: warning: Imports increased by 65 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'ne_top' sOA/Stream/Semimeasure.lean:70:0: warning: Imports increased by 65 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'ne_top' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2773, 2900, 2902]
+SOA/Stream/Semimeasure.lean:73:0: warning: Imports increased by 65 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'append_eq_zero' sOA/Stream/Semimeasure.lean:73:0: warning: Imports increased by 65 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'append_eq_zero' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2902, 3077, 3079]
+`exact ENNReal.div_self_le_one` can be replaced with `simp_all` (17ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`exact ENNReal.div_self_le_one` can be replaced with `aesop` (31ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:77:0: warning: Imports increased by 50 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+New imports: [Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:77:85: warning: source context
+'ions. -/ p'
+'ions.-/ pr'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond' `exact ENNReal.div_self_le_one` can be replaced with `simp_all` (17ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'cond' `exact ENNReal.div_self_le_one` can be replaced with `aesop` (31ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'cond' sOA/Stream/Semimeasure.lean:77:0: warning: Imports increased by 50 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+New imports: [Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'cond' sOA/Stream/Semimeasure.lean:77:85: warning: source context
+'ions. -/ p'
+'ions.-/ pr'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[3079, 3552, 3554]
+`simp` can be replaced with `grind` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simp` can be replaced with `simp_all` (7ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (78ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:88:0: warning: Imports increased by 46 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+New imports: [Mathlib.Algebra.BigOperators.Ring.Finset]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:88:60: warning: source context
+'sure. -/ t'
+'sure.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'const_mul' `simp` can be replaced with `grind` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'const_mul' `simp` can be replaced with `simp_all` (7ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'const_mul' `simp` can be replaced with `aesop` (78ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'const_mul' sOA/Stream/Semimeasure.lean:88:0: warning: Imports increased by 46 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+New imports: [Mathlib.Algebra.BigOperators.Ring.Finset]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'const_mul' sOA/Stream/Semimeasure.lean:88:60: warning: source context
+'sure. -/ t'
+'sure.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'const_mul' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[3554, 3902, 3904]
+SOA/Stream/Semimeasure.lean:96:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[3904, 3921, 3923]
+SOA/Stream/Semimeasure.lean:98:0: warning: Imports increased by 258 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic, Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'IsMeasure.isSemimeasure' sOA/Stream/Semimeasure.lean:98:0: warning: Imports increased by 258 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic, Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'IsMeasure.isSemimeasure' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[3923, 4172, 4174]
+SOA/Stream/Semimeasure.lean:103:0: warning: Imports increased by 223 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Inv]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'cond_nil' sOA/Stream/Semimeasure.lean:103:0: warning: Imports increased by 223 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Inv]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'cond_nil' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4174, 4366, 4368]
+SOA/Stream/Semimeasure.lean:107:0: warning: Imports increased by 33 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Computability.Primrec.Basic, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+New imports: [Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'cond_le_one' sOA/Stream/Semimeasure.lean:107:0: warning: Imports increased by 33 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Computability.Primrec.Basic, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+New imports: [Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'cond_le_one' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4368, 4514, 4516]
+`simp` can be replaced with `simp_all` (54ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (89ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:111:63: warning: source context
+'h')`. -/ t'
+'h')`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_append' `simp` can be replaced with `simp_all` (54ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'cond_append' `simp` can be replaced with `aesop` (89ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'cond_append' sOA/Stream/Semimeasure.lean:111:63: warning: source context
+'h')`. -/ t'
+'h')`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_append' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4516, 4936, 4938]
+`ring` can be replaced with `grind` (100ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rw [hv, mul_one]` can be replaced with `grind` (106ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rw [hv, mul_one]` can be replaced with `simp_all` (15ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rw [hv, mul_one]` can be replaced with `aesop` (104ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:120:84: warning: source context
+'tory. -/ t'
+'tory.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'mul_div_mul_cond' `ring` can be replaced with `grind` (100ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'mul_div_mul_cond' `rw [hv, mul_one]` can be replaced with `grind` (106ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'mul_div_mul_cond' `rw [hv, mul_one]` can be replaced with `simp_all` (15ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'mul_div_mul_cond' `rw [hv, mul_one]` can be replaced with `aesop` (104ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'mul_div_mul_cond' sOA/Stream/Semimeasure.lean:120:84: warning: source context
+'tory. -/ t'
+'tory.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'mul_div_mul_cond' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4938, 5579, 5581]
+SOA/Stream/Semimeasure.lean:131:4: warning: source context
+'/-! ### S'
+'/-!  ### '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[5581, 5608, 5610]
+[5610, 5628, 5630]
+[5630, 5649, 5651]
+SOA/Stream/Semimeasure.lean:137:0: warning: Imports increased by 1730 to
+[Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Computability.Primrec.Basic]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[5651, 5688, 5690]
+SOA/Stream/Semimeasure.lean:139:0: warning: Imports increased by 8439 to
+[SOA.Solomonoff.Measure]
+
+New imports: [SOA.Solomonoff.Measure]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Ring.Finset, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:139:51: warning: source context
+'eams. -/ t'
+'eams.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'isSemimeasure_M' sOA/Stream/Semimeasure.lean:139:0: warning: Imports increased by 8439 to
+[SOA.Solomonoff.Measure]
+
+New imports: [SOA.Solomonoff.Measure]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Ring.Finset, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'isSemimeasure_M' sOA/Stream/Semimeasure.lean:139:51: warning: source context
+'eams. -/ t'
+'eams.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'isSemimeasure_M' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[5690, 5889, 5891]
+SOA/Stream/Semimeasure.lean:144:0: warning: Imports increased by 8438 to
+[SOA.Solomonoff.Basic]
+
+New imports: [SOA.Solomonoff.Basic]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Ring.Finset, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Stream/Semimeasure.lean:144:71: warning: source context
+'d U`. -/ t'
+'d U`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_M' sOA/Stream/Semimeasure.lean:144:0: warning: Imports increased by 8438 to
+[SOA.Solomonoff.Basic]
+
+New imports: [SOA.Solomonoff.Basic]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Ring.Finset, Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'cond_M' sOA/Stream/Semimeasure.lean:144:71: warning: source context
+'d U`. -/ t'
+'d U`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_M' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[5891, 6070, 6072]
+[6072, 6086, 6088]
+SOA/Stream/Semimeasure.lean:150:4: warning: source context
+'/-! ### K'
+'/-!  ### '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[6088, 6125, 6127]
+SOA/Stream/Semimeasure.lean:158:2: warning: missing doc string for public field Kernel.sum_le_one
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+SOA/Stream/Semimeasure.lean:154:19: warning: source context
+' `h`. -/ s'
+' `h`.-/ st'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'Kernel' sOA/Stream/Semimeasure.lean:158:2: warning: missing doc string for public field Kernel.sum_le_one
+
+Note: This linter can be disabled with `set_option linter.missingDocs false`
+'Kernel' sOA/Stream/Semimeasure.lean:154:19: warning: source context
+' `h`. -/ s'
+' `h`.-/ st'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'Kernel' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[6127, 6530, 6532]
+[6532, 6548, 6550]
+[6550, 6571, 6573]
+SOA/Stream/Semimeasure.lean:164:0: warning: Consider moving this declaration to the module Mathlib.Basic.ENNReal.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+SOA/Stream/Semimeasure.lean:164:0: warning: Consider moving this declaration to the module Mathlib.Basic.ENNReal.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+Used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[6573, 6663, 6665]
+`funext x a` (+1 later steps) can be replaced with `grind` (79ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact h x a` can be replaced with `grind` (85ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact h x a` can be replaced with `simp_all` (158ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`congr` (+2 later steps) can be replaced with `aesop` (293ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`funext x a` (+1 later steps) can be replaced with `aesop` (240ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`exact h x a` can be replaced with `aesop` (46ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'ext' `funext x a` (+1 later steps) can be replaced with `grind` (79ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'ext' `exact h x a` can be replaced with `grind` (85ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'ext' `exact h x a` can be replaced with `simp_all` (158ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'ext' `congr` (+2 later steps) can be replaced with `aesop` (293ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'ext' `funext x a` (+1 later steps) can be replaced with `aesop` (240ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'ext' `exact h x a` can be replaced with `aesop` (46ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'ext' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[6665, 6810, 6812]
+SOA/Stream/Semimeasure.lean:172:0: warning: Imports increased by 10 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset, Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+New imports: [Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'apply_le_one' sOA/Stream/Semimeasure.lean:172:0: warning: Imports increased by 10 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Algebra.BigOperators.Ring.Finset, Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+New imports: [Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'apply_le_one' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[6812, 7007, 7009]
+SOA/Stream/Semimeasure.lean:176:0: warning: Imports increased by 9 to
+[Mathlib.Basic.ENNReal.Inv,
+ Mathlib.Computability.Primrec.Basic,
+ Mathlib.Algebra.BigOperators.Ring.Finset,
+ Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+New imports: [Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'apply_ne_top' sOA/Stream/Semimeasure.lean:176:0: warning: Imports increased by 9 to
+[Mathlib.Basic.ENNReal.Inv,
+ Mathlib.Computability.Primrec.Basic,
+ Mathlib.Algebra.BigOperators.Ring.Finset,
+ Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+New imports: [Mathlib.Algebra.Order.BigOperators.Group.Finset]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'apply_ne_top' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[7009, 7152, 7154]
+SOA/Stream/Semimeasure.lean:179:73: warning: source context
+'ends. -/ d'
+'ends.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'IsStochastic' sOA/Stream/Semimeasure.lean:179:73: warning: source context
+'ends. -/ d'
+'ends.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'IsStochastic' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[7154, 7299, 7301]
+SOA/Stream/Semimeasure.lean:182:88: warning: source context
+' `t`. -/ n'
+' `t`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProbFrom' sOA/Stream/Semimeasure.lean:182:88: warning: source context
+' `t`. -/ n'
+' `t`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProbFrom' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[7301, 7553, 7555]
+SOA/Stream/Semimeasure.lean:187:91: warning: source context
+'ᵢ`. -/ n'
+'ᵢ`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProb' sOA/Stream/Semimeasure.lean:187:91: warning: source context
+'ᵢ`. -/ n'
+'ᵢ`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProb' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[7555, 7766, 7768]
+'pathProbFrom_nil' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[7768, 7869, 7871]
+'pathProbFrom_cons' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[7871, 8046, 8048]
+`simp` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (27ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_append' `simp` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_append' `simp` can be replaced with `aesop` (27ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_append' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[8048, 8406, 8408]
+'pathProb_nil' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[8408, 8481, 8483]
+'pathProb_append' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[8483, 8669, 8671]
+'pathProb_append_singleton' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[8671, 8873, 8875]
+SOA/Stream/Semimeasure.lean:213:49: warning: source context
+'sure. -/ t'
+'sure.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'isSemimeasure_pathProb' sOA/Stream/Semimeasure.lean:213:49: warning: source context
+'sure. -/ t'
+'sure.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'isSemimeasure_pathProb' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[8875, 9351, 9353]
+'pathProb_ne_top' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[9353, 9471, 9473]
+SOA/Stream/Semimeasure.lean:227:56: warning: source context
+'sure. -/ t'
+'sure.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'isMeasure_pathProb' sOA/Stream/Semimeasure.lean:227:56: warning: source context
+'sure. -/ t'
+'sure.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'isMeasure_pathProb' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[9473, 9748, 9750]
+SOA/Stream/Semimeasure.lean:235:14: warning: source context
+'ties. -/ t'
+'ties.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_pathProb' sOA/Stream/Semimeasure.lean:235:14: warning: source context
+'ties. -/ t'
+'ties.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_pathProb' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[9750, 10099, 10101]
+SOA/Stream/Semimeasure.lean:240:74: warning: source context
+'rnel. -/ t'
+'rnel.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_pathProb_singleton' sOA/Stream/Semimeasure.lean:240:74: warning: source context
+'rnel. -/ t'
+'rnel.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'cond_pathProb_singleton' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[10101, 10394, 10396]
+`rfl` can be replaced with `simp_all` (5ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rfl` can be replaced with `aesop` (9ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`· refine ih fun s a hs => ?_` can be replaced with `grind` (85ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`· refine ih fun s a hs => ?_` can be replaced with `simp_all` (214ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`· refine ih fun s a hs => ?_` can be replaced with `aesop` (77ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `grind` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simp` can be replaced with `simp_all` (98ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (213ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:255:6: warning: replace the proof with 'grind': refine ih fun s a hs => ?_;
+  have := h (b :: s) a (by simpa using hs);
+  simpa using this
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+SOA/Stream/Semimeasure.lean:255:6: warning: 'grind' is slower than the original: 63652 -> 267251
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+`refine ih fun s a hs => ?_` (+2 later steps) can be replaced with `grind` (39ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`have := h (b :: s) a (by simpa using hs)` (+1 later steps) can be replaced with `grind` (33ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simpa using this` can be replaced with `grind` (10ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`refine ih fun s a hs => ?_` (+2 later steps) can be replaced with `simp_all` (182ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`have := h (b :: s) a (by simpa using hs)` (+1 later steps) can be replaced with `simp_all` (131ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simpa using this` can be replaced with `simp_all` (147ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`refine ih fun s a hs => ?_` (+2 later steps) can be replaced with `aesop` (158ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`have := h (b :: s) a (by simpa using hs)` (+1 later steps) can be replaced with `aesop` (176ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simpa using this` can be replaced with `aesop` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simpa using hs` can be replaced with `grind` (8ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simpa using hs` can be replaced with `simp_all` (107ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simpa using hs` can be replaced with `aesop` (138ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:245:74: warning: source context
+'path. -/ t'
+'path.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProbFrom_congr' `rfl` can be replaced with `simp_all` (5ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_congr' `rfl` can be replaced with `aesop` (9ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_congr' `· refine ih fun s a hs => ?_` can be replaced with `grind` (85ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'pathProbFrom_congr' `· refine ih fun s a hs => ?_` can be replaced with `simp_all` (214ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_congr' `· refine ih fun s a hs => ?_` can be replaced with `aesop` (77ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_congr' `simp` can be replaced with `grind` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'pathProbFrom_congr' `simp` can be replaced with `simp_all` (98ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_congr' `simp` can be replaced with `aesop` (213ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_congr' sOA/Stream/Semimeasure.lean:255:6: warning: replace the proof with 'grind': refine ih fun s a hs => ?_;
+  have := h (b :: s) a (by simpa using hs);
+  simpa using this
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+'pathProbFrom_congr' sOA/Stream/Semimeasure.lean:255:6: warning: 'grind' is slower than the original: 63652 -> 267251
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+'pathProbFrom_congr' `refine ih fun s a hs => ?_` (+2 later steps) can be replaced with `grind` (39ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'pathProbFrom_congr' `have := h (b :: s) a (by simpa using hs)` (+1 later steps) can be replaced with `grind` (33ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'pathProbFrom_congr' `simpa using this` can be replaced with `grind` (10ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'pathProbFrom_congr' `refine ih fun s a hs => ?_` (+2 later steps) can be replaced with `simp_all` (182ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_congr' `have := h (b :: s) a (by simpa using hs)` (+1 later steps) can be replaced with `simp_all` (131ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_congr' `simpa using this` can be replaced with `simp_all` (147ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_congr' `refine ih fun s a hs => ?_` (+2 later steps) can be replaced with `aesop` (158ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_congr' `have := h (b :: s) a (by simpa using hs)` (+1 later steps) can be replaced with `aesop` (176ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_congr' `simpa using this` can be replaced with `aesop` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_congr' `simpa using hs` can be replaced with `grind` (8ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'pathProbFrom_congr' `simpa using hs` can be replaced with `simp_all` (107ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProbFrom_congr' `simpa using hs` can be replaced with `aesop` (138ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProbFrom_congr' sOA/Stream/Semimeasure.lean:245:74: warning: source context
+'path. -/ t'
+'path.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProbFrom_congr' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[10396, 10939, 10941]
+`simpa using hκ` can be replaced with `grind` (5ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simpa using hκ` can be replaced with `simp_all` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simpa using hκ` can be replaced with `aesop` (80ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProb_congr' `simpa using hκ` can be replaced with `grind` (5ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'pathProb_congr' `simpa using hκ` can be replaced with `simp_all` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProb_congr' `simpa using hκ` can be replaced with `aesop` (80ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProb_congr' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[10941, 11145, 11147]
+SOA/Stream/Semimeasure.lean:263:70: warning: source context
+'sure. -/ n'
+'sure.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'ofSemimeasure' sOA/Stream/Semimeasure.lean:263:70: warning: source context
+'sure. -/ n'
+'sure.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'ofSemimeasure' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[11147, 11470, 11472]
+`rw [pathProb_nil, hnil]` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rw [pathProb_nil, hnil]` can be replaced with `aesop` (27ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Stream/Semimeasure.lean:270:93: warning: source context
+'ties. -/ t'
+'ties.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProb_ofSemimeasure' `rw [pathProb_nil, hnil]` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'pathProb_ofSemimeasure' `rw [pathProb_nil, hnil]` can be replaced with `aesop` (27ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'pathProb_ofSemimeasure' sOA/Stream/Semimeasure.lean:270:93: warning: source context
+'ties. -/ t'
+'ties.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'pathProb_ofSemimeasure' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[11472, 12074, 12076]
+[12076, 12086, 12088]
+[12088, 12102, 12103]
+SOA/Stream/Semimeasure.lean:1:7: warning: unneeded import 'SOA.Solomonoff.Measure'
+SOA/Stream/Semimeasure.lean:1:0: warning: -- missing imports
+import Mathlib.Basic.ENNReal.Basic
+import Mathlib.Algebra.BigOperators.Ring.Finset

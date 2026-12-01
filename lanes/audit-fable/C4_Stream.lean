@@ -16,7 +16,7 @@ example {W α : Type*} [Fintype W] (E : Experiment W Unit α) (w : W) (o : Unit)
 
 /-- (b) The address bridge that the n-fold world actually yields is `leaky`
 (`incubator_address_rule`), and it is below the census rule on EVERY history, by 2^{-#heads}. -/
-theorem leaky_mul_eq_halfer (x : List Bool) :
+theorem audit_leaky_mul_eq_halfer (x : List Bool) :
     leaky.pathProb x * 2 ^ x.count true = halfer.pathProb x := by
   rw [leaky, halfer, pathProb_coinRule, pathProb_coinRule]
   have : ((4⁻¹ : ℝ≥0) ^ x.count true * 2⁻¹ ^ x.count false) * 2 ^ x.count true =
@@ -32,7 +32,7 @@ theorem leaky_mul_eq_halfer (x : List Bool) :
     exact key _ _ _ h2
   exact_mod_cast this
 
-theorem leaky_le_halfer (x : List Bool) : leaky.pathProb x ≤ halfer.pathProb x := by
+theorem audit_leaky_le_halfer (x : List Bool) : leaky.pathProb x ≤ halfer.pathProb x := by
   rw [← leaky_mul_eq_halfer]
   exact le_mul_of_one_le_right' (one_le_pow₀ (by norm_num))
 

@@ -1,0 +1,289 @@
+import SOA.Solomonoff.Measure
+
+/-!
+# Semimeasures and kernels on finite streams
+
+The objects of Armstrong's *Stream of Observations Assumption* (SOA) are probabilities of finite
+observation histories. This file fixes the vocabulary for hypotheses about a stream, with no
+observer type and no worlds: a hypothesis is a *semimeasure* on `List α`.
+
+## Main definitions
+
+* `IsSemimeasure ν`: `ν [] ≤ 1` and `∑ a, ν (h ++ [a]) ≤ ν h`. The missing mass is the
+  probability that the stream ends.
+* `IsMeasure μ`: equality in both places (finite alphabet).
+* `cond ν h h' = ν (h ++ h') / ν h`: Armstrong's `P(h' | h)`.
+* `Kernel α`: a sub-probability distribution on the next symbol at every node of the prefix tree,
+  and `Kernel.pathProb`, the semimeasure it generates. `Kernel.ofSemimeasure` goes back.
+
+## Main results
+
+* `isSemimeasure_M`: Solomonoff's `M U` is a semimeasure, and `cond (M U)` is
+  `SOA.Solomonoff.cond U`.
+* `IsSemimeasure.cond`: conditioning on a history gives a semimeasure on continuations.
+* `Kernel.isSemimeasure_pathProb`, `Kernel.isMeasure_pathProb`, `Kernel.pathProb_ofSemimeasure`:
+  semimeasures with `ν [] = 1` and kernels are the same thing.
+-/
+
+open scoped ENNReal
+
+namespace SOA.Stream
+
+variable {α : Type*}
+
+/-! ### Semimeasures -/
+
+/-- A semimeasure on finite streams over `α`: the empty history has probability at most `1`, and
+the one-symbol continuations of `h` have total probability at most that of `h`. -/
+structure IsSemimeasure (ν : List α → ℝ≥0∞) : Prop where
+  /-- The empty history has probability at most `1`. -/
+  nil_le : ν [] ≤ 1
+  /-- The one-symbol continuations of a history have total probability at most its own. -/
+  superadditive : ∀ (h : List α) (s : Finset α), ∑ a ∈ s, ν (h ++ [a]) ≤ ν h
+
+/-- A probability measure on streams over a finite alphabet, given by its values on finite
+histories. -/
+structure IsMeasure [Fintype α] (μ : List α → ℝ≥0∞) : Prop where
+  /-- The empty history has probability `1`. -/
+  nil : μ [] = 1
+  /-- The one-symbol continuations of a history have exactly its probability in total. -/
+  additive : ∀ h : List α, ∑ a, μ (h ++ [a]) = μ h
+
+/-- Armstrong's conditional probability `P(h' | h) = P(h ++ h') / P(h)` of the continuation `h'`
+after the history `h`. -/
+noncomputable def cond (ν : List α → ℝ≥0∞) (h h' : List α) : ℝ≥0∞ := ν (h ++ h') / ν h
+
+namespace IsSemimeasure
+
+variable {ν : List α → ℝ≥0∞}
+
+theorem append_singleton_le (hν : IsSemimeasure ν) (h : List α) (a : α) : ν (h ++ [a]) ≤ ν h := by
+  simpa using hν.superadditive h {a}
+
+/-- Longer histories are less probable. -/
+theorem append_le (hν : IsSemimeasure ν) (h h' : List α) : ν (h ++ h') ≤ ν h := by
+  induction h' using List.reverseRecOn with
+  | nil => simp
+  | append_singleton t a ih =>
+    rw [← List.append_assoc]
+    exact (hν.append_singleton_le _ a).trans ih
+
+theorem le_one (hν : IsSemimeasure ν) (h : List α) : ν h ≤ 1 := by
+  simpa using (hν.append_le [] h).trans hν.nil_le
+
+theorem ne_top (hν : IsSemimeasure ν) (h : List α) : ν h ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top (hν.le_one h)
+
+theorem append_eq_zero (hν : IsSemimeasure ν) {h : List α} (h0 : ν h = 0) (h' : List α) :
+    ν (h ++ h') = 0 :=
+  le_antisymm ((hν.append_le h h').trans h0.le) zero_le
+
+/-- Conditioning a semimeasure on a history gives a semimeasure on the continuations. -/
+protected theorem cond (hν : IsSemimeasure ν) (h : List α) : IsSemimeasure (cond ν h) where
+  nil_le := by
+    rw [Stream.cond, List.append_nil]
+    exact ENNReal.div_self_le_one
+  superadditive h' s := by
+    simp only [Stream.cond, div_eq_mul_inv]
+    rw [← Finset.sum_mul]
+    refine mul_le_mul_left ?_ _
+    simpa only [List.append_assoc] using hν.superadditive (h ++ h') s
+
+/-- A scalar multiple `c * ν` with `c ≤ 1` is a semimeasure. -/
+theorem const_mul (hν : IsSemimeasure ν) {c : ℝ≥0∞} (hc : c ≤ 1) :
+    IsSemimeasure fun h => c * ν h where
+  nil_le := (mul_le_mul' hc hν.nil_le).trans (by simp)
+  superadditive h s := by
+    rw [← Finset.mul_sum]
+    exact mul_le_mul_right (hν.superadditive h s) _
+
+end IsSemimeasure
+
+theorem IsMeasure.isSemimeasure [Fintype α] {μ : List α → ℝ≥0∞} (hμ : IsMeasure μ) :
+    IsSemimeasure μ where
+  nil_le := hμ.nil.le
+  superadditive h s := (Finset.sum_le_sum_of_subset (Finset.subset_univ s)).trans (hμ.additive h).le
+
+@[simp] theorem cond_nil (ν : List α → ℝ≥0∞) {h : List α} (h0 : ν h ≠ 0) (htop : ν h ≠ ⊤) :
+    cond ν h [] = 1 := by
+  rw [cond, List.append_nil, ENNReal.div_self h0 htop]
+
+theorem cond_le_one {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (h h' : List α) :
+    cond ν h h' ≤ 1 :=
+  ((hν.cond h).le_one h')
+
+/-- The chain rule `P(h' h'' | h) = P(h' | h) * P(h'' | h h')`. -/
+theorem cond_append {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (h h' h'' : List α) :
+    cond ν h (h' ++ h'') = cond ν h h' * cond ν (h ++ h') h'' := by
+  simp only [cond, ← List.append_assoc]
+  by_cases h0 : ν (h ++ h') = 0
+  · rw [h0, hν.append_eq_zero h0]
+    simp
+  · rw [mul_comm, ENNReal.div_mul_div_cancel h0 (hν.ne_top _)]
+
+/-- Reweighting by a conditional probability moves the weight to the longer history. -/
+theorem mul_div_mul_cond {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (c m : ℝ≥0∞)
+    (h h' : List α) : c * ν h / m * cond ν h h' = c * ν (h ++ h') / m := by
+  by_cases h0 : ν h = 0
+  · simp [cond, h0, hν.append_eq_zero h0]
+  · have hv : ν h * (ν h)⁻¹ = 1 := ENNReal.mul_inv_cancel h0 (hν.ne_top h)
+    simp only [cond, div_eq_mul_inv]
+    calc c * ν h * m⁻¹ * (ν (h ++ h') * (ν h)⁻¹)
+        = c * ν (h ++ h') * m⁻¹ * (ν h * (ν h)⁻¹) := by ring
+      _ = c * ν (h ++ h') * m⁻¹ := by rw [hv, mul_one]
+
+/-! ### Solomonoff's `M` -/
+
+section Solomonoff
+
+open SOA.Solomonoff
+
+variable {β : Type} [Primcodable β]
+
+/-- Solomonoff's `M U` is a semimeasure on streams. -/
+theorem isSemimeasure_M (U : MonoMachine β) : IsSemimeasure (M U) where
+  nil_le := (M_nil U).le
+  superadditive := sum_M_append_singleton_le U
+
+/-- `cond (M U)` is the predictive probability `SOA.Solomonoff.cond U`. -/
+theorem cond_M (U : MonoMachine β) (h h' : List β) : cond (M U) h h' = Solomonoff.cond U h h' :=
+  rfl
+
+end Solomonoff
+
+/-! ### Kernels on the prefix tree -/
+
+/-- A sub-probability kernel on the prefix tree of streams: at every history `h`, a distribution
+on the next symbol of total mass at most `1`. The missing mass is the probability that the
+stream ends at `h`. -/
+structure Kernel (α : Type*) [Fintype α] where
+  /-- The probability that `a` follows the history `h`. -/
+  toFun : List α → α → ℝ≥0∞
+  /-- The next-symbol probabilities at every history have total mass at most `1`. -/
+  sum_le_one : ∀ h, ∑ a, toFun h a ≤ 1
+
+namespace Kernel
+
+variable [Fintype α]
+
+instance : CoeFun (Kernel α) fun _ => List α → α → ℝ≥0∞ := ⟨Kernel.toFun⟩
+
+@[ext] theorem ext {κ κ' : Kernel α} (h : ∀ x a, κ x a = κ' x a) : κ = κ' := by
+  cases κ; cases κ'
+  congr
+  funext x a
+  exact h x a
+
+theorem apply_le_one (κ : Kernel α) (h : List α) (a : α) : κ h a ≤ 1 :=
+  (Finset.single_le_sum (f := fun a => κ h a) (fun _ _ => zero_le) (Finset.mem_univ a)).trans
+    (κ.sum_le_one h)
+
+theorem apply_ne_top (κ : Kernel α) (h : List α) (a : α) : κ h a ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top (κ.apply_le_one h a)
+
+/-- A kernel is *stochastic* when no mass is lost: the stream never ends. -/
+def IsStochastic (κ : Kernel α) : Prop := ∀ h, ∑ a, κ h a = 1
+
+/-- The probability that the kernel, started after the history `pre`, next produces `t`. -/
+noncomputable def pathProbFrom (κ : Kernel α) : List α → List α → ℝ≥0∞
+  | _, [] => 1
+  | pre, a :: t => κ pre a * pathProbFrom κ (pre ++ [a]) t
+
+/-- The semimeasure generated by a kernel: `pathProb κ [a₁, …, aₙ] = ∏ κ [a₁, …, aᵢ₋₁] aᵢ`. -/
+noncomputable def pathProb (κ : Kernel α) (h : List α) : ℝ≥0∞ := pathProbFrom κ [] h
+
+@[simp] theorem pathProbFrom_nil (κ : Kernel α) (pre : List α) : pathProbFrom κ pre [] = 1 := rfl
+
+@[simp] theorem pathProbFrom_cons (κ : Kernel α) (pre : List α) (a : α) (t : List α) :
+    pathProbFrom κ pre (a :: t) = κ pre a * pathProbFrom κ (pre ++ [a]) t := rfl
+
+theorem pathProbFrom_append (κ : Kernel α) (pre s t : List α) :
+    pathProbFrom κ pre (s ++ t) = pathProbFrom κ pre s * pathProbFrom κ (pre ++ s) t := by
+  induction s generalizing pre with
+  | nil => simp
+  | cons a s ih =>
+    rw [List.cons_append, pathProbFrom_cons, pathProbFrom_cons, ih, mul_assoc,
+      List.append_assoc, List.singleton_append]
+
+@[simp] theorem pathProb_nil (κ : Kernel α) : pathProb κ [] = 1 := rfl
+
+theorem pathProb_append (κ : Kernel α) (h h' : List α) :
+    pathProb κ (h ++ h') = pathProb κ h * pathProbFrom κ h h' := by
+  simpa [pathProb] using pathProbFrom_append κ [] h h'
+
+theorem pathProb_append_singleton (κ : Kernel α) (h : List α) (a : α) :
+    pathProb κ (h ++ [a]) = pathProb κ h * κ h a := by
+  rw [pathProb_append, pathProbFrom_cons, pathProbFrom_nil, mul_one]
+
+/-- The semimeasure of a kernel is a semimeasure. -/
+theorem isSemimeasure_pathProb (κ : Kernel α) : IsSemimeasure κ.pathProb where
+  nil_le := le_rfl
+  superadditive h s := by
+    simp only [pathProb_append_singleton]
+    rw [← Finset.mul_sum]
+    calc κ.pathProb h * ∑ a ∈ s, κ h a ≤ κ.pathProb h * 1 :=
+          mul_le_mul_right
+            ((Finset.sum_le_sum_of_subset (Finset.subset_univ s)).trans (κ.sum_le_one h)) _
+      _ = κ.pathProb h := mul_one _
+
+theorem pathProb_ne_top (κ : Kernel α) (h : List α) : κ.pathProb h ≠ ⊤ :=
+  κ.isSemimeasure_pathProb.ne_top h
+
+/-- The semimeasure of a stochastic kernel is a measure. -/
+theorem isMeasure_pathProb {κ : Kernel α} (hκ : κ.IsStochastic) : IsMeasure κ.pathProb where
+  nil := rfl
+  additive h := by
+    simp only [pathProb_append_singleton]
+    rw [← Finset.mul_sum, hκ h, mul_one]
+
+/-- Conditional probabilities of the generated semimeasure are the kernel's own path
+probabilities. -/
+theorem cond_pathProb (κ : Kernel α) {h : List α} (h0 : κ.pathProb h ≠ 0) (h' : List α) :
+    cond κ.pathProb h h' = pathProbFrom κ h h' := by
+  rw [cond, pathProb_append, mul_comm, ENNReal.mul_div_cancel_right h0 (κ.pathProb_ne_top h)]
+
+/-- The next-symbol prediction of the generated semimeasure is the kernel. -/
+theorem cond_pathProb_singleton (κ : Kernel α) {h : List α} (h0 : κ.pathProb h ≠ 0) (a : α) :
+    cond κ.pathProb h [a] = κ h a := by
+  rw [cond_pathProb κ h0, pathProbFrom_cons, pathProbFrom_nil, mul_one]
+
+/-- Path probabilities depend only on the kernel at the nodes on the path. -/
+theorem pathProbFrom_congr {κ κ' : Kernel α} {pre t : List α}
+    (h : ∀ s a, s ++ [a] <+: t → κ (pre ++ s) a = κ' (pre ++ s) a) :
+    pathProbFrom κ pre t = pathProbFrom κ' pre t := by
+  induction t generalizing pre with
+  | nil => rfl
+  | cons b t ih =>
+    rw [pathProbFrom_cons, pathProbFrom_cons]
+    congr 1
+    · simpa using h [] b (by simp)
+    · refine ih fun s a hs => ?_
+      have := h (b :: s) a (by simpa using hs)
+      simpa using this
+
+theorem pathProb_congr {κ κ' : Kernel α} {h : List α}
+    (hκ : ∀ s a, s ++ [a] <+: h → κ s a = κ' s a) : κ.pathProb h = κ'.pathProb h :=
+  pathProbFrom_congr (pre := []) (by simpa using hκ)
+
+/-- The kernel of one-step conditional probabilities of a semimeasure. -/
+noncomputable def ofSemimeasure (ν : List α → ℝ≥0∞) (hν : IsSemimeasure ν) : Kernel α where
+  toFun h a := cond ν h [a]
+  sum_le_one h := by
+    have := (hν.cond h).superadditive [] Finset.univ
+    exact this.trans (hν.cond h).nil_le
+
+/-- A semimeasure with `ν [] = 1` is generated by its own one-step conditional probabilities. -/
+theorem pathProb_ofSemimeasure {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (hnil : ν [] = 1)
+    (h : List α) : (ofSemimeasure ν hν).pathProb h = ν h := by
+  induction h using List.reverseRecOn with
+  | nil => rw [pathProb_nil, hnil]
+  | append_singleton t a ih =>
+    rw [pathProb_append_singleton, ih]
+    change ν t * (ν (t ++ [a]) / ν t) = ν (t ++ [a])
+    by_cases h0 : ν t = 0
+    · rw [h0, hν.append_eq_zero h0, zero_mul]
+    · rw [ENNReal.mul_div_cancel h0 (hν.ne_top t)]
+
+end Kernel
+
+end SOA.Stream
