@@ -448,6 +448,95 @@ def sharedLife : Side → ℕ → ℚ := fun _ n => 1 / ((n : ℚ) + 2)
 ```
 
 
+## `SOA/Bostrom.lean`
+
+```lean
+/-- Prior odds of world `w₁` against world `w₂`. -/
+noncomputable def priorOdds [MeasurableSpace W] (μ : Measure W) (w₁ w₂ : W) : ℝ≥0∞ :=
+  μ {w₁} / μ {w₂}
+```
+
+```lean
+/-- Posterior odds of world `w₁` against world `w₂` from the bare fact "I am observer `o`". -/
+noncomputable def labelOdds [MeasurableSpace W] (μ : Measure W) (b : Bridge W O) (o : O)
+    (w₁ w₂ : W) : ℝ≥0∞ :=
+  labelPost μ b o {w₁} / labelPost μ b o {w₂}
+```
+
+```lean
+/-- Posterior odds of world `w₁` against world `w₂` given the history `h`. -/
+noncomputable def postOdds [MeasurableSpace W] [Fintype O] (μ : Measure W) (b : Bridge W O)
+    (K : O → H → ℝ≥0∞) (h : H) (w₁ w₂ : W) : ℝ≥0∞ :=
+  post μ b K h {w₁} / post μ b K h {w₂}
+```
+
+```lean
+/-- `(s₁ m₁) / (s₂ m₂) = (m₁ / m₂) (s₁ / s₂)` when `s₂` is neither `0` nor `∞`. -/
+lemma mul_div_mul_eq_div_mul_div (s₁ s₂ m₁ m₂ : ℝ≥0∞) (hs0 : s₂ ≠ 0) (hst : s₂ ≠ ∞) :
+    s₁ * m₁ / (s₂ * m₂) = m₁ / m₂ * (s₁ / s₂)
+```
+
+```lean
+/-- Normalisation cancels in a ratio of posteriors. -/
+lemma div_div_div_cancel (a c Z : ℝ≥0∞) (hZ0 : Z ≠ 0) (hZ : Z ≠ ∞) : a / Z / (c / Z) = a / c
+```
+
+```lean
+/-- Label odds are ratios of `sel · o` weighted by the prior. -/
+theorem labelOdds_eq [MeasurableSpace W] [MeasurableSingletonClass W] (μ : Measure W)
+    (b : Bridge W O) (o : O) (w₁ w₂ : W) (hZ0 : ∫⁻ w, b.sel w o ∂μ ≠ 0)
+    (hZ : ∫⁻ w, b.sel w o ∂μ ≠ ∞) :
+    labelOdds μ b o w₁ w₂ = b.sel w₁ o * μ {w₁} / (b.sel w₂ o * μ {w₂})
+```
+
+```lean
+/-- Posterior odds are ratios of `joint` weights. -/
+theorem postOdds_eq [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
+    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H) (w₁ w₂ : W)
+    (hZ0 : joint μ b K h Set.univ ≠ 0) (hZ : joint μ b K h Set.univ ≠ ∞) :
+    postOdds μ b K h w₁ w₂ =
+      (∑ o, b.sel w₁ o * K o h) * μ {w₁} / ((∑ o, b.sel w₂ o * K o h) * μ {w₂})
+```
+
+```lean
+theorem censusBridge_sel_le_one (R : W → Finset O) (w : W) (o : O) :
+    (censusBridge R).sel w o ≤ 1
+```
+
+```lean
+theorem lintegral_censusBridge_ne_top (μ : Measure W) [IsFiniteMeasure μ] (R : W → Finset O)
+    (o : O) : ∫⁻ w, (censusBridge R).sel w o ∂μ ≠ ∞
+```
+
+```lean
+theorem lintegral_sel_ne_zero (μ : Measure W) (b : Bridge W O) (o : O) (w : W)
+    (hs : b.sel w o ≠ 0) (hμ : μ {w} ≠ 0) : ∫⁻ w, b.sel w o ∂μ ≠ 0
+```
+
+```lean
+theorem censusBridge_sel_of_mem (R : W → Finset O) {w : W} {o : O} (h : o ∈ R w) :
+    (censusBridge R).sel w o = ((R w).card : ℝ≥0∞)⁻¹
+```
+
+```lean
+/-- **Census (SSA) odds.** For an observer `o` in the reference class of both worlds, the census
+bridge multiplies the prior odds of `w₁` against `w₂` by `|R w₂| / |R w₁|`: it favours the world
+with the smaller reference class. -/
+theorem labelOdds_censusBridge (μ : Measure W) [IsFiniteMeasure μ] (R : W → Finset O) (o : O)
+    {w₁ w₂ : W} (h₁ : o ∈ R w₁) (h₂ : o ∈ R w₂) (hμ : μ {w₁} ≠ 0) :
+    labelOdds μ (censusBridge R) o w₁ w₂ = priorOdds μ w₁ w₂ * ((R w₂).card / (R w₁).card)
+```
+
+```lean
+/-- **Address (SIA) odds.** A fixed-address bridge leaves the prior odds between two worlds in
+which `o` exists unchanged, however many other observers either world contains. -/
+theorem labelOdds_addressBridge (μ : Measure W) [IsFiniteMeasure μ] (alive : W → O → Prop)
+    [∀ w o, Decidable (alive w o)] {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (o : O) {w₁ w₂ : W}
+    (h₁ : alive w₁ o) (h₂ : alive w₂ o) (hμ : μ {w₁} ≠ 0) :
+    labelOdds μ (addressBridge alive c) o w₁ w₂ = priorOdds μ w₁ w₂
+```
+
+
 ## `SOA/ContentAddressed.lean`
 
 ```lean
@@ -5875,6 +5964,9 @@ theorem isProgramMachine_firstBit :
 probability `1/2`. -/
 theorem M_firstBit_true : M firstBit [true] = 2⁻¹
 ```
+
+
+## `SOA/Solomonoff/Muller.lean`
 
 
 ## `SOA/Solomonoff/PrefixUniversal.lean`
