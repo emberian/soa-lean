@@ -1912,6 +1912,160 @@ theorem early_both_mix (n : ℕ) (c : List Signal) (W W' : ℝ≥0∞) :
 ```
 
 
+## `SOA/DSIA.lean`
+
+```lean
+/-- The Simpson index `q² = ∑ₐ q(a)²`, the expected probability of the agent type. -/
+def simpson {A : Type*} [Fintype A] (q : A → ℝ) : ℝ :=
+  ∑ a, q a ^ 2
+```
+
+```lean
+/-- D-SIA's posterior over worlds: `p(w)` reweighted to `p(w)/q_w²` and normalised. -/
+noncomputable def dsiaPost {W A : Type*} [Fintype W] [Fintype A] (p : W → ℝ) (q : W → A → ℝ)
+    (E : Finset W) : ℝ :=
+  (∑ w ∈ E, p w / simpson (q w)) / ∑ w, p w / simpson (q w)
+```
+
+```lean
+/-- The uniform distribution on a nonempty finite set of types `S`. -/
+noncomputable def unif {A : Type*} (S : Finset A) [DecidableEq A] : A → ℝ :=
+  fun a => if a ∈ S then 1 / S.card else 0
+```
+
+```lean
+theorem simpson_uniform {A : Type*} [Fintype A] [DecidableEq A] {S : Finset A}
+    (hS : S.Nonempty) : simpson (unif S) = 1 / S.card
+```
+
+```lean
+/-- **Uniform `q_w` gives C-SIA**: D-SIA weighs world `w` by `p(w) · n_w`. -/
+theorem dsiaPost_uniform {W A : Type*} [Fintype W] [Fintype A] [DecidableEq A] (p : W → ℝ)
+    (S : W → Finset A) (hS : ∀ w, (S w).Nonempty) (E : Finset W) :
+    dsiaPost p (fun w => unif (S w)) E =
+      (∑ w ∈ E, p w * (S w).card) / ∑ w, p w * (S w).card
+```
+
+```lean
+/-- `(q × r)² = q² r²`. -/
+theorem simpson_prod {A B : Type*} [Fintype A] [Fintype B] (q : A → ℝ) (r : B → ℝ) :
+    simpson (fun x : A × B => q x.1 * r x.2) = simpson q * simpson r
+```
+
+```lean
+/-- **Even refinements change nothing**: splitting every agent type of every world by the same
+distribution `r` leaves D-SIA's posterior unchanged. -/
+theorem dsiaPost_refine {W A B : Type*} [Fintype W] [Fintype A] [Fintype B] (p : W → ℝ)
+    (q : W → A → ℝ) (r : B → ℝ) (hr : simpson r ≠ 0) (E : Finset W) :
+    dsiaPost p (fun w (x : A × B) => q w x.1 * r x.2) E = dsiaPost p q E
+```
+
+```lean
+/-- `q(O)`: the probability of the types that observe `O`. -/
+def qObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a else 0
+```
+
+```lean
+/-- `q²_O = ∑_{a observes O} q(a)²`. -/
+def simpsonObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a ^ 2 else 0
+```
+
+```lean
+/-- The conditional distribution `q | O`. -/
+noncomputable def condObs (o : Ω) : A → ℝ := fun a => if obs a = o then q a / qObs q obs o else 0
+```
+
+```lean
+/-- Armstrong's ratio of early-anchor to late-anchor weight,
+`D(O) = q(O) (q|O)² / q²`. -/
+noncomputable def anchorRatio (o : Ω) : ℝ :=
+  qObs q obs o * simpson (condObs q obs o) / simpson q
+```
+
+```lean
+theorem simpson_condObs (o : Ω) :
+    simpson (condObs q obs o) = simpsonObs q obs o / qObs q obs o ^ 2
+```
+
+```lean
+theorem sum_simpsonObs : ∑ o, simpsonObs q obs o = simpson q
+```
+
+```lean
+theorem simpsonObs_eq_zero_of_qObs {o : Ω} (hq : ∀ a, 0 ≤ q a) (h0 : qObs q obs o = 0) :
+    simpsonObs q obs o = 0
+```
+
+```lean
+/-- **D-SIA's anchor shift is a martingale** (Armstrong's footnote): delaying the anchor past
+observation `O` multiplies `w`'s weight by `D(O)`, and `E[D] = ∑_O q(O) D(O) = 1`. -/
+theorem sum_qObs_mul_anchorRatio (hq : ∀ a, 0 ≤ q a) (hs : simpson q ≠ 0) :
+    ∑ o, qObs q obs o * anchorRatio q obs o = 1
+```
+
+```lean
+/-- **For uniform `q` (C-SIA) the anchor ratio is identically `1`** on every observation some
+type makes. -/
+theorem anchorRatio_uniform [DecidableEq A] {S : Finset A} (hS : S.Nonempty) (o : Ω)
+    (ho : qObs (unif S) obs o ≠ 0) : anchorRatio (unif S) obs o = 1
+```
+
+```lean
+/-- **The anchor ratio is not identically `1`**: `q = (1/2, 1/4, 1/4)` with the first type
+observing `O₁` and the others `O₂` gives `D(O₁) = 4/3`. So D-SIA's answer depends on the anchor
+(only its expectation does not). -/
+theorem anchorRatio_example :
+    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] false = 4 / 3
+```
+
+```lean
+/-- **`λ`-modal control**: if some type has probability at least `λ ≥ 0`, then `q² ≥ λ²`, so the
+reweighting `1/q²` is at most `1/λ²`. -/
+theorem sq_le_simpson_of_le {A : Type*} [Fintype A] (q : A → ℝ) {lam : ℝ} (hl : 0 ≤ lam)
+    {a : A} (ha : lam ≤ q a) : lam ^ 2 ≤ simpson q
+```
+
+```lean
+/-- **`1/q²` is finite with infinitely many agent types**: for any probability distribution over
+a countable set of types, `q² = ∑' q(a)²` is summable, positive, and at most `1`. -/
+theorem simpson_tsum_pos {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
+    (h1 : ∑' a, q a = 1) : Summable (fun a => q a ^ 2) ∧ 0 < ∑' a, q a ^ 2
+```
+
+```lean
+theorem simpson_tsum_le_one {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
+    (h1 : ∑' a, q a = 1) : ∑' a, q a ^ 2 ≤ 1
+```
+
+```lean
+/-- **C-SIA's divergent reweighting** (post III, problem 1): world `n ≥ 1` with prior `2⁻ⁿ`
+and `4ⁿ` copies gets SIA weight `2⁻ⁿ · 4ⁿ = 2ⁿ`, which is not summable, though the prior is. -/
+theorem not_summable_csia_divergent :
+    Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n) ∧ ¬ Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n * 4 ^ n)
+```
+
+```lean
+/-- Galaxy-density type distributions in Infinite Sleeping Beauty with errors. World `true` is
+tails: room 1 with `1/2 + ε/2` (a fraction `ε` of galaxies are erroneous and have only room 1),
+room 2 with `1/2 - ε/2`. World `false` is heads: everyone in room 1. -/
+noncomputable def errorsQ (ε : ℝ) (w : Bool) : Fin 2 → ℝ :=
+  if w then ![1 / 2 + ε / 2, 1 / 2 - ε / 2] else ![1, 0]
+```
+
+```lean
+/-- **Infinite Sleeping Beauty with errors**: with a fair coin, D-SIA gives tails exactly
+`2/(3 + ε²)`; `ε = 0` is the error-free `2/3`. -/
+theorem dsiaPost_errors (ε : ℝ) :
+    dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / (3 + ε ^ 2)
+```
+
+```lean
+/-- Armstrong's numbers for `ε = 10⁻¹²`: tails is within `10⁻²⁷` of `2/3 - 2.222 × 10⁻²⁵`. -/
+theorem dsiaPost_errors_trillion :
+    |dsiaPost (fun _ => 1 / 2) (errorsQ (1 / 10 ^ 12)) {true} - (2 / 3 - 2.222e-25)| < 1e-27
+```
+
+
 ## `SOA/Decision.lean`
 
 ```lean
@@ -2706,6 +2860,211 @@ theorem census_average_values :
 /-- The slot average with the numbers filled in. -/
 theorem slot_average_values :
     (3⁻¹ : ℝ≥0∞) = 2 / 3 * 2⁻¹ + 3⁻¹ * 0
+```
+
+
+## `SOA/DutchBooks.lean`
+
+```lean
+/-- A bet: Beauty's net payoff on each outcome. -/
+abbrev BetQ := Coin → ℚ
+```
+
+```lean
+/-- Sunday acceptance: positive expectation at the fair coin. -/
+def SundayAccepts (u : BetQ) : Prop := 0 < (u .H + u .T) / 2
+```
+
+```lean
+/-- Net payoff of Hitchcock's protocol: `u₀` once, `u₁` at every awakening. -/
+def net (u₀ u₁ : BetQ) : Coin → ℚ
+  | .H => u₀ .H + u₁ .H
+  | .T => u₀ .T + 2 * u₁ .T
+```
+
+```lean
+/-- A Dutch book against the awakening acceptance rule `accepts`. -/
+def DutchBook (accepts : BetQ → Prop) (u₀ u₁ : BetQ) : Prop :=
+  SundayAccepts u₀ ∧ accepts u₁ ∧ net u₀ u₁ .H < 0 ∧ net u₀ u₁ .T < 0
+```
+
+```lean
+/-- Thirder odds: positive expected payoff summed over awakenings (`= SOA.totalEV`). -/
+def ThirderOdds (u : BetQ) : Prop := 0 < u .H + 2 * u .T
+```
+
+```lean
+theorem thirderOdds_iff_totalEV (u : BetQ) : ThirderOdds u ↔ 0 < SOA.totalEV u
+```
+
+```lean
+/-- **Thirder odds are immune** (Briggs §3.4; Hitchcock's Table III). -/
+theorem not_dutchBook_of_thirderOdds {accepts : BetQ → Prop}
+    (h : ∀ u, accepts u → ThirderOdds u) (u₀ u₁ : BetQ) : ¬ DutchBook accepts u₀ u₁
+```
+
+```lean
+/-- **Any accepted awakening bet with negative total value completes to a Dutch book.** -/
+theorem exists_dutchBook_of_accepts {accepts : BetQ → Prop} {u₁ : BetQ} (h1 : accepts u₁)
+    (ht : u₁ .H + 2 * u₁ .T < 0) : ∃ u₀, DutchBook accepts u₀ u₁
+```
+
+```lean
+/-- **Linear acceptance rules.** Accepting `u₁` iff `d_H u₁ H + d_T u₁ T > 0`. -/
+def LinAccepts (dH dT : ℚ) (u : BetQ) : Prop := 0 < dH * u .H + dT * u .T
+```
+
+```lean
+/-- **A linear rule can be booked iff its odds are not thirder odds**, `d_T ≠ 2 d_H`. -/
+theorem exists_dutchBook_linear_iff {dH dT : ℚ} (hH : 0 ≤ dH) (hT : 0 ≤ dT) (h : 0 < dH + dT) :
+    (∃ u₀ u₁, DutchBook (LinAccepts dH dT) u₀ u₁) ↔ dT ≠ 2 * dH
+```
+
+```lean
+/-- Causal expected value at one awakening, with credence `p` in heads. -/
+def cdtEV (p : ℚ) (u : BetQ) : ℚ := p * u .H + (1 - p) * u .T
+```
+
+```lean
+/-- Evidential expected value: the acceptance at the other awakening (on tails) is linked. -/
+def edtEV (p : ℚ) (u : BetQ) : ℚ := p * u .H + (1 - p) * (2 * u .T)
+```
+
+```lean
+/-- **Causal agents can be booked iff `p ≠ 1/3`** (Hitchcock §6; Briggs §3.2, §3.5). -/
+theorem exists_dutchBook_cdt_iff {p : ℚ} (h0 : 0 ≤ p) (h1 : p ≤ 1) :
+    (∃ u₀ u₁, DutchBook (fun u => 0 < cdtEV p u) u₀ u₁) ↔ p ≠ 1 / 3
+```
+
+```lean
+/-- **Evidential agents can be booked iff `p ≠ 1/2`** (Briggs §3.3, §3.5). -/
+theorem exists_dutchBook_edt_iff {p : ℚ} (h0 : 0 ≤ p) (h1 : p ≤ 1) :
+    (∃ u₀ u₁, DutchBook (fun u => 0 < edtEV p u) u₀ u₁) ↔ p ≠ 1 / 2
+```
+
+```lean
+/-- Briggs's bet (9) with `ε = 1`: Sunday, `-13` on heads, `16` on tails. -/
+def hitchcockSunday : BetQ := fun c => match c with | .H => -13 | .T => 16
+```
+
+```lean
+/-- Briggs's bet (10) with `ε = 1`: each awakening, `11` on heads, `-9` on tails. -/
+def hitchcockWake : BetQ := fun c => match c with | .H => 11 | .T => -9
+```
+
+```lean
+/-- **Hitchcock's book** against the causal halfer: she loses `2` whatever the coin. -/
+theorem hitchcock_book :
+    DutchBook (fun u => 0 < cdtEV (1 / 2) u) hitchcockSunday hitchcockWake ∧
+      net hitchcockSunday hitchcockWake .H = -2 ∧ net hitchcockSunday hitchcockWake .T = -2
+```
+
+```lean
+/-- Briggs's bet (11) with `ε = 1`: Sunday, `17` on heads, `-14` on tails. -/
+def briggsSunday : BetQ := fun c => match c with | .H => 17 | .T => -14
+```
+
+```lean
+/-- Briggs's bet (12) with `ε = 1`: each awakening, `-19` on heads, `6` on tails. -/
+def briggsWake : BetQ := fun c => match c with | .H => -19 | .T => 6
+```
+
+```lean
+/-- **Briggs's book** against the evidential thirder: she loses `2` whatever the coin. -/
+theorem briggs_book :
+    DutchBook (fun u => 0 < edtEV (1 / 3) u) briggsSunday briggsWake ∧
+      net briggsSunday briggsWake .H = -2 ∧ net briggsSunday briggsWake .T = -2
+```
+
+```lean
+/-- The causal halfer refuses Briggs's awakening bet and the evidential thirder refuses
+Hitchcock's: each book catches exactly one of the two. -/
+theorem books_are_specific :
+    ¬ 0 < edtEV (1 / 3) hitchcockWake ∧ ¬ 0 < cdtEV (1 / 2) briggsWake
+```
+
+```lean
+/-- Causal thirder: two thirds of the expected total. -/
+theorem cdtEV_third (u : BetQ) : cdtEV (1 / 3) u = 2 / 3 * SOA.totalEV u
+```
+
+```lean
+/-- Causal halfer: the expected average. -/
+theorem cdtEV_half (u : BetQ) : cdtEV (1 / 2) u = SOA.averageEV u
+```
+
+```lean
+/-- Evidential halfer: the expected total. -/
+theorem edtEV_half (u : BetQ) : edtEV (1 / 2) u = SOA.totalEV u
+```
+
+```lean
+/-- The evidential thirder's odds are neither the total's nor the average's: there are bets
+it accepts that each of them refuses. -/
+theorem edtEV_third_not_total_not_average :
+    (0 < edtEV (1 / 3) briggsWake ∧ SOA.totalEV briggsWake < 0) ∧
+      (0 < edtEV (1 / 3) briggsWake ∧ SOA.averageEV briggsWake < 0)
+```
+
+```lean
+/-- **SOA's slot egoist is a causal thirder** (`Decision.postEV_slot_of_shared`). -/
+theorem postEV_slot_eq_cdtEV (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h)
+    (hA : K .A h ≠ 0) (u : BetQ) : SOA.postEV SOA.slot K h u = cdtEV (1 / 3) u
+```
+
+```lean
+/-- **SOA's census egoist is a causal halfer** (`Decision.postEV_census_of_shared`). -/
+theorem postEV_census_eq_cdtEV (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h)
+    (hA : K .A h ≠ 0) (u : BetQ) : SOA.postEV SOA.census K h u = cdtEV (1 / 2) u
+```
+
+```lean
+theorem mix_symmetric (a c : ℚ) : (SOA.mix a c SOA.slot SOA.census).Symmetric
+```
+
+```lean
+/-- Every symmetric SOA bridge's egoist is a causal agent with the bridge's credence. -/
+theorem postEV_eq_cdtEV (b : SOA.Bridge) (hs : b.Symmetric) (K : Side → Hist → ℚ) (h : Hist)
+    (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) (hpos : SOA.sHA b + SOA.sTA b + SOA.sTB b ≠ 0)
+    (u : BetQ) : SOA.postEV b K h u = cdtEV (SOA.labelPost b) u
+```
+
+```lean
+/-- **Sure loss for SOA's mixtures.** The egoistic agent of the mixture `a · slot + c · census`
+(`c ≥ 0`, `a + c > 0`), betting at every awakening by `Decision.postEV` with a shared
+history, can be Dutch-booked iff `c ≠ 0`. -/
+theorem soa_dutchBook_iff {a c : ℚ} (hc : 0 ≤ c) (hac : 0 < a + c)
+    (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
+    (∃ u₀ u₁, DutchBook (fun u => 0 < SOA.postEV (SOA.mix a c SOA.slot SOA.census) K h u)
+      u₀ u₁) ↔ c ≠ 0
+```
+
+```lean
+/-- An evidential agent with the mixture's credence can be booked iff `a ≠ 0`. -/
+theorem soa_edt_dutchBook_iff {a c : ℚ} (ha : 0 ≤ a) (hc : 0 ≤ c) (hac : 0 < a + c) :
+    (∃ u₀ u₁, DutchBook
+      (fun u => 0 < edtEV (SOA.labelPost (SOA.mix a c SOA.slot SOA.census)) u) u₀ u₁) ↔
+      a ≠ 0
+```
+
+```lean
+/-- **No proper mixture is safe.** With `a, c > 0`, both the egoistic (causal) SOA agent and an
+evidential agent with the mixture's credence can be Dutch-booked. -/
+theorem soa_mix_dutchBook {a c : ℚ} (ha : 0 < a) (hc : 0 < c) (K : Side → Hist → ℚ) (h : Hist)
+    (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
+    (∃ u₀ u₁, DutchBook (fun u => 0 < SOA.postEV (SOA.mix a c SOA.slot SOA.census) K h u)
+      u₀ u₁) ∧
+    (∃ u₀ u₁, DutchBook
+      (fun u => 0 < edtEV (SOA.labelPost (SOA.mix a c SOA.slot SOA.census)) u) u₀ u₁)
+```
+
+```lean
+/-- The SOA mixture's credence is the in-experiment credence of `SleepingBeautyCanon` with the
+corresponding awakening weights (census weight `c`, slot weight `a`). -/
+theorem labelPost_mix_eq_credAfter {a c : ℚ} (hc : 0 ≤ c) (hac : 0 < a + c) :
+    SOA.labelPost (SOA.mix a c SOA.slot SOA.census) =
+      SleepingBeautyCanon.credAfter (SleepingBeautyCanon.mixWeights c a) [.wake]
+        SleepingBeautyCanon.heads
 ```
 
 
@@ -4533,12 +4892,12 @@ theorem chosen_sia_billion :
 ## `SOA/Infinite.lean`
 
 ```lean
-/-- **Ratios of integrals converge when the approximated total is finite.** If `f i → f`
-pointwise with `f i ≤ f` and `0 < ∫ f < ∞`, the normalised weights converge. -/
-theorem tendsto_ratio_of_le {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] (μ : Measure W)
-    {F : ι → W → ℝ≥0∞} {f : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i)) (hle : ∀ i w, F i w ≤ f w)
-    (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w))) (hfin : ∫⁻ w, f w ∂μ ≠ ∞)
-    (hpos : ∫⁻ w, f w ∂μ ≠ 0) (E : Set W) :
+/-- **Ratios of integrals converge under domination.** If `F i → f` pointwise, `F i ≤ g` with
+`∫ g < ∞`, and `∫ f ≠ 0`, the normalised weights converge. -/
+theorem tendsto_ratio_of_dominated {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated]
+    [l.NeBot] (μ : Measure W) {F : ι → W → ℝ≥0∞} {f g : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
+    (hle : ∀ i w, F i w ≤ g w) (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w)))
+    (hg : ∫⁻ w, g w ∂μ ≠ ∞) (hpos : ∫⁻ w, f w ∂μ ≠ 0) (E : Set W) :
     Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l
       (𝓝 ((∫⁻ w in E, f w ∂μ) / ∫⁻ w, f w ∂μ))
 ```
@@ -4580,6 +4939,133 @@ finite, unbounded when it is infinite), the match probabilities converge to `mat
 theorem tendsto_matchProbE {ε : ℝ≥0∞} (h0 : ε ≠ 0) {a : ℕ → ℕ} {n : ℕ∞}
     (ha : Tendsto (fun k => (a k : ℕ∞)) atTop (𝓝 n)) :
     Tendsto (fun k => matchProb ε (a k)) atTop (𝓝 (matchProbE ε n))
+```
+
+```lean
+/-- FNC with populations that may be infinite: a world with infinitely many candidates who
+share my coarse history has match probability `1`. -/
+noncomputable def fncPostE (μ : Measure W) (n : W → ℕ∞) (ε : ℝ≥0∞) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, matchProbE ε (n w) ∂μ) / ∫⁻ w, matchProbE ε (n w) ∂μ
+```
+
+```lean
+theorem matchProb_le_one (ε : ℝ≥0∞) (n : ℕ) : matchProb ε n ≤ 1 := tsub_le_self
+```
+
+```lean
+theorem matchProbE_le_one (ε : ℝ≥0∞) (n : ℕ∞) : matchProbE ε n ≤ 1
+```
+
+```lean
+/-- One candidate already gives match probability `ε`. -/
+theorem le_matchProbE {ε : ℝ≥0∞} (h1 : ε ≤ 1) {n : ℕ∞} (hn : 1 ≤ n) : ε ≤ matchProbE ε n
+```
+
+```lean
+/-- **FNC in an infinite world is the limit of every truncation.** If finite counts `a k w`
+converge to the (possibly infinite) population `n w` in every world, the FNC posteriors of the
+truncations converge to `fncPostE`: the answer does not depend on how the infinite worlds are
+truncated. -/
+theorem tendsto_fncPostOf_trunc (μ : Measure W) [IsFiniteMeasure μ] {n : W → ℕ∞}
+    {a : ℕ → W → ℕ} (ha : ∀ k, Measurable (a k))
+    (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w))) {ε : ℝ≥0∞} (h0 : ε ≠ 0)
+    (hpos : ∫⁻ w, matchProbE ε (n w) ∂μ ≠ 0) (E : Set W) :
+    Tendsto (fun k => fncPostOf μ (a k) (fun _ => ε) E) atTop (𝓝 (fncPostE μ n ε E))
+```
+
+```lean
+/-- **Neal §7.2: if every world is infinite, FNC is the prior.** Somebody with my memories
+exists with probability one whatever else is true, so conditioning on it changes nothing. -/
+theorem fncPostE_top (μ : Measure W) {ε : ℝ≥0∞} (E : Set W) :
+    fncPostE μ (fun _ => ⊤) ε E = μ E / μ Set.univ
+```
+
+```lean
+/-- **Neal §6: FNC's preference for bigger worlds is bounded.** Any event on which some
+candidate shares my coarse history keeps at least `ε` times its prior probability, however
+large (even infinite) the populations elsewhere. -/
+theorem fncPostE_ge (μ : Measure W) [IsFiniteMeasure μ] {n : W → ℕ∞} (hn : Measurable n)
+    {ε : ℝ≥0∞} (h1 : ε ≤ 1) {E : Set W} (hnE : ∀ w ∈ E, 1 ≤ n w) :
+    ε * (μ E / μ Set.univ) ≤ fncPostE μ n ε E
+```
+
+```lean
+/-- **SIA, by contrast, loses every hypothesis whose population stays bounded.** If the
+truncated counts `a k` converge to populations with infinite expected size (`∫ n = ∞`: an
+infinite world of positive prior, or Armstrong's finite worlds with `4ⁿ` people and prior
+`2⁻ⁿ`), every event whose truncated SIA weight stays bounded gets SIA probability `→ 0`, for
+every truncation scheme. -/
+theorem tendsto_countPost_trunc_zero (μ : Measure W) {n : W → ℕ∞} {a : ℕ → W → ℕ}
+    (ha : ∀ k, Measurable (a k)) (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w)))
+    (hinf : ∫⁻ w, (n w : ℝ≥0∞) ∂μ = ∞) {E : Set W} {C : ℝ≥0∞} (hC : C ≠ ∞)
+    (hE : ∀ k, ∫⁻ w in E, (a k w : ℝ≥0∞) ∂μ ≤ C) :
+    Tendsto (fun k => countPost μ (a k) E) atTop (𝓝 0)
+```
+
+```lean
+/-- **FNC with an infinite expected population: as the detail sharpens, every hypothesis of
+bounded expected population loses all its probability.** This is SIA's divergence
+(`tendsto_countPost_trunc_zero`) reappearing as the limit `ε → 0`; at every fixed `ε > 0` the
+FNC posterior is still a probability. -/
+theorem tendsto_fncPostOf_zero (μ : Measure W) {n : W → ℕ} (hn : Measurable n)
+    (hinf : ∫⁻ w, (n w : ℝ≥0∞) ∂μ = ∞) {E : Set W} (hE : ∫⁻ w in E, (n w : ℝ≥0∞) ∂μ ≠ ∞)
+    {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot] {t : ι → ℝ≥0∞}
+    (ht : Tendsto t l (𝓝 0)) (ht0 : ∀ᶠ i in l, t i ≠ 0) :
+    Tendsto (fun i => fncPostOf μ n (fun _ => t i) E) l (𝓝 0)
+```
+
+```lean
+/-- Armstrong's prior on worlds `m : ℕ`: weight `2⁻ᵐ`. -/
+noncomputable def halvingPrior : Measure ℕ := Measure.count.withDensity fun m => 2⁻¹ ^ m
+```
+
+```lean
+/-- World `m` has `4ᵐ` copies of the agent. -/
+def fourPow (m : ℕ) : ℕ := 4 ^ m
+```
+
+```lean
+theorem lintegral_halvingPrior (f : ℕ → ℝ≥0∞) :
+    ∫⁻ m, f m ∂halvingPrior = ∑' m, 2⁻¹ ^ m * f m
+```
+
+```lean
+theorem halvingPrior_univ : halvingPrior Set.univ = 2
+```
+
+```lean
+/-- The expected population is infinite: `∑ 2⁻ᵐ 4ᵐ = ∑ 2ᵐ = ∞`. -/
+theorem lintegral_fourPow : ∫⁻ m, (fourPow m : ℝ≥0∞) ∂halvingPrior = ∞
+```
+
+```lean
+/-- Truncation of Armstrong's example at world `k`: worlds beyond `k` are dropped. -/
+def fourPowTrunc (k m : ℕ) : ℕ := if m ≤ k then 4 ^ m else 0
+```
+
+```lean
+/-- **Armstrong's divergent reweighting, for SIA**: along the truncations, every world's SIA
+probability tends to `0`, so SIA has no limit distribution although every world is finite. -/
+theorem countPost_fourPowTrunc_tendsto_zero (m₀ : ℕ) :
+    Tendsto (fun k => countPost halvingPrior (fourPowTrunc k) {m₀}) atTop (𝓝 0)
+```
+
+```lean
+/-- **The same example under FNC**: at every `ε > 0` the posterior is a probability, but as the
+detail sharpens every world's probability tends to `0`. -/
+theorem fncPostOf_fourPow_tendsto_zero (m₀ : ℕ) :
+    Tendsto (fun k : ℕ => fncPostOf halvingPrior fourPow (fun _ => 2⁻¹ ^ k) {m₀}) atTop
+      (𝓝 0)
+```
+
+```lean
+/-- **Infinite Sleeping Beauty under FNC is the prior `1/2`** (Neal §7.2), and every
+truncation (here `k` heads-Beauties against `2k` tails-Beauties) converges to it. The finite
+problem gives `1/(3 - ε)` (`FNC.fncPostOf_beauty`). -/
+theorem fnc_infiniteBeauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
+    fncPostE (General.uniform Bool) (fun _ => ⊤) ε {true} = 2⁻¹ ∧
+      Tendsto (fun k : ℕ => fncPostOf (General.uniform Bool) (fun w => bif w then k else 2 * k)
+        (fun _ => ε) {true}) atTop (𝓝 2⁻¹)
 ```
 
 
@@ -6932,12 +7418,18 @@ theorem primrec_decide_prefix : Primrec₂ fun (h l : List Bool) => decide (h <+
 ```
 
 ```lean
+/-- The word `q'` is comparable with `q`, different from it, and has halted (as input `(z, q')`
+of the code `c`) within `s` steps. -/
+def clashAt (c : Code) (s : ℕ) (z : γ) (q q' : List Bool) : Bool :=
+  !decide (q' = q) && ((decide (q' <+: q) || decide (q <+: q')) &&
+    (Code.evaln s c (encode (z, q'))).isSome)
+```
+
+```lean
 /-- Some word comparable with `q` and different from it has halted (as input `(z, ·)` of the code
 `c`) within `s` steps. -/
 def clash (c : Code) (s : ℕ) (z : γ) (q : List Bool) : Bool :=
-  (List.range s).any fun i => (decode (α := List Bool) i).elim false fun q' =>
-    !decide (q' = q) && ((decide (q' <+: q) || decide (q <+: q')) &&
-      (Code.evaln s c (encode (z, q'))).isSome)
+  (List.range s).any fun i => (decode (α := List Bool) i).elim false (clashAt c s z q)
 ```
 
 ```lean
@@ -6985,6 +7477,16 @@ theorem isPrefixFree_dom_run (c : Code) (z : γ) :
 theorem mem_run_of_code {W : CondPrefixMachine γ β} {c : Code}
     (hc : ∀ a : γ × List Bool, Code.eval c (encode a) = (W.run a.1 a.2).map encode) {z : γ}
     {q : List Bool} {y : β} (h : y ∈ W.run z q) : y ∈ run c z q
+```
+
+```lean
+theorem primrec_clashAt : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool =>
+    clashAt d.1.1.1 d.1.1.2.1 d.1.1.2.2.1 d.1.1.2.2.2 d.2
+```
+
+```lean
+theorem primrec_clash : Primrec fun a : Code × ℕ × γ × List Bool =>
+    clash a.1 a.2.1 a.2.2.1 a.2.2.2
 ```
 
 ```lean

@@ -52,3 +52,16 @@ elga_lewis_disagreement, mix_premises (P_L mixtures violate both), lewisPlus_eq_
 elga_is_slot / lewis_is_census (General, via Duplication with A = Monday).
 Not formalised: the arguments for choosing a premise (Elga's toss-after-Monday + chance-credence;
 Lewis's proviso). Bridge weights free.
+
+# Quest 3: Dutch books (SOA/DutchBooks.lean)
+
+Status: DONE, green, axioms lanes/dutch-axioms.log (all standard). Sources: Hitchcock 2004
+(joelvelasco.net copy, text layer), Briggs 2010 (joelvelasco.net scan; OCR by tesseract into
+source/canon/briggs2010.txt; read parts 1-3, skimmed 4). Protocol = Hitchcock §6 (Sunday bet once,
+same awakening bet each awakening). Results: thirder odds immune; accepted bet with negative total
+completes to a book; linear rule bookable iff d_T ≠ 2 d_H; CDT iff p ≠ 1/3, EDT iff p ≠ 1/2;
+Hitchcock's and Briggs's books (ε = 1, loss 2); correspondence: slot egoist = CDT thirder = total,
+census egoist = CDT halfer = average, EDT halfer = total; SOA mixture a·slot + c·census: egoist
+bookable iff c ≠ 0, EDT-with-mixture-credence iff a ≠ 0.
+Not done: Briggs's general Teller-based immunity (only this protocol), Halpern, Draper-Pust,
+scoring rules (Briggs part 4), stability argument (part 5).
