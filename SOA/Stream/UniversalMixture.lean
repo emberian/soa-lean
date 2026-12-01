@@ -39,7 +39,7 @@ results about `M U` in this file are for `MonoMachine Bool`.
 * `cond_eq_share_add_share_add`: the prediction of `ν = c₀ φ₀ + c₁ φ₁ + ρ` is the share-weighted
   sum of the two predictions plus the remainder's part.
 * `exists_universal_validates`: the switch construction of `SOA.Solomonoff.LDependence`
-  (`M_switch`, `universal_cond_unconstrained`) in `Validates` form. For every machine `D`,
+  (`M_switch`, `tendsto_cond_switch`) in `Validates` form. For every machine `D`,
   history `x` with `M D x ≠ 0` and `ε ≠ 0`, some universal machine validates `M D` after `x` at
   a level at most `ε`.
 
@@ -290,8 +290,9 @@ end Universal
 /-! ### The switch machine: validation depends on the universal machine
 
 This is the construction of `SOA.Solomonoff.LDependence` (`M_switch`,
-`universal_cond_unconstrained`: the choice of universal machine does not constrain finite
-conditional predictions), restated for `Validates`. It involves no experiment and no bridge. -/
+`tendsto_cond_switch`: the choice of universal machine constrains a finite conditional
+prediction only up to a factor that grows with the simulation constants, `cond_invariance`),
+restated for `Validates`. It involves no experiment and no bridge. -/
 
 section Switch
 

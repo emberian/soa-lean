@@ -1,4 +1,4 @@
-import SOA.Solomonoff.Prefix.ConditionalCoding
+import SOA.Solomonoff.SymmetryOfInformation
 import SOA.Solomonoff.Convergence
 
 /-!
@@ -81,27 +81,24 @@ variable {α β : Type} [Primcodable α] [Primcodable β]
 
 /-! ### Sums over binary strings by length -/
 
-theorem card_wordsOfLength (n : ℕ) : (wordsOfLength n).card = 2 ^ n := by
-  rw [wordsOfLength, List.toFinset_card_of_nodup (nodup_bitWords n), length_bitWords]
-
 /-- A sum over all binary strings is a sum over lengths of the sums over the strings of each
 length. -/
-theorem tsum_eq_tsum_sum_wordsOfLength (F : List Bool → ℝ≥0∞) :
-    ∑' x, F x = ∑' n, ∑ x ∈ wordsOfLength n, F x := by
+theorem tsum_eq_tsum_sum_words_bool (F : List Bool → ℝ≥0∞) :
+    ∑' x, F x = ∑' n, ∑ x ∈ words Bool n, F x := by
   rw [← tsum_fiberwise F List.length]
   refine tsum_congr fun n => ?_
-  have hset : List.length ⁻¹' {n} = ((wordsOfLength n : Finset (List Bool)) : Set (List Bool)) := by
+  have hset : List.length ⁻¹' {n} = ((words Bool n : Finset (List Bool)) : Set (List Bool)) := by
     ext x
-    simp [mem_wordsOfLength]
+    simp [mem_words]
   rw [tsum_congr_set_coe F hset, Finset.tsum_subtype']
 
 /-- The uniform weights `2^{-|x|}` turn a sum over strings into a sum over lengths. -/
 theorem tsum_inv_two_pow_length_mul (g : ℕ → ℝ≥0∞) :
     ∑' x : List Bool, (2⁻¹ : ℝ≥0∞) ^ x.length * g x.length = ∑' n, g n := by
-  rw [tsum_eq_tsum_sum_wordsOfLength]
+  rw [tsum_eq_tsum_sum_words_bool]
   refine tsum_congr fun n => ?_
-  rw [Finset.sum_congr rfl fun x hx => by rw [mem_wordsOfLength.1 hx],
-    Finset.sum_const, card_wordsOfLength, nsmul_eq_mul, ← mul_assoc, Nat.cast_pow, Nat.cast_ofNat,
+  rw [Finset.sum_congr rfl fun x hx => by rw [mem_words.1 hx],
+    Finset.sum_const, card_words, Fintype.card_bool, nsmul_eq_mul, ← mul_assoc, Nat.cast_pow, Nat.cast_ofNat,
     ← mul_pow, ENNReal.mul_inv_cancel (by simp) (by simp), one_pow, one_mul]
 
 /-! ### Binary notation -/
@@ -262,10 +259,10 @@ theorem finite_setOf_KP_le (V : PrefixMachine α) (k : ℕ) : {x | V.KP x ≤ k}
 /-- **Incompressibility.** On any prefix machine, fewer than `2 ^ (n - c)` binary strings of
 length `n` have complexity less than `n - c`. -/
 theorem card_filter_KP_add_lt (V : PrefixMachine (List Bool)) (n c : ℕ) :
-    ((wordsOfLength n).filter fun x => V.KP x + c < n).card < 2 ^ (n - c) := by
+    ((words Bool n).filter fun x => V.KP x + c < n).card < 2 ^ (n - c) := by
   classical
   rcases Nat.lt_or_ge c n with hcn | hcn
-  · have hle : ((wordsOfLength n).filter fun x => V.KP x + c < n).card ≤ 2 ^ (n - c - 1) := by
+  · have hle : ((words Bool n).filter fun x => V.KP x + c < n).card ≤ 2 ^ (n - c - 1) := by
       refine V.card_le_two_pow_of_KP_le fun x hx => ?_
       have hx' : V.KP x + c < n := (Finset.mem_filter.1 hx).2
       have hne : V.KP x ≠ ⊤ := by
@@ -275,7 +272,7 @@ theorem card_filter_KP_add_lt (V : PrefixMachine (List Bool)) (n c : ℕ) :
       have : K + c < n := by exact_mod_cast hx'
       exact_mod_cast (by omega : K ≤ n - c - 1)
     exact hle.trans_lt (Nat.pow_lt_pow_right (by norm_num) (by omega))
-  · have hempty : ((wordsOfLength n).filter fun x => V.KP x + c < n) = ∅ := by
+  · have hempty : ((words Bool n).filter fun x => V.KP x + c < n) = ∅ := by
       refine Finset.filter_eq_empty_iff.2 fun x _ hx => ?_
       have h1 : (c : ℕ∞) ≤ V.KP x + c := le_add_self
       have h2 : (n : ℕ∞) ≤ c := by exact_mod_cast hcn
@@ -286,11 +283,11 @@ theorem card_filter_KP_add_lt (V : PrefixMachine (List Bool)) (n c : ℕ) :
 /-- **Most strings are incompressible**: more than `2 ^ n - 2 ^ (n - c)` of the `2 ^ n` strings
 of length `n` have `K(x) ≥ n - c`, on any prefix machine. -/
 theorem two_pow_lt_card_filter_add (V : PrefixMachine (List Bool)) (n c : ℕ) :
-    2 ^ n < ((wordsOfLength n).filter fun x => (n : ℕ∞) ≤ V.KP x + c).card + 2 ^ (n - c) := by
+    2 ^ n < ((words Bool n).filter fun x => (n : ℕ∞) ≤ V.KP x + c).card + 2 ^ (n - c) := by
   classical
-  have hsplit := Finset.card_filter_add_card_filter_not (s := wordsOfLength n)
+  have hsplit := Finset.card_filter_add_card_filter_not (s := words Bool n)
     (p := fun x => (n : ℕ∞) ≤ V.KP x + c)
-  rw [card_wordsOfLength] at hsplit
+  rw [card_words, Fintype.card_bool] at hsplit
   have hlt := V.card_filter_KP_add_lt n c
   simp only [not_le] at hsplit
   omega
@@ -300,11 +297,11 @@ theorem exists_length_eq_le_KP (V : PrefixMachine (List Bool)) (n : ℕ) :
     ∃ x : List Bool, x.length = n ∧ (n : ℕ∞) ≤ V.KP x := by
   classical
   have h := V.two_pow_lt_card_filter_add n 0
-  have hpos : 0 < ((wordsOfLength n).filter fun x => (n : ℕ∞) ≤ V.KP x + (0 : ℕ)).card := by
+  have hpos : 0 < ((words Bool n).filter fun x => (n : ℕ∞) ≤ V.KP x + (0 : ℕ)).card := by
     simp only [Nat.sub_zero] at h
     omega
   obtain ⟨x, hx⟩ := Finset.card_pos.1 hpos
-  rw [Finset.mem_filter, mem_wordsOfLength] at hx
+  rw [Finset.mem_filter, mem_words] at hx
   exact ⟨x, hx.1, by simpa using hx.2⟩
 
 /-- The marginal of `2^{-K}` on lengths. -/
@@ -321,9 +318,9 @@ namespace Optimal
 
 /-- The strings of length `n` have total weight at most a constant times `2^{-K(n)}`
 (Gács, the display before Definition 1.7.4). -/
-theorem sum_wordsOfLength_twoPowNeg_KP_le {N : PrefixMachine ℕ} (hN : N.Optimal)
+theorem sum_words_bool_twoPowNeg_KP_le {N : PrefixMachine ℕ} (hN : N.Optimal)
     (V : PrefixMachine (List Bool)) :
-    ∃ c : ℕ, ∀ n, ∑ x ∈ wordsOfLength n, twoPowNeg (V.KP x) ≤ 2 ^ c * twoPowNeg (N.KP n) := by
+    ∃ c : ℕ, ∀ n, ∑ x ∈ words Bool n, twoPowNeg (V.KP x) ≤ 2 ^ c * twoPowNeg (N.KP n) := by
   have hite : LowerSemicomputable fun p : ℕ × List Bool =>
       if (p.2.length == p.1) = true then twoPowNeg (V.KP p.2) else 0 :=
     .ite (c := fun p : ℕ × List Bool => p.2.length == p.1)
@@ -336,10 +333,10 @@ theorem sum_wordsOfLength_twoPowNeg_KP_le {N : PrefixMachine ℕ} (hN : N.Optima
     refine le_trans (le_of_eq ?_) V.tsum_tsum_ite_length
     exact tsum_congr fun n => tsum_congr fun x => by simp only [beq_iff_eq])
   refine ⟨c, fun n => le_trans (le_of_eq ?_) (hc n)⟩
-  rw [tsum_eq_sum (s := wordsOfLength n) fun x hx => by
-    rw [mem_wordsOfLength] at hx
+  rw [tsum_eq_sum (s := words Bool n) fun x hx => by
+    rw [mem_words] at hx
     simp [hx]]
-  exact Finset.sum_congr rfl fun x hx => by simp [mem_wordsOfLength.1 hx]
+  exact Finset.sum_congr rfl fun x hx => by simp [mem_words.1 hx]
 
 /-- **The counting theorem** (Gács, the paragraph after (1.7.6), read with the threshold
 `n + K(n) - k`; usually attributed to Chaitin). For an optimal prefix machine `N` on numbers and
@@ -349,11 +346,11 @@ theorem card_mul_two_pow_le {N : PrefixMachine ℕ} (hN : N.Optimal)
     (V : PrefixMachine (List Bool)) :
     ∃ c : ℕ, ∀ (n r : ℕ) (s : Finset (List Bool)),
       (∀ x ∈ s, x.length = n ∧ V.KP x + r ≤ n + N.KP n) → s.card * 2 ^ r ≤ 2 ^ (n + c) := by
-  obtain ⟨c, hc⟩ := hN.sum_wordsOfLength_twoPowNeg_KP_le V
+  obtain ⟨c, hc⟩ := hN.sum_words_bool_twoPowNeg_KP_le V
   refine ⟨c, fun n r s hs => ?_⟩
   have hfin : N.KP n ≠ ⊤ := (hN.KP_lt_top n).ne
   lift N.KP n to ℕ using hfin with Kn hKn
-  have hsub : s ⊆ wordsOfLength n := fun x hx => mem_wordsOfLength.2 (hs x hx).1
+  have hsub : s ⊆ words Bool n := fun x hx => mem_words.2 (hs x hx).1
   have h1 : (s.card : ℝ≥0∞) * 2⁻¹ ^ (n + Kn) ≤ 2⁻¹ ^ r * (2 ^ c * 2⁻¹ ^ Kn) :=
     calc (s.card : ℝ≥0∞) * 2⁻¹ ^ (n + Kn) = ∑ _x ∈ s, (2⁻¹ : ℝ≥0∞) ^ (n + Kn) := by
           rw [Finset.sum_const, nsmul_eq_mul]
@@ -362,7 +359,7 @@ theorem card_mul_two_pow_le {N : PrefixMachine ℕ} (hN : N.Optimal)
             have := twoPowNeg_antitone (hs x hx).2
             rwa [← Nat.cast_add, twoPowNeg_coe, twoPowNeg_add, twoPowNeg_coe, mul_comm] at this
       _ = 2⁻¹ ^ r * ∑ x ∈ s, twoPowNeg (V.KP x) := by rw [Finset.mul_sum]
-      _ ≤ 2⁻¹ ^ r * ∑ x ∈ wordsOfLength n, twoPowNeg (V.KP x) :=
+      _ ≤ 2⁻¹ ^ r * ∑ x ∈ words Bool n, twoPowNeg (V.KP x) :=
           mul_le_mul_right (Finset.sum_le_sum_of_subset hsub) _
       _ ≤ 2⁻¹ ^ r * (2 ^ c * 2⁻¹ ^ Kn) := 
             mul_le_mul_right ((hc n).trans (by rw [← hKn, twoPowNeg_coe])) _
@@ -392,21 +389,21 @@ theorem exists_length_add_KP_le {N : PrefixMachine ℕ} (hN : N.Optimal)
   classical
   obtain ⟨c, hc⟩ := hN.card_mul_two_pow_le V
   refine ⟨c, fun n => ?_⟩
-  set s := (wordsOfLength n).filter fun x => V.KP x + (c + 1 : ℕ) ≤ n + N.KP n with hs
+  set s := (words Bool n).filter fun x => V.KP x + (c + 1 : ℕ) ≤ n + N.KP n with hs
   have hcard := hc n (c + 1) s fun x hx =>
-    ⟨mem_wordsOfLength.1 (Finset.mem_filter.1 hx).1, (Finset.mem_filter.1 hx).2⟩
-  have hlt : s.card < (wordsOfLength n).card := by
-    rw [card_wordsOfLength]
+    ⟨mem_words.1 (Finset.mem_filter.1 hx).1, (Finset.mem_filter.1 hx).2⟩
+  have hlt : s.card < (words Bool n).card := by
+    rw [card_words, Fintype.card_bool]
     have h2 : s.card * 2 ^ (c + 1) < 2 ^ n * 2 ^ (c + 1) := by
       refine hcard.trans_lt ?_
       rw [← pow_add]
       exact Nat.pow_lt_pow_right (by norm_num) (by omega)
     exact Nat.lt_of_mul_lt_mul_right h2
-  obtain ⟨x, hxw, hxs⟩ : ∃ x ∈ wordsOfLength n, x ∉ s := by
+  obtain ⟨x, hxw, hxs⟩ : ∃ x ∈ words Bool n, x ∉ s := by
     by_contra hcon
     push Not at hcon
     exact absurd (Finset.card_le_card hcon) (not_le.2 hlt)
-  refine ⟨x, mem_wordsOfLength.1 hxw, ?_⟩
+  refine ⟨x, mem_words.1 hxw, ?_⟩
   have hnot : ¬V.KP x + (c + 1 : ℕ) ≤ n + N.KP n := fun h => hxs (Finset.mem_filter.2 ⟨hxw, h⟩)
   rw [not_le] at hnot
   by_cases htop : V.KP x = ⊤

@@ -1,240 +1,322 @@
-import SOA.FNC
-import SOA.Papers.Armstrong.DSIA
+import SOA.Papers.Neal.Infinite
+import SOA.Solomonoff.BridgeMixture
 
 /-!
-# Infinite worlds: FNC, SIA, SSA, D-SIA and SOA
+# Infinite worlds: SIA, SSA, D-SIA and Kraft (Armstrong, post III)
 
-Sources (read): Neal 2006 (`source/neal/neal2006.txt`) §6 opening and §7.2; Armstrong, "III.
-Anthropic reasoning has issues with infinite worlds; D-SIA can fix this"
-(`source/armstrong/wZFxgrQmA8Gfmw7AG.md`); Armstrong's SOA post §3.1-3.2 (`source/post.md`).
-D-SIA on finitely many worlds is in `SOA/Papers/Armstrong/DSIA.lean` (adopted from lane I's draft).
+Stuart Armstrong, "III. Anthropic reasoning has issues with infinite worlds; D-SIA can fix this",
+LessWrong (2025), read at `source/armstrong/wZFxgrQmA8Gfmw7AG.md`; and Armstrong's SOA post §3.2
+(`source/post.md`). FNC in infinite worlds (Neal 2006, arXiv:math/0608592, §6 and §7.2) is
+`SOA.Papers.Neal.Infinite`, whose ratio tools and Armstrong's `4ᵐ`/`2⁻ᵐ` example this file reuses.
 
-An infinite world is handled two ways: exactly (`ℕ∞` populations, `Measure.infinitePi`), and as
-the limit of finite truncations (counts `a k w → n w`).
+## D-SIA on finitely many worlds
 
-## Main results
+Each world `w` carries a distribution `q w` over agent types; D-SIA reweights the prior from
+`p(w)` to `p(w) / q_w²`, where `q_w² = ∑ₐ q_w(a)²` is the Simpson index.
 
-* Tools: `tendsto_ratio_of_dominated` (normalised weights converge under domination),
-  `tendsto_ratio_zero` (Fatou: if the limiting total is infinite, every event of bounded weight
-  loses all its probability).
-* **FNC** (Neal §7.2). `infinitePi_someMatch`: with infinitely many independent candidates,
-  somebody has my exact memories with probability `1`. `fncPostE_top`: if every world is
-  infinite, FNC is the prior; `fnc_infiniteBeauty`: Infinite Sleeping Beauty gives `1/2`.
-  `matchProbE ε ⊤ = 1` is stipulated (for every `ε`, including `ε = 0`), so `fncPostE_top` needs
-  no `ε ≠ 0` hypothesis; the convergence results do. `tendsto_fncPostOf_trunc`: every truncation
-  converges to the same value, so FNC's verdict *in the limit* is truncation-independent. At a
-  finite truncation it is not: on `(k, 2k)` truncations of Infinite Sleeping Beauty heads gets
-  `1/(2 + (1-ε)^k)` (`fncPostOf_trunc_beauty`), which is `≈ 1/3` when `εk ≪ 1` (Neal's regime)
-  and tends to `1/2` as `k → ∞`; the limits `ε → 0` and `k → ∞` do not commute. `fncPostE_ge` (Neal §6): an event with a candidate in every world keeps
-  at least `ε` times its prior, whatever the populations elsewhere; FNC's preference for big or
-  infinite worlds is bounded. `tendsto_fncPostOf_zero`, `fncPostOf_fourPow_tendsto_zero`: if the
-  expected population is infinite, the limit `ε → 0` sends every bounded hypothesis to `0`.
-* **SIA and SSA** (post III, problems 1 and 2). `tendsto_countPost_trunc_zero`,
+* `simpson_uniform`, `dsiaPost_uniform`: uniform `q_w` on `n_w` types gives `q_w² = 1/n_w`,
+  so D-SIA reduces to counting SIA (C-SIA).
+* `simpson_prod`, `dsiaPost_refine`: invariance under even refinements, `(q × r)² = q² r²`.
+* `sum_qObs_mul_anchorRatio`: the anchor ratio `D_w(O) = q_w(O) (q_w|O)² / q_w²` (early-anchor
+  weight over late-anchor weight) satisfies `E_q[D] = ∑_O q_w(O) D_w(O) = 1` (Armstrong's
+  footnote "ratioproof", verbatim); `anchorRatio_uniform`: `D` is identically `1` for uniform
+  `q_w`; `anchorRatio_example`: not for general `q_w`.
+* Delaying the anchor multiplies `w`'s weight by `1/D`, not `D`, and `E_q[1/D] ≠ 1` in general:
+  on `q = (1/2, 1/4, 1/4)` it is `9/8` (`sum_qObs_mul_inv_anchorRatio_example`), and the world's
+  total weight is `8/3` with the early anchor against `3` with the late one
+  (`anchor_total_weights_example`). Armstrong's post III says delaying the anchor "doesn't change
+  the expected weight on w"; what the footnote proves is `E_q[D] = 1`, which is not that claim
+  (possibly a slip in the post).
+* `sq_le_simpson_of_le`: `λ`-modal control bounds the reweighting by `1/λ²`.
+* `simpson_tsum_pos`, `simpson_tsum_le_one`: for a distribution over countably many types,
+  `q_w²` is a positive number at most `1`, so `1/q_w²` is finite even with infinitely many agents.
+* `not_summable_csia_divergent`: C-SIA's divergent reweighting (`4ⁿ` copies with prior `2⁻ⁿ`).
+* `dsiaPost_errors`: Infinite Sleeping Beauty with errors, tails gets exactly `2/(3 + ε²)`.
+
+## Infinite worlds
+
+* **SIA** (post III, problem 1). `tendsto_countPost_trunc_zero`,
   `countPost_fourPowTrunc_tendsto_zero`: with infinite expected population SIA loses every
   bounded hypothesis along every truncation (no limit distribution; Armstrong's `4ⁿ`/`2⁻ⁿ`
-  example). `countPost_window`, `ssaPost_window`, `window_answers_differ`,
-  `countPost_window_scale`, `mem_window_eventually`: on exhausting windows of Infinite Sleeping
-  Beauty SIA gives heads `α/(2α+β)` and SSA (room 1) `(α+β)/(2α+β)`, so the same infinite world
-  gives different answers depending on the exhaustion. The dependence appears only for windows
-  that split galaxies (`α ≠ β`): any exhaustion by whole galaxies (`α = β`) gives SIA `1/3`
-  (Armstrong's Question 1 versus Question 2).
-* **D-SIA** (post III). `errorsQ_window`: a reparametrisation, writing a window's room
-  frequencies in the tails world in the form of Armstrong's "errors" distribution. Armstrong
-  aggregates by density, which on the error-free world gives `ε = 0` uniquely.
-  `dsiaPost_errors_mem`: D-SIA's answer for Infinite Sleeping Beauty lies in `[1/2, 2/3]` and is
-  `2/3` exactly at `ε = 0`; values below `2/3` come from genuine errors (Armstrong's
-  `ε = 10⁻¹²`) or from non-density windows, which he excludes. `lintegral_dsiaW_le`: modal control bounds the total
-  by `1/λ²`. `lamStar_sum`, `lamStar_mode_ge`, `lamStar_of_le`, `simpson_le_lamStar`: Armstrong's
-  `λ ⋆ q` is a modally controlled distribution, equal to `q` for small `λ`, and approximates
-  from below. `tendsto_dsiaPostC_lamStar`: the approximations converge when D-SIA is finite;
-  `tendsto_dsiaPostC_lamStar_zero` with `dsia_fourPow`: when it is not (Armstrong's example has
-  infinite D-SIA weight too), every world's probability tends to `0`.
+  example).
+* **Windows** (post III, problem 2). `countPost_window`, `ssaPost_window`,
+  `window_answers_differ`, `countPost_window_scale`, `mem_window_eventually`: on exhausting
+  windows of Infinite Sleeping Beauty SIA gives heads `α/(2α+β)` and SSA (room 1)
+  `(α+β)/(2α+β)`, so the same infinite world gives different answers depending on the
+  exhaustion. The dependence appears only for windows that split galaxies (`α ≠ β`); every
+  exhaustion by whole galaxies gives SIA `1/3`.
+* **D-SIA in the infinite world.** `errorsQ_window`, `dsiaPost_errors_mem`: D-SIA's answer for
+  Infinite Sleeping Beauty lies in `[1/2, 2/3]` and is `2/3` exactly at `ε = 0`.
+  `lintegral_dsiaW_le`: modal control bounds the total by `1/λ²`. `lamStar_sum`,
+  `lamStar_mode_ge`, `lamStar_of_le`, `simpson_le_lamStar`: Armstrong's `λ ⋆ q` is a modally
+  controlled distribution, equal to `q` for small `λ`, approximating from below.
+  `tendsto_dsiaPostC_lamStar`: the approximations converge when D-SIA is finite;
+  `tendsto_dsiaPostC_lamStar_zero` with `dsia_fourPow`: when it is not, every world's
+  probability tends to `0`.
 * **Complete per-world codes = census, by construction** (cf. post §3.2). `tjoint_le`: a bridge
-  obeys Kraft's inequality, so no population, finite or infinite, gives a world more than its
-  prior. `tjoint_copied`, `tjoint_copied_same`: with a *complete* code for the copy index in
-  each world (`∑ c = 1`), one world, `n` copies and infinitely many copies get the same weight;
-  this is the census, assumed through the choice of code, not a confirmation of Stuart's §3.2.
-  Kraft alone does not give it: one shared prefix code for addresses (`2^-(o+1)`) obeys Kraft in
-  every world and gives an infinite world `2/3` against a one-observer world from a `1/2` prior
-  (`sharedAddr_post`). `tjoint_copied_one_eq_top`: SIA's weight-one-per-copy bridge breaks Kraft
-  and gives infinite weight.
+  obeying Kraft's inequality gives no world more than its prior. `tjoint_copied`,
+  `tjoint_copied_same`: with a complete code for the copy index (`∑ c = 1`), one world, `n`
+  copies and infinitely many copies get the same weight; this is the census, assumed through
+  the code. Kraft alone does not give it: one shared prefix code for addresses obeys Kraft in
+  every world and gives an infinite world `2/3` against a one-observer world from a `1/2`
+  prior (`sharedAddr_post`). `tjoint_copied_one_eq_top`: SIA's weight-one-per-copy bridge breaks
+  Kraft and gives infinite weight.
+
+## Fidelity
+
+* Armstrong's footnote proves `E_q[D] = 1` (`sum_qObs_mul_anchorRatio`), but the post claims
+  that delaying the anchor "doesn't change the expected weight on w"; delaying multiplies by
+  `1/D`, and `E_q[1/D] = 9/8` on `(1/2, 1/4, 1/4)` (`sum_qObs_mul_inv_anchorRatio_example`).
+  This looks like a slip in the post.
+* Armstrong says the `λ ⋆ q` approximations converge to D-SIA; proved under the hypothesis that
+  D-SIA is finite and nonzero (`tendsto_dsiaPostC_lamStar`). The hypothesis is necessary:
+  his own divergent example has infinite D-SIA weight and every world's probability tends to
+  `0` (`dsia_fourPow`, the non-vacuity instance of `tendsto_dsiaPostC_lamStar_zero`).
+* §3.2's "SOA is indifferent to population" is not derived from Kraft: `sharedAddr_post` is the
+  counterexample, `tjoint_copied_same` the census-by-construction statement.
 -/
 
 open MeasureTheory Filter Topology Finset
 open scoped ENNReal
 
-namespace SOA.Infinite
+namespace SOA.Papers.Armstrong.InfiniteWorlds
 
-open SOA.FNC
+
+open Finset
+
+/-- The Simpson index `q² = ∑ₐ q(a)²`, the expected probability of the agent type. -/
+def simpson {A : Type*} [Fintype A] (q : A → ℝ) : ℝ :=
+  ∑ a, q a ^ 2
+
+/-- D-SIA's posterior over worlds: `p(w)` reweighted to `p(w)/q_w²` and normalised. -/
+noncomputable def dsiaPost {W A : Type*} [Fintype W] [Fintype A] (p : W → ℝ) (q : W → A → ℝ)
+    (E : Finset W) : ℝ :=
+  (∑ w ∈ E, p w / simpson (q w)) / ∑ w, p w / simpson (q w)
+
+/-- The uniform distribution on a nonempty finite set of types `S`. -/
+noncomputable def unif {A : Type*} (S : Finset A) [DecidableEq A] : A → ℝ :=
+  fun a => if a ∈ S then 1 / S.card else 0
+
+theorem simpson_uniform {A : Type*} [Fintype A] [DecidableEq A] {S : Finset A}
+    (hS : S.Nonempty) : simpson (unif S) = 1 / S.card := by
+  have hc : (S.card : ℝ) ≠ 0 := by exact_mod_cast hS.card_pos.ne'
+  simp only [simpson, unif, ite_pow, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow]
+  rw [sum_ite_mem, univ_inter, sum_const, nsmul_eq_mul]
+  field_simp
+
+/-- **Uniform `q_w` gives C-SIA**: D-SIA weighs world `w` by `p(w) · n_w`. -/
+theorem dsiaPost_uniform {W A : Type*} [Fintype W] [Fintype A] [DecidableEq A] (p : W → ℝ)
+    (S : W → Finset A) (hS : ∀ w, (S w).Nonempty) (E : Finset W) :
+    dsiaPost p (fun w => unif (S w)) E =
+      (∑ w ∈ E, p w * (S w).card) / ∑ w, p w * (S w).card := by
+  simp only [dsiaPost, simpson_uniform (hS _), div_div_eq_mul_div, div_one]
+
+/-- `(q × r)² = q² r²`. -/
+theorem simpson_prod {A B : Type*} [Fintype A] [Fintype B] (q : A → ℝ) (r : B → ℝ) :
+    simpson (fun x : A × B => q x.1 * r x.2) = simpson q * simpson r := by
+  simp only [simpson, mul_pow, Fintype.sum_prod_type, sum_mul_sum]
+
+/-- **Even refinements change nothing**: splitting every agent type of every world by the same
+distribution `r` leaves D-SIA's posterior unchanged. -/
+theorem dsiaPost_refine {W A B : Type*} [Fintype W] [Fintype A] [Fintype B] (p : W → ℝ)
+    (q : W → A → ℝ) (r : B → ℝ) (hr : simpson r ≠ 0) (E : Finset W) :
+    dsiaPost p (fun w (x : A × B) => q w x.1 * r x.2) E = dsiaPost p q E := by
+  simp only [dsiaPost, simpson_prod, div_mul_eq_div_div, ← sum_div]
+  rw [div_div_div_cancel_right₀ hr]
+
+/-! ### The anchor ratio -/
+
+section Anchor
+
+variable {A Ω : Type*} [Fintype A] [Fintype Ω] [DecidableEq Ω] (q : A → ℝ) (obs : A → Ω)
+
+/-- `q(O)`: the probability of the types that observe `O`. -/
+def qObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a else 0
+
+/-- `q²_O = ∑_{a observes O} q(a)²`. -/
+def simpsonObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a ^ 2 else 0
+
+/-- The conditional distribution `q | O`. -/
+noncomputable def condObs (o : Ω) : A → ℝ := fun a => if obs a = o then q a / qObs q obs o else 0
+
+/-- Armstrong's ratio of early-anchor to late-anchor weight,
+`D(O) = q(O) (q|O)² / q²`. -/
+noncomputable def anchorRatio (o : Ω) : ℝ :=
+  qObs q obs o * simpson (condObs q obs o) / simpson q
+
+omit [Fintype Ω] in
+theorem simpson_condObs (o : Ω) :
+    simpson (condObs q obs o) = simpsonObs q obs o / qObs q obs o ^ 2 := by
+  simp only [simpson, condObs, simpsonObs, ite_pow, div_pow, sum_div]
+  refine sum_congr rfl fun a _ => ?_
+  split_ifs <;> simp
+
+theorem sum_simpsonObs : ∑ o, simpsonObs q obs o = simpson q := by
+  simp only [simpsonObs, simpson]
+  rw [sum_comm]
+  exact sum_congr rfl fun a _ => by rw [sum_ite_eq]; simp
+
+omit [Fintype Ω] in
+theorem simpsonObs_eq_zero_of_qObs {o : Ω} (hq : ∀ a, 0 ≤ q a) (h0 : qObs q obs o = 0) :
+    simpsonObs q obs o = 0 := by
+  have hz : ∀ a, obs a = o → q a = 0 := by
+    have := (sum_eq_zero_iff_of_nonneg fun a _ => (by split_ifs <;> [exact hq a; exact le_rfl] :
+      0 ≤ if obs a = o then q a else 0)).1 h0
+    intro a ha; simpa [ha] using this a (mem_univ a)
+  simp only [simpsonObs]
+  refine sum_eq_zero fun a _ => ?_
+  split_ifs with ha
+  · simp [hz a ha]
+  · rfl
+
+/-- **`E_q[D] = 1`** (Armstrong's footnote "ratioproof"): with `D(O)` the ratio of early-anchor
+weight to late-anchor weight, `∑_O q(O) D(O) = 1`. Delaying the anchor multiplies the weight by
+`1/D(O)`, whose expectation is not `1` in general (`sum_qObs_mul_inv_anchorRatio_example`). -/
+theorem sum_qObs_mul_anchorRatio (hq : ∀ a, 0 ≤ q a) (hs : simpson q ≠ 0) :
+    ∑ o, qObs q obs o * anchorRatio q obs o = 1 := by
+  have : ∀ o, qObs q obs o * anchorRatio q obs o = simpsonObs q obs o / simpson q := fun o => by
+    rw [anchorRatio, simpson_condObs]
+    by_cases h0 : qObs q obs o = 0
+    · simp [h0, simpsonObs_eq_zero_of_qObs q obs hq h0]
+    · field_simp
+  rw [sum_congr rfl fun o _ => this o, ← sum_div, sum_simpsonObs, div_self hs]
+
+omit [Fintype Ω] in
+/-- **For uniform `q` (C-SIA) the anchor ratio is identically `1`** on every observation some
+type makes. -/
+theorem anchorRatio_uniform [DecidableEq A] {S : Finset A} (hS : S.Nonempty) (o : Ω)
+    (ho : qObs (unif S) obs o ≠ 0) : anchorRatio (unif S) obs o = 1 := by
+  set m : ℝ := ((S.filter fun a => obs a = o).card : ℝ)
+  have hc : (S.card : ℝ) ≠ 0 := by exact_mod_cast hS.card_pos.ne'
+  have hcard :
+      (univ.filter fun a => obs a = o ∧ a ∈ S).card = (S.filter fun a => obs a = o).card := by
+    congr 1; ext a; simp [and_comm]
+  have key : ∀ c : ℝ, (∑ a, if obs a = o then (if a ∈ S then c else 0) else 0) = m * c :=
+      fun c => by
+    rw [← sum_filter, ← sum_filter, sum_const, nsmul_eq_mul, filter_filter, hcard]
+  have hq : qObs (unif S) obs o = m * (1 / S.card) := key _
+  have hsO : simpsonObs (unif S) obs o = m * (1 / S.card) ^ 2 := by
+    rw [← key]; simp only [simpsonObs, unif]
+    refine sum_congr rfl fun a _ => ?_
+    split_ifs <;> simp
+  have hm : m ≠ 0 := by rw [hq] at ho; intro h; exact ho (by rw [h, zero_mul])
+  rw [anchorRatio, simpson_condObs, hq, hsO, simpson_uniform hS]
+  field_simp
+
+end Anchor
+
+/-- **The anchor ratio is not identically `1`**: `q = (1/2, 1/4, 1/4)` with the first type
+observing `O₁` and the others `O₂` gives `D(O₁) = 4/3`. So D-SIA's answer depends on the anchor
+(`E_q[D] = 1`, but the expected weight is not preserved:
+`sum_qObs_mul_inv_anchorRatio_example`). -/
+theorem anchorRatio_example :
+    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] false = 4 / 3 := by
+  simp [anchorRatio, condObs, simpson, qObs, Fin.sum_univ_three]
+  norm_num
+
+/-- `D(O₂) = 2/3` in the same example. -/
+theorem anchorRatio_example_true :
+    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] true = 2 / 3 := by
+  simp [anchorRatio, condObs, simpson, qObs, Fin.sum_univ_three]
+  norm_num
+
+/-- **Delaying the anchor changes the expected weight** (Fable audit, 2026-11-30): delaying
+multiplies the weight by `1/D(O)`, and for `q = (1/2, 1/4, 1/4)` its expectation under `q` is
+`9/8`, not `1`. -/
+theorem sum_qObs_mul_inv_anchorRatio_example :
+    ∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o *
+      (anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] o)⁻¹ = 9 / 8 := by
+  simp [anchorRatio, condObs, simpson, qObs, Fin.sum_univ_three]
+  norm_num
+
+/-- **The world's total weight depends on the anchor** (Fable audit, 2026-11-30): for
+`q = (1/2, 1/4, 1/4)`, the early-anchor weight summed over observations is `1/q² = 8/3`, the
+late-anchor weight `∑_O 1/(q|O)²` is `3`. -/
+theorem anchor_total_weights_example :
+    (∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o /
+        simpson ![(1 : ℝ) / 2, 1 / 4, 1 / 4]) = 8 / 3 ∧
+      (∑ o : Bool, (simpson (condObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o))⁻¹)
+        = 3 := by
+  constructor <;>
+  · simp [condObs, simpson, qObs, Fin.sum_univ_three]
+    norm_num
+
+/-- **`λ`-modal control**: if some type has probability at least `λ ≥ 0`, then `q² ≥ λ²`, so the
+reweighting `1/q²` is at most `1/λ²`. -/
+theorem sq_le_simpson_of_le {A : Type*} [Fintype A] (q : A → ℝ) {lam : ℝ} (hl : 0 ≤ lam)
+    {a : A} (ha : lam ≤ q a) : lam ^ 2 ≤ simpson q :=
+  (pow_le_pow_left₀ hl ha 2).trans
+    (single_le_sum (f := fun a => q a ^ 2) (fun _ _ => sq_nonneg _) (mem_univ a))
+
+/-! ### Infinitely many agent types -/
+
+/-- **`1/q²` is finite with infinitely many agent types**: for any probability distribution over
+a countable set of types, `q² = ∑' q(a)²` is summable, positive, and at most `1`. -/
+theorem simpson_tsum_pos {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
+    (h1 : ∑' a, q a = 1) : Summable (fun a => q a ^ 2) ∧ 0 < ∑' a, q a ^ 2 := by
+  have hle : ∀ a, q a ≤ 1 := fun a => h1 ▸ hs.le_tsum a fun b _ => hq b
+  have hsq : Summable (fun a => q a ^ 2) :=
+    hs.of_nonneg_of_le (fun a => sq_nonneg _) fun a => by
+      nlinarith [hq a, hle a]
+  refine ⟨hsq, ?_⟩
+  obtain ⟨a, ha⟩ : ∃ a, q a ≠ 0 := by
+    by_contra h; push Not at h; simp [h] at h1
+  exact lt_of_lt_of_le (by positivity) (hsq.le_tsum a fun b _ => sq_nonneg _)
+
+theorem simpson_tsum_le_one {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
+    (h1 : ∑' a, q a = 1) : ∑' a, q a ^ 2 ≤ 1 := by
+  have hle : ∀ a, q a ≤ 1 := fun a => h1 ▸ hs.le_tsum a fun b _ => hq b
+  calc ∑' a, q a ^ 2 ≤ ∑' a, q a :=
+        Summable.tsum_le_tsum (fun a => by nlinarith [hq a, hle a])
+          (simpson_tsum_pos q hq hs h1).1 hs
+    _ = 1 := h1
+
+/-- **C-SIA's divergent reweighting** (post III, problem 1): world `n ≥ 1` with prior `2⁻ⁿ`
+and `4ⁿ` copies gets SIA weight `2⁻ⁿ · 4ⁿ = 2ⁿ`, which is not summable, though the prior is. -/
+theorem not_summable_csia_divergent :
+    Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n) ∧ ¬ Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n * 4 ^ n) := by
+  refine ⟨summable_geometric_of_lt_one (by norm_num) (by norm_num), fun h => ?_⟩
+  have : (fun n : ℕ => (2 : ℝ)⁻¹ ^ n * 4 ^ n) = fun n => 2 ^ n := by
+    ext n; rw [← mul_pow]; norm_num
+  rw [this] at h
+  have := h.tendsto_atTop_zero
+  have h1 : ∀ n : ℕ, (1 : ℝ) ≤ 2 ^ n := fun n => one_le_pow₀ (by norm_num)
+  have := ge_of_tendsto' this h1
+  norm_num at this
+
+/-! ### Infinite Sleeping Beauty with errors -/
+
+/-- Galaxy-density type distributions in Infinite Sleeping Beauty with errors. World `true` is
+tails: room 1 with `1/2 + ε/2` (a fraction `ε` of galaxies are erroneous and have only room 1),
+room 2 with `1/2 - ε/2`. World `false` is heads: everyone in room 1. -/
+noncomputable def errorsQ (ε : ℝ) (w : Bool) : Fin 2 → ℝ :=
+  if w then ![1 / 2 + ε / 2, 1 / 2 - ε / 2] else ![1, 0]
+
+/-- **Infinite Sleeping Beauty with errors**: with a fair coin, D-SIA gives tails exactly
+`2/(3 + ε²)`; `ε = 0` is the error-free `2/3`. -/
+theorem dsiaPost_errors (ε : ℝ) :
+    dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / (3 + ε ^ 2) := by
+  have h1 : simpson (errorsQ ε true) = (1 + ε ^ 2) / 2 := by
+    simp [simpson, errorsQ, Fin.sum_univ_two]; ring
+  have h0 : simpson (errorsQ ε false) = 1 := by simp [simpson, errorsQ, Fin.sum_univ_two]
+  have hp : (0 : ℝ) < 1 + ε ^ 2 := by positivity
+  simp only [dsiaPost, sum_singleton, Fintype.sum_bool, h0, h1]
+  field_simp
+  ring
+
+/-- Armstrong's numbers for `ε = 10⁻¹²`: tails is within `10⁻²⁷` of `2/3 - 2.222 × 10⁻²⁵`. -/
+theorem dsiaPost_errors_trillion :
+    |dsiaPost (fun _ => 1 / 2) (errorsQ (1 / 10 ^ 12)) {true} - (2 / 3 - 2.222e-25)| < 1e-27 := by
+  rw [dsiaPost_errors, abs_lt]; constructor <;> norm_num
+
+
+/-! ## Infinite worlds -/
+
+open SOA.Papers.Neal.FNC
 
 variable {W : Type*} [MeasurableSpace W]
 
-/-! ## Ratios of integrals along approximations from below -/
-
-/-- **Ratios of integrals converge under domination.** If `F i → f` pointwise, `F i ≤ g` with
-`∫ g < ∞`, and `∫ f ≠ 0`, the normalised weights converge. -/
-theorem tendsto_ratio_of_dominated {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated]
-    [l.NeBot] (μ : Measure W) {F : ι → W → ℝ≥0∞} {f g : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
-    (hle : ∀ i w, F i w ≤ g w) (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w)))
-    (hg : ∫⁻ w, g w ∂μ ≠ ∞) (hpos : ∫⁻ w, f w ∂μ ≠ 0) (E : Set W) :
-    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l
-      (𝓝 ((∫⁻ w in E, f w ∂μ) / ∫⁻ w, f w ∂μ)) := by
-  have hnum := tendsto_lintegral_filter_of_dominated_convergence (μ := μ.restrict E) g
-    (.of_forall hF) (.of_forall fun i => .of_forall (hle i))
-    (ne_top_of_le_ne_top hg (setLIntegral_le_lintegral _ _)) (.of_forall hlim)
-  have hden := tendsto_lintegral_filter_of_dominated_convergence (μ := μ) g
-    (.of_forall hF) (.of_forall fun i => .of_forall (hle i)) hg (.of_forall hlim)
-  have hfin : ∫⁻ w, f w ∂μ ≠ ∞ := by
-    refine ne_top_of_le_ne_top hg (lintegral_mono fun w => ?_)
-    exact le_of_tendsto' (hlim w) fun i => hle i w
-  exact ENNReal.Tendsto.div hnum (Or.inr hpos) hden (Or.inl hfin)
-
-/-- **Mass escapes when the approximated total is infinite.** If `f i → f` pointwise,
-`∫ f = ∞`, and the event `E` has `∫_E F i ≤ C < ∞` throughout, then the normalised weight of
-`E` tends to `0`: every such event loses all its probability in the limit. (Fatou.) -/
-theorem tendsto_ratio_zero {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot]
-    (μ : Measure W) {F : ι → W → ℝ≥0∞} {f : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
-    (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w))) (hinf : ∫⁻ w, f w ∂μ = ∞) {E : Set W}
-    {C : ℝ≥0∞} (hC : C ≠ ∞) (hE : ∀ i, ∫⁻ w in E, F i w ∂μ ≤ C) :
-    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l (𝓝 0) := by
-  have hden : Tendsto (fun i => ∫⁻ w, F i w ∂μ) l (𝓝 ∞) := by
-    refine tendsto_of_le_liminf_of_limsup_le ?_ le_top
-    calc ∞ = ∫⁻ w, f w ∂μ := hinf.symm
-      _ = ∫⁻ w, liminf (fun i => F i w) l ∂μ := by
-          congr 1; ext w; exact ((hlim w).liminf_eq).symm
-      _ ≤ liminf (fun i => ∫⁻ w, F i w ∂μ) l := lintegral_liminf_le hF
-  have hbound : Tendsto (fun i => C / ∫⁻ w, F i w ∂μ) l (𝓝 0) := by
-    have := ENNReal.Tendsto.div (tendsto_const_nhds (x := C)) (Or.inr ENNReal.top_ne_zero) hden
-      (Or.inr hC)
-    simpa using this
-  exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hbound
-    (fun _ => zero_le) fun i => ENNReal.div_le_div_right (hE i) _
-
-/-! ## FNC in infinite worlds (Neal 2006, §6 and §7.2) -/
-
-/-- With infinitely many independent chances, a detail of positive probability is certain to
-occur: **somebody with my exact memories exists with probability one** (Neal §7.2). -/
-theorem infinitePi_someMatch {D : Type*} [MeasurableSpace D] [MeasurableSingletonClass D]
-    (ν : Measure D) [IsProbabilityMeasure ν] (x : D) (hx : ν {x} ≠ 0) :
-    Measure.infinitePi (fun _ : ℕ => ν) {d | ∃ i, d i = x} = 1 := by
-  have hm : MeasurableSet {d : ℕ → D | ∃ i, d i = x} := by
-    have : {d : ℕ → D | ∃ i, d i = x} = ⋃ i, {d | d i = x} := by ext; simp
-    rw [this]; exact MeasurableSet.iUnion fun i => measurableSet_coord i x
-  have hq : 1 - ν {x} < 1 :=
-    ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero hx
-  have hc : Measure.infinitePi (fun _ : ℕ => ν) {d | ∃ i, d i = x}ᶜ = 0 := by
-    refine le_antisymm (ge_of_tendsto' (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one hq)
-      fun N => ?_) zero_le
-    calc Measure.infinitePi (fun _ : ℕ => ν) {d | ∃ i, d i = x}ᶜ
-        ≤ Measure.infinitePi (fun _ : ℕ => ν) (Set.pi (range N : Finset ℕ) fun _ => {x}ᶜ) := by
-          refine measure_mono fun d hd => ?_
-          simp only [Set.mem_compl_iff, Set.mem_ofPred_eq, not_exists] at hd
-          exact fun i _ => hd i
-      _ = (1 - ν {x}) ^ N := by
-          rw [Measure.infinitePi_pi _ fun _ _ => (measurableSet_singleton x).compl,
-            prod_const, card_range, prob_compl_eq_one_sub (measurableSet_singleton x)]
-  rw [prob_compl_eq_one_sub hm] at hc
-  have h1 := prob_le_one (μ := Measure.infinitePi fun _ : ℕ => ν) (s := {d | ∃ i, d i = x})
-  exact le_antisymm h1 (by
-    by_contra h
-    push Not at h
-    exact absurd hc (ne_of_gt (tsub_pos_of_lt h)))
-
-/-- The chance that somebody among `n ≤ ∞` independent candidates matches. For infinitely many
-it is **stipulated** to be `1` for every `ε`, including `ε = 0` (where no candidate can match);
-for `ε ≠ 0` this agrees with `infinitePi_someMatch` and with the limit of finite truncations
-(`tendsto_matchProbE`). -/
-noncomputable def matchProbE (ε : ℝ≥0∞) (n : ℕ∞) : ℝ≥0∞ :=
-  if n = ⊤ then 1 else matchProb ε n.toNat
-
-theorem tendsto_matchProb_atTop {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
-    Tendsto (fun n : ℕ => matchProb ε n) atTop (𝓝 1) := by
-  have hq : 1 - ε < 1 := ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero h0
-  have := ENNReal.Tendsto.sub tendsto_const_nhds
-    (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one hq) (Or.inl ENNReal.one_ne_top) (a := 1)
-  simpa [matchProb] using this
-
-/-- Truncations converge: if finite counts `n k` tend to `n ≤ ∞` (eventually equal when `n` is
-finite, unbounded when it is infinite), the match probabilities converge to `matchProbE`. -/
-theorem tendsto_matchProbE {ε : ℝ≥0∞} (h0 : ε ≠ 0) {a : ℕ → ℕ} {n : ℕ∞}
-    (ha : Tendsto (fun k => (a k : ℕ∞)) atTop (𝓝 n)) :
-    Tendsto (fun k => matchProb ε (a k)) atTop (𝓝 (matchProbE ε n)) := by
-  induction n using ENat.recTopCoe with
-  | top =>
-    simp only [matchProbE, ↓reduceIte]
-    refine (tendsto_matchProb_atTop h0).comp (tendsto_atTop.mpr fun N => ?_)
-    filter_upwards [ENat.tendsto_nhds_top_iff_natCast_lt.mp ha N] with k hk
-    exact (Nat.cast_lt.mp hk).le
-  | coe m =>
-    simp only [matchProbE, ENat.natCast_ne_top, ↓reduceIte, ENat.toNat_natCast]
-    have : ∀ᶠ k in atTop, a k = m := by
-      rw [ENat.nhds_natCast] at ha
-      filter_upwards [tendsto_pure.mp ha] with k hk
-      exact_mod_cast hk
-    exact tendsto_const_nhds.congr' (this.mono fun k hk => by simp only [hk])
-
-
-/-- FNC with populations that may be infinite: a world with infinitely many candidates who
-share my coarse history has match probability `1`. -/
-noncomputable def fncPostE (μ : Measure W) (n : W → ℕ∞) (ε : ℝ≥0∞) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, matchProbE ε (n w) ∂μ) / ∫⁻ w, matchProbE ε (n w) ∂μ
-
-theorem matchProb_le_one (ε : ℝ≥0∞) (n : ℕ) : matchProb ε n ≤ 1 := tsub_le_self
-
-theorem matchProbE_le_one (ε : ℝ≥0∞) (n : ℕ∞) : matchProbE ε n ≤ 1 := by
-  unfold matchProbE; split_ifs
-  · exact le_rfl
-  · exact matchProb_le_one _ _
-
-/-- One candidate already gives match probability `ε`. -/
-theorem le_matchProbE {ε : ℝ≥0∞} (h1 : ε ≤ 1) {n : ℕ∞} (hn : 1 ≤ n) : ε ≤ matchProbE ε n := by
-  unfold matchProbE; split_ifs with h
-  · exact h1
-  · obtain ⟨k, rfl⟩ := ENat.ne_top_iff_exists.mp h
-    have hk : 1 ≤ k := by exact_mod_cast hn
-    rw [ENat.toNat_natCast, matchProb_eq_mul h1]
-    calc ε = ε * (1 - ε) ^ 0 := by simp
-      _ ≤ ε * ∑ j ∈ range k, (1 - ε) ^ j := by
-          gcongr
-          exact single_le_sum (f := fun j => (1 - ε) ^ j) (fun _ _ => zero_le)
-            (mem_range.mpr hk)
-
-/-- **FNC in an infinite world is the limit of every truncation.** If finite counts `a k w`
-converge to the (possibly infinite) population `n w` in every world, the FNC posteriors of the
-truncations converge to `fncPostE`: the *limit* does not depend on how the infinite worlds are
-truncated. The value at a finite truncation does (`fncPostOf_trunc_beauty`). -/
-theorem tendsto_fncPostOf_trunc (μ : Measure W) [IsFiniteMeasure μ] {n : W → ℕ∞}
-    {a : ℕ → W → ℕ} (ha : ∀ k, Measurable (a k))
-    (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w))) {ε : ℝ≥0∞} (h0 : ε ≠ 0)
-    (hpos : ∫⁻ w, matchProbE ε (n w) ∂μ ≠ 0) (E : Set W) :
-    Tendsto (fun k => fncPostOf μ (a k) (fun _ => ε) E) atTop (𝓝 (fncPostE μ n ε E)) :=
-  tendsto_ratio_of_dominated μ (g := fun _ => 1)
-    (fun k => (measurable_of_countable (fun m : ℕ => matchProb ε m)).comp (ha k))
-    (fun _ _ => matchProb_le_one _ _) (fun w => tendsto_matchProbE h0 (hlim w))
-    (by simp [measure_ne_top]) hpos E
-
-/-- **Neal §7.2: if every world is infinite, FNC is the prior.** Somebody with my memories
-exists with probability one whatever else is true, so conditioning on it changes nothing. There
-is no `ε ≠ 0` hypothesis because `matchProbE ε ⊤ = 1` is stipulated, even for `ε = 0`. -/
-theorem fncPostE_top (μ : Measure W) {ε : ℝ≥0∞} (E : Set W) :
-    fncPostE μ (fun _ => ⊤) ε E = μ E / μ Set.univ := by
-  simp [fncPostE, matchProbE]
-
-/-- **Neal §6: FNC's preference for bigger worlds is bounded.** Any event on which some
-candidate shares my coarse history keeps at least `ε` times its prior probability, however
-large (even infinite) the populations elsewhere. -/
-theorem fncPostE_ge (μ : Measure W) [IsFiniteMeasure μ] {n : W → ℕ∞} (hn : Measurable n)
-    {ε : ℝ≥0∞} (h1 : ε ≤ 1) {E : Set W} (hnE : ∀ w ∈ E, 1 ≤ n w) :
-    ε * (μ E / μ Set.univ) ≤ fncPostE μ n ε E := by
-  have hm : Measurable fun w => matchProbE ε (n w) :=
-    (measurable_of_countable (matchProbE ε)).comp hn
-  rw [fncPostE, ← mul_div_assoc]
-  refine ENNReal.div_le_div ?_ ?_
-  · calc ε * μ E = ∫⁻ _ in E, ε ∂μ := by rw [setLIntegral_const]
-      _ ≤ ∫⁻ w in E, matchProbE ε (n w) ∂μ :=
-          setLIntegral_mono hm fun w hw => le_matchProbE h1 (hnE w hw)
-  · calc ∫⁻ w, matchProbE ε (n w) ∂μ ≤ ∫⁻ _, 1 ∂μ := lintegral_mono fun w => matchProbE_le_one _ _
-      _ = μ Set.univ := by simp
+/-! ### SIA in infinite worlds (post III, problem 1) -/
 
 /-- **SIA, by contrast, loses every hypothesis whose population stays bounded.** If the
 truncated counts `a k` converge to populations with infinite expected size (`∫ n = ∞`: an
@@ -251,59 +333,6 @@ theorem tendsto_countPost_trunc_zero (μ : Measure W) {n : W → ℕ∞} {a : �
     hinf hC hE
   have := (ENat.continuous_toENNReal.tendsto _).comp (hlim w)
   simpa [Function.comp_def] using this
-
-/-- **FNC with an infinite expected population: as the detail sharpens, every hypothesis of
-bounded expected population loses all its probability.** This is SIA's divergence
-(`tendsto_countPost_trunc_zero`) reappearing as the limit `ε → 0`; at every fixed `ε > 0` the
-FNC posterior is still a probability. -/
-theorem tendsto_fncPostOf_zero (μ : Measure W) {n : W → ℕ} (hn : Measurable n)
-    (hinf : ∫⁻ w, (n w : ℝ≥0∞) ∂μ = ∞) {E : Set W} (hE : ∫⁻ w in E, (n w : ℝ≥0∞) ∂μ ≠ ∞)
-    {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot] {t : ι → ℝ≥0∞}
-    (ht : Tendsto t l (𝓝 0)) (ht0 : ∀ᶠ i in l, t i ≠ 0) :
-    Tendsto (fun i => fncPostOf μ n (fun _ => t i) E) l (𝓝 0) := by
-  have hev : ∀ᶠ i in l, t i ≤ 1 := ht.eventually (ge_mem_nhds zero_lt_one)
-  have heq : ∀ᶠ i in l, (∫⁻ w in E, fncDensity (t i) 1 (n w) ∂μ) /
-      ∫⁻ w, fncDensity (t i) 1 (n w) ∂μ = fncPostOf μ n (fun _ => t i) E := by
-    filter_upwards [hev, ht0] with i hi1 hi0
-    have hit : t i ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hi1
-    have hm : ∀ w, matchProb (t i) (n w) = t i * fncDensity (t i) 1 (n w) := fun w => by
-      rw [← matchProb_mul_eq (by rwa [mul_one]), mul_one]
-    simp only [fncPostOf, hm, lintegral_const_mul' _ _ hit]
-    exact (ENNReal.mul_div_mul_left _ _ hi0 hit).symm
-  refine Tendsto.congr' heq (tendsto_ratio_zero μ (f := fun w => (n w : ℝ≥0∞))
-    (fun i => measurable_fncDensity _ measurable_const hn) (fun w => ?_) hinf hE fun i => ?_)
-  · simpa using tendsto_fncDensity ht ENNReal.one_ne_top (n w)
-  · exact lintegral_mono fun w => by simpa using fncDensity_le (t i) 1 (n w)
-
-/-! ### Armstrong's divergent example (post III, problem 1) -/
-
-/-- Armstrong's prior on worlds `m : ℕ`: weight `2⁻ᵐ`. -/
-noncomputable def halvingPrior : Measure ℕ := Measure.count.withDensity fun m => 2⁻¹ ^ m
-
-/-- World `m` has `4ᵐ` copies of the agent. -/
-def fourPow (m : ℕ) : ℕ := 4 ^ m
-
-theorem lintegral_halvingPrior (f : ℕ → ℝ≥0∞) :
-    ∫⁻ m, f m ∂halvingPrior = ∑' m, 2⁻¹ ^ m * f m := by
-  rw [halvingPrior, lintegral_withDensity_eq_lintegral_mul _ (measurable_of_countable _)
-    (measurable_of_countable _), lintegral_count]
-  rfl
-
-theorem halvingPrior_univ : halvingPrior Set.univ = 2 := by
-  rw [← setLIntegral_one, Measure.restrict_univ, lintegral_halvingPrior]
-  simp only [mul_one]
-  rw [ENNReal.tsum_geometric, ENNReal.one_sub_inv_two, inv_inv]
-
-instance : IsFiniteMeasure halvingPrior := ⟨by rw [halvingPrior_univ]; simp⟩
-
-/-- The expected population is infinite: `∑ 2⁻ᵐ 4ᵐ = ∑ 2ᵐ = ∞`. -/
-theorem lintegral_fourPow : ∫⁻ m, (fourPow m : ℝ≥0∞) ∂halvingPrior = ∞ := by
-  rw [lintegral_halvingPrior]
-  have : ∀ m : ℕ, (2⁻¹ : ℝ≥0∞) ^ m * (fourPow m : ℕ) = 2 ^ m := fun m => by
-    rw [fourPow, Nat.cast_pow, show ((4 : ℕ) : ℝ≥0∞) = 2 * 2 by norm_num, mul_pow, ← mul_assoc,
-      ← mul_pow, ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow, one_mul]
-  simp only [this]
-  rw [ENNReal.tsum_geometric, tsub_eq_zero_of_le one_le_two, ENNReal.inv_zero]
 
 /-- Truncation of Armstrong's example at world `k`: worlds beyond `k` are dropped. -/
 def fourPowTrunc (k m : ℕ) : ℕ := if m ≤ k then 4 ^ m else 0
@@ -325,67 +354,14 @@ theorem countPost_fourPowTrunc_tendsto_zero (m₀ : ℕ) :
     subst hm
     unfold fourPowTrunc; split_ifs <;> simp
 
-/-- **The same example under FNC**: at every `ε > 0` the posterior is a probability, but as the
-detail sharpens every world's probability tends to `0`. -/
-theorem fncPostOf_fourPow_tendsto_zero (m₀ : ℕ) :
-    Tendsto (fun k : ℕ => fncPostOf halvingPrior fourPow (fun _ => 2⁻¹ ^ k) {m₀}) atTop
-      (𝓝 0) := by
-  refine tendsto_fncPostOf_zero halvingPrior (measurable_of_countable _) lintegral_fourPow ?_
-    (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num))
-    (.of_forall fun _ => pow_ne_zero _ (by norm_num))
-  rw [lintegral_singleton]
-  exact ENNReal.mul_ne_top (by simp [fourPow]) (measure_ne_top _ _)
-
-/-- **Infinite Sleeping Beauty under FNC is the prior `1/2`** (Neal §7.2), and every
-truncation (here `k` heads-Beauties against `2k` tails-Beauties) converges to it. The finite
-problem gives `1/(3 - ε)` (`FNC.fncPostOf_beauty`). -/
-theorem fnc_infiniteBeauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
-    fncPostE (General.uniform Bool) (fun _ => ⊤) ε {true} = 2⁻¹ ∧
-      Tendsto (fun k : ℕ => fncPostOf (General.uniform Bool) (fun w => bif w then k else 2 * k)
-        (fun _ => ε) {true}) atTop (𝓝 2⁻¹) := by
-  have hval : fncPostE (General.uniform Bool) (fun _ => ⊤) ε {true} = 2⁻¹ := by
-    rw [fncPostE_top, measure_univ, div_one, General.uniform_singleton, Fintype.card_bool,
-      Nat.cast_ofNat]
-  refine ⟨hval, hval ▸ tendsto_fncPostOf_trunc _ (fun _ => measurable_of_countable _)
-    (fun w => ?_) h0
-    (by simp only [matchProbE, ↓reduceIte, lintegral_const, measure_univ]; simp) _⟩
-  cases w
-  · have := (ENat.tendsto_natCast_nhds_top).comp
-      (tendsto_id.const_mul_atTop' (show 0 < 2 by norm_num))
-    simpa [Function.comp_def] using this
-  · simpa using ENat.tendsto_natCast_nhds_top
-
-/-- **A finite truncation of Infinite Sleeping Beauty is not the limit.** With `k` heads- and
-`2k` tails-candidates and detail probability `ε ≠ 0`, heads gets `1/(2 + (1-ε)^k)`. This is close
-to `1/3` when `εk ≪ 1` (Neal's regime) and tends to the limit `1/2` only as `k → ∞`: the limits
-`ε → 0` and `k → ∞` do not commute. (Fable audit, 2026-11-30.) -/
-theorem fncPostOf_trunc_beauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) {k : ℕ} (hk : k ≠ 0) :
-    fncPostOf (General.uniform Bool) (fun w => bif w then k else 2 * k) (fun _ => ε) {true} =
-      (2 + (1 - ε) ^ k)⁻¹ := by
-  set x := (1 - ε) ^ k with hx
-  have hx1 : x < 1 := pow_lt_one₀ zero_le
-    (ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero h0) hk
-  have hxt : x ≠ ⊤ := ne_top_of_lt hx1
-  have hsub : (1 : ℝ≥0∞) - x ≠ 0 := (tsub_pos_of_lt hx1).ne'
-  have hsubt : (1 : ℝ≥0∞) - x ≠ ⊤ := ENNReal.sub_ne_top ENNReal.one_ne_top
-  have h2 : matchProb ε (2 * k) = (1 - x) * (1 + x) := by
-    rw [matchProb, mul_comm 2 k, pow_mul, ← hx,
-      ← ENNReal.toReal_eq_toReal_iff' (ENNReal.sub_ne_top ENNReal.one_ne_top)
-        (ENNReal.mul_ne_top hsubt (ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top, hxt⟩)),
-      ENNReal.toReal_sub_of_le (pow_le_one₀ zero_le hx1.le) ENNReal.one_ne_top,
-      ENNReal.toReal_mul, ENNReal.toReal_sub_of_le hx1.le ENNReal.one_ne_top,
-      ENNReal.toReal_add ENNReal.one_ne_top hxt, ENNReal.toReal_pow, ENNReal.toReal_one]
-    ring
-  rw [fncPostOf_bool]
-  simp only [Bool.cond_true, Bool.cond_false]
-  rw [h2, matchProb, ← hx]
-  calc (1 - x) / ((1 - x) + (1 - x) * (1 + x)) = ((1 - x) * 1) / ((1 - x) * (2 + x)) := by
-        congr 1
-        · ring
-        · rw [show (2 : ℝ≥0∞) + x = 1 + (1 + x) by rw [← add_assoc, one_add_one_eq_two]]; ring
-    _ = (2 + x)⁻¹ := by rw [ENNReal.mul_div_mul_left _ _ hsub hsubt, one_div]
-
 /-! ## SIA, SSA and D-SIA in Infinite Sleeping Beauty (Armstrong, post III) -/
+
+/-- SSA with reference class `R w`, for the evidence "I am `o`": each world's prior weight is
+split evenly over `R w`. -/
+noncomputable def ssaPost {O : Type*} [DecidableEq O] (μ : Measure W) (R : W → Finset O) (o : O)
+    (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ) /
+    ∫⁻ w, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ
 
 section InfiniteBeauty
 
@@ -442,7 +418,7 @@ theorem inv_div_inv_add {x y : ℝ≥0∞} (hx0 : x ≠ 0) (hxt : x ≠ ∞) (hy
 depending only on how it is exhausted (post III, problem 2). The dependence needs windows that
 split galaxies (`α ≠ β`); exhausting by whole galaxies (`α = β`) always gives `1/3`. -/
 theorem countPost_window (a b : ℕ) :
-    countPost (General.uniform Bool) (fun w => (isbRef a b w).card) {true} =
+    countPost (uniform Bool) (fun w => (isbRef a b w).card) {true} =
       (a : ℝ≥0∞) / (2 * a + b) := by
   rw [countPost_bool, card_isbRef_true, card_isbRef_false]
   push_cast; ring_nf
@@ -452,14 +428,14 @@ galaxy 0": heads `(a + b)/(2a + b)`; along exhausting windows any rational in `(
 SSA's `|D|/|C|` ratios are `1/∞` in the infinite world, and their truncations depend on the
 exhaustion. -/
 theorem ssaPost_window {a : ℕ} (ha : 0 < a) (b : ℕ) :
-    General.ssaPost (General.uniform Bool) (isbRef a b) ((0 : ℕ), false) {true} =
+    ssaPost (uniform Bool) (isbRef a b) ((0 : ℕ), false) {true} =
       ((a + b : ℕ) : ℝ≥0∞) / (2 * a + b) := by
   have hmem : ∀ w, ((0 : ℕ), false) ∈ isbRef a b w := fun w => by
     cases w
     · rw [isbRef_false]; simp [window, ha]
     · rw [isbRef_true]; simp [ha]
-  rw [General.ssaPost, lintegral_singleton, lintegral_fintype]
-  simp only [hmem, ↓reduceIte, Fintype.sum_bool, General.uniform_singleton, Fintype.card_bool,
+  rw [ssaPost, lintegral_singleton, lintegral_fintype]
+  simp only [hmem, ↓reduceIte, Fintype.sum_bool, uniform_singleton, Fintype.card_bool,
     card_isbRef_true, card_isbRef_false, ← add_mul]
   rw [ENNReal.mul_div_mul_right _ _ (by simp) (by simp),
     inv_div_inv_add (by exact_mod_cast ha.ne') (by simp) (by simp; omega) (by simp)]
@@ -469,10 +445,10 @@ theorem ssaPost_window {a : ℕ} (ha : 0 < a) (b : ℕ) :
 `3/5`. The infinite world alone does not determine either theory's answer once windows that split
 galaxies are allowed; every exhaustion by whole galaxies gives the `α = β` values. -/
 theorem window_answers_differ :
-    countPost (General.uniform Bool) (fun w => (isbRef 1 1 w).card) {true} = 3⁻¹ ∧
-      countPost (General.uniform Bool) (fun w => (isbRef 2 1 w).card) {true} = 2 / 5 ∧
-      General.ssaPost (General.uniform Bool) (isbRef 1 1) ((0 : ℕ), false) {true} = 2 / 3 ∧
-      General.ssaPost (General.uniform Bool) (isbRef 2 1) ((0 : ℕ), false) {true} = 3 / 5 := by
+    countPost (uniform Bool) (fun w => (isbRef 1 1 w).card) {true} = 3⁻¹ ∧
+      countPost (uniform Bool) (fun w => (isbRef 2 1 w).card) {true} = 2 / 5 ∧
+      ssaPost (uniform Bool) (isbRef 1 1) ((0 : ℕ), false) {true} = 2 / 3 ∧
+      ssaPost (uniform Bool) (isbRef 2 1) ((0 : ℕ), false) {true} = 3 / 5 := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [countPost_window]; norm_num
   · rw [countPost_window]; norm_num
@@ -482,8 +458,8 @@ theorem window_answers_differ :
 /-- The scaled windows give the same answer at every stage `k`, so each scale is an
 exhaustion with its own SIA limit. -/
 theorem countPost_window_scale (α β k : ℕ) :
-    countPost (General.uniform Bool) (fun w => (isbRef (α * (k + 1)) (β * (k + 1)) w).card)
-      {true} = countPost (General.uniform Bool) (fun w => (isbRef α β w).card) {true} := by
+    countPost (uniform Bool) (fun w => (isbRef (α * (k + 1)) (β * (k + 1)) w).card)
+      {true} = countPost (uniform Bool) (fun w => (isbRef α β w).card) {true} := by
   rw [countPost_window, countPost_window]
   push_cast
   rw [show (2 : ℝ≥0∞) * (α * (k + 1)) + β * (k + 1) = (k + 1) * (2 * α + β) by ring,
@@ -492,15 +468,9 @@ theorem countPost_window_scale (α β k : ℕ) :
 
 end InfiniteBeauty
 
-/-! ## D-SIA (Armstrong, post III) in infinite worlds
-
-`SOA/Papers/Armstrong/DSIA.lean` (adopted from lane I's draft) has D-SIA on finitely many worlds: weight
-`p(w)/q_w²`, with `q_w² = ∑ₐ q_w(a)²` the Simpson index. Here: what it does with the infinite
-world of Infinite Sleeping Beauty, and the modal-control approximation. -/
+/-! ## D-SIA (Armstrong, post III) in infinite worlds -/
 
 section DSIA
-
-open SOA.DSIA
 
 /-- **Window frequencies in the form of the "errors" distribution** (a reparametrisation). The
 room frequencies of `window a b` in the tails world, `(a/(a+b), b/(a+b))`, are `errorsQ ε true`
@@ -513,7 +483,7 @@ theorem errorsQ_window {a b : ℕ} (h : 0 < a + b) :
   ext i; fin_cases i <;> simp [errorsQ] <;> field_simp <;> ring
 
 /-- **D-SIA on Infinite Sleeping Beauty with room-1 frequency `(1 + ε)/2` lies in
-`[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`DSIA.dsiaPost_errors`), at least `1/2` and at most
+`[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`dsiaPost_errors`), at least `1/2` and at most
 `2/3`, with `2/3` exactly at `ε = 0`. Armstrong's density aggregation of the error-free world is
 `ε = 0`; values below `2/3` arise only from genuine errors or from non-density windows
 (`errorsQ_window` with `a ≠ b`); the latter he excludes. C-SIA's window answers range over all of
@@ -773,21 +743,21 @@ section SOA
 variable {O H : Type*}
 
 /-- `P_L`-weight of "world in `E`, output stream begins with `h`" for a bridge over countably
-many candidate observers (`General.joint` with a sum over all observers). -/
-noncomputable def tjoint (μ : Measure W) (b : General.Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+many candidate observers (`SOA.Solomonoff.Bridge.joint` with a sum over all observers). -/
+noncomputable def tjoint (μ : Measure W) (b : SOA.Solomonoff.Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
     (E : Set W) : ℝ≥0∞ :=
   ∫⁻ w in E, ∑' o, b.sel w o * K o h ∂μ
 
-theorem tjoint_eq_joint [Fintype O] (μ : Measure W) (b : General.Bridge W O)
-    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) : tjoint μ b K h E = General.joint μ b K h E := by
-  simp only [tjoint, General.joint, tsum_fintype]
+theorem tjoint_eq_joint [Fintype O] (μ : Measure W) (b : SOA.Solomonoff.Bridge W O)
+    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) : tjoint μ b K h E = SOA.Solomonoff.Bridge.joint μ b K h E := by
+  simp only [tjoint, SOA.Solomonoff.Bridge.joint, tsum_fintype]
 
 /-- **No population, finite or infinite, gives a world more than its prior.** A bridge is a set
 of programs reading the world, so its weights on the observers of one world obey Kraft's
 inequality, `∑ₒ sel w o ≤ 1`; with life weights at most `1` the `P_L`-weight of any event is at
 most its prior. This is an upper bound only; it does not make population irrelevant
 (`sharedAddr_post`). -/
-theorem tjoint_le (μ : Measure W) (b : General.Bridge W O) (hb : ∀ w, ∑' o, b.sel w o ≤ 1)
+theorem tjoint_le (μ : Measure W) (b : SOA.Solomonoff.Bridge W O) (hb : ∀ w, ∑' o, b.sel w o ≤ 1)
     (K : O → H → ℝ≥0∞) (h : H) (hK : ∀ o, K o h ≤ 1) (E : Set W) : tjoint μ b K h E ≤ μ E := by
   calc tjoint μ b K h E ≤ ∫⁻ _ in E, 1 ∂μ := lintegral_mono fun w =>
         (tsum_le_tsum fun o => mul_le_of_le_one_right' (hK o)).trans (hb w)
@@ -795,15 +765,15 @@ theorem tjoint_le (μ : Measure W) (b : General.Bridge W O) (hb : ∀ w, ∑' o,
 
 /-- The world copied once for each index `i : I` (`I` finite or countably infinite), with a
 code of weight `c i` for the copy index. -/
-noncomputable def copied {I : Type*} (c : I → ℝ≥0∞) (b : General.Bridge W O) :
-    General.Bridge W (I × O) :=
+noncomputable def copied {I : Type*} (c : I → ℝ≥0∞) (b : SOA.Solomonoff.Bridge W O) :
+    SOA.Solomonoff.Bridge W (I × O) :=
   ⟨fun w io => c io.1 * b.sel w io.2⟩
 
 /-- **Copies cash out only through observations.** If copy `i`'s observers live `K i`, the
 copied world's weight is the code-weighted average of the single world's weights: the
 population enters only through what the copies observe. -/
 theorem tjoint_copied {I : Type*} [Countable I] [Countable O] (μ : Measure W)
-    (c : I → ℝ≥0∞) (b : General.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
+    (c : I → ℝ≥0∞) (b : SOA.Solomonoff.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
     (K : I → O → H → ℝ≥0∞) (h : H) (E : Set W) :
     tjoint μ (copied c b) (fun io => K io.1 io.2) h E = ∑' i, c i * tjoint μ b (K i) h E := by
   have hm : ∀ i, Measurable fun w => ∑' o, b.sel w o * K i o h := fun i =>
@@ -822,7 +792,7 @@ the copies observe alike: with any complete code for the copy index (`∑ c = 1`
 event and history. This is `tjoint_copied` with `∑ c = 1`; it is assumed through the code, not
 derived from Kraft (`sharedAddr_post`). -/
 theorem tjoint_copied_same {I : Type*} [Countable I] [Countable O] (μ : Measure W)
-    {c : I → ℝ≥0∞} (hc : ∑' i, c i = 1) (b : General.Bridge W O)
+    {c : I → ℝ≥0∞} (hc : ∑' i, c i = 1) (b : SOA.Solomonoff.Bridge W O)
     (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
     tjoint μ (copied c b) (fun io => K io.2) h E = tjoint μ b K h E := by
   rw [tjoint_copied μ c b hb (fun _ => K), ENNReal.tsum_mul_right, hc, one_mul]
@@ -837,14 +807,14 @@ theorem tsum_halves : ∑' i : ℕ, (2⁻¹ : ℝ≥0∞) ^ (i + 1) = 1 := by
 Kraft's inequality and gives the copied world infinite weight whenever the single world has
 positive weight. -/
 theorem tjoint_copied_one_eq_top {I : Type*} [Countable I] [Infinite I] [Countable O]
-    (μ : Measure W) (b : General.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
+    (μ : Measure W) (b : SOA.Solomonoff.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
     (K : O → H → ℝ≥0∞) (h : H) (E : Set W) (hpos : tjoint μ b K h E ≠ 0) :
     tjoint μ (copied (fun _ : I => 1) b) (fun io => K io.2) h E = ∞ := by
   rw [tjoint_copied μ _ b hb (fun _ => K), ENNReal.tsum_mul_right,
     ENNReal.tsum_const_eq_top_of_ne_zero one_ne_zero,
     ENNReal.top_mul hpos]
 
-example {I : Type*} [Countable I] [Countable O] (μ : Measure W) (b : General.Bridge W O)
+example {I : Type*} [Countable I] [Countable O] (μ : Measure W) (b : SOA.Solomonoff.Bridge W O)
     (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
     tjoint μ (copied (fun i : ℕ => 2⁻¹ ^ (i + 1)) b) (fun io => K io.2) h E = tjoint μ b K h E :=
   tjoint_copied_same μ tsum_halves b hb K h E
@@ -853,7 +823,7 @@ example {I : Type*} [Countable I] [Countable O] (μ : Measure W) (b : General.Br
 
 /-- One prefix code for observer addresses (address `o` costs `o + 1` bits), shared by both
 worlds. World `false` has one observer (address `0`), world `true` infinitely many. -/
-noncomputable def sharedAddr : General.Bridge Bool ℕ :=
+noncomputable def sharedAddr : SOA.Solomonoff.Bridge Bool ℕ :=
   ⟨fun w o => if w = true ∨ o = 0 then 2⁻¹ ^ (o + 1) else 0⟩
 
 theorem tsum_sharedAddr_true : ∑' o, sharedAddr.sel true o = 1 := by
@@ -891,12 +861,14 @@ theorem sharedAddr_post :
 
 end SOA
 
-/-- Non-vacuity of `fncPostE_ge`: a finite world against an infinite one keeps at least `ε/2`. -/
-example {ε : ℝ≥0∞} (h1 : ε ≤ 1) :
-    ε * 2⁻¹ ≤ fncPostE (General.uniform Bool) (fun w => bif w then ⊤ else 1) ε {false} := by
-  have := fncPostE_ge (General.uniform Bool) (n := fun w => bif w then ⊤ else 1)
-    (measurable_of_countable _) h1 (E := {false}) (by simp)
-  rwa [measure_univ, div_one, General.uniform_singleton, Fintype.card_bool, Nat.cast_ofNat]
-    at this
+#print axioms tendsto_countPost_trunc_zero
+#print axioms ssaPost_window
+#print axioms dsiaPost_errors_mem
+#print axioms simpson_le_lamStar
+#print axioms tendsto_dsiaPostC_lamStar
+#print axioms tendsto_dsiaPostC_lamStar_zero
+#print axioms dsia_fourPow
+#print axioms tjoint_copied_same
+#print axioms sharedAddr_post
 
-end SOA.Infinite
+end SOA.Papers.Armstrong.InfiniteWorlds

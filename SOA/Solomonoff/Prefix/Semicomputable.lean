@@ -1,5 +1,4 @@
 import SOA.Solomonoff.ConditionalComplexity
-import SOA.Solomonoff.SemicomputableStandard
 
 /-!
 # Closure properties of lower semicomputable functions
@@ -276,64 +275,11 @@ namespace CondPrefixMachine
 
 variable {γ : Type} [Primcodable γ] (W : CondPrefixMachine γ β)
 
-open Classical in
-/-- Stage `⟨encode q, s⟩` of the approximation of `2^{-K(y | z)}`: the weight `1 / 2^{|q|}` if
-`W` is seen to output `y` on `q` under the condition `z` within `s` steps, and `0` otherwise. -/
-noncomputable def kApprox (zy : γ × β) (i : ℕ) : ℕ × ℕ :=
-  (decode (α := List Bool) i.unpair.1).elim (0, 1) fun q =>
-    if stageEval W.comp i.unpair.2 (zy.1, q) = some zy.2 then (1, 2 ^ q.length) else (0, 1)
-
-theorem kApprox_snd_ne_zero (zy : γ × β) (i : ℕ) : (W.kApprox zy i).2 ≠ 0 := by
-  rw [kApprox]
-  rcases decode (α := List Bool) i.unpair.1 with - | q
-  · simp
-  · simp only [Option.elim_some]; split_ifs <;> simp
-
-theorem computable₂_kApprox : Computable₂ W.kApprox := by
-  classical
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have h : Primrec fun p : (γ × β) × ℕ => W.kApprox p.1 p.2 := by
-    refine (Primrec.option_casesOn
-      (Primrec.decode.comp (Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)))
-      (Primrec.const (0, 1))
-      (Primrec.ite
-        (Primrec.eq.comp ((primrec_stageEval W.comp).comp
-          (Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.fst)))
-          (Primrec.pair (Primrec.fst.comp (Primrec.fst.comp Primrec.fst)) Primrec.snd))
-          (Primrec.option_some.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))))
-        (Primrec.pair (Primrec.const 1)
-          (hpow.comp (Primrec.const 2) (Primrec.list_length.comp Primrec.snd)))
-        (Primrec.const (0, 1))).to₂).of_eq fun p => ?_
-    rw [kApprox]
-    rcases decode (α := List Bool) p.2.unpair.1 with - | q <;> rfl
-  exact h.to_comp
-
-theorem twoPowNeg_K_eq_iSup (zy : γ × β) :
-    twoPowNeg (W.K zy.1 zy.2) = ⨆ i, ((W.kApprox zy i).1 : ℝ≥0∞) / (W.kApprox zy i).2 := by
-  classical
-  refine le_antisymm ?_ (iSup_le fun i => ?_)
-  · by_cases hK : W.K zy.1 zy.2 = ⊤
-    · rw [hK, twoPowNeg_top]; exact zero_le
-    obtain ⟨q, hq, hql⟩ := W.exists_eq_K hK
-    obtain ⟨s, hs⟩ := stageEval_complete (hf := W.comp) (a := (zy.1, q)) hq
-    refine le_trans ?_ (le_iSup _ (Nat.pair (encode q) s))
-    rw [← hql, twoPowNeg_coe, kApprox]
-    simp [hs, ENNReal.inv_pow]
-  · rw [kApprox]
-    rcases decode (α := List Bool) i.unpair.1 with - | q
-    · simp
-    · simp only [Option.elim_some]
-      split_ifs with h
-      · refine le_trans ?_ (twoPowNeg_antitone
-          (W.K_le (z := zy.1) (q := q) (stageEval_sound (hf := W.comp) h)))
-        simp [ENNReal.inv_pow]
-      · simp
-
 /-- **`2^{-K(y | z)}` is lower semicomputable** in `(z, y)`, for every conditional prefix
 machine. -/
 theorem lowerSemicomputable_twoPowNeg_K :
     LowerSemicomputable fun zy : γ × β => twoPowNeg (W.K zy.1 zy.2) :=
-  .of_iSup W.computable₂_kApprox W.kApprox_snd_ne_zero W.twoPowNeg_K_eq_iSup
+  lowerSemicomputable_twoPowNeg_shortest W.comp W.K_le W.exists_eq_K
 
 /-- Kraft's inequality for conditional prefix complexity. -/
 theorem tsum_twoPowNeg_K_le_one (z : γ) : ∑' y, twoPowNeg (W.K z y) ≤ 1 :=

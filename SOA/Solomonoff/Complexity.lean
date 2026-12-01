@@ -23,6 +23,8 @@ machine `V`, up to an additive constant (`Universal.KU_le_KP`). The converse bou
 * `tsum_twoPowNeg_KU_le_one`: **Kraft**: `Σ' x, 2^{-KU U x} ≤ 1`.
 * `Universal.KU_lt_top`: for universal `U` every letter has finite complexity;
   `exists_lt_KU`: over an infinite alphabet the complexity is unbounded.
+* `twoPowNeg_add`: `2^{-(a+b)} = 2^{-a} 2^{-b}`, which turns sums of complexities into products
+  of weights; with `twoPowNeg_le_one`, `twoPowNeg_eq_zero_iff`, `two_pow_mul_twoPowNeg_add`.
 * `PrefixMachine`, `PrefixMachine.KP`: prefix machines in the usual sense (a partial computable
   map on a prefix-free domain) and their complexity; `Universal.KU_le_KP`: for universal `U`,
   `KU U x ≤ KP V x + c_V` for every prefix machine `V`.
@@ -415,5 +417,36 @@ example (n : ℕ) : ∃ x : ℕ, (n : ℕ∞) < KU (universalMachine ℕ) x := e
 example (a : α) : ∃ c : ℕ, KU (universalMachine α) a ≤ c := by
   obtain ⟨c, hc⟩ := (universalMachine_universal α).KU_le_KP (PrefixMachine.pure a)
   exact ⟨c, by simpa [PrefixMachine.KP_pure] using hc a⟩
+
+/-! ### Arithmetic of `twoPowNeg` -/
+
+@[simp] theorem twoPowNeg_zero : twoPowNeg 0 = 1 := by
+  rw [← Nat.cast_zero, twoPowNeg_coe, pow_zero]
+
+/-- `2^{-(a+b)} = 2^{-a} * 2^{-b}`. -/
+theorem twoPowNeg_add (a b : ℕ∞) : twoPowNeg (a + b) = twoPowNeg a * twoPowNeg b := by
+  induction a using ENat.recTopCoe with
+  | top => simp
+  | coe m =>
+    induction b using ENat.recTopCoe with
+    | top => simp
+    | coe n => rw [← Nat.cast_add, twoPowNeg_coe, twoPowNeg_coe, twoPowNeg_coe, pow_add]
+
+theorem twoPowNeg_le_one (k : ℕ∞) : twoPowNeg k ≤ 1 := by
+  simpa using twoPowNeg_antitone (zero_le (a := k))
+
+theorem twoPowNeg_ne_top (k : ℕ∞) : twoPowNeg k ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top (twoPowNeg_le_one k)
+
+@[simp] theorem twoPowNeg_eq_zero_iff {k : ℕ∞} : twoPowNeg k = 0 ↔ k = ⊤ := by
+  induction k using ENat.recTopCoe with
+  | top => simp
+  | coe n => simp
+
+/-- Multiplying by `2 ^ c` undoes adding `c` to the exponent. -/
+theorem two_pow_mul_twoPowNeg_add (k : ℕ∞) (c : ℕ) :
+    2 ^ c * twoPowNeg (k + c) = twoPowNeg k := by
+  rw [twoPowNeg_add, twoPowNeg_coe, mul_comm, mul_assoc, ← mul_pow,
+    ENNReal.inv_mul_cancel (by simp) (by simp), one_pow, mul_one]
 
 end SOA.Solomonoff

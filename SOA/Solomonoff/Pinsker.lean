@@ -1,4 +1,4 @@
-import SOA.Solomonoff.Convergence
+import SOA.Solomonoff.Basic
 
 /-!
 # The log-sum inequality and Pinsker's inequality on a finite type
@@ -13,12 +13,15 @@ This is Pinsker's inequality in the form Hutter uses for sequence prediction: hi
 of *Convergence and loss bounds for Bayesian sequence prediction*, where it is cited from Cover
 and Thomas, for two probability vectors). Here the reference vector may be a *sub*probability,
 which is what prediction with a semimeasure needs; that extension is not in the source.
-`SOA.Solomonoff.Convergence` proves the two-point case
-(`two_mul_sq_le_kl_sub`); the general case reduces to it by the log-sum inequality, applied to the
-two blocks `{i | q i ≤ p i}` and its complement.
+The two-point case is proved first, by calculus (`two_mul_sq_le_binaryKL`, with its
+subprobability form `two_mul_sq_le_kl_sub`, which keeps the sharp constant `2 (y₀ - z₀)²` that
+the one-step convergence theorem uses); the general case reduces to it by the log-sum inequality,
+applied to the two blocks `{i | q i ≤ p i}` and its complement.
 
 ## Main results
 
+* `two_mul_sq_le_binaryKL`, `two_mul_sq_le_kl_sub`: binary Pinsker, against a probability and
+  against a subprobability.
 * `sum_mul_log_div_le_sum`: the **log-sum inequality**
   `(∑ p) * log (∑ p / ∑ q) ≤ ∑ p i * log (p i / q i)`.
 * `sum_mul_log_div_nonneg`: **Gibbs' inequality** for a reference of total mass at most that of
@@ -50,6 +53,156 @@ two blocks `{i | q i ≤ p i}` and its complement.
 namespace SOA.Solomonoff
 
 open Real Finset
+
+/-! ### Binary Pinsker -/
+
+/-- The Pinsker gap `KL((y, 1-y) ‖ (t, 1-t)) - 2 (y - t)²`, written so that it is differentiable
+in `t` on `(0, 1)` for every `y`. -/
+private noncomputable def pinskerGap (y t : ℝ) : ℝ :=
+  y * log y - y * log t + (1 - y) * log (1 - y) - (1 - y) * log (1 - t) - 2 * (y - t) ^ 2
+
+private theorem hasDerivAt_pinskerGap (y : ℝ) {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
+    HasDerivAt (pinskerGap y) ((t - y) * (2 * t - 1) ^ 2 / (t * (1 - t))) t := by
+  have h1 := (hasDerivAt_log ht0.ne').const_mul y
+  have h2 := (((hasDerivAt_id' t).const_sub 1).log (by linarith)).const_mul (1 - y)
+  have h3 := (((hasDerivAt_id' t).const_sub y).pow 2).const_mul 2
+  have := ((((hasDerivAt_const t (y * log y)).sub h1).add
+    (hasDerivAt_const t ((1 - y) * log (1 - y)))).sub h2).sub h3
+  refine this.congr_deriv ?_
+  have h4 : (1 - t) ≠ 0 := by linarith
+  field_simp
+  ring
+
+private theorem continuousOn_pinskerGap {y a b : ℝ} (ha : 0 < a) (hb : b < 1) :
+    ContinuousOn (pinskerGap y) (Set.Icc a b) := fun _ ht =>
+  (hasDerivAt_pinskerGap y (ha.trans_le ht.1) (ht.2.trans_lt hb)).continuousAt.continuousWithinAt
+
+private theorem pinskerGap_zero : pinskerGap 0 = fun t => -log (1 - t) - 2 * t ^ 2 := by
+  funext t
+  simp only [pinskerGap, zero_mul, sub_zero, log_one, mul_zero, one_mul, zero_sub, even_two,
+    Even.neg_pow]
+  ring
+
+private theorem pinskerGap_one : pinskerGap 1 = fun t => -log t - 2 * (1 - t) ^ 2 := by
+  funext t
+  simp only [pinskerGap, log_one, mul_zero, one_mul, sub_self, zero_mul, sub_zero]
+  ring
+
+/-- **Binary Pinsker inequality.** -/
+theorem two_mul_sq_le_binaryKL {y z : ℝ} (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hz0 : 0 < z)
+    (hz1 : z < 1) :
+    2 * (y - z) ^ 2 ≤ y * log (y / z) + (1 - y) * log ((1 - y) / (1 - z)) := by
+  have hFy : pinskerGap y y = 0 := by simp only [pinskerGap]; ring
+  have hFz : y * log (y / z) + (1 - y) * log ((1 - y) / (1 - z)) - 2 * (y - z) ^ 2 =
+      pinskerGap y z := by
+    simp only [pinskerGap]
+    rcases hy0.eq_or_lt with rfl | hy
+    · simp only [zero_mul, sub_zero, log_one, mul_zero, one_mul, one_div, log_inv]
+      ring
+    rcases hy1.eq_or_lt with rfl | hy'
+    · simp only [sub_self, zero_mul, one_mul, log_one, one_div, log_inv, mul_zero]
+      ring
+    rw [log_div hy.ne' hz0.ne', log_div (by linarith) (by linarith)]
+    ring
+  have hd : ∀ t, 0 < t → t < 1 →
+      deriv (pinskerGap y) t = (t - y) * (2 * t - 1) ^ 2 / (t * (1 - t)) :=
+    fun t ht0 ht1 => (hasDerivAt_pinskerGap y ht0 ht1).deriv
+  have hdiff : ∀ a b, 0 < a → b < 1 → DifferentiableOn ℝ (pinskerGap y) (interior (Set.Icc a b)) :=
+    fun a b ha hb t ht => by
+      rw [interior_Icc] at ht
+      exact (hasDerivAt_pinskerGap y (ha.trans ht.1) (ht.2.trans hb)).differentiableAt
+        |>.differentiableWithinAt
+  rw [← sub_nonneg, hFz, ← hFy]
+  rcases le_or_gt y z with hyz | hzy
+  · -- the gap increases on `[y, z]`
+    have hnonneg : ∀ t ∈ interior (Set.Icc y z), 0 ≤ deriv (pinskerGap y) t := fun t ht => by
+      rw [interior_Icc] at ht
+      have h3 : 0 < t := lt_of_le_of_lt hy0 ht.1
+      have h1 : 0 < 1 - t := by linarith [ht.2]
+      have h2 : 0 ≤ t - y := by linarith [ht.1]
+      rw [hd t h3 (ht.2.trans hz1)]
+      exact div_nonneg (mul_nonneg h2 (sq_nonneg _)) (mul_pos h3 h1).le
+    rcases hy0.eq_or_lt with rfl | hy
+    · have hcont : ContinuousOn (pinskerGap 0) (Set.Icc 0 z) := by
+        rw [pinskerGap_zero]
+        have hlog : ContinuousOn (fun t : ℝ => log (1 - t)) (Set.Icc 0 z) :=
+          ContinuousOn.log (f := fun t => 1 - t) (continuousOn_const.sub continuousOn_id)
+            fun t ht => by linarith [ht.2]
+        exact hlog.neg.sub (continuousOn_const.mul (continuousOn_id.pow 2))
+      have hdiff0 : DifferentiableOn ℝ (pinskerGap 0) (interior (Set.Icc 0 z)) := fun t ht => by
+        rw [interior_Icc] at ht
+        exact (hasDerivAt_pinskerGap 0 ht.1 (ht.2.trans hz1)).differentiableAt
+          |>.differentiableWithinAt
+      exact monotoneOn_of_deriv_nonneg (convex_Icc 0 z) hcont hdiff0 hnonneg
+        ⟨le_rfl, hz0.le⟩ ⟨hz0.le, le_rfl⟩ hz0.le
+    · exact monotoneOn_of_deriv_nonneg (convex_Icc y z) (continuousOn_pinskerGap hy hz1)
+        (hdiff y z hy hz1) hnonneg ⟨le_rfl, hyz⟩ ⟨hyz, le_rfl⟩ hyz
+  · -- the gap decreases on `[z, y]`
+    have hnonpos : ∀ t ∈ interior (Set.Icc z y), deriv (pinskerGap y) t ≤ 0 := fun t ht => by
+      rw [interior_Icc] at ht
+      have h3 : 0 < t := hz0.trans ht.1
+      have h1 : 0 < 1 - t := by linarith [ht.2]
+      have h2 : t - y ≤ 0 := by linarith [ht.2]
+      rw [hd t h3 (by linarith [ht.2])]
+      exact div_nonpos_of_nonpos_of_nonneg (mul_nonpos_of_nonpos_of_nonneg h2 (sq_nonneg _))
+        (mul_pos h3 h1).le
+    rcases hy1.eq_or_lt with rfl | hy
+    · have hcont : ContinuousOn (pinskerGap 1) (Set.Icc z 1) := by
+        rw [pinskerGap_one]
+        have hlog : ContinuousOn (fun t : ℝ => log t) (Set.Icc z 1) :=
+          ContinuousOn.log (f := fun t => t) continuousOn_id fun t ht => by linarith [ht.1]
+        exact hlog.neg.sub (continuousOn_const.mul ((continuousOn_const.sub continuousOn_id).pow 2))
+      have hdiff1 : DifferentiableOn ℝ (pinskerGap 1) (interior (Set.Icc z 1)) := fun t ht => by
+        rw [interior_Icc] at ht
+        exact (hasDerivAt_pinskerGap 1 (hz0.trans ht.1) ht.2).differentiableAt
+          |>.differentiableWithinAt
+      exact antitoneOn_of_deriv_nonpos (convex_Icc z 1) hcont hdiff1 hnonpos
+        ⟨le_rfl, hz1.le⟩ ⟨hz1.le, le_rfl⟩ hz1.le
+    · exact antitoneOn_of_deriv_nonpos (convex_Icc z y) (continuousOn_pinskerGap hz0 hy)
+        (hdiff z y hz0 hy) hnonpos ⟨le_rfl, hzy.le⟩ ⟨hzy.le, le_rfl⟩ hzy.le
+
+/-- Binary Pinsker against a subprobability `(z₀, z₁)`, `z₀ + z₁ ≤ 1`: the relative entropy of
+`(y₀, y₁)` (a probability) is at least `2 (y₀ - z₀)²`. Every `y_b > 0` needs `z_b > 0`. -/
+theorem two_mul_sq_le_kl_sub {y₀ y₁ z₀ z₁ : ℝ} (hy₀ : 0 ≤ y₀) (hy₁ : 0 ≤ y₁) (hy : y₀ + y₁ = 1)
+    (hz₀ : 0 ≤ z₀) (hz₁ : 0 ≤ z₁) (hz : z₀ + z₁ ≤ 1) (h₀ : 0 < y₀ → 0 < z₀)
+    (h₁ : 0 < y₁ → 0 < z₁) :
+    2 * (y₀ - z₀) ^ 2 ≤ y₀ * log (y₀ / z₀) + y₁ * log (y₁ / z₁) := by
+  rcases hz₀.eq_or_lt with rfl | hz₀'
+  · -- `z₀ = 0` forces `y₀ = 0`
+    have hy₀0 : y₀ = 0 := by
+      by_contra hne
+      exact (h₀ (lt_of_le_of_ne hy₀ (Ne.symm hne))).false
+    subst hy₀0
+    have hy₁1 : y₁ = 1 := by linarith
+    subst hy₁1
+    have : 0 ≤ log (1 / z₁) := log_nonneg (by
+      rw [le_div_iff₀ (h₁ one_pos)]
+      linarith)
+    simpa using this
+  rcases (show z₀ ≤ 1 by linarith).eq_or_lt with rfl | hz₀1
+  · -- `z₀ = 1` forces `z₁ = 0`, hence `y₁ = 0`, `y₀ = 1`
+    have hz₁0 : z₁ = 0 := by linarith
+    subst hz₁0
+    have hy₁0 : y₁ = 0 := by
+      by_contra hne
+      exact (h₁ (lt_of_le_of_ne hy₁ (Ne.symm hne))).false
+    subst hy₁0
+    have hy₀1 : y₀ = 1 := by linarith
+    subst hy₀1
+    simp
+  have key := two_mul_sq_le_binaryKL hy₀ (by linarith) hz₀' hz₀1
+  have hy₁eq : y₁ = 1 - y₀ := by linarith
+  have hstep : (1 - y₀) * log ((1 - y₀) / (1 - z₀)) ≤ y₁ * log (y₁ / z₁) := by
+    rw [hy₁eq]
+    rcases (show 0 ≤ 1 - y₀ by linarith).eq_or_lt with h | h
+    · rw [← h]
+      simp
+    · have hz₁' : 0 < z₁ := h₁ (by linarith)
+      refine mul_le_mul_of_nonneg_left (log_le_log (div_pos h (by linarith)) ?_) h.le
+      exact div_le_div_of_nonneg_left h.le hz₁' (by linarith)
+  linarith
+
+/-! ### The log-sum inequality and Pinsker on a finite type -/
 
 variable {ι : Type*}
 

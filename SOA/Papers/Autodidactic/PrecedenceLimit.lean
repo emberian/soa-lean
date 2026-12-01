@@ -136,16 +136,16 @@ open Classical in
 next one, against the urn's probabilities. -/
 theorem integral_succ_eq_sum (G : List Bool → ℝ) (n : ℕ) (S : Set (List Bool)) :
     ∫ ω in {ω : Tape | ω.take n ∈ S}, G (ω.take (n + 1)) ∂(polyaMeasure a) =
-      ∑ w ∈ wordsOfLength n, if w ∈ S then
+      ∑ w ∈ words Bool n, if w ∈ S then
         (G (w ++ [false]) * predictive a w false + G (w ++ [true]) * predictive a w true) *
           seqProb a w else 0 := by
   classical
   have hs : {ω : Tape | ω.take n ∈ S} =
       {ω : Tape | ω.take (n + 1) ∈ {y : List Bool | y.take n ∈ S}} := by
     ext ω; simp [Tape.take_take ω (Nat.le_succ n)]
-  rw [hs, setIntegral_comp_take, sum_wordsOfLength_succ]
+  rw [hs, setIntegral_comp_take, sum_words_bool_succ]
   refine Finset.sum_congr rfl fun w hw => ?_
-  have hlen : w.length = n := mem_wordsOfLength.1 hw
+  have hlen : w.length = n := mem_words.1 hw
   have htake : ∀ b : Bool, (w ++ [b]).take n = w := fun b => by
     rw [← hlen]; exact List.take_left
   simp only [Set.mem_ofPred_eq, htake, polyaMeasure_real_cyl ha hpos, seqProb_append_singleton]
@@ -277,14 +277,14 @@ theorem integral_sq_polyaFreq (n : ℕ) :
   | succ n ih =>
     have h := integral_succ_eq_sum ha hpos (fun x => predictive a x true ^ 2) n Set.univ
     simp only [Set.mem_univ, Set.ofPred_true, Measure.restrict_univ, ite_true] at h
-    have hstep : ∀ w ∈ wordsOfLength n,
+    have hstep : ∀ w ∈ words Bool n,
         (predictive a (w ++ [false]) true ^ 2 * predictive a w false +
           predictive a (w ++ [true]) true ^ 2 * predictive a w true) * seqProb a w =
         predictive a w true ^ 2 * seqProb a w +
           (predictive a w true * seqProb a w - predictive a w true ^ 2 * seqProb a w) /
             (T + n + 1) ^ 2 := by
       intro w hw
-      rw [sq_step hpos w, mem_wordsOfLength.1 hw]
+      rw [sq_step hpos w, mem_words.1 hw]
       ring
     have hm1 := integral_polyaFreq ha hpos n
     have hm2 := ih
@@ -318,8 +318,8 @@ theorem sq_integral_lt_integral_sq_polyaFreq_one :
   have hpos := hpos_of ht hf
   classical
   have h := integral_succ_eq_sum ha hpos (fun x => predictive a x true ^ 2) 0 Set.univ
-  have hw0 : wordsOfLength 0 = {[]} := by
-    ext x; simp [mem_wordsOfLength, List.length_eq_zero_iff]
+  have hw0 : words Bool 0 = {[]} := by
+    ext x; simp [mem_words, List.length_eq_zero_iff]
   simp only [Set.mem_univ, Set.ofPred_true, Measure.restrict_univ, ite_true, hw0,
     Finset.sum_singleton, List.nil_append] at h
   unfold polyaFreq

@@ -1,5 +1,4 @@
 import SOA.Stream.Exception
-import SOA.Solomonoff.SemicomputableStandard
 import SOA.Solomonoff.Prefix.Semicomputable
 
 /-!

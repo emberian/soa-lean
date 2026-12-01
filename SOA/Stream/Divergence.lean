@@ -45,7 +45,7 @@ open SOA.Solomonoff
 
 /-- The Bhattacharyya coefficient of `ν` and `μ` on histories of length `n`. -/
 noncomputable def bhattacharyya (ν μ : List Bool → ℝ) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength n, √(ν x * μ x)
+  ∑ x ∈ words Bool n, √(ν x * μ x)
 
 theorem bhattacharyya_nonneg (ν μ : List Bool → ℝ) (n : ℕ) : 0 ≤ bhattacharyya ν μ n :=
   Finset.sum_nonneg fun _ _ => Real.sqrt_nonneg _
@@ -138,13 +138,13 @@ theorem bhattacharyya_pathProb_le {ρ : ℕ → ℝ} (hρ0 : ∀ k, 0 ≤ ρ k)
     bhattacharyya (fun x => (κ'.pathProb x).toReal) (fun x => (κ.pathProb x).toReal) n ≤
       ∏ k ∈ Finset.range n, ρ k := by
   induction n with
-  | zero => simp [bhattacharyya, sum_wordsOfLength_zero]
+  | zero => simp [bhattacharyya, sum_words_bool_zero]
   | succ n ih =>
-    rw [bhattacharyya, sum_wordsOfLength_succ, Finset.prod_range_succ]
-    calc ∑ w ∈ wordsOfLength n,
+    rw [bhattacharyya, sum_words_bool_succ, Finset.prod_range_succ]
+    calc ∑ w ∈ words Bool n,
           (√((κ'.pathProb (w ++ [false])).toReal * (κ.pathProb (w ++ [false])).toReal) +
             √((κ'.pathProb (w ++ [true])).toReal * (κ.pathProb (w ++ [true])).toReal))
-        = ∑ w ∈ wordsOfLength n,
+        = ∑ w ∈ words Bool n,
             √((κ'.pathProb w).toReal * (κ.pathProb w).toReal) * affinity κ κ' w := by
           refine Finset.sum_congr rfl fun w _ => ?_
           have key : ∀ b, √((κ'.pathProb (w ++ [b])).toReal * (κ.pathProb (w ++ [b])).toReal) =
@@ -156,11 +156,11 @@ theorem bhattacharyya_pathProb_le {ρ : ℕ → ℝ} (hρ0 : ∀ k, 0 ≤ ρ k)
             ring
           rw [key, key, affinity, Fintype.sum_bool]
           ring
-      _ ≤ ∑ w ∈ wordsOfLength n,
+      _ ≤ ∑ w ∈ words Bool n,
             √((κ'.pathProb w).toReal * (κ.pathProb w).toReal) * ρ n :=
           Finset.sum_le_sum fun w hw => by
             have := hgap w
-            rw [mem_wordsOfLength.1 hw] at this
+            rw [mem_words.1 hw] at this
             exact mul_le_mul_of_nonneg_left this (Real.sqrt_nonneg _)
       _ = bhattacharyya (fun x => (κ'.pathProb x).toReal) (fun x => (κ.pathProb x).toReal) n *
             ρ n := by rw [bhattacharyya, Finset.sum_mul]

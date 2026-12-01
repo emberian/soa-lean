@@ -1,193 +1,422 @@
+import SOA.Solomonoff.Pinsker
 import SOA.Solomonoff.Universal
 
 /-!
-# Solomonoff's convergence theorem (binary alphabet)
+# Solomonoff's convergence theorem, with a rate for `k`-step prediction
 
-If a semimeasure `ν` dominates a probability measure `μ` on binary sequences, `c * μ x ≤ ν x`
-for all `x`, then `ν`'s predictions converge to `μ`'s in mean square, with a total error budget
-that depends only on `c`:
+Let `μ` be a probability measure on sequences over a finite alphabet `α`, given by its values on
+cylinders (`IsSeqMeasure`), and `ν` a semimeasure (`IsSeqSemimeasure`) that dominates it:
+`c * μ x ≤ ν x`. Solomonoff's theorem (Solomonoff 1978; Hutter 2005, *Universal Artificial
+Intelligence*, §3.2) bounds the summed expected error of `ν`'s predictions of the *next symbol*.
+This file bounds the error of its predictions of the *next `k` symbols*, and recovers the binary
+one-step theorem with its sharp constant as the case `k = 1`.
 
-  `Σ_{t < n} E_μ[(μ(0 | x_{<t}) - ν(0 | x_{<t}))²] ≤ log(1/c) / 2`  for every `n`.
+Write `D n = ∑_{|x| = n} μ x * log (μ x / ν x)` for the relative entropy on the first `n`
+symbols (`relEntropy`) and `d_k(x)` for the relative entropy between the two conditional
+distributions of the next `k` symbols after `x` (`blockKL`). The chain rule is the exact identity
+
+  `E_μ [d_k (x_{<n})] = D (n + k) - D n`    (`expectedBlockKL_eq`),
+
+so the sum over `n < N` telescopes in blocks:
+
+  `∑_{n < N} E_μ [d_k (x_{<n})] = ∑_{j < k} (D (N + j) - D j) ≤ k * log (1 / c)`
+  (`sum_expectedBlockKL_eq`, `sum_expectedBlockKL_le`).
+
+Pinsker's inequality (`SOA.Solomonoff.Pinsker`) turns this into a bound on the `ℓ¹` distance
+`blockL1Dist μ ν x k = ∑_{|z| = k} |μ(z | x) - ν(z | x)|` (twice the total variation distance when
+`ν` is a measure):
+
+  `∑_{n < N} E_μ [blockL1Dist(x_{<n}) ^ 2] ≤ 2 * k * log (1 / c)`   (`sum_expectedSqBlockDist_le`).
+
+For the binary alphabet and `k = 1`, binary Pinsker against a subprobability
+(`two_mul_sq_le_kl_sub`) gives the sharper one-step bound
+
+  `Σ_{t < n} E_μ[(μ(0 | x_{<t}) - ν(0 | x_{<t}))²] ≤ log(1/c) / 2`   (`sum_expectedSqError_le`).
 
 For `ν = M U` with `U` universal and `μ = M T` a measure computed by a machine `T` that `U`
-simulates after a `K`-bit prefix, `c = 2⁻¹ ^ K` and the bound is `K * log 2 / 2`
-(Solomonoff 1978; Hutter 2005, *Universal Artificial Intelligence*, §3.2).
-
-The proof: the expected log-likelihood ratio `D_n = E_μ[log(μ(x_{<n}) / ν(x_{<n}))]` is at most
-`log(1/c)` by dominance, it is nonnegative at `n = 0`, and by the chain rule it grows at step `t`
-by the expected one-step relative entropy, which is at least twice the squared prediction error
-by the binary Pinsker inequality (`two_mul_sq_le_binaryKL`), extended to subprobability
-predictions (`two_mul_sq_le_kl_sub`).
+simulates after a `K`-bit prefix, `c = 2⁻¹ ^ K`.
 
 ## Main definitions
 
-* `IsBitMeasure μ`, `IsBitSemimeasure ν`: (semi)measures on finite bit strings.
-* `condFalse ν x`: the predicted probability that `false` follows `x`.
-* `expectedSqError μ ν t`: `E_μ[(condFalse μ x - condFalse ν x)²]` over the length-`t` prefixes.
+* `words α n`: the finite set of words of length `n`.
+* `IsSeqMeasure`, `IsSeqSemimeasure`: (semi)measures on `α`-sequences by their cylinder values.
+  For `α = Bool`, `IsBitMeasure` and `IsBitSemimeasure` state the same with two-term
+  additivity (`isSeqMeasure_iff_isBitMeasure`, `isSeqSemimeasure_iff_isBitSemimeasure`).
+* `relEntropy`, `condProb`, `blockKL`, `blockL1Dist`, `expectedBlockKL`, `expectedSqBlockDist`.
+* `condFalse`, `expectedSqError`: the binary one-step prediction and its expected squared error.
 
 ## Main results
 
-* `two_mul_sq_le_binaryKL`: binary Pinsker inequality.
-* `sum_expectedSqError_le`: the convergence bound for any dominated pair.
-* `sum_expectedSqError_M_le`: the bound `K * log 2 / 2` for `M U` against a machine-computed
-  measure `M T` when `U` simulates `T` after `K` bits.
-* `isBitMeasure_M_copy`: the copying machine computes the uniform measure, an instance.
--/
+* `expectedBlockKL_eq`: the **block chain rule** for relative entropy.
+* `sum_expectedBlockKL_eq`, `sum_expectedBlockKL_le`.
+* `sum_expectedSqBlockDist_le`: the **`k`-step convergence rate**.
+* `sum_expectedSqError_le`: **Solomonoff's one-step theorem** for bits, with constant
+  `log (1/c) / 2`.
+* `sum_expectedSqBlockDist_M_le`: for monotone machines over a finite alphabet: if `U` simulates
+  `T` after a `K`-bit prefix and `M T` is a measure, the bound is `2 * k * K * log 2`.
+* `exists_sum_expectedBlockKL_eq`: the bound `k * log (1 / c)` on the relative entropies is
+  attained, for every `k` and every `c ∈ (0, 1]`.
+* `exists_le_sum_expectedSqBlockDist`: the summed squared distance can be as large as
+  `k * (1 - c) ^ 2`, so no bound independent of `k` holds.
 
-open MeasureTheory Real
-open scoped ENNReal
+## Fidelity
+
+* Sources. Hutter, *Convergence and loss bounds for Bayesian sequence prediction*, gives for one
+  step (`k = 1`) `∑_t E[d_t] = D_n ≤ ln w_μ⁻¹` and the entropy inequalities `s ≤ d`,
+  `a ≤ √(2d)`. For several steps, Hutter, *On universal prediction and Bayesian confirmation*,
+  §2 says only: "One can also show multi-step lookahead convergence
+  `ξ(x_{t:n_t} | ω_{<t}) − μ(x_{t:n_t} | ω_{<t}) → 0` (even for unbounded horizon
+  `1 ≤ n_t − t + 1 → ∞`)", referring to his 2004 book, which was not consulted. So the rate
+  proved here is not a transcription of a quoted statement; it is the bound that the chain-rule
+  argument gives, with the constants worked out, and `exists_sum_expectedBlockKL_eq` shows its
+  dependence on `k` is exact for the relative entropies.
+* What is assumed: `μ` is a measure, `ν` a semimeasure, and `c * μ x ≤ ν x` for all `x` with one
+  `c > 0`. For a universal machine and a computable measure this is `Simulates.dominates` with
+  `c = 2^{-K}`.
+* What is excluded: unbounded horizons `k = k(n)` (the bound here grows linearly in `k`, and
+  `exists_le_sum_expectedSqBlockDist` shows a sum over `n` cannot stay bounded uniformly in `k`);
+  almost-sure statements; off-path conditionals (the expectation is over `μ`-histories only).
+* Negative tests: `exists_le_sum_expectedSqBlockDist` (no `k`-free bound);
+  `expectedSqBlockDist_constSeq_coinSeq` (domination cannot be dropped: the fair-coin measure is
+  positive on every word, dominates the point mass on `true true …` with no constant, and its
+  one-step predictions stay at expected squared distance `1` at every time, so the sum is
+  unbounded); `expectedSqBlockDist_constSeq_of_ne` (the same for two point masses on different
+  constant sequences; there `ν` vanishes on the `μ`-histories, so its conditionals are `0 / 0`,
+  which is `0` in Lean: that instance tests the formula, not a prediction).
+* Non-vacuity: `exists_bound_universal_copy_block` instantiates the theorem for the reference
+  universal machine predicting fair coin flips (`isBitMeasure_M_copy`).
+
+## References
+
+* M. Hutter, *Convergence and loss bounds for Bayesian sequence prediction*, IEEE Trans. Inform.
+  Theory 49 (2003) 2061–2067, arXiv:cs/0301014 (Theorem 1 and inequalities (4), (8)).
+* M. Hutter, *On universal prediction and Bayesian confirmation*, Theoret. Comput. Sci. 384
+  (2007) 33–48, arXiv:0709.1516 (§2, the sentence quoted above).
+-/
 
 namespace SOA.Solomonoff
 
-/-! ### Binary Pinsker -/
+open Real Finset
 
-/-- The Pinsker gap `KL((y, 1-y) ‖ (t, 1-t)) - 2 (y - t)²`, written so that it is differentiable
-in `t` on `(0, 1)` for every `y`. -/
-private noncomputable def pinskerGap (y t : ℝ) : ℝ :=
-  y * log y - y * log t + (1 - y) * log (1 - y) - (1 - y) * log (1 - t) - 2 * (y - t) ^ 2
+variable {α : Type} [Fintype α] [DecidableEq α]
 
-private theorem hasDerivAt_pinskerGap (y : ℝ) {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
-    HasDerivAt (pinskerGap y) ((t - y) * (2 * t - 1) ^ 2 / (t * (1 - t))) t := by
-  have h1 := (hasDerivAt_log ht0.ne').const_mul y
-  have h2 := (((hasDerivAt_id' t).const_sub 1).log (by linarith)).const_mul (1 - y)
-  have h3 := (((hasDerivAt_id' t).const_sub y).pow 2).const_mul 2
-  have := ((((hasDerivAt_const t (y * log y)).sub h1).add
-    (hasDerivAt_const t ((1 - y) * log (1 - y)))).sub h2).sub h3
-  refine this.congr_deriv ?_
-  have h4 : (1 - t) ≠ 0 := by linarith
-  field_simp
-  ring
+/-! ### Words of a given length -/
 
-private theorem continuousOn_pinskerGap {y a b : ℝ} (ha : 0 < a) (hb : b < 1) :
-    ContinuousOn (pinskerGap y) (Set.Icc a b) := fun _ ht =>
-  (hasDerivAt_pinskerGap y (ha.trans_le ht.1) (ht.2.trans_lt hb)).continuousAt.continuousWithinAt
+/-- The finite set of words of length `n` over a finite alphabet. -/
+def words (α : Type) [Fintype α] [DecidableEq α] : ℕ → Finset (List α)
+  | 0 => {[]}
+  | n + 1 => ((words α n) ×ˢ (univ : Finset α)).image fun p => p.1 ++ [p.2]
 
-private theorem pinskerGap_zero : pinskerGap 0 = fun t => -log (1 - t) - 2 * t ^ 2 := by
-  funext t
-  simp only [pinskerGap, zero_mul, sub_zero, log_one, mul_zero, one_mul, zero_sub, even_two,
-    Even.neg_pow]
-  ring
+@[simp] theorem words_zero : words α 0 = {[]} := rfl
 
-private theorem pinskerGap_one : pinskerGap 1 = fun t => -log t - 2 * (1 - t) ^ 2 := by
-  funext t
-  simp only [pinskerGap, log_one, mul_zero, one_mul, sub_self, zero_mul, sub_zero]
-  ring
+@[simp] theorem mem_words {n : ℕ} {x : List α} : x ∈ words α n ↔ x.length = n := by
+  induction n generalizing x with
+  | zero => simp [List.length_eq_zero_iff]
+  | succ n ih =>
+    simp only [words, mem_image, mem_product, mem_univ, and_true, Prod.exists]
+    constructor
+    · rintro ⟨u, a, hu, rfl⟩
+      simp [ih.1 hu]
+    · intro hx
+      have hne : x ≠ [] := by
+        rintro rfl
+        simp at hx
+      refine ⟨x.dropLast, x.getLast hne, ih.2 (by simp [hx]), List.dropLast_concat_getLast hne⟩
 
-/-- **Binary Pinsker inequality.** -/
-theorem two_mul_sq_le_binaryKL {y z : ℝ} (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hz0 : 0 < z)
-    (hz1 : z < 1) :
-    2 * (y - z) ^ 2 ≤ y * log (y / z) + (1 - y) * log ((1 - y) / (1 - z)) := by
-  have hFy : pinskerGap y y = 0 := by simp only [pinskerGap]; ring
-  have hFz : y * log (y / z) + (1 - y) * log ((1 - y) / (1 - z)) - 2 * (y - z) ^ 2 =
-      pinskerGap y z := by
-    simp only [pinskerGap]
-    rcases hy0.eq_or_lt with rfl | hy
-    · simp only [zero_mul, sub_zero, log_one, mul_zero, one_mul, one_div, log_inv]
+theorem card_words (n : ℕ) : (words α n).card = Fintype.card α ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [words, Finset.card_image_of_injective, Finset.card_product, ih, Finset.card_univ,
+      pow_succ]
+    rintro ⟨u, a⟩ ⟨u', a'⟩ h
+    obtain ⟨h1, h2⟩ := List.append_inj' h rfl
+    simp only [List.cons.injEq, and_true] at h2
+    exact Prod.ext h1 h2
+
+/-- A sum over words of length `n + 1` is a sum over words of length `n` and the last letter. -/
+theorem sum_words_succ (f : List α → ℝ) (n : ℕ) :
+    ∑ w ∈ words α (n + 1), f w = ∑ u ∈ words α n, ∑ a, f (u ++ [a]) := by
+  rw [words, Finset.sum_image, Finset.sum_product]
+  rintro ⟨u, a⟩ - ⟨u', a'⟩ - h
+  obtain ⟨h1, h2⟩ := List.append_inj' h rfl
+  simp only [List.cons.injEq, and_true] at h2
+  exact Prod.ext h1 h2
+
+/-- A sum over words of length `n + k` is a sum over a word of length `n` followed by a word of
+length `k`. -/
+theorem sum_words_add (f : List α → ℝ) (n k : ℕ) :
+    ∑ w ∈ words α (n + k), f w = ∑ x ∈ words α n, ∑ z ∈ words α k, f (x ++ z) := by
+  induction k generalizing f with
+  | zero => simp
+  | succ k ih =>
+    rw [← add_assoc, sum_words_succ, ih]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    rw [sum_words_succ fun z => f (x ++ z)]
+    simp only [List.append_assoc]
+
+/-! ### Measures and semimeasures on sequences -/
+
+/-- A probability measure on sequences over `α`, given by its values on cylinders. -/
+structure IsSeqMeasure (μ : List α → ℝ) : Prop where
+  nonneg : ∀ x, 0 ≤ μ x
+  nil : μ [] = 1
+  additive : ∀ x, ∑ a, μ (x ++ [a]) = μ x
+
+/-- A semimeasure on sequences over `α`. -/
+structure IsSeqSemimeasure (ν : List α → ℝ) : Prop where
+  nonneg : ∀ x, 0 ≤ ν x
+  nil_le : ν [] ≤ 1
+  superadditive : ∀ x, ∑ a, ν (x ++ [a]) ≤ ν x
+
+theorem IsSeqMeasure.sum_words_append {μ : List α → ℝ} (hμ : IsSeqMeasure μ) (x : List α)
+    (k : ℕ) : ∑ z ∈ words α k, μ (x ++ z) = μ x := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [sum_words_succ fun z => μ (x ++ z), ← ih]
+    exact Finset.sum_congr rfl fun u _ => by
+      simp only [← List.append_assoc]
+      exact hμ.additive (x ++ u)
+
+theorem IsSeqMeasure.sum_words {μ : List α → ℝ} (hμ : IsSeqMeasure μ) (n : ℕ) :
+    ∑ x ∈ words α n, μ x = 1 := by
+  have := hμ.sum_words_append [] n
+  simpa [hμ.nil] using this
+
+theorem IsSeqSemimeasure.sum_words_append_le {ν : List α → ℝ} (hν : IsSeqSemimeasure ν)
+    (x : List α) (k : ℕ) : ∑ z ∈ words α k, ν (x ++ z) ≤ ν x := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [sum_words_succ fun z => ν (x ++ z)]
+    refine le_trans (Finset.sum_le_sum fun u _ => ?_) ih
+    simp only [← List.append_assoc]
+    exact hν.superadditive (x ++ u)
+
+theorem IsSeqSemimeasure.sum_words_le {ν : List α → ℝ} (hν : IsSeqSemimeasure ν) (n : ℕ) :
+    ∑ x ∈ words α n, ν x ≤ 1 := by
+  have := hν.sum_words_append_le [] n
+  exact (by simpa using this : ∑ x ∈ words α n, ν x ≤ ν []).trans hν.nil_le
+
+/-! ### Relative entropy and block distances -/
+
+/-- The relative entropy of `μ` from `ν` on the first `n` symbols. -/
+noncomputable def relEntropy (μ ν : List α → ℝ) (n : ℕ) : ℝ :=
+  ∑ x ∈ words α n, μ x * log (μ x / ν x)
+
+/-- The conditional probability `ν(z | x) = ν (x ++ z) / ν x` that `z` follows `x`. -/
+noncomputable def condProb (ν : List α → ℝ) (x z : List α) : ℝ := ν (x ++ z) / ν x
+
+/-- The relative entropy between the predictions of `μ` and `ν` for the next `k` symbols after
+the history `x`. -/
+noncomputable def blockKL (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
+  ∑ z ∈ words α k, condProb μ x z * log (condProb μ x z / condProb ν x z)
+
+/-- The `ℓ¹` distance between the predictions of `μ` and `ν` for the next `k` symbols after the
+history `x`. -/
+noncomputable def blockL1Dist (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
+  ∑ z ∈ words α k, |condProb μ x z - condProb ν x z|
+
+/-- The `μ`-expected `k`-step relative entropy after `n` symbols. -/
+noncomputable def expectedBlockKL (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
+  ∑ x ∈ words α n, μ x * blockKL μ ν x k
+
+/-- The `μ`-expected squared `k`-step `ℓ¹` distance after `n` symbols. -/
+noncomputable def expectedSqBlockDist (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
+  ∑ x ∈ words α n, μ x * blockL1Dist μ ν x k ^ 2
+
+section ChainRule
+
+variable {μ ν : List α → ℝ}
+
+/-- The chain rule at one history. -/
+theorem mul_blockKL (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (x : List α) (k : ℕ) :
+    μ x * blockKL μ ν x k =
+      ∑ z ∈ words α k, μ (x ++ z) * log (μ (x ++ z) / ν (x ++ z)) - μ x * log (μ x / ν x) := by
+  rcases (hμ.nonneg x).eq_or_lt with h0 | hpos
+  · have hz : ∀ z ∈ words α k, μ (x ++ z) = 0 := by
+      have hsum := hμ.sum_words_append x k
+      rw [← h0] at hsum
+      exact (Finset.sum_eq_zero_iff_of_nonneg fun z _ => hμ.nonneg _).1 hsum
+    rw [← h0, zero_mul, zero_mul, sub_zero,
+      Finset.sum_eq_zero fun z hz' => by rw [hz z hz', zero_mul]]
+  · have hνx := hac x hpos
+    have hterm : ∀ z ∈ words α k,
+        μ x * (condProb μ x z * log (condProb μ x z / condProb ν x z)) =
+          μ (x ++ z) * log (μ (x ++ z) / ν (x ++ z)) - μ (x ++ z) * log (μ x / ν x) := by
+      intro z _
+      simp only [condProb]
+      rcases (hμ.nonneg (x ++ z)).eq_or_lt with hz0 | hzpos
+      · simp [← hz0]
+      · have hνz := hac _ hzpos
+        rw [Real.log_div (div_pos hzpos hpos).ne' (div_pos hνz hνx).ne',
+          Real.log_div hzpos.ne' hpos.ne', Real.log_div hνz.ne' hνx.ne',
+          Real.log_div hzpos.ne' hνz.ne', Real.log_div hpos.ne' hνx.ne']
+        field_simp
+        ring
+    rw [blockKL, Finset.mul_sum, Finset.sum_congr rfl hterm, Finset.sum_sub_distrib,
+      ← Finset.sum_mul, hμ.sum_words_append]
+
+/-- **The block chain rule for relative entropy.** The expected relative entropy between the
+`k`-step predictions after `n` symbols is the increment of the relative entropy from `n` to
+`n + k` symbols. -/
+theorem expectedBlockKL_eq (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (n k : ℕ) :
+    expectedBlockKL μ ν n k = relEntropy μ ν (n + k) - relEntropy μ ν n := by
+  rw [expectedBlockKL, relEntropy, relEntropy, sum_words_add, ← Finset.sum_sub_distrib]
+  exact Finset.sum_congr rfl fun x _ => mul_blockKL hμ hac x k
+
+omit [Fintype α] [DecidableEq α] in
+/-- Telescoping in blocks of `k`. -/
+theorem sum_range_sub_shift (D : ℕ → ℝ) (N k : ℕ) :
+    ∑ n ∈ range N, (D (n + k) - D n) = ∑ j ∈ range k, (D (N + j) - D j) := by
+  induction N with
+  | zero => simp
+  | succ N ih =>
+    have htele : ∑ j ∈ range k, (D (N + (j + 1)) - D (N + j)) = D (N + k) - D N := by
+      simpa using Finset.sum_range_sub (fun j => D (N + j)) k
+    rw [Finset.sum_range_succ, ih, ← htele, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun j _ => by
+      rw [show N + 1 + j = N + (j + 1) by omega]
       ring
-    rcases hy1.eq_or_lt with rfl | hy'
-    · simp only [sub_self, zero_mul, one_mul, log_one, one_div, log_inv, mul_zero]
-      ring
-    rw [log_div hy.ne' hz0.ne', log_div (by linarith) (by linarith)]
-    ring
-  have hd : ∀ t, 0 < t → t < 1 →
-      deriv (pinskerGap y) t = (t - y) * (2 * t - 1) ^ 2 / (t * (1 - t)) :=
-    fun t ht0 ht1 => (hasDerivAt_pinskerGap y ht0 ht1).deriv
-  have hdiff : ∀ a b, 0 < a → b < 1 → DifferentiableOn ℝ (pinskerGap y) (interior (Set.Icc a b)) :=
-    fun a b ha hb t ht => by
-      rw [interior_Icc] at ht
-      exact (hasDerivAt_pinskerGap y (ha.trans ht.1) (ht.2.trans hb)).differentiableAt
-        |>.differentiableWithinAt
-  rw [← sub_nonneg, hFz, ← hFy]
-  rcases le_or_gt y z with hyz | hzy
-  · -- the gap increases on `[y, z]`
-    have hnonneg : ∀ t ∈ interior (Set.Icc y z), 0 ≤ deriv (pinskerGap y) t := fun t ht => by
-      rw [interior_Icc] at ht
-      have h3 : 0 < t := lt_of_le_of_lt hy0 ht.1
-      have h1 : 0 < 1 - t := by linarith [ht.2]
-      have h2 : 0 ≤ t - y := by linarith [ht.1]
-      rw [hd t h3 (ht.2.trans hz1)]
-      exact div_nonneg (mul_nonneg h2 (sq_nonneg _)) (mul_pos h3 h1).le
-    rcases hy0.eq_or_lt with rfl | hy
-    · have hcont : ContinuousOn (pinskerGap 0) (Set.Icc 0 z) := by
-        rw [pinskerGap_zero]
-        have hlog : ContinuousOn (fun t : ℝ => log (1 - t)) (Set.Icc 0 z) :=
-          ContinuousOn.log (f := fun t => 1 - t) (continuousOn_const.sub continuousOn_id)
-            fun t ht => by linarith [ht.2]
-        exact hlog.neg.sub (continuousOn_const.mul (continuousOn_id.pow 2))
-      have hdiff0 : DifferentiableOn ℝ (pinskerGap 0) (interior (Set.Icc 0 z)) := fun t ht => by
-        rw [interior_Icc] at ht
-        exact (hasDerivAt_pinskerGap 0 ht.1 (ht.2.trans hz1)).differentiableAt
-          |>.differentiableWithinAt
-      exact monotoneOn_of_deriv_nonneg (convex_Icc 0 z) hcont hdiff0 hnonneg
-        ⟨le_rfl, hz0.le⟩ ⟨hz0.le, le_rfl⟩ hz0.le
-    · exact monotoneOn_of_deriv_nonneg (convex_Icc y z) (continuousOn_pinskerGap hy hz1)
-        (hdiff y z hy hz1) hnonneg ⟨le_rfl, hyz⟩ ⟨hyz, le_rfl⟩ hyz
-  · -- the gap decreases on `[z, y]`
-    have hnonpos : ∀ t ∈ interior (Set.Icc z y), deriv (pinskerGap y) t ≤ 0 := fun t ht => by
-      rw [interior_Icc] at ht
-      have h3 : 0 < t := hz0.trans ht.1
-      have h1 : 0 < 1 - t := by linarith [ht.2]
-      have h2 : t - y ≤ 0 := by linarith [ht.2]
-      rw [hd t h3 (by linarith [ht.2])]
-      exact div_nonpos_of_nonpos_of_nonneg (mul_nonpos_of_nonpos_of_nonneg h2 (sq_nonneg _))
-        (mul_pos h3 h1).le
-    rcases hy1.eq_or_lt with rfl | hy
-    · have hcont : ContinuousOn (pinskerGap 1) (Set.Icc z 1) := by
-        rw [pinskerGap_one]
-        have hlog : ContinuousOn (fun t : ℝ => log t) (Set.Icc z 1) :=
-          ContinuousOn.log (f := fun t => t) continuousOn_id fun t ht => by linarith [ht.1]
-        exact hlog.neg.sub (continuousOn_const.mul ((continuousOn_const.sub continuousOn_id).pow 2))
-      have hdiff1 : DifferentiableOn ℝ (pinskerGap 1) (interior (Set.Icc z 1)) := fun t ht => by
-        rw [interior_Icc] at ht
-        exact (hasDerivAt_pinskerGap 1 (hz0.trans ht.1) ht.2).differentiableAt
-          |>.differentiableWithinAt
-      exact antitoneOn_of_deriv_nonpos (convex_Icc z 1) hcont hdiff1 hnonpos
-        ⟨le_rfl, hz1.le⟩ ⟨hz1.le, le_rfl⟩ hz1.le
-    · exact antitoneOn_of_deriv_nonpos (convex_Icc z y) (continuousOn_pinskerGap hz0 hy)
-        (hdiff z y hz0 hy) hnonpos ⟨le_rfl, hzy.le⟩ ⟨hzy.le, le_rfl⟩ hzy.le
 
-/-- Binary Pinsker against a subprobability `(z₀, z₁)`, `z₀ + z₁ ≤ 1`: the relative entropy of
-`(y₀, y₁)` (a probability) is at least `2 (y₀ - z₀)²`. Every `y_b > 0` needs `z_b > 0`. -/
-theorem two_mul_sq_le_kl_sub {y₀ y₁ z₀ z₁ : ℝ} (hy₀ : 0 ≤ y₀) (hy₁ : 0 ≤ y₁) (hy : y₀ + y₁ = 1)
-    (hz₀ : 0 ≤ z₀) (hz₁ : 0 ≤ z₁) (hz : z₀ + z₁ ≤ 1) (h₀ : 0 < y₀ → 0 < z₀)
-    (h₁ : 0 < y₁ → 0 < z₁) :
-    2 * (y₀ - z₀) ^ 2 ≤ y₀ * log (y₀ / z₀) + y₁ * log (y₁ / z₁) := by
-  rcases hz₀.eq_or_lt with rfl | hz₀'
-  · -- `z₀ = 0` forces `y₀ = 0`
-    have hy₀0 : y₀ = 0 := by
-      by_contra hne
-      exact (h₀ (lt_of_le_of_ne hy₀ (Ne.symm hne))).false
-    subst hy₀0
-    have hy₁1 : y₁ = 1 := by linarith
-    subst hy₁1
-    have : 0 ≤ log (1 / z₁) := log_nonneg (by
-      rw [le_div_iff₀ (h₁ one_pos)]
-      linarith)
-    simpa using this
-  rcases (show z₀ ≤ 1 by linarith).eq_or_lt with rfl | hz₀1
-  · -- `z₀ = 1` forces `z₁ = 0`, hence `y₁ = 0`, `y₀ = 1`
-    have hz₁0 : z₁ = 0 := by linarith
-    subst hz₁0
-    have hy₁0 : y₁ = 0 := by
-      by_contra hne
-      exact (h₁ (lt_of_le_of_ne hy₁ (Ne.symm hne))).false
-    subst hy₁0
-    have hy₀1 : y₀ = 1 := by linarith
-    subst hy₀1
-    simp
-  have key := two_mul_sq_le_binaryKL hy₀ (by linarith) hz₀' hz₀1
-  have hy₁eq : y₁ = 1 - y₀ := by linarith
-  have hstep : (1 - y₀) * log ((1 - y₀) / (1 - z₀)) ≤ y₁ * log (y₁ / z₁) := by
-    rw [hy₁eq]
-    rcases (show 0 ≤ 1 - y₀ by linarith).eq_or_lt with h | h
-    · rw [← h]
-      simp
-    · have hz₁' : 0 < z₁ := h₁ (by linarith)
-      refine mul_le_mul_of_nonneg_left (log_le_log (div_pos h (by linarith)) ?_) h.le
-      exact div_le_div_of_nonneg_left h.le hz₁' (by linarith)
-  linarith
+/-- **The summed `k`-step relative entropies telescope**: an exact identity. -/
+theorem sum_expectedBlockKL_eq (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (N k : ℕ) :
+    ∑ n ∈ range N, expectedBlockKL μ ν n k =
+      ∑ j ∈ range k, (relEntropy μ ν (N + j) - relEntropy μ ν j) := by
+  simp only [expectedBlockKL_eq hμ hac]
+  exact sum_range_sub_shift (relEntropy μ ν) N k
 
-/-! ### Bit (semi)measures -/
+theorem relEntropy_nonneg (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) (n : ℕ) : 0 ≤ relEntropy μ ν n :=
+  sum_mul_log_div_nonneg (fun x _ => hμ.nonneg x) (fun x _ => hν.nonneg x) (fun x _ => hac x)
+    ((hν.sum_words_le n).trans (hμ.sum_words n).ge)
+
+theorem relEntropy_le (hμ : IsSeqMeasure μ) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x)
+    (n : ℕ) : relEntropy μ ν n ≤ log (1 / c) := by
+  have hterm : ∀ x ∈ words α n, μ x * log (μ x / ν x) ≤ μ x * log (1 / c) := by
+    intro x _
+    rcases (hμ.nonneg x).eq_or_lt with h0 | hpos
+    · rw [← h0, zero_mul, zero_mul]
+    · have hνx : 0 < ν x := (mul_pos hc hpos).trans_le (hdom x)
+      refine mul_le_mul_of_nonneg_left (Real.log_le_log (div_pos hpos hνx) ?_) hpos.le
+      rw [div_le_div_iff₀ hνx hc, one_mul, mul_comm]
+      exact hdom x
+  calc relEntropy μ ν n ≤ ∑ x ∈ words α n, μ x * log (1 / c) := Finset.sum_le_sum hterm
+    _ = log (1 / c) := by rw [← Finset.sum_mul, hμ.sum_words, one_mul]
+
+omit [DecidableEq α] in
+theorem pos_of_dominates (hμ : IsSeqMeasure μ) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x)
+    (x : List α) (hx : 0 < μ x) : 0 < ν x :=
+  have := hμ
+  (mul_pos hc hx).trans_le (hdom x)
+
+/-- **The summed expected `k`-step relative entropies are at most `k * log (1 / c)`.** -/
+theorem sum_expectedBlockKL_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν) {c : ℝ}
+    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (N k : ℕ) :
+    ∑ n ∈ range N, expectedBlockKL μ ν n k ≤ k * log (1 / c) := by
+  have hac := pos_of_dominates hμ hc hdom
+  rw [sum_expectedBlockKL_eq hμ hac]
+  calc ∑ j ∈ range k, (relEntropy μ ν (N + j) - relEntropy μ ν j)
+      ≤ ∑ _j ∈ range k, log (1 / c) := Finset.sum_le_sum fun j _ => by
+        linarith [relEntropy_le hμ hc hdom (N + j), relEntropy_nonneg hμ hν hac j]
+    _ = k * log (1 / c) := by rw [Finset.sum_const, card_range, nsmul_eq_mul]
+
+/-- Pinsker's inequality for the `k`-step predictions after a history of positive
+`μ`-probability. -/
+theorem sq_blockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) {x : List α} (hx : 0 < μ x) (k : ℕ) :
+    blockL1Dist μ ν x k ^ 2 ≤ 2 * blockKL μ ν x k := by
+  have hνx := hac x hx
+  have h := sq_sum_abs_sub_le_two_mul_sum_mul_log (ι := words α k)
+    (p := fun z => condProb μ x z) (q := fun z => condProb ν x z)
+    (fun z => div_nonneg (hμ.nonneg _) hx.le)
+    (by
+      rw [Finset.sum_coe_sort (words α k) fun z => condProb μ x z]
+      simp only [condProb]
+      rw [← Finset.sum_div, hμ.sum_words_append, div_self hx.ne'])
+    (fun z => div_nonneg (hν.nonneg _) hνx.le)
+    (by
+      rw [Finset.sum_coe_sort (words α k) fun z => condProb ν x z]
+      simp only [condProb]
+      rw [← Finset.sum_div, div_le_one hνx]
+      exact hν.sum_words_append_le x k)
+    (fun z hz => by
+      have hz' : 0 < μ (x ++ z) := by
+        by_contra hcon
+        have h0 : μ (x ++ z) = 0 := le_antisymm (not_lt.1 hcon) (hμ.nonneg _)
+        simp [condProb, h0] at hz
+      exact div_pos (hac _ hz') hνx)
+  rw [Finset.sum_coe_sort (words α k) fun z => |condProb μ x z - condProb ν x z|,
+    Finset.sum_coe_sort (words α k)
+      fun z => condProb μ x z * log (condProb μ x z / condProb ν x z)] at h
+  exact h
+
+theorem expectedSqBlockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) (n k : ℕ) :
+    expectedSqBlockDist μ ν n k ≤ 2 * expectedBlockKL μ ν n k := by
+  rw [expectedSqBlockDist, expectedBlockKL, Finset.mul_sum]
+  refine Finset.sum_le_sum fun x _ => ?_
+  rcases (hμ.nonneg x).eq_or_lt with h0 | hpos
+  · rw [← h0]; simp
+  · have := sq_blockDist_le hμ hν hac hpos k
+    nlinarith
+
+/-- **A convergence rate for `k`-step prediction.** If the semimeasure `ν` dominates the measure
+`μ` with constant `c > 0`, then the `μ`-expected squared `ℓ¹` distances between the predictions
+of `μ` and `ν` for the next `k` symbols, summed over any horizon, are at most
+`2 * k * log (1 / c)`. -/
+theorem sum_expectedSqBlockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν) {c : ℝ}
+    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (N k : ℕ) :
+    ∑ n ∈ range N, expectedSqBlockDist μ ν n k ≤ 2 * k * log (1 / c) := by
+  have hac := pos_of_dominates hμ hc hdom
+  calc ∑ n ∈ range N, expectedSqBlockDist μ ν n k
+      ≤ ∑ n ∈ range N, 2 * expectedBlockKL μ ν n k :=
+        Finset.sum_le_sum fun n _ => expectedSqBlockDist_le hμ hν hac n k
+    _ = 2 * ∑ n ∈ range N, expectedBlockKL μ ν n k := by rw [Finset.mul_sum]
+    _ ≤ 2 * (k * log (1 / c)) := by
+        gcongr
+        exact sum_expectedBlockKL_le hμ hν hc hdom N k
+    _ = 2 * k * log (1 / c) := by ring
+
+end ChainRule
+
+/-! ### Monotone machines over a finite alphabet -/
+
+section Machines
+
+variable [Primcodable α]
+
+omit [DecidableEq α] in
+theorem isSeqSemimeasure_M (U : MonoMachine α) : IsSeqSemimeasure fun x => (M U x).toReal where
+  nonneg _ := ENNReal.toReal_nonneg
+  nil_le := by simp
+  superadditive x := by
+    have h := sum_M_append_singleton_le U x univ
+    have hf : ∀ y, M U y ≠ ⊤ := fun y => ne_top_of_le_ne_top ENNReal.one_ne_top (M_le_one U y)
+    rw [← ENNReal.toReal_sum fun a _ => hf _]
+    exact ENNReal.toReal_mono (hf _) h
+
+/-- **`k`-step convergence for `M`.** If `U` simulates `T` after a `K`-bit prefix and `T`
+computes a probability measure, then `M U` predicts the next `k` symbols of `M T` with expected
+squared `ℓ¹` errors summing to at most `2 * k * K * log 2`, over every horizon. -/
+theorem sum_expectedSqBlockDist_M_le {U T : MonoMachine α} {w : List Bool}
+    (hs : Simulates U T w) (hT : IsSeqMeasure fun x => (M T x).toReal) (N k : ℕ) :
+    ∑ n ∈ range N,
+        expectedSqBlockDist (fun x => (M T x).toReal) (fun x => (M U x).toReal) n k ≤
+      2 * k * (w.length * log 2) := by
+  have hc : (0 : ℝ) < 2⁻¹ ^ w.length := by positivity
+  have hdom : ∀ x, (2⁻¹ : ℝ) ^ w.length * (M T x).toReal ≤ (M U x).toReal := fun x => by
+    have h := hs.dominates x
+    have hf : M U x ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (M_le_one U x)
+    have := ENNReal.toReal_mono hf h
+    simpa [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_inv] using this
+  have := sum_expectedSqBlockDist_le hT (isSeqSemimeasure_M U) hc hdom N k
+  rwa [one_div, inv_pow, inv_inv, log_pow] at this
+
+end Machines
+
+/-! ### The binary alphabet: Solomonoff's one-step theorem with the sharp constant -/
 
 /-- A probability measure on binary sequences, given by its values on cylinders. -/
 structure IsBitMeasure (μ : List Bool → ℝ) : Prop where
@@ -201,160 +430,89 @@ structure IsBitSemimeasure (ν : List Bool → ℝ) : Prop where
   nil_le : ν [] ≤ 1
   superadditive : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x
 
+theorem isSeqMeasure_iff_isBitMeasure {μ : List Bool → ℝ} : IsSeqMeasure μ ↔ IsBitMeasure μ := by
+  constructor
+  · rintro ⟨h1, h2, h3⟩
+    exact ⟨h1, h2, fun x => by rw [← h3 x, Fintype.sum_bool, add_comm]⟩
+  · rintro ⟨h1, h2, h3⟩
+    exact ⟨h1, h2, fun x => by rw [← h3 x, Fintype.sum_bool, add_comm]⟩
+
+theorem isSeqSemimeasure_iff_isBitSemimeasure {ν : List Bool → ℝ} :
+    IsSeqSemimeasure ν ↔ IsBitSemimeasure ν := by
+  constructor
+  · rintro ⟨h1, h2, h3⟩
+    exact ⟨h1, h2, fun x => by have := h3 x; rwa [Fintype.sum_bool, add_comm] at this⟩
+  · rintro ⟨h1, h2, h3⟩
+    exact ⟨h1, h2, fun x => by rw [Fintype.sum_bool, add_comm]; exact h3 x⟩
+
+/-- A sum over bit words of length `n + 1` is a sum over words of length `n` and the next bit. -/
+theorem sum_words_bool_succ (f : List Bool → ℝ) (n : ℕ) :
+    ∑ x ∈ words Bool (n + 1), f x = ∑ w ∈ words Bool n, (f (w ++ [false]) + f (w ++ [true])) := by
+  rw [sum_words_succ]
+  exact Finset.sum_congr rfl fun w _ => by rw [Fintype.sum_bool, add_comm]
+
 /-- The predicted probability that `false` follows `x`. -/
 noncomputable def condFalse (ν : List Bool → ℝ) (x : List Bool) : ℝ := ν (x ++ [false]) / ν x
 
-/-- The set of bit words of length `t`. -/
-def wordsOfLength (t : ℕ) : Finset (List Bool) := (bitWords t).toFinset
-
-@[simp] theorem mem_wordsOfLength {t : ℕ} {x : List Bool} : x ∈ wordsOfLength t ↔ x.length = t := by
-  simp [wordsOfLength]
-
 /-- The `μ`-expected squared difference of the two predictions at step `t`. -/
 noncomputable def expectedSqError (μ ν : List Bool → ℝ) (t : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength t, μ x * (condFalse μ x - condFalse ν x) ^ 2
+  ∑ x ∈ words Bool t, μ x * (condFalse μ x - condFalse ν x) ^ 2
 
-/-- Expected log-likelihood ratio of `μ` against `ν` on the first `n` bits. -/
-noncomputable def logRatio (μ ν : List Bool → ℝ) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength n, μ x * log (μ x / ν x)
+section Binary
 
-/-! ### Sums over words -/
+variable {μ ν : List Bool → ℝ}
 
-private theorem sum_flatMap_append (f : List Bool → ℝ) (l : List (List Bool)) :
-    ((l.flatMap fun w => [w ++ [false], w ++ [true]]).map f).sum =
-      (l.map fun w => f (w ++ [false]) + f (w ++ [true])).sum := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [List.flatMap_cons, List.map_append, List.sum_append, ih, List.map_cons,
-      List.sum_cons, List.map_nil, List.sum_nil, add_zero]
+/-- At a history of positive `μ`-probability, the one-step relative entropy is at least twice
+the squared prediction error (binary Pinsker against the subprobability `ν(· | x)`). -/
+theorem two_mul_sq_condFalse_sub_le_blockKL (hμ : IsBitMeasure μ) (hν : IsBitSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) {x : List Bool} (hx : 0 < μ x) :
+    2 * (condFalse μ x - condFalse ν x) ^ 2 ≤ blockKL μ ν x 1 := by
+  have hνx := hac x hx
+  have h1 : blockKL μ ν x 1 =
+      condProb μ x [false] * log (condProb μ x [false] / condProb ν x [false]) +
+        condProb μ x [true] * log (condProb μ x [true] / condProb ν x [true]) := by
+    have := sum_words_bool_succ
+      (fun z => condProb μ x z * log (condProb μ x z / condProb ν x z)) 0
+    rw [blockKL]
+    simpa only [zero_add, words_zero, Finset.sum_singleton, List.nil_append] using this
+  have hpos : ∀ b, 0 < condProb μ x [b] → 0 < condProb ν x [b] := fun b h =>
+    div_pos (hac _ (pos_of_mul_pos_left (by simpa [condProb, div_eq_mul_inv] using h)
+      (inv_nonneg.2 hx.le))) hνx
+  rw [h1]
+  have hy : condProb μ x [false] + condProb μ x [true] = 1 := by
+    rw [condProb, condProb, ← add_div, hμ.additive, div_self hx.ne']
+  have hz : condProb ν x [false] + condProb ν x [true] ≤ 1 := by
+    rw [condProb, condProb, ← add_div, div_le_one hνx]
+    exact hν.superadditive x
+  exact two_mul_sq_le_kl_sub (div_nonneg (hμ.nonneg _) hx.le) (div_nonneg (hμ.nonneg _) hx.le)
+    hy (div_nonneg (hν.nonneg _) hνx.le) (div_nonneg (hν.nonneg _) hνx.le) hz
+    (hpos false) (hpos true)
 
-/-- A sum over words of length `n + 1` is a sum over words of length `n` and the next bit. -/
-theorem sum_wordsOfLength_succ (f : List Bool → ℝ) (n : ℕ) :
-    ∑ x ∈ wordsOfLength (n + 1), f x =
-      ∑ w ∈ wordsOfLength n, (f (w ++ [false]) + f (w ++ [true])) := by
-  set L := (bitWords n).flatMap fun w => [w ++ [false], w ++ [true]]
-  have hL : L.Nodup := by
-    refine List.nodup_flatMap.2 ⟨fun w _ => by simp, (nodup_bitWords n).imp fun {a b} hab => ?_⟩
-    intro x hx hx'
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hx'
-    rcases hx with rfl | rfl <;> rcases hx' with h | h <;> simp_all
-  have hperm : List.Perm (bitWords (n + 1)) L := by
-    refine (List.perm_ext_iff_of_nodup (nodup_bitWords _) hL).2 fun w => ?_
-    simp only [mem_bitWords, L, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false]
-    constructor
-    · intro hw
-      have hne : w ≠ [] := by
-        rintro rfl
-        simp at hw
-      refine ⟨w.dropLast, by simp [hw], ?_⟩
-      rw [← List.dropLast_append_getLast hne]
-      cases w.getLast hne <;> simp
-    · rintro ⟨a, ha, rfl | rfl⟩ <;> simp [ha]
-  rw [wordsOfLength, wordsOfLength, List.sum_toFinset _ (nodup_bitWords _),
-    List.sum_toFinset _ (nodup_bitWords _), (hperm.map f).sum_eq, sum_flatMap_append]
-
-theorem sum_wordsOfLength_measure {μ : List Bool → ℝ} (hμ : IsBitMeasure μ) (n : ℕ) :
-    ∑ x ∈ wordsOfLength n, μ x = 1 := by
-  induction n with
-  | zero => simp [wordsOfLength, bitWords, hμ.nil]
-  | succ n ih =>
-    rw [sum_wordsOfLength_succ]
-    simpa only [hμ.additive] using ih
-
-/-! ### The convergence theorem -/
-
-/-- One step of the chain rule, with Pinsker: at a word of `μ`-mass `m₀ + m₁` and `ν`-mass
-`v ≥ v₀ + v₁`. -/
-theorem kl_step {m₀ m₁ v₀ v₁ v : ℝ} (hm₀ : 0 ≤ m₀) (hm₁ : 0 ≤ m₁) (hv₀ : 0 ≤ v₀)
-    (hv₁ : 0 ≤ v₁) (hv : v₀ + v₁ ≤ v) (h₀ : 0 < m₀ → 0 < v₀) (h₁ : 0 < m₁ → 0 < v₁)
-    (hpos : 0 < m₀ + m₁ → 0 < v) :
-    (m₀ + m₁) * log ((m₀ + m₁) / v) + (m₀ + m₁) * (2 * (m₀ / (m₀ + m₁) - v₀ / v) ^ 2) ≤
-      m₀ * log (m₀ / v₀) + m₁ * log (m₁ / v₁) := by
-  rcases (show 0 ≤ m₀ + m₁ by positivity).eq_or_lt with hm | hm
-  · have e₀ : m₀ = 0 := by linarith
-    have e₁ : m₁ = 0 := by linarith
-    subst e₀ e₁
-    simp
-  have hvpos := hpos hm
-  have hpin := two_mul_sq_le_kl_sub (y₀ := m₀ / (m₀ + m₁)) (y₁ := m₁ / (m₀ + m₁))
-    (z₀ := v₀ / v) (z₁ := v₁ / v)
-    (div_nonneg hm₀ hm.le) (div_nonneg hm₁ hm.le) (by rw [← add_div, div_self hm.ne'])
-    (div_nonneg hv₀ hvpos.le) (div_nonneg hv₁ hvpos.le)
-    (by rw [← add_div, div_le_one hvpos]; exact hv)
-    (fun h => div_pos (h₀ (by simpa [div_pos_iff_of_pos_right hm] using h)) hvpos)
-    (fun h => div_pos (h₁ (by simpa [div_pos_iff_of_pos_right hm] using h)) hvpos)
-  -- `m_b log(m_b / v_b) = m_b log (m / v) + m y_b log (y_b / z_b)`
-  have hterm : ∀ {mb vb : ℝ}, 0 ≤ mb → (0 < mb → 0 < vb) →
-      mb * log (mb / vb) = mb * log ((m₀ + m₁) / v) +
-        (m₀ + m₁) * (mb / (m₀ + m₁) * log (mb / (m₀ + m₁) / (vb / v))) := by
-    intro mb vb hmb hvb
-    rcases hmb.eq_or_lt with rfl | hmb'
-    · simp
-    have hvb' := hvb hmb'
-    rw [show mb / (m₀ + m₁) / (vb / v) = (mb / vb) / ((m₀ + m₁) / v) by field_simp,
-      log_div (div_pos hmb' hvb').ne' (div_pos hm hvpos).ne']
-    field_simp
-    ring
-  rw [hterm hm₀ h₀, hterm hm₁ h₁]
-  have := mul_le_mul_of_nonneg_left hpin hm.le
-  nlinarith [this]
-
-theorem logRatio_succ_ge {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ) (hν : IsBitSemimeasure ν)
-    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (t : ℕ) :
-    logRatio μ ν t + 2 * expectedSqError μ ν t ≤ logRatio μ ν (t + 1) := by
-  have hpos : ∀ x, 0 < μ x → 0 < ν x := fun x hx => (mul_pos hc hx).trans_le (hdom x)
-  rw [logRatio, logRatio, expectedSqError, sum_wordsOfLength_succ, Finset.mul_sum,
-    ← Finset.sum_add_distrib]
-  refine Finset.sum_le_sum fun x _ => ?_
-  have h := kl_step (hμ.nonneg (x ++ [false])) (hμ.nonneg (x ++ [true]))
-    (hν.nonneg (x ++ [false])) (hν.nonneg (x ++ [true])) (hν.superadditive x)
-    (hpos _) (hpos _) (by rw [hμ.additive]; exact hpos x)
-  rw [hμ.additive] at h
-  simp only [condFalse]
+/-- **Solomonoff's convergence theorem** (binary, finite-horizon form, sharp constant). If the
+semimeasure `ν` dominates the measure `μ` with constant `c > 0`, the expected squared prediction
+errors summed over any horizon are at most `log(1/c) / 2`. This is the block chain rule at
+`k = 1` with binary Pinsker in place of the general one, which would give only `2 log (1/c)` for
+the squared `ℓ¹` distance. -/
+theorem sum_expectedSqError_le (hμ : IsBitMeasure μ) (hν : IsBitSemimeasure ν) {c : ℝ}
+    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (n : ℕ) :
+    ∑ t ∈ Finset.range n, expectedSqError μ ν t ≤ log (1 / c) / 2 := by
+  have hμ' := isSeqMeasure_iff_isBitMeasure.2 hμ
+  have hac := pos_of_dominates hμ' hc hdom
+  have hstep : ∀ t, 2 * expectedSqError μ ν t ≤ expectedBlockKL μ ν t 1 := fun t => by
+    rw [expectedSqError, expectedBlockKL, Finset.mul_sum]
+    refine Finset.sum_le_sum fun x _ => ?_
+    rcases (hμ.nonneg x).eq_or_lt with h0 | hpos
+    · rw [← h0]; simp
+    · have := mul_le_mul_of_nonneg_left
+        (two_mul_sq_condFalse_sub_le_blockKL hμ hν hac hpos) hpos.le
+      linarith
+  have h := sum_expectedBlockKL_le hμ' (isSeqSemimeasure_iff_isBitSemimeasure.2 hν) hc hdom n 1
+  rw [Nat.cast_one, one_mul] at h
+  have := Finset.sum_le_sum fun t (_ : t ∈ Finset.range n) => hstep t
+  rw [← Finset.mul_sum] at this
   linarith
 
-theorem logRatio_le {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ) {c : ℝ} (hc : 0 < c)
-    (hdom : ∀ x, c * μ x ≤ ν x) (n : ℕ) : logRatio μ ν n ≤ log (1 / c) := by
-  calc logRatio μ ν n ≤ ∑ x ∈ wordsOfLength n, μ x * log (1 / c) := by
-        refine Finset.sum_le_sum fun x _ => ?_
-        rcases (hμ.nonneg x).eq_or_lt with h | h
-        · rw [← h]
-          simp
-        have hν : 0 < ν x := (mul_pos hc h).trans_le (hdom x)
-        refine mul_le_mul_of_nonneg_left (log_le_log (div_pos h hν) ?_) h.le
-        rw [div_le_div_iff₀ hν hc]
-        linarith [hdom x]
-    _ = log (1 / c) := by rw [← Finset.sum_mul, sum_wordsOfLength_measure hμ, one_mul]
-
-theorem logRatio_zero_nonneg {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ)
-    (hν : IsBitSemimeasure ν) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
-    0 ≤ logRatio μ ν 0 := by
-  have h0 : 0 < ν [] := by
-    have := hdom []
-    rw [hμ.nil, mul_one] at this
-    exact hc.trans_le this
-  have : wordsOfLength 0 = {[]} := rfl
-  rw [logRatio, this, Finset.sum_singleton, hμ.nil, one_mul]
-  exact log_nonneg (by rw [le_div_iff₀ h0]; linarith [hν.nil_le])
-
-/-- **Solomonoff's convergence theorem** (binary, finite-horizon form). If the semimeasure `ν`
-dominates the measure `μ` with constant `c > 0`, the expected squared prediction errors summed
-over any horizon are at most `log(1/c) / 2`. -/
-theorem sum_expectedSqError_le {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ)
-    (hν : IsBitSemimeasure ν) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (n : ℕ) :
-    ∑ t ∈ Finset.range n, expectedSqError μ ν t ≤ log (1 / c) / 2 := by
-  have h : ∀ n, logRatio μ ν 0 + 2 * ∑ t ∈ Finset.range n, expectedSqError μ ν t ≤
-      logRatio μ ν n := by
-    intro n
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      rw [Finset.sum_range_succ]
-      linarith [logRatio_succ_ge hμ hν hc hdom n]
-  linarith [h n, logRatio_le hμ hc hdom n, logRatio_zero_nonneg hμ hν hc hdom]
-
-/-! ### Instantiation for `M` -/
+end Binary
 
 theorem isBitSemimeasure_M (U : MonoMachine Bool) : IsBitSemimeasure fun x => (M U x).toReal where
   nonneg _ := ENNReal.toReal_nonneg
@@ -365,23 +523,6 @@ theorem isBitSemimeasure_M (U : MonoMachine Bool) : IsBitSemimeasure fun x => (M
     have hf : ∀ y, M U y ≠ ⊤ := fun y => ne_top_of_le_ne_top ENNReal.one_ne_top (M_le_one U y)
     rw [← ENNReal.toReal_add (hf _) (hf _)]
     exact ENNReal.toReal_mono (hf _) h
-
-/-- **Convergence for `M`.** If `U` simulates `T` after a `K`-bit prefix and `T` computes a
-probability measure (`M T` is additive), then `M U` predicts `M T`'s next bit with expected
-squared errors summing to at most `K * log 2 / 2`, over every horizon. -/
-theorem sum_expectedSqError_M_le {U T : MonoMachine Bool} {w : List Bool} (hs : Simulates U T w)
-    (hT : IsBitMeasure fun x => (M T x).toReal) (n : ℕ) :
-    ∑ t ∈ Finset.range n,
-        expectedSqError (fun x => (M T x).toReal) (fun x => (M U x).toReal) t ≤
-      w.length * log 2 / 2 := by
-  have hc : (0 : ℝ) < 2⁻¹ ^ w.length := by positivity
-  have hdom : ∀ x, (2⁻¹ : ℝ) ^ w.length * (M T x).toReal ≤ (M U x).toReal := fun x => by
-    have h := hs.dominates x
-    have hf : M U x ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (M_le_one U x)
-    have := ENNReal.toReal_mono hf h
-    simpa [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_inv] using this
-  have := sum_expectedSqError_le hT (isBitSemimeasure_M U) hc hdom n
-  rwa [one_div, inv_pow, inv_inv, log_pow] at this
 
 /-! ### An instance: the copying machine computes the uniform measure -/
 
@@ -413,13 +554,255 @@ theorem isBitMeasure_M_copy : IsBitMeasure fun x => (M copyMachine x).toReal whe
       ENNReal.toReal_pow, ENNReal.toReal_inv, ENNReal.toReal_ofNat]
     ring
 
-/-- The convergence theorem is not vacuous: a universal machine's predictions of fair coin flips
-have summed expected squared error bounded by a constant. -/
-theorem exists_bound_universal_copy :
-    ∃ K : ℕ, ∀ n, ∑ t ∈ Finset.range n,
-        expectedSqError (fun x => (M copyMachine x).toReal)
-          (fun x => (M (universalMachine Bool) x).toReal) t ≤ K * log 2 / 2 := by
+/-- Non-vacuity: a universal machine predicts every block of `k` fair coin flips with summed
+expected squared error at most `2 * k * K * log 2`, for one constant `K`. -/
+theorem exists_bound_universal_copy_block :
+    ∃ K : ℕ, ∀ N k : ℕ, ∑ n ∈ range N,
+        expectedSqBlockDist (fun x => (M copyMachine x).toReal)
+          (fun x => (M (universalMachine Bool) x).toReal) n k ≤ 2 * k * (K * log 2) := by
   obtain ⟨w, hw⟩ := universalMachine_universal Bool copyMachine
-  exact ⟨w.length, sum_expectedSqError_M_le hw isBitMeasure_M_copy⟩
+  exact ⟨w.length, fun N k =>
+    sum_expectedSqBlockDist_M_le hw (isSeqMeasure_iff_isBitMeasure.2 isBitMeasure_M_copy) N k⟩
+
+/-! ### Sharpness and necessity -/
+
+section Sharp
+
+variable (a : α)
+
+/-- The point mass on the constant sequence `a a a …`. -/
+noncomputable def constSeq (x : List α) : ℝ := if x = List.replicate x.length a then 1 else 0
+
+/-- The semimeasure that follows `a a a …` with mass `1` up to length `T` and mass `c`
+afterwards. -/
+noncomputable def dropSeq (T : ℕ) (c : ℝ) (x : List α) : ℝ :=
+  if x = List.replicate x.length a then (if x.length ≤ T then 1 else c) else 0
+
+variable {a}
+
+omit [Fintype α] [DecidableEq α] in
+theorem append_singleton_eq_replicate_iff {x : List α} {b : α} :
+    x ++ [b] = List.replicate (x ++ [b]).length a ↔ x = List.replicate x.length a ∧ b = a := by
+  rw [List.length_append, List.length_singleton, List.replicate_succ']
+  constructor
+  · intro h
+    obtain ⟨h1, h2⟩ := List.append_inj' h rfl
+    exact ⟨h1, by simpa using h2⟩
+  · rintro ⟨h1, rfl⟩
+    rw [← h1]
+
+theorem sum_ite_append_singleton (x : List α) (g : ℝ) :
+    ∑ b, (if x ++ [b] = List.replicate (x ++ [b]).length a then g else 0) =
+      if x = List.replicate x.length a then g else 0 := by
+  simp only [append_singleton_eq_replicate_iff]
+  by_cases hx : x = List.replicate x.length a
+  · simp [← hx]
+  · simp [hx]
+
+variable (a)
+
+theorem isSeqMeasure_constSeq : IsSeqMeasure (constSeq a) where
+  nonneg x := by rw [constSeq]; split_ifs <;> norm_num
+  nil := by simp [constSeq]
+  additive x := sum_ite_append_singleton x 1
+
+theorem isSeqSemimeasure_dropSeq (T : ℕ) {c : ℝ} (hc : 0 ≤ c) (hc1 : c ≤ 1) :
+    IsSeqSemimeasure (dropSeq a T c) where
+  nonneg x := by rw [dropSeq]; split_ifs <;> linarith
+  nil_le := by simp [dropSeq]
+  superadditive x := by
+    have h := sum_ite_append_singleton (a := a) x (if x.length + 1 ≤ T then 1 else c)
+    simp only [dropSeq, List.length_append, List.length_singleton] at h ⊢
+    rw [h]
+    split_ifs <;> linarith
+
+omit [Fintype α] in
+theorem mul_constSeq_le_dropSeq (T : ℕ) {c : ℝ} (hc1 : c ≤ 1) (x : List α) :
+    c * constSeq a x ≤ dropSeq a T c x := by
+  rw [constSeq, dropSeq]
+  split_ifs <;> linarith
+
+theorem relEntropy_constSeq_dropSeq (T : ℕ) (c : ℝ) (n : ℕ) :
+    relEntropy (constSeq a) (dropSeq a T c) n = if n ≤ T then 0 else log (1 / c) := by
+  rw [relEntropy, Finset.sum_eq_single (List.replicate n a)]
+  · simp only [constSeq, dropSeq, List.length_replicate, ite_true, one_mul]
+    split_ifs <;> simp
+  · intro x hx hne
+    rw [mem_words] at hx
+    rw [constSeq, hx]
+    simp [hne]
+  · intro h
+    exact absurd (mem_words.2 (List.length_replicate ..)) h
+
+include a in
+/-- **The bound `k * log (1 / c)` on the summed `k`-step relative entropies is attained**, for
+every `k` and every `c ∈ (0, 1]`: the constant sequence against a semimeasure that loses the
+mass `1 - c` at time `k`. -/
+theorem exists_sum_expectedBlockKL_eq {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (k : ℕ) :
+    ∃ μ ν : List α → ℝ, IsSeqMeasure μ ∧ IsSeqSemimeasure ν ∧ (∀ x, c * μ x ≤ ν x) ∧
+      ∃ N, ∑ n ∈ range N, expectedBlockKL μ ν n k = k * log (1 / c) := by
+  have hμ := isSeqMeasure_constSeq a
+  have hdom := mul_constSeq_le_dropSeq a k hc1
+  refine ⟨constSeq a, dropSeq a k c, hμ, isSeqSemimeasure_dropSeq a k hc.le hc1, hdom,
+    k + 1, ?_⟩
+  rw [sum_expectedBlockKL_eq hμ (pos_of_dominates hμ hc hdom)]
+  simp only [relEntropy_constSeq_dropSeq]
+  rw [Finset.sum_congr rfl fun j hj => by
+    rw [ite_eq_right fun h : k + 1 + j ≤ k => absurd h (by omega),
+      ite_eq_left (Finset.mem_range.1 hj).le, sub_zero],
+    Finset.sum_const, card_range, nsmul_eq_mul]
+
+include a in
+/-- **No bound independent of `k`.** The summed expected squared `k`-step distance can be as
+large as `k * (1 - c) ^ 2`, with domination constant `c`. -/
+theorem exists_le_sum_expectedSqBlockDist {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (k : ℕ) :
+    ∃ μ ν : List α → ℝ, IsSeqMeasure μ ∧ IsSeqSemimeasure ν ∧ (∀ x, c * μ x ≤ ν x) ∧
+      ∃ N, k * (1 - c) ^ 2 ≤ ∑ n ∈ range N, expectedSqBlockDist μ ν n k := by
+  have hμ := isSeqMeasure_constSeq a
+  have hdom := mul_constSeq_le_dropSeq a k hc1
+  refine ⟨constSeq a, dropSeq a k c, hμ, isSeqSemimeasure_dropSeq a k hc.le hc1, hdom,
+    k + 1, ?_⟩
+  have hnn : ∀ n, 0 ≤ expectedSqBlockDist (constSeq a) (dropSeq a k c) n k := fun n =>
+    Finset.sum_nonneg fun x _ => mul_nonneg (hμ.nonneg x) (sq_nonneg _)
+  have hstep : ∀ n ∈ Finset.Ico 1 (k + 1),
+      (1 - c) ^ 2 ≤ expectedSqBlockDist (constSeq a) (dropSeq a k c) n k := by
+    intro n hn
+    obtain ⟨hn1, hn2⟩ := Finset.mem_Ico.1 hn
+    have hdist : 1 - c ≤ blockL1Dist (constSeq a) (dropSeq a k c) (List.replicate n a) k := by
+      refine le_trans (le_of_eq ?_) (Finset.single_le_sum
+        (f := fun z => |condProb (constSeq a) (List.replicate n a) z -
+          condProb (dropSeq a k c) (List.replicate n a) z|)
+        (fun z _ => abs_nonneg _) (mem_words.2 (List.length_replicate (n := k) (a := a))))
+      have hlen : ¬n + k ≤ k := by omega
+      have hlen' : n ≤ k := by omega
+      simp only [condProb, constSeq, dropSeq, List.replicate_append_replicate,
+        List.length_replicate, ite_true, hlen, hlen', ite_false, div_one]
+      rw [abs_of_nonneg (by linarith)]
+    calc (1 - c) ^ 2 ≤ blockL1Dist (constSeq a) (dropSeq a k c) (List.replicate n a) k ^ 2 :=
+          pow_le_pow_left₀ (by linarith) hdist 2
+      _ = constSeq a (List.replicate n a) *
+            blockL1Dist (constSeq a) (dropSeq a k c) (List.replicate n a) k ^ 2 := by
+          simp [constSeq]
+      _ ≤ expectedSqBlockDist (constSeq a) (dropSeq a k c) n k :=
+          Finset.single_le_sum
+            (f := fun x => constSeq a x * blockL1Dist (constSeq a) (dropSeq a k c) x k ^ 2)
+            (fun x _ => mul_nonneg (hμ.nonneg x) (sq_nonneg _))
+            (mem_words.2 (List.length_replicate ..))
+  calc k * (1 - c) ^ 2 = ∑ _n ∈ Finset.Ico 1 (k + 1), (1 - c) ^ 2 := by
+        rw [Finset.sum_const, Nat.card_Ico, nsmul_eq_mul]
+        simp
+    _ ≤ ∑ n ∈ Finset.Ico 1 (k + 1), expectedSqBlockDist (constSeq a) (dropSeq a k c) n k :=
+        Finset.sum_le_sum hstep
+    _ ≤ ∑ n ∈ range (k + 1), expectedSqBlockDist (constSeq a) (dropSeq a k c) n k :=
+        Finset.sum_le_sum_of_subset_of_nonneg
+          (fun n hn => Finset.mem_range.2 (Finset.mem_Ico.1 hn).2) fun n _ _ => hnn n
+
+variable {a}
+
+omit [Fintype α] in
+theorem constSeq_replicate_succ_append_of_ne {b : α} (hab : a ≠ b) (n : ℕ) (z : List α) :
+    constSeq b (List.replicate (n + 1) a ++ z) = 0 := by
+  rw [constSeq, ite_eq_right]
+  intro h
+  exfalso
+  rw [List.replicate_succ, List.cons_append, List.length_cons, List.replicate_succ] at h
+  exact hab (List.cons.inj h).1
+
+/-- **Domination is necessary** (degenerate instance). For two distinct letters `a ≠ b`, the
+point masses on `a a a …` and on `b b b …` are both measures, neither dominates the other, and
+the expected squared `k`-step distance is `1` at every time `n + 1`: the sum over `n` is
+unbounded. Here `ν` is `0` on every nonempty `μ`-history, so `condProb ν` is `0 / 0 = 0`; see
+`expectedSqBlockDist_constSeq_coinSeq` for an instance without division by zero. -/
+theorem expectedSqBlockDist_constSeq_of_ne {b : α} (hab : a ≠ b) (n k : ℕ) :
+    expectedSqBlockDist (constSeq a) (constSeq b) (n + 1) k = 1 := by
+  have hμ := isSeqMeasure_constSeq a
+  have hdist : blockL1Dist (constSeq a) (constSeq b) (List.replicate (n + 1) a) k = 1 := by
+    rw [blockL1Dist]
+    have h1 : constSeq a (List.replicate (n + 1) a) = 1 := by simp [constSeq]
+    rw [Finset.sum_congr rfl fun z _ => by
+      rw [condProb, condProb, constSeq_replicate_succ_append_of_ne hab, zero_div, sub_zero, h1,
+        div_one, abs_of_nonneg (hμ.nonneg _)]]
+    rw [hμ.sum_words_append, h1]
+  rw [expectedSqBlockDist, Finset.sum_eq_single (List.replicate (n + 1) a)]
+  · rw [hdist]
+    simp [constSeq]
+  · intro x hx hne
+    rw [mem_words] at hx
+    rw [constSeq, hx]
+    simp [hne]
+  · intro h
+    exact absurd (mem_words.2 (List.length_replicate ..)) h
+
+end Sharp
+
+/-! ### Necessity of domination, with a reference measure that is positive everywhere -/
+
+/-- The fair-coin measure on binary words. -/
+noncomputable def coinSeq (x : List Bool) : ℝ := 2⁻¹ ^ x.length
+
+theorem isSeqMeasure_coinSeq : IsSeqMeasure coinSeq where
+  nonneg x := by rw [coinSeq]; positivity
+  nil := by simp [coinSeq]
+  additive x := by
+    simp only [coinSeq, List.length_append, List.length_singleton, Fintype.sum_bool, pow_succ]
+    ring
+
+theorem coinSeq_pos (x : List Bool) : 0 < coinSeq x := by rw [coinSeq]; positivity
+
+/-- The fair-coin measure dominates the point mass on `true true …` with no constant. -/
+theorem not_dominates_coinSeq {c : ℝ} (hc : 0 < c) :
+    ¬∀ x, c * constSeq true x ≤ coinSeq x := by
+  intro h
+  obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one hc (by norm_num : (2⁻¹ : ℝ) < 1)
+  have := h (List.replicate n true)
+  simp [constSeq, coinSeq] at this
+  simp at hn
+  linarith
+
+/-- **Domination is necessary.** The fair-coin measure is positive on every word
+(`coinSeq_pos`), so all its conditionals are defined, but it does not dominate the point mass on
+`true true …` (`not_dominates_coinSeq`), and its one-step predictions are at expected squared
+`ℓ¹` distance `1` from the truth at every time: the sum over `n` is unbounded. -/
+theorem expectedSqBlockDist_constSeq_coinSeq (n : ℕ) :
+    expectedSqBlockDist (constSeq true) coinSeq n 1 = 1 := by
+  have hdist : blockL1Dist (constSeq true) coinSeq (List.replicate n true) 1 = 1 := by
+    rw [blockL1Dist, show (1 : ℕ) = 0 + 1 from rfl, sum_words_succ]
+    simp only [words_zero, Finset.sum_singleton, Fintype.sum_bool, List.nil_append, condProb,
+      coinSeq, List.length_append, List.length_replicate, List.length_singleton]
+    have h1 : constSeq true (List.replicate n true ++ [true]) = 1 := by
+      rw [constSeq, ite_eq_left]
+      rw [← List.replicate_succ']; simp
+    have h0 : constSeq true (List.replicate n true ++ [false]) = 0 := by
+      rw [constSeq, ite_eq_right]
+      intro h
+      have := (append_singleton_eq_replicate_iff (a := true)).1 h
+      simp at this
+    have hn : constSeq true (List.replicate n true) = 1 := by simp [constSeq]
+    rw [h1, h0, hn]
+    have hp : (2⁻¹ : ℝ) ^ n ≠ 0 := by positivity
+    have hq : (2⁻¹ : ℝ) ^ (n + 1) / 2⁻¹ ^ n = 2⁻¹ := by
+      rw [pow_succ, mul_div_cancel_left₀ _ hp]
+    rw [List.length_nil, zero_add, hq]
+    norm_num
+  rw [expectedSqBlockDist, Finset.sum_eq_single (List.replicate n true)]
+  · rw [hdist]
+    simp [constSeq]
+  · intro x hx hne
+    rw [mem_words] at hx
+    rw [constSeq, hx]
+    simp [hne]
+  · intro h
+    exact absurd (mem_words.2 (List.length_replicate ..)) h
 
 end SOA.Solomonoff
+
+#print axioms SOA.Solomonoff.sum_expectedSqError_le
+#print axioms SOA.Solomonoff.expectedBlockKL_eq
+#print axioms SOA.Solomonoff.sum_expectedBlockKL_eq
+#print axioms SOA.Solomonoff.sum_expectedSqBlockDist_le
+#print axioms SOA.Solomonoff.sum_expectedSqBlockDist_M_le
+#print axioms SOA.Solomonoff.exists_bound_universal_copy_block
+#print axioms SOA.Solomonoff.exists_sum_expectedBlockKL_eq
+#print axioms SOA.Solomonoff.exists_le_sum_expectedSqBlockDist
+#print axioms SOA.Solomonoff.expectedSqBlockDist_constSeq_of_ne
+#print axioms SOA.Solomonoff.expectedSqBlockDist_constSeq_coinSeq

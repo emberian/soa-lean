@@ -1,46 +1,57 @@
-import SOA.Solomonoff.Levin
+import SOA.Solomonoff.Semicomputable
 
 /-!
-# Levin's theorem for countable and finite alphabets
+# Levin's theorem: every lower semicomputable semimeasure is `M T`
 
-`SOA.Solomonoff.Levin` proves, for the binary alphabet, that every lower semicomputable
-semimeasure is `M T` for a monotone machine `T`. This file proves it for the output alphabet of
-an arbitrary monotone machine: any `Primcodable` type `α`, finite or countably infinite.
+`SOA.Solomonoff.Semicomputable` shows that `M T` is a lower semicomputable semimeasure for every
+monotone machine `T`. This file proves the converse, for the output alphabet of an arbitrary
+monotone machine: any `Primcodable` type `α`, finite or countably infinite, with the binary
+alphabet as the case `α = Bool`.
 
 **Normalisation.** `ν : List α → ℝ≥0∞` is a *semimeasure* when
 
 * `ν [] ≤ 1`, and
 * `∑' a, ν (x ++ [a]) ≤ ν x` for every `x` (a sum over all letters; for a `Fintype` alphabet it
-  is the finite sum `∑ a, ν (x ++ [a])`, see `exists_monoMachine_M_eq_of_sum_le`).
+  is the finite sum `∑ a, ν (x ++ [a])`, see `exists_monoMachine_M_eq_of_sum_le`; for `Bool` it is
+  `ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x`).
 
 Every machine has `M T [] = 1`, so `M T = ν` everywhere exactly when `ν [] = 1`; in general the
-equality holds on all nonempty words. Lower semicomputable is `LowerSemicomputable`.
+equality holds on all nonempty words (Müller's "for all non-empty strings"). Lower
+semicomputable is `LowerSemicomputable`: a computable family of fractions
+`(q x n).1 / (q x n).2`, increasing in `n`, with supremum `ν x`.
 
 ## The construction
 
-The construction of `SOA.Solomonoff.Levin` does not depend on the output alphabet: a table
-`lev q t` pairs every input word of length `t` with the output word it owns; each stage hands
-every output to both one-bit extensions of its input word and then tops up one requested output
-word from the words that its parent owns and has not passed on. What changes is the counting.
-With two letters, the owners of an extension of `y` split into the owners of `y`, of an extension
-of `y0` and of an extension of `y1`. Here they split into the owners of `y` and, for each letter
-`a`, of an extension of `y ++ [a]`:
+The machine is given by a table `Levin.lev q t` for each input length `t`, pairing every input
+word of length `t` with the output word it *owns*; `M T z` is the limit of the share of input
+words whose output extends `z`. Passing from level `t` to `t + 1`:
 
-  `cnt t y = free t y + ∑' a, cnt t (y ++ [a])`   (`LevinAlphabet.cnt_eq_free_add`),
+* every word hands its output to both of its one-bit extensions (`Levin.inherit`), so nothing
+  is ever retracted and the run function is monotone;
+* one requested word `x = Levin.req α t` is topped up (`Levin.promote`): input words owned by
+  exactly the parent of `x` are given `x` instead, until `x` holds
+  `⌊(q x t).1 / (q x t).2 * 2 ^ (t + 1)⌋` words or the parent has none left.
 
-a sum with finitely many nonzero terms. The inductive step then reads: if the parent holds at
-least `∑' a, ν (y ++ [a])`, every child reaches its mass
-(`LevinAlphabet.le_M_levinAlphabetMachine_append`).
+A word never holds more than its mass (`Levin.cnt_mul_le`). The owners of an extension of `y`
+split into the owners of `y` and, for each letter `a`, of an extension of `y ++ [a]`:
+
+  `cnt t y = free t y + ∑' a, cnt t (y ++ [a])`   (`Levin.cnt_eq_free_add`),
+
+a sum with finitely many nonzero terms. Every word is requested at arbitrarily late stages, and by
+induction along the word its parent holds at least `∑' a, ν (y ++ [a])`, so the parent cannot run
+out forever and every child reaches its mass (`Levin.le_M_levinMachine_append`).
 
 ## Main results
 
-* `levinAlphabetMachine`: the machine.
+* `levinMachine`: the machine.
 * `exists_monoMachine_M_eq_of_tsum_le_of_ne_nil`: **Levin's theorem** over any alphabet.
 * `exists_monoMachine_M_eq_of_tsum_le`: the form with `ν [] = 1`, where `M T = ν`.
 * `exists_monoMachine_M_eq_iff_tsum_le`: the semimeasures of monotone machines over `α` are
   exactly the lower semicomputable semimeasures with value `1` at the empty word.
 * `exists_monoMachine_M_eq_of_sum_le_of_ne_nil`, `exists_monoMachine_M_eq_of_sum_le`,
   `exists_monoMachine_M_eq_iff_sum_le`: the same for a finite alphabet, with finite sums.
+* `exists_monoMachine_M_eq_of_ne_nil`, `exists_monoMachine_M_eq`, `exists_monoMachine_M_eq_iff`:
+  the binary alphabet, with the two-term superadditivity.
 * `tsum_M_append_singleton_le`: `M T` is a semimeasure in this sense, for every machine.
 
 ## Fidelity
@@ -56,9 +67,9 @@ least `∑' a, ν (y ++ [a])`, every child reaches its mass
 * Negative test: the condition `ν [] = 1` in the "iff" cannot be dropped, and the "non-empty"
   restriction is needed: `not_exists_monoMachine_M_eq_half` gives a lower semicomputable
   semimeasure (`ν = 1/2` at the empty word, `0` elsewhere) that is not `M T` for any `T`.
-* Non-vacuity: the binary theorem of `SOA.Solomonoff.Levin` is the case `α = Bool` (closing
-  `example`), and the uniform measure on a three-letter alphabet is a lower semicomputable
-  semimeasure to which the finite-alphabet form applies (closing `example`).
+* Non-vacuity: the binary theorems are the case `α = Bool`, and the uniform measure on a
+  three-letter alphabet is a lower semicomputable semimeasure to which the finite-alphabet form
+  applies (closing `example`).
 
 ## References
 
@@ -78,7 +89,7 @@ section Construction
 
 variable {α : Type} [DecidableEq α]
 
-namespace LevinAlphabet
+namespace Levin
 
 /-- A table entry: an input word and the output word it currently owns. -/
 abbrev Entry (α : Type) := List Bool × List α
@@ -602,25 +613,25 @@ theorem target_le_or_free_eq_zero {t : ℕ} (hx : req α t ≠ []) :
   have h₂ := free_succ_req q hx
   omega
 
-end LevinAlphabet
+end Levin
 
 variable [Primcodable α]
 
-open LevinAlphabet in
+open Levin in
 /-- **Levin's machine** for a computable family `q` of rational lower approximations
 `(q x t).1 / (q x t).2`: at stage `t` it distributes the `2 ^ t` input words of length `t` among
 the output strings so that the share of each string follows its approximation. -/
-def levinAlphabetMachine {q : List α → ℕ → ℕ × ℕ} (hq : Computable₂ q) : MonoMachine α where
+def levinMachine {q : List α → ℕ → ℕ × ℕ} (hq : Computable₂ q) : MonoMachine α where
   run := run q
   mono := run_mono q
   comp := computable_run hq
 
-namespace LevinAlphabet
+namespace Levin
 
 variable {q : List α → ℕ → ℕ × ℕ} (hq : Computable₂ q)
 
-theorem prefixCount_levinAlphabetMachine (z : List α) (t : ℕ) :
-    prefixCount (levinAlphabetMachine hq) z t = cnt q t z := by
+theorem prefixCount_levinMachine (z : List α) (t : ℕ) :
+    prefixCount (levinMachine hq) z t = cnt q t z := by
   have hperm : (bitWords t).Perm ((lev q t).map Prod.fst) :=
     (List.perm_ext_iff_of_nodup (nodup_bitWords t) (nodup_map_fst_lev q t)).2 fun w => by
       rw [mem_bitWords, mem_map_fst_lev]
@@ -629,21 +640,21 @@ theorem prefixCount_levinAlphabetMachine (z : List α) (t : ℕ) :
   refine List.countP_congr fun e he => ?_
   have hrun : run q e.1 = e.2 :=
     run_eq q (show (e.1, e.2) ∈ lev q e.1.length by rwa [length_of_mem_lev q he])
-  simp only [Function.comp_apply, decide_eq_true_eq, levinAlphabetMachine, hrun]
+  simp only [Function.comp_apply, decide_eq_true_eq, levinMachine, hrun]
 
 /-- The mass of `z` in Levin's machine is the limit of its shares of the input words. -/
-theorem M_levinAlphabetMachine (z : List α) :
-    M (levinAlphabetMachine hq) z = ⨆ t, (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t := by
-  simp only [M_eq_iSup_prefixCount, prefixCount_levinAlphabetMachine]
+theorem M_levinMachine (z : List α) :
+    M (levinMachine hq) z = ⨆ t, (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t := by
+  simp only [M_eq_iSup_prefixCount, prefixCount_levinMachine]
 
 theorem cnt_mul_le_M (z : List α) (t : ℕ) :
-    (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t ≤ M (levinAlphabetMachine hq) z := by
-  rw [M_levinAlphabetMachine]
+    (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t ≤ M (levinMachine hq) z := by
+  rw [M_levinMachine]
   exact le_iSup (fun t => (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t) t
 
 include hq in
 theorem monotone_cnt_mul (z : List α) : Monotone fun t => (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t := by
-  simpa only [prefixCount_levinAlphabetMachine] using monotone_prefixCount_mul (levinAlphabetMachine hq) z
+  simpa only [prefixCount_levinMachine] using monotone_prefixCount_mul (levinMachine hq) z
 
 /-! ### Rounding the approximations -/
 
@@ -721,8 +732,8 @@ theorem cnt_mul_le {z : List α} (hz : z ≠ []) (t : ℕ) :
       exact ih
 
 include hsup hfin in
-theorem M_levinAlphabetMachine_le {z : List α} (hz : z ≠ []) : M (levinAlphabetMachine hq) z ≤ ν z := by
-  rw [M_levinAlphabetMachine]
+theorem M_levinMachine_le {z : List α} (hz : z ≠ []) : M (levinMachine hq) z ≤ ν z := by
+  rw [M_levinMachine]
   exact iSup_le (cnt_mul_le hsup hfin hz)
 
 include hsup hmono hfin in
@@ -731,9 +742,9 @@ children, then the child `y ++ [b]` reaches its full mass. Otherwise its approxi
 eventually exceed its share by a fixed margin, so at every late request the parent must have
 run out of words; but then the parent's mass is at most the child's share plus the mass of the
 other children, which is too little. -/
-theorem le_M_levinAlphabetMachine_append (y : List α) (b : α)
-    (hpar : ∑' a, ν (y ++ [a]) ≤ M (levinAlphabetMachine hq) y) :
-    ν (y ++ [b]) ≤ M (levinAlphabetMachine hq) (y ++ [b]) := by
+theorem le_M_levinMachine_append (y : List α) (b : α)
+    (hpar : ∑' a, ν (y ++ [a]) ≤ M (levinMachine hq) y) :
+    ν (y ++ [b]) ≤ M (levinMachine hq) (y ++ [b]) := by
   set R : ℝ≥0∞ := ∑' a, (if a = b then 0 else ν (y ++ [a])) with hR
   have hsplit : ∑' a, ν (y ++ [a]) = ν (y ++ [b]) + R := by
     rw [hR, tsum_eq_add_tsum_ite (f := fun a => ν (y ++ [a])) b]
@@ -748,10 +759,10 @@ theorem le_M_levinAlphabetMachine_append (y : List α) (b : α)
   rw [hsup (y ++ [b])] at hlt'
   obtain ⟨n₀, hn₀⟩ := lt_iSup_iff.1 hlt'
   obtain ⟨j, hj⟩ := ENNReal.exists_inv_two_pow_lt (tsub_pos_of_lt hn₀).ne'
-  have hj' : M (levinAlphabetMachine hq) (y ++ [b]) + 2⁻¹ ^ j <
+  have hj' : M (levinMachine hq) (y ++ [b]) + 2⁻¹ ^ j <
       ((q (y ++ [b]) n₀).1 : ℝ≥0∞) / (q (y ++ [b]) n₀).2 := lt_tsub_iff_left.1 hj
   have key : ∀ s, (cnt q s y : ℝ≥0∞) * 2⁻¹ ^ s ≤
-      M (levinAlphabetMachine hq) (y ++ [b]) + R := by
+      M (levinMachine hq) (y ++ [b]) + R := by
     intro s
     obtain ⟨t, ht, hreq⟩ := exists_req_eq (y ++ [b]) (max s (max n₀ j))
     have hst : s ≤ t + 1 := by omega
@@ -766,7 +777,7 @@ theorem le_M_levinAlphabetMachine_append (y : List α) (b : α)
           ((target q t (y ++ [b]) (2 ^ (t + 1)) : ℝ≥0∞) + 1) * 2⁻¹ ^ (t + 1) :=
         (floor_bounds _ _ (t + 1) (approx_ne_top hsup hfin _ _)).2
       have h2 : ((target q t (y ++ [b]) (2 ^ (t + 1)) : ℝ≥0∞) + 1) * 2⁻¹ ^ (t + 1) ≤
-          M (levinAlphabetMachine hq) (y ++ [b]) + 2⁻¹ ^ j := by
+          M (levinMachine hq) (y ++ [b]) + 2⁻¹ ^ j := by
         rw [add_mul, one_mul]
         exact add_le_add
           ((mul_le_mul_left (Nat.cast_le.2 hA) _).trans (cnt_mul_le_M hq _ _))
@@ -784,20 +795,20 @@ theorem le_M_levinAlphabetMachine_append (y : List α) (b : α)
       calc (cnt q s y : ℝ≥0∞) * 2⁻¹ ^ s
           ≤ (cnt q (t + 1) y : ℝ≥0∞) * 2⁻¹ ^ (t + 1) := monotone_cnt_mul hq y hst
         _ = _ := hmass
-        _ ≤ M (levinAlphabetMachine hq) (y ++ [b]) + R :=
+        _ ≤ M (levinMachine hq) (y ++ [b]) + R :=
           add_le_add (cnt_mul_le_M hq _ _) (tsum_le_tsum fun a => by
             split_ifs
             · exact le_rfl
             · exact cnt_mul_le hsup hfin (by simp) _)
-  have hy : M (levinAlphabetMachine hq) y ≤ M (levinAlphabetMachine hq) (y ++ [b]) + R := by
-    rw [M_levinAlphabetMachine hq y]
+  have hy : M (levinMachine hq) y ≤ M (levinMachine hq) (y ++ [b]) + R := by
+    rw [M_levinMachine hq y]
     exact iSup_le key
   exact lt_irrefl _ (((hsplit.symm.le.trans hpar).trans hy).trans_lt
     (ENNReal.add_lt_add_right hRfin hlt))
 
 end Limit
 
-end LevinAlphabet
+end Levin
 
 end Construction
 
@@ -832,17 +843,17 @@ theorem exists_monoMachine_M_eq_of_tsum_le_of_ne_nil {ν : List α → ℝ≥0�
   obtain ⟨q, hq, hmono, hsup⟩ := hν
   have hfin : ∀ x, ν x ≠ ⊤ := fun x =>
     ne_top_of_le_ne_top ENNReal.one_ne_top ((le_nil_of_tsum_le hsemi x).trans hnil)
-  have main : ∀ x, ∑' a, ν (x ++ [a]) ≤ M (levinAlphabetMachine hq) x ∧
-      (x ≠ [] → M (levinAlphabetMachine hq) x = ν x) := by
+  have main : ∀ x, ∑' a, ν (x ++ [a]) ≤ M (levinMachine hq) x ∧
+      (x ≠ [] → M (levinMachine hq) x = ν x) := by
     intro x
     induction x using List.reverseRecOn with
     | nil => exact ⟨by rw [M_nil]; exact (hsemi []).trans hnil, fun h => absurd rfl h⟩
     | append_singleton y b ih =>
-      have heq : M (levinAlphabetMachine hq) (y ++ [b]) = ν (y ++ [b]) :=
-        le_antisymm (LevinAlphabet.M_levinAlphabetMachine_le hq hsup hfin (by simp))
-          (LevinAlphabet.le_M_levinAlphabetMachine_append hq hsup hmono hfin y b ih.1)
+      have heq : M (levinMachine hq) (y ++ [b]) = ν (y ++ [b]) :=
+        le_antisymm (Levin.M_levinMachine_le hq hsup hfin (by simp))
+          (Levin.le_M_levinMachine_append hq hsup hmono hfin y b ih.1)
       exact ⟨heq ▸ hsemi _, fun _ => heq⟩
-  exact ⟨levinAlphabetMachine hq, fun x => (main x).2⟩
+  exact ⟨levinMachine hq, fun x => (main x).2⟩
 
 /-- **Levin's theorem**, normalised form: a lower semicomputable semimeasure with `ν [] = 1` is
 exactly `M T` for a monotone machine `T`. -/
@@ -899,13 +910,41 @@ end Finite
 
 /-! ### Instances and a negative test -/
 
-/-- The binary theorem of `SOA.Solomonoff.Levin` is the case `α = Bool`. -/
-example {ν : List Bool → ℝ≥0∞} (hν : LowerSemicomputable ν) (hnil : ν [] ≤ 1)
+/-! ### The binary alphabet -/
+
+section Binary
+
+variable {ν : List Bool → ℝ≥0∞}
+
+/-- A semimeasure on bit strings is bounded by its value at the empty string. -/
+theorem le_nil_of_superadditive (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x)
+    (x : List Bool) : ν x ≤ ν [] :=
+  le_nil_of_tsum_le (fun x => by rw [tsum_fintype, Fintype.sum_bool, add_comm]; exact hsemi x) x
+
+/-- **Levin's theorem** for bit strings (the converse half of Müller's Theorem 2.4): every lower
+semicomputable semimeasure is `M T` on all nonempty strings. -/
+theorem exists_monoMachine_M_eq_of_ne_nil (hν : LowerSemicomputable ν) (hnil : ν [] ≤ 1)
     (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) :
     ∃ T : MonoMachine Bool, ∀ x, x ≠ [] → M T x = ν x :=
   exists_monoMachine_M_eq_of_sum_le_of_ne_nil hν hnil fun x => by
-    rw [Fintype.sum_bool, add_comm]
-    exact hsemi x
+    rw [Fintype.sum_bool, add_comm]; exact hsemi x
+
+/-- **Levin's theorem** for bit strings, normalised form. -/
+theorem exists_monoMachine_M_eq (hν : LowerSemicomputable ν) (hnil : ν [] = 1)
+    (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) : ∃ T : MonoMachine Bool, M T = ν :=
+  exists_monoMachine_M_eq_of_sum_le hν hnil fun x => by
+    rw [Fintype.sum_bool, add_comm]; exact hsemi x
+
+/-- **The semimeasures of monotone machines on bits are exactly the lower semicomputable
+semimeasures** with value `1` at the empty string (Zvonkin–Levin). -/
+theorem exists_monoMachine_M_eq_iff :
+    (∃ T : MonoMachine Bool, M T = ν) ↔
+      LowerSemicomputable ν ∧ ν [] = 1 ∧ ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x := by
+  rw [exists_monoMachine_M_eq_iff_sum_le]
+  refine and_congr_right' (and_congr_right' (forall_congr' fun x => ?_))
+  rw [Fintype.sum_bool, add_comm]
+
+end Binary
 
 /-- The uniform measure on words over a three-letter alphabet, `ν x = 3^{-|x|}`, is `M T` for a
 monotone machine `T` (whose input alphabet is binary). -/
@@ -971,3 +1010,4 @@ end SOA.Solomonoff
 #print axioms SOA.Solomonoff.exists_monoMachine_M_eq_of_sum_le_of_ne_nil
 #print axioms SOA.Solomonoff.exists_monoMachine_M_eq_iff_sum_le
 #print axioms SOA.Solomonoff.not_exists_monoMachine_M_eq_half
+#print axioms SOA.Solomonoff.exists_monoMachine_M_eq_iff

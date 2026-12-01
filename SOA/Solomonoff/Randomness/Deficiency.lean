@@ -1,5 +1,5 @@
 import SOA.Solomonoff.Randomness.Test
-import SOA.Solomonoff.SemicomputableStandard
+import SOA.Solomonoff.DiscreteSemimeasure
 
 /-!
 # Computable measures and deficiency tests

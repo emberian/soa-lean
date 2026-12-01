@@ -1,12 +1,3 @@
-import SOA.ContentAddressed
-import SOA.Decision
-import SOA.FNC
-import SOA.FourWorld
-import SOA.General
-import SOA.Infinite
-import SOA.InfoCriterion
-import SOA.Multiverse
-import SOA.Papers.Armstrong.DSIA
 import SOA.Papers.Briggs.DutchBooksGeneral
 import SOA.Papers.Incubator.Machine
 import SOA.Problems.Basic
@@ -17,10 +8,6 @@ import SOA.Problems.ElgaLewis
 import SOA.Problems.Forgetful
 import SOA.Problems.StreamMixture
 import SOA.Problems.Temporal
-import SOA.Sculpture
-import SOA.Shadow
-import SOA.Simulation
-import SOA.Solomonoff.Audit
 import SOA.Solomonoff.Basic
 import SOA.Solomonoff.BridgeMixture
 import SOA.Solomonoff.Coding
@@ -35,25 +22,21 @@ import SOA.Solomonoff.KraftChaitin
 import SOA.Solomonoff.LDependence
 import SOA.Solomonoff.Levin
 import SOA.Solomonoff.Measure
-import SOA.Solomonoff.Merging
 import SOA.Solomonoff.Merging.BlackwellDubins
 import SOA.Solomonoff.Merging.Density
-import SOA.Solomonoff.Merging.Muller
 import SOA.Solomonoff.Merging.Semimeasure
 import SOA.Solomonoff.Muller
 import SOA.Solomonoff.Muller.AlmostSure
 import SOA.Solomonoff.Muller.Emergence
+import SOA.Solomonoff.Muller.OutputStream
 import SOA.Solomonoff.Muller.Encoding
 import SOA.Solomonoff.Muller.Persistence
 import SOA.Solomonoff.Muller.Prior
 import SOA.Solomonoff.Muller.PriorMeasure
 import SOA.Solomonoff.Muller.SeqMeasure
 import SOA.Solomonoff.PrefixUniversal
-import SOA.Solomonoff.ProgramLDependence
 import SOA.Solomonoff.Semicomputable
-import SOA.Solomonoff.SemicomputableStandard
 import SOA.Solomonoff.SymmetryOfInformation
-import SOA.Solomonoff.TwoPowNeg
 import SOA.Solomonoff.Universal
 import SOA.Stream.Divergence
 import SOA.Stream.Exception
@@ -61,7 +44,6 @@ import SOA.Stream.Experiment
 import SOA.Stream.Mixture
 import SOA.Stream.Semimeasure
 import SOA.Stream.Validation
-import SOA.UDASSA
 import SOA.Stream.UniversalSemicomputable
 import SOA.Stream.UniversalMixture
 import SOA.Stream.UniversalBridge
@@ -73,16 +55,13 @@ import SOA.Stream.ComponentWeight
 import SOA.Stream.HypothesisWeight
 import SOA.Stream.EncodedBridge
 import SOA.Problems.WorldReadingBridge
-import SOA.Solomonoff.LevinAlphabet
 import SOA.Solomonoff.Pinsker
-import SOA.Solomonoff.BlockConvergence
 import SOA.Solomonoff.Prefix.Semicomputable
 import SOA.Solomonoff.Prefix.ConditionalCoding
 import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Prefix.ShortestProgram
 import SOA.Solomonoff.Prefix.MutualInformation
 import SOA.Solomonoff.Randomness.Deficiency
-import SOA.Solomonoff.Randomness.Dichotomy
 import SOA.Solomonoff.Randomness.Incompleteness
 import SOA.Solomonoff.Randomness.LevinSchnorr
 import SOA.Solomonoff.Randomness.Omega
@@ -115,6 +94,18 @@ import SOA.Papers.Autodidactic.Variety
 import SOA.Solomonoff.Search.Levin
 import SOA.Selection.CosmologicalSelection
 import SOA.Selection.SpeedPrior
+import SOA.Stream.Death
+import SOA.Papers.Neal.Infinite
+import SOA.Papers.Armstrong.InfiniteWorlds
+import SOA.Papers.Armstrong.ADT
+import SOA.Papers.Bostrom.Simulation
+import SOA.Bell.Behaviour
+import SOA.Bell.Fine
+import SOA.Bell.HiddenVariable
+import SOA.Bell.MeasurementDependence
+import SOA.Bell.Tsirelson
+import SOA.Bell.SettingInformation
+import SOA.Bell.Algorithmic
 
 /-!
 # SOA: umbrella

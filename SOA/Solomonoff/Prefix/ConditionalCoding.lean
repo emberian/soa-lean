@@ -1,5 +1,4 @@
 import SOA.Solomonoff.Prefix.Semicomputable
-import SOA.Solomonoff.SymmetryOfInformation
 
 /-!
 # The conditional coding theorem

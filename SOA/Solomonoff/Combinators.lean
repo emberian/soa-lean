@@ -16,6 +16,8 @@ import SOA.Solomonoff.Universal
   universal whenever `U` is, whatever `D` is. `switch_universal_universalMachine` instantiates
   this with `universalMachine`, and `switch_not_universal` shows that the hypothesis on `U` is
   needed.
+* `not_universal_of_run_eq_nil`: a silent machine is not universal, so `Universal` is not
+  satisfied by every machine (`universalMachine_universal` shows it is satisfied by some).
 -/
 
 namespace SOA.Solomonoff
@@ -151,21 +153,33 @@ theorem switch_universal_universalMachine (k : ℕ) (D : MonoMachine α) :
     Universal (switch k (universalMachine α) D) :=
   switch_universal k D (universalMachine_universal α)
 
+/-! ### Silent machines -/
+
 /-- The machine that never outputs anything. -/
 def silentMachine (α : Type) [Primcodable α] : MonoMachine α :=
   ⟨fun _ => [], fun _ _ _ => List.prefix_rfl, Computable.const _⟩
 
+/-- A machine that never writes anything simulates no machine that writes on the empty input. -/
+theorem not_simulates_of_run_eq_nil {U T : MonoMachine α} {c : List Bool}
+    (hU : ∀ p, U.run p = []) (hT : T.run [] ≠ []) : ¬ Simulates U T c := fun hc => by
+  have h0 : Tape.take (fun _ => false) 0 = [] := by simp [Tape.take]
+  obtain ⟨n, hn⟩ := (hc (fun _ => false) (T.run [])).2 ⟨0, by simp only [h0, List.prefix_refl]⟩
+  rw [hU] at hn
+  exact hT (List.prefix_nil.1 hn)
+
+/-- **`Universal` is not trivial.** Over a nonempty alphabet a machine that never writes anything
+is not universal: it cannot simulate a machine that writes a letter at once. With
+`universalMachine_universal`, statements "for every universal `U`" are neither vacuous nor about
+every machine. -/
+theorem not_universal_of_run_eq_nil [Inhabited α] {U : MonoMachine α} (hU : ∀ p, U.run p = []) :
+    ¬ Universal U := fun h =>
+  let ⟨_, hc⟩ := h ⟨fun _ => [default], fun _ _ _ => List.prefix_rfl, Computable.const _⟩
+  not_simulates_of_run_eq_nil hU (List.cons_ne_nil _ _) hc
+
 /-- The universality hypothesis of `switch_universal` is needed: switching between two silent
-machines gives a silent machine, which is not universal for a nonempty alphabet. -/
+machines gives a silent machine. -/
 theorem switch_not_universal (k : ℕ) [Inhabited α] :
-    ¬ Universal (switch k (silentMachine α) (silentMachine α)) := by
-  intro hU
-  obtain ⟨c, hc⟩ := hU ⟨fun _ => [default], fun _ _ _ => List.prefix_rfl, Computable.const _⟩
-  obtain ⟨n, hn⟩ := (hc (fun _ => false) [default]).2 ⟨0, List.prefix_rfl⟩
-  have hsil : (switch k (silentMachine α) (silentMachine α)).run
-      ((Tape.prepend c fun _ => false).take n) = [] := by
-    simp only [switch_run, switchRun, silentMachine, ite_self]
-  rw [hsil] at hn
-  exact List.cons_ne_nil _ _ (List.prefix_nil.1 hn)
+    ¬ Universal (switch k (silentMachine α) (silentMachine α)) :=
+  not_universal_of_run_eq_nil fun _ => by simp only [switch_run, switchRun, silentMachine, ite_self]
 
 end SOA.Solomonoff

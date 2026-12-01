@@ -1,21 +1,19 @@
 import SOA.Solomonoff.Muller.SeqMeasure
-import SOA.Solomonoff.Muller.Emergence
+import SOA.Solomonoff.Muller.OutputStream
 
 /-!
-# The algorithmic prior as a measure; Müller's Theorems 4.4 and 5.2 for computable measures
+# The algorithmic prior as a measure; computable measures are machine laws
 
-Two gaps of `SOA.Solomonoff.Muller.Emergence` are closed here.
-
-* The algorithmic prior `P` of a universal machine is built as a probability measure on infinite
-  bit sequences, `algPriorMeasure U`, with cylinder function `algPrior U`. Müller's
-  Theorem 4.4 (*Law without law*, Quantum 4, 301 (2020)) is then proved as he states it:
-  with `P`-probability at least `2^{-K}`, the transition probabilities of `P` converge to those
-  of `μ`.
-* By Levin's theorem (`SOA.Solomonoff.Levin`), every lower semicomputable measure is `M T` for a
-  machine `T`, so Theorems 4.4 and 5.2 hold for every such measure, with no machine in the
-  statement. A measure whose values can be computed to any precision (`ComputableApprox`,
-  Müller's notion of a computable measure) is lower semicomputable
-  (`ComputableApprox.lowerSemicomputable`).
+* The algorithmic prior `P` of a universal machine (Müller, *Law without law*, Quantum 4, 301
+  (2020)) is built as a probability measure on infinite bit sequences, `algPriorMeasure U`, with
+  cylinder function `algPrior U`. It dominates `2^{-|w|}` times the law of every machine that `U`
+  simulates after `w`, as measures, so every almost-sure event of that law has `P`-probability at
+  least `2^{-|w|}` (`Simulates.exists_algPriorMeasure_ge_of_ae_law`). This is how Müller's
+  Theorem 4.4 is proved as he states it (`SOA.Solomonoff.Muller.Emergence`).
+* By Levin's theorem (`SOA.Solomonoff.Levin`), every lower semicomputable measure is the output
+  law of a machine (`exists_monoMachine_law_eq_seqMeasure`). A measure whose values can be
+  computed to any precision (`ComputableApprox`, Müller's notion of a computable measure) is
+  lower semicomputable (`ComputableApprox.lowerSemicomputable`).
 
 ## Main definitions
 
@@ -26,13 +24,10 @@ Two gaps of `SOA.Solomonoff.Muller.Emergence` are closed here.
 
 * `Universal.algPriorMeasure_cyl`: `algPriorMeasure U (cyl x) = algPrior U x`.
 * `Simulates.smul_law_le_algPriorMeasure`: `2^{-|w|} • T.law ≤ algPriorMeasure U`.
-* `Simulates.algPriorMeasure_predictsAlong_ge`: Theorem 4.4 under `P`.
+* `Simulates.exists_algPriorMeasure_ge_of_ae_law`: the transfer of almost-sure events.
 * `exists_monoMachine_law_eq_seqMeasure`: every lower semicomputable measure is the output law of
   a machine.
-* `Universal.algPriorMeasure_predictsAlong_ge`: Theorem 4.4 for every lower semicomputable
-  measure.
-* `Universal.ae_seqMeasure_predictsAlong`: Lemma 4.3 and Theorem 5.2 for every lower
-  semicomputable measure.
+* `ComputableApprox.lowerSemicomputable`, `ComputableApprox.exists_monoMachine`.
 -/
 
 open MeasureTheory Filter Topology
@@ -79,17 +74,14 @@ theorem Simulates.smul_law_le_algPriorMeasure {w : List Bool} (hU : Universal U)
     rw [law_cyl hT, hU.algPriorMeasure_cyl]
     exact (hs.dominates x).trans (M_le_algPrior U x)
 
-/-- **Asymptotic computability of statistics** (Müller, Theorem 4.4). Let `U` be universal and
-simulate after the program `w` a machine `T` that computes a measure. Then with probability at
-least `2^{-|w|}` under the algorithmic prior `P` of `U`, the transition probabilities of `P`
-(and those of `M U`) merge with those of `M T` along the sequence. -/
-theorem Simulates.algPriorMeasure_predictsAlong_ge {w : List Bool} (hU : Universal U)
-    (hs : Simulates U T w) (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ w.length ≤ algPriorMeasure U S ∧
-      ∀ z ∈ S, PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (M T x).toReal) z ∧
-        PredictsAlong (fun x => (M U x).toReal) (fun x => (M T x).toReal) z := by
-  have hae := (hU.ae_law_predictsAlong_algPrior hT).and (hU.ae_law_predictsAlong_M hT)
-  obtain ⟨N, hN, hNm, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 hae)
+/-- **The algorithmic prior sees every almost-sure event of a simulated law.** If `U` is
+universal and simulates after `w` a machine `T` that computes a measure, every property that holds
+`T.law`-almost surely holds on a measurable set of `P`-probability at least `2^{-|w|}`. -/
+theorem Simulates.exists_algPriorMeasure_ge_of_ae_law {w : List Bool} (hU : Universal U)
+    (hs : Simulates U T w) (hT : IsBitMeasure fun x => (M T x).toReal) {p : Tape → Prop}
+    (hp : ∀ᵐ z ∂T.law, p z) :
+    ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ w.length ≤ algPriorMeasure U S ∧ ∀ z ∈ S, p z := by
+  obtain ⟨N, hN, hNm, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 hp)
   refine ⟨Nᶜ, hNm.compl, ?_, fun z hz => not_not.1 fun h => hz (hN h)⟩
   have h1 : T.law Nᶜ = 1 := by
     rw [measure_compl hNm (measure_ne_top _ _), hN0, measure_univ, tsub_zero]
@@ -114,30 +106,6 @@ theorem exists_monoMachine_law_eq_seqMeasure :
     ⟨fun _ => ENNReal.toReal_nonneg, by simp, fun x => by
       rw [← ENNReal.toReal_add (M_ne_top T _) (M_ne_top T _), hadd]⟩
   exact ⟨T, rfl, hT, law_eq_seqMeasure hT⟩
-
-/-- **Solomonoff induction and emergence of objective reality** (Müller, Lemma 4.3 and
-Theorem 5.2) for an arbitrary lower semicomputable measure `μ`: with `μ`-probability one, the
-transition probabilities of the algorithmic prior of a universal machine, and those of its
-semimeasure `M U`, merge with those of `μ`. -/
-theorem Universal.ae_seqMeasure_predictsAlong (hU : Universal U) :
-    ∀ᵐ z ∂seqMeasure μ,
-      PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (μ x).toReal) z ∧
-      PredictsAlong (fun x => (M U x).toReal) (fun x => (μ x).toReal) z := by
-  obtain ⟨T, rfl, hT, hlaw⟩ := exists_monoMachine_law_eq_seqMeasure hμ hnil hadd
-  rw [← hlaw]
-  exact emergence_of_objective_reality hU hT
-
-/-- **Asymptotic computability of statistics** (Müller, Theorem 4.4) for an arbitrary lower
-semicomputable measure `μ`: there is a constant `K`, the length of a program making `U` emulate
-a machine for `μ`, such that with probability at least `2^{-K}` under the algorithmic prior, its
-transition probabilities converge to those of `μ`. -/
-theorem Universal.algPriorMeasure_predictsAlong_ge (hU : Universal U) :
-    ∃ K : ℕ, ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ K ≤ algPriorMeasure U S ∧
-      ∀ z ∈ S, PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (μ x).toReal) z := by
-  obtain ⟨T, rfl, hT, -⟩ := exists_monoMachine_law_eq_seqMeasure hμ hnil hadd
-  obtain ⟨w, hw⟩ := hU T
-  obtain ⟨S, hS, hm, h⟩ := hw.algPriorMeasure_predictsAlong_ge hU hT
-  exact ⟨w.length, S, hS, hm, fun z hz => (h z hz).1⟩
 
 end LowerSemicomputable
 
@@ -245,19 +213,5 @@ theorem ComputableApprox.exists_monoMachine {μ : List Bool → ℝ≥0∞} (hμ
     ∃ T : MonoMachine Bool, M T = μ ∧ T.law = seqMeasure μ :=
   let ⟨T, h₁, _, h₂⟩ := exists_monoMachine_law_eq_seqMeasure hμ.lowerSemicomputable hnil hadd
   ⟨T, h₁, h₂⟩
-
-/-- The uniform measure is computable, so the hypotheses above are satisfiable; the theorem then
-says that a universal prior learns fair coin flips. -/
-example {U : MonoMachine Bool} (hU : Universal U) :
-    ∀ᵐ z ∂seqMeasure (fun x : List Bool => (2⁻¹ : ℝ≥0∞) ^ x.length),
-      PredictsAlong (fun x => (algPrior U x).toReal)
-        (fun x => ((2⁻¹ : ℝ≥0∞) ^ x.length).toReal) z ∧
-      PredictsAlong (fun x => (M U x).toReal) (fun x => ((2⁻¹ : ℝ≥0∞) ^ x.length).toReal) z := by
-  have h := lowerSemicomputable_M copyMachine
-  rw [show M copyMachine = fun x : List Bool => (2⁻¹ : ℝ≥0∞) ^ x.length from
-    funext M_copyMachine] at h
-  refine hU.ae_seqMeasure_predictsAlong h (by simp) fun x => ?_
-  simp only [List.length_append, List.length_singleton, pow_succ]
-  rw [← mul_add, ENNReal.inv_two_add_inv_two, mul_one]
 
 end SOA.Solomonoff

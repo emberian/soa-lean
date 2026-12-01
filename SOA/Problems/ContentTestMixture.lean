@@ -212,7 +212,7 @@ theorem invariant_testWeight {U : MonoMachine Code} (hU : Universal U) :
   obtain ⟨c, hc⟩ := hU.KU_map_le (U := U) g hg
   refine ⟨c, fun e => ?_⟩
   calc 2⁻¹ ^ c * testWeight U e = twoPowNeg (KU U e + c) := by
-        rw [twoPowNeg_add_natCast, mul_comm, testWeight]
+        rw [twoPowNeg_add, twoPowNeg_coe, mul_comm, testWeight]
     _ ≤ testWeight U (g e) := twoPowNeg_antitone (hc e)
 
 theorem invariant_twoPowNeg_KP {V : PrefixMachine Code} (hV : V.Optimal) :
@@ -228,7 +228,7 @@ theorem invariant_twoPowNeg_KP {V : PrefixMachine Code} (hV : V.Optimal) :
       _ ≤ V.KP e + c₁ + c + c₁ := by gcongr; exact (h₁ _).2
       _ = _ := by push_cast; ring
   calc 2⁻¹ ^ (c₁ + c + c₁) * twoPowNeg (V.KP e)
-      = twoPowNeg (V.KP e + ((c₁ + c + c₁ : ℕ) : ℕ∞)) := by rw [twoPowNeg_add_natCast, mul_comm]
+      = twoPowNeg (V.KP e + ((c₁ + c + c₁ : ℕ) : ℕ∞)) := by rw [twoPowNeg_add, twoPowNeg_coe, mul_comm]
     _ ≤ _ := twoPowNeg_antitone hle
 
 /-! ### Arithmetic in `ℝ≥0∞` -/

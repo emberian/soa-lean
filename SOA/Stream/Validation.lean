@@ -1,5 +1,5 @@
 import SOA.Stream.Mixture
-import SOA.Solomonoff.Merging.Muller
+import SOA.Solomonoff.Muller.Emergence
 
 /-!
 # Validation of a world model by a history (Armstrong's §1.4)
@@ -298,9 +298,9 @@ theorem Validates.validatesInVariation (hφ : IsSemimeasure φ) (hv : Validates 
   intro k
   have hcφ := (hφ.cond h).isBitSemimeasure
   have he' := he.isBitSemimeasure
-  have hsum : ∀ {f : List Bool → ℝ}, IsBitSemimeasure f → ∑ y ∈ wordsOfLength k, f y ≤ 1 :=
+  have hsum : ∀ {f : List Bool → ℝ}, IsBitSemimeasure f → ∑ y ∈ words Bool k, f y ≤ 1 :=
     fun {f} hf => by
-      have := sum_wordsOfLength_append_le hf.superadditive [] k
+      have := sum_words_bool_append_le hf.superadditive [] k
       simp only [List.nil_append] at this
       exact this.trans hf.nil_le
   have hterm : ∀ y, |condWord (fun x => (ν x).toReal) h y - condWord (fun x => (φ x).toReal) h y|
@@ -320,10 +320,10 @@ theorem Validates.validatesInVariation (hφ : IsSemimeasure φ) (hv : Validates 
     rw [abs_le]
     constructor <;> nlinarith [mul_nonneg hr ha, mul_nonneg hr hb]
   calc blockDist (fun x => (ν x).toReal) (fun x => (φ x).toReal) h k
-      ≤ ∑ y ∈ wordsOfLength k, ε.toReal * ((e y).toReal + (cond φ h y).toReal) :=
+      ≤ ∑ y ∈ words Bool k, ε.toReal * ((e y).toReal + (cond φ h y).toReal) :=
         Finset.sum_le_sum fun y _ => hterm y
-    _ = ε.toReal * (∑ y ∈ wordsOfLength k, (e y).toReal +
-          ∑ y ∈ wordsOfLength k, (cond φ h y).toReal) := by
+    _ = ε.toReal * (∑ y ∈ words Bool k, (e y).toReal +
+          ∑ y ∈ words Bool k, (cond φ h y).toReal) := by
         rw [← Finset.mul_sum, Finset.sum_add_distrib]
     _ ≤ ε.toReal * (1 + 1) :=
         mul_le_mul_of_nonneg_left (add_le_add (hsum he') (hsum hcφ)) ENNReal.toReal_nonneg

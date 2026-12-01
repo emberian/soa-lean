@@ -1,5 +1,5 @@
 import SOA.Solomonoff.SymmetryOfInformation
-import SOA.Solomonoff.TwoPowNeg
+import SOA.Solomonoff.Complexity
 
 /-!
 # Bridges that read the world, priced conditionally on it: Beauty and the Sailor's Child

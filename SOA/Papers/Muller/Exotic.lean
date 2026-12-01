@@ -1,4 +1,5 @@
 import SOA.Stream.Experiment
+import SOA.Stream.Death
 import SOA.Stream.UniversalMixture
 import SOA.Solomonoff.LDependence
 import SOA.Solomonoff.Coding
@@ -23,7 +24,8 @@ the host world (`lanes/audit-fable/held-verdicts.md`, Simulation section).
   runs the closed simulation `φ` with probability `r`.
 * `shutDown m s φ`: the same when the host shuts the simulation down after `m` steps with
   probability `s`.
-* `normPred ν x b`: the next-symbol prediction after Solomonoff normalisation.
+* `normPred ν x b` (from `SOA.Stream.Death`): the next-symbol prediction after Solomonoff
+  normalisation.
 * `after x ψ`: the stream that shows `x` and then continues as `ψ` (a Boltzmann brain in the
   state `x`).
 * `silent`: the machine that outputs nothing.
@@ -373,17 +375,6 @@ theorem shutDown_factor_lt_one {a₀ a₁ s : ℝ≥0∞} (ha₀ : a₀ ≠ ⊤)
 
 variable [Fintype α]
 
-/-- The **Solomonoff normalisation** of the next-symbol prediction of `ν` after `x` (Müller's
-algorithmic prior `P(b | x)`): the prediction conditioned on the stream continuing. -/
-noncomputable def normPred (ν : List α → ℝ≥0∞) (x : List α) (b : α) : ℝ≥0∞ :=
-  cond ν x [b] / ∑ b', cond ν x [b']
-
-theorem normPred_eq_of_forall_mul {ν φ : List α → ℝ≥0∞} {x : List α} {k : ℝ≥0∞} (hk0 : k ≠ 0)
-    (hk : k ≠ ⊤) (h : ∀ b, cond ν x [b] = k * cond φ x [b]) (b : α) :
-    normPred ν x b = normPred φ x b := by
-  simp only [normPred, h]
-  rw [← Finset.mul_sum, ENNReal.mul_div_mul_left _ _ hk0 hk]
-
 /-- **Shutting down, after Solomonoff normalisation.** The normalised prediction at the step
 where the host world may shut the simulation down is that of the simulation itself, for every
 shutdown probability `s` and all weights. -/
@@ -397,24 +388,6 @@ theorem normPred_mixture_shutDown (a₀ a₁ : ℝ≥0∞) (s : ℝ≥0∞) (φ 
   · exact ENNReal.div_ne_zero.2 ⟨fun h => ha₀ (add_eq_zero.1 h).1, htop⟩
   · refine ENNReal.div_ne_top (ne_top_of_le_ne_top htop ?_) h0
     exact add_le_add_right ((mul_le_mul_right tsub_le_self _).trans (mul_one _).le) _
-
-/-- `normPred (M U)` is the transition probability `SOA.Solomonoff.normCond U` of Müller's
-algorithmic prior. -/
-theorem normPred_M {β : Type} [Primcodable β] [Fintype β] (U : SOA.Solomonoff.MonoMachine β)
-    {x : List β} (hx : SOA.Solomonoff.M U x ≠ 0) (b : β) :
-    normPred (SOA.Solomonoff.M U) x b = SOA.Solomonoff.normCond U x b := by
-  have htop : SOA.Solomonoff.M U x ≠ ⊤ := (isSemimeasure_M U).ne_top x
-  have key := ENNReal.mul_div_mul_right (SOA.Solomonoff.M U (x ++ [b]))
-    (∑ i, SOA.Solomonoff.M U (x ++ [i])) (ENNReal.inv_ne_zero.2 htop) (ENNReal.inv_ne_top.2 hx)
-  simp only [normPred, cond, div_eq_mul_inv, SOA.Solomonoff.normCond]
-  rw [← Finset.sum_mul]
-  calc SOA.Solomonoff.M U (x ++ [b]) * (SOA.Solomonoff.M U x)⁻¹ *
-        ((∑ i, SOA.Solomonoff.M U (x ++ [i])) * (SOA.Solomonoff.M U x)⁻¹)⁻¹
-      = SOA.Solomonoff.M U (x ++ [b]) * (SOA.Solomonoff.M U x)⁻¹ /
-          ((∑ i, SOA.Solomonoff.M U (x ++ [i])) * (SOA.Solomonoff.M U x)⁻¹) := by
-        rw [div_eq_mul_inv]
-    _ = SOA.Solomonoff.M U (x ++ [b]) / ∑ i, SOA.Solomonoff.M U (x ++ [i]) := key
-    _ = _ := div_eq_mul_inv _ _
 
 end ShutDown
 

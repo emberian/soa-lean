@@ -84,7 +84,7 @@ of the project.
   `beauty_not_lawOfTotalProbability` cover that case, and there the strict inequality comes
   from this convention, not from a credence.
 * The observers' details are independent of each other and of the world. Infinite populations
-  (Neal §6, §7.2) are outside this file.
+  (Neal §6, §7.2) are in `SOA.Papers.Neal.Infinite`.
 
 ## Not ported from the toy module
 

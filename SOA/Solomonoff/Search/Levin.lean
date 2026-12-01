@@ -25,8 +25,8 @@ all program prefixes `p` satisfying `l(p) ≤ i`").
   **Levin's complexity** `Kt = min_p (len p + ⌈log₂ t_p⌉)` of the task, the minimum over all
   programs and fuels that succeed.
 * `phaseCost S j`, `costBefore S j`: the fuel handed out in phase `j`, and in the phases before
-  `j`. The search stops during phase `kt`, so the fuel it spends lies between
-  `costBefore S kt` and `costBefore S (kt + 1)`.
+  `j`. The search stops during phase `kt`, so the fuel it spends is at most
+  `searchCost S T = costBefore S (kt + 1)`.
 
 ## Main results
 
@@ -35,30 +35,8 @@ all program prefixes `p` satisfying `l(p) ≤ i`").
 * `costBefore_lt`: `costBefore S j < 2^j` (Kraft).
 * `levin`: **Levin's bound.** If `p` succeeds within fuel `t ≥ 1`, the search stops having
   spent less than `4 · 2^{len p} · t`; `levin_kt`: less than `2^{Kt + 1}`.
-* `kt_lt_of_bounds`, `frontier`: **the search frontier.** If `W` has a program with
-  `len p + ⌈log₂ t⌉ < k + ⌈log₂ T⌉`, where every program for `θ` has length at least `k` and
-  needs fuel at least `T`, then `W` is found in a strictly earlier phase, and all the fuel the
-  search for `W` can use is spent before any program for `θ` succeeds. The content is in
-  `kt_lt_of_bounds`; `frontier` itself is the monotonicity of `costBefore` and `kt_le_iff`.
-* `twoStage_lt_direct`: **conditioning on `W`.** With `θ | W` the task of finding `θ` from `W`,
-  if `max (Kt W) (Kt (θ | W)) + 4 ≤ Kt θ` (and the space is *full*: phase `j` costs at least
-  `2^{j-1}`), searching for `W` and then for `θ | W` costs strictly less than searching for `θ`
-  directly. `direct_le_twoStage`: if `Kt θ < Kt W` it never helps, however cheap `θ | W` is.
-  The three tasks are arbitrary: nothing in `Task` says that `θ | W` reads `W`, so these are
-  statements about the three `Kt` values, and the reading "`θ | W` is `θ` given `W`" is the
-  caller's.
-* `twoStage_lt_sum`, `direct_ge_product`, `twoStage_lt_direct_of_cheap`, `twoStage_ge_of_dear`:
-  **generation against verification.** The two-stage search pays a *sum*,
-  `< 4 · 2^{len p} · T_gen + 4 · 2^{len q} · T_verify` (`p` generates `W`, `q` finds `θ` from `W`
-  and checks compatibility within `T_verify`); the direct search pays a *product*,
-  `≥ 2^k · T_evolve / 4` (every program for `θ` has length `≥ k` and needs fuel `≥ T_evolve`).
-  (a) If `16 (2^{len p} T_gen + 2^{len q} T_verify) ≤ 2^k T_evolve` the two-stage search wins;
-  this is the hypothesis "`T_verify ≪ T_evolve`", which nothing here supplies. (b) If checking
-  compatibility with `W` needs fuel `≥ T_evolve` (re-running the history), the second stage alone
-  costs `≥ 2^{k_W} · T_evolve / 4`, so the gain is at most the factor `2^{K(θ) - K(θ|W)}` up to
-  constants.
 * `gamma`: the program space of Elias-gamma lengths `2 ⌊log₂ (n+1)⌋ + 1` on `ℕ`, with phase
-  cost `∑_{k < ⌈j/2⌉} 2^{j-1-k}` (`gamma_phase`); it satisfies Kraft and is full.
+  cost `∑_{k < ⌈j/2⌉} 2^{j-1-k}` (`gamma_phase`); it satisfies Kraft.
 * `codeTask v z`: the search task "find a `Nat.Partrec.Code` (by its index) whose output on
   `z` is accepted by the verifier code `v`", with fuel `Nat.Partrec.Code.evaln`, charged for the
   candidate and for the verifier. `levinSearch` is the search itself and `levinSearch_partrec`
@@ -84,13 +62,14 @@ all program prefixes `p` satisfying `l(p) ≤ i`").
   search over *all* bit strings of length `≤ j` costs `(j+1) 2^j` per phase and gives the
   weaker bound with an extra factor `len p + log t`; Hutter's `K(k) ≤ l(p_k) ≤ 2 log k` is the
   Elias-gamma space `gamma` used here.
-* **Negative tests.** `Example.short_but_slow`: a program space and two tasks where the `W`
-  program is *shorter* than every `θ` program and `W` is still found later (its fuel is
-  larger); so a small length alone does not put `W` on the frontier. `direct_le_twoStage`:
-  conditioning does not help when `θ` is already cheaper than `W`.
-* **Non-vacuity.** `gamma` is a program space (Kraft holds with the exact phase cost) and is
-  full; `codeTask` is a task for every verifier; `Example.frontier_instance` applies `frontier`;
-  `Example.twoStage_instance` applies `twoStage_lt_direct` (`Kt fast = 3`, `Kt slow = 11`).
+* **Negative test.** The closing `example`: a program space and two tasks where one program is
+  *shorter* than every program for the other task and is still found later (its fuel is
+  larger); so `Kt` is not length alone.
+* **Non-vacuity.** `gamma` is a program space (Kraft holds with the exact phase cost);
+  `codeTask` is a task for every verifier; `Example.kt_fast`, `Example.kt_slow` compute `Kt`
+  (`3` and `11`) on it.
+* **Use.** `SOA.Selection.SpeedPrior` bounds Schmidhuber's speed prior by `2 · 2^{-Kt}`
+  (`mixS_le_two_mul_twoPowNeg_kt`), with `kt` from here.
 
 ## References
 
@@ -217,13 +196,6 @@ variable (S T) in
 bound for the cost of the whole search (it may stop part-way through that phase). -/
 noncomputable def searchCost : ℕ := costBefore S ((kt S T).toNat + 1)
 
-variable (S T) in
-/-- The fuel of the phases completed before the search succeeds: a lower bound for its cost. -/
-noncomputable def searchCostLB : ℕ := costBefore S (kt S T).toNat
-
-theorem searchCostLB_le : searchCostLB S T ≤ searchCost S T :=
-  costBefore_mono S (Nat.le_succ _)
-
 theorem two_pow_clog_lt {t : ℕ} (ht : 1 ≤ t) : 2 ^ Nat.clog 2 t < 2 * t := by
   rcases Nat.lt_or_ge 1 t with h1 | h1
   · have h := Nat.pow_pred_clog_lt_self 2 h1
@@ -253,154 +225,6 @@ theorem levin {p : P} {t : ℕ} (h : T.ok p t) (ht : 1 ≤ t) :
     _ ≤ 2 * 2 ^ S.len p * (2 * t) :=
         Nat.mul_le_mul_left _ (two_pow_clog_lt ht).le
     _ = 4 * 2 ^ S.len p * t := by ring
-
-/-! ### The search frontier -/
-
-/-- If `W` has a success with `len p + ⌈log₂ t⌉ < k + ⌈log₂ T⌉`, and every program for `θ` has
-length at least `k` and needs fuel at least `T`, then `Kt W < Kt θ`. -/
-theorem kt_lt_of_bounds {W Θ : Task P} {p : P} {t k T₀ : ℕ} (hW : W.ok p t)
-    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → T₀ ≤ b)
-    (hlt : S.len p + Nat.clog 2 t < k + Nat.clog 2 T₀) : kt S W < kt S Θ := by
-  refine (kt_le hW).trans_lt (lt_of_lt_of_le (by exact_mod_cast hlt) (le_kt fun q b hq => ?_))
-  exact Nat.add_le_add (hlen q b hq) (Nat.clog_mono_right 2 (htime q b hq))
-
-/-- **The search frontier.** If `Kt W < Kt θ`, then all the fuel that the search for `W` can use
-(through the phase in which it succeeds) is handed out before the phase in which any program for
-`θ` can first succeed: `searchCost W ≤ searchCostLB θ`. No program for `θ` succeeds in any phase
-up to the one that finds `W`. -/
-theorem frontier {W Θ : Task P} (h : kt S W < kt S Θ) (hΘ : kt S Θ ≠ ⊤) :
-    searchCost S W ≤ searchCostLB S Θ ∧ ∀ j : ℕ, (j : ℕ∞) ≤ kt S W → ¬ FoundIn S Θ j := by
-  have hW : kt S W ≠ ⊤ := ne_top_of_lt h
-  refine ⟨costBefore_mono S ?_, fun j hj hΘj => ?_⟩
-  · have := h
-    rw [← ENat.natCast_toNat hW, ← ENat.natCast_toNat hΘ, Nat.cast_lt] at this
-    omega
-  · exact absurd (hj.trans_lt h) (not_lt.2 (kt_le_iff.2 hΘj))
-
-/-! ### Conditioning: the two-stage search -/
-
-variable (S) in
-/-- A program space is **full** when phase `j ≥ 1` costs at least `2^{j-1}`: the lengths use at
-least half of Kraft's budget. -/
-def Full : Prop := ∀ j, 1 ≤ j → 2 ^ (j - 1) ≤ phaseCost S j
-
-theorem le_costBefore (hS : Full S) {j : ℕ} (hj : 2 ≤ j) : 2 ^ (j - 2) ≤ costBefore S j := by
-  obtain ⟨i, rfl⟩ : ∃ i, j = i + 2 := ⟨j - 2, by omega⟩
-  have h1 := hS (i + 1) (by omega)
-  have h2 : phaseCost S (i + 1) ≤ costBefore S (i + 2) :=
-    single_le_sum (f := phaseCost S) (fun _ _ => Nat.zero_le _) (mem_range.2 (by omega))
-  simpa using h1.trans h2
-
-/-- **Conditioning on `W` pays when both stages are cheap.** Let `Θ` be the task of finding `θ`
-and `ΘW` the task of finding `θ` from `W` (programs that read `W`). If
-`max (Kt W) (Kt (θ | W)) + 5 ≤ Kt θ`, the two-stage search (find `W`, then search for `θ` given
-`W`) spends strictly less than the phases the direct search for `θ` must complete.
-
-The margin `4` is what the argument needs: the two stages cost `< 2^{m+1}` each
-(`m = max (Kt W) (Kt (θ | W))`), and a full space spends `≥ 2^{Kt θ - 2}` before phase `Kt θ`.
-The tasks are arbitrary; the link between `ΘW` and `W` is not modelled. -/
-theorem twoStage_lt_direct (hS : Full S) {W Θ ΘW : Task P} (hW : kt S W ≠ ⊤)
-    (hΘW : kt S ΘW ≠ ⊤) (hΘ : kt S Θ ≠ ⊤) (h₁ : kt S W + 4 ≤ kt S Θ)
-    (h₂ : kt S ΘW + 4 ≤ kt S Θ) :
-    searchCost S W + searchCost S ΘW < searchCostLB S Θ := by
-  set a := (kt S W).toNat
-  set b := (kt S ΘW).toNat
-  set c := (kt S Θ).toNat
-  have hc : max a b + 4 ≤ c := by
-    have e₁ := h₁
-    have e₂ := h₂
-    rw [← ENat.natCast_toNat hW, ← ENat.natCast_toNat hΘ] at e₁
-    rw [← ENat.natCast_toNat hΘW, ← ENat.natCast_toNat hΘ] at e₂
-    have f₁ : a + 4 ≤ c := by exact_mod_cast e₁
-    have f₂ : b + 4 ≤ c := by exact_mod_cast e₂
-    omega
-  have ha : searchCost S W < 2 ^ (max a b + 1) :=
-    (costBefore_lt S (a + 1)).trans_le (Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hb : searchCost S ΘW < 2 ^ (max a b + 1) :=
-    (costBefore_lt S (b + 1)).trans_le (Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hl : 2 ^ (max a b + 2) ≤ searchCostLB S Θ :=
-    (Nat.pow_le_pow_right (by norm_num) (by omega)).trans (le_costBefore hS (by omega))
-  have : 2 ^ (max a b + 1) + 2 ^ (max a b + 1) = 2 ^ (max a b + 2) := by
-    rw [pow_succ 2 (max a b + 1)]; omega
-  omega
-
-/-- **Conditioning never pays when `θ` is cheaper than `W`.** If `Kt θ < Kt W`, the direct search
-for `θ` is over before the first stage (the search for `W`) has completed its phases, however
-cheap the second stage is. -/
-theorem direct_le_twoStage {W Θ : Task P} (h : kt S Θ < kt S W) (hW : kt S W ≠ ⊤) :
-    searchCost S Θ ≤ searchCostLB S W :=
-  (frontier h hW).1
-
-/-! ### Generation cost against verification cost -/
-
-/-- **Lower bound for a search**: if every program for the task has length at least `k` and
-needs fuel at least `T₀`, a full space spends at least `2^{k + ⌈log₂ T₀⌉ - 2}` in the phases
-it must complete. -/
-theorem le_searchCostLB (hS : Full S) {Θ : Task P} {k T₀ : ℕ}
-    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → T₀ ≤ b)
-    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 T₀) :
-    2 ^ (k + Nat.clog 2 T₀ - 2) ≤ searchCostLB S Θ := by
-  have hk : k + Nat.clog 2 T₀ ≤ (kt S Θ).toNat := by
-    have := le_kt (S := S) (T := Θ) (k := k + Nat.clog 2 T₀)
-      (fun q b hq => Nat.add_le_add (hlen q b hq) (Nat.clog_mono_right 2 (htime q b hq)))
-    rw [← ENat.natCast_toNat hΘ] at this
-    exact_mod_cast this
-  exact (Nat.pow_le_pow_right (by norm_num) (by omega)).trans (le_costBefore hS (by omega))
-
-/-- **The two-stage search pays a sum.** If `W` is generated by a program `p` within fuel
-`T_gen` and, given `W`, the task `θ | W` is solved (candidate generated *and* checked for
-compatibility with `W`) by a program `q` within fuel `T_verify`, the two-stage search spends less
-than `4 · 2^{len p} · T_gen + 4 · 2^{len q} · T_verify`. -/
-theorem twoStage_lt_sum {W ΘW : Task P} {p q : P} {Tgen Tver : ℕ} (hW : W.ok p Tgen)
-    (hV : ΘW.ok q Tver) (hg : 1 ≤ Tgen) (hv : 1 ≤ Tver) :
-    searchCost S W + searchCost S ΘW < 4 * 2 ^ S.len p * Tgen + 4 * 2 ^ S.len q * Tver :=
-  Nat.add_lt_add (levin hW hg) (levin hV hv)
-
-/-- **The direct search pays a product.** If every program for `θ` has length at least `k` and
-needs fuel at least `T_evolve`, the direct search spends at least
-`2^k · T_evolve / 4` (in the form `2^k · T_evolve ≤ 4 · cost`). -/
-theorem direct_ge_product (hS : Full S) {Θ : Task P} {k Tev : ℕ}
-    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → Tev ≤ b)
-    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 Tev) :
-    2 ^ k * Tev ≤ 4 * searchCostLB S Θ := by
-  have h := le_searchCostLB hS hlen htime hΘ h2
-  have hT : Tev ≤ 2 ^ Nat.clog 2 Tev := Nat.le_pow_clog (by norm_num) Tev
-  calc 2 ^ k * Tev ≤ 2 ^ k * 2 ^ Nat.clog 2 Tev := Nat.mul_le_mul_left _ hT
-    _ = 2 ^ (k + Nat.clog 2 Tev) := (pow_add 2 _ _).symm
-    _ = 4 * 2 ^ (k + Nat.clog 2 Tev - 2) := by
-        rw [show (4 : ℕ) = 2 ^ 2 by norm_num, ← pow_add]; congr 1; omega
-    _ ≤ 4 * searchCostLB S Θ := Nat.mul_le_mul_left _ h
-
-/-- **Case (a): cheap verification.** With the hypotheses of `twoStage_lt_sum` and
-`direct_ge_product`, if `16 · (2^{len p} · T_gen + 2^{len q} · T_verify) ≤ 2^k · T_evolve`, the
-two-stage search is strictly cheaper than the phases the direct search must complete. The
-hypothesis is what "`T_verify ≪ T_evolve`" has to mean; nothing here provides it. -/
-theorem twoStage_lt_direct_of_cheap (hS : Full S) {W Θ ΘW : Task P} {p q : P}
-    {Tgen Tver k Tev : ℕ} (hW : W.ok p Tgen) (hV : ΘW.ok q Tver) (hg : 1 ≤ Tgen) (hv : 1 ≤ Tver)
-    (hlen : ∀ r b, Θ.ok r b → k ≤ S.len r) (htime : ∀ r b, Θ.ok r b → Tev ≤ b)
-    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 Tev)
-    (hcheap : 16 * (2 ^ S.len p * Tgen + 2 ^ S.len q * Tver) ≤ 2 ^ k * Tev) :
-    searchCost S W + searchCost S ΘW < searchCostLB S Θ := by
-  have h1 := twoStage_lt_sum (S := S) hW hV hg hv
-  have h3 := direct_ge_product hS hlen htime hΘ h2
-  have e1 : 4 * 2 ^ S.len p * Tgen = 4 * (2 ^ S.len p * Tgen) := by ring
-  have e2 : 4 * 2 ^ S.len q * Tver = 4 * (2 ^ S.len q * Tver) := by ring
-  omega
-
-/-- **Case (b): verification as dear as evolution.** If every program that finds `θ` given `W`
-must still spend fuel at least `T_evolve` (compatibility with `W` can only be checked by
-re-running the history), and has length at least `k_W`, the second stage alone costs at least
-`2^{k_W} · T_evolve / 4`. Combined with `levin` (the direct search costs less than
-`4 · 2^{len r} · T_evolve` for any program `r` that finds `θ` within `T_evolve`), the gain is at
-most the factor `16 · 2^{len r - k_W}`: only the description length term `K(θ | W)` against
-`K(θ)` can shrink. -/
-theorem twoStage_ge_of_dear (hS : Full S) {ΘW : Task P} {kW Tev : ℕ}
-    (hlen : ∀ r b, ΘW.ok r b → kW ≤ S.len r) (htime : ∀ r b, ΘW.ok r b → Tev ≤ b)
-    (hΘW : kt S ΘW ≠ ⊤) (h2 : 2 ≤ kW + Nat.clog 2 Tev) {W : Task P} :
-    2 ^ kW * Tev ≤ 4 * (searchCost S W + searchCost S ΘW) := by
-  have := direct_ge_product hS hlen htime hΘW h2
-  have := searchCostLB_le (S := S) (T := ΘW)
-  omega
 
 /-! ### The Elias-gamma program space on `ℕ` -/
 
@@ -470,13 +294,6 @@ def gamma : ProgramSpace ℕ where
         ≤ ∑ k ∈ range j, 2 ^ (j - 1 - k) := sum_le_sum_of_subset (range_subset_range.2 (by omega))
       _ = ∑ k ∈ range j, 2 ^ k := sum_range_reflect (fun k => 2 ^ k) j
       _ ≤ 2 ^ j := (sum_range_two_pow_lt j).le
-
-theorem gamma_full : Full gamma := by
-  intro j hj
-  change 2 ^ (j - 1) ≤ ∑ n ∈ range (2 ^ ((j + 1) / 2) - 1), 2 ^ (j - gammaLen n)
-  rw [gamma_phase]
-  have h0 : 0 ∈ range ((j + 1) / 2) := mem_range.2 (by omega)
-  simpa using single_le_sum (f := fun k => 2 ^ (j - 1 - k)) (fun _ _ => Nat.zero_le _) h0
 
 /-! ### Searching over `Nat.Partrec.Code` -/
 
@@ -691,16 +508,6 @@ def fast : Task ℕ where
   ok n b := n = 1 ∧ 1 ≤ b
   mono := fun hbb h => ⟨h.1, h.2.trans hbb⟩
 
-/-- **Negative test: a short program is not enough.** The program for `slow` is shorter than
-every program for `fast`, and yet `fast` is found in a strictly earlier phase. -/
-theorem short_but_slow :
-    (∀ q b, fast.ok q b → gammaLen 0 < gammaLen q) ∧ kt gamma fast < kt gamma slow := by
-  refine ⟨fun q b h => by rw [h.1]; decide, ?_⟩
-  refine kt_lt_of_bounds (S := gamma) (p := 1) (t := 1) (k := 1) (T₀ := 2 ^ 10) ⟨rfl, le_rfl⟩
-    (fun q b h => by rw [h.1]; decide) (fun q b h => h.2) ?_
-  rw [Nat.clog_pow 2 _ (by norm_num)]
-  decide
-
 theorem gammaLen_zero : gammaLen 0 = 1 := by simp [gammaLen]
 
 theorem gammaLen_one : gammaLen 1 = 3 := by
@@ -731,17 +538,11 @@ theorem kt_slow : kt gamma slow = 11 := by
       show 11 ≤ gammaLen 0 + _
       rw [gammaLen_zero]; omega
 
-/-- **Non-vacuity of `twoStage_lt_direct`**: `Kt fast + 4 = 7 ≤ 11 = Kt slow`, so two searches
-for `fast` together cost less than the phases a search for `slow` must complete. -/
-theorem twoStage_instance :
-    searchCost gamma fast + searchCost gamma fast < searchCostLB gamma slow :=
-  twoStage_lt_direct gamma_full (by simp [kt_fast]) (by simp [kt_fast]) (by simp [kt_slow])
-    (by rw [kt_fast, kt_slow]; decide) (by rw [kt_fast, kt_slow]; decide)
-
-/-- **Non-vacuity of the frontier**: everything the search for `fast` can spend is spent before
-`slow` can be found. -/
-theorem frontier_instance : searchCost gamma fast ≤ searchCostLB gamma slow :=
-  (frontier short_but_slow.2 (kt_ne_top (S := gamma) (show slow.ok 0 (2 ^ 10) from ⟨rfl, le_rfl⟩))).1
+/-- **Negative test: a short program is not enough.** The program for `slow` is shorter than
+every program for `fast`, and yet `fast` is found in a strictly earlier phase: `Kt` charges for
+fuel as well as length. -/
+example : (∀ q b, fast.ok q b → gammaLen 0 < gammaLen q) ∧ kt gamma fast < kt gamma slow :=
+  ⟨fun q b h => by rw [h.1]; decide, by rw [kt_fast, kt_slow]; decide⟩
 
 end Example
 

@@ -35,7 +35,7 @@ just whether proofs check. Their check files are in `lanes/audit-fable/`.
   equivalent to standard; special cases are named. Two follow-up items are closed and
   re-audited: `Km` (cylinder programs) equals textbook monotone complexity up to O(1)
   (`Universal.Km_le_and_le`, `KmStandard.lean`), and `LowerSemicomputable` is exactly the standard
-  notion (`lowerSemicomputable_iff_standard`). Levin's theorem now holds for any alphabet (`LevinAlphabet.lean`).
+  notion (`lowerSemicomputable_iff_standard`). Levin's theorem holds for any alphabet (`Levin.lean`).
 - **Bridge framework and applications: faithful as algebra, misleading as stated.** Nothing is
   formally false, but several headline readings below are artefacts of modelling collapses:
   - the factorisation world × bridge × life is a *restriction* of `P_L`, with no direct stream
@@ -52,8 +52,8 @@ just whether proofs check. Their check files are in `lanes/audit-fable/`.
   their odds stay at the prior until the first multi-observer event. History discriminates only
   through past multi-observer events. So for an observer without them the original L-dependence
   stands, and Armstrong's "the thirder model is automatically validated" is not supported.
-  These modules are being re-modelled; until then, read their results as statements
-  about the toy, not about SOA.
+  The toy modules have been deleted (purge log in `ARCHITECTURE.md`); what they held that was
+  not proved better elsewhere was ported onto the audited layers.
 
 Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem depends only on
 `propext`, `Classical.choice` and `Quot.sound`.
@@ -61,20 +61,16 @@ Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem de
 | file | scope |
 |---|---|
 | `SOA.lean` | umbrella: imports every module, defines nothing |
-| `SOA/FourWorld.lean` | Stuart's two four-world problems (incubator Sleeping Beauty, Sailor's Child), over ℚ |
-| `SOA/General.lean` | any measurable world space, any finite set of candidate observers, `ℝ≥0∞` weights |
-| `SOA/ContentAddressed.lean` | bridges that pick observers by the content of their stream: census over a test is SSA over the observers passing it, halting is SIA, first match is existential; tests priced by Kolmogorov complexity; told vs untold Sailor's Child under explicit weight hypotheses. Reading "shares my history so far" as Stuart's rule is *not* right (it gives 1/3 after the label) |
-| `SOA/InfoCriterion.lean` | Stuart's 2026-11-30 §1.7.1 information-theoretic criterion, formalised with Mathlib `IndepFun`; it does not determine the answer |
-| `SOA/Multiverse.lean` | §3.1's footnote, *by construction*: the bridge is defined so the address costs exactly the prior, and then single universe = multiverse = copied worlds is an unfolding. The "free" bridge is the paying one rescaled by Ω and exceeds the Kraft bound. §3.1.3's actual argument (the Omega toss, L-dependence of extensions) is not formalised. SSA formulas match §3.1.2 |
-| `SOA/Sculpture.lean` | Stuart's "sterile girlfriend" principle (replacing the other observer by a non-observer changes nothing) distinguishes slot code from census code. Under any single rule it cannot produce the Beauty/Sailor split, so the split comes from choosing a different rule per problem. (Its unscoped version also forces 1/3 for Beauty after the label, but Stuart's principle is scoped to the absence of anthropic uncertainty, so that is not a contradiction.) |
 | `SOA/Papers/Bostrom/Canon.lean` | Bostrom's canon (audited port) on a birth-rank experiment: Doomsday (`doomsday_bostrom = 1000/19`), Presumptuous Philosopher (a fixed-length Kraft code gives the full `10⁻¹²`, `presumptuous_flatCode`), Lazy Adam (future) and Eve's Card Trick (past), UN++. "No Doomsday" is conditional on census bridges carrying no weight in `P_L` (`one_lt_mixFactor_iff`) |
-| `SOA/Papers/Neal/FNC.lean` | Neal's full non-indexical conditioning (audited port, self-contained): Beauty `(3−ε)⁻¹`, Sailor 1/3, convergence to SSA+SIA, and the reflection failure between genuine FNC credences (an O(ε) effect, `inv_three_sub_sub_le`). The toy `SOA/FNC.lean` remains only until `Infinite` is ported |
+| `SOA/Papers/Neal/FNC.lean` | Neal's full non-indexical conditioning (audited port, self-contained): Beauty `(3−ε)⁻¹`, Sailor 1/3, convergence to SSA+SIA, and the reflection failure between genuine FNC credences (an O(ε) effect, `inv_three_sub_sub_le`) |
+| `SOA/Papers/Neal/Infinite.lean` | FNC with infinite populations (Neal §6, §7.2) on the infinite product of detail laws: somebody matches with probability 1 iff `ν A ≠ 0` (`infinitePi_someMatch`, `matchProbInf_of_measure_eq_zero`), so FNC is the prior when every world is infinite (`fncPostE_top`, derived, not stipulated); every truncation converges to the infinite answer, but finite truncations do not commute with `ε → 0` (`fncPostOf_trunc_beauty`); FNC's preference for big worlds is bounded by `ν A` (`fncPostE_ge`) |
 | `SOA/Papers/Armstrong/Impossibility.lean` | **Armstrong's anthropic impossibility theorem** (audited port): on Duplicate Sleeping Beauty no theory satisfies Simple Bayes, regularity and the law of total probability (`DSB.no_desiderata`), and each pair is satisfiable. Coherence is a structure field. Two genuine slips in the source (`inert_not_three_quarters`, `chosen_sia_billion`); post II's tl;dr is sharpened, not refuted. The forward slot bridge keeps Simple Bayes and regularity and drops total probability; it is Armstrong's inert-duplicate census theory, which he calls "redefining the problem" (`haltTheory_forward_eq_inert_census`) |
 | `SOA/Papers/Briggs/DutchBooksGeneral.lean` | Dutch books at thirder odds for any finite world space: one agent's wallet, Sunday credence `cr` the agent's own. Briggs's immunity is the ⇒ direction of `exists_dutchBook_iff`; the converse (every accepted bet with negative thirder value completes to a book) is added here. With the slot theory's own Sunday credence 1/3, the agent is bookable (`bookable_of_sunday_third`) |
-| `SOA/Simulation.lean` | Bostrom 2003: the trilemma (`trilemma`) and (#) under census and SIA (both satisfy it once conditioned on f_sim; they disagree unconditionally). The indifference principle needs weights proportional across simulated/unsimulated (`simPost_eq_of_proportional`). A fixed extra cost for locating simulated observers does *not* block Bostrom's conclusion (`credence_dlBridge_ninetyNine`); the sign of that cost is an assumption. Not a formalisation of Müller §6.2 (needs re-modelling) |
-| `SOA/UDASSA.lean` | UDASSA (Finney, Wei Dai) as bridges over observer-moments. With clock-located, memory-carrying moments it gives the same posterior over worlds as SOA (`udassa_clock_eq`). Its other "differences" from SOA are census-vs-address choices (e.g. `forgetful_udassa_census` gives 1/2), not theory differences. The Finney machine side is the prefix kernel, which differs in the clock case (`longevity_prefixKernel`) |
-| `SOA/Infinite.lean`, `SOA/Papers/Armstrong/DSIA.lean` | Infinite worlds: FNC with infinite populations (Neal §7.2), SIA's loss of every bounded hypothesis, window dependence for galaxy-splitting exhaustions only, Armstrong's D-SIA (`2/(3+ε²)`; `E_q[D] = 1` but delaying the anchor gives `E_q[1/D] = 9/8`, possibly a slip in post III). "SOA is population-indifferent" holds only for complete per-world codes, i.e. census by construction; one shared Kraft code prefers the infinite world 2/3 (`sharedAddr_post`) |
-| `SOA/Papers/Incubator/Machine.lean` | an explicit computable incubator machine (world bits, slot/census bridge with dyadic weights `a`, `c`, index bit, reveal). `cond (incubator j m k) [wake, labelA] [heads] = (a+2c)/(3a+4c)` exactly, and `cond_eq_labelPost` matches the toy model's `labelPost`. Pre-label: `preLabel_heads`, `cond_early_heads` give the same value. `universal_thirder_and_halfer` is the generic L-dependence result applied to this machine: it holds for any target machine and carries no Sleeping Beauty content (the incubator outputs at most three symbols, so the hypothesis fails on any history long enough to validate anything). Also `M_incubator_eq_joint`: the machine is a world/bridge/life composite of `Decomposition.lean` |
+| `SOA/Papers/Bostrom/Simulation.lean` | Bostrom 2003: the trilemma (`trilemma`) and (#) on Olum population models: census and address bridges both satisfy it once conditioned on f_sim (`simCred_census`, `simCred_address`) and disagree unconditionally (1/4 vs 1/3). Any proportional bridge satisfies it, equal prices are not needed (`simCred_eq_of_proportional`, `simCred_unequal_prices`). Description-length pricing of simulations is `Papers/Muller/Exotic` |
+| `SOA/Papers/Armstrong/ADT.lean` | Armstrong's anthropic decision theory on `Stream.Experiment` bridges: the address-bridge egoist accepts exactly the bets a total utilitarian accepts, the census egoist exactly those an average utilitarian accepts (`egoAccepts_addressBridge_iff`, `egoAccepts_censusBridge_iff`; the census hypothesis that every world has a copy is necessary, `censusBridge_needs_copies`); on the incubator these are `Betting.Wallet.total` and `Wallet.selfish`; "win 1 on heads, lose 3/4 on tails" is accepted by census egoists (+1/8) and loses in total (−1/4) |
+| `SOA/Papers/Armstrong/InfiniteWorlds.lean` | Infinite worlds (Armstrong post III): SIA's loss of every bounded hypothesis, window dependence for galaxy-splitting exhaustions only, Armstrong's D-SIA (`2/(3+ε²)`; `E_q[D] = 1` but delaying the anchor gives `E_q[1/D] = 9/8`, possibly a slip in post III). "SOA is population-indifferent" holds only for complete per-world codes, i.e. census by construction; one shared Kraft code prefers the infinite world 2/3 (`sharedAddr_post`) |
+| `SOA/Papers/Incubator/Machine.lean` | an explicit computable incubator machine (world bits, slot/census bridge with dyadic weights `a`, `c`, index bit, reveal). `cond (incubator j m k) [wake, labelA] [heads] = (a+2c)/(3a+4c)` exactly, Pre-label: `preLabel_heads`, `cond_early_heads` give the same value. `universal_thirder_and_halfer` is the generic L-dependence result applied to this machine: it holds for any target machine and carries no Sleeping Beauty content (the incubator outputs at most three symbols, so the hypothesis fails on any history long enough to validate anything). Also `M_incubator_eq_joint`: the machine is a world/bridge/life composite of `Decomposition.lean` |
+| `SOA/Bell/*` | Bell nonlocality: Fine's theorem (global joint ⇔ CHSH), Tsirelson 2√2 attained, Hall's measurement-dependence bound 2+3M (tight), least setting information D(q‖3/4) (Hall–Branciard 2020, machine-checked) |
 | `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (see below) |
 | `STATEMENTS.md` | every declaration's statement, proofs omitted, for review |
 
@@ -94,6 +90,7 @@ after the audits. Each file passed a Fable fidelity audit and re-check.
 | `EncodedBridge.lean` | bridges as data (`BridgeCode`); Armstrong's situation inside `M U` with encoded bridges. **A bridge-version's weight does not track the bridge's description** (`not_exists_componentWeight_le_bridge_complexity`); after survival filters the bridge term is exponentially small |
 | `Covariance.lean`, `SizeBias.lean`, `SizeBiasParadoxes.lean`, `Association.lean` | size-biased sampling: the shift identity `E_n[f] − E[f] = cov[f,n]/E[n]` and its Cauchy–Schwarz bound; the inspection, friendship (Feld 1991, incl. the per-person version) and Berkson paradoxes as instances; the within/between covariance split, Wellman's monotone-kernel sign rules, Harris/FKG, and a sign-reversal counterexample |
 | `../Papers/Mariven/MultiplicityPumping.lean` | Mariven's "multiplicity pumping" (X thread, 2026-12-01): under the address bridge (SIA) credence in X rises **iff** you have more expected copies in X-worlds; zero under census with your copies as reference class, reversed when the multiplicity is in other observers; bounded by the multiplicity's coefficient of variation. "Directional Bayesianism" holds exactly when within-stratum covariance is dominated by the path term |
+| `Death.lean` | death as mass loss. One Solomonoff normalisation (`normPred`, `normalize`) for every semimeasure; `normalize (M U)` is Müller's algorithmic prior; **Solomonoff normalisation of a mixture is the mixture conditioned on surviving the next step**, also for `M U` decomposed into simulated machines (`normPred_mixture`, `normCond_eq_tsum`: Müller's Obs. 5.4 as a theorem). In a catastrophe model: SOA has no immortality (`survNext_mass_lt_one`) and no shadow (`tendsto_survPost_zero`), with exact iff-characterisations (`survPost_eq_prior_iff`, `survExp_eq_one_iff`); per-world normalisation gives shadow and immortality, global normalisation immortality without shadow (7/16, 7/12, 1/2) |
 | `Experiment.lean` | **Armstrong's situation**: single-observer existence filters followed by one multi-observer event. Address and census are the same rule on the filters (`addressBridge_rule_eq_censusBridge_rule`), so their posterior odds stay at the prior (`posterior_address_div_census`) and the event is predicted by the prior mixture (`cond_mixture_filterThenEvent`). The repeated incubator's own address rule loses to census on every history (`leaky_le_halfer`); `thirder` is a typed-in direct model |
 
 ## `SOA/Problems/`: the rebuilt problem models (audited)
@@ -131,32 +128,27 @@ headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | definitions: `MonoMachine`, `tapeMeasure`, `M`, `cond`, `Simulates`, `Universal` |
 | `Universal.lean` | `exists_universal : ∃ U : MonoMachine α, Universal U`, built explicitly from `Nat.Partrec.Code.evaln`; its run function is `Primrec` |
-| `Audit.lean` | `silent_not_universal`: the `Universal` predicate is not trivial |
 | `Measure.lean` | `M` is a semimeasure (`M_nil`, `M_le_one`, `sum_M_append_singleton_le`); cylinder and block-independence lemmas; dominance `Simulates.dominates`, `Universal.mutual_dominance` (the invariance theorem); `M_eq_tsum_of_programMachine`: Stuart's `P_L(h) = Σ_{q→h} 2^{-|q|}` over a prefix-free program set *is* `M`, for `h ≠ []` |
-| `Combinators.lean` | `Simulates.trans`; the `switch k U D` machine (U behind `k` zero bits, D otherwise) is universal whenever U is |
-| `LDependence.lean` | `universal_cond_unconstrained`: for any universal `U` and any machine `D`, universal machines' conditional `cond _ h h'` converge to `D`'s. `cond_switch_error` gives the rate `2·2^{-k}/M_D(h)`. Universality constrains no finite conditional prediction. |
+| `Combinators.lean` | `Simulates.trans`; the `switch k U D` machine (U behind `k` zero bits, D otherwise) is universal whenever U is; `not_universal_of_run_eq_nil`: a silent machine is not universal, so `Universal` is not trivial |
+| `LDependence.lean` | how much universality constrains a one-shot conditional prediction, as a matched pair. **Invariance** (`cond_invariance`): universal `U`, `V` with mutual simulation constants `c`, `c'` have `2^{-(c+c')} ≤ cond U h h' / cond V h h' ≤ 2^{c+c'}`. **Sharpness** (`cond_switch_error`): `switch k U D` has simulation constant `k` and matches any target `D` within `2·2^{-k}/M_D(h)`; so no machine-independent factor exists (`Universal.exists_cond_lt`). The same in Stuart's prefix-free program class (`isProgramMachine_switch`, `M_switch_eq_tsum`, `switch_programUniversal`) |
 | `PrefixUniversal.lean` | no program-then-stream machine is `Universal` (it cannot copy its input); `prefixUniversalMachine` simulates and dominates every program machine, and its `M` is Stuart's `P_L` over a prefix-free language |
 | `Complexity.lean` | Kolmogorov complexity `Km`/`KU` (shortest cylinder program): invariance, `K(f x) ≤ K(x) + c_f`, Kraft, `2^{-K} ≤ M`; `KU ≤ KP_V + c` for every prefix machine (the converse needs Kraft–Chaitin, not done) |
-| `BridgeMixture.lean` | the definitions `General.Bridge`, `General.joint`, `General.post` (world measure × bridge × life kernel) that `Decomposition.lean` realises as a machine |
-| `Decomposition.lean` | world/bridge/life composite machines whose `M` has General's `joint` shape (true largely by construction; the content is tape-segment independence), and one-sided dominance by universal machines. Restricted: atomic worlds, finite observers, life depending on the observer only, stream-blind bridges, `joint` but not `postDep`. In the incubator instance the observer type carries the coin, so General's `Exclusive`-based theorems do not apply to it |
-| `ProgramLDependence.lean` | the L-dependence result inside Stuart's prefix-free program class: switch languages stay program-universal and their one-shot predictions converge to any target (generic: it is a fact about universality, not about anthropics) |
-| `DiscreteSemimeasure.lean`, `ConditionalComplexity.lean`, `SymmetryOfInformation.lean` | `2^{-K}` is a universal lower semicomputable discrete semimeasure; conditional prefix complexity with an optimal conditional machine; **symmetry of information** `K(x,y) = K(x) + K(y \| x, K(x)) + O(1)` in both directions (`symmetry_of_information`) |
-| `KmStandard.lean`, `SemicomputableStandard.lean` | textbook monotone machines as r.e. input/output relations; `Km` agrees with textbook monotone complexity up to O(1) (compactness via Cantor space); `LowerSemicomputable` ⇔ the standard nonzero-denominator definition |
-| `LevinAlphabet.lean` | **Levin's theorem for any `Primcodable` alphabet** (countable included): a semimeasure is `M T` iff lower semicomputable (`exists_monoMachine_M_eq_iff_tsum_le`) |
-| `Pinsker.lean`, `BlockConvergence.lean` | finite-alphabet Pinsker inequality; block KL chain rule; **k-step convergence rate** Σₙ E[blockDist²] ≤ 2·k·log(1/c), sharp in KL, with no k-free bound possible |
-| `Prefix/*` | conditional coding theorem (Gács 1.6.13); K(x) ≤ \|x\| + K(\|x\|) + O(1), attained; incompressibility; subadditivity; K(y \| x*) = K(y \| x, K(x)) + O(1) for every shortest program; mutual information and its symmetry |
-| `Randomness/*` | **algorithmic randomness**: Martin-Löf tests and a universal test; **Levin–Schnorr** (ML-random ⇔ K(ω₁..ₙ) ≥ n − O(1) ⇔ Km ≥ n − O(1) ⇔ M ≤ 2^c·μ, for computable measures); the monotone dichotomy; **Chaitin's Ω** is ML-random and left-c.e.; qualitative incompleteness; M's predictions need not converge off-sequence on some ML-random sequence (Hutter–Muchnik, Lattimore–Hutter Thm 3) |
-| `Search/Levin.lean` | Levin universal search: phase = Kt, cost < 4·2^ℓ·t; the search frontier (what is found first is found before the other is findable); two-stage search pays a sum where direct search pays a product, and wins only if verifying against W is cheap (both cases proved); a concrete search over `Nat.Partrec.Code` |
-| `Semicomputable.lean` | `lowerSemicomputable_M`: `M U` is approximable from below by a computable monotone sequence |
-| `Convergence.lean` | Solomonoff's convergence theorem: `Σ_t E[(error)²] ≤ ln(1/c)/2` for a `c`-dominated measure (binary Pinsker proved here); `≤ \|w\|·ln 2/2` when `U` simulates `T` after `w`; instantiated on the universal machine |
-| `Levin.lean` | **Levin's theorem**: a semimeasure is `M T` for some monotone machine `T` iff it is lower semicomputable (`exists_monoMachine_M_eq_iff`), with an explicit machine construction |
-| `Merging.lean` (+ `Merging/`) | **Blackwell–Dubins merging of opinions** for binary sequences under `P ≪ Q` alone (`ae_tendsto_condVariation`); k-step merging uniform in k for semimeasures dominating `c·μ` (`ae_mergesAlong`; no rate); Müller's Thm 4.4 and 5.2 for continuations of every length |
-| `Muller.lean` (+ `Muller/`) | Müller's *Law without law*: persistence of regularities (Thm 4.2, e.g. `M(1 | 1ⁿ) → 1` with summable failures); encoding invariance (Thm 3.3) for any computable prefix-preserving bijection; almost-sure convergence (Lemma 4.3); Thm 4.4 under Müller's prior `P` as a measure on sequences (`algPriorMeasure`), for every computable measure; emergence of objective reality (Thm 5.2; all continuation lengths via `Merging`) |
+| `BridgeMixture.lean` | the definitions `Bridge`, `Bridge.joint`, `Bridge.post` (world measure × bridge × life kernel) that `Decomposition.lean` realises as a machine |
+| `Decomposition.lean` | world/bridge/life composite machines whose `M` has the `Bridge.joint` shape (true largely by construction; the content is tape-segment independence), and one-sided dominance by universal machines. Restricted: atomic worlds, finite observers, life depending on the observer only, stream-blind bridges, `joint` but not `postDep`. In the incubator instance the observer type carries the coin, so exclusivity-based cancellations do not apply to it |
+| `DiscreteSemimeasure.lean`, `ConditionalComplexity.lean`, `SymmetryOfInformation.lean` | `2^{-K}` is a universal lower semicomputable discrete semimeasure; conditional prefix complexity with an optimal conditional machine; **symmetry of information** `K(x,y) = K(x) + K(y \| x, K(x)) + O(1)` in both directions (`symmetry_of_information`; the hard direction from the conditional coding theorem) |
+| `KmStandard.lean` | textbook monotone machines as r.e. input/output relations; `Km` agrees with textbook monotone complexity up to O(1) (compactness via Cantor space) |
+| `Pinsker.lean` | binary Pinsker (against a subprobability), the log-sum inequality, and Pinsker on a finite type |
+| `Prefix/*` | closure of lower semicomputability; conditional coding theorem (Gács 1.6.13); K(x) ≤ \|x\| + K(\|x\|) + O(1), attained; incompressibility; subadditivity; K(y \| x*) = K(y \| x, K(x)) + O(1) for every shortest program; mutual information and its symmetry |
+| `Randomness/*` | **algorithmic randomness**: Martin-Löf tests and a universal test; **Levin–Schnorr** (ML-random ⇔ K(ω₁..ₙ) ≥ n − O(1) ⇔ Km ≥ n − O(1) ⇔ M ≤ 2^c·μ, for computable measures); the monotone dichotomy (non-random ⇒ n − Km(ω₁..ₙ) → ∞); **Chaitin's Ω** is ML-random and left-c.e.; qualitative incompleteness; M's predictions need not converge off-sequence on some ML-random sequence (Hutter–Muchnik, Lattimore–Hutter Thm 3) |
+| `Search/Levin.lean` | Levin universal search: phase = Kt (`kt_le_iff`), cost < 4·2^ℓ·t (`levin`); a concrete search over `Nat.Partrec.Code` that is a partial recursive function (`levinSearch_partrec`). `SOA/Selection/SpeedPrior.lean` uses it for Schmidhuber's `S(x) ≤ 2·2^{-Kt(x)}` |
+| `Semicomputable.lean` | `lowerSemicomputable_M`: `M U` is approximable from below by a computable monotone sequence; `LowerSemicomputable` ⇔ the standard nonzero-denominator definition (`lowerSemicomputable_iff_standard`); suprema of computable families of rationals (`LowerSemicomputable.of_iSup`) |
+| `Convergence.lean` | Solomonoff's convergence theorem over a finite alphabet: block KL chain rule; **k-step rate** Σₙ E[blockDist²] ≤ 2·k·log(1/c) (`sum_expectedSqBlockDist_le`), sharp in KL, with no k-free bound possible; the binary one-step theorem `Σ_t E[(error)²] ≤ ln(1/c)/2` as its case k = 1 with binary Pinsker (`sum_expectedSqError_le`); instantiated on the universal machine |
+| `Levin.lean` | **Levin's theorem for any `Primcodable` alphabet** (countable included): a semimeasure is `M T` for some monotone machine `T` iff it is lower semicomputable (`exists_monoMachine_M_eq_iff_tsum_le`; binary form `exists_monoMachine_M_eq_iff`), with an explicit machine construction |
+| `Merging/*` | **Blackwell–Dubins merging of opinions** for binary sequences under `P ≪ Q` alone (`ae_tendsto_condVariation`); k-step merging uniform in k for semimeasures dominating `c·μ` (`ae_mergesAlong`; the rate is in `Convergence.lean`) |
+| `Muller.lean` (+ `Muller/`) | Müller's *Law without law*: persistence of regularities (Thm 4.2, e.g. `M(1 | 1ⁿ) → 1` with summable failures); encoding invariance (Thm 3.3) for any computable prefix-preserving bijection; Lemma 4.3, Thm 4.4 (under Müller's prior `P` as a measure on sequences, `algPriorMeasure`) and Thm 5.2 (emergence of objective reality), each stated once for every semimeasure dominating `M U`, for continuations of every length, and for every lower semicomputable measure (`Muller/Emergence.lean`) |
 | `KraftChaitin.lean` | the Kraft–Chaitin theorem: an online, computable prefix-code allocator serving every request stream with Σ 2^{-ℓ} ≤ 1 (`exists_code`, `eq_of_code_prefix`, `computable_code`), and prefix machines built from request streams |
 | `Coding.lean` | the coding theorem for letters: an optimal prefix machine exists, `KU` and prefix complexity agree up to O(1) (`Universal.KP_le_KU_and_KU_le_KP`), and `2^{-K(x)}` and `M U [x]` agree up to a constant factor (`Universal.twoPowNeg_KP_le_M_and_M_le`) |
 
-Known cleanup: `LDependence.lean` (`ldep_*`) and `SOA/Papers/Incubator/Machine.lean` (`inc_*`) re-prove a few
-tape lemmas that `Measure.lean` also proves, because they were written in parallel.
 
 ## The model
 
@@ -178,99 +170,54 @@ that would be ordinary evidence about the coin, and nothing anthropic.
 
 ## Results
 
-**1. Life history cancels exactly (one-shot toy, shared world-independent kernel)** (`post_eq_labelPost_of_A_history`, `post_eq_post_of_exclusive`;
-general: `General.post_eq_labelPost_of_exclusive`, `General.post_eq_post_of_exclusive`).
-Take any history only the A-observer could have. Under any bridge that does not read the observer's stream (and with a life kernel that does not depend on the world), `P(H | h)` equals
-`sHA / (sHA + sTA + sTB)`, a number fixed by the bridge alone. Validation timing and
-divergent lives multiply the heads worlds and the tails worlds by the same factor, because it
-is the same observer's stream in both. **Figures 1, 2 and 3 get the same answer under any one
-stream-blind bridge.** For bridges that read the stream, see `SOA/ContentAddressed.lean`: there the history does move the bridge weights.
+The one-shot four-world toy these results were first stated in is deleted; each is cited here on
+the audited layers.
 
-**2. Stuart's two answers are two different bridges** (`labelPost_eq_half_iff`, `labelPost_eq_third_iff`).
-- §1.6.1, Beauty: "`1/4` on each pair; seeing A leaves `1/2`". That is the **census** bridge:
-  list the subjects who exist, pick one (`sHA = sTA + sTB`). Halfer.
-- §1.7.1, Sailor's Child: "existence rules out (H,B); the remaining pairs are equiprobable".
-  That is the **slot** bridge: name a city, output whoever is there, halt if nobody is
-  (`2·sHA = sTA + sTB`). Thirder.
+**1. On single-observer existence filters the history cannot pick the bridge**
+(`Stream.Experiment.addressBridge_rule_eq_censusBridge_rule`, `posterior_address_div_census`,
+`cond_mixture_filterThenEvent`). Address and census are the same rule there, so their posterior
+odds stay at the prior until the first multi-observer event, which the prior mixture predicts.
 
-The same post computes the two problems with two different bridge rules. For stream-blind
-bridges nothing in the history graphs chooses between them (result 1). For content-addressed
-bridges the histories do matter (`sailor_rest_not_pair`: divergent lives remove the
-label-blind pair test).
+**2. Stuart's two answers are two different bridges.** §1.6.1 (Beauty, halfer) is the census
+bridge, §1.7.1 (Sailor's Child, thirder) the address bridge: `Experiment.incubator_census_rule`
+(`halfer`), `incubator_address_normalizedRule` (`thirder`); for any population model,
+`Olum.PopulationModel.posterior_census` (SSA) and `posterior_address` (SIA).
 
-**3. In the one-shot toy, history cannot pick the bridge** (also true for single-observer histories; false once the history contains multi-observer events; see Audit status) (`likelihood_slot_div_census_of_A_history`, `likelihood_slot_div_census_of_shared`).
-For every experimental history, before or after the label and however long, the slot bridge
-has exactly `3/4` of the census bridge's likelihood. That factor is the evidence from
-existing at all. For these two stream-blind bridges no later observation moves it; bridges that address observers by content behave differently (`lateBeauty_evidence`).
-`P_L` sums over both, giving `P(H | A) = (a + 2c)/(3a + 4c)` (`labelPost_mix_slot_census`), where
-`a` and `c` are `2^{-description length}` of the two kinds of bridge code. This number can be
-anywhere between `1/3` and `1/2`, depending on `L`. §3.1.3 of the post accepts
-`L`-dependence for multiverse questions; this result shows it reaches incubator Sleeping
-Beauty itself.
+**3. `L`-dependence reaches incubator Sleeping Beauty.** On a real computable machine with slot
+and census code of weights `a`, `c`, `P(H | A) = (a + 2c)/(3a + 4c)`
+(`Papers/Incubator/Machine.cond_labelA_heads`); every mixture of the two rules predicts heads
+in `[1/3, 1/2]` (`Experiment.inv_three_le_cond_mixture`, `cond_mixture_le_inv_two`).
 
-**4. Classical anthropics are bridges, and `P_L` mixes them** (`General.labelPost_censusBridge`,
-`General.labelPost_addressBridge`, `General.post_mix_of_exclusive`).
-- The census bridge on a reference class `R` *is* SSA(`R`), for every `R`.
-- A fixed-address bridge (constant weight on whoever exists, halt on empty addresses) *is*
-  SIA.
-- A finite mixture of bridges with weights `a_i` gives the posterior
-  `Σ a_i·∫_E sel_i / Σ a_i·Z_i`, where for stream-blind bridges the evidence `Z_i` does not
-  depend on the history. This is a statement *about* mixtures: we have not proved that the
-  universal `M` decomposes as such a mixture (universal machines *dominate* the composite
-  machine: `SOA/Solomonoff/Decomposition.lean` proves that composite world/bridge/life
-  machines are *exactly* such a mixture, but not that the universal `M` is one). Bridges that read the stream
-  are covered in `SOA/ContentAddressed.lean`, and there the history does move the weights.
+**4. Dilution: big reference classes make SSA into SIA**
+(`Olum.PopulationModel.tendsto_ssa_withBystanders`): with `a k + d w` bystanders, `a k → ∞`
+and bounded offsets, SSA tends to SIA; the offsets must stay bounded (`tendsto_ssa_headsOnly`:
+limit `0`; `ssa_proportional`: `2/3` against SIA's `1/2`).
 
-**5. Dilution: big reference classes make SSA into SIA** (`General.tendsto_labelPost_diluted`,
-`labelPost_censusAmong`).
-Put the subjects in a census class among `n` bystanders. For any world measure, the SSA
-answer tends to the SIA answer as `n → ∞`; in the four-world problem it is exactly
-`(n+2)/(3n+4)`. For census bridges, then, a halfer answer needs a reference class that is
-(about) exactly the experimental subjects. (This covers census bridges only; it is not a
-theorem about every bridge.)
+**5. Content tests over all r.e. predicates do not separate Beauty from the Sailor's Child**
+(`Problems/ContentTestMixture`): credence `1/(3−s)`, strictly between `1/3` and `1/2` for every
+universal machine.
 
 **What the post gets right.** Consistency: `P_L` is a semimeasure, so conditioning is a
-martingale. That's the real and nice part. §1.8 (early room information) also comes out as
-Stuart says: for any symmetric bridge, learning the label leaves `P(H)` unchanged
-(`post_eq_labelPost_of_symmetric`). But under any one bridge, §1.8 and the Sailor's Child get the
-same answer (`InfoCriterion.early_label_eq_sailor`), so a bridge that makes §1.8 a halfer
-makes the Sailor's Child a halfer too. Stuart's four conditions are his device for separating
-the two, and in `ContentAddressed.lean` the separating mechanism turns out to be close to his
-condition 4.
+martingale.
 
 **What this does not settle.** Which bridge is shortest in a "reasonable" `L` is still open.
 The results say *what* the answer depends on (bridge description length, and the size of the
-bridge's reference class relative to the experiment). For stream-blind bridges the post's
-validation/divergence story does not enter. For content-addressed bridges it can enter,
-through which tests are cheap; see `ContentAddressed.lean`.
+bridge's reference class relative to the experiment).
 
 ## Further directions (in progress)
 
-- **Anthropic shadow and quantum immortality** (`SOA/Shadow.lean`, *toy, under revision*). On a
-  finite class of stationary risky sources: unnormalised (SOA) conditioning updates on survival
-  (no shadow); Solomonoff normalisation equals SOA conditioned on surviving the next step
-  (`globalCond_eq`). Caveats from the audit: "per-world renormalisation" depends on how the
-  mixture is cut into worlds (it is the identity on deterministic programs), so it is not an
-  operation on a semimeasure; "no immortality under SOA" (`survNext_lt_one`) assumes every world
-  is risky, and with a risk-free world the survival forecast tends to 1; "immortality" for a
-  normalised measure is definitional; death is modelled only as finite output (the post's §2.4
-  lists three options). Not yet about `SOA.Solomonoff.M`.
-- **Anthropic decision theory as bridges** (`SOA/Decision.lean`, done). A bridge's weights are
-  exactly the weights a world-prior agent puts on its copies. An egoist using the address (SIA)
-  posterior accepts exactly the bets a *total* utilitarian accepts; one using the census (SSA)
-  posterior accepts exactly the bets an *average* utilitarian accepts (these egoists value only their own payoff; with linked decisions ADT pairs SSA with *total* utilitarianism instead, so this is not Armstrong's correspondence verbatim). This holds before the
-  label for any bet, and after it for symmetric bets (`egoAccepts_addressBridge_iff_of_shared`,
-  `egoAccepts_censusBridge_iff_of_shared`, `egoAccepts_iff_of_exclusive_of_symmetric`). It is a
-  bridge form of Armstrong's *Anthropic decision theory* (arXiv:1110.6437). On the thread's
-  betting question: the heads ticket's break-even price is 1/2 for census and 1/3 for slot. The
-  bet "win 1 on heads, lose 3/4 on tails" is accepted by census Beauties (+1/8 each) while
-  losing money in total (−1/4; `census_accepts_total_rejects`).
-- **§2.2 asymmetric duplication** (`SOA/Duplication.lean`, *under revision*). The numbers match the
-  post (census 1/2 → 2/3, slot 1/3 → 1/2), but the model is the asymmetric incubator: there is no
-  pre-fork observer, so a history "shared" by both copies silently includes Sunday, and the slot
-  bridge assigns an untossed coin 1/3 on Sunday. (That holds for bridges that weigh only complete streams; a forward slot bridge that halts at an empty slot gives Sunday 1/2 and waking 1/3.)
-- Next: Doomsday and birth rank as bridges; the Kraft–Chaitin theorem (the converse
-  complexity bound).
+- **Anthropic shadow and quantum immortality** (`SOA/Stream/Death.lean`, done). SOA's
+  unnormalised conditioning updates on survival (no shadow) and loses mass (no immortality when
+  every world is risky; with a risk-free world the forecast tends to its survival probability,
+  `tendsto_survExp`). Solomonoff normalisation equals SOA conditioned on surviving the next step,
+  for any mixture and for `M U` itself (`normPred_mixture`, `normCond_eq_tsum`), so it gives
+  immortality without the shadow. Per-world normalisation depends on how the mixture is cut into
+  worlds; it is stated for the catastrophe model's worlds. Death is modelled only as finite output.
+- **Anthropic decision theory** (`SOA/Papers/Armstrong/ADT.lean`, done): address egoist ≡ total
+  utilitarian, census egoist ≡ average utilitarian (Armstrong's §4.4.4–4.4.5 classification), on
+  `Stream.Experiment` bridges and tied to `Betting`'s wallets. On the thread's betting question:
+  "win 1 on heads, lose 3/4 on tails" is accepted by census Beauties (+1/8 each) while losing
+  money in total (−1/4; `census_accepts_total_rejects`).
 
 ## Related work
 

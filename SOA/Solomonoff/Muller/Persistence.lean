@@ -35,11 +35,11 @@ are bounded.
 
 * `sum_one_sub_passCond_le`, `sum_failCond_le`: the summed bounds for a semimeasure.
 * `Universal.sum_one_sub_passCond_le`, `Universal.tendsto_passCond`,
-  `Universal.summable_failCond`: Theorem 4.2 for any semimeasure dominating `M U`.
-* `Universal.tendsto_passCond_M`, `Universal.tendsto_passCond_algPrior`: the instances `M U`
-  and `P`.
-* `Universal.tendsto_cond_replicate_true`, `Universal.tsum_cond_replicate_false_ne_top`: the
-  special case `1ⁿ`: `M(1 | 1ⁿ) → 1` and `∑ₙ M(0 | 1ⁿ) < ∞`.
+  `Universal.summable_failCond`: Theorem 4.2 for any semimeasure `ν` dominating `M U`; Müller's
+  statement is the instance `ν = algPrior U` (`isBitSemimeasure_algPrior`,
+  `toReal_M_le_algPrior`), and `ν = M U` is the instance `hM := fun _ => le_rfl`.
+* `Universal.tendsto_cond_replicate_true`, `Universal.tsum_cond_replicate_false_le`: the
+  special case `1ⁿ`: `M(1 | 1ⁿ) → 1` and `∑ₙ M(0 | 1ⁿ) ≤ K log 2`.
 -/
 
 open Filter Real Topology
@@ -141,12 +141,12 @@ theorem M_testMachine (hf : Computable f) (n : ℕ) : M (testMachine f hf) (test
 /-- The `ν`-mass of the histories of length `n` on which `f` has always held (Müller's
 `p(1ⁿ)`). -/
 noncomputable def passMass (ν : List Bool → ℝ) (f : List Bool → Bool) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength n with Passes f x, ν x
+  ∑ x ∈ words Bool n with Passes f x, ν x
 
 /-- The `ν`-mass of the histories of length `n + 1` on which `f` held up to time `n` and fails
 at time `n + 1` (Müller's `p(1ⁿ0)`). -/
 noncomputable def failMass (ν : List Bool → ℝ) (f : List Bool → Bool) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength (n + 1) with Passes f x.dropLast ∧ f x = false, ν x
+  ∑ x ∈ words Bool (n + 1) with Passes f x.dropLast ∧ f x = false, ν x
 
 /-- The probability that `f` holds at time `n + 1` given that it has held up to time `n`
 (Müller's `p(1 | 1ⁿ)`). -/
@@ -161,7 +161,7 @@ noncomputable def failCond (ν : List Bool → ℝ) (f : List Bool → Bool) (n 
 variable {ν : List Bool → ℝ}
 
 theorem passMass_zero (hf : f [] = true) : passMass ν f 0 = ν [] := by
-  have h : wordsOfLength 0 = {[]} := rfl
+  have h : words Bool 0 = {[]} := rfl
   rw [passMass, h, Finset.filter_singleton, ite_eq_left (passes_nil.2 hf), Finset.sum_singleton]
 
 theorem failMass_nonneg (hν : IsBitSemimeasure ν) (n : ℕ) : 0 ≤ failMass ν f n :=
@@ -171,7 +171,7 @@ theorem failMass_nonneg (hν : IsBitSemimeasure ν) (n : ℕ) : 0 ≤ failMass �
 theorem passMass_succ_add_failMass_le (hν : IsBitSemimeasure ν) (n : ℕ) :
     passMass ν f (n + 1) + failMass ν f n ≤ passMass ν f n := by
   rw [passMass, failMass, passMass, Finset.sum_filter, Finset.sum_filter, Finset.sum_filter,
-    sum_wordsOfLength_succ, sum_wordsOfLength_succ, ← Finset.sum_add_distrib]
+    sum_words_bool_succ, sum_words_bool_succ, ← Finset.sum_add_distrib]
   refine Finset.sum_le_sum fun w _ => ?_
   simp only [passes_append_singleton, List.dropLast_concat]
   have h0 := hν.nonneg (w ++ [false])
@@ -188,7 +188,7 @@ theorem passMass_succ_add_failMass_le (hν : IsBitSemimeasure ν) (n : ℕ) :
 theorem IsSustainableTest.le_passMass (hf : IsSustainableTest f) (hν : IsBitSemimeasure ν)
     (n : ℕ) : ν (testPath f n) ≤ passMass ν f n :=
   Finset.single_le_sum (f := ν) (fun x _ => hν.nonneg x)
-    (Finset.mem_filter.2 ⟨mem_wordsOfLength.2 (length_testPath f n), hf.passes_testPath n⟩)
+    (Finset.mem_filter.2 ⟨mem_words.2 (length_testPath f n), hf.passes_testPath n⟩)
 
 /-! ### The summed bounds -/
 
@@ -327,23 +327,6 @@ theorem toReal_M_le_algPrior (U : MonoMachine Bool) (x : List Bool) :
   ENNReal.toReal_mono (ne_top_of_le_ne_top ENNReal.one_ne_top (algPrior_le_one U x))
     (M_le_algPrior U x)
 
-/-- Theorem 4.2 for `M U` itself. -/
-theorem Universal.tendsto_passCond_M {U : MonoMachine Bool} (hU : Universal U)
-    (hf : IsSustainableTest f) :
-    Tendsto (passCond (fun x => (M U x).toReal) f) atTop (𝓝 1) :=
-  hU.tendsto_passCond hf (isBitSemimeasure_M U) fun _ => le_rfl
-
-/-- Theorem 4.2 for the algorithmic prior `P`, the Solomonoff normalisation of `M U`: this is
-Müller's statement. -/
-theorem Universal.tendsto_passCond_algPrior {U : MonoMachine Bool} (hU : Universal U)
-    (hf : IsSustainableTest f) :
-    Tendsto (passCond (fun x => (algPrior U x).toReal) f) atTop (𝓝 1) :=
-  hU.tendsto_passCond hf (isBitSemimeasure_algPrior U) (toReal_M_le_algPrior U)
-
-theorem Universal.summable_failCond_algPrior {U : MonoMachine Bool} (hU : Universal U)
-    (hf : IsSustainableTest f) : Summable (failCond (fun x => (algPrior U x).toReal) f) :=
-  hU.summable_failCond hf (isBitSemimeasure_algPrior U) (toReal_M_le_algPrior U)
-
 /-! ### The instance `1ⁿ` -/
 
 /-- The test "every bit so far is `1`". -/
@@ -371,9 +354,9 @@ theorem passes_allTrue_iff {x : List Bool} :
 
 theorem passMass_allTrue (ν : List Bool → ℝ) (n : ℕ) :
     passMass ν allTrue n = ν (List.replicate n true) := by
-  have : (wordsOfLength n).filter (Passes allTrue) = {List.replicate n true} := by
+  have : (words Bool n).filter (Passes allTrue) = {List.replicate n true} := by
     ext x
-    simp only [Finset.mem_filter, mem_wordsOfLength, passes_allTrue_iff, Finset.mem_singleton]
+    simp only [Finset.mem_filter, mem_words, passes_allTrue_iff, Finset.mem_singleton]
     constructor
     · rintro ⟨rfl, h⟩
       exact h
@@ -383,10 +366,10 @@ theorem passMass_allTrue (ν : List Bool → ℝ) (n : ℕ) :
 
 theorem failMass_allTrue (ν : List Bool → ℝ) (n : ℕ) :
     failMass ν allTrue n = ν (List.replicate n true ++ [false]) := by
-  have : (wordsOfLength (n + 1)).filter (fun x => Passes allTrue x.dropLast ∧ allTrue x = false) =
+  have : (words Bool (n + 1)).filter (fun x => Passes allTrue x.dropLast ∧ allTrue x = false) =
       {List.replicate n true ++ [false]} := by
     ext x
-    simp only [Finset.mem_filter, mem_wordsOfLength, passes_allTrue_iff, Finset.mem_singleton]
+    simp only [Finset.mem_filter, mem_words, passes_allTrue_iff, Finset.mem_singleton]
     constructor
     · rintro ⟨hl, hd, hx⟩
       have hne : x ≠ [] := by
@@ -424,7 +407,7 @@ theorem failCond_M_allTrue (U : MonoMachine Bool) (n : ℕ) :
 to `1`. -/
 theorem Universal.tendsto_cond_replicate_true {U : MonoMachine Bool} (hU : Universal U) :
     Tendsto (fun n => cond U (List.replicate n true) [true]) atTop (𝓝 1) := by
-  have h := hU.tendsto_passCond_M isSustainableTest_allTrue
+  have h := hU.tendsto_passCond isSustainableTest_allTrue (isBitSemimeasure_M U) fun _ => le_rfl
   rw [funext (passCond_M_allTrue U)] at h
   exact (ENNReal.tendsto_toReal_iff
     (fun n => ne_top_of_le_ne_top ENNReal.one_ne_top (cond_le_one U _ _)) ENNReal.one_ne_top).1
@@ -444,10 +427,5 @@ theorem Universal.tsum_cond_replicate_false_le {U : MonoMachine Bool} (hU : Univ
   rw [← ENNReal.toReal_sum hfin] at h
   exact (ENNReal.le_ofReal_iff_toReal_le (ENNReal.sum_ne_top.2 hfin)
     (by positivity)).2 h
-
-theorem Universal.tsum_cond_replicate_false_ne_top {U : MonoMachine Bool} (hU : Universal U) :
-    ∑' n, cond U (List.replicate n true) [false] ≠ ⊤ := by
-  obtain ⟨K, hK⟩ := hU.tsum_cond_replicate_false_le
-  exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top hK
 
 end SOA.Solomonoff

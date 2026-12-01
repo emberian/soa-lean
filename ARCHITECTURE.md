@@ -27,12 +27,11 @@ Rules:
 
 - `SOA/Selection/**` is an applied layer like `SOA/Papers/**`: it may import paper modules (e.g. `Papers/Olum`, `Papers/Mariven`); nothing in `Solomonoff`, `Stream` or `Problems` may import it.
 
-## The toys (to be deleted once their faithful content is ported)
+## The toys
 
-`SOA/FourWorld.lean` (the former toy root), `SOA/General.lean`, `ContentAddressed`,
-`InfoCriterion`, `Sculpture`, `Decision`, `Multiverse`, `Shadow`, `Simulation`,
-`UDASSA`, `Infinite`, `FNC` (until `Infinite` is ported), `Papers/Incubator/Machine` (its generic
-L-dependence instance and its link to the toy), and the deprecated aliases.
+None. Every toy module has been deleted (purge log below). `SOA/` holds only the audited
+layers `Solomonoff`, `Stream`, `Problems`, the applied layers `Papers`, `Selection`, `Bell`, and
+the umbrella.
 
 ### Purge log
 
@@ -51,12 +50,35 @@ L-dependence instance and its link to the toy), and the deprecated aliases.
   `Decomposition.lean` are `SOA/Papers/Incubator/Machine.lean`, which still imports the toy
   `SOA.FourWorld` for `cond_eq_labelPost`. `Decomposition.lean` no longer depends on it.
 - **`SOA/Solomonoff/BridgeMixture.lean`** holds `Bridge`, `joint` and `post`, cut out of
-  `SOA/General.lean` so that `Decomposition.lean` imports no toy. They keep the namespace
-  `SOA.General` while the toys that use them exist; rename when `General.lean` is deleted.
+  `SOA/General.lean` so that `Decomposition.lean` imports no toy. Now `SOA.Solomonoff.Bridge`,
+  `SOA.Solomonoff.Bridge.joint`, `SOA.Solomonoff.Bridge.post`.
 - `SOA/Problems/Basic.lean` holds `Coin`, `Side`, `World` (namespace `SOA.Problems`), so no
   problem model imports the toy root.
 
-Faithful content to port (per the audits): the impossibility core and its source-slip findings;
+- **Final purge (2026-12-01, lane C2, plan `lanes/depth/toys.md`).** Deleted all twelve toy
+  modules: `FourWorld`, `General`, `ContentAddressed`, `InfoCriterion`, `Sculpture`, `Decision`,
+  `Multiverse`, `Shadow`, `Simulation`, `UDASSA`, `Infinite`, `FNC`, and
+  `Papers/Armstrong/DSIA.lean` (folded in). Ported, on the audited layers:
+  - `Infinite` → `Papers/Neal/Infinite.lean` (FNC with infinite populations on
+    `Measure.infinitePi`; `matchProbE ε ⊤ = 1` is no longer stipulated: `fncPostE_top` follows from
+    `infinitePi_someMatch` and needs `ν A ≠ 0`, which `fncPostE_top_of_measure_eq_zero` shows is
+    necessary) and `Papers/Armstrong/InfiniteWorlds.lean` (D-SIA, SIA/SSA windows, `λ ⋆ q`,
+    the Kraft counterexample, with `DSIA.lean` folded in).
+  - `Shadow` → `Stream/Death.lean` (one normalisation, `normPred`/`normalize`; `Papers/Muller/Exotic`
+    now uses it; `normalize (M U) = algPrior U`; the normalisation identity for `M U` itself,
+    `normCond_eq_tsum`). The many-observer section was not ported.
+  - `Decision` → `Papers/Armstrong/ADT.lean` (address egoist ≡ total, census egoist ≡ average,
+    the disputed bet; tied to `Betting` wallets). The four-world numeric section was not ported.
+  - `Simulation` → `Papers/Bostrom/Simulation.lean` (trilemma and (#) on Olum population models;
+    the description-length section is `Papers/Muller/Exotic`).
+  - `General`'s dilution theorem → `Papers/Olum/Population.lean`
+    (`PopulationModel.tendsto_ssa_withBystanders` and its two counterexamples).
+  - `Papers/Incubator/Machine.lean` no longer imports `FourWorld`; `cond_eq_labelPost` is gone
+    (`cond_labelA_heads` states the same number).
+  - Nothing ported from `FourWorld`, `ContentAddressed`, `InfoCriterion`, `Sculpture`,
+    `Multiverse`, `UDASSA`, `FNC` (superseded; see `lanes/depth/toys.md`).
+
+Faithful content to port (per the audits, now done): the impossibility core and its source-slip findings;
 FNC (Neal); most of Bostrom; D-SIA; the general Dutch-book criterion; the FNC/SIA/SSA parts of
 Infinite; the decision-theory correspondences (re-founded on per-person wallets).
 
@@ -71,4 +93,27 @@ Infinite; the decision-theory correspondences (re-founded on per-person wallets)
    stops) and Solomonoff normalisation (`algPrior`), not a finite toy class.
 4. **Content tests over all computable predicates**, priced by `KU` of their index, with halting
    families and bystanders who share prefixes.
-5. Core gaps: Levin for finite alphabets; a rate for k-step merging.
+5. Core gaps, closed: Levin's theorem holds for every `Primcodable` alphabet (`Solomonoff/Levin`),
+   and `Solomonoff/Convergence` gives the k-step rate.
+
+## Consolidation of `SOA/Solomonoff/` (lane C1, after `lanes/depth/solomonoff.md`)
+
+One copy of each construction, with the special cases as corollaries:
+
+- `Levin.lean` is the alphabet-general construction (the former `LevinAlphabet.lean`); the
+  binary theorems are its case `α = Bool`. The former binary twin is deleted.
+- `Convergence.lean` holds the one set of sequence-measure definitions (`IsSeqMeasure`, `words`,
+  `relEntropy`), the block chain rule and the k-step rate; the binary one-step theorem with its
+  sharp constant is the case `k = 1` with binary Pinsker (now in `Pinsker.lean`).
+  `BlockConvergence.lean` is gone; `wordsOfLength` is `words Bool`. `IsBitMeasure` and
+  `IsBitSemimeasure` stay as the two-term binary interface (`isSeqMeasure_iff_isBitMeasure`).
+- Müller: `Muller/OutputStream.lean` (output streams and their laws), `Muller/PriorMeasure.lean`
+  (the algorithmic prior as a measure), `Muller/Emergence.lean` (Lemma 4.3, Theorems 4.4 and
+  5.2, all horizons, each stated once for every semimeasure dominating `M U`). The one-bit
+  ladder (`PredictsAlong`) and the `Merging.lean` index are gone; `Muller.lean` is the index.
+- `SymmetryOfInformation.lean` proves the hard direction from the conditional coding theorem
+  (it now imports `Prefix/ConditionalCoding`, which no longer imports it).
+- `Semicomputable.lean` holds the standard notion and `of_iSup`; `DiscreteSemimeasure.lean`
+  has one shortest-program weight lemma for `KP` and conditional `K`. `SemicomputableStandard`,
+  `TwoPowNeg` (into `Complexity`), `Audit` (into `Combinators`), `ProgramLDependence` (into
+  `LDependence`) and `Randomness/Dichotomy` (into `LevinSchnorr`) are folded.

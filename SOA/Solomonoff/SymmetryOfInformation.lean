@@ -1,4 +1,4 @@
-import SOA.Solomonoff.ConditionalComplexity
+import SOA.Solomonoff.Prefix.ConditionalCoding
 
 /-!
 # Symmetry of information
@@ -21,18 +21,17 @@ Concatenate a program `p` for `x` with a program for `y` given `(x, p)`
 ## The hard direction
 
 By the coding theorem in sum form (`PrefixMachine.Optimal.tsum_programs_le`), the programs `r`
-of `P` whose output has first component `x` have total weight at most `2 ^ c * 2^{-K(x)}`. Under
-the condition `(x, k)`, request a program of length `|r| + c - k` for `y` whenever `P` is seen
-to halt on `r` with output `(x, y)` (`SymmetryOfInformation.requests`). For `k = K(x)` the
-requests weigh at most `1`, so conditional Kraft–Chaitin (`CondPrefixMachine.K_ofRequests_le`)
-honours all of them: `K(x) + K(y | x, K(x)) ≤ K(x, y) + c`
-(`PrefixMachine.Optimal.exists_condPrefixMachine`). For other `k` the requests may overflow,
-which the allocator tolerates.
+of `P` whose output has first component `x` have total weight at most `2 ^ c * 2^{-K(x)}`, and so
+do the weights `2^{-K(x, y)}`, summed over `y` (`PrefixMachine.tsum_twoPowNeg_KP_pair_le`). So
+the lower semicomputable `μ (x, k) y = 2^{k - c} 2^{-K(x, y)}` has a row summing to at most `1`
+at `k = K(x)`, and the conditional coding theorem
+(`CondPrefixMachine.Optimal.le_twoPowNeg_K`, which allows the other rows to overflow) gives
+`K(x) + K(y | x, K(x)) ≤ K(x, y) + c` (`PrefixMachine.Optimal.add_K_le_KP`).
 
 ## Main results
 
 * `PrefixMachine.Optimal.KP_pair_le`, `PrefixMachine.Optimal.KP_pair_le_length`: easy direction.
-* `PrefixMachine.Optimal.exists_condPrefixMachine`: hard direction.
+* `PrefixMachine.Optimal.add_K_le_KP`: hard direction.
 * `symmetry_of_information`: both, for optimal machines.
 -/
 
@@ -259,218 +258,81 @@ theorem PrefixMachine.Optimal.KP_pair_le_length {P : PrefixMachine (α × β)} (
 
 /-! ### The hard direction -/
 
-namespace SymmetryOfInformation
-
-variable (P : PrefixMachine (α × β)) (c : ℕ)
-
-/-- `s` is the first stage at which `P` is seen to halt on `r`. -/
-noncomputable def firstHalt (s : ℕ) (r : List Bool) : Bool :=
-  (stageEval P.comp s r).isSome && (s == 0 || !(stageEval P.comp (s - 1) r).isSome)
-
-/-- The request made at stage `⟨r, s⟩` under the condition `(x, k)`, given that `P` outputs `xy`
-on `r`. -/
-noncomputable def requestAt (xk : α × ℕ) (s : ℕ) (r : List Bool) (xy : α × β) : Option (ℕ × β) :=
-  bif firstHalt P s r && (decide (encode xy.1 = encode xk.1) && decide (xk.2 ≤ r.length + c)) then
-    some (r.length + c - xk.2, xy.2)
-  else none
-
-/-- The requests under the condition `(x, k)`: a program of length `|r| + c - k` for `y`, for
-each program `r` of `P` with output `(x, y)`, issued at the stage where `r` first halts. -/
-noncomputable def requests (xk : α × ℕ) (n : ℕ) : Option (ℕ × β) :=
-  (decode₂ (List Bool) n.unpair.1).bind fun r =>
-    (stageEval P.comp n.unpair.2 r).bind (requestAt P c xk n.unpair.2 r)
-
-theorem computable₂_requests : Computable₂ (requests P c) := by
-  have hfirst : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β =>
-      firstHalt P d.1.1.2.unpair.2 d.1.2 := by
-    have hS : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β => d.1.1.2.unpair.2 :=
-      Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst)))
-    have hR : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β => d.1.2 :=
-      Primrec.snd.comp Primrec.fst
-    have h1 : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β =>
-        (stageEval P.comp d.1.1.2.unpair.2 d.1.2).isSome :=
-      Primrec.option_isSome.comp ((primrec_stageEval P.comp).comp hS hR)
-    have h2 : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β =>
-        (d.1.1.2.unpair.2 == 0) := Primrec.beq.comp hS (Primrec.const 0)
-    have h3 : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β =>
-        !(stageEval P.comp (d.1.1.2.unpair.2 - 1) d.1.2).isSome :=
-      Primrec.not.comp (Primrec.option_isSome.comp ((primrec_stageEval P.comp).comp
-        (Primrec.nat_sub.comp hS (Primrec.const 1)) hR))
-    exact Primrec.and.comp h1 (Primrec.or.comp h2 h3)
-  have hK : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β => d.1.1.1.2 :=
-    Primrec.snd.comp (Primrec.fst.comp (Primrec.fst.comp Primrec.fst))
-  have hL : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β => d.1.2.length + c :=
-    Primrec.nat_add.comp (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))
-      (Primrec.const c)
-  have heq : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β =>
-      decide (encode d.2.1 = encode d.1.1.1.1) :=
-    Primrec.eq.decide.comp (Primrec.encode.comp (Primrec.fst.comp Primrec.snd))
-      (Primrec.encode.comp (Primrec.fst.comp (Primrec.fst.comp (Primrec.fst.comp Primrec.fst))))
-  have hle : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β =>
-      decide (d.1.1.1.2 ≤ d.1.2.length + c) := Primrec.nat_le.decide.comp hK hL
-  have hat : Primrec fun d : (((α × ℕ) × ℕ) × List Bool) × α × β =>
-      requestAt P c d.1.1.1 d.1.1.2.unpair.2 d.1.2 d.2 :=
-    Primrec.cond (Primrec.and.comp hfirst (Primrec.and.comp heq hle))
-      (Primrec.option_some.comp (Primrec.pair (Primrec.nat_sub.comp hL hK)
-        (Primrec.snd.comp Primrec.snd)))
-      (Primrec.const none)
-  have hin : Primrec fun b : ((α × ℕ) × ℕ) × List Bool =>
-      (stageEval P.comp b.1.2.unpair.2 b.2).bind (requestAt P c b.1.1 b.1.2.unpair.2 b.2) :=
-    Primrec.option_bind ((primrec_stageEval P.comp).comp
-      (Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.fst))) Primrec.snd)
-      hat.to₂
-  have h : Primrec fun a : (α × ℕ) × ℕ => requests P c a.1 a.2 :=
-    Primrec.option_bind (Primrec.decode₂.comp (Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)))
-      hin.to₂
-  exact h.to_comp
-
-variable {P c}
-
-theorem firstHalt_unique {s s' : ℕ} {r : List Bool} (h : firstHalt P s r = true)
-    (h' : firstHalt P s' r = true) : s = s' := by
-  have key : ∀ {s s' : ℕ}, s < s' → firstHalt P s r = true → firstHalt P s' r = true → False := by
-    intro s s' hlt h h'
-    simp only [firstHalt, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true',
-      ← Bool.not_eq_true] at h h'
-    rcases h'.2 with h0 | hn
-    · omega
-    · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 h.1
-      exact hn (by rw [stageEval_mono (by omega : s ≤ s' - 1) hv]; rfl)
-  rcases lt_trichotomy s s' with hlt | heq | hgt
-  · exact (key hlt h h').elim
-  · exact heq
-  · exact (key hgt h' h).elim
-
-/-- Every program `r` of `P` with output `(x, y)` and `k ≤ |r| + c` triggers a request. -/
-theorem exists_requests_eq {r : List Bool} {x : α} {y : β} {k : ℕ} (hr : (x, y) ∈ P.run r)
-    (hk : k ≤ r.length + c) : ∃ n, requests P c (x, k) n = some (r.length + c - k, y) := by
-  obtain ⟨s₀, hs₀⟩ := stageEval_complete (hf := P.comp) hr
-  have hex : ∃ s, (stageEval P.comp s r).isSome = true := ⟨s₀, by rw [hs₀]; rfl⟩
-  classical
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 (Nat.find_spec hex)
-  obtain rfl : v = (x, y) := Part.mem_unique (stageEval_sound hv) hr
-  have hfirst : firstHalt P (Nat.find hex) r = true := by
-    simp only [firstHalt, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true',
-      ← Bool.not_eq_true]
-    refine ⟨Nat.find_spec hex, ?_⟩
-    by_cases h0 : Nat.find hex = 0
-    · exact .inl h0
-    · exact .inr (Nat.find_min hex (by omega))
-  refine ⟨Nat.pair (encode r) (Nat.find hex), ?_⟩
-  simp [requests, requestAt, hv, hfirst, hk]
-
-theorem inv_two_pow_sub {m k : ℕ} (c : ℕ) (h : k ≤ m + c) :
-    (2⁻¹ : ℝ≥0∞) ^ (m + c - k) = 2 ^ k * 2⁻¹ ^ c * 2⁻¹ ^ m := by
-  obtain ⟨d, hd⟩ : ∃ d, m + c = k + d := ⟨m + c - k, by omega⟩
-  rw [mul_assoc, ← pow_add, add_comm c m, hd, Nat.add_sub_cancel_left, pow_add, ← mul_assoc,
-    ← mul_pow, ENNReal.mul_inv_cancel (by simp) (by simp), one_pow, one_mul]
-
 open Classical in
-/-- The requests under the condition `(x, k)` weigh at most `2 ^ k * 2^{-c}` times the total
-weight of the programs of `P` whose output has first component `x`. -/
-theorem tsum_reqWeight_requests_le (x : α) (k : ℕ) :
-    ∑' n, reqWeight (lengths (requests P c (x, k)) n) ≤
-      2 ^ k * 2⁻¹ ^ c * ∑' r : List Bool,
-        (if x ∈ (P.map Prod.fst Computable.fst).run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) := by
-  have hterm : ∀ (r : List Bool) (s : ℕ),
-      reqWeight (((stageEval P.comp s r).bind (requestAt P c (x, k) s r)).map Prod.fst) ≤
-        if firstHalt P s r = true then
-          2 ^ k * 2⁻¹ ^ c * (if x ∈ (P.map Prod.fst Computable.fst).run r then
-            (2⁻¹ : ℝ≥0∞) ^ r.length else 0)
-        else 0 := by
-    intro r s
-    rcases hv : stageEval P.comp s r with - | xy
-    · simp
-    · rw [Option.bind_some, requestAt]
-      by_cases hf : firstHalt P s r = true
-      · by_cases hx : encode xy.1 = encode x
-        · by_cases hk : k ≤ r.length + c
-          · have hmem : x ∈ (P.map Prod.fst Computable.fst).run r :=
-              (Part.mem_map_iff _).2 ⟨xy, stageEval_sound hv, encode_injective hx⟩
-            simp [hf, hx, hk, hmem, inv_two_pow_sub c hk]
-          · simp [hf, hx, hk]
-        · simp [hf, hx]
-      · simp [hf]
-  have hsum : ∀ r : List Bool,
-      ∑' s, reqWeight (((stageEval P.comp s r).bind (requestAt P c (x, k) s r)).map Prod.fst) ≤
-        2 ^ k * 2⁻¹ ^ c * (if x ∈ (P.map Prod.fst Computable.fst).run r then
-          (2⁻¹ : ℝ≥0∞) ^ r.length else 0) := by
-    intro r
-    refine (tsum_le_tsum (hterm r)).trans ?_
-    by_cases h : ∃ s, firstHalt P s r = true
-    · obtain ⟨s₀, hs₀⟩ := h
-      rw [tsum_eq_single s₀ fun s hs => ite_eq_right fun hi => hs (firstHalt_unique hi hs₀),
-        ite_eq_left hs₀]
-    · have : ∀ s : ℕ, (if firstHalt P s r = true then
-          2 ^ k * 2⁻¹ ^ c * (if x ∈ (P.map Prod.fst Computable.fst).run r then
-            (2⁻¹ : ℝ≥0∞) ^ r.length else 0) else 0) = 0 :=
-        fun s => ite_eq_right fun hs => h ⟨s, hs⟩
-      simp only [this, tsum_zero, zero_le]
-  calc ∑' n, reqWeight (lengths (requests P c (x, k)) n)
-      = ∑' (i : ℕ) (s : ℕ), (decode₂ (List Bool) i).elim 0 fun r =>
-          reqWeight (((stageEval P.comp s r).bind (requestAt P c (x, k) s r)).map Prod.fst) := by
-        rw [← tsum_unpair]
-        refine tsum_congr fun n => ?_
-        rw [lengths, requests]
-        rcases decode₂ (List Bool) n.unpair.1 with - | r <;> rfl
-    _ ≤ ∑' i : ℕ, (decode₂ (List Bool) i).elim 0 fun r => 2 ^ k * 2⁻¹ ^ c *
-          (if x ∈ (P.map Prod.fst Computable.fst).run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) := by
-        refine tsum_le_tsum fun i => ?_
-        rcases decode₂ (List Bool) i with - | r
-        · simp
-        · exact hsum r
-    _ = _ := by rw [tsum_decode₂_elim, ENNReal.tsum_mul_left]
+/-- The weights `2^{-K(x, y)}` with first component `x` are at most the total weight of the
+programs of `P` whose output has first component `x`. -/
+theorem PrefixMachine.tsum_twoPowNeg_KP_pair_le (P : PrefixMachine (α × β)) (x : α) :
+    ∑' y, twoPowNeg (P.KP (x, y)) ≤ ∑' r : List Bool,
+      (if x ∈ (P.map Prod.fst Computable.fst).run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) := by
+  calc ∑' y, twoPowNeg (P.KP (x, y))
+      ≤ ∑' y, ∑' r : List Bool, (if (x, y) ∈ P.run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) := by
+        refine tsum_le_tsum fun y => ?_
+        by_cases hK : P.KP (x, y) = ⊤
+        · rw [hK, twoPowNeg_top]; exact zero_le
+        obtain ⟨r, hr, hrl⟩ := P.exists_eq_KP hK
+        refine le_trans (le_of_eq ?_) (ENNReal.le_tsum r)
+        rw [← hrl, twoPowNeg_coe, if_pos hr]
+    _ = ∑' r : List Bool, ∑' y, (if (x, y) ∈ P.run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) :=
+        tsum_comm
+    _ ≤ _ := by
+        refine tsum_le_tsum fun r => ?_
+        by_cases h : ∃ y, (x, y) ∈ P.run r
+        · obtain ⟨y, hy⟩ := h
+          have hm : x ∈ (P.map Prod.fst Computable.fst).run r :=
+            (Part.mem_map_iff _).2 ⟨(x, y), hy, rfl⟩
+          rw [tsum_eq_single y fun y' hy' =>
+            if_neg fun h' => hy' (congrArg Prod.snd (Part.mem_unique h' hy)), if_pos hy, if_pos hm]
+        · have h0 : ∀ y, (if (x, y) ∈ P.run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) = 0 :=
+            fun y => if_neg fun h' => h ⟨y, h'⟩
+          simp only [h0, tsum_zero, zero_le]
 
-end SymmetryOfInformation
-
-open SymmetryOfInformation in
-/-- **Symmetry of information, hard direction.** For an optimal prefix machine `V` and any
-prefix machine `P` on pairs there is a conditional prefix machine `W₀` with
-`K(x) + K_{W₀}(y | x, K(x)) ≤ K_P(x, y) + c`. -/
-theorem PrefixMachine.Optimal.exists_condPrefixMachine {V : PrefixMachine α} (hV : V.Optimal)
-    (P : PrefixMachine (α × β)) :
-    ∃ (W₀ : CondPrefixMachine (α × ℕ) β) (c : ℕ), ∀ (x : α) (y : β) (k : ℕ), V.KP x = k →
-      k + W₀.K (x, k) y ≤ P.KP (x, y) + c := by
+/-- **Symmetry of information, hard direction**, from the conditional coding theorem. Let `V`
+and `W` be optimal and `P` any prefix machine on pairs. The function
+`μ (x, k) y = 2^{k - c} 2^{-K_P(x, y)}` is lower semicomputable, and its row at `k = K(x)` sums to
+at most `1` by the coding theorem in sum form (`PrefixMachine.Optimal.tsum_programs_le`, with
+constant `c`); the rows at other `k` may overflow, which `CondPrefixMachine.Optimal.le_twoPowNeg_K`
+allows. So `K(x) + K(y | x, K(x)) ≤ K_P(x, y) + O(1)`. -/
+theorem PrefixMachine.Optimal.add_K_le_KP {V : PrefixMachine α} (hV : V.Optimal)
+    {W : CondPrefixMachine (α × ℕ) β} (hW : W.Optimal) (P : PrefixMachine (α × β)) :
+    ∃ c : ℕ, ∀ (x : α) (y : β) (k : ℕ), V.KP x = k → k + W.K (x, k) y ≤ P.KP (x, y) + c := by
   classical
   obtain ⟨c, hc⟩ := hV.tsum_programs_le (P.map Prod.fst Computable.fst)
-  refine ⟨.ofRequests (requests P c) (computable₂_requests P c), c, fun x y k hk => ?_⟩
+  have hpow2 : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
+  have hμ : LowerSemicomputable fun p : (α × ℕ) × β =>
+      ((2 ^ p.1.2 : ℕ) : ℝ≥0∞) / ((2 ^ c : ℕ) : ℝ≥0∞) * twoPowNeg (P.KP (p.1.1, p.2)) :=
+    (LowerSemicomputable.of_computable (g := fun p : (α × ℕ) × β => (2 ^ p.1.2, 2 ^ c))
+      (Computable.pair (hpow2.to_comp.comp (Computable.const 2)
+        (Computable.snd.comp Computable.fst)) (Computable.const _))).mul
+      (P.lowerSemicomputable_twoPowNeg_KP.comp
+        (Computable.pair (Computable.fst.comp Computable.fst) Computable.snd))
+  obtain ⟨c', hc'⟩ := hW.le_twoPowNeg_K (μ := fun (z : α × ℕ) (y : β) =>
+    ((2 ^ z.2 : ℕ) : ℝ≥0∞) / ((2 ^ c : ℕ) : ℝ≥0∞) * twoPowNeg (P.KP (z.1, y))) hμ
+  refine ⟨c + c', fun x y k hk => ?_⟩
+  have hpow : ∀ n : ℕ, (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ n = 1 := fun n => by
+    rw [← mul_pow, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
+  have hA : ((2 ^ k : ℕ) : ℝ≥0∞) / ((2 ^ c : ℕ) : ℝ≥0∞) = 2 ^ k * 2⁻¹ ^ c := by
+    rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
   have hbound := hc x
   rw [hk, twoPowNeg_coe] at hbound
-  by_cases hK : P.KP (x, y) = ⊤
-  · rw [hK, top_add]; exact le_top
-  obtain ⟨r, hr, hrl⟩ := P.exists_eq_KP hK
-  -- the single program `r` already forces `k ≤ |r| + c`
-  have hkr : k ≤ r.length + c := by
-    by_contra hcon
-    rw [not_le] at hcon
-    have h1 : (2⁻¹ : ℝ≥0∞) ^ r.length ≤ 2 ^ c * 2⁻¹ ^ k := by
-      have hm : x ∈ (P.map Prod.fst Computable.fst).run r :=
-        (Part.mem_map_iff _).2 ⟨(x, y), hr, rfl⟩
-      refine le_trans ?_ hbound
-      refine le_trans (le_of_eq ?_) (le_tsum _ r)
-      simp only [hm, ↓reduceIte]
-    obtain ⟨d, rfl⟩ : ∃ d, k = c + (r.length + 1 + d) := ⟨k - (r.length + c + 1), by omega⟩
-    rw [pow_add (2⁻¹ : ℝ≥0∞) c, ← mul_assoc, ← mul_pow,
-      ENNReal.mul_inv_cancel (by simp) (by simp), one_pow, one_mul] at h1
-    have h2 : (2⁻¹ : ℝ≥0∞) ^ (r.length + 1 + d) ≤ 2⁻¹ ^ (r.length + 1) :=
-      pow_le_pow_right_of_le_one' (by norm_num) (Nat.le_add_right _ _)
-    have h3 : (2⁻¹ : ℝ≥0∞) ^ (r.length + 1) < 2⁻¹ ^ r.length := by
-      rw [← inv_two_pow_succ_add_self r.length]
-      exact ENNReal.lt_add_right (by simp) (by simp)
-    exact absurd (h1.trans h2) (not_le.2 h3)
-  obtain ⟨n, hn⟩ := exists_requests_eq (c := c) hr hkr
-  have hsum : ∑' i, reqWeight (lengths (requests P c (x, k)) i) ≤ 1 := by
-    refine (tsum_reqWeight_requests_le x k).trans ?_
-    refine (mul_le_mul_right hbound _).trans (le_of_eq ?_)
-    rw [mul_assoc, ← mul_assoc ((2⁻¹ : ℝ≥0∞) ^ c), ← mul_pow,
-      ENNReal.inv_mul_cancel (by simp) (by simp), one_pow, one_mul, ← mul_pow,
-      ENNReal.mul_inv_cancel (by simp) (by simp), one_pow]
-  have hKW := CondPrefixMachine.K_ofRequests_le (computable₂_requests P c) hsum hn
-  calc (k : ℕ∞) + (CondPrefixMachine.ofRequests (requests P c) (computable₂_requests P c)).K
-        (x, k) y ≤ k + (r.length + c - k : ℕ) := add_le_add_right hKW _
-    _ = P.KP (x, y) + c := by
-        rw [← hrl]
-        exact_mod_cast Nat.add_sub_cancel' hkr
+  have hrow : ∑' y, ((2 ^ (x, k).2 : ℕ) : ℝ≥0∞) / ((2 ^ c : ℕ) : ℝ≥0∞) *
+      twoPowNeg (P.KP ((x, k).1, y)) ≤ 1 := by
+    rw [ENNReal.tsum_mul_left, hA]
+    calc 2 ^ k * 2⁻¹ ^ c * ∑' y, twoPowNeg (P.KP (x, y))
+        ≤ 2 ^ k * 2⁻¹ ^ c * (2 ^ c * 2⁻¹ ^ k) :=
+          mul_le_mul_right ((P.tsum_twoPowNeg_KP_pair_le x).trans hbound) _
+      _ = (2 ^ k * 2⁻¹ ^ k) * (2 ^ c * 2⁻¹ ^ c) := by ring
+      _ = 1 := by rw [hpow, hpow, one_mul]
+  have h := hc' (x, k) hrow y
+  rw [hA] at h
+  refine le_add_of_twoPowNeg_le ?_
+  rw [twoPowNeg_add, twoPowNeg_coe]
+  calc twoPowNeg (P.KP (x, y))
+      = (2 ^ c * 2⁻¹ ^ k) * (2 ^ k * 2⁻¹ ^ c * twoPowNeg (P.KP (x, y))) := by
+        rw [show (2 : ℝ≥0∞) ^ c * 2⁻¹ ^ k * (2 ^ k * 2⁻¹ ^ c * twoPowNeg (P.KP (x, y))) =
+          (2 ^ k * 2⁻¹ ^ k) * (2 ^ c * 2⁻¹ ^ c) * twoPowNeg (P.KP (x, y)) by ring,
+          hpow, hpow, one_mul, one_mul]
+    _ ≤ (2 ^ c * 2⁻¹ ^ k) * (2 ^ c' * twoPowNeg (W.K (x, k) y)) := mul_le_mul_right h _
+    _ = 2 ^ (c + c') * (2⁻¹ ^ k * twoPowNeg (W.K (x, k) y)) := by rw [pow_add]; ring
 
 /-! ### Symmetry of information -/
 
@@ -485,20 +347,14 @@ theorem symmetry_of_information {P : PrefixMachine (α × β)} (hP : P.Optimal)
       P.KP (x, y) ≤ V.KP x + W.K (x, (V.KP x).toNat) y + c ∧
         V.KP x + W.K (x, (V.KP x).toNat) y ≤ P.KP (x, y) + c := by
   obtain ⟨c₁, h₁⟩ := hP.KP_pair_le_length V W
-  obtain ⟨W₀, c₂, h₂⟩ := hV.exists_condPrefixMachine P
-  obtain ⟨c₃, h₃⟩ := hW W₀
-  refine ⟨max c₁ (c₂ + c₃), fun x y => ?_⟩
+  obtain ⟨c₂, h₂⟩ := hV.add_K_le_KP hW P
+  refine ⟨max c₁ c₂, fun x y => ?_⟩
   have hk : V.KP x = ((V.KP x).toNat : ℕ∞) := (ENat.natCast_toNat (hV.KP_lt_top x).ne).symm
   generalize (V.KP x).toNat = k at hk ⊢
   rw [hk]
   constructor
-  · exact (h₁ x y k hk).trans (add_le_add_right (by exact_mod_cast le_max_left c₁ (c₂ + c₃)) _)
-  · calc (k : ℕ∞) + W.K (x, k) y ≤ k + (W₀.K (x, k) y + c₃) := add_le_add_right (h₃ _ _) _
-      _ = k + W₀.K (x, k) y + c₃ := (add_assoc _ _ _).symm
-      _ ≤ P.KP (x, y) + c₂ + c₃ := add_le_add_left (h₂ x y k hk) _
-      _ = P.KP (x, y) + (c₂ + c₃ : ℕ) := by rw [add_assoc, Nat.cast_add]
-      _ ≤ P.KP (x, y) + (max c₁ (c₂ + c₃) : ℕ) :=
-        add_le_add_right (by exact_mod_cast le_max_right c₁ (c₂ + c₃)) _
+  · exact (h₁ x y k hk).trans (add_le_add_right (by exact_mod_cast le_max_left c₁ c₂) _)
+  · exact (h₂ x y k hk).trans (add_le_add_right (by exact_mod_cast le_max_right c₁ c₂) _)
 
 /-- Optimal machines of all three kinds exist, so `symmetry_of_information` is not vacuous. -/
 example (α β : Type) [Primcodable α] [Primcodable β] :
@@ -514,5 +370,5 @@ example (α β : Type) [Primcodable α] [Primcodable β] :
 end SOA.Solomonoff
 
 #print axioms SOA.Solomonoff.PrefixMachine.Optimal.KP_pair_le
-#print axioms SOA.Solomonoff.PrefixMachine.Optimal.exists_condPrefixMachine
+#print axioms SOA.Solomonoff.PrefixMachine.Optimal.add_K_le_KP
 #print axioms SOA.Solomonoff.symmetry_of_information

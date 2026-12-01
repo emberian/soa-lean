@@ -46,7 +46,7 @@ noncomputable def normCondBit (ν : List Bool → ℝ) (x : List Bool) (b : Bool
 
 /-- The `μ`-expected squared difference of the two predictions of the bit `b` at step `t`. -/
 noncomputable def expectedSqErrorBit (μ ν : List Bool → ℝ) (b : Bool) (t : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength t, μ x * (condBit μ x b - condBit ν x b) ^ 2
+  ∑ x ∈ words Bool t, μ x * (condBit μ x b - condBit ν x b) ^ 2
 
 variable {μ ν : List Bool → ℝ}
 
@@ -134,14 +134,14 @@ variable (P : Measure Tape)
 
 /-- An integral of a function of the first `t` bits is a finite sum over words. -/
 theorem lintegral_comp_take (t : ℕ) (G : List Bool → ℝ≥0∞) :
-    ∫⁻ ω, G (ω.take t) ∂P = ∑ x ∈ wordsOfLength t, G x * P {ω | ω.take t = x} := by
+    ∫⁻ ω, G (ω.take t) ∂P = ∑ x ∈ words Bool t, G x * P {ω | ω.take t = x} := by
   have h : (fun ω : Tape => G (ω.take t)) = fun ω =>
-      ∑ x ∈ wordsOfLength t, Set.indicator {ω : Tape | ω.take t = x} (fun _ => G x) ω := by
+      ∑ x ∈ words Bool t, Set.indicator {ω : Tape | ω.take t = x} (fun _ => G x) ω := by
     funext ω
     rw [Finset.sum_eq_single (ω.take t)]
     · rw [Set.indicator_of_mem rfl]
     · exact fun x _ hx => Set.indicator_of_notMem (fun h : ω.take t = x => hx h.symm) _
-    · exact fun h => absurd (mem_wordsOfLength.2 (ω.length_take t)) h
+    · exact fun h => absurd (mem_words.2 (ω.length_take t)) h
   rw [h, lintegral_finsetSum _ fun x _ => measurable_const.indicator (measurableSet_take_eq t x)]
   exact Finset.sum_congr rfl fun x _ => lintegral_indicator_const (measurableSet_take_eq t x) _
 
@@ -188,7 +188,7 @@ theorem lintegral_sqError (ν : List Bool → ℝ) (b : Bool) (t : ℕ) :
       fun x _ => mul_nonneg measureReal_nonneg (sq_nonneg _)]
   refine Finset.sum_congr rfl fun x hx => ?_
   have hm : ENNReal.ofReal (prefixMass P x) = P {ω | ω.take t = x} := by
-    rw [prefixMass, ofReal_measureReal, mem_wordsOfLength.1 hx]
+    rw [prefixMass, ofReal_measureReal, mem_words.1 hx]
   rw [ENNReal.ofReal_mul (show 0 ≤ prefixMass P x from measureReal_nonneg), hm, mul_comm]
 
 section Dominated

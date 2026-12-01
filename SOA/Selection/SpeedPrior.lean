@@ -1,5 +1,6 @@
 import SOA.Stream.Mixture
 import SOA.Solomonoff.Search.Levin
+import SOA.Solomonoff.Complexity
 
 /-!
 # Anthropics under resource-bounded priors: toy gyms against physics with a locator
@@ -42,6 +43,9 @@ A program is modelled as an `Explanation`: a length and the output after `k` ste
   `2 ℓ_T + ⌈log₂ T_T⌉ + d ≤ 2 (ℓ_P + ℓ_L) + ⌈log₂ T_P⌉`, the posterior of physics is at most
   `2^{-d}`; along histories on which `⌈log₂ T_P⌉ - ⌈log₂ T_T⌉` grows without bound, the posterior
   of physics tends to `0`.
+* `mixS_le_two_mul_twoPowNeg_kt`: **Schmidhuber's (47)**, `S(h) ≤ 2 · 2^{-Kt(h)}` (phases from
+  `0`), with `Kt` the phase in which Levin search (`SOA.Solomonoff.Search.kt`) first outputs `h`,
+  for any family of explanations whose lengths satisfy Kraft's inequality.
 * `Example.orders_differ`: **negative test**: lengths `ℓ_T = 10`, `ℓ_P + ℓ_L = 8`, `T_T = 1`,
   `T_P = 8`: physics wins under `M`, the toy under `Kt`, physics under `S`. The three priors
   give three different orders, and `S` is not `Kt`.
@@ -346,6 +350,80 @@ theorem tendsto_famPostS_zero (j j' : ι) (hs : ℕ → List α) (hT : ∀ n, (E
     ENNReal.exists_inv_two_pow_lt hε.ne'
   filter_upwards [hgap d] with n hn
   exact (famPostS_le E j j' (hT n) (hP n) hn).trans hd.le
+
+/-! ### The speed prior is at most `2 · 2^{-Kt}` -/
+
+/-- The search task "output `h`" for a family of explanations: the explanation `j` succeeds
+within fuel `b` if its output after `b` steps begins with `h`. -/
+def outputTask (h : List α) : SOA.Solomonoff.Search.Task ι where
+  ok j b := h <+: (E j).out b
+  mono hbb hj := hj.trans ((E _).mono hbb)
+
+/-- **Schmidhuber's bound `S(x) ≤ 2^{-Kt(x)}`** ((47) of *Algorithmic theories of everything*),
+with phases indexed from `0`, which costs the factor `2`. Let the lengths of the explanations
+satisfy Kraft's inequality, as the lengths of a program space `Sp`. Then the speed prior of the
+family on `h` is at most `2 · 2^{-Kt(h)}`, where `Kt(h)` is Levin's complexity of the task
+"output `h`" (`SOA.Solomonoff.Search.kt`): the phase in which Levin search first outputs `h`.
+The phases before `Kt(h)` contribute nothing, and each later phase `i` contributes at most
+`2^{-i}` by Kraft. -/
+theorem mixS_le_two_mul_twoPowNeg_kt (Sp : SOA.Solomonoff.Search.ProgramSpace ι)
+    (hlen : ∀ j, Sp.len j = (E j).len) (h : List α) :
+    mixS E h ≤ 2 * SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.Search.kt Sp (outputTask E h)) := by
+  classical
+  set K := SOA.Solomonoff.Search.kt Sp (outputTask E h) with hK
+  have hsplit : mixS E h = ∑' i, 2⁻¹ ^ i * ∑' j, 2⁻¹ ^ (E j).len * phaseHyp (E j) i h := by
+    rw [mixS, mixture, tsum_prod', tsum_comm]
+    refine tsum_congr fun i => ?_
+    rw [← ENNReal.tsum_mul_left]
+    refine tsum_congr fun j => ?_
+    simp only [priorS]
+    ring
+  have hkraft : ∀ i, ∑ j ∈ Sp.upto i, (2⁻¹ : ℝ≥0∞) ^ Sp.len j ≤ 1 := fun i => by
+    have hterm : ∀ j ∈ Sp.upto i,
+        (2⁻¹ : ℝ≥0∞) ^ Sp.len j = 2⁻¹ ^ i * ((2 ^ (i - Sp.len j) : ℕ) : ℝ≥0∞) := by
+      intro j hj
+      obtain ⟨d, hd⟩ : ∃ d, i = Sp.len j + d := ⟨i - Sp.len j, by have := Sp.mem_upto.1 hj; omega⟩
+      rw [hd, Nat.add_sub_cancel_left, Nat.cast_pow, Nat.cast_ofNat, pow_add, mul_assoc,
+        ← mul_pow, ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow, mul_one]
+    rw [Finset.sum_congr rfl hterm, ← Finset.mul_sum, ← Nat.cast_sum]
+    calc (2⁻¹ : ℝ≥0∞) ^ i * ((∑ j ∈ Sp.upto i, 2 ^ (i - Sp.len j) : ℕ) : ℝ≥0∞)
+        ≤ 2⁻¹ ^ i * ((2 ^ i : ℕ) : ℝ≥0∞) := mul_le_mul_right (by exact_mod_cast Sp.kraft i) _
+      _ = 1 := by
+        rw [Nat.cast_pow, Nat.cast_ofNat, ← mul_pow,
+          ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
+  have hin : ∀ i : ℕ, ∑' j, 2⁻¹ ^ (E j).len * phaseHyp (E j) i h ≤
+      if K ≤ (i : ℕ∞) then 1 else 0 := fun i => by
+    by_cases hk : K ≤ (i : ℕ∞)
+    · rw [if_pos hk]
+      calc ∑' j, 2⁻¹ ^ (E j).len * phaseHyp (E j) i h
+          ≤ ∑' j, if j ∈ Sp.upto i then (2⁻¹ : ℝ≥0∞) ^ Sp.len j else 0 :=
+            tsum_le_tsum fun j => by
+              unfold phaseHyp
+              by_cases hj : (E j).len ≤ i ∧ h <+: (E j).out (2 ^ (i - (E j).len))
+              · rw [if_pos hj, if_pos (Sp.mem_upto.2 (by rw [hlen]; exact hj.1)), hlen, mul_one]
+              · rw [if_neg hj, mul_zero]; exact zero_le
+        _ = ∑ j ∈ Sp.upto i, (2⁻¹ : ℝ≥0∞) ^ Sp.len j := by
+            rw [tsum_eq_sum (s := Sp.upto i) fun j hj => if_neg hj]
+            exact Finset.sum_congr rfl fun j hj => if_pos hj
+        _ ≤ 1 := hkraft i
+    · rw [if_neg hk]
+      refine le_of_eq (tsum_eq_zero_iff.2 fun j => ?_)
+      unfold phaseHyp
+      rw [if_neg, mul_zero]
+      rintro ⟨hl, hp⟩
+      exact hk (SOA.Solomonoff.Search.kt_le_iff.2
+        ⟨j, Sp.mem_upto.2 (by rw [hlen]; exact hl), by rw [hlen]; exact hp⟩)
+  rw [hsplit]
+  calc ∑' i, 2⁻¹ ^ i * ∑' j, 2⁻¹ ^ (E j).len * phaseHyp (E j) i h
+      ≤ ∑' i : ℕ, 2⁻¹ ^ i * (if K ≤ (i : ℕ∞) then 1 else 0) :=
+        tsum_le_tsum fun i => mul_le_mul_right (hin i) _
+    _ = 2 * SOA.Solomonoff.twoPowNeg K := by
+        induction K using ENat.recTopCoe with
+        | top => simp
+        | coe k =>
+          rw [SOA.Solomonoff.twoPowNeg_coe, ← tsum_ite_inv_two_pow k]
+          refine tsum_congr fun i => ?_
+          simp only [Nat.cast_le, mul_ite, mul_one, mul_zero]
 
 /-! ### Example: three priors, three orders -/
 

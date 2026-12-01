@@ -24,7 +24,7 @@ codewords form a prefix-free set (`PrefixDecoder.isPrefixFree_codes`).
 * `PrefixDecoder P X`, `ParamMachine P α`, `PrefixDecoder.weight d a x`: the total weight
   `Σ 2^{-|q|}` of the codewords decoding to `x`.
 * `composite Wd Bd L`: the composite monotone machine.
-* `worldMeasure Wd`, `bridgeOf Bd`, `lifeKernel L`: the `General` data it determines.
+* `worldMeasure Wd`, `bridgeOf Bd`, `lifeKernel L`: the bridge data it determines.
 * `worldEvent Wd E`: the tapes whose decoded world lies in `E`.
 
 ## Main results
@@ -34,7 +34,7 @@ codewords form a prefix-free set (`PrefixDecoder.isPrefixFree_codes`).
 * `tapeMeasure_produces_inter_worldEvent`, `M_composite`: for nonempty `h`,
   `P(output begins with h, world ∈ E) = joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E`
   and `M (composite Wd Bd L) h = joint … h univ`.
-* `post_eq_cond_composite`: `General.post` is the conditional probability of the world event
+* `post_eq_cond_composite`: `Bridge.post` is the conditional probability of the world event
   given the output, under the composite machine.
 * `Simulates.dominates_joint`, `Universal.dominates_joint`: every universal machine dominates the
   mixture `joint … h univ` up to a constant `2⁻¹ ^ |prefix|`.
@@ -289,7 +289,7 @@ def composite (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
   mono := compositeRun_mono Wd Bd L
   comp := compositeRun_computable Wd Bd L
 
-/-! ### The composite's semimeasure has `General.joint`'s shape -/
+/-! ### The composite's semimeasure has `Bridge.joint`'s shape -/
 
 /-- The tapes whose world code decodes to a world in `E`. -/
 def worldEvent (Wd : PrefixDecoder Unit W) (E : Set W) : Set Tape :=
@@ -377,7 +377,7 @@ noncomputable def worldMeasure [MeasurableSpace W] (Wd : PrefixDecoder Unit W) :
   Measure.sum fun w => Wd.weight () w • Measure.dirac w
 
 /-- The bridge: in world `w`, observer `o` gets the total weight of the bridge codes naming it. -/
-noncomputable def bridgeOf (Bd : PrefixDecoder W (Option O)) : SOA.General.Bridge W O :=
+noncomputable def bridgeOf (Bd : PrefixDecoder W (Option O)) : SOA.Solomonoff.Bridge W O :=
   ⟨fun w o => Bd.weight w (some o)⟩
 
 /-- The life kernel: `K o h = M (life machine of o) h`. -/
@@ -405,12 +405,12 @@ theorem tapeMeasure_bridgeEvent [Fintype O] (Bd : PrefixDecoder W (Option O))
     · simpa using measurableSet_produces (L.toMono o) h
 
 /-- **Exact semimeasure, with a world event.** For nonempty `h`, the probability that the
-composite outputs something beginning with `h` from a world in `E` is `General.joint`. -/
+composite outputs something beginning with `h` from a world in `E` is `Bridge.joint`. -/
 theorem tapeMeasure_produces_inter_worldEvent [MeasurableSpace W] [MeasurableSingletonClass W]
     [Fintype O] (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
     (L : ParamMachine O α) {h : List α} (hh : h ≠ []) {E : Set W} (hE : MeasurableSet E) :
     tapeMeasure (Produces (composite Wd Bd L) h ∩ worldEvent Wd E) =
-      SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E := by
+      SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E := by
   have hmeas : ∀ w, MeasurableSet {ω : Tape | w ∈ E ∧ ω ∈ bridgeEvent Bd L h w} := fun w => by
     by_cases hw : w ∈ E
     · simp only [hw, true_and]
@@ -420,7 +420,7 @@ theorem tapeMeasure_produces_inter_worldEvent [MeasurableSpace W] [MeasurableSin
       · simpa using measurableSet_produces (L.toMono o) h
     · simp [hw]
   rw [produces_composite_inter_worldEvent Wd Bd L hh E, tapeMeasure_seq _ _ hmeas,
-    SOA.General.joint, ← lintegral_indicator hE, worldMeasure, lintegral_sum_measure]
+    SOA.Solomonoff.Bridge.joint, ← lintegral_indicator hE, worldMeasure, lintegral_sum_measure]
   refine tsum_congr fun w => ?_
   rw [lintegral_smul_measure, lintegral_dirac, smul_eq_mul]
   by_cases hw : w ∈ E
@@ -428,45 +428,45 @@ theorem tapeMeasure_produces_inter_worldEvent [MeasurableSpace W] [MeasurableSin
   · simp [hw]
 
 /-- **Exact semimeasure.** For nonempty `h`, `M` of the composite machine is
-`General.joint … h univ`. -/
+`Bridge.joint … h univ`. -/
 theorem M_composite [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α)
     {h : List α} (hh : h ≠ []) :
     M (composite Wd Bd L) h =
-      SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ := by
+      SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ := by
   rw [← tapeMeasure_produces_inter_worldEvent Wd Bd L hh MeasurableSet.univ,
     inter_eq_left.2 (produces_composite_subset_worldEvent Wd Bd L hh), M]
 
-/-- **`General.post` is a conditional probability of a real machine.** -/
+/-- **`Bridge.post` is a conditional probability of a real machine.** -/
 theorem post_eq_cond_composite [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α)
     {h : List α} (hh : h ≠ []) {E : Set W} (hE : MeasurableSet E) :
-    SOA.General.post (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E =
+    SOA.Solomonoff.Bridge.post (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E =
       tapeMeasure (Produces (composite Wd Bd L) h ∩ worldEvent Wd E) /
         M (composite Wd Bd L) h := by
-  rw [SOA.General.post, tapeMeasure_produces_inter_worldEvent Wd Bd L hh hE,
+  rw [SOA.Solomonoff.Bridge.post, tapeMeasure_produces_inter_worldEvent Wd Bd L hh hE,
     M_composite Wd Bd L hh]
 
 /-! ### Dominance -/
 
-/-- If `U` simulates the composite after the prefix `c`, then `U` dominates the `General`
+/-- If `U` simulates the composite after the prefix `c`, then `U` dominates the bridge
 mixture with constant `2⁻¹ ^ |c|`. -/
 theorem Simulates.dominates_joint [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     {U : MonoMachine α} {Wd : PrefixDecoder Unit W} {Bd : PrefixDecoder W (Option O)}
     {L : ParamMachine O α} {c : List Bool} (hs : Simulates U (composite Wd Bd L) c)
     {h : List α} (hh : h ≠ []) :
-    2⁻¹ ^ c.length * SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤
+    2⁻¹ ^ c.length * SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤
       M U h := by
   rw [← M_composite Wd Bd L hh]
   exact hs.dominates h
 
-/-- **Every universal machine dominates the `General` mixture** of any computable world sampler,
+/-- **Every universal machine dominates the bridge mixture** of any computable world sampler,
 bridge and life machine, with a constant independent of the history. -/
 theorem Universal.dominates_joint [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     {U : MonoMachine α} (hU : Universal U) (Wd : PrefixDecoder Unit W)
     (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α) :
     ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, h ≠ [] →
-      C * SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤ M U h := by
+      C * SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤ M U h := by
   obtain ⟨c, hc⟩ := hU (composite Wd Bd L)
   exact ⟨2⁻¹ ^ c.length, by simp, fun h hh => hc.dominates_joint hh⟩
 
@@ -530,7 +530,7 @@ def coinComposite : MonoMachine Bool := composite coinWorld coinBridge constLife
 /-- The composite's semimeasure computed by `M_composite` agrees with a direct count:
 each one-letter history has probability `1/2`. -/
 theorem M_coinComposite (b : Bool) : M coinComposite [b] = 2⁻¹ := by
-  rw [coinComposite, M_composite _ _ _ (List.cons_ne_nil _ _), SOA.General.joint,
+  rw [coinComposite, M_composite _ _ _ (List.cons_ne_nil _ _), SOA.Solomonoff.Bridge.joint,
     Measure.restrict_univ, worldMeasure, lintegral_sum_measure]
   have hK : ∀ o, lifeKernel constLife o [b] = if o = b then 1 else 0 := fun o => by
     have : Produces (constLife.toMono o) [b] = if o = b then univ else ∅ := by

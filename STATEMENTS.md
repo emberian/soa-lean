@@ -616,15 +616,16 @@ theorem chsh_signalling_no_joint :
 class of
   *factorisable* (local stochastic) models, which Hall's `I = 0` excludes; the proof is Hall's
   Appendix B (eqs. (B1)–(B6)) with the deterministic bound (B1) replaced by the bilinear bound
-  `chsh_le_point`. Excluded: the `I > 0`, `S > 0` rows (indeterministic and signalling models).
+  `chsh_le_point`. The extra generality is formal rather than substantive: a factorisable model
+  becomes deterministic with the same `M` by adjoining its local randomness to `λ` (uniformly,
+  independent of the settings); handling it directly just avoids that construction. Excluded: the `I > 0`, `S > 0` rows (indeterministic and signalling models).
   The bound is stated with `|·|` and for all eight sign patterns; Hall states one pattern.
 * `M` is Hall's: densities with respect to an arbitrary reference measure (Hall writes `∫ dλ`;
   "Integration is replaced by summation over discrete ranges of λ" is `μ = count`). The bound
   holds with the supremum over all pairs of settings; Hall's proof uses only the four pairs that
   differ in one party's setting (`(1,2), (3,4), (1,3), (2,4)` in his labels), and so does ours.
 * Fine 1982 Prop. (3): "There exists a factorizable stochastic hidden-variables model for a
-  correlation experiment if and only if there exists a deterministic hidden-variables model".
-  Here as items 1 ⇔ 2 of `tfae_local_joint_chsh`.
+  correlation experiment if and only if there exists a deterministic hidden-variable …
 ```
 
 ```lean
@@ -962,7 +963,7 @@ noncomputable def hallModel (d : Bool → Bool → Fin 5 → ℝ) (h0 : ∀ x y 
   resp x y k a b := if hallA x k = a ∧ hallB y k = b then 1 else 0
   resp_nonneg _ _ _ _ _ := by split_ifs <;> norm_num
   resp_total x y k := by
-    cases h : hallA x k <;> cases h' : hallB y k <;> simp only [Fintype.sum_bool, h, h'] <;>
+    cases h : hallA x k <;> cases h' : hallB y k <;> simp only [Fintype.sum_bool] <;>
       norm_num
   resp_measurable _ _ _ _ := measurable_of_countable _
 ```
@@ -1102,7 +1103,7 @@ noncomputable def bransModel (p : Table) (hp : IsBehaviour p) : HVModel BransSta
   dens_total x y := by
     rw [integral_count, ← hp.2 x y]
     simp only [Fintype.sum_prod_type]
-    cases x <;> cases y <;> simp [Fintype.sum_bool]
+    cases x <;> cases y <;> simp
   resp _ _ l a b := if l.2.2.1 = a ∧ l.2.2.2 = b then 1 else 0
   resp_nonneg _ _ _ _ _ := by split_ifs <;> norm_num
   resp_total _ _ l := by
@@ -1130,7 +1131,10 @@ theorem brans_mdDist {x y x' y' : Bool} (hne : (x, y) ≠ (x', y')) :
 ## `SOA/Bell/SettingInformation.lean`
 
 ```lean
-theorem shows that no local model does better.
+theorem proved here).
+* M. D. Donsker, S. R. S. Varadhan's variational formula is used only in its finite Gibbs form,
+  proved here from the log-sum inequality (no external source needed).
+-/
 ```
 
 ```lean
@@ -1216,6 +1220,15 @@ lemma tilt_eq_binKL {q : ℝ} (hq0 : 0 < q) (hq1 : q < 1) :
 ```
 
 ```lean
+/-- `D(q ‖ 3/4)` in bits is Hall–Branciard's `I_R(S) = 2 - h((4-S)/8) - ((4+S)/8) log₂ 3`
+(their eq. (29), `h` the binary entropy, `q = (4 + S)/8`), and equally Hall 2011's
+`2 - H(q/3, q/3, q/3, 1 - q)`. -/
+lemma binKL_div_log_two {q : ℝ} (h0 : 0 < q) (h1 : q < 1) :
+    binKL q / Real.log 2 =
+      2 - (-(1 - q) * Real.logb 2 (1 - q) - q * Real.logb 2 q) - q * Real.logb 2 3
+```
+
+```lean
 /-- **`D(q ‖ 3/4)` setting information is necessary** to win the CHSH game with probability
 `q ∈ [3/4, 1)` in a factorisable model. -/
 theorem HVModel.binKL_le_settingInfo (M : HVModel Λ Measure.count) (hf : M.Factorisable)
@@ -1289,9 +1302,10 @@ theorem infoModel_settingInfo (hq0' : 0 < q) (hq1' : q < 1) :
 ```
 
 ```lean
-/-- **The exact information cost of CHSH winning probability `q`**: for `3/4 ≤ q < 1`,
-`D(q ‖ 3/4)` is the least setting information of a factorisable model with winning probability
-`q` (the lower bound `HVModel.binKL_le_settingInfo` holds on every finite `Λ`). -/
+/-- **The exact information cost of CHSH winning probability `q`** (Hall–Branciard 2020,
+eq. (29), confirming the conjecture of Friedman et al. 2019): for `3/4 ≤ q < 1`, `D(q ‖ 3/4)` is
+the least setting information of a factorisable model with winning probability `q` (the lower
+bound `HVModel.binKL_le_settingInfo` holds on every finite `Λ`). -/
 theorem isLeast_settingInfo {q : ℝ} (hq : 3 / 4 ≤ q) (hq1 : q < 1) :
     IsLeast {I | ∃ M : HVModel (Fin 4) Measure.count, M.Factorisable ∧ M.winProb = q ∧
       I = M.settingInfo} (binKL q)
@@ -1300,10 +1314,20 @@ theorem isLeast_settingInfo {q : ℝ} (hq : 3 / 4 ≤ q) (hq1 : q < 1) :
 ```lean
 /-- At the Tsirelson value: a factorisable model reproducing `chsh = 2√2` with uniform settings
 carries at least `D((2+√2)/4 ‖ 3/4)` nats `= 2 - H(q/3, q/3, q/3, 1-q)` bits `≈ 0.0463` bits of
-information about the settings (Hall 2011, eq. (37)), and this is attained. -/
+information about the settings (Hall 2011, eq. (37); Hall–Branciard 2020, eq. (31)), and this
+is attained. -/
 theorem HVModel.tsirelson_settingInfo (M : HVModel Λ Measure.count) (hf : M.Factorisable)
     (h : chsh M.prob true true = 2 * Real.sqrt 2) :
     binKL ((2 + Real.sqrt 2) / 4) ≤ M.settingInfo
+```
+
+```lean
+/-- **Negative test: factorisability is needed in `HVModel.settingInfo_ge`.** The PR box as the
+response of a single hidden state carries no setting information, wins with probability `1`, and
+violates the bound at `t = 2`. -/
+theorem settingInfo_ge_fails_without_factorisability :
+    ∃ M : HVModel Unit Measure.count, M.MeasIndependent ∧ M.settingInfo = 0 ∧ M.winProb = 1 ∧
+      M.settingInfo < M.winProb * Real.log 2 - Real.log ((3 * 2 + 1) / 4)
 ```
 
 
@@ -1560,3926 +1584,159 @@ theorem isGreatest_quantum_chsh :
 ```
 
 
-## `SOA/ContentAddressed.lean`
+## `SOA/Papers/Armstrong/ADT.lean`
 
 ```lean
-class `R` is SSA(`R`) for every history.
-* `post_predCensus`: a **predicate census** ("pick uniformly among observers whose stream
-  satisfies `φ`") is SSA with reference class `select P φ`; `post_censusTarget` is the case
-  `φ = startsWith g`: SSA over the observers whose history begins with `g`. This prefix
-  reading is *not* Armstrong's rule ("the agents you could be / could have been", which
-  includes the post-anthropic copy who does not share your history): read literally after the
-  label it gives `1/3` (`lateBeauty_full`), and for §1.8 its only both-copy target is the null
-  history, diluted by bystanders (`early_null`). Matching the other copy after the divergence
-  needs a non-prefix, label-blind test (`restIsShared`, `Test.rest`).
-* `post_predHalt`, `post_haltTarget`: the **halting** version ("name an observer, output it if
-  its stream satisfies `φ`, else halt") is SIA, for every history whose continuations satisfy `φ`.
-* `post_firstTarget_self`: "output the first observer with history `g`" is existential
-  (non-indexical) conditioning at `h = g`.
-* `post_censusMix`: under a mixture of census bridges with program weights `a i`, bridge `i`
-  enters with weight `a i * evi …
+/-- The real weight `prior w · b.mass w` of the egoist's posterior on world `w`. -/
+noncomputable def egoWeight (b : E.Bridge) (w : W) : ℝ := (E.prior w * b.mass w).toReal
 ```
 
 ```lean
-/-- Who is alive in each world, and the full stream of observations of each observer. -/
-structure Population (W O α : Type*) where
-  /-- `alive w o`: observer `o` exists in world `w`. -/
-  alive : W → O → Bool
-  /-- The stream observer `o` receives in world `w`. -/
-  stream : W → O → List α
+/-- **The egoist's value** of a bet paying `f w` to each copy in world `w`: its expectation
+under the posterior of an observer whose stream the bridge outputs. -/
+noncomputable def egoValue (b : E.Bridge) (f : W → ℝ) : ℝ :=
+  (∑ w, egoWeight b w * f w) / ∑ w, egoWeight b w
 ```
 
 ```lean
-/-- The observers alive in `w` whose stream satisfies the predicate `φ`. -/
-def select (P : Population W O α) (φ : List α → Bool) (w : W) : Finset O :=
-  Finset.univ.filter fun o => P.alive w o = true ∧ φ (P.stream w o) = true
+/-- The total payoff over existing copies, under the world prior. -/
+noncomputable def totalValue (E : Experiment W O α) (f : W → ℝ) : ℝ :=
+  ∑ w, (E.prior w).toReal * (E.alive w).card * f w
 ```
 
 ```lean
-/-- The predicate "the stream begins with `g`". -/
-def startsWith [DecidableEq α] (g : List α) (s : List α) : Bool := decide (g <+: s)
+/-- The average payoff over existing copies, under the world prior. -/
+noncomputable def averageValue (E : Experiment W O α) (f : W → ℝ) : ℝ :=
+  ∑ w, (E.prior w).toReal * f w
 ```
 
 ```lean
-/-- The observers alive in `w` whose stream begins with `g`. -/
-def matching [DecidableEq α] (P : Population W O α) (g : List α) (w : W) : Finset O :=
-  select P (startsWith g) w
+theorem prior_ne_top (w : W) : E.prior w ≠ ⊤
 ```
 
 ```lean
-theorem mem_select {P : Population W O α} {φ : List α → Bool} {w : W} {o : O} :
-    o ∈ select P φ w ↔ P.alive w o = true ∧ φ (P.stream w o) = true
+theorem sum_prior_toReal : ∑ w, (E.prior w).toReal = 1
 ```
 
 ```lean
-theorem mem_matching [DecidableEq α] {P : Population W O α} {g : List α} {w : W} {o : O} :
-    o ∈ matching P g w ↔ P.alive w o = true ∧ g <+: P.stream w o
+/-- The egoist's normaliser is the probability that the bridge's rule outputs anything. -/
+theorem sum_egoWeight [Fintype α] [DecidableEq α] (b : E.Bridge) :
+    ∑ w, egoWeight b w = (∑ a, b.emit a).toReal
 ```
 
 ```lean
-/-- If every stream beginning with `h` satisfies `φ`, the observers with history `h` are among
-those selected by `φ`. -/
-theorem matching_subset_select [DecidableEq α] {P : Population W O α} {φ : List α → Bool}
-    {h : List α} (hφ : ∀ s, h <+: s → φ s = true) (w : W) :
-    matching P h w ⊆ select P φ w := fun _ ho => by
-  rw [mem_matching] at ho
-  rw [mem_select]
-  exact ⟨ho.1, hφ _ ho.2⟩
+theorem egoWeight_addressBridge (w : W) :
+    egoWeight E.addressBridge w = (E.prior w).toReal * (E.alive w).card / Fintype.card O
 ```
 
 ```lean
-/-- `Σ_o [o ∈ A]·c·[o ∈ B] = |A ∩ B|·c`. -/
-theorem sum_ite_mem_mul_ite_mem (A B : Finset O) (c : ℝ≥0∞) :
-    ∑ o, (if o ∈ A then c else 0) * (if o ∈ B then 1 else 0) = ((A ∩ B).card : ℝ≥0∞) * c
+/-- **The address-bridge egoist values a bet at its total value**, normalised by the expected
+number of copies. -/
+theorem egoValue_addressBridge (f : W → ℝ) :
+    egoValue E.addressBridge f = totalValue E f / totalValue E 1
 ```
 
 ```lean
-/-- SSA weight of world `w` for history `h` with reference class `R`: the fraction of `R w`
-that is alive with history `h`. -/
-noncomputable def ssaWeight (P : Population W O α) (R : W → Finset O) (h : List α) (w : W) :
-    ℝ≥0∞ :=
-  ((R w ∩ matching P h w).card : ℝ≥0∞) * ((R w).card : ℝ≥0∞)⁻¹
+/-- **Address egoist ≡ total utilitarian**: whenever some world with prior weight has a copy,
+the address-bridge egoist accepts exactly the bets with positive total value. -/
+theorem egoAccepts_addressBridge_iff (hpos : 0 < totalValue E 1) (f : W → ℝ) :
+    0 < egoValue E.addressBridge f ↔ 0 < totalValue E f
 ```
 
 ```lean
-/-- Counting form of the SSA weight of a predicate reference class. -/
-theorem ssaWeight_select (P : Population W O α) (φ : List α → Bool) (h : List α) (w : W) :
-    ssaWeight P (select P φ) h w =
-      ((∑ o, if P.alive w o = true ∧ φ (P.stream w o) = true ∧ h <+: P.stream w o then 1 else 0
-        : ℕ) : ℝ≥0∞) *
-      ((∑ o, if P.alive w o = true ∧ φ (P.stream w o) = true then 1 else 0 : ℕ) : ℝ≥0∞)⁻¹
+theorem egoWeight_censusBridge (hne : ∀ w, (E.alive w).Nonempty) (w : W) :
+    egoWeight E.censusBridge w = (E.prior w).toReal
 ```
 
 ```lean
-theorem select_inter_matching (P : Population W O α) (φ : List α → Bool) (h : List α) (w : W) :
-    select P φ w ∩ matching P h w = select P (fun s => φ s && startsWith h s) w
+/-- **The census-bridge egoist values a bet at its average value.** -/
+theorem egoValue_censusBridge (hne : ∀ w, (E.alive w).Nonempty) (f : W → ℝ) :
+    egoValue E.censusBridge f = averageValue E f
 ```
 
 ```lean
-/-- **Predicate census bridge**: list the observers whose stream satisfies `φ`, pick one
-uniformly. Its program weight is `≈ 2^{-K(φ)}`. -/
-noncomputable def predCensus (P : Population W O α) (φ : List α → Bool) : Bridge W O :=
-  censusBridge (select P φ)
+/-- **Census egoist ≡ average utilitarian.** -/
+theorem egoAccepts_censusBridge_iff (hne : ∀ w, (E.alive w).Nonempty) (f : W → ℝ) :
+    0 < egoValue E.censusBridge f ↔ 0 < averageValue E f
 ```
 
 ```lean
-/-- **Predicate halting bridge**: name an observer, output its stream if it satisfies `φ`,
-otherwise halt. -/
-def predHalt (P : Population W O α) (φ : List α → Bool) : Bridge W O :=
-  ⟨fun w o => if o ∈ select P φ w then 1 else 0⟩
+/-- The coin of an incubator world (`true` is heads). -/
+def coinOf : Bool → Coin
+  | true => .H
+  | false => .T
 ```
 
 ```lean
-/-- Content target `g`: census over the observers whose stream begins with `g`. -/
-noncomputable def censusTarget (P : Population W O α) (g : List α) : Bridge W O :=
-  predCensus P (startsWith g)
+theorem incubator_card_alive (w : Bool) :
+    ((incubator.alive w).card : ℝ) = bif w then 1 else 2
 ```
 
 ```lean
-/-- Orbit target (Stuart's §1.8 condition 4 with `g' = f g`): census over observers whose stream
-begins with `g` or with `g'`. -/
-noncomputable def orbitTarget (P : Population W O α) (g g' : List α) : Bridge W O :=
-  predCensus P fun s => startsWith g s || startsWith g' s
+theorem incubator_prior_toReal (w : Bool) : (incubator.prior w).toReal = 2⁻¹
 ```
 
 ```lean
-/-- Output the first (in a fixed order) observer whose stream begins with `g`. -/
-def firstTarget [LinearOrder O] (P : Population W O α) (g : List α) : Bridge W O :=
-  ⟨fun w o => if (matching P g w).min = o then 1 else 0⟩
+/-- **The total utilitarian of the incubator holds `Wallet.total`**: the total value of a coin
+bet `u` is the mean over the coin of `utility Wallet.total 0 u`. -/
+theorem incubator_totalValue (u : Bet) :
+    totalValue incubator (fun w => (u (coinOf w) : ℝ)) =
+      ((utility Wallet.total 0 u .H + utility Wallet.total 0 u .T : ℚ) : ℝ) / 2
 ```
 
 ```lean
-/-- `P_L`-weight of: the world lies in `E` and the output stream begins with `h`. Bridge
-weight on an observer who is not alive, or whose stream does not begin with `h`, is lost. -/
-noncomputable def joint (μ : Measure W) (P : Population W O α) (b : Bridge W O) (h : List α)
-    (E : Set W) : ℝ≥0∞ :=
-  ∫⁻ w in E, ∑ o, b.sel w o * (if o ∈ matching P h w then 1 else 0) ∂μ
+/-- **The census egoist of the incubator holds `Wallet.selfish`**: the average value of a coin
+bet is the mean over the coin of `utility Wallet.selfish 0 u`. -/
+theorem incubator_averageValue (u : Bet) :
+    averageValue incubator (fun w => (u (coinOf w) : ℝ)) =
+      ((utility Wallet.selfish 0 u .H + utility Wallet.selfish 0 u .T : ℚ) : ℝ) / 2
 ```
 
 ```lean
-/-- `P(world ∈ E | the stream begins with h)`. -/
-noncomputable def post (μ : Measure W) (P : Population W O α) (b : Bridge W O) (h : List α)
-    (E : Set W) : ℝ≥0∞ :=
-  joint μ P b h E / joint μ P b h Set.univ
+theorem incubator_alive_nonempty (w : Bool) : (incubator.alive w).Nonempty
 ```
 
 ```lean
-/-- SSA posterior with reference class `R`. -/
-noncomputable def ssaPost (μ : Measure W) (P : Population W O α) (R : W → Finset O)
-    (h : List α) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, ssaWeight P R h w ∂μ) / ∫⁻ w, ssaWeight P R h w ∂μ
+theorem incubator_totalValue_one : totalValue incubator 1 = 3 / 2
 ```
 
 ```lean
-/-- SIA posterior: weight each world by the number of observers with history `h`. -/
-noncomputable def siaPost (μ : Measure W) (P : Population W O α) (h : List α) (E : Set W) :
-    ℝ≥0∞ :=
-  (∫⁻ w in E, ((matching P h w).card : ℝ≥0∞) ∂μ) / ∫⁻ w, ((matching P h w).card : ℝ≥0∞) ∂μ
+/-- The disputed bet: win `1` on heads, lose `3/4` on tails. -/
+noncomputable def disputedBet (w : Bool) : ℝ := bif w then 1 else -(3 / 4)
 ```
 
 ```lean
-/-- Existential (non-indexical) posterior: condition on "somebody has history `h`". -/
-noncomputable def existPost (μ : Measure W) (P : Population W O α) (h : List α) (E : Set W) :
-    ℝ≥0∞ :=
-  μ (E ∩ {w | (matching P h w).Nonempty}) / μ {w | (matching P h w).Nonempty}
+/-- **Where the census egoist and the total utilitarian part.** The census egoist values
+`disputedBet` at `1/8` and accepts; summed over the copies the bet loses `1/4` per experiment,
+so the total utilitarian refuses, and so does the address egoist (`-1/6`). -/
+theorem census_accepts_total_rejects :
+    egoValue incubator.censusBridge disputedBet = 1 / 8 ∧
+      totalValue incubator disputedBet = -(1 / 4) ∧
+      egoValue incubator.addressBridge disputedBet = -(1 / 6)
 ```
 
 ```lean
-/-- **A census over any reference class is SSA** with that reference class, for any history. -/
-theorem post_censusBridge (μ : Measure W) (P : Population W O α) (R : W → Finset O)
-    (h : List α) (E : Set W) :
-    post μ P (censusBridge R) h E = ssaPost μ P R h E
+/-- So the census egoist is not a total utilitarian. -/
+theorem not_forall_censusAccepts_iff_totalAccepts :
+    ¬ ∀ f : Bool → ℝ, (0 < egoValue incubator.censusBridge f ↔ 0 < totalValue incubator f)
 ```
 
 ```lean
-/-- **A predicate census bridge is SSA with reference class "observers whose stream satisfies
-`φ`".** -/
-theorem post_predCensus (μ : Measure W) (P : Population W O α) (φ : List α → Bool) (h : List α)
-    (E : Set W) :
-    post μ P (predCensus P φ) h E = ssaPost μ P (select P φ) h E
+/-- One occupied world and one empty world, prior `1/2` each. -/
+noncomputable def emptyWorld : Stream.Experiment Bool Unit Unit where
+  prior _ := 2⁻¹
+  sum_prior := by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]
+  alive w := bif w then {()} else ∅
+  reveal _ _ := ()
 ```
 
 ```lean
-/-- A census over a content target `g` is SSA over the observers whose history begins with
-`g`. -/
-theorem post_censusTarget (μ : Measure W) (P : Population W O α) (g h : List α) (E : Set W) :
-    post μ P (censusTarget P g) h E = ssaPost μ P (matching P g) h E
-```
-
-```lean
-/-- **A predicate halting bridge is SIA** for every history all of whose continuations satisfy
-`φ`. -/
-theorem post_predHalt (μ : Measure W) (P : Population W O α) {φ : List α → Bool} {h : List α}
-    (hφ : ∀ s, h <+: s → φ s = true) (E : Set W) :
-    post μ P (predHalt P φ) h E = siaPost μ P h E
-```
-
-```lean
-/-- A content target `g` followed by a halt, for a history `h` extending `g`, is SIA. -/
-theorem post_haltTarget (μ : Measure W) (P : Population W O α) {g h : List α} (hg : g <+: h)
-    (E : Set W) :
-    post μ P (predHalt P (startsWith g)) h E = siaPost μ P h E
-```
-
-```lean
-/-- **The first-match content-addressed bridge is existential conditioning** at its own
-target: the world counts once if anybody has history `g`, however many do. -/
-theorem post_firstTarget_self [LinearOrder O] (μ : Measure W) (P : Population W O α)
-    (g : List α) (E : Set W) (hS : MeasurableSet {w | (matching P g w).Nonempty}) :
-    post μ P (firstTarget P g) g E = existPost μ P g E
-```
-
-```lean
-/-- The evidence that history `h` gives a census bridge with reference class `R`
-(its likelihood for `h`). -/
-noncomputable def evidence (μ : Measure W) (P : Population W O α) (R : W → Finset O)
-    (h : List α) : ℝ≥0∞ :=
-  ∫⁻ w, ssaWeight P R h w ∂μ
-```
-
-```lean
-/-- `P_L` sums over census bridges on reference classes `R i` (targets, orbits, predicates)
-with program weights `a i ≈ 2^{-K(i)}`. -/
-noncomputable def censusMix {ι : Type*} [Fintype ι] (a : ι → ℝ≥0∞) (R : ι → W → Finset O) :
-    Bridge W O :=
-  General.mix a fun i => censusBridge (R i)
-```
-
-```lean
-/-- **The posterior under a mixture of census bridges.** Bridge `i` enters with weight
-`a i` times its evidence for `h`; unlike `General.mixture_exclusive`, that evidence depends
-on `h`. -/
-theorem post_censusMix {ι : Type*} [Fintype ι] (μ : Measure W) (P : Population W O α)
-    (a : ι → ℝ≥0∞) (R : ι → W → Finset O) (h : List α)
-    (hm : ∀ i, Measurable (ssaWeight P (R i) h)) (E : Set W) :
-    post μ P (censusMix a R) h E =
-      (∑ i, a i * ∫⁻ w in E, ssaWeight P (R i) h w ∂μ) / ∑ i, a i * evidence μ P (R i) h
-```
-
-```lean
-/-- The four worlds. -/
-abbrev World := Bool × Bool
-```
-
-```lean
-/-- Uniform prior on the four worlds. -/
-noncomputable def prior : Measure World := (4 : ℝ≥0∞)⁻¹ • Measure.count
-```
-
-```lean
-/-- The event "the coin landed heads". -/
-def headsEv : Set World := {w | w.1 = true}
-```
-
-```lean
-theorem setLIntegral_prior (f : World → ℝ≥0∞) (E : Set World) :
-    ∫⁻ w in E, f w ∂prior = 4⁻¹ * ∑ w, E.indicator f w
-```
-
-```lean
-theorem lintegral_prior (f : World → ℝ≥0∞) : ∫⁻ w, f w ∂prior = 4⁻¹ * ∑ w, f w
-```
-
-```lean
-/-- The posterior on heads for a world weighting `f`. -/
-theorem post_heads (f : World → ℝ≥0∞) :
-    (∫⁻ w in headsEv, f w ∂prior) / ∫⁻ w, f w ∂prior =
-      (f (true, true) + f (true, false)) /
-        (f (true, true) + f (true, false) + (f (false, true) + f (false, false)))
-```
-
-```lean
-/-- Symbols: a validation step, a room plaque / city of childhood, being told who your father
-is, and a bystander's unrelated life. -/
-inductive Signal
-  /-- A step of the model-validating history, the same for every experimental subject. -/
-  | validate
-  /-- The room plaque (Beauty) or the city of childhood (Sailor's child); `true` is `A`. -/
-  | room (r : Bool)
-  /-- "Your father is sailor #ID". -/
-  | told
-  /-- A bystander's life, unrelated to the experiment. -/
-  | elsewhere
-  /-- An episode of a life (canals, the American Revolution, …), indexed by `k`. -/
-  | scene (k : ℕ)
-  deriving DecidableEq
-```
-
-```lean
-/-- `Signal` as `Fin 5 ⊕ ℕ`. -/
-def Signal.equivSum : Signal ≃ Fin 5 ⊕ ℕ where
-  toFun
-    | .validate => .inl 0
-    | .room true => .inl 1
-    | .room false => .inl 2
-    | .told => .inl 3
-    | .elsewhere => .inl 4
-    | .scene k => .inr k
-  invFun
-    | .inl 0 => .validate
-    | .inl 1 => .room true
-    | .inl 2 => .room false
-    | .inl 3 => .told
-    | .inl 4 => .elsewhere
-    | .inr k => .scene k
-  left_inv x := by
-    rcases x with _ | ⟨_ | _⟩ | _ | _ | _ <;> rfl
-  right_inv x := by
-    rcases x with i | k
-    · fin_cases i <;> rfl
-    · rfl
-```
-
-```lean
-/-- Observers: the two experimental places and `n` bystanders. -/
-abbrev Agent (n : ℕ) := Bool ⊕ Fin n
-```
-
-```lean
-/-- Who exists: on tails both places are occupied, on heads only the heads-room. -/
-def aliveIn (n : ℕ) (w : World) : Agent n → Bool
-  | .inl r => !w.1 || (w.2 == r)
-  | .inr _ => true
-```
-
-```lean
-/-- The population whose experimental observer at place `r` lives `life r`. -/
-def population (n : ℕ) (life : Bool → List Signal) : Population World (Agent n) Signal :=
-  ⟨aliveIn n, fun _ o => match o with
-    | .inl r => life r
-    | .inr _ => [Signal.elsewhere]⟩
-```
-
-```lean
-/-- Figure 1: validation, then the room label. -/
-def lateLife (r : Bool) : List Signal := [Signal.validate, Signal.room r]
-```
-
-```lean
-/-- Figure 3, early-label Beauty: the room label first, then the validation history, which is
-the same for both copies. -/
-def earlyLife (r : Bool) : List Signal := [Signal.room r, Signal.validate]
-```
-
-```lean
-/-- The scene that fills the Amsterdam (`true`) or Boston (`false`) childhood. -/
-def childhood (r : Bool) : Signal := Signal.scene (if r then 0 else 1)
-```
-
-```lean
-/-- The untold Sailor's child: city of birth, then a childhood whose content differs between
-the two cities, then validation. No label-blind test matches both lives
-(`sailor_rest_not_pair`). -/
-def sailorLife (r : Bool) : List Signal := [Signal.room r, childhood r, Signal.validate]
-```
-
-```lean
-/-- The told Sailor's child: as `sailorLife`, but told "your father is sailor #ID" before
-validating. The two lives still differ in content. -/
-def toldLife (r : Bool) : List Signal := [Signal.room r, childhood r, Signal.told, Signal.validate]
-```
-
-```lean
-/-- Counting the observers a predicate selects in the four-world population. -/
-theorem card_select_population (n : ℕ) (life : Bool → List Signal) (φ : List Signal → Bool)
-    (w : World) :
-    (select (population n life) φ w).card =
-      (if aliveIn n w (.inl true) = true ∧ φ (life true) = true then 1 else 0) +
-      (if aliveIn n w (.inl false) = true ∧ φ (life false) = true then 1 else 0) +
-      (if φ [Signal.elsewhere] = true then n else 0)
-```
-
-```lean
-/-- The SSA weight of a predicate reference class in the four-world population. -/
-theorem ssaWeight_population (n : ℕ) (life : Bool → List Signal) (φ : List Signal → Bool)
-    (h : List Signal) (w : World) :
-    ssaWeight (population n life) (select (population n life) φ) h w =
-      ((select (population n life) (fun s => φ s && startsWith h s) w).card : ℝ≥0∞) *
-        ((select (population n life) φ w).card : ℝ≥0∞)⁻¹
-```
-
-```lean
-theorem inv_four_mul_two : (4 : ℝ≥0∞)⁻¹ * 2 = 2⁻¹
-```
-
-```lean
-/-- The arithmetic shared by the orbit and "told" mixtures. -/
-theorem orbit_algebra (a b : ℝ≥0∞) :
-    (a * 4⁻¹ + b * 4⁻¹) /
-        (a * (4⁻¹ * (1 + (1 + 1))) + b * (4⁻¹ * (1 + ((1 + 1)⁻¹ + (1 + 1)⁻¹)))) =
-      (a + b) / (3 * a + 2 * b)
-```
-
-```lean
-/-- `(a + b)/(3a + 2b) ≤ 2/5` when `b ≤ a < ∞`. -/
-theorem frac_le_two_fifths (a b : ℝ≥0∞) (hb : b ≤ a) (ha : a ≠ ⊤) :
-    (a + b) / (3 * a + 2 * b) ≤ 2 / 5
-```
-
-```lean
-/-- Late-label Beauty, target = the shared pre-label history: **halfer**. -/
-theorem lateBeauty_shared :
-    post prior (population n lateLife) (censusTarget (population n lateLife) [Signal.validate])
-      (lateLife true) headsEv = 2⁻¹
-```
-
-```lean
-/-- Late-label Beauty, target = the full room-`A` history: **thirder**. -/
-theorem lateBeauty_full :
-    post prior (population n lateLife) (censusTarget (population n lateLife) (lateLife true))
-      (lateLife true) headsEv = 3⁻¹
-```
-
-```lean
-/-- The evidence for the shared-history target and for the room-`A` target, before the label
-(`h = [validate]`) and after it (`h = lateLife true`). Before the label the shared target has
-`4/3` of the room-`A` target's evidence, after it `2/3`: **observing the label moves the bridge
-weights**, by a factor of 2. -/
-theorem lateBeauty_evidence :
-    evidence prior (population n lateLife) (select (population n lateLife)
-        (startsWith [Signal.validate])) [Signal.validate] = 1 ∧
-    evidence prior (population n lateLife) (select (population n lateLife)
-        (startsWith [Signal.validate])) (lateLife true) = 2⁻¹ ∧
-    evidence prior (population n lateLife) (select (population n lateLife)
-        (startsWith (lateLife true))) [Signal.validate] = 3 / 4 ∧
-    evidence prior (population n lateLife) (select (population n lateLife)
-        (startsWith (lateLife true))) (lateLife true) = 3 / 4
-```
-
-```lean
-/-- The three late-label targets: shared history (weight `w₀`), room `A`, room `B`. -/
-noncomputable def lateTargets (w₀ wA wB : ℝ≥0∞) : Bridge World (Agent n) :=
-  censusMix ![w₀, wA, wB] ![select (population n lateLife) (startsWith [Signal.validate]),
-    select (population n lateLife) (startsWith (lateLife true)),
-    select (population n lateLife) (startsWith (lateLife false))]
-```
-
-```lean
-/-- **Late-label Beauty under a mixture of targets**, after seeing room `A`. -/
-theorem lateBeauty_mix (w₀ wA wB : ℝ≥0∞) :
-    post prior (population n lateLife) (lateTargets n w₀ wA wB) (lateLife true) headsEv =
-      (w₀ + wA) / (2 * w₀ + 3 * wA)
-```
-
-```lean
-/-- Before the label (`h = [validate]`). -/
-theorem lateBeauty_mix_pre (w₀ wA wB : ℝ≥0∞) :
-    post prior (population n lateLife) (lateTargets n w₀ wA wB) [Signal.validate] headsEv =
-      (2 * w₀ + wA + wB) / (4 * w₀ + 3 * wA + 3 * wB)
-```
-
-```lean
-/-- **Conservation of expected evidence holds**: with symmetric room weights the answer before
-the label equals the answer after it, although the bridge weights moved
-(`lateBeauty_evidence`). -/
-theorem lateBeauty_pre_eq_post (w₀ w₁ : ℝ≥0∞) :
-    post prior (population n lateLife) (lateTargets n w₀ w₁ w₁) [Signal.validate] headsEv =
-      post prior (population n lateLife) (lateTargets n w₀ w₁ w₁) (lateLife true) headsEv
-```
-
-```lean
-theorem inv_div_inv_add (x y : ℝ≥0∞) (hx0 : x ≠ 0) (hxt : x ≠ ⊤) (hy0 : y ≠ 0)
-    (hyt : y ≠ ⊤) : x⁻¹ / (x⁻¹ + (y⁻¹ + y⁻¹)) = y / (y + (x + x))
-```
-
-```lean
-/-- `(n+1)⁻¹ / ((n+1)⁻¹ + 2 (n+2)⁻¹) = (n+2)/(3n+4)`, the SSA answer among `n` bystanders. -/
-theorem null_formula (n : ℕ) :
-    (1 + (n : ℝ≥0∞))⁻¹ / ((1 + (n : ℝ≥0∞))⁻¹ + ((2 + (n : ℝ≥0∞))⁻¹ + (2 + (n : ℝ≥0∞))⁻¹)) =
-      ((n : ℝ≥0∞) + 2) / (3 * n + 4)
-```
-
-```lean
-/-- Early-label Beauty, target = the null history before the divergence,
-shared with the `n` bystanders: SSA over everybody. -/
-theorem early_null :
-    post prior (population n earlyLife) (censusTarget (population n earlyLife) [])
-      (earlyLife true) headsEv = ((n : ℝ≥0∞) + 2) / (3 * n + 4)
-```
-
-```lean
-/-- Target = the history after the divergence: **thirder**. -/
-theorem early_full :
-    post prior (population n earlyLife) (censusTarget (population n earlyLife) [Signal.room true])
-      (earlyLife true) headsEv = 3⁻¹
-```
-
-```lean
-/-- §1.8 condition 4: the orbit target `{h_A, f h_A}` (`f` swaps the label): **halfer**. -/
-theorem early_orbit :
-    post prior (population n earlyLife)
-      (orbitTarget (population n earlyLife) (earlyLife true) (earlyLife false))
-      (earlyLife true) headsEv = 2⁻¹
-```
-
-```lean
-/-- The single target `h_A` (weight `a`) and the orbit `{h_A, f h_A}` (weight `b`). -/
-theorem early_orbit_mix (a b : ℝ≥0∞) :
-    post prior (population n earlyLife)
-      (censusMix ![a, b] ![select (population n earlyLife) (startsWith (earlyLife true)),
-        select (population n earlyLife)
-          fun s => startsWith (earlyLife true) s || startsWith (earlyLife false) s])
-      (earlyLife true) headsEv = (a + b) / (3 * a + 2 * b)
-```
-
-```lean
-/-- **If the pair test costs at least as much as the single test, the answer is at most
-`2/5`.** This is a conditional: a predicate bridge is priced by its test, and the pair test
-"any label, then the shared rest" is not in general dearer than "label `A`, then the shared
-rest", so `b ≤ a` is an assumption, not a consequence of describing `g` and `f`. With equal
-prices the answer is the same as for late-label Beauty (`late_eq_early`). With `b = 0` it is
-`1/3`. -/
-theorem early_orbit_mix_le (a b : ℝ≥0∞) (hb : b ≤ a) (ha : a ≠ ⊤) :
-    post prior (population n earlyLife)
-      (censusMix ![a, b] ![select (population n earlyLife) (startsWith (earlyLife true)),
-        select (population n earlyLife)
-          fun s => startsWith (earlyLife true) s || startsWith (earlyLife false) s])
-      (earlyLife true) headsEv ≤ 2 / 5
-```
-
-```lean
-/-- Likelihoods (H2): for `h_A` the single target has evidence `3/4`, the orbit `1/2`. So
-posterior odds orbit : single are `(2/3)·(b/a)`. -/
-theorem early_evidence :
-    evidence prior (population n earlyLife)
-      (select (population n earlyLife) (startsWith (earlyLife true))) (earlyLife true) = 3 / 4 ∧
-    evidence prior (population n earlyLife)
-      (select (population n earlyLife)
-        fun s => startsWith (earlyLife true) s || startsWith (earlyLife false) s)
-      (earlyLife true) = 2⁻¹
-```
-
-```lean
-/-- The halting version of the single target is SIA: thirder. -/
-theorem early_halt :
-    post prior (population n earlyLife) (predHalt (population n earlyLife)
-      (startsWith [Signal.room true])) (earlyLife true) headsEv = 3⁻¹
-```
-
-```lean
-/-- The label-blind pair test for early-label Beauty: "after the first symbol, the stream is
-the shared validation content". It matches both copies and no bystander. -/
-def restIsShared (s : List Signal) : Bool := decide (s.tail = [Signal.validate])
-```
-
-```lean
-/-- The three early-label tests, priced by their own descriptions: the pair test (weight `wP`)
-and the two full histories. -/
-noncomputable def earlyTargets (wP wA wB : ℝ≥0∞) : Bridge World (Agent n) :=
-  censusMix ![wP, wA, wB] ![select (population n earlyLife) restIsShared,
-    select (population n earlyLife) (startsWith (earlyLife true)),
-    select (population n earlyLife) (startsWith (earlyLife false))]
-```
-
-```lean
-/-- Early-label Beauty under the three tests. -/
-theorem earlyBeauty_mix (wP wA wB : ℝ≥0∞) :
-    post prior (population n earlyLife) (earlyTargets n wP wA wB) (earlyLife true) headsEv =
-      (wP + wA) / (2 * wP + 3 * wA)
-```
-
-```lean
-/-- **Order invariance at equal prices.** Late-label Beauty has the tests {shared pre-label
-prefix, full `A` history, full `B` history}; early-label Beauty has {label-blind "the rest is
-the shared content", full `A`, full `B`}. Both have one test matching the two copies and two
-matching one copy each, so if the pair test is priced like the shared prefix the posteriors
-agree. That pricing assumption is Armstrong's §1.8 condition 4 (a cheap test matching `h_A`
-and `f h_A`); `earlyBeauty_priced` derives the price comparison from `KU`. -/
-theorem late_eq_early (n : ℕ) (w wA wB : ℝ≥0∞) :
-    post prior (population n lateLife) (lateTargets n w wA wB) (lateLife true) headsEv =
-      post prior (population n earlyLife) (earlyTargets n w wA wB) (earlyLife true) headsEv
-```
-
-```lean
-/-- The predicate "I have been told my father is sailor #ID". -/
-def toldPred (s : List Signal) : Bool := decide (Signal.told ∈ s)
-```
-
-```lean
-/-- (H3) The told Sailor's children, predicate census on "told": **halfer**, although their
-lives diverge from birth. -/
-theorem told_shared :
-    post prior (population n toldLife) (predCensus (population n toldLife) toldPred)
-      (toldLife true) headsEv = 2⁻¹
-```
-
-```lean
-/-- The told child, target = own childhood `[room A]`: **thirder**. -/
-theorem told_single :
-    post prior (population n toldLife) (censusTarget (population n toldLife) [Signal.room true])
-      (toldLife true) headsEv = 3⁻¹
-```
-
-```lean
-/-- (H3) Mixture of the single test `[room A]` (weight `a`) and the "told" predicate
-(weight `c`): `(a + c)/(3a + 2c)`. -/
-theorem told_mix (a c : ℝ≥0∞) :
-    post prior (population n toldLife)
-      (censusMix ![a, c] ![select (population n toldLife) (startsWith [Signal.room true]),
-        select (population n toldLife) toldPred])
-      (toldLife true) headsEv = (a + c) / (3 * a + 2 * c)
-```
-
-```lean
-/-- The same with the single test = the child's whole history. -/
-theorem told_mix_full (a c : ℝ≥0∞) :
-    post prior (population n toldLife)
-      (censusMix ![a, c] ![select (population n toldLife) (startsWith (toldLife true)),
-        select (population n toldLife) toldPred])
-      (toldLife true) headsEv = (a + c) / (3 * a + 2 * c)
-```
-
-```lean
-/-- The label-blind test "after the first symbol, my stream is `c`". For early-label Beauty
-with `c = [validate]` it matches both copies (it is `restIsShared`); for the Sailor's children
-it matches only one. -/
-def restIs (c : List Signal) (s : List Signal) : Bool := decide (s.tail = c)
-```
-
-```lean
-theorem restIs_validate : restIs [Signal.validate] = restIsShared := rfl
-```
-
-```lean
-/-- **No label-blind rest test matches both untold children**: their lives differ after the
-first symbol. -/
-theorem sailor_rest_not_pair (c : List Signal) :
-    ¬ (restIs c (sailorLife true) = true ∧ restIs c (sailorLife false) = true)
-```
-
-```lean
-/-- The untold child's own-rest test matches only the child: **thirder**. -/
-theorem sailor_rest :
-    post prior (population n sailorLife)
-      (predCensus (population n sailorLife) (restIs (sailorLife true).tail))
-      (sailorLife true) headsEv = 3⁻¹
-```
-
-```lean
-/-- The null target (before the divergence, shared with the bystanders). -/
-theorem sailor_null :
-    post prior (population n sailorLife) (censusTarget (population n sailorLife) [])
-      (sailorLife true) headsEv = ((n : ℝ≥0∞) + 2) / (3 * n + 4)
-```
-
-```lean
-/-- Single test (weight `a`, the child's own history) plus any test `φ` that matches both
-children's lives and no bystander (weight `b`): `(a + b)/(3a + 2b)`. -/
-theorem sailor_pair_mix (φ : List Signal → Bool) (hA : φ (sailorLife true) = true)
-    (hB : φ (sailorLife false) = true) (hX : φ [Signal.elsewhere] = false) (a b : ℝ≥0∞) :
-    post prior (population n sailorLife)
-      (censusMix ![a, b] ![select (population n sailorLife) (startsWith (sailorLife true)),
-        select (population n sailorLife) φ])
-      (sailorLife true) headsEv = (a + b) / (3 * a + 2 * b)
-```
-
-```lean
-/-- Codes for tests. -/
-abbrev Test := List Signal ⊕ List Signal ⊕ (List Signal × List Signal) ⊕ Unit
-```
-
-```lean
-/-- "The stream begins with `g`". -/
-def Test.start (g : List Signal) : Test := .inl g
-```
-
-```lean
-/-- "After the first symbol the stream is `c`" (label-blind). -/
-def Test.rest (c : List Signal) : Test := .inr (.inl c)
-```
-
-```lean
-/-- "The stream begins with `g` or with `g'`". -/
-def Test.both (g g' : List Signal) : Test := .inr (.inr (.inl (g, g')))
-```
-
-```lean
-/-- "I have been told who my father is". -/
-def Test.told : Test := .inr (.inr (.inr ()))
-```
-
-```lean
-/-- What a test code means. -/
-def Test.eval : Test → List Signal → Bool
-  | .inl g, s => startsWith g s
-  | .inr (.inl c), s => restIs c s
-  | .inr (.inr (.inl (g, g'))), s => startsWith g s || startsWith g' s
-  | .inr (.inr (.inr _)), s => toldPred s
-```
-
-```lean
-/-- Drop the label from a prefix test: `start (x :: c) ↦ rest c`. -/
-def Test.dropLabel : Test → Test
-  | .inl g => Test.rest g.tail
-  | t => t
-```
-
-```lean
-theorem Test.computable_dropLabel : Computable Test.dropLabel
-```
-
-```lean
-/-- Program weight of the census bridge on test `t`. -/
-noncomputable def testWeight (U : SOA.Solomonoff.MonoMachine Test) (t : Test) : ℝ≥0∞ :=
-  SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.KU U t)
-```
-
-```lean
-theorem twoPowNeg_add_nat (k : ℕ∞) (c : ℕ) :
-    SOA.Solomonoff.twoPowNeg (k + c) = 2⁻¹ ^ c * SOA.Solomonoff.twoPowNeg k
-```
-
-```lean
-/-- **The label-blind test costs at most a constant more than the labelled one**, with one
-constant `c` for all contents `g` (`Universal.KU_map_le` applied to `Test.dropLabel`). -/
-theorem testWeight_rest_ge {U : SOA.Solomonoff.MonoMachine Test}
-    (hU : SOA.Solomonoff.Universal U) :
-    ∃ c : ℕ, ∀ g : List Signal, 2⁻¹ ^ c * testWeight U (Test.start g) ≤
-      testWeight U (Test.rest g.tail)
-```
-
-```lean
-theorem testWeight_pos {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
-    (t : Test) : testWeight U t ≠ 0
-```
-
-```lean
-theorem testWeight_ne_top (U : SOA.Solomonoff.MonoMachine Test) (t : Test) :
-    testWeight U t ≠ ⊤
-```
-
-```lean
-/-- **Kraft**: for every `ε > 0` only finitely many tests have weight at least `ε`. Hence any
-fixed test is heavier than all but finitely many single-history tests. This is the heuristic
-behind `told_priced`'s hypothesis; it is not applied to a family of lives in this file. -/
-theorem testWeight_finite (U : SOA.Solomonoff.MonoMachine Test) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
-    {t | ε ≤ testWeight U t}.Finite
-```
-
-```lean
-/-- `(1+δ)/(3+2δ) ≤ (a+b)/(3a+2b)` when `δ a ≤ b`. -/
-theorem mix_ge_of_le (a b δ : ℝ≥0∞) (ha : a ≠ 0) (hat : a ≠ ⊤) (hbt : b ≠ ⊤) (hδt : δ ≠ ⊤)
-    (h : δ * a ≤ b) : (1 + δ) / (3 + 2 * δ) ≤ (a + b) / (3 * a + 2 * b)
-```
-
-```lean
-/-- `(a+b)/(3a+2b) ≤ (1+ε)/(3+2ε)` when `b ≤ ε a`. -/
-theorem mix_le_of_le (a b ε : ℝ≥0∞) (ha : a ≠ 0) (hat : a ≠ ⊤) (hεt : ε ≠ ⊤)
-    (h : b ≤ ε * a) : (a + b) / (3 * a + 2 * b) ≤ (1 + ε) / (3 + 2 * ε)
-```
-
-```lean
-/-- **Early-label Beauty, relative to the full-history single test.** In the mixture of the
-label-blind pair test and the *full-history* single test, both weighted by `2^{-KU}`, the answer
-is at least `(1 + 2^{-c})/(3 + 2·2^{-c})`, `c` depending only on `U`. The bound is relative to
-that single test: the cheap label test `start [room A]` also matches only the `A`-copy, and
-with it included the answer tends to `1/3` for complex content (`earlyC_thirder`). -/
-theorem earlyBeauty_priced : ∃ c : ℕ, ∀ wB : ℝ≥0∞,
-    (1 + 2⁻¹ ^ c) / (3 + 2 * 2⁻¹ ^ c) ≤
-      post prior (population n earlyLife)
-        (earlyTargets n (testWeight U (Test.rest [Signal.validate]))
-          (testWeight U (Test.start (earlyLife true))) wB) (earlyLife true) headsEv
-```
-
-```lean
-/-- **Told Sailor's child, priced by complexity.** The token test `Test.told` has a fixed
-weight. Whenever the single-history test weighs at most `δ⁻¹` times it, the answer is at least
-`(1 + δ)/(3 + 2δ)`. The weight comparison is a hypothesis (see `testWeight_finite` for why it
-is expected for long lives). -/
-theorem told_priced (δ : ℝ≥0∞) (hδ : δ ≠ ⊤)
-    (h : δ * testWeight U (Test.start (toldLife true)) ≤ testWeight U Test.told) :
-    (1 + δ) / (3 + 2 * δ) ≤
-      post prior (population n toldLife)
-        (censusMix ![testWeight U (Test.start (toldLife true)), testWeight U Test.told]
-          ![select (population n toldLife) (startsWith (toldLife true)),
-            select (population n toldLife) toldPred]) (toldLife true) headsEv
-```
-
-```lean
-/-- **Untold Sailor's child, priced by complexity, under the one hypothesis that separates
-it from the told child**: every test matching both lives costs at least `log₂(1/ε)` bits more
-than the child's own history (`hpair`). That is a *lower* bound on complexity, which
-`SOA.Solomonoff.Complexity` does not provide; it is the claim that the cheapest description
-of the pair must encode both lives. Under it the answer is at most `(1 + ε)/(3 + 2ε)`. -/
-theorem untold_priced (ε : ℝ≥0∞) (hε : ε ≠ ⊤) (t : Test)
-    (hA : t.eval (sailorLife true) = true) (hB : t.eval (sailorLife false) = true)
-    (hX : t.eval [Signal.elsewhere] = false)
-    (hpair : testWeight U t ≤ ε * testWeight U (Test.start (sailorLife true))) :
-    post prior (population n sailorLife)
-      (censusMix ![testWeight U (Test.start (sailorLife true)), testWeight U t]
-        ![select (population n sailorLife) (startsWith (sailorLife true)),
-          select (population n sailorLife) t.eval]) (sailorLife true) headsEv ≤
-      (1 + ε) / (3 + 2 * ε)
-```
-
-```lean
-/-- **Two tests, general form.** A single test `φ₁` matching only the `A`-life and a pair test
-`φ₂` matching both lives (neither matching a bystander), weights `a`, `b`:
-`P(H | life true) = (a + b)/(3a + 2b)`. -/
-theorem post_two_tests (n : ℕ) (life : Bool → List Signal) (φ₁ φ₂ : List Signal → Bool)
-    (h1A : φ₁ (life true) = true) (h1B : φ₁ (life false) = false)
-    (h1X : φ₁ [Signal.elsewhere] = false) (h2A : φ₂ (life true) = true)
-    (h2B : φ₂ (life false) = true) (h2X : φ₂ [Signal.elsewhere] = false)
-    (hpB : startsWith (life true) (life false) = false)
-    (hpX : startsWith (life true) [Signal.elsewhere] = false) (a b : ℝ≥0∞) :
-    post prior (population n life)
-      (censusMix ![a, b] ![select (population n life) φ₁, select (population n life) φ₂])
-      (life true) headsEv = (a + b) / (3 * a + 2 * b)
-```
-
-```lean
-/-- Early-label Beauty with shared content `c`: the label, then `c`. -/
-def earlyC (c : List Signal) (r : Bool) : List Signal := Signal.room r :: c
-```
-
-```lean
-/-- **Early label, with the cheap label test.** Adding the single test `start [room A]`
-(weight `W`) to the label-blind pair test `rest c` (weight `b`): `(W + b)/(3W + 2b)`. -/
-theorem earlyC_mix (n : ℕ) (c : List Signal) (hc : c ≠ []) (W b : ℝ≥0∞) :
-    post prior (population n (earlyC c))
-      (censusMix ![W, b] ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
-        select (population n (earlyC c)) (Test.rest c).eval]) (earlyC c true) headsEv =
-      (W + b) / (3 * W + 2 * b)
-```
-
-```lean
-/-- **Early-label Beauty tends to the thirder answer for complex content.** For every `δ > 0`,
-all but finitely many shared contents give `P(H | h_A) ≤ (1 + δ)/(3 + 2δ)` (which tends to `1/3`
-as `δ → 0`), because the label test `start [room A]` has fixed weight while, by Kraft, the pair
-test `rest c` is light for all but finitely many `c`. -/
-theorem earlyC_thirder {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
-    (n : ℕ) {δ : ℝ≥0∞} (hδ : δ ≠ 0) (hδt : δ ≠ ⊤) :
-    {c : List Signal | c ≠ [] ∧ (1 + δ) / (3 + 2 * δ) <
-      post prior (population n (earlyC c))
-        (censusMix ![testWeight U (Test.start [Signal.room true]), testWeight U (Test.rest c)]
-          ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
-            select (population n (earlyC c)) (Test.rest c).eval])
-          (earlyC c true) headsEv}.Finite
-```
-
-```lean
-/-- Late-label Beauty with shared content `validate :: d`: the content, then the label. -/
-def lateC (d : List Signal) (r : Bool) : List Signal := Signal.validate :: d ++ [Signal.room r]
-```
-
-```lean
-/-- The contents a test could single out. -/
-def Test.candidates : Test → List (List Signal)
-  | .inl g => [g.dropLast.tail]
-  | .inr (.inl e) => [e.dropLast]
-  | .inr (.inr (.inl (g, g'))) => [g.dropLast.tail, g'.dropLast.tail]
-  | .inr (.inr (.inr _)) => []
-```
-
-```lean
-theorem eq_of_prefix_concat {g L : List Signal} {x y : Signal}
-    (h1 : g <+: L ++ [x]) (h2 : ¬ g <+: L ++ [y]) : g = L ++ [x]
-```
-
-```lean
-/-- **Every test in our language that matches exactly one late-label copy encodes the
-content**: `d` is among the test's candidates. (The told token matches both or neither.) -/
-theorem lateC_single_determines (d : List Signal) (t : Test)
-    (hA : t.eval (lateC d true) = true) (hB : t.eval (lateC d false) = false) :
-    d ∈ t.candidates
-```
-
-```lean
-/-- **Late label: single-copy tests are as light as the content is complex.** For `ε > 0`, only
-finitely many contents `d` have a test of weight `≥ ε` that matches exactly one late copy. -/
-theorem lateC_single_finite (U : SOA.Solomonoff.MonoMachine Test) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
-    {d : List Signal | ∃ t : Test, t.eval (lateC d true) = true ∧
-      t.eval (lateC d false) = false ∧ ε ≤ testWeight U t}.Finite
-```
-
-```lean
-/-- **Late label: the pair test costs at most a constant more than the content.**
-`start (validate :: d)` is a computable function of `d`. -/
-theorem lateC_pair_ge {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
-    (V : SOA.Solomonoff.MonoMachine (List Signal)) :
-    ∃ c : ℕ, ∀ d, 2⁻¹ ^ c * SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.KU V d) ≤
-      testWeight U (Test.start (Signal.validate :: d))
-```
-
-```lean
-/-- Read the content off a prefix or rest test. -/
-def Test.decode : Test → List Signal
-  | .inl g => g.reverse.tail.reverse.tail
-  | .inr (.inl e) => e.reverse.tail.reverse
-  | _ => []
-```
-
-```lean
-theorem Test.computable_decode : Computable Test.decode
-```
-
-```lean
-/-- **Late label: the full-history single test is no heavier than the content, up to a
-constant.** -/
-theorem lateC_single_le (V : SOA.Solomonoff.MonoMachine (List Signal))
-    (hV : SOA.Solomonoff.Universal V) (U : SOA.Solomonoff.MonoMachine Test) :
-    ∃ c : ℕ, ∀ d, 2⁻¹ ^ c * testWeight U (Test.start (lateC d true)) ≤
-      SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.KU V d)
-```
-
-```lean
-/-- **Late-label Beauty stays away from the thirder answer, uniformly in the content.** With
-the shared-prefix pair test and the full-history single test priced by `KU`, there is a
-constant `c` (depending only on the machines) with `(1 + 2^{-c})/(3 + 2·2^{-c}) ≤ P(H | h_A)`
-for every content. Contrast `earlyC_thirder`. -/
-theorem lateC_priced {U : SOA.Solomonoff.MonoMachine Test} (hU : SOA.Solomonoff.Universal U)
-    {V : SOA.Solomonoff.MonoMachine (List Signal)} (hV : SOA.Solomonoff.Universal V) (n : ℕ) :
-    ∃ c : ℕ, ∀ d : List Signal, (1 + 2⁻¹ ^ c) / (3 + 2 * 2⁻¹ ^ c) ≤
-      post prior (population n (lateC d))
-        (censusMix ![testWeight U (Test.start (lateC d true)),
-            testWeight U (Test.start (Signal.validate :: d))]
-          ![select (population n (lateC d)) (Test.start (lateC d true)).eval,
-            select (population n (lateC d)) (Test.start (Signal.validate :: d)).eval])
-        (lateC d true) headsEv
-```
-
-```lean
-/-- The four-world Beauty population without bystanders, ordered rooms. -/
-def beauty0 : Population World Bool Signal :=
-  ⟨fun w r => aliveIn 0 w (.inl r), fun _ r => lateLife r⟩
-```
-
-```lean
-def lastIsA (s : List Signal) : Bool := decide (s.getLast? = some (Signal.room true))
-```
-
-```lean
-theorem late_lastIsA_mix (n : ℕ) (d : List Signal) (W b : ℝ≥0∞) :
-    post prior (population n (lateC d))
-      (censusMix ![W, b] ![select (population n (lateC d)) lastIsA,
-        select (population n (lateC d)) (startsWith (Signal.validate :: d))])
-      (lateC d true) headsEv = (W + b) / (3 * W + 2 * b)
-```
-
-```lean
-theorem early_both_mix (n : ℕ) (c : List Signal) (W W' : ℝ≥0∞) :
-    post prior (population n (earlyC c))
-      (censusMix ![W, W'] ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
-        select (population n (earlyC c)) (Test.both [Signal.room true] [Signal.room false]).eval])
-      (earlyC c true) headsEv = (W + W') / (3 * W + 2 * W')
-```
-
-
-## `SOA/Decision.lean`
-
-```lean
-class `R`):
-```
-
-```lean
-/-- The egoistic expected payoff: the expectation of a world-dependent payoff `f` (what this
-copy receives in world `w`) under the posterior of bridge `b` given the history `h`. -/
-noncomputable def postExpect (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    (f : W → ℝ≥0∞) : ℝ≥0∞ :=
-  (∫⁻ w, (∑ o, b.sel w o * K o h) * f w ∂μ) / joint μ b K h Set.univ
-```
-
-```lean
-/-- `postExpect` is the expectation for `post`: on an indicator it is the posterior probability. -/
-theorem postExpect_indicator_one (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    {E : Set W} (hE : MeasurableSet E) :
-    postExpect μ b K h (E.indicator 1) = post μ b K h E
-```
-
-```lean
-/-- World-prior value of the payoff `f` summed over copies, copy `o` in world `w` weighted by
-the bridge weight `b.sel w o`. -/
-noncomputable def careValue (μ : Measure W) (b : Bridge W O) (f : W → ℝ≥0∞) : ℝ≥0∞ :=
-  ∫⁻ w, (∑ o, b.sel w o) * f w ∂μ
-```
-
-```lean
-/-- **Total utility**: the world-prior expectation of the payoff summed over the existing
-copies `R w`. -/
-noncomputable def totalValue (μ : Measure W) (R : W → Finset O) (f : W → ℝ≥0∞) : ℝ≥0∞ :=
-  ∫⁻ w, ∑ _o ∈ R w, f w ∂μ
-```
-
-```lean
-/-- **Average utility**: the world-prior expectation of the mean payoff over the existing
-copies `R w` (worlds with no copy contribute `0`). -/
-noncomputable def averageValue (μ : Measure W) (R : W → Finset O) (f : W → ℝ≥0∞) : ℝ≥0∞ :=
-  ∫⁻ w, ((R w).card : ℝ≥0∞)⁻¹ * ∑ _o ∈ R w, f w ∂μ
-```
-
-```lean
-/-- **The bridge is a weighting of copies.** For a history `h` that every candidate observer
-shares (each copy is in the same situation, so their decisions are linked), the egoistic
-expected payoff under any bridge is the world-prior value of the payoff summed over copies
-with the bridge weights, normalised. -/
-theorem postExpect_of_shared (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞) (f : W → ℝ≥0∞) :
-    postExpect μ b K h f = careValue μ b f / careValue μ b 1
-```
-
-```lean
-/-- The fixed-address bridge weights every existing copy by `c`: its copy-weighted value is `c`
-times the total value. -/
-theorem careValue_addressBridge [DecidableEq O] (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞}
-    (hc : c ≠ ∞)
-    (f : W → ℝ≥0∞) :
-    careValue μ (addressBridge (fun w o => o ∈ R w) c) f = c * totalValue μ R f
-```
-
-```lean
-/-- The census bridge weights each existing copy by `1/|R w|`: its copy-weighted value is the
-average value. -/
-theorem careValue_censusBridge [DecidableEq O] (μ : Measure W) (R : W → Finset O)
-    (f : W → ℝ≥0∞) :
-    careValue μ (censusBridge R) f = averageValue μ R f
-```
-
-```lean
-/-- **SIA egoist = total utilitarian (expectations).** -/
-theorem postExpect_addressBridge_of_shared [DecidableEq O] (μ : Measure W) (R : W → Finset O)
-    {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k)
-    (hk0 : k ≠ 0) (hkt : k ≠ ∞) (f : W → ℝ≥0∞) :
-    postExpect μ (addressBridge (fun w o => o ∈ R w) c) K h f =
-      totalValue μ R f / totalValue μ R 1
-```
-
-```lean
-/-- **SSA egoist = average utilitarian (expectations).** -/
-theorem postExpect_censusBridge_of_shared [DecidableEq O] (μ : Measure W) (R : W → Finset O)
-    (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞)
-    (f : W → ℝ≥0∞) :
-    postExpect μ (censusBridge R) K h f = averageValue μ R f / averageValue μ R 1
-```
-
-```lean
-/-- A bet offered to every existing copy: if it accepts, a copy in world `w` receives `gain w`
-and pays `loss w`. Every copy is offered the same bet. -/
-structure Bet (W : Type*) where
-  /-- What an accepting copy receives in world `w`. -/
-  gain : W → ℝ≥0∞
-  /-- What an accepting copy pays in world `w`. -/
-  loss : W → ℝ≥0∞
-```
-
-```lean
-/-- The egoistic agent with bridge `b` and history `h` accepts: its expected gain exceeds its
-expected loss under its own posterior. -/
-def Bet.EgoAccepts (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    (β : Bet W) : Prop :=
-  postExpect μ b K h β.loss < postExpect μ b K h β.gain
-```
-
-```lean
-/-- The world-prior agent that weights copies by `b` accepts. -/
-def Bet.CareAccepts (μ : Measure W) (b : Bridge W O) (β : Bet W) : Prop :=
-  careValue μ b β.loss < careValue μ b β.gain
-```
-
-```lean
-/-- The total utilitarian accepts: accepting raises the expected total payoff of all copies. -/
-def Bet.TotalAccepts (μ : Measure W) (R : W → Finset O) (β : Bet W) : Prop :=
-  totalValue μ R β.loss < totalValue μ R β.gain
-```
-
-```lean
-/-- The average utilitarian accepts: accepting raises the expected mean payoff of the copies. -/
-def Bet.AverageAccepts (μ : Measure W) (R : W → Finset O) (β : Bet W) : Prop :=
-  averageValue μ R β.loss < averageValue μ R β.gain
-```
-
-```lean
-/-- **Every bridge egoist is a world-prior agent with a utility over copies**, the weights
-being the bridge weights (shared history, linked decisions). -/
-theorem egoAccepts_iff_of_shared (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞)
-    (hZ0 : careValue μ b 1 ≠ 0) (hZt : careValue μ b 1 ≠ ∞) (β : Bet W) :
-    β.EgoAccepts μ b K h ↔ β.CareAccepts μ b
-```
-
-```lean
-/-- **SIA egoist ≡ total utilitarian.** With a history every candidate shares, the
-fixed-address agent accepts exactly the bets that raise the expected total payoff. The side
-condition: the expected number of copies `totalValue μ R 1` is positive and finite. -/
-theorem egoAccepts_addressBridge_iff_of_shared [DecidableEq O] (μ : Measure W)
-    (R : W → Finset O) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (h : H)
-    {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞)
-    (hN0 : totalValue μ R 1 ≠ 0) (hNt : totalValue μ R 1 ≠ ∞) (β : Bet W) :
-    β.EgoAccepts μ (addressBridge (fun w o => o ∈ R w) c) K h ↔ β.TotalAccepts μ R
-```
-
-```lean
-/-- **SSA egoist ≡ average utilitarian.** With a history every candidate shares, the census
-agent accepts exactly the bets that raise the expected average payoff. The side condition:
-`averageValue μ R 1`, the probability that some copy exists, is positive and finite. -/
-theorem egoAccepts_censusBridge_iff_of_shared [DecidableEq O] (μ : Measure W)
-    (R : W → Finset O) (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k)
-    (hk0 : k ≠ 0) (hkt : k ≠ ∞) (hN0 : averageValue μ R 1 ≠ 0) (hNt : averageValue μ R 1 ≠ ∞)
-    (β : Bet W) :
-    β.EgoAccepts μ (censusBridge R) K h ↔ β.AverageAccepts μ R
-```
-
-```lean
-/-- The egoistic expected payoff of the observer `o` from the bare fact "I am `o`". -/
-noncomputable def labelExpect (μ : Measure W) (b : Bridge W O) (o : O) (f : W → ℝ≥0∞) :
-    ℝ≥0∞ :=
-  (∫⁻ w, b.sel w o * f w ∂μ) / ∫⁻ w, b.sel w o ∂μ
-```
-
-```lean
-/-- For a history only `o` can have, the life history cancels from the expected payoff, as it
-does from the posterior (`post_eq_labelPost_of_exclusive`). -/
-theorem postExpect_eq_labelExpect_of_exclusive (μ : Measure W) (b : Bridge W O)
-    (K : O → H → ℝ≥0∞) (o : O) (h : H) (hx : Exclusive K o h) (f : W → ℝ≥0∞) :
-    postExpect μ b K h f = labelExpect μ b o f
-```
-
-```lean
-/-- Summed over all candidate observers, the egoistic numerators are the copy-weighted value. -/
-theorem sum_lintegral_sel_mul (μ : Measure W) (b : Bridge W O)
-    (hb : ∀ o, Measurable fun w => b.sel w o) {f : W → ℝ≥0∞} (hf : Measurable f) :
-    ∑ o, ∫⁻ w, b.sel w o * f w ∂μ = careValue μ b f
-```
-
-```lean
-/-- **Labelled egoist ≡ copy-weighted world-prior agent, for symmetric positions.** If the
-bet looks the same from every candidate observer's position (`hsg`, `hsl`), the egoist who
-knows it is `o` accepts exactly the bets the bridge-weighted world-prior agent accepts. -/
-theorem egoAccepts_iff_of_exclusive_of_symmetric (μ : Measure W) (b : Bridge W O)
-    (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (o : O) (h : H)
-    (hx : Exclusive K o h) (hZ0 : ∫⁻ w, b.sel w o ∂μ ≠ 0) (hZt : ∫⁻ w, b.sel w o ∂μ ≠ ∞)
-    (β : Bet W) (hg : Measurable β.gain) (hl : Measurable β.loss)
-    (hsg : ∀ o', ∫⁻ w, b.sel w o' * β.gain w ∂μ = ∫⁻ w, b.sel w o * β.gain w ∂μ)
-    (hsl : ∀ o', ∫⁻ w, b.sel w o' * β.loss w ∂μ = ∫⁻ w, b.sel w o * β.loss w ∂μ) :
-    β.EgoAccepts μ b K h ↔ β.CareAccepts μ b
-```
-
-```lean
-/-- The census bridge on a measurable reference class is measurable in the world. -/
-theorem measurable_censusBridge_sel [DecidableEq O] (R : W → Finset O)
-    (hR : ∀ o, MeasurableSet {w | o ∈ R w}) (o : O) :
-    Measurable fun w => (censusBridge R).sel w o
-```
-
-```lean
-/-- The fixed-address bridge on a measurable reference class is measurable in the world. -/
-theorem measurable_addressBridge_sel [DecidableEq O] (R : W → Finset O)
-    (hR : ∀ o, MeasurableSet {w | o ∈ R w})
-    (c : ℝ≥0∞) (o : O) :
-    Measurable fun w => (addressBridge (fun w o => o ∈ R w) c).sel w o
-```
-
-```lean
-/-- **SIA egoist ≡ total utilitarian, after the label.** -/
-theorem egoAccepts_addressBridge_iff_of_exclusive [DecidableEq O] (μ : Measure W)
-    (R : W → Finset O) (hR : ∀ o, MeasurableSet {w | o ∈ R w}) {c : ℝ≥0∞} (hc0 : c ≠ 0)
-    (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (o : O) (h : H) (hx : Exclusive K o h)
-    (hZ0 : μ {w | o ∈ R w} ≠ 0) (hZt : μ {w | o ∈ R w} ≠ ∞)
-    (β : Bet W) (hg : Measurable β.gain) (hl : Measurable β.loss)
-    (hsg : ∀ o', ∫⁻ w in {w | o' ∈ R w}, β.gain w ∂μ = ∫⁻ w in {w | o ∈ R w}, β.gain w ∂μ)
-    (hsl : ∀ o', ∫⁻ w in {w | o' ∈ R w}, β.loss w ∂μ = ∫⁻ w in {w | o ∈ R w}, β.loss w ∂μ) :
-    β.EgoAccepts μ (addressBridge (fun w o => o ∈ R w) c) K h ↔ β.TotalAccepts μ R
-```
-
-```lean
-/-- **SSA egoist ≡ average utilitarian, after the label.** -/
-theorem egoAccepts_censusBridge_iff_of_exclusive [DecidableEq O] (μ : Measure W)
-    (R : W → Finset O) (hR : ∀ o, MeasurableSet {w | o ∈ R w}) (K : O → H → ℝ≥0∞) (o : O)
-    (h : H) (hx : Exclusive K o h) (hZ0 : ∫⁻ w, (censusBridge R).sel w o ∂μ ≠ 0)
-    (hZt : ∫⁻ w, (censusBridge R).sel w o ∂μ ≠ ∞)
-    (β : Bet W) (hg : Measurable β.gain) (hl : Measurable β.loss)
-    (hsg : ∀ o', ∫⁻ w, (censusBridge R).sel w o' * β.gain w ∂μ =
-      ∫⁻ w, (censusBridge R).sel w o * β.gain w ∂μ)
-    (hsl : ∀ o', ∫⁻ w, (censusBridge R).sel w o' * β.loss w ∂μ =
-      ∫⁻ w, (censusBridge R).sel w o * β.loss w ∂μ) :
-    β.EgoAccepts μ (censusBridge R) K h ↔ β.AverageAccepts μ R
-```
-
-```lean
-/-- The egoistic expected payoff of the coin bet `u` to an observer with history `h`, under
-the posterior of bridge `b`. -/
-def postEV (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) (u : Coin → ℚ) : ℚ :=
-  (∑ w, weight b K h w * u w.coin) / likelihood b K h
-```
-
-```lean
-/-- `postEV` is the expectation for `post`: the ticket paying `1` on heads is worth `post`. -/
-theorem postEV_heads (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) :
-    postEV b K h (fun c => if c = .H then 1 else 0) = post b K h
-```
-
-```lean
-/-- World-prior expectation of the **total** payoff of the bet, summed over the existing
-copies (`1/4` per world). -/
-def totalEV (u : Coin → ℚ) : ℚ :=
-  ∑ w : World, (1 / 4) * ∑ _r ∈ occupants w, u w.coin
-```
-
-```lean
-/-- World-prior expectation of the **average** payoff of the bet over the existing copies. -/
-def averageEV (u : Coin → ℚ) : ℚ :=
-  ∑ w : World, (1 / 4) * (((occupants w).card : ℚ)⁻¹ * ∑ _r ∈ occupants w, u w.coin)
-```
-
-```lean
-theorem totalEV_eq (u : Coin → ℚ) : totalEV u = u .H / 2 + u .T
-```
-
-```lean
-theorem averageEV_eq (u : Coin → ℚ) : averageEV u = (u .H + u .T) / 2
-```
-
-```lean
-/-- **An egoist bets at its bridge's probability.** For any bridge and any history only the
-`A`-observer can have (after the room label, or a whole Amsterdam childhood), the expected
-payoff of every coin bet is `p · u H + (1 - p) · u T` with `p = labelPost b`. -/
-theorem postEV_eq_of_A_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
-    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0) (u : Coin → ℚ) :
-    postEV b K h u = labelPost b * u .H + (1 - labelPost b) * u .T
-```
-
-```lean
-/-- **The same before the label**, for symmetric bridges: the observers share the history. -/
-theorem postEV_eq_of_shared (b : Bridge) (hs : b.Symmetric) (K : Side → Hist → ℚ) (h : Hist)
-    (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0)
-    (u : Coin → ℚ) :
-    postEV b K h u = labelPost b * u .H + (1 - labelPost b) * u .T
-```
-
-```lean
-/-- World-prior expectation of the payoff summed over existing copies, copy `r` in world `w`
-weighted by the bridge weight `b.sel w r`. -/
-def careEV (b : Bridge) (u : Coin → ℚ) : ℚ :=
-  ∑ w : World, (1 / 4) * ∑ r ∈ occupants w, b.sel w r * u w.coin
-```
-
-```lean
-/-- For a symmetric bridge, the copy-weighted world-prior agent bets at the bridge's
-probability. -/
-theorem careEV_div_careEV_one (b : Bridge) (hs : b.Symmetric)
-    (hpos : sHA b + sTA b + sTB b ≠ 0) (u : Coin → ℚ) :
-    careEV b u / careEV b 1 = labelPost b * u .H + (1 - labelPost b) * u .T
-```
-
-```lean
-/-- **The utility that makes a symmetric bridge's probabilities the right betting odds** is the
-bridge-weighted sum of payoffs over copies: the egoist with an `A`-only history decides
-exactly as the world-prior agent maximising `careEV b`. -/
-theorem postEV_eq_careEV_div_of_A_history (b : Bridge) (hs : b.Symmetric) (K : Side → Hist → ℚ)
-    (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0)
-    (u : Coin → ℚ) :
-    postEV b K h u = careEV b u / careEV b 1
-```
-
-```lean
-/-- The slot bridge weights every copy by `1/2`: its copy-weighted utility is half the total. -/
-theorem careEV_slot (u : Coin → ℚ) : careEV slot u = totalEV u / 2
-```
-
-```lean
-/-- The census bridge weights each copy by `1/(number of copies)`: its copy-weighted utility is
-the average. -/
-theorem careEV_census (u : Coin → ℚ) : careEV census u = averageEV u
-```
-
-```lean
-theorem slot_sum_ne_zero : sHA slot + sTA slot + sTB slot ≠ 0
-```
-
-```lean
-theorem census_sum_ne_zero : sHA census + sTA census + sTB census ≠ 0
-```
-
-```lean
-/-- **Slot (SIA) egoist = total utilitarian**, after the label: the egoistic expected payoff
-is `2/3` of the expected total payoff, for every coin bet. -/
-theorem postEV_slot_of_A_history (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
-    postEV slot K h u = 2 / 3 * totalEV u
-```
-
-```lean
-/-- **Census (SSA) egoist = average utilitarian**, after the label: the egoistic expected
-payoff is the expected average payoff, for every coin bet. -/
-theorem postEV_census_of_A_history (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
-    postEV census K h u = averageEV u
-```
-
-```lean
-/-- Slot egoist = total utilitarian before the label. -/
-theorem postEV_slot_of_shared (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h)
-    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
-    postEV slot K h u = 2 / 3 * totalEV u
-```
-
-```lean
-/-- Census egoist = average utilitarian before the label. -/
-theorem postEV_census_of_shared (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h)
-    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
-    postEV census K h u = averageEV u
-```
-
-```lean
-/-- **Same preferences over bets**: the slot egoist prefers `v` to `u` exactly when `v` has the
-larger expected total payoff. -/
-theorem postEV_slot_lt_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0)
-    (u v : Coin → ℚ) :
-    postEV slot K h u < postEV slot K h v ↔ totalEV u < totalEV v
-```
-
-```lean
-/-- The census egoist prefers `v` to `u` exactly when `v` has the larger expected average
-payoff. -/
-theorem postEV_census_lt_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (u v : Coin → ℚ) :
-    postEV census K h u < postEV census K h v ↔ averageEV u < averageEV v
-```
-
-```lean
-/-- **Accepted bets coincide (slot / total).** Refusing pays `0`. -/
-theorem zero_lt_postEV_slot_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
-    0 < postEV slot K h u ↔ 0 < totalEV u
-```
-
-```lean
-/-- **Accepted bets coincide (census / average).** -/
-theorem zero_lt_postEV_census_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
-    0 < postEV census K h u ↔ 0 < averageEV u
-```
-
-```lean
-/-- **`P_L` mixes the utilities.** Under the mixture of slot code (weight `a`) and census code
-(weight `c`), the egoistic expected payoff is a positive multiple of `a·Total + 2c·Average`: the
-mixture agent is a world-prior agent with that mixed utility. -/
-theorem postEV_mix_slot_census_of_A_history (a c : ℚ) (hc : 0 ≤ c) (hac : 0 < a + c)
-    (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0) (u : Coin → ℚ) :
-    postEV (mix a c slot census) K h u =
-      2 * (a * totalEV u + 2 * c * averageEV u) / (3 * a + 4 * c)
-```
-
-```lean
-/-- A ticket that pays `1` if the coin landed heads, bought at price `p`. -/
-def ticket (p : ℚ) : Coin → ℚ
-  | .H => 1 - p
-  | .T => -p
-```
-
-```lean
-theorem postEV_ticket_of_A_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
-    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0) (p : ℚ) :
-    postEV b K h (ticket p) = labelPost b - p
-```
-
-```lean
-/-- **An egoist bets at its probabilities** (Stuart's answer to Signer): it buys the heads
-ticket exactly when the price is below its bridge's `P(H)`. -/
-theorem zero_lt_postEV_ticket_iff (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
-    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0) (p : ℚ) :
-    0 < postEV b K h (ticket p) ↔ p < labelPost b
-```
-
-```lean
-/-- The census egoist (Beauty) buys the heads ticket below `1/2` (odds `1:1`), the slot egoist
-(the Sailor's child) below `1/3` (odds `1:2` on `H:T`). -/
-theorem ticket_census_slot (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (p : ℚ) :
-    (0 < postEV census K h (ticket p) ↔ p < 1 / 2) ∧
-      (0 < postEV slot K h (ticket p) ↔ p < 1 / 3)
-```
-
-```lean
-/-- The same break-even prices from the world-prior side: `1/3` for total, `1/2` for average
-utility. -/
-theorem ticket_total_average (p : ℚ) :
-    (0 < totalEV (ticket p) ↔ p < 1 / 3) ∧ (0 < averageEV (ticket p) ↔ p < 1 / 2)
-```
-
-```lean
-/-- Among all copies, over the world prior, the expected fraction that see heads is `1/3`:
-the slot probability is a frequency over copies. -/
-theorem totalEV_heads_div_totalEV_one :
-    totalEV (fun c => if c = .H then 1 else 0) / totalEV 1 = 1 / 3
-```
-
-```lean
-/-- Per world, the census probability is the heads frequency `1/2`. -/
-theorem averageEV_heads_div_averageEV_one :
-    averageEV (fun c => if c = .H then 1 else 0) / averageEV 1 = 1 / 2
-```
-
-```lean
-/-- The bet "win `1` on heads, lose `3/4` on tails", offered to every copy. -/
-def disputedBet : Coin → ℚ
-  | .H => 1
-  | .T => -(3 / 4)
-```
-
-```lean
-/-- **Where the egoistic census agent and the total utilitarian part.** After the label, the
-census egoist expects `+1/8` from `disputedBet` and accepts; summed over all copies the bet
-loses `1/4` per experiment, so the total utilitarian refuses (and so does the slot egoist, who
-expects `-1/6`). This is Signer's worry made exact: the halfer Beauties who all accept are,
-together, losing money, while each one's expected share is positive because each world counts
-once in the average. -/
-theorem census_accepts_total_rejects (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) :
-    postEV census K h disputedBet = 1 / 8 ∧ totalEV disputedBet = -(1 / 4) ∧
-      postEV slot K h disputedBet = -(1 / 6) ∧ averageEV disputedBet = 1 / 8
-```
-
-```lean
-/-- So the census egoist is *not* a total utilitarian: no `A`-history makes their accepted
-bets agree. -/
-theorem not_forall_census_iff_total (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) :
-    ¬ ∀ u, (0 < postEV census K h u ↔ 0 < totalEV u)
-```
-
-```lean
-/-- The room plaque: history `r'` ("the plaque reads `r'`") is had only by the observer at
-`r'`. -/
-noncomputable def plaque : Side → Side → ℝ≥0∞ := fun r r' => if r = r' then 1 else 0
-```
-
-```lean
-theorem plaque_exclusive (r : Side) : General.Exclusive plaque r r
-```
-
-```lean
-/-- A coin bet with nonnegative gain and loss, as a `General.Bet` on worlds. -/
-def coinBet (g l : Coin → ℝ≥0∞) : General.Bet World := ⟨fun w => g w.coin, fun w => l w.coin⟩
-```
-
-```lean
-theorem setLIntegral_occupants (g : Coin → ℝ≥0∞) (r : Side) :
-    ∫⁻ w in {w | r ∈ occupants w}, g w.coin ∂prior = 4⁻¹ * (g .H + 2 * g .T)
-```
-
-```lean
-theorem lintegral_censusBridge_occupants (g : Coin → ℝ≥0∞) (r : Side) :
-    ∫⁻ w, (General.censusBridge occupants).sel w r * g w.coin ∂prior =
-      4⁻¹ * (g .H + g .T)
-```
-
-```lean
-theorem prior_A_occupied : prior {w | Side.A ∈ occupants w} = 4⁻¹ * 3
-```
-
-```lean
-/-- **SIA egoist ≡ total utilitarian, in the incubator after the label**: the general theorem
-`General.egoAccepts_addressBridge_iff_of_exclusive` applies to every coin bet. -/
-theorem incubator_egoAccepts_address_iff (g l : Coin → ℝ≥0∞) :
-    (coinBet g l).EgoAccepts prior (General.addressBridge (fun w r => r ∈ occupants w) 1)
-        plaque .A ↔ (coinBet g l).TotalAccepts prior occupants
-```
-
-```lean
-/-- **SSA egoist ≡ average utilitarian, in the incubator after the label.** -/
-theorem incubator_egoAccepts_census_iff (g l : Coin → ℝ≥0∞) :
-    (coinBet g l).EgoAccepts prior (General.censusBridge occupants) plaque .A ↔
-      (coinBet g l).AverageAccepts prior occupants
-```
-
-```lean
-/-- `disputedBet` scaled by `4`: win `4` on heads, lose `3` on tails. -/
-def disputedGain : Coin → ℝ≥0∞
-  | .H => 4
-  | .T => 0
-```
-
-```lean
-/-- `disputedBet` scaled by `4`: what is paid. -/
-def disputedLoss : Coin → ℝ≥0∞
-  | .H => 0
-  | .T => 3
-```
-
-```lean
-/-- **The disagreement in `SOA.General`'s own terms**: the labelled census egoist accepts the
-bet, the labelled address (SIA) egoist refuses it, and these are exactly the average and the
-total utilitarian's verdicts. -/
-theorem incubator_census_accepts_address_rejects :
-    (coinBet disputedGain disputedLoss).EgoAccepts prior (General.censusBridge occupants)
-        plaque .A ∧
-      (coinBet disputedGain disputedLoss).AverageAccepts prior occupants ∧
-      ¬ (coinBet disputedGain disputedLoss).EgoAccepts prior
-        (General.addressBridge (fun w r => r ∈ occupants w) 1) plaque .A ∧
-      ¬ (coinBet disputedGain disputedLoss).TotalAccepts prior occupants
-```
-
-
-## `SOA/FNC.lean`
-
-```lean
-/-- The probability that at least one of `n` observers, each matching independently with
-probability `p`, matches: `1 - (1 - p)^n`. -/
-noncomputable def matchProb (p : ℝ≥0∞) (n : ℕ) : ℝ≥0∞ := 1 - (1 - p) ^ n
-```
-
-```lean
-theorem pow_add_mul_geom {p : ℝ≥0∞} (hp : p ≤ 1) (n : ℕ) :
-    (1 - p) ^ n + p * ∑ k ∈ range n, (1 - p) ^ k = 1
-```
-
-```lean
-/-- `1 - (1 - p)^n = p · Σ_{k<n} (1 - p)^k`. -/
-theorem matchProb_eq_mul {p : ℝ≥0∞} (hp : p ≤ 1) (n : ℕ) :
-    matchProb p n = p * ∑ k ∈ range n, (1 - p) ^ k
-```
-
-```lean
-theorem matchProb_zero_right (p : ℝ≥0∞) : matchProb p 0 = 0
-```
-
-```lean
-theorem matchProb_one_right {p : ℝ≥0∞} (hp : p ≤ 1) : matchProb p 1 = p
-```
-
-```lean
-theorem matchProb_one_left (n : ℕ) : matchProb 1 n = if n = 0 then 0 else 1
-```
-
-```lean
-theorem measurableSet_coord [MeasurableSpace D] [MeasurableSingletonClass D] (o : O) (x : D) :
-    MeasurableSet {d : O → D | d o = x}
-```
-
-```lean
-/-- **The chance that somebody among `S` has exactly my detailed experience `x`**, when every
-observer's detail is drawn independently from `ν`. -/
-theorem pi_someMatch [Fintype O] [MeasurableSpace D] [MeasurableSingletonClass D]
-    (ν : Measure D) [IsProbabilityMeasure ν] (S : Finset O) (x : D) :
-    Measure.pi (fun _ : O => ν) {d | ∃ o ∈ S, d o = x} = matchProb (ν {x}) S.card
-```
-
-```lean
-/-- Neal's non-indexical event: somebody, among the observers `S w` who share my coarse
-history in world `w`, has exactly my detailed experience `x`. -/
-def someMatch (S : W → Finset O) (x : D) : Set (W × (O → D)) :=
-  {p | ∃ o ∈ S p.1, p.2 o = x}
-```
-
-```lean
-theorem measurableSet_someMatch [MeasurableSpace W] [Countable O] [MeasurableSpace D]
-    [MeasurableSingletonClass D] {S : W → Finset O} (hS : ∀ o, MeasurableSet {w | o ∈ S w})
-    (x : D) : MeasurableSet (someMatch S x)
-```
-
-```lean
-/-- The joint law of the world and of everyone's detail: `μ` for the world, independent
-detail `ν` for every candidate observer. -/
-noncomputable def detailLaw [MeasurableSpace W] [Fintype O] [MeasurableSpace D]
-    (μ : Measure W) (ν : Measure D) : Measure (W × (O → D)) :=
-  μ.prod (Measure.pi fun _ : O => ν)
-```
-
-```lean
-/-- `P(world ∈ E ∧ somebody has my detailed experience x)`. -/
-noncomputable def fncJoint [MeasurableSpace W] [Fintype O] [MeasurableSpace D]
-    (μ : Measure W) (ν : Measure D) (S : W → Finset O) (x : D) (E : Set W) : ℝ≥0∞ :=
-  detailLaw (O := O) μ ν (E ×ˢ Set.univ ∩ someMatch S x)
-```
-
-```lean
-/-- **Full non-indexical conditioning** (Neal 2006, §2.3): `P(world ∈ E | somebody in the
-world has exactly my memories)`, the memories being my coarse history (shared by the
-observers `S w`) together with my fine detail `x`. -/
-noncomputable def fncPost [MeasurableSpace W] [Fintype O] [MeasurableSpace D]
-    (μ : Measure W) (ν : Measure D) (S : W → Finset O) (x : D) (E : Set W) : ℝ≥0∞ :=
-  fncJoint μ ν S x E / fncJoint μ ν S x Set.univ
-```
-
-```lean
-/-- The FNC weight of the world, closed form: `∫⁻_E 1 - (1 - ν{x})^{|S w|}`. -/
-theorem fncJoint_eq [MeasurableSpace W] [Fintype O] [MeasurableSpace D]
-    [MeasurableSingletonClass D] (μ : Measure W) (ν : Measure D) [IsProbabilityMeasure ν]
-    {S : W → Finset O} (hS : ∀ o, MeasurableSet {w | o ∈ S w}) (x : D) {E : Set W}
-    (hE : MeasurableSet E) :
-    fncJoint μ ν S x E = ∫⁻ w in E, matchProb (ν {x}) (S w).card ∂μ
-```
-
-```lean
-/-- The FNC posterior in closed form, for any per-observer match probability `p w` (which may
-depend on the world, as Neal's `ε_A`, `ε_B` do) and any count `n w` of observers sharing my
-coarse history: worlds are weighted by `1 - (1 - p w)^{n w}`. -/
-noncomputable def fncPostOf [MeasurableSpace W] (μ : Measure W) (n : W → ℕ) (p : W → ℝ≥0∞)
-    (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, matchProb (p w) (n w) ∂μ) / ∫⁻ w, matchProb (p w) (n w) ∂μ
-```
-
-```lean
-/-- The FNC posterior of the detail model is the closed form with `p = ν{x}`, `n = |S w|`. -/
-theorem fncPost_eq_fncPostOf [MeasurableSpace W] [Fintype O] [MeasurableSpace D]
-    [MeasurableSingletonClass D] (μ : Measure W) (ν : Measure D) [IsProbabilityMeasure ν]
-    {S : W → Finset O} (hS : ∀ o, MeasurableSet {w | o ∈ S w}) (x : D) {E : Set W}
-    (hE : MeasurableSet E) :
-    fncPost μ ν S x E = fncPostOf μ (fun w => (S w).card) (fun _ => ν {x}) E
-```
-
-```lean
-/-- The population of the detail model: in `(w, d)` the observers `S w` are alive and observer
-`o`'s stream is its detail `d o`. -/
-def detailPop [DecidableEq O] (S : W → Finset O) : Population (W × (O → D)) O D where
-  alive p o := decide (o ∈ S p.1)
-  stream p o := [p.2 o]
-```
-
-```lean
-theorem matching_detailPop_nonempty_iff [Fintype O] [DecidableEq O] [DecidableEq D]
-    (S : W → Finset O) (x : D) (p : W × (O → D)) : (matching (detailPop S) [x] p).Nonempty ↔ p ∈ someMatch S x
-```
-
-```lean
-/-- **FNC is `existPost` on a world that includes the fine detail.** Neal's conditioning is
-exactly our existential (first-match) conditioning, `ContentAddressed.existPost`, once each
-observer's random fine detail is part of the world. -/
-theorem fncPost_eq_existPost [MeasurableSpace W] [Fintype O] [DecidableEq O] [MeasurableSpace D]
-    [DecidableEq D]
-    (μ : Measure W) (ν : Measure D) (S : W → Finset O) (x : D) (E : Set W) :
-    fncPost μ ν S x E = existPost (detailLaw μ ν) (detailPop S) [x] (E ×ˢ Set.univ)
-```
-
-```lean
-/-- The same population read with only the coarse history (the empty detail history): FNC
-without detail is conditioning on "somebody shares my coarse history". -/
-theorem existPost_detailPop_nil [MeasurableSpace W] [Fintype O] [DecidableEq O] [MeasurableSpace D]
-    [DecidableEq D] (μ : Measure W) (ν : Measure D) [IsProbabilityMeasure ν] (S : W → Finset O)
-    (E : Set W) :
-    existPost (detailLaw μ ν) (detailPop S) [] (E ×ˢ Set.univ) =
-      μ (E ∩ {w | (S w).Nonempty}) / μ {w | (S w).Nonempty}
-```
-
-```lean
-/-- Neal's eq. (12) (his "SSA+SIA"): weight world `w` by `e w · n w`, the relative chance
-`e w` that a given observer has my memories times the number `n w` who might. With `e = 1` it
-is SIA by counting (`countPost`). -/
-noncomputable def ssaSiaPost [MeasurableSpace W] (μ : Measure W) (n : W → ℕ) (e : W → ℝ≥0∞)
-    (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, e w * n w ∂μ) / ∫⁻ w, e w * n w ∂μ
-```
-
-```lean
-/-- SIA by counting: weight each world by the number of observers who share my history. -/
-noncomputable def countPost [MeasurableSpace W] (μ : Measure W) (n : W → ℕ) (E : Set W) :
-    ℝ≥0∞ :=
-  (∫⁻ w in E, (n w : ℝ≥0∞) ∂μ) / ∫⁻ w, (n w : ℝ≥0∞) ∂μ
-```
-
-```lean
-theorem ssaSiaPost_one [MeasurableSpace W] (μ : Measure W) (n : W → ℕ) (E : Set W) :
-    ssaSiaPost μ n (fun _ => 1) E = countPost μ n E
-```
-
-```lean
-/-- With `n w = #{observers with history h}`, `countPost` is `ContentAddressed.siaPost`. -/
-theorem countPost_matching [MeasurableSpace W] [Fintype O] [DecidableEq α]
-    (μ : Measure W) (P : ContentAddressed.Population W O α) (h : List α) (E : Set W) :
-    countPost μ (fun w => (ContentAddressed.matching P h w).card) E =
-      ContentAddressed.siaPost μ P h E := rfl
-```
-
-```lean
-/-- **Without detail randomness (`p = 1`) FNC is existential conditioning**: a world counts
-once if anybody shares my history, however many do. -/
-theorem fncPostOf_one [MeasurableSpace W] (μ : Measure W) {n : W → ℕ} (hn : Measurable n)
-    (E : Set W) :
-    fncPostOf μ n (fun _ => 1) E = μ (E ∩ {w | n w ≠ 0}) / μ {w | n w ≠ 0}
-```
-
-```lean
-/-- `p = 1` FNC with the content-addressed count is `ContentAddressed.existPost`. -/
-theorem fncPostOf_one_eq_existPost [MeasurableSpace W] [Fintype O] [DecidableEq α]
-    (μ : Measure W) (P : ContentAddressed.Population W O α) (h : List α)
-    (hn : Measurable fun w => (ContentAddressed.matching P h w).card) (E : Set W) :
-    fncPostOf μ (fun w => (ContentAddressed.matching P h w).card) (fun _ => 1) E =
-      ContentAddressed.existPost μ P h E
-```
-
-```lean
-/-- **If at most one observer can share my history, FNC is SIA for every `ε > 0`**: the
-detail probability cancels exactly. -/
-theorem fncPostOf_of_le_one [MeasurableSpace W] (μ : Measure W) {n : W → ℕ} (hn1 : ∀ w, n w ≤ 1)
-    {ε : ℝ≥0∞} (hε0 : ε ≠ 0) (hε1 : ε ≤ 1) (E : Set W) :
-    fncPostOf μ n (fun _ => ε) E = countPost μ n E
-```
-
-```lean
-/-- The detail-normalised FNC weight: `matchProb (t·e) n = t · fncDensity t e n`. -/
-noncomputable def fncDensity (t e : ℝ≥0∞) (n : ℕ) : ℝ≥0∞ :=
-  e * ∑ k ∈ range n, (1 - t * e) ^ k
-```
-
-```lean
-theorem matchProb_mul_eq {t e : ℝ≥0∞} (h : t * e ≤ 1) (n : ℕ) :
-    matchProb (t * e) n = t * fncDensity t e n
-```
-
-```lean
-theorem fncDensity_le (t e : ℝ≥0∞) (n : ℕ) : fncDensity t e n ≤ e * n
-```
-
-```lean
-theorem measurable_fncDensity [MeasurableSpace W] (t : ℝ≥0∞) {e : W → ℝ≥0∞} (he : Measurable e)
-    {n : W → ℕ} (hn : Measurable n) : Measurable fun w => fncDensity t (e w) (n w)
-```
-
-```lean
-theorem tendsto_fncDensity {ι : Type*} {l : Filter ι} {t : ι → ℝ≥0∞} (ht : Tendsto t l (𝓝 0))
-    {e : ℝ≥0∞} (he : e ≠ ∞) (n : ℕ) :
-    Tendsto (fun i => fncDensity (t i) e n) l (𝓝 (e * n))
-```
-
-```lean
-/-- **FNC tends to Neal's SSA+SIA formula (12)** as the chance of a detailed match goes to
-zero. The per-observer match probability in world `w` is `t · e w`: `e w ≤ 1` is the relative
-rarity of my memories in world `w` (Neal's `ε_A`, `ε_B` up to a common factor), `t → 0` is
-"more detail". The hypotheses: the expected number of would-be matches `∫ e·n` is finite and
-nonzero (Neal: "the universe is not excessively huge"). The limit is taken along any
-countably generated filter on which `t → 0` with `t ≠ 0` eventually (`ε → 0⁺`, or `ε₀^m` as
-`m → ∞`, see `tendsto_fncPostOf_pow`). -/
-theorem tendsto_fncPostOf [MeasurableSpace W] {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated]
-    (μ : Measure W) {n : W → ℕ} (hn : Measurable n) {e : W → ℝ≥0∞} (he : Measurable e)
-    (he1 : ∀ w, e w ≤ 1) (hfin : ∫⁻ w, e w * n w ∂μ ≠ ∞) (hpos : ∫⁻ w, e w * n w ∂μ ≠ 0)
-    {t : ι → ℝ≥0∞} (ht : Tendsto t l (𝓝 0)) (ht0 : ∀ᶠ i in l, t i ≠ 0) (E : Set W) :
-    Tendsto (fun i => fncPostOf μ n (fun w => t i * e w) E) l (𝓝 (ssaSiaPost μ n e E))
-```
-
-```lean
-/-- **FNC tends to SIA** (constant detail probability `ε → 0`): OMN's claim, at full
-generality for finite nonzero expected population. -/
-theorem tendsto_fncPostOf_countPost [MeasurableSpace W] {ι : Type*} {l : Filter ι}
-    [l.IsCountablyGenerated] (μ : Measure W) {n : W → ℕ} (hn : Measurable n)
-    (hfin : ∫⁻ w, (n w : ℝ≥0∞) ∂μ ≠ ∞) (hpos : ∫⁻ w, (n w : ℝ≥0∞) ∂μ ≠ 0)
-    {t : ι → ℝ≥0∞} (ht : Tendsto t l (𝓝 0)) (ht0 : ∀ᶠ i in l, t i ≠ 0) (E : Set W) :
-    Tendsto (fun i => fncPostOf μ n (fun _ => t i) E) l (𝓝 (countPost μ n E))
-```
-
-```lean
-/-- **Conditioning on more observations converges to SIA.** If each further independent
-detailed observation matches a given observer with probability `ε₀ ∈ (0, 1)`, then after `m`
-of them the match probability is `ε₀^m`, and the FNC posterior tends to SIA as `m → ∞`. -/
-theorem tendsto_fncPostOf_pow [MeasurableSpace W] (μ : Measure W) {n : W → ℕ} (hn : Measurable n)
-    (hfin : ∫⁻ w, (n w : ℝ≥0∞) ∂μ ≠ ∞) (hpos : ∫⁻ w, (n w : ℝ≥0∞) ∂μ ≠ 0) {ε₀ : ℝ≥0∞}
-    (h0 : ε₀ ≠ 0) (h1 : ε₀ < 1) (E : Set W) :
-    Tendsto (fun m : ℕ => fncPostOf μ n (fun _ => ε₀ ^ m) E) atTop (𝓝 (countPost μ n E))
-```
-
-```lean
-/-- **At `ε = 1` FNC is the first-match bridge** (`ContentAddressed.firstTarget`). -/
-theorem fncPostOf_one_eq_post_firstTarget [LinearOrder O] (μ : Measure W)
-    (P : Population W O α) (h : List α) (hn : Measurable fun w => (matching P h w).card)
-    (E : Set W) :
-    fncPostOf μ (fun w => (matching P h w).card) (fun _ => 1) E =
-      post μ P (firstTarget P h) h E
-```
-
-```lean
-/-- **As `ε → 0` FNC tends to the halting bridge** "name an observer, output its stream if it
-begins with `h`, else halt" (`ContentAddressed.predHalt`), which is SIA. -/
-theorem tendsto_fncPostOf_post_predHalt {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated]
-    (μ : Measure W) (P : Population W O α) (h : List α)
-    (hn : Measurable fun w => (matching P h w).card)
-    (hfin : ∫⁻ w, ((matching P h w).card : ℝ≥0∞) ∂μ ≠ ∞)
-    (hpos : ∫⁻ w, ((matching P h w).card : ℝ≥0∞) ∂μ ≠ 0)
-    {t : ι → ℝ≥0∞} (ht : Tendsto t l (𝓝 0)) (ht0 : ∀ᶠ i in l, t i ≠ 0) (E : Set W) :
-    Tendsto (fun i => fncPostOf μ (fun w => (matching P h w).card) (fun _ => t i) E) l
-      (𝓝 (post μ P (predHalt P (startsWith h)) h E))
-```
-
-```lean
-/-- **For a history only `o` can have, FNC is the fixed-address bridge (SIA) at every
-`ε ∈ (0, 1]`**: `General.labelPost` of `General.addressBridge`. The count of matching
-observers is `0` or `1`, so the detail probability cancels and nothing needs a limit. -/
-theorem fncPostOf_eq_labelPost_addressBridge [MeasurableSpace W] (μ : Measure W)
-    (alive : W → O → Prop) [∀ w o, Decidable (alive w o)] (o : O)
-    (hm : MeasurableSet {w | alive w o}) {E : Set W} (hE : MeasurableSet E) {ε : ℝ≥0∞}
-    (hε0 : ε ≠ 0) (hε1 : ε ≤ 1) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
-    fncPostOf μ (fun w => if alive w o then 1 else 0) (fun _ => ε) E =
-      General.labelPost μ (General.addressBridge alive c) o E
-```
-
-```lean
-/-- On the two-world space with the uniform prior, the posterior on `true` is
-`m_true / (m_true + m_false)`. -/
-theorem fncPostOf_bool (n : Bool → ℕ) (p : Bool → ℝ≥0∞) :
-    fncPostOf (General.uniform Bool) n p {true} =
-      matchProb (p true) (n true) / (matchProb (p true) (n true) + matchProb (p false) (n false))
-```
-
-```lean
-theorem countPost_bool (n : Bool → ℕ) :
-    countPost (General.uniform Bool) n {true} = (n true : ℝ≥0∞) / (n true + n false)
-```
-
-```lean
-/-- Beauty's awakenings that share her coarse history (`true` = heads): Monday (`0`) only if
-heads, Monday and Tuesday if tails. -/
-def awake : Bool → Finset (Fin 2)
-  | true => {0}
-  | false => Finset.univ
-```
-
-```lean
-theorem card_awake_true : (awake true).card = 1 := rfl
-```
-
-```lean
-theorem card_awake_false : (awake false).card = 2 := rfl
-```
-
-```lean
-theorem three_sub_eq {ε : ℝ≥0∞} (h : ε ≤ 1) : 3 - ε = 1 + (1 + (1 - ε))
-```
-
-```lean
-/-- **Sleeping Beauty under FNC, exactly**: if each awakening independently has probability
-`ε` of producing exactly the detailed experience Beauty now has, `P(heads) = 1/(3 - ε)`. -/
-theorem fncPostOf_beauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) (h1 : ε ≤ 1) :
-    fncPostOf (General.uniform Bool) (fun w => (awake w).card) (fun _ => ε) {true} =
-      (3 - ε)⁻¹
-```
-
-```lean
-/-- The same in Neal's detail model: Beauty's detail is drawn from any law `ν`, and she
-conditions on "some awakening has exactly my detail `x`". -/
-theorem fncPost_beauty {D : Type*} [MeasurableSpace D] [MeasurableSingletonClass D]
-    (ν : Measure D) [IsProbabilityMeasure ν] (x : D) (hx : ν {x} ≠ 0) :
-    fncPost (General.uniform Bool) ν awake x {true} = (3 - ν {x})⁻¹
-```
-
-```lean
-/-- **`P(heads) → 1/3`** as the detail becomes fine (`ε → 0⁺`), via the general limit theorem. -/
-theorem tendsto_fncPostOf_beauty :
-    Tendsto (fun ε => fncPostOf (General.uniform Bool) (fun w => (awake w).card) (fun _ => ε)
-      {true}) (𝓝[>] 0) (𝓝 3⁻¹)
-```
-
-```lean
-/-- **Identical experiences (`ε = 1`) give the halfer answer**: FNC without fine detail is
-existential conditioning, and somebody is awake whatever the coin. -/
-theorem fncPostOf_beauty_one :
-    fncPostOf (General.uniform Bool) (fun w => (awake w).card) (fun _ => 1) {true} = 2⁻¹
-```
-
-```lean
-/-- A false variant refuted: at any `ε > 0` FNC is **not** exactly SIA's `1/3` in Sleeping
-Beauty; the agreement with SIA is only in the limit. -/
-theorem fncPostOf_beauty_ne_third {ε : ℝ≥0∞} (h0 : ε ≠ 0) (h1 : ε ≤ 1) :
-    fncPostOf (General.uniform Bool) (fun w => (awake w).card) (fun _ => ε) {true} ≠ 3⁻¹
-```
-
-```lean
-/-- Worlds `(coin is heads, my mother's port is listed first in the Guide)`. -/
-abbrev SailorWorld := Bool × Bool
-```
-
-```lean
-/-- Observers who share my coarse history (the child of my mother, `0`; the other woman's
-child `1` never does). I exist unless the coin lands heads and the other port is listed
-first. -/
-def sailorShared (w : SailorWorld) : Finset (Fin 2) :=
-  if w.1 = true ∧ w.2 = false then ∅ else {0}
-```
-
-```lean
-/-- After reading the Guide and finding my port listed first, my history is shared only in
-worlds where it is listed first. -/
-def sailorTold (w : SailorWorld) : Finset (Fin 2) :=
-  if w.2 = true then {0} else ∅
-```
-
-```lean
-/-- The event "the coin landed heads". -/
-def sailorHeads : Set SailorWorld := {w | w.1 = true}
-```
-
-```lean
-theorem countPost_sailor (S : SailorWorld → Finset (Fin 2)) :
-    countPost (General.uniform SailorWorld) (fun w => (S w).card) sailorHeads =
-      ((S (true, true)).card + (S (true, false)).card : ℝ≥0∞) /
-        ((S (true, true)).card + (S (true, false)).card + (S (false, true)).card +
-          (S (false, false)).card)
-```
-
-```lean
-/-- **The Sailor's Child: `P(heads) = 1/3`** under FNC, for every detail law `ν` and every
-detailed experience `x` of positive probability. No limit is needed: only one child can share
-my history, so the detail probability cancels. -/
-theorem fncPost_sailor {D : Type*} [MeasurableSpace D] [MeasurableSingletonClass D]
-    (ν : Measure D) [IsProbabilityMeasure ν] (x : D) (hx : ν {x} ≠ 0) :
-    fncPost (General.uniform SailorWorld) ν sailorShared x sailorHeads = 3⁻¹
-```
-
-```lean
-/-- **After reading the Guide** (my port is listed first): `P(heads) = 1/2`, Neal's analogue
-of Beauty being told it is Monday. -/
-theorem fncPost_sailor_told {D : Type*} [MeasurableSpace D] [MeasurableSingletonClass D]
-    (ν : Measure D) [IsProbabilityMeasure ν] (x : D) (hx : ν {x} ≠ 0) :
-    fncPost (General.uniform SailorWorld) ν sailorTold x sailorHeads = 2⁻¹
-```
-
-```lean
-/-- A strict inequality between finite sums of extended reals, from termwise `≤` and one `<`. -/
-theorem sum_lt_sum_of_lt {ι : Type*} {s : Finset ι} {f g : ι → ℝ≥0∞} (hf : ∑ i ∈ s, f i ≠ ∞)
-    (hle : ∀ i ∈ s, f i ≤ g i) {i : ι} (hi : i ∈ s) (hlt : f i < g i) :
-    ∑ i ∈ s, f i < ∑ i ∈ s, g i
-```
-
-```lean
-/-- Beauty's FNC credence on the coarse history alone ("somebody is awake") is `1/2`: as
-existential conditioning on the detail-model population. -/
-theorem existPost_beauty_coarse [DecidableEq D] :
-    existPost (detailLaw (General.uniform Bool) ν) (detailPop awake) []
-      ({true} ×ˢ Set.univ) = 2⁻¹
-```
-
-```lean
-/-- Beauty's FNC credence after noticing her detail `x`, as existential conditioning on the
-same population: `1/(3 - ν{x})`, or `0` if `ν{x} = 0`. Every value is below `1/2` unless the
-detail is certain. -/
-theorem existPost_beauty_detail_lt [MeasurableSingletonClass D] [DecidableEq D] (x : D)
-    (hx : ν {x} ≠ 1) :
-    existPost (detailLaw (General.uniform Bool) ν) (detailPop awake) [x] ({true} ×ˢ Set.univ) <
-      2⁻¹
-```
-
-```lean
-/-- **FNC violates the law of total probability (Armstrong; OMN).** On one population with
-detail in the world, Beauty's credence in heads on her coarse history is `1/2`
-(`existPost_beauty_coarse`), but after *any* further observation `x` it is below `1/2`
-(`existPost_beauty_detail_lt`). So no probability distribution `q` over her next observation
-averages the updated credences back to the current one: she can predict the direction of her
-update. Detail-free existential conditioning (`ContentAddressed.existPost`) has the same
-defect, since this *is* `existPost`. The only escape is a detail that is certain (`ν{x} = 1`
-for some `x`), i.e. no detail randomness at all. -/
-theorem beauty_not_lawOfTotalProbability [MeasurableSingletonClass D] [DecidableEq D]
-    [Fintype D] (hν : ∀ x, ν {x} ≠ 1) (q : D → ℝ≥0∞) (hq : ∑ x, q x = 1) :
-    ∑ x, q x * existPost (detailLaw (General.uniform Bool) ν) (detailPop awake) [x]
-        ({true} ×ˢ Set.univ) ≠
-      existPost (detailLaw (General.uniform Bool) ν) (detailPop awake) [] ({true} ×ˢ Set.univ)
-```
-
-```lean
-/-- **FNC's "probability of my next observation" sums to more than one.** The events "somebody
-has detail `x`" overlap (two awakenings can see different details), so
-`Σ_x P(somebody has detail x) = 3/2 - (1/2)·Σ_x ν{x}²`. -/
-theorem beauty_predictive_mass [MeasurableSingletonClass D] [Fintype D] :
-    ∑ x, fncJoint (General.uniform Bool) ν awake x Set.univ + 2⁻¹ * ∑ x, ν {x} ^ 2 = 1 + 2⁻¹
-```
-
-```lean
-/-- Unless the detail is certain, those "probabilities" of Beauty's next observation sum to
-strictly more than one. -/
-theorem one_lt_beauty_predictive_mass [MeasurableSingletonClass D] [Fintype D] (hν : ∀ x, ν {x} ≠ 1) :
-    1 < ∑ x, fncJoint (General.uniform Bool) ν awake x Set.univ
-```
-
-```lean
-/-- Non-vacuity of the hypothesis `∀ x, ν{x} ≠ 1`: a fair binary detail (a fly crawling up or
-down) satisfies it, so `beauty_not_lawOfTotalProbability` and
-`one_lt_beauty_predictive_mass` apply to it. -/
-theorem uniform_bool_singleton_ne_one (x : Bool) : General.uniform Bool {x} ≠ 1
-```
-
-
-## `SOA/FourWorld.lean`
-
-```lean
-theorem quantifies over **all** kernels `K` and, where possible, over **all** bridges.
-Stuart's Figures 1, 2 and 3 are three kernels: room label after model validation; divergent
-Amsterdam and Boston childhoods; room label before validation.
--/
-```
-
-```lean
-/-- The fair coin of the experiment. -/
-inductive Coin
-  /-- Heads: one experimental observer. -/
-  | H
-  /-- Tails: two experimental observers. -/
-  | T
-  deriving DecidableEq, Repr
-```
-
-```lean
-/-- Room `A`/`B` in Sleeping Beauty; Amsterdam/Boston in the Sailor's Child. -/
-inductive Side
-  /-- Room `A` / Amsterdam. -/
-  | A
-  /-- Room `B` / Boston. -/
-  | B
-  deriving DecidableEq, Repr
-```
-
-```lean
-/-- Exchange the two places. -/
-def Side.swap : Side → Side
-  | .A => .B
-  | .B => .A
-```
-
-```lean
-/-- A world: the coin, and Stuart's independent fair auxiliary variable
-(where heads-Beauty is created / which port comes first in the guide). -/
-structure World where
-  /-- The coin. -/
-  coin : Coin
-  /-- The auxiliary fair variable: where heads-Beauty is (which port comes first). -/
-  aux : Side
-  deriving DecidableEq, Repr
-```
-
-```lean
-/-- Is there an experimental observer at `r` in world `w`? -/
-def occupied (w : World) (r : Side) : Prop :=
-  match w.coin with
-  | .H => w.aux = r
-  | .T => True
-```
-
-```lean
-structure -/
-```
-
-```lean
-theorem Coin.sum_eq {M : Type*} [AddCommMonoid M] (f : Coin → M) : ∑ c, f c = f .H + f .T
-```
-
-```lean
-theorem Side.sum_eq {M : Type*} [AddCommMonoid M] (f : Side → M) : ∑ x, f x = f .A + f .B
-```
-
-```lean
-theorem World.sum_eq {M : Type*} [AddCommMonoid M] (f : World → M) :
-    ∑ w, f w = f ⟨.H, .A⟩ + f ⟨.H, .B⟩ + f ⟨.T, .A⟩ + f ⟨.T, .B⟩
-```
-
-```lean
-theorem World.card_eq : Fintype.card World = 4 := rfl
-```
-
-```lean
-theorem Side.card_eq : Fintype.card Side = 2 := rfl
-```
-
-```lean
-/-- A bridge rule: the weight with which programs, having generated world `w`, output the
-stream of the observer at `r`. Only its values on occupied places matter. -/
-structure Bridge where
-  /-- `sel w r`: program weight for "in world `w`, output the stream of the observer at `r`". -/
-  sel : World → Side → ℚ
-```
-
-```lean
-/-- Weight of world `w` together with the experimental history `h`. Prior `1/4` per world. -/
-def weight (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) (w : World) : ℚ :=
-  (1 / 4) * ((if occupied w .A then b.sel w .A * K .A h else 0) +
-             (if occupied w .B then b.sel w .B * K .B h else 0))
-```
-
-```lean
-/-- Joint weight of heads and the history `h`. -/
-def massH (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
-  weight b K h ⟨.H, .A⟩ + weight b K h ⟨.H, .B⟩
-```
-
-```lean
-/-- Joint weight of tails and the history `h`. -/
-def massT (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
-  weight b K h ⟨.T, .A⟩ + weight b K h ⟨.T, .B⟩
-```
-
-```lean
-/-- `P_L(h)` restricted to this family of programs. -/
-def likelihood (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
-  massH b K h + massT b K h
-```
-
-```lean
-/-- `P(coin = H | h)`, i.e. `P_L(h · "Heads") / P_L(h)` for a later reveal of the coin. -/
-def post (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) : ℚ :=
-  massH b K h / likelihood b K h
-```
-
-```lean
-/-- Bridge weight for the `A`-observer in the heads world where heads-Beauty is at `A`. -/
-def sHA (b : Bridge) : ℚ := b.sel ⟨.H, .A⟩ .A
-```
-
-```lean
-/-- Bridge weight for the `A`-observer in the tails world with auxiliary variable `A`. -/
-def sTA (b : Bridge) : ℚ := b.sel ⟨.T, .A⟩ .A
-```
-
-```lean
-/-- Bridge weight for the `A`-observer in the tails world with auxiliary variable `B`. -/
-def sTB (b : Bridge) : ℚ := b.sel ⟨.T, .B⟩ .A
-```
-
-```lean
-/-- `P(H | "I am the A-observer")`, with no life history at all. -/
-def labelPost (b : Bridge) : ℚ := sHA b / (sHA b + sTA b + sTB b)
-```
-
-```lean
-/-- The prior: uniform on the four worlds. -/
-noncomputable abbrev prior : Measure World := General.uniform World
-```
-
-```lean
-theorem prior_singleton (w : World) : prior {w} = 4⁻¹
-```
-
-```lean
-/-- Program weights are nonnegative. -/
-def Bridge.Nonneg (b : Bridge) : Prop := ∀ w r, 0 ≤ b.sel w r
-```
-
-```lean
-/-- The bridge as a `General.Bridge`: its weight on occupied places (an empty place outputs
-no experimental stream). -/
-noncomputable def Bridge.toGeneral (b : Bridge) : General.Bridge World Side :=
-  ⟨fun w r => if occupied w r then ENNReal.ofReal (b.sel w r) else 0⟩
-```
-
-```lean
-/-- The life kernel with values in `ℝ≥0∞`. -/
-noncomputable def liftKernel (K : Side → Hist → ℚ) : Side → Hist → ℝ≥0∞ :=
-  fun r h => ENNReal.ofReal (K r h)
-```
-
-```lean
-/-- The event "the coin landed heads". -/
-def heads : Set World := {w | w.coin = .H}
-```
-
-```lean
-theorem weight_nonneg {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (w : World) : 0 ≤ weight b K h w
-```
-
-```lean
-theorem ofReal_weight {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (w : World) :
-    ENNReal.ofReal (weight b K h w) =
-      (∑ r, b.toGeneral.sel w r * liftKernel K r h) * prior {w}
-```
-
-```lean
-/-- `General.joint` of the embedded model is the rational weight. -/
-theorem joint_toGeneral {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (E : Set World) :
-    General.joint prior b.toGeneral (liftKernel K) h E =
-      ∑ w, E.indicator (fun w => ENNReal.ofReal (weight b K h w)) w
-```
-
-```lean
-theorem ofReal_massH {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) :
-    ENNReal.ofReal (massH b K h) = General.joint prior b.toGeneral (liftKernel K) h heads
-```
-
-```lean
-theorem ofReal_likelihood {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) :
-    ENNReal.ofReal (likelihood b K h) =
-      General.joint prior b.toGeneral (liftKernel K) h Set.univ
-```
-
-```lean
-/-- `ofReal (a / b) = ofReal a / ofReal b` when `0 ≤ a ≤ b` (both sides vanish if `b = 0`). -/
-theorem ofReal_div_of_le {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) :
-    ENNReal.ofReal (a / b) = ENNReal.ofReal a / ENNReal.ofReal b
-```
-
-```lean
-/-- **This file's posterior is `General.post`** at the uniform prior, for the event "heads". -/
-theorem ofReal_post {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) :
-    ENNReal.ofReal (post b K h) = General.post prior b.toGeneral (liftKernel K) h heads
-```
-
-```lean
-theorem labelPost_nonneg {b : Bridge} (hb : b.Nonneg) : 0 ≤ labelPost b
-```
-
-```lean
-/-- **This file's `labelPost` is `General.labelPost`** for the `A`-observer and "heads". -/
-theorem ofReal_labelPost {b : Bridge} (hb : b.Nonneg) :
-    ENNReal.ofReal (labelPost b) = General.labelPost prior b.toGeneral .A heads
-```
-
-```lean
-/-- **Master formula.** For any history `h` that only the `A`-observer can have (the room
-plaque says `A`; or a whole Amsterdam childhood), under any kernel `K`, the posterior on
-heads is fixed by the bridge alone. This is `General.post_eq_labelPost_of_exclusive`. -/
-theorem post_eq_labelPost_of_A_history {b : Bridge} (hb : b.Nonneg) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0) :
-    post b K h = labelPost b
-```
-
-```lean
-/-- **Figures 1, 2 and 3 are the same problem under any one bridge.** Two `A`-only
-histories, under two different life kernels (late room label, early room label, divergent
-Amsterdam and Boston childhoods, validation early or late), give the same posterior. -/
-theorem post_eq_post_of_A_history {b : Bridge} (hb : b.Nonneg)
-    {H₁ H₂ : Type} {K₁ : Side → H₁ → ℚ} {K₂ : Side → H₂ → ℚ} (hK₁ : ∀ r h, 0 ≤ K₁ r h)
-    (hK₂ : ∀ r h, 0 ≤ K₂ r h) {h₁ : H₁} {h₂ : H₂}
-    (hB₁ : K₁ .B h₁ = 0) (hA₁ : K₁ .A h₁ ≠ 0)
-    (hB₂ : K₂ .B h₂ = 0) (hA₂ : K₂ .A h₂ ≠ 0) :
-    post b K₁ h₁ = post b K₂ h₂
-```
-
-```lean
-/-- Mirror the whole problem: swap the auxiliary variable and the two places. -/
-def Bridge.Symmetric (b : Bridge) : Prop :=
-  ∀ c s r, b.sel ⟨c, s.swap⟩ r.swap = b.sel ⟨c, s⟩ r
-```
-
-```lean
-/-- Before the plaque the two observers' histories coincide (`K A h = K B h`). -/
-theorem post_eq_of_shared_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
-    (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
-    post b K h =
-      (b.sel ⟨.H, .A⟩ .A + b.sel ⟨.H, .B⟩ .B) /
-      (b.sel ⟨.H, .A⟩ .A + b.sel ⟨.H, .B⟩ .B + b.sel ⟨.T, .A⟩ .A + b.sel ⟨.T, .A⟩ .B
-        + b.sel ⟨.T, .B⟩ .A + b.sel ⟨.T, .B⟩ .B)
-```
-
-```lean
-/-- **Stuart's §1.8, done by the formalism.** For a symmetric bridge, learning the room
-label (early or late) leaves `P(H)` exactly where it was before the label. -/
-theorem post_eq_labelPost_of_symmetric (b : Bridge) (hs : b.Symmetric)
-    (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
-    post b K h = labelPost b
-```
-
-```lean
-theorem labelPost_eq_half_iff (b : Bridge) (hpos : 0 < sHA b + sTA b + sTB b) :
-    labelPost b = 1 / 2 ↔ sHA b = sTA b + sTB b
-```
-
-```lean
-theorem labelPost_eq_third_iff (b : Bridge) (hpos : 0 < sHA b + sTA b + sTB b) :
-    labelPost b = 1 / 3 ↔ 2 * sHA b = sTA b + sTB b
-```
-
-```lean
-/-- Slot bridge: spend one bit naming a room (city); output its occupant, halt if empty.
-This is Stuart's §1.7.1 reasoning ("the very existence of the Amsterdam child rules
-out `(H,B)`; the remaining pairs are equiprobable"). -/
-def slot : Bridge := ⟨fun _ _ => 1 / 2⟩
-```
-
-```lean
-/-- Census bridge: list the experimental subjects who exist, pick one uniformly. This is
-Stuart's §1.6.1 reasoning (`1/4` on each of the four (coin, room) pairs). -/
-def census : Bridge := ⟨fun w _ => match w.coin with | .H => 1 | .T => 1 / 2⟩
-```
-
-```lean
-/-- Census over the subjects plus `n` bystanders who never share the subjects' histories. -/
-def censusAmong (n : ℕ) : Bridge :=
-  ⟨fun w _ => match w.coin with | .H => 1 / ((n : ℚ) + 1) | .T => 1 / ((n : ℚ) + 2)⟩
-```
-
-```lean
-/-- Any bridge whose weight does not depend on who exists (fixed addresses, halting when an
-address is empty, among any number of addresses) is a thirder. -/
-theorem labelPost_const (c : ℚ) (hc : c ≠ 0) : labelPost ⟨fun _ _ => c⟩ = 1 / 3
-```
-
-```lean
-theorem labelPost_slot : labelPost slot = 1 / 3 := labelPost_const _ (by norm_num)
-```
-
-```lean
-theorem labelPost_census : labelPost census = 1 / 2
-```
-
-```lean
-theorem labelPost_censusAmong (n : ℕ) :
-    labelPost (censusAmong n) = ((n : ℚ) + 2) / (3 * n + 4)
-```
-
-```lean
-/-- Its distance from `1/3` is exactly `2 / (3(3n+4))`. At `n = 0` it is `1/2`. -/
-theorem labelPost_censusAmong_sub_third (n : ℕ) :
-    labelPost (censusAmong n) - 1 / 3 = 2 / (3 * (3 * n + 4))
-```
-
-```lean
-theorem slot_symmetric : slot.Symmetric := fun _ _ _ => rfl
-```
-
-```lean
-theorem census_symmetric : census.Symmetric := fun _ _ _ => rfl
-```
-
-```lean
-theorem censusAmong_symmetric (n : ℕ) : (censusAmong n).Symmetric := fun _ _ _ => rfl
-```
-
-```lean
-theorem slot_nonneg : slot.Nonneg := fun _ _ => by norm_num [slot]
-```
-
-```lean
-theorem census_nonneg : census.Nonneg := fun w _ => by
-  cases h : w.coin <;> norm_num [census, h]
-```
-
-```lean
-/-- The occupants of a world: the reference class of the census bridge. -/
-def occupants (w : World) : Finset Side :=
-  match w.coin with
-  | .H => {w.aux}
-  | .T => Finset.univ
-```
-
-```lean
-/-- A constant bridge is `General.addressBridge` on the occupants. -/
-theorem toGeneral_const (c : ℚ) :
-    (⟨fun _ _ => c⟩ : Bridge).toGeneral = General.addressBridge occupied (ENNReal.ofReal c)
-```
-
-```lean
-/-- **Fixed-address bridges are SIA** (`General.labelPost_addressBridge`). -/
-theorem ofReal_labelPost_const {c : ℚ} (hc : 0 < c) :
-    ENNReal.ofReal (labelPost ⟨fun _ _ => c⟩) = General.siaPost prior occupied .A heads
-```
-
-```lean
-/-- The census bridge is `General.censusBridge` on the occupants. -/
-theorem toGeneral_census : census.toGeneral = General.censusBridge occupants
-```
-
-```lean
-/-- **The census bridge is SSA** with the occupants as reference class
-(`General.labelPost_censusBridge`). -/
-theorem ofReal_labelPost_census :
-    ENNReal.ofReal (labelPost census) = General.ssaPost prior occupants .A heads
-```
-
-```lean
-/-- **Validation cannot decide between the slot and the census bridge.** For every
-`A`-only history under every kernel, the slot bridge's likelihood is exactly `3/4` of the
-census bridge's. A lifetime of observation (validation included) multiplies both by the
-same factor. -/
-theorem likelihood_slot_div_census_of_A_history (K : Side → Hist → ℚ) (h : Hist)
-    (hB : K .B h = 0) (hA : K .A h ≠ 0) :
-    likelihood slot K h / likelihood census K h = 3 / 4
-```
-
-```lean
-/-- The same ratio before the label. Both bridges see the same observer's stream; they
-differ only in how much weight the slot bridge spends on empty rooms, which is fixed by the
-setup. So "validation", however long, never moves the odds between them. -/
-theorem likelihood_slot_div_census_of_shared (K : Side → Hist → ℚ) (h : Hist)
-    (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) :
-    likelihood slot K h / likelihood census K h = 3 / 4
-```
-
-```lean
-/-- `P_L` sums over bridges: a mixture with program weights `a` (slot-like code) and `c`
-(census-like code) is again a bridge. -/
-def mix (a c : ℚ) (b₁ b₂ : Bridge) : Bridge := ⟨fun w r => a * b₁.sel w r + c * b₂.sel w r⟩
-```
-
-```lean
-/-- **The answer is a property of `L`.** Under the slot/census mixture, `P(H | A)` is
-`(a + 2c)/(3a + 4c)`: anything between `1/3` and `1/2`, set by the relative description
-lengths of the two kinds of bridge code. -/
-theorem labelPost_mix_slot_census (a c : ℚ) (hc : 0 ≤ c) (hac : 0 < a + c) :
-    labelPost (mix a c slot census) = (a + 2 * c) / (3 * a + 4 * c)
-```
-
-```lean
-/-- A rational mixture of nonnegative bridges is `General.mix`. -/
-theorem toGeneral_mix {a c : ℚ} (ha : 0 ≤ a) (hc : 0 ≤ c) {b₁ b₂ : Bridge} (hb₁ : b₁.Nonneg)
-    (hb₂ : b₂.Nonneg) :
-    (mix a c b₁ b₂).toGeneral =
-      General.mix ![ENNReal.ofReal a, ENNReal.ofReal c] ![b₁.toGeneral, b₂.toGeneral]
-```
-
-```lean
-/-- A concrete kernel in which the histories really diverge: each observer's life is a
-`Nat`-coded sequence that only it can produce, with arbitrary positive weights. -/
-def divergentLives : Side → ℕ × Side → ℚ
-  | r, (n, r') => if r = r' then 1 / ((n : ℚ) + 2) else 0
-```
-
-```lean
-theorem divergentLives_other (n : ℕ) : divergentLives .B (n, .A) = 0 := rfl
-```
-
-```lean
-theorem divergentLives_self_ne_zero (r : Side) (n : ℕ) : divergentLives r (n, r) ≠ 0
-```
-
-```lean
-theorem divergentLives_nonneg (r : Side) (h : ℕ × Side) : 0 ≤ divergentLives r h
-```
-
-```lean
-/-- A kernel for the time before the label: both observers share every history. -/
-def sharedLife : Side → ℕ → ℚ := fun _ n => 1 / ((n : ℚ) + 2)
-```
-
-
-## `SOA/General.lean`
-
-```lean
-class `R`
-  is **exactly SSA with reference class `R`**, for every `R`; `sum_censusBridge_sel` is the
-  substantive fact behind it (the census hands out total weight one in every world).
-* `post_mix_of_exclusive`: `P_L` sums over bridges, so the SOA answer is
-  `Σ aᵢ ∫⁻_E selᵢ / Σ aᵢ Zᵢ`, with `Zᵢ = ∫⁻ selᵢ(·, o)`. That is an average of the SSA and SIA
-  answers, weighted by description length (`aᵢ`) times an evidence factor `Zᵢ` that is the
-  same for every `o`-only history. Experience after one becomes distinguishable cannot
-  move the weights.
-* `tendsto_labelPost_dilutedBy`: SSA with a reference class diluted by bystanders tends to SIA as
-  the bystander counts grow, when the counts in different worlds differ by amounts that stay
-  bounded (count `a k + d w`); `tendsto_labelPost_diluted` is the case of equal counts.
-  `tendsto_labelPost_dilutedBy_headsOnly` and `labelPost_dilutedBy_proportional` show that the
-  condition
-  cannot be dropped: bystanders in heads worlds only give limit `0`, and counts `k` versus
-  `2k + 1` (both tending to infinity uniformly) give `2/3`, while SIA gives `1/2`.
-```
-
-```lean
-/-- The posterior from the bare fact "I am observer `o`", with no life history. -/
-noncomputable def labelPost [MeasurableSpace W]
-    (μ : Measure W) (b : Bridge W O) (o : O) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, b.sel w o ∂μ) / ∫⁻ w, b.sel w o ∂μ
-```
-
-```lean
-/-- `h` is a history that only `o` can have. -/
-def Exclusive (K : O → H → ℝ≥0∞) (o : O) (h : H) : Prop :=
-  (∀ o', o' ≠ o → K o' h = 0) ∧ K o h ≠ 0 ∧ K o h ≠ ∞
-```
-
-```lean
-theorem joint_eq_of_exclusive [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
-    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
-    joint μ b K h E = (∫⁻ w in E, b.sel w o ∂μ) * K o h
-```
-
-```lean
-/-- **Life history cancels.** This uses that the life kernel `K o h` does not depend on the
-world; see `postDep_eq_labelPost_of_exclusive` for the condition with a world-dependent kernel
-and `postDep_ne_labelPost_example` for the failure without it. -/
-theorem post_eq_labelPost_of_exclusive [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞)
-    (o : O) (h : H) (hx : Exclusive K o h) (E : Set W) :
-    post μ b K h E = labelPost μ b o E
-```
-
-```lean
-/-- **Timing of validation, divergence of lives: irrelevant.** -/
-theorem post_eq_post_of_exclusive [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) {H₁ H₂ : Type*}
-    (K₁ : O → H₁ → ℝ≥0∞) (K₂ : O → H₂ → ℝ≥0∞) (o : O) (h₁ : H₁) (h₂ : H₂)
-    (hx₁ : Exclusive K₁ o h₁) (hx₂ : Exclusive K₂ o h₂) (E : Set W) :
-    post μ b K₁ h₁ E = post μ b K₂ h₂ E
-```
-
-```lean
-/-- The uniform law on a finite world space (`Ω = |W|` equiprobable worlds). -/
-noncomputable def uniform (W : Type*) [Fintype W] [MeasurableSpace W] : Measure W :=
-  (Fintype.card W : ℝ≥0∞)⁻¹ • Measure.count
-```
-
-```lean
-theorem uniform_singleton [Fintype W] [MeasurableSpace W] [MeasurableSingletonClass W]
-    [Nonempty W] (w : W) : uniform W {w} = (Fintype.card W : ℝ≥0∞)⁻¹
-```
-
-```lean
-/-- On a finite world space, integrals over an event are finite sums. -/
-theorem lintegral_restrict_fintype [Fintype W] [MeasurableSpace W] [MeasurableSingletonClass W]
-    (μ : Measure W) (S : Set W) (g : W → ℝ≥0∞) :
-    ∫⁻ w in S, g w ∂μ = ∑ w, S.indicator g w * μ {w}
-```
-
-```lean
-/-- `P_L`-weight of "world in `E`, output begins with `h`" when the life kernel may depend on
-the world: `K w o h`. -/
-noncomputable def jointDep [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (h : H) (E : Set W) : ℝ≥0∞ :=
-  ∫⁻ w in E, ∑ o, b.sel w o * K w o h ∂μ
-```
-
-```lean
-/-- `P(world ∈ E | h)` with a world-dependent life kernel. -/
-noncomputable def postDep [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (h : H) (E : Set W) : ℝ≥0∞ :=
-  jointDep μ b K h E / jointDep μ b K h Set.univ
-```
-
-```lean
-theorem postDep_const [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
-    postDep μ b (fun _ => K) h E = post μ b K h E := rfl
-```
-
-```lean
-/-- **Life history cancels, under the exact condition it needs.** If in every world only `o`
-can have the history `h`, and `o`'s weight for `h` is the same number `k` in every world, the
-posterior is the label posterior. -/
-theorem postDep_eq_labelPost_of_exclusive [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : W → O → H → ℝ≥0∞) (o : O) (h : H)
-    (hother : ∀ w o', o' ≠ o → K w o' h = 0) {k : ℝ≥0∞} (hk : ∀ w, K w o h = k)
-    (hk0 : k ≠ 0) (hkt : k ≠ ∞) (E : Set W) :
-    postDep μ b K h E = labelPost μ b o E
-```
-
-```lean
-/-- **Without that condition the cancellation fails.** Two equiprobable worlds, one observer
-who exists in both with the same bridge weight, so the label posterior on `true` is `1/2`; but
-her history is twice as likely in world `true`, so the posterior is `2/3`. -/
-theorem postDep_ne_labelPost_example :
-    postDep Measure.count (⟨fun _ _ => 1⟩ : Bridge Bool Unit)
-        (fun w _ _ => bif w then 1 else 2⁻¹) () {true} = (1 + 2⁻¹)⁻¹ ∧
-      labelPost Measure.count (⟨fun _ _ => 1⟩ : Bridge Bool Unit) () {true} = 2⁻¹ ∧
-      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ 2⁻¹
-```
-
-```lean
-/-- SIA for an exclusive history: weight each world by the number of observers with that
-history, i.e. by whether `o` exists. -/
-noncomputable def siaPost [MeasurableSpace W]
-    (μ : Measure W) (alive : W → O → Prop) (o : O) (E : Set W) :
-    ℝ≥0∞ :=
-  μ (E ∩ {w | alive w o}) / μ {w | alive w o}
-```
-
-```lean
-/-- Fixed-address bridge: weight `c` on every observer who exists (halt on empty addresses). -/
-noncomputable def addressBridge (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
-    (c : ℝ≥0∞) : Bridge W O :=
-  ⟨fun w o => if alive w o then c else 0⟩
-```
-
-```lean
-theorem labelPost_addressBridge [MeasurableSpace W]
-    (μ : Measure W) (alive : W → O → Prop) [∀ w o, Decidable (alive w o)]
-    (c : ℝ≥0∞) (hc0 : c ≠ 0) (hc : c ≠ ∞) (o : O) (hm : MeasurableSet {w | alive w o})
-    (E : Set W) (hE : MeasurableSet E) :
-    labelPost μ (addressBridge alive c) o E = siaPost μ alive o E
-```
-
-```lean
-/-- SSA with reference class `R` for an exclusive history: within each world, split the
-world's weight evenly over `R w`. -/
-noncomputable def ssaPost [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ) /
-    ∫⁻ w, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ
-```
-
-```lean
-/-- Census bridge on reference class `R`: list `R w`, choose a member uniformly. -/
-noncomputable def censusBridge [DecidableEq O] (R : W → Finset O) : Bridge W O :=
-  ⟨fun w o => if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-/-- Every SSA reference class is a bridge: the census bridge on `R` *is* SSA(`R`).
-Together with `labelPost_addressBridge`: each bridge program inside `P_L` implements one classical
-theory, so choosing the bridge is choosing the theory. -/
-theorem labelPost_censusBridge [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) (R : W → Finset O) (o : O) (E : Set W) :
-    labelPost μ (censusBridge R) o E = ssaPost μ R o E := rfl
-```
-
-```lean
-/-- A bridge census over `R` gives the census-bridge weight `1/|R w|` only to members, and the
-total weight it hands out in each world is exactly one whenever `R w` is nonempty. That
-normalisation is what makes it SSA, and it is the only difference from `addressBridge`. -/
-theorem sum_censusBridge_sel [Fintype O] [DecidableEq O] (R : W → Finset O) (w : W) (hne : (R
-    w).Nonempty) :
-    ∑ o, (censusBridge R).sel w o = 1
-```
-
-```lean
-/-- The mixture of bridges with program weights `a i` (`≈ 2^{-K(bridge i)}`). -/
-noncomputable def mix {ι : Type*} [Fintype ι] (a : ι → ℝ≥0∞) (b : ι → Bridge W O) :
-    Bridge W O :=
-  ⟨fun w o => ∑ i, a i * (b i).sel w o⟩
-```
-
-```lean
-/-- **SOA's answer is a description-length-weighted average of SSA/SIA answers.** For any
-history only `o` can have, the posterior is `Σ aᵢ·∫⁻_E selᵢ / Σ aᵢ·Zᵢ`. The bridge weights
-`aᵢ·Zᵢ` do not depend on the history: no experience after it becomes distinguishable,
-validation included, can shift them. -/
-theorem post_mix_of_exclusive [MeasurableSpace W] [Fintype O] {ι : Type*} [Fintype ι]
-    (μ : Measure W) (a : ι → ℝ≥0∞)
-    (b : ι → Bridge W O) (o : O) (hb : ∀ i, Measurable fun w => (b i).sel w o)
-    (K : O → H → ℝ≥0∞) (h : H) (hx : Exclusive K o h) (E : Set W) :
-    post μ (mix a b) K h E =
-      (∑ i, a i * ∫⁻ w in E, (b i).sel w o ∂μ) / ∑ i, a i * ∫⁻ w, (b i).sel w o ∂μ
-```
-
-```lean
-class is SIA -/
-```
-
-```lean
-/-- Census over the subjects `S w` plus `n` bystanders who never share their history. -/
-noncomputable def diluted [DecidableEq O] (S : W → Finset O) (n : ℕ) : Bridge W O :=
-  ⟨fun w o => if o ∈ S w then (((S w).card + n : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-lemma nat_mul_inv_add (c n : ℕ) (hn : n ≠ 0) :
-    (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹ = (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹
-```
-
-```lean
-lemma tendsto_nat_mul_inv_add (c : ℕ) :
-    Filter.Tendsto (fun n : ℕ => (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹) Filter.atTop (nhds 1)
-```
-
-```lean
-/-- Census over the subjects `S w` plus `n w` bystanders who never share their history; the
-number of bystanders may depend on the world. -/
-noncomputable def dilutedBy [DecidableEq O] (S : W → Finset O) (n : W → ℕ) : Bridge W O :=
-  ⟨fun w o => if o ∈ S w then (((S w).card + n w : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-theorem diluted_eq_dilutedBy [DecidableEq O] (S : W → Finset O) (n : ℕ) :
-    diluted S n = dilutedBy S fun _ => n := rfl
-```
-
-```lean
-/-- **SSA → SIA under dilution, with world-dependent bystander counts.** In world `w` at stage
-`k` there are `a k + d w` bystanders: a common count `a k → ∞` plus an arbitrary
-world-dependent offset `d w` that does not grow with `k`. Then the SSA answer for an exclusive
-history tends to the SIA answer, for every finite world measure.
-
-The condition is that the counts become *relatively* equal across worlds, not merely large:
-`labelPost_dilutedBy_proportional` has bystander counts `k` and `2k + 1` (both `→ ∞` uniformly)
-and limit `2/3 ≠ 1/2`, and `tendsto_labelPost_dilutedBy_headsOnly` puts bystanders in heads worlds
-only (limit `0`). -/
-theorem tendsto_labelPost_dilutedBy [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
-    (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
-    (a : ℕ → ℕ) (ha : Filter.Tendsto a Filter.atTop Filter.atTop) (d : W → ℕ) (hd : Measurable d)
-    (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
-    Filter.Tendsto (fun k => labelPost μ (dilutedBy S fun w => a k + d w) o E) Filter.atTop
-      (nhds (siaPost μ (fun w o => o ∈ S w) o E))
-```
-
-```lean
-/-- **SSA → SIA under dilution.** Put any number of subjects per world (`S w`) among `n`
-bystanders whose histories differ from theirs. As `n → ∞` the SSA answer for an exclusive
-history tends to the SIA answer, for every world measure. This is why an experiment that
-programs cannot pick out more cheaply than "an observer somewhere in the cosmos" gives
-thirder answers, whatever the history graph looks like. The bystander count may also depend
-on the world: `tendsto_labelPost_dilutedBy`. -/
-theorem tendsto_labelPost_diluted [MeasurableSpace W] [DecidableEq O]
-    (μ : Measure W) [IsFiniteMeasure μ] (S : W → Finset O) (o : O)
-    (hm : MeasurableSet {w | o ∈ S w}) (hcard : Measurable fun w => (S w).card)
-    (E : Set W) (hpos : μ {w | o ∈ S w} ≠ 0) :
-    Filter.Tendsto (fun n => labelPost μ (diluted S n) o E) Filter.atTop
-      (nhds (siaPost μ (fun w o => o ∈ S w) o E))
-```
-
-```lean
-/-- The SIA answer in the two-world model is `1/2`. -/
-theorem siaPost_bool :
-    siaPost Measure.count (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) ()
-      {true} = 2⁻¹
-```
-
-```lean
-/-- In the two-world model the posterior on heads is `sel true / (sel true + sel false)`. -/
-theorem labelPost_bool (b : Bridge Bool Unit) :
-    labelPost Measure.count b () {true} = b.sel true () / (b.sel true () + b.sel false ())
-```
-
-```lean
-/-- Bystanders in heads worlds only (`k` of them): the SSA answer tends to `0`, not to SIA's
-`1/2`. -/
-theorem tendsto_labelPost_dilutedBy_headsOnly :
-    Filter.Tendsto (fun k : ℕ => labelPost Measure.count
-        (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit)) fun w => bif w then k else 0)
-        () {true}) Filter.atTop (nhds 0) ∧
-      siaPost Measure.count (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) ()
-        {true} ≠ 0
-```
-
-```lean
-/-- Bystander counts `k` in heads worlds and `2k + 1` in tails worlds: both go to infinity
-uniformly, yet the SSA answer is `(1 + 2⁻¹)⁻¹ = 2/3` at every stage, not SIA's `1/2`. -/
-theorem labelPost_dilutedBy_proportional (k : ℕ) :
-    labelPost Measure.count
-        (dilutedBy (fun _ : Bool => (Finset.univ : Finset Unit))
-          fun w => bif w then k else 2 * k + 1) () {true} = (1 + 2⁻¹)⁻¹ ∧
-      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ siaPost Measure.count
-        (fun (_ : Bool) (o : Unit) => o ∈ (Finset.univ : Finset Unit)) () {true}
-```
-
-
-## `SOA/Infinite.lean`
-
-```lean
-/-- **Ratios of integrals converge under domination.** If `F i → f` pointwise, `F i ≤ g` with
-`∫ g < ∞`, and `∫ f ≠ 0`, the normalised weights converge. -/
-theorem tendsto_ratio_of_dominated {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated]
-    [l.NeBot] (μ : Measure W) {F : ι → W → ℝ≥0∞} {f g : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
-    (hle : ∀ i w, F i w ≤ g w) (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w)))
-    (hg : ∫⁻ w, g w ∂μ ≠ ∞) (hpos : ∫⁻ w, f w ∂μ ≠ 0) (E : Set W) :
-    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l
-      (𝓝 ((∫⁻ w in E, f w ∂μ) / ∫⁻ w, f w ∂μ))
-```
-
-```lean
-/-- **Mass escapes when the approximated total is infinite.** If `f i → f` pointwise,
-`∫ f = ∞`, and the event `E` has `∫_E F i ≤ C < ∞` throughout, then the normalised weight of
-`E` tends to `0`: every such event loses all its probability in the limit. (Fatou.) -/
-theorem tendsto_ratio_zero {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot]
-    (μ : Measure W) {F : ι → W → ℝ≥0∞} {f : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
-    (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w))) (hinf : ∫⁻ w, f w ∂μ = ∞) {E : Set W}
-    {C : ℝ≥0∞} (hC : C ≠ ∞) (hE : ∀ i, ∫⁻ w in E, F i w ∂μ ≤ C) :
-    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l (𝓝 0)
-```
-
-```lean
-/-- With infinitely many independent chances, a detail of positive probability is certain to
-occur: **somebody with my exact memories exists with probability one** (Neal §7.2). -/
-theorem infinitePi_someMatch {D : Type*} [MeasurableSpace D] [MeasurableSingletonClass D]
-    (ν : Measure D) [IsProbabilityMeasure ν] (x : D) (hx : ν {x} ≠ 0) :
-    Measure.infinitePi (fun _ : ℕ => ν) {d | ∃ i, d i = x} = 1
-```
-
-```lean
-/-- The chance that somebody among `n ≤ ∞` independent candidates matches. For infinitely many
-it is **stipulated** to be `1` for every `ε`, including `ε = 0` (where no candidate can match);
-for `ε ≠ 0` this agrees with `infinitePi_someMatch` and with the limit of finite truncations
-(`tendsto_matchProbE`). -/
-noncomputable def matchProbE (ε : ℝ≥0∞) (n : ℕ∞) : ℝ≥0∞ :=
-  if n = ⊤ then 1 else matchProb ε n.toNat
-```
-
-```lean
-theorem tendsto_matchProb_atTop {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
-    Tendsto (fun n : ℕ => matchProb ε n) atTop (𝓝 1)
-```
-
-```lean
-/-- Truncations converge: if finite counts `n k` tend to `n ≤ ∞` (eventually equal when `n` is
-finite, unbounded when it is infinite), the match probabilities converge to `matchProbE`. -/
-theorem tendsto_matchProbE {ε : ℝ≥0∞} (h0 : ε ≠ 0) {a : ℕ → ℕ} {n : ℕ∞}
-    (ha : Tendsto (fun k => (a k : ℕ∞)) atTop (𝓝 n)) :
-    Tendsto (fun k => matchProb ε (a k)) atTop (𝓝 (matchProbE ε n))
-```
-
-```lean
-/-- FNC with populations that may be infinite: a world with infinitely many candidates who
-share my coarse history has match probability `1`. -/
-noncomputable def fncPostE (μ : Measure W) (n : W → ℕ∞) (ε : ℝ≥0∞) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, matchProbE ε (n w) ∂μ) / ∫⁻ w, matchProbE ε (n w) ∂μ
-```
-
-```lean
-theorem matchProb_le_one (ε : ℝ≥0∞) (n : ℕ) : matchProb ε n ≤ 1 := tsub_le_self
-```
-
-```lean
-theorem matchProbE_le_one (ε : ℝ≥0∞) (n : ℕ∞) : matchProbE ε n ≤ 1
-```
-
-```lean
-/-- One candidate already gives match probability `ε`. -/
-theorem le_matchProbE {ε : ℝ≥0∞} (h1 : ε ≤ 1) {n : ℕ∞} (hn : 1 ≤ n) : ε ≤ matchProbE ε n
-```
-
-```lean
-/-- **FNC in an infinite world is the limit of every truncation.** If finite counts `a k w`
-converge to the (possibly infinite) population `n w` in every world, the FNC posteriors of the
-truncations converge to `fncPostE`: the *limit* does not depend on how the infinite worlds are
-truncated. The value at a finite truncation does (`fncPostOf_trunc_beauty`). -/
-theorem tendsto_fncPostOf_trunc (μ : Measure W) [IsFiniteMeasure μ] {n : W → ℕ∞}
-    {a : ℕ → W → ℕ} (ha : ∀ k, Measurable (a k))
-    (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w))) {ε : ℝ≥0∞} (h0 : ε ≠ 0)
-    (hpos : ∫⁻ w, matchProbE ε (n w) ∂μ ≠ 0) (E : Set W) :
-    Tendsto (fun k => fncPostOf μ (a k) (fun _ => ε) E) atTop (𝓝 (fncPostE μ n ε E))
-```
-
-```lean
-/-- **Neal §7.2: if every world is infinite, FNC is the prior.** Somebody with my memories
-exists with probability one whatever else is true, so conditioning on it changes nothing. There
-is no `ε ≠ 0` hypothesis because `matchProbE ε ⊤ = 1` is stipulated, even for `ε = 0`. -/
-theorem fncPostE_top (μ : Measure W) {ε : ℝ≥0∞} (E : Set W) :
-    fncPostE μ (fun _ => ⊤) ε E = μ E / μ Set.univ
-```
-
-```lean
-/-- **Neal §6: FNC's preference for bigger worlds is bounded.** Any event on which some
-candidate shares my coarse history keeps at least `ε` times its prior probability, however
-large (even infinite) the populations elsewhere. -/
-theorem fncPostE_ge (μ : Measure W) [IsFiniteMeasure μ] {n : W → ℕ∞} (hn : Measurable n)
-    {ε : ℝ≥0∞} (h1 : ε ≤ 1) {E : Set W} (hnE : ∀ w ∈ E, 1 ≤ n w) :
-    ε * (μ E / μ Set.univ) ≤ fncPostE μ n ε E
-```
-
-```lean
-/-- **SIA, by contrast, loses every hypothesis whose population stays bounded.** If the
-truncated counts `a k` converge to populations with infinite expected size (`∫ n = ∞`: an
-infinite world of positive prior, or Armstrong's finite worlds with `4ⁿ` people and prior
-`2⁻ⁿ`), every event whose truncated SIA weight stays bounded gets SIA probability `→ 0`, for
-every truncation scheme. -/
-theorem tendsto_countPost_trunc_zero (μ : Measure W) {n : W → ℕ∞} {a : ℕ → W → ℕ}
-    (ha : ∀ k, Measurable (a k)) (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w)))
-    (hinf : ∫⁻ w, (n w : ℝ≥0∞) ∂μ = ∞) {E : Set W} {C : ℝ≥0∞} (hC : C ≠ ∞)
-    (hE : ∀ k, ∫⁻ w in E, (a k w : ℝ≥0∞) ∂μ ≤ C) :
-    Tendsto (fun k => countPost μ (a k) E) atTop (𝓝 0)
-```
-
-```lean
-/-- **FNC with an infinite expected population: as the detail sharpens, every hypothesis of
-bounded expected population loses all its probability.** This is SIA's divergence
-(`tendsto_countPost_trunc_zero`) reappearing as the limit `ε → 0`; at every fixed `ε > 0` the
-FNC posterior is still a probability. -/
-theorem tendsto_fncPostOf_zero (μ : Measure W) {n : W → ℕ} (hn : Measurable n)
-    (hinf : ∫⁻ w, (n w : ℝ≥0∞) ∂μ = ∞) {E : Set W} (hE : ∫⁻ w in E, (n w : ℝ≥0∞) ∂μ ≠ ∞)
-    {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot] {t : ι → ℝ≥0∞}
-    (ht : Tendsto t l (𝓝 0)) (ht0 : ∀ᶠ i in l, t i ≠ 0) :
-    Tendsto (fun i => fncPostOf μ n (fun _ => t i) E) l (𝓝 0)
-```
-
-```lean
-/-- Armstrong's prior on worlds `m : ℕ`: weight `2⁻ᵐ`. -/
-noncomputable def halvingPrior : Measure ℕ := Measure.count.withDensity fun m => 2⁻¹ ^ m
-```
-
-```lean
-/-- World `m` has `4ᵐ` copies of the agent. -/
-def fourPow (m : ℕ) : ℕ := 4 ^ m
-```
-
-```lean
-theorem lintegral_halvingPrior (f : ℕ → ℝ≥0∞) :
-    ∫⁻ m, f m ∂halvingPrior = ∑' m, 2⁻¹ ^ m * f m
-```
-
-```lean
-theorem halvingPrior_univ : halvingPrior Set.univ = 2
-```
-
-```lean
-/-- The expected population is infinite: `∑ 2⁻ᵐ 4ᵐ = ∑ 2ᵐ = ∞`. -/
-theorem lintegral_fourPow : ∫⁻ m, (fourPow m : ℝ≥0∞) ∂halvingPrior = ∞
-```
-
-```lean
-/-- Truncation of Armstrong's example at world `k`: worlds beyond `k` are dropped. -/
-def fourPowTrunc (k m : ℕ) : ℕ := if m ≤ k then 4 ^ m else 0
-```
-
-```lean
-/-- **Armstrong's divergent reweighting, for SIA**: along the truncations, every world's SIA
-probability tends to `0`, so SIA has no limit distribution although every world is finite. -/
-theorem countPost_fourPowTrunc_tendsto_zero (m₀ : ℕ) :
-    Tendsto (fun k => countPost halvingPrior (fourPowTrunc k) {m₀}) atTop (𝓝 0)
-```
-
-```lean
-/-- **The same example under FNC**: at every `ε > 0` the posterior is a probability, but as the
-detail sharpens every world's probability tends to `0`. -/
-theorem fncPostOf_fourPow_tendsto_zero (m₀ : ℕ) :
-    Tendsto (fun k : ℕ => fncPostOf halvingPrior fourPow (fun _ => 2⁻¹ ^ k) {m₀}) atTop
-      (𝓝 0)
-```
-
-```lean
-/-- **Infinite Sleeping Beauty under FNC is the prior `1/2`** (Neal §7.2), and every
-truncation (here `k` heads-Beauties against `2k` tails-Beauties) converges to it. The finite
-problem gives `1/(3 - ε)` (`FNC.fncPostOf_beauty`). -/
-theorem fnc_infiniteBeauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
-    fncPostE (General.uniform Bool) (fun _ => ⊤) ε {true} = 2⁻¹ ∧
-      Tendsto (fun k : ℕ => fncPostOf (General.uniform Bool) (fun w => bif w then k else 2 * k)
-        (fun _ => ε) {true}) atTop (𝓝 2⁻¹)
-```
-
-```lean
-/-- **A finite truncation of Infinite Sleeping Beauty is not the limit.** With `k` heads- and
-`2k` tails-candidates and detail probability `ε ≠ 0`, heads gets `1/(2 + (1-ε)^k)`. This is close
-to `1/3` when `εk ≪ 1` (Neal's regime) and tends to the limit `1/2` only as `k → ∞`: the limits
-`ε → 0` and `k → ∞` do not commute. (Fable audit, 2026-11-30.) -/
-theorem fncPostOf_trunc_beauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) {k : ℕ} (hk : k ≠ 0) :
-    fncPostOf (General.uniform Bool) (fun w => bif w then k else 2 * k) (fun _ => ε) {true} =
-      (2 + (1 - ε) ^ k)⁻¹
-```
-
-```lean
-/-- An agent of Infinite Sleeping Beauty: `(galaxy, room)`, with room `false` = room 1. -/
-abbrev Agent := ℕ × Bool
-```
-
-```lean
-/-- Heads (`true`): every galaxy has a Beauty in room 1 only; tails: in both rooms. -/
-def isbAlive (w : Bool) (x : Agent) : Prop := w = false ∨ x.2 = false
-```
-
-```lean
-/-- A finite window of the infinite world: room 1 of the first `a` galaxies and room 2 of the
-first `b`. Every agent lies in all large enough windows of the family `a = α(k+1)`,
-`b = β(k+1)` (`mem_window_eventually`). -/
-def window (a b : ℕ) : Finset Agent := range a ×ˢ {false} ∪ range b ×ˢ {true}
-```
-
-```lean
-/-- The Beauties of world `w` inside the window. -/
-def isbRef (a b : ℕ) (w : Bool) : Finset Agent := (window a b).filter (isbAlive w)
-```
-
-```lean
-theorem isbRef_true (a b : ℕ) : isbRef a b true = range a ×ˢ {false}
-```
-
-```lean
-theorem isbRef_false (a b : ℕ) : isbRef a b false = window a b
-```
-
-```lean
-theorem card_isbRef_true (a b : ℕ) : (isbRef a b true).card = a
-```
-
-```lean
-theorem card_isbRef_false (a b : ℕ) : (isbRef a b false).card = a + b
-```
-
-```lean
-/-- The windows `α(k+1) × β(k+1)` exhaust the infinite population. -/
-theorem mem_window_eventually {α β : ℕ} (hα : 0 < α) (hβ : 0 < β) (x : Agent) :
-    ∀ᶠ k in atTop, x ∈ window (α * (k + 1)) (β * (k + 1))
-```
-
-```lean
-theorem inv_div_inv_add {x y : ℝ≥0∞} (hx0 : x ≠ 0) (hxt : x ≠ ∞) (hy0 : y ≠ 0) (hyt : y ≠ ∞) :
-    x⁻¹ / (x⁻¹ + y⁻¹) = y / (x + y)
-```
-
-```lean
-/-- **SIA on a window**: `a` heads-Beauties against `a + b` tails-Beauties give heads
-`a/(2a + b)`. Along the exhausting windows `α(k+1) × β(k+1)` this is the constant
-`α/(2α + β)`: every rational in `(0, 1/2)` is the SIA "answer" for the *same* infinite world,
-depending only on how it is exhausted (post III, problem 2). The dependence needs windows that
-split galaxies (`α ≠ β`); exhausting by whole galaxies (`α = β`) always gives `1/3`. -/
-theorem countPost_window (a b : ℕ) :
-    countPost (General.uniform Bool) (fun w => (isbRef a b w).card) {true} =
-      (a : ℝ≥0∞) / (2 * a + b)
-```
-
-```lean
-/-- **SSA on a window**, reference class "the Beauties", for "I am the Beauty in room 1 of
-galaxy 0": heads `(a + b)/(2a + b)`; along exhausting windows any rational in `(1/2, 1)`.
-SSA's `|D|/|C|` ratios are `1/∞` in the infinite world, and their truncations depend on the
-exhaustion. -/
-theorem ssaPost_window {a : ℕ} (ha : 0 < a) (b : ℕ) :
-    General.ssaPost (General.uniform Bool) (isbRef a b) ((0 : ℕ), false) {true} =
-      ((a + b : ℕ) : ℝ≥0∞) / (2 * a + b)
-```
-
-```lean
-/-- The galaxy pairing `α = β` gives SIA `1/3` and SSA (room 1) `2/3`; `α = 2β` gives `2/5` and
-`3/5`. The infinite world alone does not determine either theory's answer once windows that split
-galaxies are allowed; every exhaustion by whole galaxies gives the `α = β` values. -/
-theorem window_answers_differ :
-    countPost (General.uniform Bool) (fun w => (isbRef 1 1 w).card) {true} = 3⁻¹ ∧
-      countPost (General.uniform Bool) (fun w => (isbRef 2 1 w).card) {true} = 2 / 5 ∧
-      General.ssaPost (General.uniform Bool) (isbRef 1 1) ((0 : ℕ), false) {true} = 2 / 3 ∧
-      General.ssaPost (General.uniform Bool) (isbRef 2 1) ((0 : ℕ), false) {true} = 3 / 5
-```
-
-```lean
-/-- The scaled windows give the same answer at every stage `k`, so each scale is an
-exhaustion with its own SIA limit. -/
-theorem countPost_window_scale (α β k : ℕ) :
-    countPost (General.uniform Bool) (fun w => (isbRef (α * (k + 1)) (β * (k + 1)) w).card)
-      {true} = countPost (General.uniform Bool) (fun w => (isbRef α β w).card) {true}
-```
-
-```lean
-/-- **Window frequencies in the form of the "errors" distribution** (a reparametrisation). The
-room frequencies of `window a b` in the tails world, `(a/(a+b), b/(a+b))`, are `errorsQ ε true`
-with `ε = (a - b)/(a + b)`. Armstrong aggregates by density, which on the error-free world gives
-`a = b`, i.e. `ε = 0`, uniquely; windows with `a ≠ b` split galaxies and are not density
-aggregations. -/
-theorem errorsQ_window {a b : ℕ} (h : 0 < a + b) :
-    errorsQ (((a : ℝ) - b) / (a + b)) true = ![(a : ℝ) / (a + b), (b : ℝ) / (a + b)]
-```
-
-```lean
-/-- **D-SIA on Infinite Sleeping Beauty with room-1 frequency `(1 + ε)/2` lies in
-`[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`DSIA.dsiaPost_errors`), at least `1/2` and at most
-`2/3`, with `2/3` exactly at `ε = 0`. Armstrong's density aggregation of the error-free world is
-`ε = 0`; values below `2/3` arise only from genuine errors or from non-density windows
-(`errorsQ_window` with `a ≠ b`); the latter he excludes. C-SIA's window answers range over all of
-`(1/2, 1)` for tails (`countPost_window`), again only for windows splitting galaxies. -/
-theorem dsiaPost_errors_mem {ε : ℝ} (h : ε ^ 2 ≤ 1) :
-    1 / 2 ≤ dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ∧
-      dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ≤ 2 / 3 ∧
-      (dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / 3 ↔ ε = 0)
-```
-
-```lean
-/-- A modal (most probable) type of `q`. -/
-noncomputable def mode (q : A → ℝ) : A := (exists_max_image univ q univ_nonempty).choose
-```
-
-```lean
-theorem le_mode (q : A → ℝ) (a : A) : q a ≤ q (mode q)
-```
-
-```lean
-/-- Armstrong's `λ ⋆ q`: if the modal type has probability below `λ`, raise it to `λ` and scale
-the others by `C = (1 - λ)/(1 - q(mode))`. -/
-noncomputable def lamStar (lam : ℝ) (q : A → ℝ) : A → ℝ :=
-  if lam ≤ q (mode q) then q
-  else fun a => if a = mode q then lam else (1 - lam) / (1 - q (mode q)) * q a
-```
-
-```lean
-theorem simpson_eq_mode_add (f : A → ℝ) (m : A) :
-    simpson f = f m ^ 2 + ∑ a ∈ univ.erase m, f a ^ 2
-```
-
-```lean
-/-- `λ ⋆ q` is modally controlled: its modal value is at least `λ` (when `λ ≤ 1`... and in
-fact whenever it changes `q`). -/
-theorem lamStar_mode_ge (lam : ℝ) (q : A → ℝ) : lam ≤ lamStar lam q (mode q)
-```
-
-```lean
-/-- `λ ⋆ q = q` once `λ` is below the modal probability: the approximation is eventually exact
-in every world as `λ → 0`. -/
-theorem lamStar_of_le {lam : ℝ} {q : A → ℝ} (h : lam ≤ q (mode q)) : lamStar lam q = q
-```
-
-```lean
-theorem lamStar_of_lt {lam : ℝ} {q : A → ℝ} (h : q (mode q) < lam) :
-    lamStar lam q = fun a => if a = mode q then lam else (1 - lam) / (1 - q (mode q)) * q a
-```
-
-```lean
-theorem sum_lamStar_of_lt {lam : ℝ} {q : A → ℝ} (h : q (mode q) < lam) (g : ℝ → ℝ) :
-    ∑ a, g (lamStar lam q a) =
-      g lam + ∑ a ∈ univ.erase (mode q), g ((1 - lam) / (1 - q (mode q)) * q a)
-```
-
-```lean
-/-- `λ ⋆ q` is a probability distribution. -/
-theorem lamStar_sum {lam : ℝ} (hl : lam ≤ 1) {q : A → ℝ} (hq1 : ∑ a, q a = 1) :
-    ∑ a, lamStar lam q a = 1
-```
-
-```lean
-/-- **`λ ⋆ q` approximates from below**: its D-SIA reweighting `1/(λ⋆q)²` never exceeds
-`1/q²`, because `(λ⋆q)² ≥ q²`. -/
-theorem simpson_le_lamStar {lam : ℝ} (hl : lam ≤ 1) {q : A → ℝ} (hq : ∀ a, 0 ≤ q a)
-    (hq1 : ∑ a, q a = 1) : simpson q ≤ simpson (lamStar lam q)
-```
-
-```lean
-theorem mode_pos {q : A → ℝ} (hq1 : ∑ a, q a = 1) : 0 < q (mode q)
-```
-
-```lean
-theorem simpson_pos {q : A → ℝ} (hq : ∀ a, 0 ≤ q a) (hq1 : ∑ a, q a = 1) : 0 < simpson q
-```
-
-```lean
-/-- D-SIA's weight of world `w` (world `w` has its own finite set of agent types `B w`):
-prior `p w` times `1/q_w²`. -/
-noncomputable def dsiaW (p : W → ℝ≥0∞) (q : (w : W) → B w → ℝ) (w : W) : ℝ≥0∞ :=
-  p w * ENNReal.ofReal (simpson (q w))⁻¹
-```
-
-```lean
-/-- D-SIA's posterior over countably many worlds, `Σ_{w ∈ E} p(w)/q_w² / Σ_w p(w)/q_w²`
-(integrals against counting measure are sums, `lintegral_count`). -/
-noncomputable def dsiaPostC (p : W → ℝ≥0∞) (q : (w : W) → B w → ℝ) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, dsiaW p q w ∂Measure.count) / ∫⁻ w, dsiaW p q w ∂Measure.count
-```
-
-```lean
-/-- **Modal control makes D-SIA well defined for every prior** (Armstrong): if every world has
-a type of probability at least `λ > 0`, the total D-SIA weight is at most `1/λ²` times the
-total prior. -/
-theorem lintegral_dsiaW_le {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} {lam : ℝ} (hl : 0 < lam)
-    (hmod : ∀ w, ∃ a, lam ≤ q w a) :
-    ∫⁻ w, dsiaW p q w ∂Measure.count ≤ (∫⁻ w, p w ∂Measure.count) * ENNReal.ofReal (lam ^ 2)⁻¹
-```
-
-```lean
-/-- The `λ ⋆ q` weights are below the D-SIA weights and eventually equal to them as `λ → 0`. -/
-theorem dsiaW_lamStar_le {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (hq : ∀ w (a : B w), 0 ≤ q w a)
-    (hq1 : ∀ w, ∑ a, q w a = 1) {lam : ℝ} (hl : lam ≤ 1) (w : W) :
-    dsiaW p (fun w => lamStar lam (q w)) w ≤ dsiaW p q w
-```
-
-```lean
-/-- **Armstrong's approximation from below.** Replace every `q_w` by `λ ⋆ q_w` (each stage is
-modally controlled, so well defined by `lintegral_dsiaW_le`) and let `λ → 0⁺`. If D-SIA is
-well defined for the original `q` (finite nonzero total), the approximations converge to it. -/
-theorem tendsto_dsiaPostC_lamStar {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ}
-    (hq : ∀ w (a : B w), 0 ≤ q w a)
-    (hq1 : ∀ w, ∑ a, q w a = 1) (hfin : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ ∞)
-    (hpos : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ 0) (E : Set W) :
-    Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0)
-      (𝓝 (dsiaPostC p q E))
-```
-
-```lean
-/-- **When D-SIA itself diverges, the approximations do not converge to a distribution**:
-every set of worlds with finite D-SIA weight loses all its probability as `λ → 0⁺`. -/
-theorem tendsto_dsiaPostC_lamStar_zero {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ}
-    (hq : ∀ w (a : B w), 0 ≤ q w a)
-    (hq1 : ∀ w, ∑ a, q w a = 1) (hinf : ∫⁻ w, dsiaW p q w ∂Measure.count = ∞) {E : Set W}
-    (hE : ∫⁻ w in E, dsiaW p q w ∂Measure.count ≠ ∞) :
-    Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0) (𝓝 0)
-```
-
-```lean
-/-- **Armstrong's divergent example defeats D-SIA too** (he says so: uniform `q_w` is C-SIA).
-World `m` (prior `2⁻ᵐ`) has `4ᵐ` equiprobable types, so its D-SIA weight is `2ᵐ`; the total
-is infinite, and the modally controlled approximations `λ ⋆ q` lose every world's probability
-as `λ → 0⁺`. This is the non-vacuity instance for `tendsto_dsiaPostC_lamStar_zero`. -/
-theorem dsia_fourPow :
-    ∫⁻ m, dsiaW (fun m : ℕ => 2⁻¹ ^ m) (fun m => unif (univ : Finset (Fin (4 ^ m)))) m
-        ∂Measure.count = ∞ ∧
-      ∀ m₀ : ℕ, Tendsto (fun lam => dsiaPostC (fun m : ℕ => 2⁻¹ ^ m)
-        (fun m => lamStar lam (unif (univ : Finset (Fin (4 ^ m))))) {m₀}) (𝓝[>] 0) (𝓝 0)
-```
-
-```lean
-/-- `P_L`-weight of "world in `E`, output stream begins with `h`" for a bridge over countably
-many candidate observers (`General.joint` with a sum over all observers). -/
-noncomputable def tjoint (μ : Measure W) (b : General.Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    (E : Set W) : ℝ≥0∞ :=
-  ∫⁻ w in E, ∑' o, b.sel w o * K o h ∂μ
-```
-
-```lean
-theorem tjoint_eq_joint [Fintype O] (μ : Measure W) (b : General.Bridge W O)
-    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) : tjoint μ b K h E = General.joint μ b K h E
-```
-
-```lean
-/-- **No population, finite or infinite, gives a world more than its prior.** A bridge is a set
-of programs reading the world, so its weights on the observers of one world obey Kraft's
-inequality, `∑ₒ sel w o ≤ 1`; with life weights at most `1` the `P_L`-weight of any event is at
-most its prior. This is an upper bound only; it does not make population irrelevant
-(`sharedAddr_post`). -/
-theorem tjoint_le (μ : Measure W) (b : General.Bridge W O) (hb : ∀ w, ∑' o, b.sel w o ≤ 1)
-    (K : O → H → ℝ≥0∞) (h : H) (hK : ∀ o, K o h ≤ 1) (E : Set W) : tjoint μ b K h E ≤ μ E
-```
-
-```lean
-/-- The world copied once for each index `i : I` (`I` finite or countably infinite), with a
-code of weight `c i` for the copy index. -/
-noncomputable def copied {I : Type*} (c : I → ℝ≥0∞) (b : General.Bridge W O) :
-    General.Bridge W (I × O) :=
-  ⟨fun w io => c io.1 * b.sel w io.2⟩
-```
-
-```lean
-/-- **Copies cash out only through observations.** If copy `i`'s observers live `K i`, the
-copied world's weight is the code-weighted average of the single world's weights: the
-population enters only through what the copies observe. -/
-theorem tjoint_copied {I : Type*} [Countable I] [Countable O] (μ : Measure W)
-    (c : I → ℝ≥0∞) (b : General.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
-    (K : I → O → H → ℝ≥0∞) (h : H) (E : Set W) :
-    tjoint μ (copied c b) (fun io => K io.1 io.2) h E = ∑' i, c i * tjoint μ b (K i) h E
-```
-
-```lean
-/-- **Complete copy codes give the single world's weight (census by construction)**, when
-the copies observe alike: with any complete code for the copy index (`∑ c = 1`; e.g. `1/n` for
-`n` copies, `2^{-(i+1)}` for infinitely many) the weight equals the single world's, for every
-event and history. This is `tjoint_copied` with `∑ c = 1`; it is assumed through the code, not
-derived from Kraft (`sharedAddr_post`). -/
-theorem tjoint_copied_same {I : Type*} [Countable I] [Countable O] (μ : Measure W)
-    {c : I → ℝ≥0∞} (hc : ∑' i, c i = 1) (b : General.Bridge W O)
-    (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
-    tjoint μ (copied c b) (fun io => K io.2) h E = tjoint μ b K h E
-```
-
-```lean
-/-- A complete code for infinitely many copies: `2^{-(i+1)}`. -/
-theorem tsum_halves : ∑' i : ℕ, (2⁻¹ : ℝ≥0∞) ^ (i + 1) = 1
-```
-
-```lean
-/-- **SIA's bridge is not a program**: weight `1` on every one of infinitely many copies breaks
-Kraft's inequality and gives the copied world infinite weight whenever the single world has
-positive weight. -/
-theorem tjoint_copied_one_eq_top {I : Type*} [Countable I] [Infinite I] [Countable O]
-    (μ : Measure W) (b : General.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
-    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) (hpos : tjoint μ b K h E ≠ 0) :
-    tjoint μ (copied (fun _ : I => 1) b) (fun io => K io.2) h E = ∞
-```
-
-```lean
-/-- One prefix code for observer addresses (address `o` costs `o + 1` bits), shared by both
-worlds. World `false` has one observer (address `0`), world `true` infinitely many. -/
-noncomputable def sharedAddr : General.Bridge Bool ℕ :=
-  ⟨fun w o => if w = true ∨ o = 0 then 2⁻¹ ^ (o + 1) else 0⟩
-```
-
-```lean
-theorem tsum_sharedAddr_true : ∑' o, sharedAddr.sel true o = 1
-```
-
-```lean
-theorem tsum_sharedAddr_false : ∑' o, sharedAddr.sel false o = 2⁻¹
-```
-
-```lean
-/-- `sharedAddr` obeys Kraft's inequality in every world (`tjoint_le`'s hypothesis). -/
-theorem tsum_sharedAddr_le_one (w : Bool) : ∑' o, sharedAddr.sel w o ≤ 1
-```
-
-```lean
-/-- **Kraft does not make population irrelevant**: with all observers observing alike and equal
-priors, the shared address code gives the infinite world weight `1` and the one-observer world
-`1/2`, so the infinite world has posterior `2/3`. -/
-theorem sharedAddr_post :
-    tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} = 1 ∧
-      tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {false} = 2⁻¹ ∧
-      tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} /
-        (tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} +
-          tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {false}) = 2 / 3
-```
-
-
-## `SOA/InfoCriterion.lean`
-
-```lean
-theorem indepFun_iff_singleton {Ω β γ : Type*} [MeasurableSpace Ω] [DiscreteMeasurableSpace Ω]
-    [MeasurableSpace β] [MeasurableSingletonClass β] [Countable β]
-    [MeasurableSpace γ] [MeasurableSingletonClass γ] [Countable γ]
-    (μ : Measure Ω) [IsFiniteMeasure μ] (f : Ω → β) (g : Ω → γ) :
-    IndepFun f g μ ↔ ∀ a c, μ (f ⁻¹' {a} ∩ g ⁻¹' {c}) = μ (f ⁻¹' {a}) * μ (g ⁻¹' {c})
-```
-
-```lean
-/-- `Z⁻¹a = Z⁻¹b · Z⁻¹d ↔ aZ = bd` for `Z ≠ 0, ∞`. -/
-theorem inv_mul_eq_iff {Z a b d : ℝ≥0∞} (h0 : Z ≠ 0) (ht : Z ≠ ∞) :
-    Z⁻¹ * a = Z⁻¹ * b * (Z⁻¹ * d) ↔ a * Z = b * d
-```
-
-```lean
-/-- Rank-one criterion: a real table `m g y` with nonzero total is
-the product of its margins (divided by the total) iff all its 2×2 minors vanish. -/
-theorem margins_iff_cross {α β : Type*} [Fintype α] [Fintype β] (m : α → β → ℝ)
-    (hZ : ∑ g, ∑ y, m g y ≠ 0) :
-    (∀ g y, m g y * (∑ g', ∑ y', m g' y') = (∑ y', m g y') * ∑ g', m g' y) ↔
-      ∀ g g' y y', m g y * m g' y' = m g y' * m g' y
-```
-
-```lean
-/-- Outcomes: `(C, G, (X, S))`. -/
-abbrev Outcome (Hist : Type) := Coin × Side × (Side × Hist)
-```
-
-```lean
-/-- The coin `C`. -/
-def coinV (ω : Outcome Hist) : Coin := ω.1
-```
-
-```lean
-/-- The auxiliary world variable `G` (heads room / first port). -/
-def auxV (ω : Outcome Hist) : Side := ω.2.1
-```
-
-```lean
-/-- The location `X` of the observer whose stream is output. -/
-def locV (ω : Outcome Hist) : Side := ω.2.2.1
-```
-
-```lean
-/-- The output stream `S`. -/
-def streamV (ω : Outcome Hist) : Hist := ω.2.2.2
-```
-
-```lean
-/-- What the agent is: her location and her stream. -/
-def agentV (ω : Outcome Hist) : Side × Hist := ω.2.2
-```
-
-```lean
-/-- `P_L`-weight of: world `(c, g)` (prior `1/4`), the bridge outputs the stream of the
-observer at `x` (who must exist), and that stream is `s`. -/
-def mass (b : Bridge) (K : Side → Hist → ℚ) (ω : Outcome Hist) : ℚ :=
-  1 / 4 * (if occupied ⟨ω.1, ω.2.1⟩ ω.2.2.1 then b.sel ⟨ω.1, ω.2.1⟩ ω.2.2.1 else 0) *
-    K ω.2.2.1 ω.2.2.2
-```
-
-```lean
-/-- The model of `SOA/FourWorld.lean` is the `(C, G)`-marginal of `mass`: `weight` sums `mass` over the
-location. -/
-theorem weight_eq_sum_mass (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) (c : Coin) (g : Side) :
-    weight b K h ⟨c, g⟩ = ∑ x, mass b K (c, g, (x, h))
-```
-
-```lean
-/-- The joint law as a finite measure on outcomes. -/
-noncomputable def law (b : Bridge) (K : Side → Hist → ℚ) : Measure (Outcome Hist) :=
-  ∑ ω, ENNReal.ofReal (mass b K ω) • Measure.dirac ω
-```
-
-```lean
-theorem law_apply (b : Bridge) (K : Side → Hist → ℚ) (s : Set (Outcome Hist)) :
-    law b K s = ∑ ω, s.indicator (fun ω => ENNReal.ofReal (mass b K ω)) ω
-```
-
-```lean
-/-- **`G` carries no information about the agent given `C = c`**: `G ⊥ (X, S) | C = c`. -/
-def GIrrelevant (b : Bridge) (K : Side → Hist → ℚ) (c : Coin) : Prop :=
-  IndepFun auxV agentV ((law b K)[|coinV ⁻¹' {c}])
-```
-
-```lean
-theorem mass_nonneg {b : Bridge} {K : Side → Hist → ℚ} (hb : ∀ w x, 0 ≤ b.sel w x)
-    (hK : ∀ x s, 0 ≤ K x s) (ω : Outcome Hist) : 0 ≤ mass b K ω
-```
-
-```lean
-/-- The weight of `(c, g, y)` as a real number. -/
-def massR (b : Bridge) (K : Side → Hist → ℚ) (c : Coin) (g : Side) (y : Side × Hist) : ℝ :=
-  mass b K (c, g, y)
-```
-
-```lean
-theorem massR_nonneg {b : Bridge} {K : Side → Hist → ℚ} (hb : ∀ w x, 0 ≤ b.sel w x)
-    (hK : ∀ x s, 0 ≤ K x s) (c : Coin) (g : Side) (y : Side × Hist) : 0 ≤ massR b K c g y
-```
-
-```lean
-/-- The law of `{C = c, P(G, (X, S))}`. -/
-theorem law_coin_and (b : Bridge) (K : Side → Hist → ℚ) (hb : ∀ w x, 0 ≤ b.sel w x)
-    (hK : ∀ x s, 0 ≤ K x s) (c : Coin) (P : Side → Side × Hist → Prop) [∀ g y, Decidable (P g y)] :
-    law b K {ω | ω.1 = c ∧ P ω.2.1 ω.2.2} =
-      ENNReal.ofReal (∑ g, ∑ y, if P g y then massR b K c g y else 0)
-```
-
-```lean
-/-- **`G ⊥ (X, S) | C = c` is the vanishing of the 2×2 minors of the weights.** -/
-theorem gIrrelevant_iff (b : Bridge) (K : Side → Hist → ℚ) (hb : ∀ w x, 0 ≤ b.sel w x)
-    (hK : ∀ x s, 0 ≤ K x s) (c : Coin) (hpos : ∑ g, ∑ y, mass b K (c, g, y) ≠ 0) :
-    GIrrelevant b K c ↔ ∀ g g' y y',
-      mass b K (c, g, y) * mass b K (c, g', y') = mass b K (c, g, y') * mass b K (c, g', y)
-```
-
-```lean
-theorem mass_tails (b : Bridge) (K : Side → Hist → ℚ) (g x : Side) (s : Hist) :
-    mass b K (.T, g, (x, s)) = 1 / 4 * b.sel ⟨.T, g⟩ x * K x s
-```
-
-```lean
-theorem mass_heads (b : Bridge) (K : Side → Hist → ℚ) (g x : Side) (s : Hist) :
-    mass b K (.H, g, (x, s)) = if g = x then 1 / 4 * b.sel ⟨.H, g⟩ x * K x s else 0
-```
-
-```lean
-/-- A bridge is *blind to `G` on tails* if its tails selection does not read the auxiliary
-variable. The tails world itself does not depend on `G`, so every bridge that only looks at
-the world's occupants is blind; `slot` and `census` are. -/
-def TailsBlind (b : Bridge) : Prop := ∀ x, b.sel ⟨.T, .A⟩ x = b.sel ⟨.T, .B⟩ x
-```
-
-```lean
-theorem tailsBlind_slot : TailsBlind slot := fun _ => rfl
-```
-
-```lean
-theorem tailsBlind_census : TailsBlind census := fun _ => rfl
-```
-
-```lean
-/-- Under a `G`-blind bridge, `G ⊥ (X, S) | C = T`, for every life kernel. -/
-theorem gIrrelevant_tails_of_tailsBlind (b : Bridge) (K : Side → Hist → ℚ)
-    (hb : ∀ w x, 0 ≤ b.sel w x) (hK : ∀ x s, 0 ≤ K x s)
-    (hpos : ∑ g, ∑ y, mass b K (.T, g, y) ≠ 0) (hblind : TailsBlind b) :
-    GIrrelevant b K .T
-```
-
-```lean
-/-- Total tails weight under `slot` or `census`: both select each tails occupant with `1/2`. -/
-theorem sum_mass_tails_half (b : Bridge) (hb : ∀ g x, b.sel ⟨.T, g⟩ x = 1 / 2)
-    (K : Side → Hist → ℚ) :
-    ∑ g, ∑ y, mass b K (.T, g, y) = 1 / 4 * ∑ x, ∑ s, K x s
-```
-
-```lean
-/-- **Reading 1 holds for the thirder bridge.** -/
-theorem gIrrelevant_slot_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
-    (hK0 : ∑ x, ∑ s, K x s ≠ 0) : GIrrelevant slot K .T
-```
-
-```lean
-/-- **Reading 1 holds for the halfer bridge too.** -/
-theorem gIrrelevant_census_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
-    (hK0 : ∑ x, ∑ s, K x s ≠ 0) : GIrrelevant census K .T
-```
-
-```lean
-/-- On heads `G` is who exists, so it is relevant to the agent under any bridge that outputs
-both possible heads occupants, as soon as the two occupants' lives have some support. -/
-theorem not_gIrrelevant_heads (b : Bridge) (K : Side → Hist → ℚ) (hb : ∀ w x, 0 ≤ b.sel w x)
-    (hK : ∀ x s, 0 ≤ K x s) (hpos : ∑ g, ∑ y, mass b K (.H, g, y) ≠ 0)
-    (hA : b.sel ⟨.H, .A⟩ .A ≠ 0) (hB : b.sel ⟨.H, .B⟩ .B ≠ 0) {s s' : Hist}
-    (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) : ¬ GIrrelevant b K .H
-```
-
-```lean
-/-- The bridge that *reads* `G` on tails: it outputs the observer in room `G` in every world.
-This is the §1.6.1 reading "given `T`, `A` vs `B` is the uncertainty about which of the two
-agents they are": it identifies the location `X` with the auxiliary variable `G`. -/
-def tracking : Bridge := ⟨fun w x => if x = w.aux then 1 else 0⟩
-```
-
-```lean
-theorem tracking_symmetric : tracking.Symmetric
-```
-
-```lean
-theorem labelPost_tracking : labelPost tracking = 1 / 2
-```
-
-```lean
-/-- **Reading 1 is not bridge-independent.** Under `tracking`, `G` is relevant given tails.
-So "the tails world does not depend on `G`" does not make `G` irrelevant to the agent under
-every bridge; it does under every `G`-blind bridge. -/
-theorem not_gIrrelevant_tracking_tails (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
-    (hpos : ∑ g, ∑ y, mass tracking K (.T, g, y) ≠ 0) {s s' : Hist}
-    (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) : ¬ GIrrelevant tracking K .T
-```
-
-```lean
-/-- `slot` spends half its heads weight on the empty room; given the coin, its law is the
-census law. -/
-theorem mass_slot (K : Side → Hist → ℚ) (ω : Outcome Hist) :
-    mass slot K ω = (match ω.1 with | .H => 1 / 2 | .T => 1) * mass census K ω
-```
-
-```lean
-/-- **The conditional law of `(G, X, S)` given the coin is the same under `slot` and `census`**,
-for every life kernel and every coin value. -/
-theorem cond_law_slot_eq_census (K : Side → Hist → ℚ) (c : Coin) :
-    (law slot K)[|coinV ⁻¹' {c}] = (law census K)[|coinV ⁻¹' {c}]
-```
-
-```lean
-/-- Hence reading 1 (or any other property of the law given the coin) gives the same verdict for
-the two bridges, for every coin value and kernel. -/
-theorem gIrrelevant_slot_iff_census (K : Side → Hist → ℚ) (c : Coin) :
-    GIrrelevant slot K c ↔ GIrrelevant census K c
-```
-
-```lean
-/-- **The criterion does not determine the answer.** Both bridges satisfy reading 1 (`G`
-irrelevant given tails, relevant given heads), and they answer `1/3` and `1/2`. -/
-theorem criterion_does_not_determine_answer (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s)
-    {s s' : Hist} (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) (hK0 : ∑ x, ∑ s, K x s ≠ 0) :
-    (GIrrelevant slot K .T ∧ ¬ GIrrelevant slot K .H) ∧
-      (GIrrelevant census K .T ∧ ¬ GIrrelevant census K .H) ∧
-      labelPost slot = 1 / 3 ∧ labelPost census = 1 / 2
-```
-
-```lean
-/-- **Read per problem, the criterion matches Stuart.** Beauty, with "A/B" the agent's identity
-(the world model `tracking`, in which `X = G`): `A/B` is relevant given tails and the answer is
-`1/2`. The Sailor's Child, with "A/B" the port order (`slot`): irrelevant given tails, answer
-`1/3`. -/
-theorem criterion_per_problem (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s) {s s' : Hist}
-    (hs : K .A s ≠ 0) (hs' : K .B s' ≠ 0) (hK0 : ∑ x, ∑ s, K x s ≠ 0)
-    (hpos : ∑ g, ∑ y, mass tracking K (.T, g, y) ≠ 0) :
-    (¬ GIrrelevant tracking K .T ∧ labelPost tracking = 1 / 2) ∧
-      (GIrrelevant slot K .T ∧ labelPost slot = 1 / 3)
-```
-
-```lean
-/-- Given tails and the agent's stream `s`, both locations keep positive weight: the stream does
-not tell the agent which room she is in. -/
-def LocUncertain (b : Bridge) (K : Side → Hist → ℚ) (s : Hist) : Prop :=
-  ∀ x, law b K {ω | ω.1 = .T ∧ ω.2.2 = (x, s)} ≠ 0
-```
-
-```lean
-theorem law_tails_loc (b : Bridge) (K : Side → Hist → ℚ) (hb : ∀ w x, 0 ≤ b.sel w x)
-    (hK : ∀ x s, 0 ≤ K x s) (x : Side) (s : Hist) :
-    law b K {ω | ω.1 = .T ∧ ω.2.2 = (x, s)} =
-      ENNReal.ofReal (∑ g, (mass b K (.T, g, (x, s)) : ℝ))
-```
-
-```lean
-/-- Before the room label (`K A s = K B s > 0`), under `slot` or `census`, the location is
-uncertain given tails. -/
-theorem locUncertain_of_shared (b : Bridge) (hb : ∀ g x, b.sel ⟨.T, g⟩ x = 1 / 2)
-    (hb0 : ∀ w x, 0 ≤ b.sel w x) (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s) (s : Hist)
-    (hs : ∀ x, K x s ≠ 0) : LocUncertain b K s
-```
-
-```lean
-/-- With an `A`-only stream (§1.8 from the start; the Sailor's Child), the stream fixes the
-location under *every* bridge. -/
-theorem not_locUncertain_of_exclusive (b : Bridge) (hb : ∀ w x, 0 ≤ b.sel w x)
-    (K : Side → Hist → ℚ) (hK : ∀ x s, 0 ≤ K x s) (s : Hist) (hB : K .B s = 0) :
-    ¬ LocUncertain b K s
-```
-
-```lean
-/-- **Reading 2 puts §1.8 with the Sailor's Child, and under any one bridge they get the same
-answer.** For any bridge, any `A`-only history of Beauty told her room before validation
-(`K₁`, §1.8) and any `A`-only history of the Amsterdam child (`K₂`): neither stream leaves the
-location uncertain, and the posteriors on heads coincide (`SOA.post_eq_post_of_A_history`). Stuart's
-§1.8 halfer verdict and §1.7.1 thirder verdict therefore cannot both follow from one bridge;
-reading 2 sides with neither by itself. -/
-theorem early_label_eq_sailor (b : Bridge) (hb : ∀ w x, 0 ≤ b.sel w x)
-    {H₁ H₂ : Type} [Fintype H₁] [MeasurableSpace H₁] [MeasurableSingletonClass H₁]
-    [Fintype H₂] [MeasurableSpace H₂] [MeasurableSingletonClass H₂]
-    (K₁ : Side → H₁ → ℚ) (K₂ : Side → H₂ → ℚ) (hK₁ : ∀ x s, 0 ≤ K₁ x s)
-    (hK₂ : ∀ x s, 0 ≤ K₂ x s) (h₁ : H₁) (h₂ : H₂) (hB₁ : K₁ .B h₁ = 0) (hA₁ : K₁ .A h₁ ≠ 0)
-    (hB₂ : K₂ .B h₂ = 0) (hA₂ : K₂ .A h₂ ≠ 0) :
-    ¬ LocUncertain b K₁ h₁ ∧ ¬ LocUncertain b K₂ h₂ ∧ post b K₁ h₁ = post b K₂ h₂
-```
-
-```lean
-/-- `P_L(C = c ∧ the bridge outputs an experimental stream)`. -/
-def existMass (b : Bridge) (c : Coin) : ℚ :=
-  ∑ g, ∑ x, 1 / 4 * (if occupied ⟨c, g⟩ x then b.sel ⟨c, g⟩ x else 0)
-```
-
-```lean
-theorem existMass_heads (b : Bridge) (hs : b.Symmetric) : existMass b .H = 1 / 2 * sHA b
-```
-
-```lean
-theorem existMass_tails (b : Bridge) (hs : b.Symmetric) :
-    existMass b .T = 1 / 2 * (sTA b + sTB b)
-```
-
-```lean
-/-- For a symmetric bridge the answer is `P(C = H | the bridge outputs a stream)`. -/
-theorem labelPost_eq_existMass_div (b : Bridge) (hs : b.Symmetric) :
-    labelPost b = existMass b .H / (existMass b .H + existMass b .T)
-```
-
-```lean
-/-- **The halfer bridges are exactly those for which existence says nothing about the coin.** -/
-theorem labelPost_eq_half_iff_existMass_eq (b : Bridge) (hs : b.Symmetric)
-    (hpos : 0 < existMass b .H + existMass b .T) :
-    labelPost b = 1 / 2 ↔ existMass b .H = existMass b .T
-```
-
-```lean
-theorem existMass_census_heads : existMass census .H = existMass census .T
-```
-
-```lean
-theorem existMass_slot_tails : existMass slot .T = 2 * existMass slot .H
-```
-
-```lean
-/-- Beauty before the plaque: both observers' streams are the same fair bit. -/
-def sharedLife : Side → Bool → ℚ := fun _ _ => 1 / 2
-```
-
-```lean
-/-- Divergent lives (Sailor's Child, or §1.8): `A` sees `true`, `B` sees `false`. -/
-def divergentLife : Side → Bool → ℚ := fun x s => if (x = .A) = (s = true) then 1 else 0
-```
-
-```lean
-theorem sum_sharedLife : ∑ x, ∑ s, sharedLife x s = 2
-```
-
-```lean
-theorem sum_divergentLife : ∑ x, ∑ s, divergentLife x s = 2
-```
-
-
-## `SOA/Multiverse.lean`
-
-```lean
-class has the same size;
-  `joint_globalCensus_ne_example` shows that it differs otherwise (§3.1.2).
-* `copiedCensus_eq`, `joint_copiedCensus`: a census over all copies of a copied-parallel world
-  is the copy-address bridge applied to the per-world census, so it agrees with the single
-  universe for every reference class.
--/
-```
-
-```lean
-/-- The region-address bridge: to output observer `o` of region `v` of the multiverse, name
-`v` with a code of weight `μ {v}`, then run the single-universe bridge `b` in that region. -/
-noncomputable def multiverseBridge (μ : Measure V) (b : Bridge V O) : Bridge Unit (V × O) :=
-  ⟨fun _ vo => μ {vo.1} * b.sel vo.1 vo.2⟩
-```
-
-```lean
-/-- The multiverse life kernel for the history `h` followed by the observation "my region is
-in `S`": the observer `(v, o)` has `o`'s life if `v ∈ S`. -/
-noncomputable def regionKernel (K : O → H → ℝ≥0∞) (S : Set V) : V × O → H → ℝ≥0∞ :=
-  fun vo h => S.indicator (fun _ => K vo.2 h) vo.1
-```
-
-```lean
-theorem joint_dirac_unit (b : Bridge Unit (V × O)) (K' : V × O → H → ℝ≥0∞) (h : H) :
-    joint (Measure.dirac ()) b K' h Set.univ = ∑ v, ∑ o, b.sel () (v, o) * K' (v, o) h
-```
-
-```lean
-/-- **Footnote 4xo6p3x6kky.** The multiverse with the region-address bridge gives every history
-and every region event exactly the single-universe weight. -/
-theorem joint_multiverseBridge (μ : Measure V) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
-    (S : Set V) :
-    joint (Measure.dirac ()) (multiverseBridge μ b) (regionKernel K S) h Set.univ =
-      joint μ b K h S
-```
-
-```lean
-/-- Hence the posterior on regions is the single-universe posterior on worlds. -/
-theorem post_multiverseBridge (μ : Measure V) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
-    (S : Set V) :
-    joint (Measure.dirac ()) (multiverseBridge μ b) (regionKernel K S) h Set.univ /
-        joint (Measure.dirac ()) (multiverseBridge μ b) (regionKernel K Set.univ) h Set.univ =
-      post μ b K h S
-```
-
-```lean
-/-- A bridge that names observers of the multiverse without paying for the region address. -/
-def freeMultiverseBridge (b : Bridge V O) : Bridge Unit (V × O) :=
-  ⟨fun _ vo => b.sel vo.1 vo.2⟩
-```
-
-```lean
-/-- **SIA's factor `Ω`.** Without paying for the address, the multiverse gets `Ω` times the
-single-universe weight. -/
-theorem joint_freeMultiverseBridge [Nonempty V] (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
-    (S : Set V) :
-    joint (Measure.dirac ()) (freeMultiverseBridge b) (regionKernel K S) h Set.univ =
-      Fintype.card V * joint (uniform V) b K h S
-```
-
-```lean
-/-- The copy-address bridge: name one of the `n` copies (weight `1/n`), then run `b`. -/
-noncomputable def copiedBridge (n : ℕ) (b : Bridge V O) : Bridge V (Fin n × O) :=
-  ⟨fun v io => (n : ℝ≥0∞)⁻¹ * b.sel v io.2⟩
-```
-
-```lean
-/-- Every copy of `o` lives `o`'s life. -/
-def copyKernel (n : ℕ) (K : O → H → ℝ≥0∞) : Fin n × O → H → ℝ≥0∞ := fun io h => K io.2 h
-```
-
-```lean
-/-- The copied-parallel model with the copy-address bridge is the single universe, for every
-event. -/
-theorem joint_copiedBridge (μ : Measure V) {n : ℕ} (hn : n ≠ 0) (b : Bridge V O)
-    (K : O → H → ℝ≥0∞) (h : H) (E : Set V) :
-    joint μ (copiedBridge n b) (copyKernel n K) h E = joint μ b K h E
-```
-
-```lean
-/-- Copies named for free. -/
-def freeCopiedBridge (n : ℕ) (b : Bridge V O) : Bridge V (Fin n × O) :=
-  ⟨fun v io => b.sel v io.2⟩
-```
-
-```lean
-/-- **SIA's factor for copies.** -/
-theorem joint_freeCopiedBridge (μ : Measure V) (n : ℕ) (b : Bridge V O) (K : O → H → ℝ≥0∞) (h : H)
-    (E : Set V) :
-    joint μ (freeCopiedBridge n b) (copyKernel n K) h E = n * joint μ b K h E
-```
-
-```lean
-/-- Census over the whole multiverse: list every reference-class member of every region and
-pick one uniformly. -/
-noncomputable def globalCensus (R : V → Finset O) : Bridge Unit (V × O) :=
-  ⟨fun _ vo => if vo.2 ∈ R vo.1 then ((∑ v, (R v).card : ℕ) : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-theorem sum_card_of_card_eq (R : V → Finset O) {r : ℕ} (hR : ∀ v, (R v).card = r) :
-    (∑ v, (R v).card : ℕ) = Fintype.card V * r
-```
-
-```lean
-/-- **§3.1.2, constant reference classes.** If every region's reference class has the same
-number `r` of members, the global census of the multiverse is the single-universe census
-(SSA) with uniform prior. -/
-theorem joint_globalCensus_of_card_eq [Nonempty V] (R : V → Finset O) {r : ℕ}
-    (hR : ∀ v, (R v).card = r) (K : O → H → ℝ≥0∞) (h : H) (S : Set V) :
-    joint (Measure.dirac ()) (globalCensus R) (regionKernel K S) h Set.univ =
-      joint (uniform V) (censusBridge R) K h S
-```
-
-```lean
-/-- **§3.1.2, varying reference classes: the global census differs.** Two regions; observer
-`false` is in both reference classes, observer `true` only in region `true`'s. For the history
-that only `false` can have, the per-universe census gives weight `3/4`, the global census
-`2/3`. -/
-theorem joint_globalCensus_ne_example :
-    let R : Bool → Finset Bool := fun v => if v then {false, true} else {false}
-    let K : Bool → Unit → ℝ≥0∞ := fun o _ => if o then 0 else 1
-    joint (Measure.dirac ()) (globalCensus R) (regionKernel K Set.univ) () Set.univ ≠
-      joint (uniform Bool) (censusBridge R) K () Set.univ
-```
-
-```lean
-/-- A census over all `n` copies of a copied-parallel world (reference class `Fin n × R v`). -/
-noncomputable def copiedCensus (n : ℕ) (R : V → Finset O) : Bridge V (Fin n × O) :=
-  censusBridge fun v => (Finset.univ : Finset (Fin n)) ×ˢ R v
-```
-
-```lean
-/-- A census over all copies *is* the copy-address bridge applied to the per-world census. -/
-theorem copiedCensus_eq (n : ℕ) (R : V → Finset O) :
-    copiedCensus n R = copiedBridge n (censusBridge R)
-```
-
-```lean
-/-- So the copied-parallel census agrees with the single universe for every reference class:
-copying multiplies every reference class by `n` and divides by `n` again. -/
-theorem joint_copiedCensus (μ : Measure V) {n : ℕ} (hn : n ≠ 0) (R : V → Finset O)
-    (K : O → H → ℝ≥0∞) (h : H) (E : Set V) :
-    joint μ (copiedCensus n R) (copyKernel n K) h E = joint μ (censusBridge R) K h E
-```
-
-
-## `SOA/Papers/Armstrong/DSIA.lean`
-
-```lean
-/-- The Simpson index `q² = ∑ₐ q(a)²`, the expected probability of the agent type. -/
-def simpson {A : Type*} [Fintype A] (q : A → ℝ) : ℝ :=
-  ∑ a, q a ^ 2
-```
-
-```lean
-/-- D-SIA's posterior over worlds: `p(w)` reweighted to `p(w)/q_w²` and normalised. -/
-noncomputable def dsiaPost {W A : Type*} [Fintype W] [Fintype A] (p : W → ℝ) (q : W → A → ℝ)
-    (E : Finset W) : ℝ :=
-  (∑ w ∈ E, p w / simpson (q w)) / ∑ w, p w / simpson (q w)
-```
-
-```lean
-/-- The uniform distribution on a nonempty finite set of types `S`. -/
-noncomputable def unif {A : Type*} (S : Finset A) [DecidableEq A] : A → ℝ :=
-  fun a => if a ∈ S then 1 / S.card else 0
-```
-
-```lean
-theorem simpson_uniform {A : Type*} [Fintype A] [DecidableEq A] {S : Finset A}
-    (hS : S.Nonempty) : simpson (unif S) = 1 / S.card
-```
-
-```lean
-/-- **Uniform `q_w` gives C-SIA**: D-SIA weighs world `w` by `p(w) · n_w`. -/
-theorem dsiaPost_uniform {W A : Type*} [Fintype W] [Fintype A] [DecidableEq A] (p : W → ℝ)
-    (S : W → Finset A) (hS : ∀ w, (S w).Nonempty) (E : Finset W) :
-    dsiaPost p (fun w => unif (S w)) E =
-      (∑ w ∈ E, p w * (S w).card) / ∑ w, p w * (S w).card
-```
-
-```lean
-/-- `(q × r)² = q² r²`. -/
-theorem simpson_prod {A B : Type*} [Fintype A] [Fintype B] (q : A → ℝ) (r : B → ℝ) :
-    simpson (fun x : A × B => q x.1 * r x.2) = simpson q * simpson r
-```
-
-```lean
-/-- **Even refinements change nothing**: splitting every agent type of every world by the same
-distribution `r` leaves D-SIA's posterior unchanged. -/
-theorem dsiaPost_refine {W A B : Type*} [Fintype W] [Fintype A] [Fintype B] (p : W → ℝ)
-    (q : W → A → ℝ) (r : B → ℝ) (hr : simpson r ≠ 0) (E : Finset W) :
-    dsiaPost p (fun w (x : A × B) => q w x.1 * r x.2) E = dsiaPost p q E
-```
-
-```lean
-/-- `q(O)`: the probability of the types that observe `O`. -/
-def qObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a else 0
-```
-
-```lean
-/-- `q²_O = ∑_{a observes O} q(a)²`. -/
-def simpsonObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a ^ 2 else 0
-```
-
-```lean
-/-- The conditional distribution `q | O`. -/
-noncomputable def condObs (o : Ω) : A → ℝ := fun a => if obs a = o then q a / qObs q obs o else 0
-```
-
-```lean
-/-- Armstrong's ratio of early-anchor to late-anchor weight,
-`D(O) = q(O) (q|O)² / q²`. -/
-noncomputable def anchorRatio (o : Ω) : ℝ :=
-  qObs q obs o * simpson (condObs q obs o) / simpson q
-```
-
-```lean
-theorem simpson_condObs (o : Ω) :
-    simpson (condObs q obs o) = simpsonObs q obs o / qObs q obs o ^ 2
-```
-
-```lean
-theorem sum_simpsonObs : ∑ o, simpsonObs q obs o = simpson q
-```
-
-```lean
-theorem simpsonObs_eq_zero_of_qObs {o : Ω} (hq : ∀ a, 0 ≤ q a) (h0 : qObs q obs o = 0) :
-    simpsonObs q obs o = 0
-```
-
-```lean
-/-- **`E_q[D] = 1`** (Armstrong's footnote "ratioproof"): with `D(O)` the ratio of early-anchor
-weight to late-anchor weight, `∑_O q(O) D(O) = 1`. Delaying the anchor multiplies the weight by
-`1/D(O)`, whose expectation is not `1` in general (`sum_qObs_mul_inv_anchorRatio_example`). -/
-theorem sum_qObs_mul_anchorRatio (hq : ∀ a, 0 ≤ q a) (hs : simpson q ≠ 0) :
-    ∑ o, qObs q obs o * anchorRatio q obs o = 1
-```
-
-```lean
-/-- **For uniform `q` (C-SIA) the anchor ratio is identically `1`** on every observation some
-type makes. -/
-theorem anchorRatio_uniform [DecidableEq A] {S : Finset A} (hS : S.Nonempty) (o : Ω)
-    (ho : qObs (unif S) obs o ≠ 0) : anchorRatio (unif S) obs o = 1
-```
-
-```lean
-/-- **The anchor ratio is not identically `1`**: `q = (1/2, 1/4, 1/4)` with the first type
-observing `O₁` and the others `O₂` gives `D(O₁) = 4/3`. So D-SIA's answer depends on the anchor
-(`E_q[D] = 1`, but the expected weight is not preserved:
-`sum_qObs_mul_inv_anchorRatio_example`). -/
-theorem anchorRatio_example :
-    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] false = 4 / 3
-```
-
-```lean
-/-- `D(O₂) = 2/3` in the same example. -/
-theorem anchorRatio_example_true :
-    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] true = 2 / 3
-```
-
-```lean
-/-- **Delaying the anchor changes the expected weight** (Fable audit, 2026-11-30): delaying
-multiplies the weight by `1/D(O)`, and for `q = (1/2, 1/4, 1/4)` its expectation under `q` is
-`9/8`, not `1`. -/
-theorem sum_qObs_mul_inv_anchorRatio_example :
-    ∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o *
-      (anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] o)⁻¹ = 9 / 8
-```
-
-```lean
-/-- **The world's total weight depends on the anchor** (Fable audit, 2026-11-30): for
-`q = (1/2, 1/4, 1/4)`, the early-anchor weight summed over observations is `1/q² = 8/3`, the
-late-anchor weight `∑_O 1/(q|O)²` is `3`. -/
-theorem anchor_total_weights_example :
-    (∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o /
-        simpson ![(1 : ℝ) / 2, 1 / 4, 1 / 4]) = 8 / 3 ∧
-      (∑ o : Bool, (simpson (condObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o))⁻¹)
-        = 3
-```
-
-```lean
-/-- **`λ`-modal control**: if some type has probability at least `λ ≥ 0`, then `q² ≥ λ²`, so the
-reweighting `1/q²` is at most `1/λ²`. -/
-theorem sq_le_simpson_of_le {A : Type*} [Fintype A] (q : A → ℝ) {lam : ℝ} (hl : 0 ≤ lam)
-    {a : A} (ha : lam ≤ q a) : lam ^ 2 ≤ simpson q
-```
-
-```lean
-/-- **`1/q²` is finite with infinitely many agent types**: for any probability distribution over
-a countable set of types, `q² = ∑' q(a)²` is summable, positive, and at most `1`. -/
-theorem simpson_tsum_pos {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
-    (h1 : ∑' a, q a = 1) : Summable (fun a => q a ^ 2) ∧ 0 < ∑' a, q a ^ 2
-```
-
-```lean
-theorem simpson_tsum_le_one {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
-    (h1 : ∑' a, q a = 1) : ∑' a, q a ^ 2 ≤ 1
-```
-
-```lean
-/-- **C-SIA's divergent reweighting** (post III, problem 1): world `n ≥ 1` with prior `2⁻ⁿ`
-and `4ⁿ` copies gets SIA weight `2⁻ⁿ · 4ⁿ = 2ⁿ`, which is not summable, though the prior is. -/
-theorem not_summable_csia_divergent :
-    Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n) ∧ ¬ Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n * 4 ^ n)
-```
-
-```lean
-/-- Galaxy-density type distributions in Infinite Sleeping Beauty with errors. World `true` is
-tails: room 1 with `1/2 + ε/2` (a fraction `ε` of galaxies are erroneous and have only room 1),
-room 2 with `1/2 - ε/2`. World `false` is heads: everyone in room 1. -/
-noncomputable def errorsQ (ε : ℝ) (w : Bool) : Fin 2 → ℝ :=
-  if w then ![1 / 2 + ε / 2, 1 / 2 - ε / 2] else ![1, 0]
-```
-
-```lean
-/-- **Infinite Sleeping Beauty with errors**: with a fair coin, D-SIA gives tails exactly
-`2/(3 + ε²)`; `ε = 0` is the error-free `2/3`. -/
-theorem dsiaPost_errors (ε : ℝ) :
-    dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / (3 + ε ^ 2)
-```
-
-```lean
-/-- Armstrong's numbers for `ε = 10⁻¹²`: tails is within `10⁻²⁷` of `2/3 - 2.222 × 10⁻²⁵`. -/
-theorem dsiaPost_errors_trillion :
-    |dsiaPost (fun _ => 1 / 2) (errorsQ (1 / 10 ^ 12)) {true} - (2 / 3 - 2.222e-25)| < 1e-27
+/-- The hypothesis of `egoValue_censusBridge` is necessary: in `emptyWorld` the census egoist
+is certain of the occupied world and values the payoff `1` there and `0` in the empty world at
+`1`; the average value is `1/2`. -/
+theorem censusBridge_needs_copies :
+    egoValue emptyWorld.censusBridge (fun w => bif w then 1 else 0) = 1 ∧
+      averageValue emptyWorld (fun w => bif w then 1 else 0) = 1 / 2
 ```
 
 
@@ -6571,6 +2828,564 @@ theorem chosen_sia_billion :
 ```
 
 
+## `SOA/Papers/Armstrong/InfiniteWorlds.lean`
+
+```lean
+/-- The Simpson index `q² = ∑ₐ q(a)²`, the expected probability of the agent type. -/
+def simpson {A : Type*} [Fintype A] (q : A → ℝ) : ℝ :=
+  ∑ a, q a ^ 2
+```
+
+```lean
+/-- D-SIA's posterior over worlds: `p(w)` reweighted to `p(w)/q_w²` and normalised. -/
+noncomputable def dsiaPost {W A : Type*} [Fintype W] [Fintype A] (p : W → ℝ) (q : W → A → ℝ)
+    (E : Finset W) : ℝ :=
+  (∑ w ∈ E, p w / simpson (q w)) / ∑ w, p w / simpson (q w)
+```
+
+```lean
+/-- The uniform distribution on a nonempty finite set of types `S`. -/
+noncomputable def unif {A : Type*} (S : Finset A) [DecidableEq A] : A → ℝ :=
+  fun a => if a ∈ S then 1 / S.card else 0
+```
+
+```lean
+theorem simpson_uniform {A : Type*} [Fintype A] [DecidableEq A] {S : Finset A}
+    (hS : S.Nonempty) : simpson (unif S) = 1 / S.card
+```
+
+```lean
+/-- **Uniform `q_w` gives C-SIA**: D-SIA weighs world `w` by `p(w) · n_w`. -/
+theorem dsiaPost_uniform {W A : Type*} [Fintype W] [Fintype A] [DecidableEq A] (p : W → ℝ)
+    (S : W → Finset A) (hS : ∀ w, (S w).Nonempty) (E : Finset W) :
+    dsiaPost p (fun w => unif (S w)) E =
+      (∑ w ∈ E, p w * (S w).card) / ∑ w, p w * (S w).card
+```
+
+```lean
+/-- `(q × r)² = q² r²`. -/
+theorem simpson_prod {A B : Type*} [Fintype A] [Fintype B] (q : A → ℝ) (r : B → ℝ) :
+    simpson (fun x : A × B => q x.1 * r x.2) = simpson q * simpson r
+```
+
+```lean
+/-- **Even refinements change nothing**: splitting every agent type of every world by the same
+distribution `r` leaves D-SIA's posterior unchanged. -/
+theorem dsiaPost_refine {W A B : Type*} [Fintype W] [Fintype A] [Fintype B] (p : W → ℝ)
+    (q : W → A → ℝ) (r : B → ℝ) (hr : simpson r ≠ 0) (E : Finset W) :
+    dsiaPost p (fun w (x : A × B) => q w x.1 * r x.2) E = dsiaPost p q E
+```
+
+```lean
+/-- `q(O)`: the probability of the types that observe `O`. -/
+def qObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a else 0
+```
+
+```lean
+/-- `q²_O = ∑_{a observes O} q(a)²`. -/
+def simpsonObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a ^ 2 else 0
+```
+
+```lean
+/-- The conditional distribution `q | O`. -/
+noncomputable def condObs (o : Ω) : A → ℝ := fun a => if obs a = o then q a / qObs q obs o else 0
+```
+
+```lean
+/-- Armstrong's ratio of early-anchor to late-anchor weight,
+`D(O) = q(O) (q|O)² / q²`. -/
+noncomputable def anchorRatio (o : Ω) : ℝ :=
+  qObs q obs o * simpson (condObs q obs o) / simpson q
+```
+
+```lean
+theorem simpson_condObs (o : Ω) :
+    simpson (condObs q obs o) = simpsonObs q obs o / qObs q obs o ^ 2
+```
+
+```lean
+theorem sum_simpsonObs : ∑ o, simpsonObs q obs o = simpson q
+```
+
+```lean
+theorem simpsonObs_eq_zero_of_qObs {o : Ω} (hq : ∀ a, 0 ≤ q a) (h0 : qObs q obs o = 0) :
+    simpsonObs q obs o = 0
+```
+
+```lean
+/-- **`E_q[D] = 1`** (Armstrong's footnote "ratioproof"): with `D(O)` the ratio of early-anchor
+weight to late-anchor weight, `∑_O q(O) D(O) = 1`. Delaying the anchor multiplies the weight by
+`1/D(O)`, whose expectation is not `1` in general (`sum_qObs_mul_inv_anchorRatio_example`). -/
+theorem sum_qObs_mul_anchorRatio (hq : ∀ a, 0 ≤ q a) (hs : simpson q ≠ 0) :
+    ∑ o, qObs q obs o * anchorRatio q obs o = 1
+```
+
+```lean
+/-- **For uniform `q` (C-SIA) the anchor ratio is identically `1`** on every observation some
+type makes. -/
+theorem anchorRatio_uniform [DecidableEq A] {S : Finset A} (hS : S.Nonempty) (o : Ω)
+    (ho : qObs (unif S) obs o ≠ 0) : anchorRatio (unif S) obs o = 1
+```
+
+```lean
+/-- **The anchor ratio is not identically `1`**: `q = (1/2, 1/4, 1/4)` with the first type
+observing `O₁` and the others `O₂` gives `D(O₁) = 4/3`. So D-SIA's answer depends on the anchor
+(`E_q[D] = 1`, but the expected weight is not preserved:
+`sum_qObs_mul_inv_anchorRatio_example`). -/
+theorem anchorRatio_example :
+    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] false = 4 / 3
+```
+
+```lean
+/-- `D(O₂) = 2/3` in the same example. -/
+theorem anchorRatio_example_true :
+    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] true = 2 / 3
+```
+
+```lean
+/-- **Delaying the anchor changes the expected weight** (Fable audit, 2026-11-30): delaying
+multiplies the weight by `1/D(O)`, and for `q = (1/2, 1/4, 1/4)` its expectation under `q` is
+`9/8`, not `1`. -/
+theorem sum_qObs_mul_inv_anchorRatio_example :
+    ∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o *
+      (anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] o)⁻¹ = 9 / 8
+```
+
+```lean
+/-- **The world's total weight depends on the anchor** (Fable audit, 2026-11-30): for
+`q = (1/2, 1/4, 1/4)`, the early-anchor weight summed over observations is `1/q² = 8/3`, the
+late-anchor weight `∑_O 1/(q|O)²` is `3`. -/
+theorem anchor_total_weights_example :
+    (∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o /
+        simpson ![(1 : ℝ) / 2, 1 / 4, 1 / 4]) = 8 / 3 ∧
+      (∑ o : Bool, (simpson (condObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o))⁻¹)
+        = 3
+```
+
+```lean
+/-- **`λ`-modal control**: if some type has probability at least `λ ≥ 0`, then `q² ≥ λ²`, so the
+reweighting `1/q²` is at most `1/λ²`. -/
+theorem sq_le_simpson_of_le {A : Type*} [Fintype A] (q : A → ℝ) {lam : ℝ} (hl : 0 ≤ lam)
+    {a : A} (ha : lam ≤ q a) : lam ^ 2 ≤ simpson q
+```
+
+```lean
+/-- **`1/q²` is finite with infinitely many agent types**: for any probability distribution over
+a countable set of types, `q² = ∑' q(a)²` is summable, positive, and at most `1`. -/
+theorem simpson_tsum_pos {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
+    (h1 : ∑' a, q a = 1) : Summable (fun a => q a ^ 2) ∧ 0 < ∑' a, q a ^ 2
+```
+
+```lean
+theorem simpson_tsum_le_one {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
+    (h1 : ∑' a, q a = 1) : ∑' a, q a ^ 2 ≤ 1
+```
+
+```lean
+/-- **C-SIA's divergent reweighting** (post III, problem 1): world `n ≥ 1` with prior `2⁻ⁿ`
+and `4ⁿ` copies gets SIA weight `2⁻ⁿ · 4ⁿ = 2ⁿ`, which is not summable, though the prior is. -/
+theorem not_summable_csia_divergent :
+    Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n) ∧ ¬ Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n * 4 ^ n)
+```
+
+```lean
+/-- Galaxy-density type distributions in Infinite Sleeping Beauty with errors. World `true` is
+tails: room 1 with `1/2 + ε/2` (a fraction `ε` of galaxies are erroneous and have only room 1),
+room 2 with `1/2 - ε/2`. World `false` is heads: everyone in room 1. -/
+noncomputable def errorsQ (ε : ℝ) (w : Bool) : Fin 2 → ℝ :=
+  if w then ![1 / 2 + ε / 2, 1 / 2 - ε / 2] else ![1, 0]
+```
+
+```lean
+/-- **Infinite Sleeping Beauty with errors**: with a fair coin, D-SIA gives tails exactly
+`2/(3 + ε²)`; `ε = 0` is the error-free `2/3`. -/
+theorem dsiaPost_errors (ε : ℝ) :
+    dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / (3 + ε ^ 2)
+```
+
+```lean
+/-- Armstrong's numbers for `ε = 10⁻¹²`: tails is within `10⁻²⁷` of `2/3 - 2.222 × 10⁻²⁵`. -/
+theorem dsiaPost_errors_trillion :
+    |dsiaPost (fun _ => 1 / 2) (errorsQ (1 / 10 ^ 12)) {true} - (2 / 3 - 2.222e-25)| < 1e-27
+```
+
+```lean
+/-- **SIA, by contrast, loses every hypothesis whose population stays bounded.** If the
+truncated counts `a k` converge to populations with infinite expected size (`∫ n = ∞`: an
+infinite world of positive prior, or Armstrong's finite worlds with `4ⁿ` people and prior
+`2⁻ⁿ`), every event whose truncated SIA weight stays bounded gets SIA probability `→ 0`, for
+every truncation scheme. -/
+theorem tendsto_countPost_trunc_zero (μ : Measure W) {n : W → ℕ∞} {a : ℕ → W → ℕ}
+    (ha : ∀ k, Measurable (a k)) (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w)))
+    (hinf : ∫⁻ w, (n w : ℝ≥0∞) ∂μ = ∞) {E : Set W} {C : ℝ≥0∞} (hC : C ≠ ∞)
+    (hE : ∀ k, ∫⁻ w in E, (a k w : ℝ≥0∞) ∂μ ≤ C) :
+    Tendsto (fun k => countPost μ (a k) E) atTop (𝓝 0)
+```
+
+```lean
+/-- Truncation of Armstrong's example at world `k`: worlds beyond `k` are dropped. -/
+def fourPowTrunc (k m : ℕ) : ℕ := if m ≤ k then 4 ^ m else 0
+```
+
+```lean
+/-- **Armstrong's divergent reweighting, for SIA**: along the truncations, every world's SIA
+probability tends to `0`, so SIA has no limit distribution although every world is finite. -/
+theorem countPost_fourPowTrunc_tendsto_zero (m₀ : ℕ) :
+    Tendsto (fun k => countPost halvingPrior (fourPowTrunc k) {m₀}) atTop (𝓝 0)
+```
+
+```lean
+/-- SSA with reference class `R w`, for the evidence "I am `o`": each world's prior weight is
+split evenly over `R w`. -/
+noncomputable def ssaPost {O : Type*} [DecidableEq O] (μ : Measure W) (R : W → Finset O) (o : O)
+    (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ) /
+    ∫⁻ w, (if o ∈ R w then ((R w).card : ℝ≥0∞)⁻¹ else 0) ∂μ
+```
+
+```lean
+/-- An agent of Infinite Sleeping Beauty: `(galaxy, room)`, with room `false` = room 1. -/
+abbrev Agent := ℕ × Bool
+```
+
+```lean
+/-- Heads (`true`): every galaxy has a Beauty in room 1 only; tails: in both rooms. -/
+def isbAlive (w : Bool) (x : Agent) : Prop := w = false ∨ x.2 = false
+```
+
+```lean
+/-- A finite window of the infinite world: room 1 of the first `a` galaxies and room 2 of the
+first `b`. Every agent lies in all large enough windows of the family `a = α(k+1)`,
+`b = β(k+1)` (`mem_window_eventually`). -/
+def window (a b : ℕ) : Finset Agent := range a ×ˢ {false} ∪ range b ×ˢ {true}
+```
+
+```lean
+/-- The Beauties of world `w` inside the window. -/
+def isbRef (a b : ℕ) (w : Bool) : Finset Agent := (window a b).filter (isbAlive w)
+```
+
+```lean
+theorem isbRef_true (a b : ℕ) : isbRef a b true = range a ×ˢ {false}
+```
+
+```lean
+theorem isbRef_false (a b : ℕ) : isbRef a b false = window a b
+```
+
+```lean
+theorem card_isbRef_true (a b : ℕ) : (isbRef a b true).card = a
+```
+
+```lean
+theorem card_isbRef_false (a b : ℕ) : (isbRef a b false).card = a + b
+```
+
+```lean
+/-- The windows `α(k+1) × β(k+1)` exhaust the infinite population. -/
+theorem mem_window_eventually {α β : ℕ} (hα : 0 < α) (hβ : 0 < β) (x : Agent) :
+    ∀ᶠ k in atTop, x ∈ window (α * (k + 1)) (β * (k + 1))
+```
+
+```lean
+theorem inv_div_inv_add {x y : ℝ≥0∞} (hx0 : x ≠ 0) (hxt : x ≠ ∞) (hy0 : y ≠ 0) (hyt : y ≠ ∞) :
+    x⁻¹ / (x⁻¹ + y⁻¹) = y / (x + y)
+```
+
+```lean
+/-- **SIA on a window**: `a` heads-Beauties against `a + b` tails-Beauties give heads
+`a/(2a + b)`. Along the exhausting windows `α(k+1) × β(k+1)` this is the constant
+`α/(2α + β)`: every rational in `(0, 1/2)` is the SIA "answer" for the *same* infinite world,
+depending only on how it is exhausted (post III, problem 2). The dependence needs windows that
+split galaxies (`α ≠ β`); exhausting by whole galaxies (`α = β`) always gives `1/3`. -/
+theorem countPost_window (a b : ℕ) :
+    countPost (uniform Bool) (fun w => (isbRef a b w).card) {true} =
+      (a : ℝ≥0∞) / (2 * a + b)
+```
+
+```lean
+/-- **SSA on a window**, reference class "the Beauties", for "I am the Beauty in room 1 of
+galaxy 0": heads `(a + b)/(2a + b)`; along exhausting windows any rational in `(1/2, 1)`.
+SSA's `|D|/|C|` ratios are `1/∞` in the infinite world, and their truncations depend on the
+exhaustion. -/
+theorem ssaPost_window {a : ℕ} (ha : 0 < a) (b : ℕ) :
+    ssaPost (uniform Bool) (isbRef a b) ((0 : ℕ), false) {true} =
+      ((a + b : ℕ) : ℝ≥0∞) / (2 * a + b)
+```
+
+```lean
+/-- The galaxy pairing `α = β` gives SIA `1/3` and SSA (room 1) `2/3`; `α = 2β` gives `2/5` and
+`3/5`. The infinite world alone does not determine either theory's answer once windows that split
+galaxies are allowed; every exhaustion by whole galaxies gives the `α = β` values. -/
+theorem window_answers_differ :
+    countPost (uniform Bool) (fun w => (isbRef 1 1 w).card) {true} = 3⁻¹ ∧
+      countPost (uniform Bool) (fun w => (isbRef 2 1 w).card) {true} = 2 / 5 ∧
+      ssaPost (uniform Bool) (isbRef 1 1) ((0 : ℕ), false) {true} = 2 / 3 ∧
+      ssaPost (uniform Bool) (isbRef 2 1) ((0 : ℕ), false) {true} = 3 / 5
+```
+
+```lean
+/-- The scaled windows give the same answer at every stage `k`, so each scale is an
+exhaustion with its own SIA limit. -/
+theorem countPost_window_scale (α β k : ℕ) :
+    countPost (uniform Bool) (fun w => (isbRef (α * (k + 1)) (β * (k + 1)) w).card)
+      {true} = countPost (uniform Bool) (fun w => (isbRef α β w).card) {true}
+```
+
+```lean
+/-- **Window frequencies in the form of the "errors" distribution** (a reparametrisation). The
+room frequencies of `window a b` in the tails world, `(a/(a+b), b/(a+b))`, are `errorsQ ε true`
+with `ε = (a - b)/(a + b)`. Armstrong aggregates by density, which on the error-free world gives
+`a = b`, i.e. `ε = 0`, uniquely; windows with `a ≠ b` split galaxies and are not density
+aggregations. -/
+theorem errorsQ_window {a b : ℕ} (h : 0 < a + b) :
+    errorsQ (((a : ℝ) - b) / (a + b)) true = ![(a : ℝ) / (a + b), (b : ℝ) / (a + b)]
+```
+
+```lean
+/-- **D-SIA on Infinite Sleeping Beauty with room-1 frequency `(1 + ε)/2` lies in
+`[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`dsiaPost_errors`), at least `1/2` and at most
+`2/3`, with `2/3` exactly at `ε = 0`. Armstrong's density aggregation of the error-free world is
+`ε = 0`; values below `2/3` arise only from genuine errors or from non-density windows
+(`errorsQ_window` with `a ≠ b`); the latter he excludes. C-SIA's window answers range over all of
+`(1/2, 1)` for tails (`countPost_window`), again only for windows splitting galaxies. -/
+theorem dsiaPost_errors_mem {ε : ℝ} (h : ε ^ 2 ≤ 1) :
+    1 / 2 ≤ dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ∧
+      dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ≤ 2 / 3 ∧
+      (dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / 3 ↔ ε = 0)
+```
+
+```lean
+/-- A modal (most probable) type of `q`. -/
+noncomputable def mode (q : A → ℝ) : A := (exists_max_image univ q univ_nonempty).choose
+```
+
+```lean
+theorem le_mode (q : A → ℝ) (a : A) : q a ≤ q (mode q)
+```
+
+```lean
+/-- Armstrong's `λ ⋆ q`: if the modal type has probability below `λ`, raise it to `λ` and scale
+the others by `C = (1 - λ)/(1 - q(mode))`. -/
+noncomputable def lamStar (lam : ℝ) (q : A → ℝ) : A → ℝ :=
+  if lam ≤ q (mode q) then q
+  else fun a => if a = mode q then lam else (1 - lam) / (1 - q (mode q)) * q a
+```
+
+```lean
+theorem simpson_eq_mode_add (f : A → ℝ) (m : A) :
+    simpson f = f m ^ 2 + ∑ a ∈ univ.erase m, f a ^ 2
+```
+
+```lean
+/-- `λ ⋆ q` is modally controlled: its modal value is at least `λ` (when `λ ≤ 1`... and in
+fact whenever it changes `q`). -/
+theorem lamStar_mode_ge (lam : ℝ) (q : A → ℝ) : lam ≤ lamStar lam q (mode q)
+```
+
+```lean
+/-- `λ ⋆ q = q` once `λ` is below the modal probability: the approximation is eventually exact
+in every world as `λ → 0`. -/
+theorem lamStar_of_le {lam : ℝ} {q : A → ℝ} (h : lam ≤ q (mode q)) : lamStar lam q = q
+```
+
+```lean
+theorem lamStar_of_lt {lam : ℝ} {q : A → ℝ} (h : q (mode q) < lam) :
+    lamStar lam q = fun a => if a = mode q then lam else (1 - lam) / (1 - q (mode q)) * q a
+```
+
+```lean
+theorem sum_lamStar_of_lt {lam : ℝ} {q : A → ℝ} (h : q (mode q) < lam) (g : ℝ → ℝ) :
+    ∑ a, g (lamStar lam q a) =
+      g lam + ∑ a ∈ univ.erase (mode q), g ((1 - lam) / (1 - q (mode q)) * q a)
+```
+
+```lean
+/-- `λ ⋆ q` is a probability distribution. -/
+theorem lamStar_sum {lam : ℝ} (hl : lam ≤ 1) {q : A → ℝ} (hq1 : ∑ a, q a = 1) :
+    ∑ a, lamStar lam q a = 1
+```
+
+```lean
+/-- **`λ ⋆ q` approximates from below**: its D-SIA reweighting `1/(λ⋆q)²` never exceeds
+`1/q²`, because `(λ⋆q)² ≥ q²`. -/
+theorem simpson_le_lamStar {lam : ℝ} (hl : lam ≤ 1) {q : A → ℝ} (hq : ∀ a, 0 ≤ q a)
+    (hq1 : ∑ a, q a = 1) : simpson q ≤ simpson (lamStar lam q)
+```
+
+```lean
+theorem mode_pos {q : A → ℝ} (hq1 : ∑ a, q a = 1) : 0 < q (mode q)
+```
+
+```lean
+theorem simpson_pos {q : A → ℝ} (hq : ∀ a, 0 ≤ q a) (hq1 : ∑ a, q a = 1) : 0 < simpson q
+```
+
+```lean
+/-- D-SIA's weight of world `w` (world `w` has its own finite set of agent types `B w`):
+prior `p w` times `1/q_w²`. -/
+noncomputable def dsiaW (p : W → ℝ≥0∞) (q : (w : W) → B w → ℝ) (w : W) : ℝ≥0∞ :=
+  p w * ENNReal.ofReal (simpson (q w))⁻¹
+```
+
+```lean
+/-- D-SIA's posterior over countably many worlds, `Σ_{w ∈ E} p(w)/q_w² / Σ_w p(w)/q_w²`
+(integrals against counting measure are sums, `lintegral_count`). -/
+noncomputable def dsiaPostC (p : W → ℝ≥0∞) (q : (w : W) → B w → ℝ) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, dsiaW p q w ∂Measure.count) / ∫⁻ w, dsiaW p q w ∂Measure.count
+```
+
+```lean
+/-- **Modal control makes D-SIA well defined for every prior** (Armstrong): if every world has
+a type of probability at least `λ > 0`, the total D-SIA weight is at most `1/λ²` times the
+total prior. -/
+theorem lintegral_dsiaW_le {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} {lam : ℝ} (hl : 0 < lam)
+    (hmod : ∀ w, ∃ a, lam ≤ q w a) :
+    ∫⁻ w, dsiaW p q w ∂Measure.count ≤ (∫⁻ w, p w ∂Measure.count) * ENNReal.ofReal (lam ^ 2)⁻¹
+```
+
+```lean
+/-- The `λ ⋆ q` weights are below the D-SIA weights and eventually equal to them as `λ → 0`. -/
+theorem dsiaW_lamStar_le {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (hq : ∀ w (a : B w), 0 ≤ q w a)
+    (hq1 : ∀ w, ∑ a, q w a = 1) {lam : ℝ} (hl : lam ≤ 1) (w : W) :
+    dsiaW p (fun w => lamStar lam (q w)) w ≤ dsiaW p q w
+```
+
+```lean
+/-- **Armstrong's approximation from below.** Replace every `q_w` by `λ ⋆ q_w` (each stage is
+modally controlled, so well defined by `lintegral_dsiaW_le`) and let `λ → 0⁺`. If D-SIA is
+well defined for the original `q` (finite nonzero total), the approximations converge to it. -/
+theorem tendsto_dsiaPostC_lamStar {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ}
+    (hq : ∀ w (a : B w), 0 ≤ q w a)
+    (hq1 : ∀ w, ∑ a, q w a = 1) (hfin : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ ∞)
+    (hpos : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ 0) (E : Set W) :
+    Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0)
+      (𝓝 (dsiaPostC p q E))
+```
+
+```lean
+/-- **When D-SIA itself diverges, the approximations do not converge to a distribution**:
+every set of worlds with finite D-SIA weight loses all its probability as `λ → 0⁺`. -/
+theorem tendsto_dsiaPostC_lamStar_zero {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ}
+    (hq : ∀ w (a : B w), 0 ≤ q w a)
+    (hq1 : ∀ w, ∑ a, q w a = 1) (hinf : ∫⁻ w, dsiaW p q w ∂Measure.count = ∞) {E : Set W}
+    (hE : ∫⁻ w in E, dsiaW p q w ∂Measure.count ≠ ∞) :
+    Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0) (𝓝 0)
+```
+
+```lean
+/-- **Armstrong's divergent example defeats D-SIA too** (he says so: uniform `q_w` is C-SIA).
+World `m` (prior `2⁻ᵐ`) has `4ᵐ` equiprobable types, so its D-SIA weight is `2ᵐ`; the total
+is infinite, and the modally controlled approximations `λ ⋆ q` lose every world's probability
+as `λ → 0⁺`. This is the non-vacuity instance for `tendsto_dsiaPostC_lamStar_zero`. -/
+theorem dsia_fourPow :
+    ∫⁻ m, dsiaW (fun m : ℕ => 2⁻¹ ^ m) (fun m => unif (univ : Finset (Fin (4 ^ m)))) m
+        ∂Measure.count = ∞ ∧
+      ∀ m₀ : ℕ, Tendsto (fun lam => dsiaPostC (fun m : ℕ => 2⁻¹ ^ m)
+        (fun m => lamStar lam (unif (univ : Finset (Fin (4 ^ m))))) {m₀}) (𝓝[>] 0) (𝓝 0)
+```
+
+```lean
+/-- `P_L`-weight of "world in `E`, output stream begins with `h`" for a bridge over countably
+many candidate observers (`SOA.Solomonoff.Bridge.joint` with a sum over all observers). -/
+noncomputable def tjoint (μ : Measure W) (b : SOA.Solomonoff.Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (E : Set W) : ℝ≥0∞ :=
+  ∫⁻ w in E, ∑' o, b.sel w o * K o h ∂μ
+```
+
+```lean
+theorem tjoint_eq_joint [Fintype O] (μ : Measure W) (b : SOA.Solomonoff.Bridge W O)
+    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) : tjoint μ b K h E = SOA.Solomonoff.Bridge.joint μ b K h E
+```
+
+```lean
+/-- **No population, finite or infinite, gives a world more than its prior.** A bridge is a set
+of programs reading the world, so its weights on the observers of one world obey Kraft's
+inequality, `∑ₒ sel w o ≤ 1`; with life weights at most `1` the `P_L`-weight of any event is at
+most its prior. This is an upper bound only; it does not make population irrelevant
+(`sharedAddr_post`). -/
+theorem tjoint_le (μ : Measure W) (b : SOA.Solomonoff.Bridge W O) (hb : ∀ w, ∑' o, b.sel w o ≤ 1)
+    (K : O → H → ℝ≥0∞) (h : H) (hK : ∀ o, K o h ≤ 1) (E : Set W) : tjoint μ b K h E ≤ μ E
+```
+
+```lean
+/-- The world copied once for each index `i : I` (`I` finite or countably infinite), with a
+code of weight `c i` for the copy index. -/
+noncomputable def copied {I : Type*} (c : I → ℝ≥0∞) (b : SOA.Solomonoff.Bridge W O) :
+    SOA.Solomonoff.Bridge W (I × O) :=
+  ⟨fun w io => c io.1 * b.sel w io.2⟩
+```
+
+```lean
+/-- **Copies cash out only through observations.** If copy `i`'s observers live `K i`, the
+copied world's weight is the code-weighted average of the single world's weights: the
+population enters only through what the copies observe. -/
+theorem tjoint_copied {I : Type*} [Countable I] [Countable O] (μ : Measure W)
+    (c : I → ℝ≥0∞) (b : SOA.Solomonoff.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
+    (K : I → O → H → ℝ≥0∞) (h : H) (E : Set W) :
+    tjoint μ (copied c b) (fun io => K io.1 io.2) h E = ∑' i, c i * tjoint μ b (K i) h E
+```
+
+```lean
+/-- **Complete copy codes give the single world's weight (census by construction)**, when
+the copies observe alike: with any complete code for the copy index (`∑ c = 1`; e.g. `1/n` for
+`n` copies, `2^{-(i+1)}` for infinitely many) the weight equals the single world's, for every
+event and history. This is `tjoint_copied` with `∑ c = 1`; it is assumed through the code, not
+derived from Kraft (`sharedAddr_post`). -/
+theorem tjoint_copied_same {I : Type*} [Countable I] [Countable O] (μ : Measure W)
+    {c : I → ℝ≥0∞} (hc : ∑' i, c i = 1) (b : SOA.Solomonoff.Bridge W O)
+    (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
+    tjoint μ (copied c b) (fun io => K io.2) h E = tjoint μ b K h E
+```
+
+```lean
+/-- A complete code for infinitely many copies: `2^{-(i+1)}`. -/
+theorem tsum_halves : ∑' i : ℕ, (2⁻¹ : ℝ≥0∞) ^ (i + 1) = 1
+```
+
+```lean
+/-- **SIA's bridge is not a program**: weight `1` on every one of infinitely many copies breaks
+Kraft's inequality and gives the copied world infinite weight whenever the single world has
+positive weight. -/
+theorem tjoint_copied_one_eq_top {I : Type*} [Countable I] [Infinite I] [Countable O]
+    (μ : Measure W) (b : SOA.Solomonoff.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
+    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) (hpos : tjoint μ b K h E ≠ 0) :
+    tjoint μ (copied (fun _ : I => 1) b) (fun io => K io.2) h E = ∞
+```
+
+```lean
+/-- One prefix code for observer addresses (address `o` costs `o + 1` bits), shared by both
+worlds. World `false` has one observer (address `0`), world `true` infinitely many. -/
+noncomputable def sharedAddr : SOA.Solomonoff.Bridge Bool ℕ :=
+  ⟨fun w o => if w = true ∨ o = 0 then 2⁻¹ ^ (o + 1) else 0⟩
+```
+
+```lean
+theorem tsum_sharedAddr_true : ∑' o, sharedAddr.sel true o = 1
+```
+
+```lean
+theorem tsum_sharedAddr_false : ∑' o, sharedAddr.sel false o = 2⁻¹
+```
+
+```lean
+/-- `sharedAddr` obeys Kraft's inequality in every world (`tjoint_le`'s hypothesis). -/
+theorem tsum_sharedAddr_le_one (w : Bool) : ∑' o, sharedAddr.sel w o ≤ 1
+```
+
+```lean
+/-- **Kraft does not make population irrelevant**: with all observers observing alike and equal
+priors, the shared address code gives the infinite world weight `1` and the one-observer world
+`1/2`, so the infinite world has posterior `2/3`. -/
+theorem sharedAddr_post :
+    tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} = 1 ∧
+      tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {false} = 2⁻¹ ∧
+      tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} /
+        (tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} +
+          tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {false}) = 2 / 3
+```
+
+
 ## `SOA/Papers/Arntzenius/Reflections.lean`
 
 ```lean
@@ -7031,7 +3846,7 @@ noncomputable def polyaLimit (a : Bool → ℝ) : Tape → ℝ :=
 next one, against the urn's probabilities. -/
 theorem integral_succ_eq_sum (G : List Bool → ℝ) (n : ℕ) (S : Set (List Bool)) :
     ∫ ω in {ω : Tape | ω.take n ∈ S}, G (ω.take (n + 1)) ∂(polyaMeasure a) =
-      ∑ w ∈ wordsOfLength n, if w ∈ S then
+      ∑ w ∈ words Bool n, if w ∈ S then
         (G (w ++ [false]) * predictive a w false + G (w ++ [true]) * predictive a w true) *
           seqProb a w else 0
 ```
@@ -8187,6 +5002,156 @@ theorem told_prob_le_half (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (h
 /-- The hybrid bridge is certain on Sunday of waking (unlike `ElgaLewis.forwardAddress`). -/
 theorem hybrid_certain_wake :
     CertainFor (lewisExp θ) (lewisExp θ).memory hybridBridge hSun .wake
+```
+
+
+## `SOA/Papers/Bostrom/Simulation.lean`
+
+```lean
+lemma and the bland indifference principle
+```
+
+```lean
+lemma (§IV)
+```
+
+```lean
+class records whether an observer is simulated (`true`); the class is bookkeeping for the
+hidden attribute, and nobody conditions on it. The credence of being simulated under a bridge
+`b` is the probability that the observer whose stream `b` outputs is simulated,
+`b.normalizedRule [] true` (`simCred`).
+```
+
+```lean
+lemma are arithmetic, proved as stated. `(#)` is stated by Bostrom as a
+  constraint on credence; here it is a theorem for both bridges, with the conditioning on
+  `f_sim = x` expressed as "every world with prior weight has `f_sim = x`" and with
+  hypotheses that some observer exists (census: in every world with prior weight; address: in
+  some). Negative test: `twoWorlds_census`, `twoWorlds_address` show that without the
+  conditioning the two bridges disagree, so the hypothesis does work.
+* The description-length treatment of simulated observers is `SOA.Papers.Muller.Exotic`.
+-/
+```
+
+```lean
+lemma -/
+```
+
+```lean
+/-- Bostrom's `(*)`: the fraction of observers with human-type experiences who are simulated. -/
+noncomputable def fsim (fP fI NI : ℝ) : ℝ :=
+  fP * fI * NI / (fP * fI * NI + 1)
+```
+
+```lean
+/-- `(*)` from the counts: `f_P N H` simulated observers per `f_P N H + H` observers, with
+`N = f_I N_I` and `H > 0` observers per history (simulated or not). -/
+theorem fsim_of_counts (fP fI NI H : ℝ) (hH : 0 < H) (hx : 0 ≤ fP * fI * NI) :
+    fP * (fI * NI) * H / (fP * (fI * NI) * H + H) = fsim fP fI NI
+```
+
+```lean
+/-- **Bostrom's trilemma.** For all `δ, ε > 0` there is an `M` such that if posthuman
+civilisations run at least `M` simulations each, then `f_P ≤ δ` (1), `f_I ≤ δ` (2), or
+`f_sim ≥ 1 - ε` (3). -/
+theorem trilemma {δ ε : ℝ} (hδ : 0 < δ) (hε : 0 < ε) :
+    ∃ M : ℝ, ∀ fP fI NI : ℝ, M ≤ NI → fP ≤ δ ∨ fI ≤ δ ∨ 1 - ε ≤ fsim fP fI NI
+```
+
+```lean
+/-- The credence of being simulated under the bridge `b`, when an observer reveals `true` iff it
+is simulated: the probability that the stream `b` outputs is a simulated observer's. -/
+noncomputable def simCred (b : E.Bridge) : ℝ≥0∞ := b.normalizedRule [] true
+```
+
+```lean
+/-- **Proportional bridges satisfy `(#)`.** If in every world with prior weight the bridge's
+weight on simulated observers is the fraction `x` of its mass, the credence is `x`. -/
+theorem simCred_eq_of_proportional (b : E.Bridge) {x : ℝ≥0∞}
+    (hprop : ∀ w, E.prior w ≠ 0 → b.emitIn w true = x * b.mass w)
+    (h0 : ∑ w, E.prior w * b.mass w ≠ 0) : simCred b = x
+```
+
+```lean
+/-- The total number of observers-like-you in `w`. -/
+abbrev total (w : W) : ℕ := M.total univ w
+```
+
+```lean
+/-- **The census bridge satisfies the bland indifference principle.** If every world with prior
+weight has observers-like-you, a fraction `x` of whom are simulated, the census credence of
+being simulated is `x`. -/
+theorem simCred_census {x : ℝ≥0∞} (hne : ∀ w, M.prior w ≠ 0 → M.total univ w ≠ 0)
+    (hfrac : ∀ w, M.prior w ≠ 0 → (M.pop w true : ℝ≥0∞) / M.total univ w = x) :
+    (M.toExperiment univ).censusBridge.normalizedRule [] true = x
+```
+
+```lean
+/-- **The address bridge (SIA) satisfies the bland indifference principle too**, conditional on
+`f_sim = x` in every world with prior weight, provided some world with prior weight has
+observers-like-you. -/
+theorem simCred_address {x : ℝ≥0∞}
+    (hfrac : ∀ w, M.prior w ≠ 0 → (M.pop w true : ℝ≥0∞) = x * M.total univ w)
+    (h0 : ∑ w, M.prior w * M.total univ w ≠ 0) :
+    (M.toExperiment univ).addressBridge.normalizedRule [] true = x
+```
+
+```lean
+/-- Two equiprobable worlds: in `false` one unsimulated observer, in `true` one unsimulated and
+one simulated. -/
+noncomputable def twoWorlds : SOA.Stream.PopulationModel Bool Bool where
+  prior _ := 2⁻¹
+  sum_prior := by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]
+  pop w c := if c then (if w then 1 else 0) else 1
+```
+
+```lean
+theorem twoWorlds_total (w : Bool) : (twoWorlds.total univ w : ℝ≥0∞) = bif w then 2 else 1
+```
+
+```lean
+/-- **Census: `1/4`**, the average over the worlds of `f_sim` (`0` and `1/2`). -/
+theorem twoWorlds_census :
+    (twoWorlds.toExperiment univ).censusBridge.normalizedRule [] true = 4⁻¹
+```
+
+```lean
+/-- **Address bridge: `1/3`**, the expected number of simulated observers over the expected
+number of observers. -/
+theorem twoWorlds_address :
+    (twoWorlds.toExperiment univ).addressBridge.normalizedRule [] true = 3⁻¹
+```
+
+```lean
+/-- Four observers in one world; observers `2` and `3` are simulated. -/
+noncomputable def fourObservers : Experiment Unit (Fin 4) Bool where
+  prior _ := 1
+  sum_prior := by simp
+  alive _ := univ
+  reveal _ o := decide (2 ≤ o.val)
+```
+
+```lean
+/-- Weights `1, 3` on the unsimulated and `3, 1` on the simulated observers (out of `8`). -/
+noncomputable def unequalPrices : fourObservers.Bridge where
+  sel _ o := ![1, 3, 3, 1] o / 8
+  sum_le_one _ := by
+    rw [Fin.sum_univ_four]
+    simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+      Matrix.cons_val_three]
+    rw [ENNReal.div_add_div_same, ENNReal.div_add_div_same, ENNReal.div_add_div_same]
+    exact ENNReal.div_le_of_le_mul (by norm_num)
+  sel_eq_zero _ o ho := absurd (mem_univ o) ho
+```
+
+```lean
+/-- **`(#)` with unequal prices**: the credence of being simulated is `f_sim = 1/2`. -/
+theorem simCred_unequal_prices : simCred unequalPrices = 2⁻¹
+```
+
+```lean
+lemma
+#print axioms simCred_eq_of_proportional
 ```
 
 
@@ -10320,14 +7285,6 @@ theorem cond_census (j k : ℕ) (hk : 0 < k) (hkj : k ≤ 2 ^ j) :
 ```
 
 ```lean
-/-- **The toy model's number, from a real semimeasure.** The incubator machine's prediction is
-`SOA.labelPost (mix a c slot census)` of `SOA/FourWorld.lean`, with `a = m/2^j`, `c = k/2^j`. -/
-theorem cond_eq_labelPost (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
-    cond (incubator j m k) [wake, labelA] [heads] =
-      ENNReal.ofReal (labelPost (mix ((m : ℚ) / 2 ^ j) ((k : ℚ) / 2 ^ j) slot census) : ℝ)
-```
-
-```lean
 theorem M_wake_labelA_ne_zero (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
     M (incubator j m k) [wake, labelA] ≠ 0
 ```
@@ -10415,11 +7372,11 @@ theorem incubator_run_eq_composite (life : Bool → Bool → List Obs) (j m k : 
 ```
 
 ```lean
-/-- So the incubator's semimeasure is a `General.joint` of its world, bridge and life parts. -/
+/-- So the incubator's semimeasure is a `Bridge.joint` of its world, bridge and life parts. -/
 theorem M_incubator_eq_joint (life : Bool → Bool → List Obs) (j m k : ℕ) {h : List Obs}
     (hh : h ≠ []) :
     M (incubatorWith life j m k) h =
-      SOA.General.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
+      SOA.Solomonoff.Bridge.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
         (lifeKernel (incLife life)) h univ
 ```
 
@@ -11354,19 +8311,6 @@ theorem shutDown_factor_lt_one {a₀ a₁ s : ℝ≥0∞} (ha₀ : a₀ ≠ ⊤)
 ```
 
 ```lean
-/-- The **Solomonoff normalisation** of the next-symbol prediction of `ν` after `x` (Müller's
-algorithmic prior `P(b | x)`): the prediction conditioned on the stream continuing. -/
-noncomputable def normPred (ν : List α → ℝ≥0∞) (x : List α) (b : α) : ℝ≥0∞ :=
-  cond ν x [b] / ∑ b', cond ν x [b']
-```
-
-```lean
-theorem normPred_eq_of_forall_mul {ν φ : List α → ℝ≥0∞} {x : List α} {k : ℝ≥0∞} (hk0 : k ≠ 0)
-    (hk : k ≠ ⊤) (h : ∀ b, cond ν x [b] = k * cond φ x [b]) (b : α) :
-    normPred ν x b = normPred φ x b
-```
-
-```lean
 /-- **Shutting down, after Solomonoff normalisation.** The normalised prediction at the step
 where the host world may shut the simulation down is that of the simulation itself, for every
 shutdown probability `s` and all weights. -/
@@ -11374,14 +8318,6 @@ theorem normPred_mixture_shutDown (a₀ a₁ : ℝ≥0∞) (s : ℝ≥0∞) (φ 
     (ha₀ : a₀ ≠ 0) (htop : a₀ + a₁ ≠ ⊤) (b : α) :
     normPred (mixture (fun i : Bool => bif i then a₁ else a₀)
         (fun i => bif i then shutDown x.length s φ else φ)) x b = normPred φ x b
-```
-
-```lean
-/-- `normPred (M U)` is the transition probability `SOA.Solomonoff.normCond U` of Müller's
-algorithmic prior. -/
-theorem normPred_M {β : Type} [Primcodable β] [Fintype β] (U : SOA.Solomonoff.MonoMachine β)
-    {x : List β} (hx : SOA.Solomonoff.M U x ≠ 0) (b : β) :
-    normPred (SOA.Solomonoff.M U) x b = SOA.Solomonoff.normCond U x b
 ```
 
 ```lean
@@ -11990,6 +8926,229 @@ theorem uniform_bool_singleton_ne_one (x : Bool) : uniform Bool {x} ≠ 1
 ```
 
 
+## `SOA/Papers/Neal/Infinite.lean`
+
+```lean
+/-- **Ratios of integrals converge under domination.** If `F i → f` pointwise, `F i ≤ g` with
+`∫ g < ∞`, and `∫ f ≠ 0`, the normalised weights converge. -/
+theorem tendsto_ratio_of_dominated {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated]
+    [l.NeBot] (μ : Measure W) {F : ι → W → ℝ≥0∞} {f g : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
+    (hle : ∀ i w, F i w ≤ g w) (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w)))
+    (hg : ∫⁻ w, g w ∂μ ≠ ∞) (hpos : ∫⁻ w, f w ∂μ ≠ 0) (E : Set W) :
+    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l
+      (𝓝 ((∫⁻ w in E, f w ∂μ) / ∫⁻ w, f w ∂μ))
+```
+
+```lean
+/-- **Mass escapes when the approximated total is infinite.** If `F i → f` pointwise,
+`∫ f = ∞`, and the event `E` has `∫_E F i ≤ C < ∞` throughout, then the normalised weight of
+`E` tends to `0`. (Fatou.) -/
+theorem tendsto_ratio_zero {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot]
+    (μ : Measure W) {F : ι → W → ℝ≥0∞} {f : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
+    (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w))) (hinf : ∫⁻ w, f w ∂μ = ∞) {E : Set W}
+    {C : ℝ≥0∞} (hC : C ≠ ∞) (hE : ∀ i, ∫⁻ w in E, F i w ∂μ ≤ C) :
+    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l (𝓝 0)
+```
+
+```lean
+theorem matchProb_le_one (p : ℝ≥0∞) (n : ℕ) : matchProb p n ≤ 1 := tsub_le_self
+```
+
+```lean
+theorem matchProb_mono_right (p : ℝ≥0∞) : Monotone (matchProb p) := fun _ _ hmn =>
+  tsub_le_tsub_left (pow_le_pow_of_le_one zero_le tsub_le_self hmn) 1
+```
+
+```lean
+theorem tendsto_matchProb_atTop {p : ℝ≥0∞} (h0 : p ≠ 0) :
+    Tendsto (fun n : ℕ => matchProb p n) atTop (𝓝 1)
+```
+
+```lean
+/-- **The first `n` of infinitely many independent candidates**: somebody among them has a
+detail in `A` with probability `matchProb (ν A) n`, as in the finite model (`pi_someMatch`). -/
+theorem infinitePi_someMatch_lt {A : Set D} (hA : MeasurableSet A) (n : ℕ) :
+    Measure.infinitePi (fun _ : ℕ => ν) {d | ∃ i < n, d i ∈ A} = matchProb (ν A) n
+```
+
+```lean
+/-- The probability that somebody among countably many independent candidates, each with
+detail law `ν`, has a detail in `A`. -/
+noncomputable def matchProbInf (A : Set D) : ℝ≥0∞ :=
+  Measure.infinitePi (fun _ : ℕ => ν) {d | ∃ i, d i ∈ A}
+```
+
+```lean
+/-- **The infinite match probability is the limit of the finite ones** (continuity from below
+of the product measure). -/
+theorem tendsto_matchProb_matchProbInf {A : Set D} (hA : MeasurableSet A) :
+    Tendsto (fun n : ℕ => matchProb (ν A) n) atTop (𝓝 (matchProbInf ν A))
+```
+
+```lean
+theorem matchProbInf_eq_iSup {A : Set D} (hA : MeasurableSet A) :
+    matchProbInf ν A = ⨆ n : ℕ, matchProb (ν A) n
+```
+
+```lean
+/-- **Neal §7.2: with infinitely many independent candidates, somebody with my exact memories
+exists with probability one**, provided my memories have positive probability. -/
+theorem infinitePi_someMatch {A : Set D} (hA : MeasurableSet A) (h0 : ν A ≠ 0) :
+    matchProbInf ν A = 1
+```
+
+```lean
+/-- The hypothesis `ν A ≠ 0` of `infinitePi_someMatch` is necessary: memories of probability
+zero are matched with probability zero, however many candidates there are. -/
+theorem matchProbInf_of_measure_eq_zero {A : Set D} (hA : MeasurableSet A) (h0 : ν A = 0) :
+    matchProbInf ν A = 0
+```
+
+```lean
+theorem matchProbInf_le_one (A : Set D) : matchProbInf ν A ≤ 1 := prob_le_one
+```
+
+```lean
+/-- The match probability for `n ≤ ∞` candidates. -/
+noncomputable def matchProbE (A : Set D) (n : ℕ∞) : ℝ≥0∞ :=
+  if n = ⊤ then matchProbInf ν A else matchProb (ν A) n.toNat
+```
+
+```lean
+theorem matchProbE_top (A : Set D) : matchProbE ν A ⊤ = matchProbInf ν A
+```
+
+```lean
+theorem matchProbE_coe (A : Set D) (n : ℕ) : matchProbE ν A n = matchProb (ν A) n
+```
+
+```lean
+theorem matchProbE_le_one (A : Set D) (n : ℕ∞) : matchProbE ν A n ≤ 1
+```
+
+```lean
+/-- One candidate already matches with probability `ν A`. -/
+theorem le_matchProbE {A : Set D} (hA : MeasurableSet A) {n : ℕ∞} (hn : 1 ≤ n) :
+    ν A ≤ matchProbE ν A n
+```
+
+```lean
+/-- **Truncations converge**, for every detail law and memory set: if finite counts `a k`
+tend to `n ≤ ∞`, the match probabilities tend to `matchProbE`. -/
+theorem tendsto_matchProbE {A : Set D} (hA : MeasurableSet A) {a : ℕ → ℕ} {n : ℕ∞}
+    (ha : Tendsto (fun k => (a k : ℕ∞)) atTop (𝓝 n)) :
+    Tendsto (fun k => matchProb (ν A) (a k)) atTop (𝓝 (matchProbE ν A n))
+```
+
+```lean
+/-- FNC with populations that may be infinite: world `w` has `n w ≤ ∞` candidates who share my
+coarse history, each with detail law `ν`; my memories are `A`. -/
+noncomputable def fncPostE (μ : Measure W) (A : Set D) (n : W → ℕ∞) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, matchProbE ν A (n w) ∂μ) / ∫⁻ w, matchProbE ν A (n w) ∂μ
+```
+
+```lean
+/-- **FNC in an infinite world is the limit of every truncation.** If finite counts `a k w`
+converge to the possibly infinite populations `n w`, the FNC posteriors of the truncations
+converge to `fncPostE`. The value at a finite truncation does depend on the truncation
+(`fncPostOf_trunc_beauty`). -/
+theorem tendsto_fncPostOf_trunc (μ : Measure W) [IsFiniteMeasure μ] {A : Set D}
+    (hA : MeasurableSet A) {n : W → ℕ∞} {a : ℕ → W → ℕ} (ha : ∀ k, Measurable (a k))
+    (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w)))
+    (hpos : ∫⁻ w, matchProbE ν A (n w) ∂μ ≠ 0) (E : Set W) :
+    Tendsto (fun k => fncPostOf μ (a k) (fun _ => ν A) E) atTop (𝓝 (fncPostE ν μ A n E))
+```
+
+```lean
+/-- **Neal §7.2: if every world is infinite, FNC is the prior.** By `infinitePi_someMatch`
+somebody with my memories exists with probability one in every world, so conditioning on it
+changes nothing. -/
+theorem fncPostE_top (μ : Measure W) {A : Set D} (hA : MeasurableSet A) (h0 : ν A ≠ 0)
+    (E : Set W) : fncPostE ν μ A (fun _ => ⊤) E = μ E / μ Set.univ
+```
+
+```lean
+/-- Negative test for `fncPostE_top`: with memories of probability zero nobody matches, and the
+posterior is `0/0 = 0` for every event, not the prior. -/
+theorem fncPostE_top_of_measure_eq_zero (μ : Measure W) {A : Set D} (hA : MeasurableSet A)
+    (h0 : ν A = 0) (E : Set W) : fncPostE ν μ A (fun _ => ⊤) E = 0
+```
+
+```lean
+/-- **Neal §6: FNC's preference for bigger worlds is bounded.** Any event on which some
+candidate shares my coarse history keeps at least `ν A` times its prior probability, however
+large (even infinite) the populations elsewhere. -/
+theorem fncPostE_ge (μ : Measure W) [IsFiniteMeasure μ] {A : Set D} (hA : MeasurableSet A)
+    {n : W → ℕ∞} (hn : Measurable n) {E : Set W} (hnE : ∀ w ∈ E, 1 ≤ n w) :
+    ν A * (μ E / μ Set.univ) ≤ fncPostE ν μ A n E
+```
+
+```lean
+/-- **FNC with an infinite expected population: as the detail sharpens, every hypothesis of
+bounded expected population loses all its probability.** SIA's divergence
+(`SOA.Papers.Armstrong.InfiniteWorlds.tendsto_countPost_trunc_zero`) reappears as the limit
+`ε → 0`; at every fixed `ε > 0` the FNC posterior is still a probability. -/
+theorem tendsto_fncPostOf_zero (μ : Measure W) {n : W → ℕ} (hn : Measurable n)
+    (hinf : ∫⁻ w, (n w : ℝ≥0∞) ∂μ = ∞) {E : Set W} (hE : ∫⁻ w in E, (n w : ℝ≥0∞) ∂μ ≠ ∞)
+    {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot] {t : ι → ℝ≥0∞}
+    (ht : Tendsto t l (𝓝 0)) (ht0 : ∀ᶠ i in l, t i ≠ 0) :
+    Tendsto (fun i => fncPostOf μ n (fun _ => t i) E) l (𝓝 0)
+```
+
+```lean
+/-- Armstrong's prior on worlds `m : ℕ` (post III, problem 1): weight `2⁻ᵐ`. -/
+noncomputable def halvingPrior : Measure ℕ := Measure.count.withDensity fun m => 2⁻¹ ^ m
+```
+
+```lean
+/-- World `m` of Armstrong's example has `4ᵐ` copies of the agent. -/
+def fourPow (m : ℕ) : ℕ := 4 ^ m
+```
+
+```lean
+theorem lintegral_halvingPrior (f : ℕ → ℝ≥0∞) :
+    ∫⁻ m, f m ∂halvingPrior = ∑' m, 2⁻¹ ^ m * f m
+```
+
+```lean
+theorem halvingPrior_univ : halvingPrior Set.univ = 2
+```
+
+```lean
+/-- The expected population is infinite: `∑ 2⁻ᵐ 4ᵐ = ∑ 2ᵐ = ∞`. -/
+theorem lintegral_fourPow : ∫⁻ m, (fourPow m : ℝ≥0∞) ∂halvingPrior = ∞
+```
+
+```lean
+/-- **Armstrong's example under FNC**: at every `ε > 0` the posterior is a probability, but as
+the detail sharpens every world's probability tends to `0`. -/
+theorem fncPostOf_fourPow_tendsto_zero (m₀ : ℕ) :
+    Tendsto (fun k : ℕ => fncPostOf halvingPrior fourPow (fun _ => 2⁻¹ ^ k) {m₀}) atTop
+      (𝓝 0)
+```
+
+```lean
+/-- **Infinite Sleeping Beauty under FNC is the prior `1/2`** (Neal §7.2), and every
+truncation (`k` heads-Beauties against `2k` tails-Beauties) converges to it. The finite
+problem gives `1/(3 - ε)` (`fncPostOf_beauty`). -/
+theorem fnc_infiniteBeauty {D : Type*} [MeasurableSpace D] (ν : Measure D)
+    [IsProbabilityMeasure ν] {A : Set D} (hA : MeasurableSet A) (h0 : ν A ≠ 0) :
+    fncPostE ν (uniform Bool) A (fun _ => ⊤) {true} = 2⁻¹ ∧
+      Tendsto (fun k : ℕ => fncPostOf (uniform Bool) (fun w => bif w then k else 2 * k)
+        (fun _ => ν A) {true}) atTop (𝓝 2⁻¹)
+```
+
+```lean
+/-- **A finite truncation of Infinite Sleeping Beauty is not the limit.** With `k` heads- and
+`2k` tails-candidates and detail probability `ε ≠ 0`, heads gets `1/(2 + (1-ε)^k)`: close to
+`1/3` when `εk ≪ 1` (Neal's regime), tending to the limit `1/2` only as `k → ∞`. The limits
+`ε → 0` and `k → ∞` do not commute. -/
+theorem fncPostOf_trunc_beauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) {k : ℕ} (hk : k ≠ 0) :
+    fncPostOf (uniform Bool) (fun w => bif w then k else 2 * k) (fun _ => ε) {true} =
+      (2 + (1 - ε) ^ k)⁻¹
+```
+
+
 ## `SOA/Papers/Olum/Population.lean`
 
 ```lean
@@ -12464,6 +9623,113 @@ heads probability `100/101` (Olum: "you should now believe that the coin was hea
 probability 0.99"). -/
 theorem godsCoinToss_ssa (i : Fin 1000) (hi : (i : ℕ) < 10) :
     godsCoinToss.ssa univ i false = 100 / 101
+```
+
+```lean
+class swamped by bystanders tends to SIA
+```
+
+```lean
+class contains, besides the observers who share my evidence, a large
+number of bystanders who never do, weights a world by `pop / (pop + bystanders)`. When the
+bystander counts are `a k + d w` (a common count `a k → ∞` plus a world-dependent offset `d w`
+that does not grow) the SSA posterior tends to SIA (`PopulationModel.tendsto_ssa_withBystanders`).
+The offsets must stay bounded: bystanders in heads worlds only give limit `0`
+(`tendsto_ssa_headsOnly`), and counts `k` against `2k + 1`, both tending to infinity, give `2/3`
+at every stage while SIA gives `1/2` (`ssa_proportional`). -/
+```
+
+```lean
+/-- The population model `M` with `n w` bystanders added to world `w`, as the class `none`: they
+are in the reference class `univ` and see something no observer of `M` sees. -/
+def withBystanders (M : PopulationModel W C) (n : W → ℕ) : PopulationModel W (Option C) where
+  prior := M.prior
+  sum_prior := M.sum_prior
+  pop w o := o.elim (n w) (M.pop w)
+```
+
+```lean
+theorem total_withBystanders (M : PopulationModel W C) (n : W → ℕ) (w : W) :
+    (M.withBystanders n).total univ w = n w + M.total univ w
+```
+
+```lean
+theorem sia_withBystanders (M : PopulationModel W C) (n : W → ℕ) (c : C) :
+    (M.withBystanders n).sia (some c) = M.sia c := rfl
+```
+
+```lean
+theorem withBystanders_pop_some (M : PopulationModel W C) (n : W → ℕ) (w : W) (c : C) :
+    (M.withBystanders n).pop w (some c) = M.pop w c := rfl
+```
+
+```lean
+theorem withBystanders_prior (M : PopulationModel W C) (n : W → ℕ) :
+    (M.withBystanders n).prior = M.prior := rfl
+```
+
+```lean
+theorem natCast_mul_inv_add (c n : ℕ) (hn : n ≠ 0) :
+    (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹ = (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹
+```
+
+```lean
+theorem tendsto_natCast_mul_inv_add (c : ℕ) :
+    Tendsto (fun n : ℕ => (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹) atTop (𝓝 1)
+```
+
+```lean
+/-- `a k * (p / (m + a k)) → p` as `a k → ∞`. -/
+theorem tendsto_mul_div_add {a : ℕ → ℕ} (ha : Tendsto a atTop atTop) (p m : ℕ) :
+    Tendsto (fun k => (a k : ℝ≥0∞) * ((p : ℝ≥0∞) / ((m + a k : ℕ) : ℝ≥0∞))) atTop (𝓝 p)
+```
+
+```lean
+/-- **SSA → SIA under dilution.** Add `a k + d w` bystanders to world `w` (a common count
+`a k → ∞` and a bounded world-dependent offset `d w`). The census posterior for an observer of
+class `c` tends to the SIA posterior, provided some world with prior weight has such an
+observer. -/
+theorem tendsto_ssa_withBystanders (M : PopulationModel W C) (c : C) {a : ℕ → ℕ}
+    (ha : Tendsto a atTop atTop) (d : W → ℕ) (h0 : ∑ w, M.prior w * M.pop w c ≠ 0) (w : W) :
+    Tendsto (fun k => (M.withBystanders fun w => a k + d w).ssa univ (some c) w) atTop
+      (𝓝 (M.sia c w))
+```
+
+```lean
+/-- One subject in each of two equiprobable worlds (`true` is heads). -/
+noncomputable def oneSubject : PopulationModel Bool Unit where
+  prior _ := 2⁻¹
+  sum_prior := by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]
+  pop _ _ := 1
+```
+
+```lean
+theorem oneSubject_sia : oneSubject.sia () true = 2⁻¹
+```
+
+```lean
+theorem oneSubject_total (b : Bool) : oneSubject.total univ b = 1
+```
+
+```lean
+theorem ssa_withBystanders_bool (n : Bool → ℕ) :
+    (oneSubject.withBystanders n).ssa univ (some ()) true =
+      ((1 + n true : ℕ) : ℝ≥0∞)⁻¹ / (((1 + n true : ℕ) : ℝ≥0∞)⁻¹ + ((1 + n false : ℕ) : ℝ≥0∞)⁻¹)
+```
+
+```lean
+/-- **Bystanders in heads worlds only**: the SSA answer tends to `0`, not to SIA's `1/2`. -/
+theorem tendsto_ssa_headsOnly :
+    Tendsto (fun k : ℕ => (oneSubject.withBystanders fun w => bif w then k else 0).ssa univ
+      (some ()) true) atTop (𝓝 0) ∧ oneSubject.sia () true ≠ 0
+```
+
+```lean
+/-- **Bystander counts `k` (heads) and `2k + 1` (tails)**: both tend to infinity, yet the SSA
+answer is `(1 + 2⁻¹)⁻¹ = 2/3` at every stage, not SIA's `1/2`. -/
+theorem ssa_proportional (k : ℕ) :
+    (oneSubject.withBystanders fun w => bif w then k else 2 * k + 1).ssa univ (some ()) true =
+      (1 + 2⁻¹)⁻¹ ∧ (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ oneSubject.sia () true
 ```
 
 
@@ -17111,190 +14377,6 @@ theorem sailor_not_separated (W' : CondPrefixMachine (WorldData α) (List α)) (
 ```
 
 
-## `SOA/Sculpture.lean`
-
-```lean
-/-- A bridge rule: the program weight of the observer at `r`, given the set of observers in
-the world. Positional code ignores the set; census code normalises over it. -/
-structure Rule where
-  /-- `weight s r`: weight of the observer at `r` when the observers present are `s`. -/
-  weight : Finset Side → Side → ℚ
-```
-
-```lean
-/-- The bridge a rule induces in a population (`pop w` = the places holding an observer). -/
-def Rule.bridge (ρ : Rule) (pop : World → Finset Side) : Bridge :=
-  ⟨fun w r => if r ∈ pop w then ρ.weight (pop w) r else 0⟩
-```
-
-```lean
-/-- Place `B` holds a non-observer (a sterile girlfriend, a ship model, nothing). The
-`A`-observer exists in exactly the same worlds as before. -/
-def sculpted (w : World) : Finset Side := (occupants w).filter (· = .A)
-```
-
-```lean
-/-- **Sculpture invariance**: the `A`-observer's answer does not depend on whether the other
-place holds an observer. -/
-def SculptureInvariant (ρ : Rule) : Prop :=
-  labelPost (ρ.bridge occupants) = labelPost (ρ.bridge sculpted)
-```
-
-```lean
-/-- Fixed-address (slot) code: weight `1/2` on each place, whoever else exists. -/
-def slotRule : Rule := ⟨fun _ _ => 1 / 2⟩
-```
-
-```lean
-/-- Census code: pick uniformly among the observers present. -/
-def censusRule : Rule := ⟨fun s _ => 1 / s.card⟩
-```
-
-```lean
-theorem Rule.nonneg_bridge {ρ : Rule} (hρ : ∀ s r, 0 ≤ ρ.weight s r) (pop : World → Finset Side) :
-    (ρ.bridge pop).Nonneg := fun w r => by
-  simp only [Rule.bridge]
-  split_ifs
-  · exact hρ _ _
-  · exact le_rfl
-```
-
-```lean
-theorem sculpted_A (c : Coin) (g : Side) (hocc : occupied ⟨c, g⟩ .A) :
-    sculpted ⟨c, g⟩ = {.A}
-```
-
-```lean
-/-- **With a sculpture every rule is a thirder.** The lone `A`-observer gets the same weight
-`ρ {A} A` in all three worlds where she exists. -/
-theorem labelPost_sculpted (ρ : Rule) (h : ρ.weight {.A} .A ≠ 0) :
-    labelPost (ρ.bridge sculpted) = 1 / 3
-```
-
-```lean
-/-- Under the principle, every rule that outputs a lone observer answers `1/3`. -/
-theorem labelPost_eq_third_of_invariant {ρ : Rule} (hρ : SculptureInvariant ρ)
-    (h : ρ.weight {.A} .A ≠ 0) : labelPost (ρ.bridge occupants) = 1 / 3
-```
-
-```lean
-theorem labelPost_slotRule_occupants : labelPost (slotRule.bridge occupants) = 1 / 3
-```
-
-```lean
-theorem slotRule_invariant : SculptureInvariant slotRule
-```
-
-```lean
-/-- With Boston's child, census answers `1/2` (it is `SOA.census` on the relevant worlds). -/
-theorem labelPost_censusRule_occupants : labelPost (censusRule.bridge occupants) = 1 / 2
-```
-
-```lean
-theorem labelPost_censusRule_sculpted : labelPost (censusRule.bridge sculpted) = 1 / 3
-```
-
-```lean
-theorem censusRule_not_invariant : ¬ SculptureInvariant censusRule
-```
-
-```lean
-/-- **The principle, applied uniformly, makes every `A`-only history thirder**: in particular
-Beauty after she sees the label `A`, under every nonnegative rule that outputs a lone observer. -/
-theorem post_eq_third_of_invariant {ρ : Rule} (hρ0 : ∀ s r, 0 ≤ ρ.weight s r)
-    (hρ : SculptureInvariant ρ) (h1 : ρ.weight {.A} .A ≠ 0) {K : Side → Hist → ℚ}
-    (hK : ∀ r h, 0 ≤ K r h) {h : Hist} (hB : K .B h = 0) (hA : K .A h ≠ 0) :
-    post (ρ.bridge occupants) K h = 1 / 3
-```
-
-```lean
-/-- **The principle contradicts §1.6.1.** If a rule gives the halfer answer to some `A`-only
-history (Beauty after the label), it violates sculpture invariance. -/
-theorem not_invariant_of_halfer {ρ : Rule} (hρ0 : ∀ s r, 0 ≤ ρ.weight s r)
-    (h1 : ρ.weight {.A} .A ≠ 0) {K : Side → Hist → ℚ} (hK : ∀ r h, 0 ≤ K r h) {h : Hist}
-    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hhalf : post (ρ.bridge occupants) K h = 1 / 2) :
-    ¬ SculptureInvariant ρ := fun hρ => by
-  rw [post_eq_third_of_invariant hρ0 hρ h1 hK hB hA] at hhalf
-  norm_num at hhalf
-```
-
-```lean
-/-- Beauty after the label, under census code, is the halfer of §1.6.1. -/
-theorem post_censusRule_after_label {K : Side → Hist → ℚ} (hK : ∀ r h, 0 ≤ K r h) {h : Hist}
-    (hB : K .B h = 0) (hA : K .A h ≠ 0) : post (censusRule.bridge occupants) K h = 1 / 2
-```
-
-```lean
-/-- The other observer has a counterpart of your history `h`: under the map `f`, a history of
-the same weight. This is §1.8 condition 4 ("a function `f` mapping `h_A` to `h_B`") without its
-clause "of low Kolmogorov complexity in `L`". -/
-def HasCounterpart (K : Side → Hist → ℚ) (f : Hist → Hist) (h : Hist) : Prop :=
-  K .B (f h) = K .A h
-```
-
-```lean
-/-- **The principle with the post-anthropic exception**, for an admissible class `F` of maps
-(Stuart: those of low complexity in `L`): for every `A`-only history without an admissible
-counterpart, the answer is the sculpted answer. -/
-def InvariantExcept (ρ : Rule) (F : Set (Hist → Hist)) (K : Side → Hist → ℚ) : Prop :=
-  ∀ h, K .B h = 0 → K .A h ≠ 0 → (¬ ∃ f ∈ F, HasCounterpart K f h) →
-    post (ρ.bridge occupants) K h = labelPost (ρ.bridge sculpted)
-```
-
-```lean
-/-- Under the restricted principle every history without an admissible counterpart is
-thirder. -/
-theorem post_eq_third_unless {ρ : Rule} {F : Set (Hist → Hist)} {K : Side → Hist → ℚ}
-    (hρ : InvariantExcept ρ F K) (h1 : ρ.weight {.A} .A ≠ 0) {h : Hist} (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (hno : ¬ ∃ f ∈ F, HasCounterpart K f h) :
-    post (ρ.bridge occupants) K h = 1 / 3
-```
-
-```lean
-/-- **A halfer answer needs the exception**: under the restricted principle, an `A`-only
-history answered `1/2` (Beauty after the label, §1.6.1) has an admissible counterpart. -/
-theorem counterpart_of_halfer {ρ : Rule} {F : Set (Hist → Hist)} {K : Side → Hist → ℚ}
-    (hρ : InvariantExcept ρ F K) (h1 : ρ.weight {.A} .A ≠ 0) {h : Hist} (hB : K .B h = 0)
-    (hA : K .A h ≠ 0) (hhalf : post (ρ.bridge occupants) K h = 1 / 2) :
-    ∃ f ∈ F, HasCounterpart K f h
-```
-
-```lean
-/-- A kernel whose histories end in a place label: the observer at `r` has history `(x, r)`
-with weight `π x`. Beauty after seeing her plaque (`x` = her shared history before it) and the
-Sailor's children with lives of equal weight (`x` = a life, `r` = its city) are both of this
-form. -/
-def labelled {X : Type} (π : X → ℚ) : Side → X × Side → ℚ :=
-  fun r p => if p.2 = r then π p.1 else 0
-```
-
-```lean
-/-- Swap the label. -/
-def swapLabel {X : Type} (p : X × Side) : X × Side := (p.1, p.2.swap)
-```
-
-```lean
-/-- **Condition 4 without the complexity clause holds for both problems.** In every labelled
-kernel, swapping the label is a counterpart of every `A`-history. -/
-theorem labelled_hasCounterpart {X : Type} (π : X → ℚ) (x : X) :
-    HasCounterpart (labelled π) swapLabel (x, .A)
-```
-
-```lean
-/-- `SOA.divergentLives` (the Sailor's children of `SOA/FourWorld.lean`) is a labelled kernel. -/
-theorem divergentLives_eq_labelled :
-    divergentLives = labelled fun n : ℕ => 1 / ((n : ℚ) + 2)
-```
-
-```lean
-/-- So with all maps admissible the exception covers the Sailor's Child too, and the restricted
-principle says nothing about it: the thirder verdict for the Sailor needs the swap to be
-inadmissible for him and admissible for Beauty, i.e. the complexity clause in `L`. -/
-theorem sailor_hasCounterpart (n : ℕ) :
-    ∃ f ∈ (Set.univ : Set (ℕ × Side → ℕ × Side)), HasCounterpart divergentLives f (n, .A)
-```
-
-
 ## `SOA/Selection/CosmologicalSelection.lean`
 
 ```lean
@@ -17873,6 +14955,27 @@ theorem tendsto_famPostS_zero (j j' : ι) (hs : ℕ → List α) (hT : ∀ n, (E
 ```
 
 ```lean
+/-- The search task "output `h`" for a family of explanations: the explanation `j` succeeds
+within fuel `b` if its output after `b` steps begins with `h`. -/
+def outputTask (h : List α) : SOA.Solomonoff.Search.Task ι where
+  ok j b := h <+: (E j).out b
+  mono hbb hj := hj.trans ((E _).mono hbb)
+```
+
+```lean
+/-- **Schmidhuber's bound `S(x) ≤ 2^{-Kt(x)}`** ((47) of *Algorithmic theories of everything*),
+with phases indexed from `0`, which costs the factor `2`. Let the lengths of the explanations
+satisfy Kraft's inequality, as the lengths of a program space `Sp`. Then the speed prior of the
+family on `h` is at most `2 · 2^{-Kt(h)}`, where `Kt(h)` is Levin's complexity of the task
+"output `h`" (`SOA.Solomonoff.Search.kt`): the phase in which Levin search first outputs `h`.
+The phases before `Kt(h)` contribute nothing, and each later phase `i` contributes at most
+`2^{-i}` by Kraft. -/
+theorem mixS_le_two_mul_twoPowNeg_kt (Sp : SOA.Solomonoff.Search.ProgramSpace ι)
+    (hlen : ∀ j, Sp.len j = (E j).len) (h : List α) :
+    mixS E h ≤ 2 * SOA.Solomonoff.twoPowNeg (SOA.Solomonoff.Search.kt Sp (outputTask E h))
+```
+
+```lean
 /-- The toy: length `10`, outputs `[true]` at once. -/
 def toy : Explanation Bool := ofTime 10 1 [true]
 ```
@@ -17887,822 +14990,6 @@ def phys : Explanation Bool := ofTime 8 8 [true]
 theorem orders_differ :
     weightM toy [true] < weightM phys [true] ∧ weightKt phys [true] < weightKt toy [true] ∧
       weightS toy [true] < weightS phys [true]
-```
-
-
-## `SOA/Shadow.lean`
-
-```lean
-/-- Solomonoff's normalisation of a semimeasure `ν` on finite strings: at every step the
-continuation probabilities are renormalised over the symbols that continue the stream, so the
-mass that a semimeasure loses when its output stops is spread back over the continuations. -/
-noncomputable def normalize (ν : List α → ℝ) : List α → ℝ
-  | [] => 1
-  | a :: h => ν [a] / (∑ b, ν [b]) * normalize (fun t => ν (a :: t)) h
-```
-
-```lean
-theorem normalize_nil (ν : List α → ℝ) : normalize ν [] = 1 := rfl
-```
-
-```lean
-theorem normalize_append_singleton (ν : List α → ℝ) (h : List α) (a : α) :
-    normalize ν (h ++ [a]) = normalize ν h * (ν (h ++ [a]) / ∑ b, ν (h ++ [b]))
-```
-
-```lean
-/-- The normalised semimeasure loses no mass. -/
-theorem sum_normalize_append_singleton (ν : List α → ℝ) (h : List α)
-    (hν : ∑ b, ν (h ++ [b]) ≠ 0) :
-    ∑ a, normalize ν (h ++ [a]) = normalize ν h
-```
-
-```lean
-/-- A catastrophe model. The world parameter `θ : Θ` has prior `prior`. In each epoch an observer
-in world `θ` dies with probability `risk θ` (her stream ends); otherwise she survives and
-observes `a : α` with probability `obs θ a`. The survival-only model of the anthropic-shadow
-argument is the case where `obs θ` does not depend on `θ` (for instance `α = Unit`). -/
-structure Model (Θ α : Type*) [Fintype Θ] [Fintype α] where
-  /-- Prior weight of world `θ`. -/
-  prior : Θ → ℝ
-  /-- Prior weights are nonnegative. -/
-  prior_nonneg : ∀ θ, 0 ≤ prior θ
-  /-- The prior is a probability distribution. -/
-  sum_prior : ∑ θ, prior θ = 1
-  /-- Probability of catastrophe (death of the observer) per epoch in world `θ`. -/
-  risk : Θ → ℝ
-  /-- Risks are nonnegative. -/
-  risk_nonneg : ∀ θ, 0 ≤ risk θ
-  /-- Risks are at most one. -/
-  risk_le_one : ∀ θ, risk θ ≤ 1
-  /-- Law of the observation made by a survivor in world `θ`. -/
-  obs : Θ → α → ℝ
-  /-- Observation probabilities are nonnegative. -/
-  obs_nonneg : ∀ θ a, 0 ≤ obs θ a
-  /-- Each observation law is a probability distribution. -/
-  sum_obs : ∀ θ, ∑ a, obs θ a = 1
-```
-
-```lean
-/-- Survival probability per epoch. -/
-def surv (θ : Θ) : ℝ := 1 - m.risk θ
-```
-
-```lean
-theorem surv_nonneg (θ : Θ) : 0 ≤ m.surv θ := sub_nonneg.2 (m.risk_le_one θ)
-```
-
-```lean
-theorem surv_le_one (θ : Θ) : m.surv θ ≤ 1 := sub_le_self _ (m.risk_nonneg θ)
-```
-
-```lean
-/-- Likelihood of the observations `h` in world `θ`, given survival. -/
-def lik (θ : Θ) (h : List α) : ℝ := (h.map (m.obs θ)).prod
-```
-
-```lean
-/-- World `θ`'s stream semimeasure: the probability that the observer survives `|h|` epochs and
-observes `h`. -/
-def stream (θ : Θ) (h : List α) : ℝ := m.surv θ ^ h.length * m.lik θ h
-```
-
-```lean
-/-- SOA's semimeasure over the observer's stream: the prior mixture of the worlds' streams. -/
-def mass (h : List α) : ℝ := ∑ θ, m.prior θ * m.stream θ h
-```
-
-```lean
-/-- SOA's (unnormalised) posterior `P(θ | h) = π(θ) ν_θ(h) / M(h)`. -/
-noncomputable def post (h : List α) (θ : Θ) : ℝ := m.prior θ * m.stream θ h / m.mass h
-```
-
-```lean
-/-- SOA's predictive probability `M(h ++ h') / M(h)`. -/
-noncomputable def cond (h h' : List α) : ℝ := m.mass (h ++ h') / m.mass h
-```
-
-```lean
-/-- SOA's probability of surviving the next epoch after `h`. -/
-noncomputable def survNext (h : List α) : ℝ := ∑ a, m.cond h [a]
-```
-
-```lean
-/-- Per-world normalised mixture: normalise each world's stream, then mix by the prior. -/
-noncomputable def normMass (h : List α) : ℝ := ∑ θ, m.prior θ * normalize (m.stream θ) h
-```
-
-```lean
-/-- Posterior on `θ` under the per-world normalised mixture. -/
-noncomputable def normPost (h : List α) (θ : Θ) : ℝ :=
-  m.prior θ * normalize (m.stream θ) h / m.normMass h
-```
-
-```lean
-/-- Predictive probability under the per-world normalised mixture. -/
-noncomputable def normCond (h h' : List α) : ℝ := m.normMass (h ++ h') / m.normMass h
-```
-
-```lean
-/-- Predictive probability under Solomonoff's normalisation of the mixture `M` itself. -/
-noncomputable def globalCond (h h' : List α) : ℝ :=
-  normalize m.mass (h ++ h') / normalize m.mass h
-```
-
-```lean
-theorem prior_ne_zero_exists : ∃ θ, m.prior θ ≠ 0
-```
-
-```lean
-theorem lik_nil (θ : Θ) : m.lik θ [] = 1 := rfl
-```
-
-```lean
-theorem lik_append_singleton (θ : Θ) (h : List α) (a : α) :
-    m.lik θ (h ++ [a]) = m.lik θ h * m.obs θ a
-```
-
-```lean
-theorem lik_nonneg (θ : Θ) (h : List α) : 0 ≤ m.lik θ h
-```
-
-```lean
-theorem stream_nonneg (θ : Θ) (h : List α) : 0 ≤ m.stream θ h
-```
-
-```lean
-theorem stream_append_singleton (θ : Θ) (h : List α) (a : α) :
-    m.stream θ (h ++ [a]) = m.stream θ h * (m.surv θ * m.obs θ a)
-```
-
-```lean
-theorem sum_stream_append_singleton (θ : Θ) (h : List α) :
-    ∑ a, m.stream θ (h ++ [a]) = m.surv θ * m.stream θ h
-```
-
-```lean
-theorem mass_nonneg (h : List α) : 0 ≤ m.mass h
-```
-
-```lean
-theorem post_nonneg (h : List α) (θ : Θ) : 0 ≤ m.post h θ
-```
-
-```lean
-theorem sum_post (h : List α) (hm : m.mass h ≠ 0) : ∑ θ, m.post h θ = 1
-```
-
-```lean
-/-- **The death mass.** One epoch after `h`, SOA's semimeasure has lost exactly the mass of the
-streams that end in that epoch: `Σ_θ π(θ) · risk θ · ν_θ(h)`. -/
-theorem sum_mass_append_singleton (h : List α) :
-    ∑ a, m.mass (h ++ [a]) = m.mass h - ∑ θ, m.prior θ * m.risk θ * m.stream θ h
-```
-
-```lean
-/-- SOA's probability of surviving the next epoch is the posterior expectation of the survival
-probability. -/
-theorem survNext_eq (h : List α) : m.survNext h = ∑ θ, m.post h θ * m.surv θ
-```
-
-```lean
-/-- **No quantum immortality under SOA.** If every world the prior allows carries a positive
-catastrophe risk, then after any history the probability of surviving the next epoch is `< 1`. -/
-theorem survNext_lt_one (hrisk : ∀ θ, m.prior θ ≠ 0 → 0 < m.risk θ) (h : List α) :
-    m.survNext h < 1
-```
-
-```lean
-/-- Normalising world `θ`'s stream removes the survival factor and leaves the observation
-likelihood (for a world that is not certain death). -/
-theorem normalize_stream (θ : Θ) (hs : m.risk θ < 1) (h : List α) :
-    normalize (m.stream θ) h = m.lik θ h
-```
-
-```lean
-theorem normMass_eq (hs : ∀ θ, m.risk θ < 1) (h : List α) :
-    m.normMass h = ∑ θ, m.prior θ * m.lik θ h
-```
-
-```lean
-theorem normPost_eq (hs : ∀ θ, m.risk θ < 1) (h : List α) (θ : Θ) :
-    m.normPost h θ = m.prior θ * m.lik θ h / ∑ θ', m.prior θ' * m.lik θ' h
-```
-
-```lean
-/-- **Immortality under per-world normalisation**: the probability of surviving the next epoch
-(of making *some* next observation) is `1`. -/
-theorem sum_normCond (hs : ∀ θ, m.risk θ < 1) (h : List α) (hm : m.normMass h ≠ 0) :
-    ∑ a, m.normCond h [a] = 1
-```
-
-```lean
-/-- Under per-world normalisation the prediction is the ordinary Bayesian one, made with the
-survival-blind posterior `normPost`. -/
-theorem normCond_eq_sum (hs : ∀ θ, m.risk θ < 1) (h : List α) (a : α) :
-    m.normCond h [a] = ∑ θ, m.normPost h θ * m.obs θ a
-```
-
-```lean
-/-- **The exact anthropic shadow under per-world normalisation.** In the survival-only model
-(observations carry no information about `θ`), the normalised posterior is the prior after every
-history of survivals. -/
-theorem normPost_eq_prior (hs : ∀ θ, m.risk θ < 1) {q : α → ℝ} (hq : ∀ θ, m.obs θ = q)
-    (h : List α) (hh : (h.map q).prod ≠ 0) (θ : Θ) :
-    m.normPost h θ = m.prior θ
-```
-
-```lean
-/-- **SOA's posterior is the survival-blind (normalised) posterior reweighted by the survival
-likelihood `surv θ ^ |h|`.** The two posteriors differ exactly by the mass that the
-normalisation spreads back over continuing streams. -/
-theorem post_eq_reweight (hs : ∀ θ, m.risk θ < 1) (h : List α) (θ : Θ) :
-    m.post h θ = m.normPost h θ * m.surv θ ^ h.length /
-      ∑ θ', m.normPost h θ' * m.surv θ' ^ h.length
-```
-
-```lean
-theorem mass_append_singleton_le (h : List α) (a : α) : m.mass (h ++ [a]) ≤ m.mass h
-```
-
-```lean
-theorem normalize_mass_ne_zero (h : List α) (hm : m.mass h ≠ 0) : normalize m.mass h ≠ 0
-```
-
-```lean
-/-- SOA's one-step prediction mixes the worlds by posterior times survival probability. -/
-theorem cond_eq_sum (h : List α) (a : α) :
-    m.cond h [a] = ∑ θ, m.post h θ * m.surv θ * m.obs θ a
-```
-
-```lean
-/-- **Solomonoff's normalisation of the mixture is SOA conditioned on surviving the next
-epoch.** -/
-theorem globalCond_eq (h : List α) (hm : m.mass h ≠ 0) (a : α) :
-    m.globalCond h [a] = m.cond h [a] / m.survNext h
-```
-
-```lean
-/-- So the globally normalised prediction mixes the worlds with SOA's posterior *updated on
-survival of the next epoch*: survival stays evidence about `θ`. -/
-theorem globalCond_eq_sum (h : List α) (hm : m.mass h ≠ 0) (a : α) :
-    m.globalCond h [a] = ∑ θ, m.post h θ * m.surv θ / m.survNext h * m.obs θ a
-```
-
-```lean
-/-- **Immortality under Solomonoff's normalisation.** -/
-theorem sum_globalCond (h : List α) (hm : m.mass h ≠ 0) (hs : m.survNext h ≠ 0) :
-    ∑ a, m.globalCond h [a] = 1
-```
-
-```lean
-/-- Posterior on `θ` after `n` survivals in the survival-only model. -/
-noncomputable def survPost (n : ℕ) (θ : Θ) : ℝ :=
-  m.prior θ * m.surv θ ^ n / ∑ θ', m.prior θ' * m.surv θ' ^ n
-```
-
-```lean
-/-- Probability of surviving the next epoch after `n` survivals in the survival-only model. -/
-noncomputable def survExp (n : ℕ) : ℝ := ∑ θ, m.survPost n θ * m.surv θ
-```
-
-```lean
-theorem post_eq_survPost {q : α → ℝ} (hq : ∀ θ, m.obs θ = q) (h : List α)
-    (hh : (h.map q).prod ≠ 0) (θ : Θ) :
-    m.post h θ = m.survPost h.length θ
-```
-
-```lean
-theorem survNext_eq_survExp {q : α → ℝ} (hq : ∀ θ, m.obs θ = q) (h : List α)
-    (hh : (h.map q).prod ≠ 0) :
-    m.survNext h = m.survExp h.length
-```
-
-```lean
-theorem survPost_nonneg (n : ℕ) (θ : Θ) : 0 ≤ m.survPost n θ
-```
-
-```lean
-theorem sum_survPost_pos {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1) (n : ℕ) :
-    0 < ∑ θ, m.prior θ * m.surv θ ^ n
-```
-
-```lean
-theorem sum_survPost {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1) (n : ℕ) :
-    ∑ θ, m.survPost n θ = 1
-```
-
-```lean
-/-- **Survival is evidence against risk.** A world with prior weight and lower risk than `θ`
-drives the posterior on `θ` to zero. -/
-theorem tendsto_survPost_zero {θ θ' : Θ} (hp : m.prior θ' ≠ 0) (hlt : m.risk θ' < m.risk θ) :
-    Tendsto (m.survPost · θ) atTop (𝓝 0)
-```
-
-```lean
-/-- **The posterior on the safest world rises with every survival.** -/
-theorem monotone_survPost {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1)
-    (hmin : ∀ θ, m.risk θ₀ ≤ m.risk θ) :
-    Monotone (m.survPost · θ₀)
-```
-
-```lean
-/-- **SOA's survival forecast tends to the best survival probability the prior allows.** If
-`θ₀` has prior weight and the lowest risk among the worlds with prior weight, the probability of
-surviving the next epoch tends to `surv θ₀`; it stays below `1` unless that world is risk-free. -/
-theorem tendsto_survExp {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1)
-    (hmin : ∀ θ, m.prior θ ≠ 0 → m.risk θ₀ ≤ m.risk θ) :
-    Tendsto m.survExp atTop (𝓝 (m.surv θ₀))
-```
-
-```lean
-/-- **When SOA has an exact shadow.** Survival leaves SOA's posterior at the prior for every
-number of survivals iff all worlds with prior weight share one positive survival probability:
-survival is uninformative. -/
-theorem survPost_eq_prior_iff :
-    (∀ n, m.survPost n = m.prior) ↔ ∃ c, 0 < c ∧ ∀ θ, m.prior θ ≠ 0 → m.surv θ = c
-```
-
-```lean
-/-- **When SOA has quantum immortality.** SOA predicts certain survival after every number of
-survivals iff every world with prior weight is risk-free, i.e. iff the semimeasure loses no
-mass. -/
-theorem survExp_eq_one_iff :
-    (∀ n, m.survExp n = 1) ↔ ∀ θ, m.prior θ ≠ 0 → m.risk θ = 0
-```
-
-```lean
-/-- Immortality implies the shadow, in SOA. -/
-theorem survPost_eq_prior_of_survExp_eq_one (H : ∀ n, m.survExp n = 1) (n : ℕ) :
-    m.survPost n = m.prior
-```
-
-```lean
-/-- Two worlds with prior `1/2` each, risk `1/2` (`true`) and `1/4` (`false`), and no
-observations beyond survival. -/
-noncomputable def twoRisks : Model Bool Unit where
-  prior := fun _ => 1 / 2
-  prior_nonneg := fun _ => by norm_num
-  sum_prior := by norm_num
-  risk := fun θ => if θ then 1 / 2 else 1 / 4
-  risk_nonneg := fun θ => by cases θ <;> norm_num
-  risk_le_one := fun θ => by cases θ <;> norm_num
-  obs := fun _ _ => 1
-  obs_nonneg := fun _ _ => zero_le_one
-  sum_obs := fun _ => by simp
-```
-
-```lean
-theorem twoRisks_risk_pos : ∀ θ, twoRisks.prior θ ≠ 0 → 0 < twoRisks.risk θ
-```
-
-```lean
-/-- **Negative test for the shadow under SOA.** After one survival SOA's posterior on the riskier
-world is `2/5`, not the prior `1/2`, while the per-world normalised posterior stays `1/2`. -/
-theorem twoRisks_post_ne_normPost :
-    twoRisks.post [()] true = 2 / 5 ∧ twoRisks.normPost [()] true = 1 / 2
-```
-
-```lean
-/-- Constant risk `1/2`: shadow without immortality. -/
-noncomputable def constRisk : Model Bool Unit where
-  prior := fun _ => 1 / 2
-  prior_nonneg := fun _ => by norm_num
-  sum_prior := by norm_num
-  risk := fun _ => 1 / 2
-  risk_nonneg := fun _ => by norm_num
-  risk_le_one := fun _ => by norm_num
-  obs := fun _ _ => 1
-  obs_nonneg := fun _ _ => zero_le_one
-  sum_obs := fun _ => by simp
-```
-
-```lean
-/-- **Shadow does not imply immortality.** With equal risks SOA's posterior never moves, yet
-SOA's survival forecast is `1/2`. So "shadow ⟺ immortality" fails inside SOA. -/
-theorem constRisk_shadow_not_immortal :
-    (∀ n, constRisk.survPost n = constRisk.prior) ∧ ¬ ∀ n, constRisk.survExp n = 1
-```
-
-```lean
-/-- Two worlds whose survivors see a signal: the risky world (`true`, risk `1/2`) shows `true`
-with probability `1/4`, the safe world (`false`, risk `0`) with probability `3/4`. -/
-noncomputable def signal : Model Bool Bool where
-  prior := fun _ => 1 / 2
-  prior_nonneg := fun _ => by norm_num
-  sum_prior := by norm_num
-  risk := fun θ => if θ then 1 / 2 else 0
-  risk_nonneg := fun θ => by cases θ <;> norm_num
-  risk_le_one := fun θ => by cases θ <;> norm_num
-  obs := fun θ a => if θ then (if a then 1 / 4 else 3 / 4) else (if a then 3 / 4 else 1 / 4)
-  obs_nonneg := fun θ a => by cases θ <;> cases a <;> norm_num
-  sum_obs := fun θ => by cases θ <;> norm_num
-```
-
-```lean
-/-- **Solomonoff's normalisation gives immortality but no shadow.** Before any observation,
-SOA predicts the signal `true` with probability `7/16` (and death with `1/4`); Solomonoff's
-normalised mixture predicts it with `7/12`, i.e. SOA conditioned on survival; the per-world
-normalised mixture predicts `1/2`, the prior average. Both normalisations sum to `1` over the
-next symbol, but only the per-world one ignores survival. -/
-theorem signal_three_predictions :
-    signal.cond [] [true] = 7 / 16 ∧ signal.survNext [] = 3 / 4 ∧
-      signal.globalCond [] [true] = 7 / 12 ∧ signal.normCond [] [true] = 1 / 2
-```
-
-```lean
-/-- The history "I survived the catastrophe" as a world-dependent life kernel: in world `w` the
-survivors `S w` have it, everyone else's stream has ended. -/
-noncomputable def survived (S : W → Finset O) : W → O → Unit → ℝ≥0∞ :=
-  fun w o _ => if o ∈ S w then 1 else 0
-```
-
-```lean
-/-- The prior `μ` reweighted by `f`: `P(E) = ∫_E f dμ / ∫ f dμ`. -/
-noncomputable def reweight (μ : Measure W) (f : W → ℝ≥0∞) (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, f w ∂μ) / ∫⁻ w, f w ∂μ
-```
-
-```lean
-/-- After surviving, the posterior under any bridge is the prior reweighted by the bridge's
-weight on the streams that continue: `Σ_{o ∈ S w} sel w o`, the population analogue of the
-survival probability `surv θ`. -/
-theorem postDep_survived (μ : Measure W) (b : Bridge W O) (S : W → Finset O) (E : Set W) :
-    postDep μ b (survived S) () E = reweight μ (fun w => ∑ o ∈ S w, b.sel w o) E
-```
-
-```lean
-/-- **Census over the survivors: the exact shadow.** The census bridge whose reference class is
-the observers alive after the catastrophe gives total weight `1` to the continuing streams of
-every world with a survivor, which is per-world normalisation. If the catastrophe never kills
-everyone, the posterior after surviving is the prior. -/
-theorem postDep_censusBridge_survivors (μ : Measure W) (S : W → Finset O)
-    (hne : ∀ w, (S w).Nonempty) (E : Set W) :
-    postDep μ (censusBridge S) (survived S) () E = μ E / μ Set.univ
-```
-
-```lean
-/-- **Census over the pre-catastrophe population: survival is evidence.** The posterior is the
-prior reweighted by the surviving fraction `|S w| / |P w|`. -/
-theorem postDep_censusBridge_population (μ : Measure W) (P S : W → Finset O)
-    (hSP : ∀ w, S w ⊆ P w) (E : Set W) :
-    postDep μ (censusBridge P) (survived S) () E =
-      reweight μ (fun w => ((S w).card : ℝ≥0∞) / (P w).card) E
-```
-
-```lean
-/-- **Fixed-address bridge: survival is evidence, weighted by the number of survivors (SIA).** -/
-theorem postDep_addressBridge (μ : Measure W) (P S : W → Finset O) (hSP : ∀ w, S w ⊆ P w)
-    {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (E : Set W) :
-    postDep μ (addressBridge (fun w o => o ∈ P w) c) (survived S) () E =
-      reweight μ (fun w => ((S w).card : ℝ≥0∞)) E
-```
-
-```lean
-/-- Survivors: observer `0` only in world `true`, both in world `false`. -/
-def halfKilled : Bool → Finset (Fin 2) := fun w => if w then {0} else Finset.univ
-```
-
-```lean
-theorem halfKilled_nonempty (w : Bool) : (halfKilled w).Nonempty
-```
-
-```lean
-/-- Census over survivors: `P(true | survived) = 1/2`, the prior. Census over the population and
-the address bridge: `P(true | survived) = 1/3`. -/
-theorem halfKilled_posteriors :
-    postDep Measure.count (censusBridge halfKilled) (survived halfKilled) () {true} = 2⁻¹ ∧
-      postDep Measure.count (censusBridge fun _ => Finset.univ) (survived halfKilled) ()
-        {true} = 3⁻¹ ∧
-      postDep Measure.count (addressBridge (fun _ (o : Fin 2) => o ∈ Finset.univ) 1)
-        (survived halfKilled) () {true} = 3⁻¹
-```
-
-
-## `SOA/Simulation.lean`
-
-```lean
-lemma (§IV)
-```
-
-```lean
-lemma -/
-```
-
-```lean
-/-- Bostrom's `(*)`: the fraction of observers with human-type experiences who are simulated. -/
-noncomputable def fsim (fP fI NI : ℝ) : ℝ :=
-  fP * fI * NI / (fP * fI * NI + 1)
-```
-
-```lean
-/-- `(*)` from the counts: `f_P N H` simulated observers per `f_P N H + H` observers, with
-`N = f_I N_I` and `H > 0` observers per history (simulated or not). -/
-theorem fsim_of_counts (fP fI NI H : ℝ) (hH : 0 < H) (hx : 0 ≤ fP * fI * NI) :
-    fP * (fI * NI) * H / (fP * (fI * NI) * H + H) = fsim fP fI NI
-```
-
-```lean
-/-- **Bostrom's trilemma.** For all `δ, ε > 0` there is an `M` such that if posthuman
-civilisations run at least `M` simulations each, then `f_P ≤ δ` (1), `f_I ≤ δ` (2), or
-`f_sim ≥ 1 - ε` (3). -/
-theorem trilemma {δ ε : ℝ} (hδ : 0 < δ) (hε : 0 < ε) :
-    ∃ M : ℝ, ∀ fP fI NI : ℝ, M ≤ NI → fP ≤ δ ∨ fI ≤ δ ∨ 1 - ε ≤ fsim fP fI NI
-```
-
-```lean
-/-- The bridge weight on the simulated observers of world `w`. -/
-noncomputable def simWeight (b : General.Bridge W O) (sim : W → O → Prop)
-    [∀ w o, Decidable (sim w o)]
-    (w : W) : ℝ≥0∞ :=
-  ∑ o, if sim w o then b.sel w o else 0
-```
-
-```lean
-/-- The bridge weight on all observers of world `w`. -/
-noncomputable def totalWeight (b : General.Bridge W O) (w : W) : ℝ≥0∞ :=
-  ∑ o, b.sel w o
-```
-
-```lean
-/-- The credence of being simulated, given that the world lies in `E`: the bridge weight of
-simulated observers over the weight of all observers, for a history all of them share. -/
-noncomputable def simPost (μ : Measure W) (b : General.Bridge W O) (sim : W → O → Prop)
-    [∀ w o, Decidable (sim w o)] (E : Set W) : ℝ≥0∞ :=
-  (∫⁻ w in E, simWeight b sim w ∂μ) / ∫⁻ w in E, totalWeight b w ∂μ
-```
-
-```lean
-/-- A bridge whose simulated weight is the fraction `x` of its total weight in every world of
-`E` gives credence `x`. -/
-theorem simPost_eq_of_proportional (μ : Measure W) (b : General.Bridge W O) {E : Set W}
-    (hE : MeasurableSet E) {x : ℝ≥0∞} (hx : x ≠ ⊤)
-    (hprop : ∀ w ∈ E, simWeight b sim w = x * totalWeight b w)
-    (h0 : ∫⁻ w in E, totalWeight b w ∂μ ≠ 0) (ht : ∫⁻ w in E, totalWeight b w ∂μ ≠ ⊤) :
-    simPost μ b sim E = x
-```
-
-```lean
-/-- Bostrom's `f_sim` in world `w`: the fraction of the observers-like-you who are simulated. -/
-noncomputable def simFrac (R : W → Finset O) (w : W) : ℝ≥0∞ :=
-  ((R w).filter (sim w)).card / (R w).card
-```
-
-```lean
-theorem sum_ite_mem_filter (R : W → Finset O) (w : W) (c : ℝ≥0∞) :
-    (∑ o, if sim w o then (if o ∈ R w then c else 0) else 0) = ((R w).filter (sim w)).card * c
-```
-
-```lean
-theorem simWeight_censusBridge (R : W → Finset O) (w : W) :
-    simWeight (General.censusBridge R) sim w = simFrac sim R w
-```
-
-```lean
-/-- **The census over all observers-like-you is the bland indifference principle.**
-Conditional on worlds with `f_sim = x`, the credence of being simulated is `x`. -/
-theorem simPost_censusBridge (μ : Measure W) (R : W → Finset O) {E : Set W}
-    (hE : MeasurableSet E) {x : ℝ≥0∞} (hx : x ≠ ⊤) (hne : ∀ w ∈ E, (R w).Nonempty)
-    (hfrac : ∀ w ∈ E, simFrac sim R w = x) (h0 : μ E ≠ 0) (ht : μ E ≠ ⊤) :
-    simPost μ (General.censusBridge R) sim E = x
-```
-
-```lean
-/-- **The fixed-address bridge (SIA) satisfies the bland indifference principle too.**
-Conditional on `f_sim = x` in every world of `E` (with a bounded number of observers-like-you,
-so that the total weight is finite), the credence is `x`. -/
-theorem simPost_addressBridge (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞} {E : Set W}
-    (hE : MeasurableSet E) {x : ℝ≥0∞} (hx : x ≠ ⊤)
-    (hne : ∀ w ∈ E, (R w).Nonempty) (hfrac : ∀ w ∈ E, simFrac sim R w = x)
-    (h0 : ∫⁻ w in E, totalWeight (General.addressBridge (fun w o => o ∈ R w) c) w ∂μ ≠ 0)
-    (ht : ∫⁻ w in E, totalWeight (General.addressBridge (fun w o => o ∈ R w) c) w ∂μ ≠ ⊤) :
-    simPost μ (General.addressBridge (fun w o => o ∈ R w) c) sim E = x
-```
-
-```lean
-/-- A bridge with weight `α w` for each unsimulated and `β w` for each simulated
-observer-like-you. -/
-def kindBridge (R : W → Finset O) (α β : W → ℝ≥0∞) : General.Bridge W O :=
-  ⟨fun w o => if o ∈ R w then (if sim w o then β w else α w) else 0⟩
-```
-
-```lean
-/-- The number of simulated observers-like-you in `w`. -/
-def nSim (R : W → Finset O) (w : W) : ℕ := ((R w).filter (sim w)).card
-```
-
-```lean
-/-- The number of unsimulated observers-like-you in `w`. -/
-def nReal (R : W → Finset O) (w : W) : ℕ := ((R w).filter fun o => ¬ sim w o).card
-```
-
-```lean
-theorem simWeight_kindBridge (R : W → Finset O) (α β : W → ℝ≥0∞) (w : W) :
-    simWeight (kindBridge sim R α β) sim w = nSim sim R w * β w
-```
-
-```lean
-theorem totalWeight_kindBridge (R : W → Finset O) (α β : W → ℝ≥0∞) (w : W) :
-    totalWeight (kindBridge sim R α β) w = nSim sim R w * β w + nReal sim R w * α w
-```
-
-```lean
-/-- In a single world with `r` unsimulated and `s` simulated observers-like-you, the credence
-of being simulated is `β s / (β s + α r)`. -/
-theorem simPost_kindBridge_singleton (μ : Measure W) (R : W → Finset O) (α β : W → ℝ≥0∞)
-    (w : W) (h0 : μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) :
-    simPost μ (kindBridge sim R α β) sim {w} =
-      nSim sim R w * β w / (nSim sim R w * β w + nReal sim R w * α w)
-```
-
-```lean
-/-- The credence `β s / (β s + α r)` as a real number. -/
-noncomputable def credence (s r : ℕ) (α β : ℝ) : ℝ :=
-  s * β / (s * β + r * α)
-```
-
-```lean
-theorem simPost_kindBridge_toReal (μ : Measure W) (R : W → Finset O) (α β : W → ℝ≥0∞)
-    (w : W) (h0 : μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα : α w ≠ ⊤) (hβ : β w ≠ ⊤) :
-    (simPost μ (kindBridge sim R α β) sim {w}).toReal =
-      credence (nSim sim R w) (nReal sim R w) (α w).toReal (β w).toReal
-```
-
-```lean
-/-- `f_sim` in a world with `r` unsimulated and `s` simulated observers-like-you. -/
-noncomputable def frac (s r : ℕ) : ℝ := s / (s + r)
-```
-
-```lean
-/-- **Within the two-price family, the bland indifference principle is `α = β`.** In a world
-with both simulated and unsimulated observers-like-you, and positive finite prices `α`, `β` (one
-per kind), the credence equals `f_sim` iff the bridge prices both kinds equally. Bridges that
-price individual observers differently can satisfy `(#)` with unequal prices
-(`simPost_unequal_prices`); the general condition is `simPost_eq_of_proportional`. -/
-theorem bland_iff {s r : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
-    credence s r α β = frac s r ↔ α = β
-```
-
-```lean
-/-- The description-length bridge: a simulated observer costs `k` extra bits to locate. -/
-noncomputable def dlBridge (R : W → Finset O) (α : W → ℝ≥0∞) (k : ℕ) : General.Bridge W O :=
-  kindBridge sim R α fun w => 2⁻¹ ^ k * α w
-```
-
-```lean
-/-- **Description-length credence**: `s / (s + 2^k r)`. -/
-theorem credence_dlBridge (s r k : ℕ) {α : ℝ} (hα : 0 < α) (hsr : s + r ≠ 0) :
-    credence s r α ((2 : ℝ)⁻¹ ^ k * α) = s / (s + 2 ^ k * r)
-```
-
-```lean
-theorem simPost_dlBridge_toReal (μ : Measure W) (R : W → Finset O) (α : W → ℝ≥0∞) (k : ℕ)
-    (w : W) (h0 : μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα0 : α w ≠ 0) (hα : α w ≠ ⊤)
-    (hne : (R w).Nonempty) :
-    (simPost μ (dlBridge sim R α k) sim {w}).toReal =
-      nSim sim R w / (nSim sim R w + 2 ^ k * nReal sim R w)
-```
-
-```lean
-/-- If `s ≤ 2^k r`, the description-length credence of being simulated is at most `1/2`. This
-only restates the hypothesis; for fixed `k` and growing `s` the credence still tends to `1`
-(`credence_dlBridge_ninetyNine`). -/
-theorem credence_dlBridge_le_half {s r k : ℕ} (h : s ≤ 2 ^ k * r) :
-    (s : ℝ) / (s + 2 ^ k * r) ≤ 1 / 2
-```
-
-```lean
-/-- **Paying for the index, asymmetrically.** With `s = 2^k` simulations, each costing exactly
-the `k` bits that name it, and the `r` unsimulated observers charged nothing, the credence of
-being simulated is `1/(1 + r)` however many simulations there are. Charging the unsimulated
-observers their index too gives `1/2` (`credence_both_indexed`). -/
-theorem credence_dlBridge_index (r k : ℕ) :
-    ((2 ^ k : ℕ) : ℝ) / ((2 ^ k : ℕ) + 2 ^ k * r) = 1 / (1 + r)
-```
-
-```lean
-/-- **The indifference principle fails for the description-length bridge.** With both kinds
-present and any positive location cost, the credence differs from `f_sim`. -/
-theorem dl_ne_frac {s r k : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) (hk : k ≠ 0) :
-    credence s r 1 ((2 : ℝ)⁻¹ ^ k * 1) ≠ frac s r
-```
-
-```lean
-/-- At `s = 2^k r` the description-length credence is `1/2` while `f_sim = 2^k/(2^k + 1)`. This
-is one point, not a bound: for fixed `k` the credence still tends to `1` as `s → ∞`
-(`credence_dlBridge_ninetyNine`). -/
-theorem dl_at_threshold (r k : ℕ) (hr : r ≠ 0) :
-    ((2 ^ k * r : ℕ) : ℝ) / ((2 ^ k * r : ℕ) + 2 ^ k * r) = 1 / 2 ∧
-      frac (2 ^ k * r) r = 2 ^ k / (2 ^ k + 1)
-```
-
-```lean
-/-- **A fixed location cost does not stop Bostrom's limit**: with `s = 99 · 2^k r` simulated
-observers the description-length credence is `99/100`, for every `k`. -/
-theorem credence_dlBridge_ninetyNine (k r : ℕ) (hr : r ≠ 0) :
-    credence (99 * 2 ^ k * r) r 1 ((2 : ℝ)⁻¹ ^ k * 1) = 99 / 100
-```
-
-```lean
-/-- **Cheaper simulated observers**: if simulated observers are `k ≥ 1` bits cheaper to locate,
-the credence of being simulated exceeds `f_sim`. -/
-theorem frac_lt_credence_of_cheaper {s r k : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) (hk : k ≠ 0) :
-    frac s r < credence s r 1 ((2 : ℝ) ^ k)
-```
-
-```lean
-/-- **Symmetric indexing gives `1/2`**: if the `2^k` simulated observers pay `k` bits for their
-index and the `2^j` unsimulated ones pay `j` bits for theirs, the credence is `1/2` whatever the
-counts. -/
-theorem credence_both_indexed (k j : ℕ) :
-    credence (2 ^ k) (2 ^ j) ((2 : ℝ)⁻¹ ^ j) ((2 : ℝ)⁻¹ ^ k) = 1 / 2
-```
-
-```lean
-/-- **`(#)` does not force equal prices**: a bridge with weights `1, 3` on the two unsimulated
-and `3, 1` on the two simulated observers gives credence `f_sim = 1/2`. -/
-theorem simPost_unequal_prices :
-    simPost (Measure.dirac ()) (⟨fun _ o => ![1, 3, 3, 1] o⟩ : General.Bridge Unit (Fin 4))
-      (fun _ o => 2 ≤ o.val) Set.univ = 2⁻¹
-```
-
-```lean
-/-- Observers `0, …, n` are all like you. -/
-def everyone : Unit → Finset (Fin (n + 1)) := fun _ => univ
-```
-
-```lean
-/-- Observer `0` is unsimulated, the other `n` are simulated. -/
-def simulated : Unit → Fin (n + 1) → Prop := fun _ o => o ≠ 0
-```
-
-```lean
-theorem card_simulated : ((univ : Finset (Fin (n + 1))).filter fun o => o ≠ 0).card = n
-```
-
-```lean
-theorem nSim_example : nSim (simulated n) (everyone n) () = n := card_simulated n
-```
-
-```lean
-theorem nReal_example : nReal (simulated n) (everyone n) () = 1
-```
-
-```lean
-/-- The census credence is Bostrom's `f_sim = n/(n+1)`. -/
-theorem census_example :
-    simPost (Measure.dirac ()) (General.censusBridge (everyone n)) (simulated n) Set.univ =
-      n / (n + 1)
-```
-
-```lean
-/-- The description-length credence with `k` bits of location cost is `n/(n + 2^k)`. -/
-theorem dl_example (k : ℕ) :
-    (simPost (Measure.dirac ()) (dlBridge (simulated n) (everyone n) (fun _ => 1) k)
-      (simulated n) {()}).toReal = n / (n + 2 ^ k)
-```
-
-```lean
-/-- Two equiprobable worlds: in `false` one unsimulated observer, in `true` one unsimulated and
-one simulated. -/
-def twoR : Bool → Finset (Fin 2) := fun w => if w then univ else {0}
-```
-
-```lean
-/-- Observer `1` in world `true` is the simulated one. -/
-def twoSim : Bool → Fin 2 → Prop := fun w o => w = true ∧ o = 1
-```
-
-```lean
-/-- **Census: `1/4`**, the average over the worlds of `f_sim` (`0` and `1/2`). -/
-theorem twoWorlds_census :
-    simPost Measure.count (General.censusBridge twoR) twoSim Set.univ = 4⁻¹
-```
-
-```lean
-/-- **Address bridge: `1/3`**, the expected number of simulated observers over the expected
-number of observers. -/
-theorem twoWorlds_address :
-    simPost Measure.count (General.addressBridge (fun w o => o ∈ twoR w) 1) twoSim Set.univ =
-      3⁻¹
-```
-
-
-## `SOA/Solomonoff/Audit.lean`
-
-```lean
-/-- The machine that never outputs anything (`silentMachine` over `Bool`). -/
-def silent : MonoMachine Bool := silentMachine Bool
-```
-
-```lean
-/-- The machine that outputs `[true]` on every input. -/
-def alwaysTrue : MonoMachine Bool :=
-  ⟨fun _ => [true], fun _ _ _ => List.prefix_refl _, Computable.const _⟩
-```
-
-```lean
-theorem silent_not_universal : ¬ Universal silent
 ```
 
 
@@ -18781,334 +15068,6 @@ def Universal (U : MonoMachine α) : Prop :=
 ```
 
 
-## `SOA/Solomonoff/BlockConvergence.lean`
-
-```lean
-theorem bounds the summed expected error of `ν`'s predictions of
-the *next symbol*. This file bounds the error of its predictions of the *next `k` symbols*.
-```
-
-```lean
-theorem for the reference
-  universal machine predicting fair coin flips.
-```
-
-```lean
-/-- The finite set of words of length `n` over a finite alphabet. -/
-def words (α : Type) [Fintype α] [DecidableEq α] : ℕ → Finset (List α)
-  | 0 => {[]}
-  | n + 1 => ((words α n) ×ˢ (univ : Finset α)).image fun p => p.1 ++ [p.2]
-```
-
-```lean
-theorem words_zero : words α 0 = {[]} := rfl
-```
-
-```lean
-theorem mem_words {n : ℕ} {x : List α} : x ∈ words α n ↔ x.length = n
-```
-
-```lean
-/-- A sum over words of length `n + 1` is a sum over words of length `n` and the last letter. -/
-theorem sum_words_succ (f : List α → ℝ) (n : ℕ) :
-    ∑ w ∈ words α (n + 1), f w = ∑ u ∈ words α n, ∑ a, f (u ++ [a])
-```
-
-```lean
-/-- A sum over words of length `n + k` is a sum over a word of length `n` followed by a word of
-length `k`. -/
-theorem sum_words_add (f : List α → ℝ) (n k : ℕ) :
-    ∑ w ∈ words α (n + k), f w = ∑ x ∈ words α n, ∑ z ∈ words α k, f (x ++ z)
-```
-
-```lean
-/-- A probability measure on sequences over `α`, given by its values on cylinders. -/
-structure IsSeqMeasure (μ : List α → ℝ) : Prop where
-  nonneg : ∀ x, 0 ≤ μ x
-  nil : μ [] = 1
-  additive : ∀ x, ∑ a, μ (x ++ [a]) = μ x
-```
-
-```lean
-/-- A semimeasure on sequences over `α`. -/
-structure IsSeqSemimeasure (ν : List α → ℝ) : Prop where
-  nonneg : ∀ x, 0 ≤ ν x
-  nil_le : ν [] ≤ 1
-  superadditive : ∀ x, ∑ a, ν (x ++ [a]) ≤ ν x
-```
-
-```lean
-theorem isSeqMeasure_iff_isBitMeasure {μ : List Bool → ℝ} : IsSeqMeasure μ ↔ IsBitMeasure μ
-```
-
-```lean
-theorem isSeqSemimeasure_iff_isBitSemimeasure {ν : List Bool → ℝ} :
-    IsSeqSemimeasure ν ↔ IsBitSemimeasure ν
-```
-
-```lean
-theorem IsSeqMeasure.sum_words_append {μ : List α → ℝ} (hμ : IsSeqMeasure μ) (x : List α)
-    (k : ℕ) : ∑ z ∈ words α k, μ (x ++ z) = μ x
-```
-
-```lean
-theorem IsSeqMeasure.sum_words {μ : List α → ℝ} (hμ : IsSeqMeasure μ) (n : ℕ) :
-    ∑ x ∈ words α n, μ x = 1
-```
-
-```lean
-theorem IsSeqSemimeasure.sum_words_append_le {ν : List α → ℝ} (hν : IsSeqSemimeasure ν)
-    (x : List α) (k : ℕ) : ∑ z ∈ words α k, ν (x ++ z) ≤ ν x
-```
-
-```lean
-theorem IsSeqSemimeasure.sum_words_le {ν : List α → ℝ} (hν : IsSeqSemimeasure ν) (n : ℕ) :
-    ∑ x ∈ words α n, ν x ≤ 1
-```
-
-```lean
-/-- The relative entropy of `μ` from `ν` on the first `n` symbols. -/
-noncomputable def relEntropy (μ ν : List α → ℝ) (n : ℕ) : ℝ :=
-  ∑ x ∈ words α n, μ x * log (μ x / ν x)
-```
-
-```lean
-/-- The conditional probability `ν(z | x) = ν (x ++ z) / ν x` that `z` follows `x`. -/
-noncomputable def condProb (ν : List α → ℝ) (x z : List α) : ℝ := ν (x ++ z) / ν x
-```
-
-```lean
-/-- The relative entropy between the predictions of `μ` and `ν` for the next `k` symbols after
-the history `x`. -/
-noncomputable def blockKL (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
-  ∑ z ∈ words α k, condProb μ x z * log (condProb μ x z / condProb ν x z)
-```
-
-```lean
-/-- The `ℓ¹` distance between the predictions of `μ` and `ν` for the next `k` symbols after the
-history `x`. -/
-noncomputable def blockL1Dist (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
-  ∑ z ∈ words α k, |condProb μ x z - condProb ν x z|
-```
-
-```lean
-/-- The `μ`-expected `k`-step relative entropy after `n` symbols. -/
-noncomputable def expectedBlockKL (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
-  ∑ x ∈ words α n, μ x * blockKL μ ν x k
-```
-
-```lean
-/-- The `μ`-expected squared `k`-step `ℓ¹` distance after `n` symbols. -/
-noncomputable def expectedSqBlockDist (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
-  ∑ x ∈ words α n, μ x * blockL1Dist μ ν x k ^ 2
-```
-
-```lean
-/-- The chain rule at one history. -/
-theorem mul_blockKL (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (x : List α) (k : ℕ) :
-    μ x * blockKL μ ν x k =
-      ∑ z ∈ words α k, μ (x ++ z) * log (μ (x ++ z) / ν (x ++ z)) - μ x * log (μ x / ν x)
-```
-
-```lean
-/-- **The block chain rule for relative entropy.** The expected relative entropy between the
-`k`-step predictions after `n` symbols is the increment of the relative entropy from `n` to
-`n + k` symbols. -/
-theorem expectedBlockKL_eq (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (n k : ℕ) :
-    expectedBlockKL μ ν n k = relEntropy μ ν (n + k) - relEntropy μ ν n
-```
-
-```lean
-/-- Telescoping in blocks of `k`. -/
-theorem sum_range_sub_shift (D : ℕ → ℝ) (N k : ℕ) :
-    ∑ n ∈ range N, (D (n + k) - D n) = ∑ j ∈ range k, (D (N + j) - D j)
-```
-
-```lean
-/-- **The summed `k`-step relative entropies telescope**: an exact identity. -/
-theorem sum_expectedBlockKL_eq (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (N k : ℕ) :
-    ∑ n ∈ range N, expectedBlockKL μ ν n k =
-      ∑ j ∈ range k, (relEntropy μ ν (N + j) - relEntropy μ ν j)
-```
-
-```lean
-theorem relEntropy_nonneg (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
-    (hac : ∀ x, 0 < μ x → 0 < ν x) (n : ℕ) : 0 ≤ relEntropy μ ν n
-```
-
-```lean
-theorem relEntropy_le (hμ : IsSeqMeasure μ) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x)
-    (n : ℕ) : relEntropy μ ν n ≤ log (1 / c)
-```
-
-```lean
-theorem pos_of_dominates (hμ : IsSeqMeasure μ) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x)
-    (x : List α) (hx : 0 < μ x) : 0 < ν x
-```
-
-```lean
-/-- **The summed expected `k`-step relative entropies are at most `k * log (1 / c)`.** -/
-theorem sum_expectedBlockKL_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν) {c : ℝ}
-    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (N k : ℕ) :
-    ∑ n ∈ range N, expectedBlockKL μ ν n k ≤ k * log (1 / c)
-```
-
-```lean
-/-- Pinsker's inequality for the `k`-step predictions after a history of positive
-`μ`-probability. -/
-theorem sq_blockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
-    (hac : ∀ x, 0 < μ x → 0 < ν x) {x : List α} (hx : 0 < μ x) (k : ℕ) :
-    blockL1Dist μ ν x k ^ 2 ≤ 2 * blockKL μ ν x k
-```
-
-```lean
-theorem expectedSqBlockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
-    (hac : ∀ x, 0 < μ x → 0 < ν x) (n k : ℕ) :
-    expectedSqBlockDist μ ν n k ≤ 2 * expectedBlockKL μ ν n k
-```
-
-```lean
-/-- **A convergence rate for `k`-step prediction.** If the semimeasure `ν` dominates the measure
-`μ` with constant `c > 0`, then the `μ`-expected squared `ℓ¹` distances between the predictions
-of `μ` and `ν` for the next `k` symbols, summed over any horizon, are at most
-`2 * k * log (1 / c)`. -/
-theorem sum_expectedSqBlockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν) {c : ℝ}
-    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (N k : ℕ) :
-    ∑ n ∈ range N, expectedSqBlockDist μ ν n k ≤ 2 * k * log (1 / c)
-```
-
-```lean
-theorem isSeqSemimeasure_M (U : MonoMachine α) : IsSeqSemimeasure fun x => (M U x).toReal where
-  nonneg _ := ENNReal.toReal_nonneg
-  nil_le
-```
-
-```lean
-/-- **`k`-step convergence for `M`.** If `U` simulates `T` after a `K`-bit prefix and `T`
-computes a probability measure, then `M U` predicts the next `k` symbols of `M T` with expected
-squared `ℓ¹` errors summing to at most `2 * k * K * log 2`, over every horizon. -/
-theorem sum_expectedSqBlockDist_M_le {U T : MonoMachine α} {w : List Bool}
-    (hs : Simulates U T w) (hT : IsSeqMeasure fun x => (M T x).toReal) (N k : ℕ) :
-    ∑ n ∈ range N,
-        expectedSqBlockDist (fun x => (M T x).toReal) (fun x => (M U x).toReal) n k ≤
-      2 * k * (w.length * log 2)
-```
-
-```lean
-/-- Non-vacuity: a universal machine predicts every block of `k` fair coin flips with summed
-expected squared error at most `2 * k * K * log 2`, for one constant `K`. -/
-theorem exists_bound_universal_copy_block :
-    ∃ K : ℕ, ∀ N k : ℕ, ∑ n ∈ range N,
-        expectedSqBlockDist (fun x => (M copyMachine x).toReal)
-          (fun x => (M (universalMachine Bool) x).toReal) n k ≤ 2 * k * (K * log 2)
-```
-
-```lean
-/-- The point mass on the constant sequence `a a a …`. -/
-noncomputable def constSeq (x : List α) : ℝ := if x = List.replicate x.length a then 1 else 0
-```
-
-```lean
-/-- The semimeasure that follows `a a a …` with mass `1` up to length `T` and mass `c`
-afterwards. -/
-noncomputable def dropSeq (T : ℕ) (c : ℝ) (x : List α) : ℝ :=
-  if x = List.replicate x.length a then (if x.length ≤ T then 1 else c) else 0
-```
-
-```lean
-theorem append_singleton_eq_replicate_iff {x : List α} {b : α} :
-    x ++ [b] = List.replicate (x ++ [b]).length a ↔ x = List.replicate x.length a ∧ b = a
-```
-
-```lean
-theorem sum_ite_append_singleton (x : List α) (g : ℝ) :
-    ∑ b, (if x ++ [b] = List.replicate (x ++ [b]).length a then g else 0) =
-      if x = List.replicate x.length a then g else 0
-```
-
-```lean
-theorem isSeqMeasure_constSeq : IsSeqMeasure (constSeq a) where
-  nonneg x
-```
-
-```lean
-theorem isSeqSemimeasure_dropSeq (T : ℕ) {c : ℝ} (hc : 0 ≤ c) (hc1 : c ≤ 1) :
-    IsSeqSemimeasure (dropSeq a T c) where
-  nonneg x
-```
-
-```lean
-theorem mul_constSeq_le_dropSeq (T : ℕ) {c : ℝ} (hc1 : c ≤ 1) (x : List α) :
-    c * constSeq a x ≤ dropSeq a T c x
-```
-
-```lean
-theorem relEntropy_constSeq_dropSeq (T : ℕ) (c : ℝ) (n : ℕ) :
-    relEntropy (constSeq a) (dropSeq a T c) n = if n ≤ T then 0 else log (1 / c)
-```
-
-```lean
-/-- **The bound `k * log (1 / c)` on the summed `k`-step relative entropies is attained**, for
-every `k` and every `c ∈ (0, 1]`: the constant sequence against a semimeasure that loses the
-mass `1 - c` at time `k`. -/
-theorem exists_sum_expectedBlockKL_eq {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (k : ℕ) :
-    ∃ μ ν : List α → ℝ, IsSeqMeasure μ ∧ IsSeqSemimeasure ν ∧ (∀ x, c * μ x ≤ ν x) ∧
-      ∃ N, ∑ n ∈ range N, expectedBlockKL μ ν n k = k * log (1 / c)
-```
-
-```lean
-/-- **No bound independent of `k`.** The summed expected squared `k`-step distance can be as
-large as `k * (1 - c) ^ 2`, with domination constant `c`. -/
-theorem exists_le_sum_expectedSqBlockDist {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (k : ℕ) :
-    ∃ μ ν : List α → ℝ, IsSeqMeasure μ ∧ IsSeqSemimeasure ν ∧ (∀ x, c * μ x ≤ ν x) ∧
-      ∃ N, k * (1 - c) ^ 2 ≤ ∑ n ∈ range N, expectedSqBlockDist μ ν n k
-```
-
-```lean
-theorem constSeq_replicate_succ_append_of_ne {b : α} (hab : a ≠ b) (n : ℕ) (z : List α) :
-    constSeq b (List.replicate (n + 1) a ++ z) = 0
-```
-
-```lean
-/-- **Domination is necessary** (degenerate instance). For two distinct letters `a ≠ b`, the
-point masses on `a a a …` and on `b b b …` are both measures, neither dominates the other, and
-the expected squared `k`-step distance is `1` at every time `n + 1`: the sum over `n` is
-unbounded. Here `ν` is `0` on every nonempty `μ`-history, so `condProb ν` is `0 / 0 = 0`; see
-`expectedSqBlockDist_constSeq_coinSeq` for an instance without division by zero. -/
-theorem expectedSqBlockDist_constSeq_of_ne {b : α} (hab : a ≠ b) (n k : ℕ) :
-    expectedSqBlockDist (constSeq a) (constSeq b) (n + 1) k = 1
-```
-
-```lean
-/-- The fair-coin measure on binary words. -/
-noncomputable def coinSeq (x : List Bool) : ℝ := 2⁻¹ ^ x.length
-```
-
-```lean
-theorem isSeqMeasure_coinSeq : IsSeqMeasure coinSeq where
-  nonneg x
-```
-
-```lean
-theorem coinSeq_pos (x : List Bool) : 0 < coinSeq x
-```
-
-```lean
-/-- The fair-coin measure dominates the point mass on `true true …` with no constant. -/
-theorem not_dominates_coinSeq {c : ℝ} (hc : 0 < c) :
-    ¬∀ x, c * constSeq true x ≤ coinSeq x
-```
-
-```lean
-/-- **Domination is necessary.** The fair-coin measure is positive on every word
-(`coinSeq_pos`), so all its conditionals are defined, but it does not dominate the point mass on
-`true true …` (`not_dominates_coinSeq`), and its one-step predictions are at expected squared
-`ℓ¹` distance `1` from the truth at every time: the sum over `n` is unbounded. -/
-theorem expectedSqBlockDist_constSeq_coinSeq (n : ℕ) :
-    expectedSqBlockDist (constSeq true) coinSeq n 1 = 1
-```
-
-
 ## `SOA/Solomonoff/BridgeMixture.lean`
 
 ```lean
@@ -19164,11 +15123,6 @@ theorem tsum_unpair (f : ℕ → ℕ → ℝ≥0∞) :
 /-- The dyadic weights `2^{-(k+1)}` over those `k` with `2^{-k} < m` sum to at most `m`. -/
 theorem tsum_ite_inv_two_pow_lt_le (m : ℝ≥0∞) :
     ∑' k : ℕ, (if (2⁻¹ : ℝ≥0∞) ^ k < m then (2⁻¹ : ℝ≥0∞) ^ (k + 1) else 0) ≤ m
-```
-
-```lean
-theorem twoPowNeg_add_natCast (k : ℕ∞) (c : ℕ) :
-    twoPowNeg (k + c) = twoPowNeg k * 2⁻¹ ^ c
 ```
 
 ```lean
@@ -19453,8 +15407,26 @@ def silentMachine (α : Type) [Primcodable α] : MonoMachine α :=
 ```
 
 ```lean
+/-- A machine that never writes anything simulates no machine that writes on the empty input. -/
+theorem not_simulates_of_run_eq_nil {U T : MonoMachine α} {c : List Bool}
+    (hU : ∀ p, U.run p = []) (hT : T.run [] ≠ []) : ¬ Simulates U T c := fun hc => by
+  have h0 : Tape.take (fun _ => false) 0 = []
+```
+
+```lean
+/-- **`Universal` is not trivial.** Over a nonempty alphabet a machine that never writes anything
+is not universal: it cannot simulate a machine that writes a letter at once. With
+`universalMachine_universal`, statements "for every universal `U`" are neither vacuous nor about
+every machine. -/
+theorem not_universal_of_run_eq_nil [Inhabited α] {U : MonoMachine α} (hU : ∀ p, U.run p = []) :
+    ¬ Universal U := fun h =>
+  let ⟨_, hc⟩ := h ⟨fun _ => [default], fun _ _ _ => List.prefix_rfl, Computable.const _⟩
+  not_simulates_of_run_eq_nil hU (List.cons_ne_nil _ _) hc
+```
+
+```lean
 /-- The universality hypothesis of `switch_universal` is needed: switching between two silent
-machines gives a silent machine, which is not universal for a nonempty alphabet. -/
+machines gives a silent machine. -/
 theorem switch_not_universal (k : ℕ) [Inhabited α] :
     ¬ Universal (switch k (silentMachine α) (silentMachine α))
 ```
@@ -19730,6 +15702,33 @@ theorem Universal.KU_le_KP {U : MonoMachine α} (hU : Universal U) (V : PrefixMa
     ∃ c : ℕ, ∀ x, KU U x ≤ V.KP x + c
 ```
 
+```lean
+theorem twoPowNeg_zero : twoPowNeg 0 = 1
+```
+
+```lean
+/-- `2^{-(a+b)} = 2^{-a} * 2^{-b}`. -/
+theorem twoPowNeg_add (a b : ℕ∞) : twoPowNeg (a + b) = twoPowNeg a * twoPowNeg b
+```
+
+```lean
+theorem twoPowNeg_le_one (k : ℕ∞) : twoPowNeg k ≤ 1
+```
+
+```lean
+theorem twoPowNeg_ne_top (k : ℕ∞) : twoPowNeg k ≠ ⊤
+```
+
+```lean
+theorem twoPowNeg_eq_zero_iff {k : ℕ∞} : twoPowNeg k = 0 ↔ k = ⊤
+```
+
+```lean
+/-- Multiplying by `2 ^ c` undoes adding `c` to the exponent. -/
+theorem two_pow_mul_twoPowNeg_add (k : ℕ∞) (c : ℕ) :
+    2 ^ c * twoPowNeg (k + c) = twoPowNeg k
+```
+
 
 ## `SOA/Solomonoff/ConditionalComplexity.lean`
 
@@ -19988,47 +15987,215 @@ theorem PrefixMachine.exists_lt_KP [Infinite β] (V : PrefixMachine β) (n : ℕ
 ## `SOA/Solomonoff/Convergence.lean`
 
 ```lean
-theorem (binary alphabet)
+theorem (Solomonoff 1978; Hutter 2005, *Universal Artificial
+Intelligence*, §3.2) bounds the summed expected error of `ν`'s predictions of the *next symbol*.
+This file bounds the error of its predictions of the *next `k` symbols*, and recovers the binary
+one-step theorem with its sharp constant as the case `k = 1`.
 ```
 
 ```lean
-noncomputable def pinskerGap (y t : ℝ) : ℝ :=
-  y * log y - y * log t + (1 - y) * log (1 - y) - (1 - y) * log (1 - t) - 2 * (y - t) ^ 2
+theorem for the reference
+  universal machine predicting fair coin flips (`isBitMeasure_M_copy`).
 ```
 
 ```lean
-theorem hasDerivAt_pinskerGap (y : ℝ) {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
-    HasDerivAt (pinskerGap y) ((t - y) * (2 * t - 1) ^ 2 / (t * (1 - t))) t
+/-- The finite set of words of length `n` over a finite alphabet. -/
+def words (α : Type) [Fintype α] [DecidableEq α] : ℕ → Finset (List α)
+  | 0 => {[]}
+  | n + 1 => ((words α n) ×ˢ (univ : Finset α)).image fun p => p.1 ++ [p.2]
 ```
 
 ```lean
-theorem continuousOn_pinskerGap {y a b : ℝ} (ha : 0 < a) (hb : b < 1) :
-    ContinuousOn (pinskerGap y) (Set.Icc a b) := fun _ ht =>
-  (hasDerivAt_pinskerGap y (ha.trans_le ht.1) (ht.2.trans_lt hb)).continuousAt.continuousWithinAt
+theorem words_zero : words α 0 = {[]} := rfl
 ```
 
 ```lean
-theorem pinskerGap_zero : pinskerGap 0 = fun t => -log (1 - t) - 2 * t ^ 2
+theorem mem_words {n : ℕ} {x : List α} : x ∈ words α n ↔ x.length = n
 ```
 
 ```lean
-theorem pinskerGap_one : pinskerGap 1 = fun t => -log t - 2 * (1 - t) ^ 2
+theorem card_words (n : ℕ) : (words α n).card = Fintype.card α ^ n
 ```
 
 ```lean
-/-- **Binary Pinsker inequality.** -/
-theorem two_mul_sq_le_binaryKL {y z : ℝ} (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hz0 : 0 < z)
-    (hz1 : z < 1) :
-    2 * (y - z) ^ 2 ≤ y * log (y / z) + (1 - y) * log ((1 - y) / (1 - z))
+/-- A sum over words of length `n + 1` is a sum over words of length `n` and the last letter. -/
+theorem sum_words_succ (f : List α → ℝ) (n : ℕ) :
+    ∑ w ∈ words α (n + 1), f w = ∑ u ∈ words α n, ∑ a, f (u ++ [a])
 ```
 
 ```lean
-/-- Binary Pinsker against a subprobability `(z₀, z₁)`, `z₀ + z₁ ≤ 1`: the relative entropy of
-`(y₀, y₁)` (a probability) is at least `2 (y₀ - z₀)²`. Every `y_b > 0` needs `z_b > 0`. -/
-theorem two_mul_sq_le_kl_sub {y₀ y₁ z₀ z₁ : ℝ} (hy₀ : 0 ≤ y₀) (hy₁ : 0 ≤ y₁) (hy : y₀ + y₁ = 1)
-    (hz₀ : 0 ≤ z₀) (hz₁ : 0 ≤ z₁) (hz : z₀ + z₁ ≤ 1) (h₀ : 0 < y₀ → 0 < z₀)
-    (h₁ : 0 < y₁ → 0 < z₁) :
-    2 * (y₀ - z₀) ^ 2 ≤ y₀ * log (y₀ / z₀) + y₁ * log (y₁ / z₁)
+/-- A sum over words of length `n + k` is a sum over a word of length `n` followed by a word of
+length `k`. -/
+theorem sum_words_add (f : List α → ℝ) (n k : ℕ) :
+    ∑ w ∈ words α (n + k), f w = ∑ x ∈ words α n, ∑ z ∈ words α k, f (x ++ z)
+```
+
+```lean
+/-- A probability measure on sequences over `α`, given by its values on cylinders. -/
+structure IsSeqMeasure (μ : List α → ℝ) : Prop where
+  nonneg : ∀ x, 0 ≤ μ x
+  nil : μ [] = 1
+  additive : ∀ x, ∑ a, μ (x ++ [a]) = μ x
+```
+
+```lean
+/-- A semimeasure on sequences over `α`. -/
+structure IsSeqSemimeasure (ν : List α → ℝ) : Prop where
+  nonneg : ∀ x, 0 ≤ ν x
+  nil_le : ν [] ≤ 1
+  superadditive : ∀ x, ∑ a, ν (x ++ [a]) ≤ ν x
+```
+
+```lean
+theorem IsSeqMeasure.sum_words_append {μ : List α → ℝ} (hμ : IsSeqMeasure μ) (x : List α)
+    (k : ℕ) : ∑ z ∈ words α k, μ (x ++ z) = μ x
+```
+
+```lean
+theorem IsSeqMeasure.sum_words {μ : List α → ℝ} (hμ : IsSeqMeasure μ) (n : ℕ) :
+    ∑ x ∈ words α n, μ x = 1
+```
+
+```lean
+theorem IsSeqSemimeasure.sum_words_append_le {ν : List α → ℝ} (hν : IsSeqSemimeasure ν)
+    (x : List α) (k : ℕ) : ∑ z ∈ words α k, ν (x ++ z) ≤ ν x
+```
+
+```lean
+theorem IsSeqSemimeasure.sum_words_le {ν : List α → ℝ} (hν : IsSeqSemimeasure ν) (n : ℕ) :
+    ∑ x ∈ words α n, ν x ≤ 1
+```
+
+```lean
+/-- The relative entropy of `μ` from `ν` on the first `n` symbols. -/
+noncomputable def relEntropy (μ ν : List α → ℝ) (n : ℕ) : ℝ :=
+  ∑ x ∈ words α n, μ x * log (μ x / ν x)
+```
+
+```lean
+/-- The conditional probability `ν(z | x) = ν (x ++ z) / ν x` that `z` follows `x`. -/
+noncomputable def condProb (ν : List α → ℝ) (x z : List α) : ℝ := ν (x ++ z) / ν x
+```
+
+```lean
+/-- The relative entropy between the predictions of `μ` and `ν` for the next `k` symbols after
+the history `x`. -/
+noncomputable def blockKL (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
+  ∑ z ∈ words α k, condProb μ x z * log (condProb μ x z / condProb ν x z)
+```
+
+```lean
+/-- The `ℓ¹` distance between the predictions of `μ` and `ν` for the next `k` symbols after the
+history `x`. -/
+noncomputable def blockL1Dist (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
+  ∑ z ∈ words α k, |condProb μ x z - condProb ν x z|
+```
+
+```lean
+/-- The `μ`-expected `k`-step relative entropy after `n` symbols. -/
+noncomputable def expectedBlockKL (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
+  ∑ x ∈ words α n, μ x * blockKL μ ν x k
+```
+
+```lean
+/-- The `μ`-expected squared `k`-step `ℓ¹` distance after `n` symbols. -/
+noncomputable def expectedSqBlockDist (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
+  ∑ x ∈ words α n, μ x * blockL1Dist μ ν x k ^ 2
+```
+
+```lean
+/-- The chain rule at one history. -/
+theorem mul_blockKL (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (x : List α) (k : ℕ) :
+    μ x * blockKL μ ν x k =
+      ∑ z ∈ words α k, μ (x ++ z) * log (μ (x ++ z) / ν (x ++ z)) - μ x * log (μ x / ν x)
+```
+
+```lean
+/-- **The block chain rule for relative entropy.** The expected relative entropy between the
+`k`-step predictions after `n` symbols is the increment of the relative entropy from `n` to
+`n + k` symbols. -/
+theorem expectedBlockKL_eq (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (n k : ℕ) :
+    expectedBlockKL μ ν n k = relEntropy μ ν (n + k) - relEntropy μ ν n
+```
+
+```lean
+/-- Telescoping in blocks of `k`. -/
+theorem sum_range_sub_shift (D : ℕ → ℝ) (N k : ℕ) :
+    ∑ n ∈ range N, (D (n + k) - D n) = ∑ j ∈ range k, (D (N + j) - D j)
+```
+
+```lean
+/-- **The summed `k`-step relative entropies telescope**: an exact identity. -/
+theorem sum_expectedBlockKL_eq (hμ : IsSeqMeasure μ) (hac : ∀ x, 0 < μ x → 0 < ν x) (N k : ℕ) :
+    ∑ n ∈ range N, expectedBlockKL μ ν n k =
+      ∑ j ∈ range k, (relEntropy μ ν (N + j) - relEntropy μ ν j)
+```
+
+```lean
+theorem relEntropy_nonneg (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) (n : ℕ) : 0 ≤ relEntropy μ ν n
+```
+
+```lean
+theorem relEntropy_le (hμ : IsSeqMeasure μ) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x)
+    (n : ℕ) : relEntropy μ ν n ≤ log (1 / c)
+```
+
+```lean
+theorem pos_of_dominates (hμ : IsSeqMeasure μ) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x)
+    (x : List α) (hx : 0 < μ x) : 0 < ν x
+```
+
+```lean
+/-- **The summed expected `k`-step relative entropies are at most `k * log (1 / c)`.** -/
+theorem sum_expectedBlockKL_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν) {c : ℝ}
+    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (N k : ℕ) :
+    ∑ n ∈ range N, expectedBlockKL μ ν n k ≤ k * log (1 / c)
+```
+
+```lean
+/-- Pinsker's inequality for the `k`-step predictions after a history of positive
+`μ`-probability. -/
+theorem sq_blockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) {x : List α} (hx : 0 < μ x) (k : ℕ) :
+    blockL1Dist μ ν x k ^ 2 ≤ 2 * blockKL μ ν x k
+```
+
+```lean
+theorem expectedSqBlockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) (n k : ℕ) :
+    expectedSqBlockDist μ ν n k ≤ 2 * expectedBlockKL μ ν n k
+```
+
+```lean
+/-- **A convergence rate for `k`-step prediction.** If the semimeasure `ν` dominates the measure
+`μ` with constant `c > 0`, then the `μ`-expected squared `ℓ¹` distances between the predictions
+of `μ` and `ν` for the next `k` symbols, summed over any horizon, are at most
+`2 * k * log (1 / c)`. -/
+theorem sum_expectedSqBlockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν) {c : ℝ}
+    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (N k : ℕ) :
+    ∑ n ∈ range N, expectedSqBlockDist μ ν n k ≤ 2 * k * log (1 / c)
+```
+
+```lean
+theorem isSeqSemimeasure_M (U : MonoMachine α) : IsSeqSemimeasure fun x => (M U x).toReal where
+  nonneg _ := ENNReal.toReal_nonneg
+  nil_le
+```
+
+```lean
+/-- **`k`-step convergence for `M`.** If `U` simulates `T` after a `K`-bit prefix and `T`
+computes a probability measure, then `M U` predicts the next `k` symbols of `M T` with expected
+squared `ℓ¹` errors summing to at most `2 * k * K * log 2`, over every horizon. -/
+theorem sum_expectedSqBlockDist_M_le {U T : MonoMachine α} {w : List Bool}
+    (hs : Simulates U T w) (hT : IsSeqMeasure fun x => (M T x).toReal) (N k : ℕ) :
+    ∑ n ∈ range N,
+        expectedSqBlockDist (fun x => (M T x).toReal) (fun x => (M U x).toReal) n k ≤
+      2 * k * (w.length * log 2)
+```
+
+```lean
+theorem with the sharp constant -/
 ```
 
 ```lean
@@ -20048,86 +16215,47 @@ structure IsBitSemimeasure (ν : List Bool → ℝ) : Prop where
 ```
 
 ```lean
+theorem isSeqMeasure_iff_isBitMeasure {μ : List Bool → ℝ} : IsSeqMeasure μ ↔ IsBitMeasure μ
+```
+
+```lean
+theorem isSeqSemimeasure_iff_isBitSemimeasure {ν : List Bool → ℝ} :
+    IsSeqSemimeasure ν ↔ IsBitSemimeasure ν
+```
+
+```lean
+/-- A sum over bit words of length `n + 1` is a sum over words of length `n` and the next bit. -/
+theorem sum_words_bool_succ (f : List Bool → ℝ) (n : ℕ) :
+    ∑ x ∈ words Bool (n + 1), f x = ∑ w ∈ words Bool n, (f (w ++ [false]) + f (w ++ [true]))
+```
+
+```lean
 /-- The predicted probability that `false` follows `x`. -/
 noncomputable def condFalse (ν : List Bool → ℝ) (x : List Bool) : ℝ := ν (x ++ [false]) / ν x
 ```
 
 ```lean
-/-- The set of bit words of length `t`. -/
-def wordsOfLength (t : ℕ) : Finset (List Bool) := (bitWords t).toFinset
-```
-
-```lean
-theorem mem_wordsOfLength {t : ℕ} {x : List Bool} : x ∈ wordsOfLength t ↔ x.length = t
-```
-
-```lean
 /-- The `μ`-expected squared difference of the two predictions at step `t`. -/
 noncomputable def expectedSqError (μ ν : List Bool → ℝ) (t : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength t, μ x * (condFalse μ x - condFalse ν x) ^ 2
+  ∑ x ∈ words Bool t, μ x * (condFalse μ x - condFalse ν x) ^ 2
 ```
 
 ```lean
-/-- Expected log-likelihood ratio of `μ` against `ν` on the first `n` bits. -/
-noncomputable def logRatio (μ ν : List Bool → ℝ) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength n, μ x * log (μ x / ν x)
+/-- At a history of positive `μ`-probability, the one-step relative entropy is at least twice
+the squared prediction error (binary Pinsker against the subprobability `ν(· | x)`). -/
+theorem two_mul_sq_condFalse_sub_le_blockKL (hμ : IsBitMeasure μ) (hν : IsBitSemimeasure ν)
+    (hac : ∀ x, 0 < μ x → 0 < ν x) {x : List Bool} (hx : 0 < μ x) :
+    2 * (condFalse μ x - condFalse ν x) ^ 2 ≤ blockKL μ ν x 1
 ```
 
 ```lean
-theorem sum_flatMap_append (f : List Bool → ℝ) (l : List (List Bool)) :
-    ((l.flatMap fun w => [w ++ [false], w ++ [true]]).map f).sum =
-      (l.map fun w => f (w ++ [false]) + f (w ++ [true])).sum
-```
-
-```lean
-/-- A sum over words of length `n + 1` is a sum over words of length `n` and the next bit. -/
-theorem sum_wordsOfLength_succ (f : List Bool → ℝ) (n : ℕ) :
-    ∑ x ∈ wordsOfLength (n + 1), f x =
-      ∑ w ∈ wordsOfLength n, (f (w ++ [false]) + f (w ++ [true]))
-```
-
-```lean
-theorem sum_wordsOfLength_measure {μ : List Bool → ℝ} (hμ : IsBitMeasure μ) (n : ℕ) :
-    ∑ x ∈ wordsOfLength n, μ x = 1
-```
-
-```lean
-theorem -/
-```
-
-```lean
-/-- One step of the chain rule, with Pinsker: at a word of `μ`-mass `m₀ + m₁` and `ν`-mass
-`v ≥ v₀ + v₁`. -/
-theorem kl_step {m₀ m₁ v₀ v₁ v : ℝ} (hm₀ : 0 ≤ m₀) (hm₁ : 0 ≤ m₁) (hv₀ : 0 ≤ v₀)
-    (hv₁ : 0 ≤ v₁) (hv : v₀ + v₁ ≤ v) (h₀ : 0 < m₀ → 0 < v₀) (h₁ : 0 < m₁ → 0 < v₁)
-    (hpos : 0 < m₀ + m₁ → 0 < v) :
-    (m₀ + m₁) * log ((m₀ + m₁) / v) + (m₀ + m₁) * (2 * (m₀ / (m₀ + m₁) - v₀ / v) ^ 2) ≤
-      m₀ * log (m₀ / v₀) + m₁ * log (m₁ / v₁)
-```
-
-```lean
-theorem logRatio_succ_ge {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ) (hν : IsBitSemimeasure ν)
-    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (t : ℕ) :
-    logRatio μ ν t + 2 * expectedSqError μ ν t ≤ logRatio μ ν (t + 1)
-```
-
-```lean
-theorem logRatio_le {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ) {c : ℝ} (hc : 0 < c)
-    (hdom : ∀ x, c * μ x ≤ ν x) (n : ℕ) : logRatio μ ν n ≤ log (1 / c)
-```
-
-```lean
-theorem logRatio_zero_nonneg {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ)
-    (hν : IsBitSemimeasure ν) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
-    0 ≤ logRatio μ ν 0
-```
-
-```lean
-/-- **Solomonoff's convergence theorem** (binary, finite-horizon form). If the semimeasure `ν`
-dominates the measure `μ` with constant `c > 0`, the expected squared prediction errors summed
-over any horizon are at most `log(1/c) / 2`. -/
-theorem sum_expectedSqError_le {μ ν : List Bool → ℝ} (hμ : IsBitMeasure μ)
-    (hν : IsBitSemimeasure ν) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (n : ℕ) :
+/-- **Solomonoff's convergence theorem** (binary, finite-horizon form, sharp constant). If the
+semimeasure `ν` dominates the measure `μ` with constant `c > 0`, the expected squared prediction
+errors summed over any horizon are at most `log(1/c) / 2`. This is the block chain rule at
+`k = 1` with binary Pinsker in place of the general one, which would give only `2 log (1/c)` for
+the squared `ℓ¹` distance. -/
+theorem sum_expectedSqError_le (hμ : IsBitMeasure μ) (hν : IsBitSemimeasure ν) {c : ℝ}
+    (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) (n : ℕ) :
     ∑ t ∈ Finset.range n, expectedSqError μ ν t ≤ log (1 / c) / 2
 ```
 
@@ -20135,17 +16263,6 @@ theorem sum_expectedSqError_le {μ ν : List Bool → ℝ} (hμ : IsBitMeasure �
 theorem isBitSemimeasure_M (U : MonoMachine Bool) : IsBitSemimeasure fun x => (M U x).toReal where
   nonneg _ := ENNReal.toReal_nonneg
   nil_le
-```
-
-```lean
-/-- **Convergence for `M`.** If `U` simulates `T` after a `K`-bit prefix and `T` computes a
-probability measure (`M T` is additive), then `M U` predicts `M T`'s next bit with expected
-squared errors summing to at most `K * log 2 / 2`, over every horizon. -/
-theorem sum_expectedSqError_M_le {U T : MonoMachine Bool} {w : List Bool} (hs : Simulates U T w)
-    (hT : IsBitMeasure fun x => (M T x).toReal) (n : ℕ) :
-    ∑ t ∈ Finset.range n,
-        expectedSqError (fun x => (M T x).toReal) (fun x => (M U x).toReal) t ≤
-      w.length * log 2 / 2
 ```
 
 ```lean
@@ -20167,12 +16284,117 @@ theorem isBitMeasure_M_copy : IsBitMeasure fun x => (M copyMachine x).toReal whe
 ```
 
 ```lean
-/-- The convergence theorem is not vacuous: a universal machine's predictions of fair coin flips
-have summed expected squared error bounded by a constant. -/
-theorem exists_bound_universal_copy :
-    ∃ K : ℕ, ∀ n, ∑ t ∈ Finset.range n,
-        expectedSqError (fun x => (M copyMachine x).toReal)
-          (fun x => (M (universalMachine Bool) x).toReal) t ≤ K * log 2 / 2
+/-- Non-vacuity: a universal machine predicts every block of `k` fair coin flips with summed
+expected squared error at most `2 * k * K * log 2`, for one constant `K`. -/
+theorem exists_bound_universal_copy_block :
+    ∃ K : ℕ, ∀ N k : ℕ, ∑ n ∈ range N,
+        expectedSqBlockDist (fun x => (M copyMachine x).toReal)
+          (fun x => (M (universalMachine Bool) x).toReal) n k ≤ 2 * k * (K * log 2)
+```
+
+```lean
+/-- The point mass on the constant sequence `a a a …`. -/
+noncomputable def constSeq (x : List α) : ℝ := if x = List.replicate x.length a then 1 else 0
+```
+
+```lean
+/-- The semimeasure that follows `a a a …` with mass `1` up to length `T` and mass `c`
+afterwards. -/
+noncomputable def dropSeq (T : ℕ) (c : ℝ) (x : List α) : ℝ :=
+  if x = List.replicate x.length a then (if x.length ≤ T then 1 else c) else 0
+```
+
+```lean
+theorem append_singleton_eq_replicate_iff {x : List α} {b : α} :
+    x ++ [b] = List.replicate (x ++ [b]).length a ↔ x = List.replicate x.length a ∧ b = a
+```
+
+```lean
+theorem sum_ite_append_singleton (x : List α) (g : ℝ) :
+    ∑ b, (if x ++ [b] = List.replicate (x ++ [b]).length a then g else 0) =
+      if x = List.replicate x.length a then g else 0
+```
+
+```lean
+theorem isSeqMeasure_constSeq : IsSeqMeasure (constSeq a) where
+  nonneg x
+```
+
+```lean
+theorem isSeqSemimeasure_dropSeq (T : ℕ) {c : ℝ} (hc : 0 ≤ c) (hc1 : c ≤ 1) :
+    IsSeqSemimeasure (dropSeq a T c) where
+  nonneg x
+```
+
+```lean
+theorem mul_constSeq_le_dropSeq (T : ℕ) {c : ℝ} (hc1 : c ≤ 1) (x : List α) :
+    c * constSeq a x ≤ dropSeq a T c x
+```
+
+```lean
+theorem relEntropy_constSeq_dropSeq (T : ℕ) (c : ℝ) (n : ℕ) :
+    relEntropy (constSeq a) (dropSeq a T c) n = if n ≤ T then 0 else log (1 / c)
+```
+
+```lean
+/-- **The bound `k * log (1 / c)` on the summed `k`-step relative entropies is attained**, for
+every `k` and every `c ∈ (0, 1]`: the constant sequence against a semimeasure that loses the
+mass `1 - c` at time `k`. -/
+theorem exists_sum_expectedBlockKL_eq {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (k : ℕ) :
+    ∃ μ ν : List α → ℝ, IsSeqMeasure μ ∧ IsSeqSemimeasure ν ∧ (∀ x, c * μ x ≤ ν x) ∧
+      ∃ N, ∑ n ∈ range N, expectedBlockKL μ ν n k = k * log (1 / c)
+```
+
+```lean
+/-- **No bound independent of `k`.** The summed expected squared `k`-step distance can be as
+large as `k * (1 - c) ^ 2`, with domination constant `c`. -/
+theorem exists_le_sum_expectedSqBlockDist {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (k : ℕ) :
+    ∃ μ ν : List α → ℝ, IsSeqMeasure μ ∧ IsSeqSemimeasure ν ∧ (∀ x, c * μ x ≤ ν x) ∧
+      ∃ N, k * (1 - c) ^ 2 ≤ ∑ n ∈ range N, expectedSqBlockDist μ ν n k
+```
+
+```lean
+theorem constSeq_replicate_succ_append_of_ne {b : α} (hab : a ≠ b) (n : ℕ) (z : List α) :
+    constSeq b (List.replicate (n + 1) a ++ z) = 0
+```
+
+```lean
+/-- **Domination is necessary** (degenerate instance). For two distinct letters `a ≠ b`, the
+point masses on `a a a …` and on `b b b …` are both measures, neither dominates the other, and
+the expected squared `k`-step distance is `1` at every time `n + 1`: the sum over `n` is
+unbounded. Here `ν` is `0` on every nonempty `μ`-history, so `condProb ν` is `0 / 0 = 0`; see
+`expectedSqBlockDist_constSeq_coinSeq` for an instance without division by zero. -/
+theorem expectedSqBlockDist_constSeq_of_ne {b : α} (hab : a ≠ b) (n k : ℕ) :
+    expectedSqBlockDist (constSeq a) (constSeq b) (n + 1) k = 1
+```
+
+```lean
+/-- The fair-coin measure on binary words. -/
+noncomputable def coinSeq (x : List Bool) : ℝ := 2⁻¹ ^ x.length
+```
+
+```lean
+theorem isSeqMeasure_coinSeq : IsSeqMeasure coinSeq where
+  nonneg x
+```
+
+```lean
+theorem coinSeq_pos (x : List Bool) : 0 < coinSeq x
+```
+
+```lean
+/-- The fair-coin measure dominates the point mass on `true true …` with no constant. -/
+theorem not_dominates_coinSeq {c : ℝ} (hc : 0 < c) :
+    ¬∀ x, c * constSeq true x ≤ coinSeq x
+```
+
+```lean
+/-- **Domination is necessary.** The fair-coin measure is positive on every word
+(`coinSeq_pos`), so all its conditionals are defined, but it does not dominate the point mass on
+`true true …` (`not_dominates_coinSeq`), and its one-step predictions are at expected squared
+`ℓ¹` distance `1` from the truth at every time: the sum over `n` is unbounded. -/
+theorem expectedSqBlockDist_constSeq_coinSeq (n : ℕ) :
+    expectedSqBlockDist (constSeq true) coinSeq n 1 = 1
 ```
 
 
@@ -20379,7 +16601,7 @@ noncomputable def worldMeasure [MeasurableSpace W] (Wd : PrefixDecoder Unit W) :
 
 ```lean
 /-- The bridge: in world `w`, observer `o` gets the total weight of the bridge codes naming it. -/
-noncomputable def bridgeOf (Bd : PrefixDecoder W (Option O)) : SOA.General.Bridge W O :=
+noncomputable def bridgeOf (Bd : PrefixDecoder W (Option O)) : SOA.Solomonoff.Bridge W O :=
   ⟨fun w o => Bd.weight w (some o)⟩
 ```
 
@@ -20397,53 +16619,53 @@ theorem tapeMeasure_bridgeEvent [Fintype O] (Bd : PrefixDecoder W (Option O))
 
 ```lean
 /-- **Exact semimeasure, with a world event.** For nonempty `h`, the probability that the
-composite outputs something beginning with `h` from a world in `E` is `General.joint`. -/
+composite outputs something beginning with `h` from a world in `E` is `Bridge.joint`. -/
 theorem tapeMeasure_produces_inter_worldEvent [MeasurableSpace W] [MeasurableSingletonClass W]
     [Fintype O] (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
     (L : ParamMachine O α) {h : List α} (hh : h ≠ []) {E : Set W} (hE : MeasurableSet E) :
     tapeMeasure (Produces (composite Wd Bd L) h ∩ worldEvent Wd E) =
-      SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E
+      SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E
 ```
 
 ```lean
 /-- **Exact semimeasure.** For nonempty `h`, `M` of the composite machine is
-`General.joint … h univ`. -/
+`Bridge.joint … h univ`. -/
 theorem M_composite [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α)
     {h : List α} (hh : h ≠ []) :
     M (composite Wd Bd L) h =
-      SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ
+      SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ
 ```
 
 ```lean
-/-- **`General.post` is a conditional probability of a real machine.** -/
+/-- **`Bridge.post` is a conditional probability of a real machine.** -/
 theorem post_eq_cond_composite [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α)
     {h : List α} (hh : h ≠ []) {E : Set W} (hE : MeasurableSet E) :
-    SOA.General.post (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E =
+    SOA.Solomonoff.Bridge.post (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h E =
       tapeMeasure (Produces (composite Wd Bd L) h ∩ worldEvent Wd E) /
         M (composite Wd Bd L) h
 ```
 
 ```lean
-/-- If `U` simulates the composite after the prefix `c`, then `U` dominates the `General`
+/-- If `U` simulates the composite after the prefix `c`, then `U` dominates the bridge
 mixture with constant `2⁻¹ ^ |c|`. -/
 theorem Simulates.dominates_joint [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     {U : MonoMachine α} {Wd : PrefixDecoder Unit W} {Bd : PrefixDecoder W (Option O)}
     {L : ParamMachine O α} {c : List Bool} (hs : Simulates U (composite Wd Bd L) c)
     {h : List α} (hh : h ≠ []) :
-    2⁻¹ ^ c.length * SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤
+    2⁻¹ ^ c.length * SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤
       M U h
 ```
 
 ```lean
-/-- **Every universal machine dominates the `General` mixture** of any computable world sampler,
+/-- **Every universal machine dominates the bridge mixture** of any computable world sampler,
 bridge and life machine, with a constant independent of the history. -/
 theorem Universal.dominates_joint [MeasurableSpace W] [MeasurableSingletonClass W] [Fintype O]
     {U : MonoMachine α} (hU : Universal U) (Wd : PrefixDecoder Unit W)
     (Bd : PrefixDecoder W (Option O)) (L : ParamMachine O α) :
     ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, h ≠ [] →
-      C * SOA.General.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤ M U h
+      C * SOA.Solomonoff.Bridge.joint (worldMeasure Wd) (bridgeOf Bd) (lifeKernel L) h univ ≤ M U h
 ```
 
 ```lean
@@ -20591,69 +16813,31 @@ theorem tsum_decode₂_elim {α : Type} [Encodable α] (g : α → ℝ≥0∞) :
 ```
 
 ```lean
-theorem natCast_div_le_div {a b c d : ℕ} (hb : b ≠ 0) (hd : d ≠ 0) (h : a * d ≤ c * b) :
-    (a : ℝ≥0∞) / b ≤ (c : ℝ≥0∞) / d
-```
-
-```lean
-/-- The running maximum of a sequence of rationals `num / den`. -/
-def runMax (g : ℕ → ℕ × ℕ) : ℕ → ℕ × ℕ
-  | 0 => (0, 1)
-  | n + 1 => if (runMax g n).1 * (g n).2 < (g n).1 * (runMax g n).2 then g n else runMax g n
-```
-
-```lean
-theorem runMax_snd_ne_zero (n : ℕ) : (runMax g n).2 ≠ 0
-```
-
-```lean
-theorem runMax_le_succ (n : ℕ) :
-    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤
-      ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
-```
-
-```lean
-theorem le_runMax_succ (n : ℕ) :
-    ((g n).1 : ℝ≥0∞) / (g n).2 ≤ ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
-```
-
-```lean
-theorem runMax_le_iSup (n : ℕ) :
-    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤ ⨆ i, ((g i).1 : ℝ≥0∞) / (g i).2
-```
-
-```lean
-theorem computable₂_runMax {β : Type} [Primcodable β] {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) :
-    Computable₂ fun b n => runMax (g b) n
-```
-
-```lean
-/-- **Suprema are lower semicomputable.** If `f b` is the supremum of a computable family of
-rationals `num / den` with nonzero denominators, then `f` is lower semicomputable. -/
-theorem LowerSemicomputable.of_iSup {β : Type} [Primcodable β] {f : β → ℝ≥0∞}
-    {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) (hpos : ∀ b i, (g b i).2 ≠ 0)
-    (hf : ∀ b, f b = ⨆ i, ((g b i).1 : ℝ≥0∞) / (g b i).2) : LowerSemicomputable f
-```
-
-```lean
-/-- Stage `⟨encode q, s⟩` of the approximation of `2^{-KP x}`: the weight `1 / 2^{|q|}` if `V` is
-seen to output `x` on `q` within `s` steps, and `0` otherwise. -/
-noncomputable def kpApprox (x : α) (i : ℕ) : ℕ × ℕ :=
+/-- Stage `⟨encode q, s⟩` of the approximation of the weight of a shortest program for `b`
+given `a`: `1 / 2^{|q|}` if `f` is seen to output `b` on `(a, q)` within `s` steps, and `0`
+otherwise. -/
+noncomputable def progApprox (ab : σ × τ) (i : ℕ) : ℕ × ℕ :=
   (decode (α := List Bool) i.unpair.1).elim (0, 1) fun q =>
-    if stageEval V.comp i.unpair.2 q = some x then (1, 2 ^ q.length) else (0, 1)
+    if stageEval hf i.unpair.2 (ab.1, q) = some ab.2 then (1, 2 ^ q.length) else (0, 1)
 ```
 
 ```lean
-theorem kpApprox_snd_ne_zero (x : α) (i : ℕ) : (V.kpApprox x i).2 ≠ 0
+theorem progApprox_snd_ne_zero (ab : σ × τ) (i : ℕ) : (progApprox hf ab i).2 ≠ 0
 ```
 
 ```lean
-theorem computable₂_kpApprox : Computable₂ V.kpApprox
+theorem computable₂_progApprox : Computable₂ (progApprox hf)
 ```
 
 ```lean
-theorem twoPowNeg_KP_eq_iSup (x : α) :
-    twoPowNeg (V.KP x) = ⨆ i, ((V.kpApprox x i).1 : ℝ≥0∞) / (V.kpApprox x i).2
+/-- **Weights of shortest programs are lower semicomputable.** If `k a b` is the length of a
+shortest `q` with `b ∈ f (a, q)`, for a partial computable `f`, then `(a, b) ↦ 2^{-k a b}` is
+lower semicomputable. Prefix complexity (`a` trivial) and conditional prefix complexity are the
+two instances. -/
+theorem lowerSemicomputable_twoPowNeg_shortest {k : σ → τ → ℕ∞}
+    (hle : ∀ {a q b}, b ∈ f (a, q) → k a b ≤ q.length)
+    (hex : ∀ {a b}, k a b ≠ ⊤ → ∃ q, b ∈ f (a, q) ∧ (q.length : ℕ∞) = k a b) :
+    LowerSemicomputable fun ab : σ × τ => twoPowNeg (k ab.1 ab.2)
 ```
 
 ```lean
@@ -21305,6 +17489,15 @@ theorem KP_ofRequests_le {r : ℕ → Option (ℕ × α)} (hr : Computable r)
 ## `SOA/Solomonoff/LDependence.lean`
 
 ```lean
+class of program-then-stream machines (`IsProgramMachine`),
+where no machine is `Universal` (`IsProgramMachine.not_universal`) and the right notion is
+`ProgramUniversal`: the switch of two such machines over prefix-free languages is again one
+(`isProgramMachine_switch`, `isPrefixFree_switchPrograms`), so its `M` is a `P_L`
+(`M_switch_eq_tsum`), and it is program-universal when `U` is (`switch_programUniversal`); with
+`U = prefixUniversalMachine α`, `cond_switch_error` applies unchanged.
+```
+
+```lean
 /-- The tapes on which `switch k U D` produces `h`: those starting with `k` zeros whose shift
 makes `U` produce `h`, and the others, whose shift makes `D` produce `h`. -/
 theorem produces_switch (k : ℕ) (U D : MonoMachine α) (h : List α) :
@@ -21322,26 +17515,35 @@ theorem M_switch (k : ℕ) (U D : MonoMachine α) (h : List α) :
 ```
 
 ```lean
+/-- **Invariance of conditional predictions**, one side. If `U` simulates `V` after `w` and `V`
+simulates `U` after `w'`, then `cond U h h' ≥ 2^{-(|w| + |w'|)} · cond V h h'`. -/
+theorem Simulates.inv_two_pow_mul_cond_le {U V : MonoMachine α} {w w' : List Bool}
+    (hUV : Simulates U V w) (hVU : Simulates V U w') (h h' : List α) :
+    2⁻¹ ^ (w.length + w'.length) * cond V h h' ≤ cond U h h'
+```
+
+```lean
+/-- **Invariance of conditional predictions.** Two universal machines simulate each other after
+some programs `w`, `w'`, and then their conditional predictions agree within the factor
+`2^{|w| + |w'|}`, for every history `h` and continuation `h'`. -/
+theorem cond_invariance {U V : MonoMachine α} (hU : Universal U) (hV : Universal V) :
+    ∃ w w' : List Bool, Simulates U V w ∧ Simulates V U w' ∧ ∀ h h' : List α,
+      2⁻¹ ^ (w.length + w'.length) * cond V h h' ≤ cond U h h' ∧
+        2⁻¹ ^ (w.length + w'.length) * cond U h h' ≤ cond V h h'
+```
+
+```lean
 /-- A `2⁻¹ ^ k`-mixture of `x` and `y` tends to `y`. -/
 theorem tendsto_inv_two_pow_mix (x y : ℝ≥0∞) (hx : x ≠ ⊤) :
     Tendsto (fun k : ℕ => 2⁻¹ ^ k * x + (1 - 2⁻¹ ^ k) * y) atTop (𝓝 y)
 ```
 
 ```lean
-/-- **Universality does not constrain finite conditional predictions.** For any machines
-`U` and `D` and any history `h` that `D` gives positive weight, the switch machines
-`switch k U D` predict `h'` after `h` with probability tending to `D`'s prediction. -/
+/-- **Sharpness, as a limit.** For any machines `U` and `D` and any history `h` that `D` gives
+positive weight, the switch machines `switch k U D` predict `h'` after `h` with probability
+tending to `D`'s prediction. -/
 theorem tendsto_cond_switch (U D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) :
     Tendsto (fun k => cond (switch k U D) h h') atTop (𝓝 (cond D h h'))
-```
-
-```lean
-/-- Headline, packaged: when `U` is universal, every `switch k U D` is universal and their
-conditional predictions converge to `D`'s. -/
-theorem universal_cond_unconstrained {U : MonoMachine α} (hU : Universal U)
-    (D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) :
-    (∀ k, Universal (switch k U D)) ∧
-      Tendsto (fun k => cond (switch k U D) h h') atTop (𝓝 (cond D h h'))
 ```
 
 ```lean
@@ -21353,458 +17555,111 @@ theorem abs_mix_div_sub_div_le {A x y X Y : ℝ} (hA0 : 0 < A) (hA : A ≤ 1 / 2
 ```
 
 ```lean
-/-- **Quantitative headline.** For `k ≥ 1` the switch machine's conditional prediction is within
-`2 * 2⁻¹ ^ k / M D h` of `D`'s (as real numbers). So `2 * 2⁻¹ ^ k < ε * M D h` gives error `< ε`. -/
+/-- **Sharpness of invariance.** For `k ≥ 1` the machine `switch k U D`, which simulates `U`
+after `k` bits (`switch_simulates`), predicts `h'` after `h` within `2 · 2^{-k} / M D h` of the
+arbitrary target `D` (as real numbers). So `2 · 2^{-k} < ε · M D h` gives error `< ε`. -/
 theorem cond_switch_error (U D : MonoMachine α) (h h' : List α) (hD : M D h ≠ 0) {k : ℕ}
     (hk : 1 ≤ k) :
     |(cond (switch k U D) h h').toReal - (cond D h h').toReal| ≤
       2 * (2⁻¹ : ℝ) ^ k / (M D h).toReal
 ```
 
+```lean
+/-- `U` simulates every program-then-stream machine. -/
+def ProgramUniversal (U : MonoMachine α) : Prop :=
+  ∀ (T : MonoMachine α) (D : Set (List Bool)) (out : List Bool → ℕ → List α),
+    IsProgramMachine T D out → ∃ c, Simulates U T c
+```
+
+```lean
+theorem prefixUniversalMachine_programUniversal :
+    ProgramUniversal (prefixUniversalMachine α)
+```
+
+```lean
+theorem Universal.programUniversal {U : MonoMachine α} (hU : Universal U) :
+    ProgramUniversal U
+```
+
+```lean
+/-- A machine that simulates a program-universal machine is program-universal. -/
+theorem Simulates.programUniversal {U V : MonoMachine α} {c : List Bool}
+    (hUV : Simulates U V c) (hV : ProgramUniversal V) : ProgramUniversal U
+```
+
+```lean
+theorem switch_programUniversal (k : ℕ) {U : MonoMachine α} (D : MonoMachine α)
+    (hU : ProgramUniversal U) : ProgramUniversal (switch k U D)
+```
+
+```lean
+theorem isProgramMachine_const (h : List α) :
+    IsProgramMachine (MonoMachine.const h) {[]} (fun _ _ => h)
+```
+
+```lean
+theorem isPrefixFree_singleton_nil : IsPrefixFree ({[]} : Set (List Bool))
+```
+
+```lean
+theorem M_const {h x : List α} (hx : x <+: h) : M (MonoMachine.const h) x = 1
+```
+
+```lean
+/-- Program-universality is not trivial: the silent machine cannot simulate a constant one. -/
+theorem not_programUniversal_silent [Inhabited α] : ¬ ProgramUniversal (silentMachine α)
+```
+
+```lean
+/-- Programs of the switch machine: `k` bits, then a program of `U` (after `k` zeros) or of
+`D` (after any other `k` bits). -/
+def switchPrograms (k : ℕ) (DU DD : Set (List Bool)) : Set (List Bool) :=
+  {p | k ≤ p.length ∧ p.drop k ∈ (if p.take k = List.replicate k false then DU else DD)}
+```
+
+```lean
+/-- Streams of the switch machine's programs. -/
+def switchOut (k : ℕ) (outU outD : List Bool → ℕ → List α) (p : List Bool) (n : ℕ) : List α :=
+  if p.take k = List.replicate k false then outU (p.drop k) n else outD (p.drop k) n
+```
+
+```lean
+theorem isPrefixFree_switchPrograms (k : ℕ) {DU DD : Set (List Bool)} (hU : IsPrefixFree DU)
+    (hD : IsPrefixFree DD) : IsPrefixFree (switchPrograms k DU DD)
+```
+
+```lean
+theorem isProgramMachine_switch (k : ℕ) {U D : MonoMachine α} {DU DD : Set (List Bool)}
+    {outU outD : List Bool → ℕ → List α} (hU : IsProgramMachine U DU outU)
+    (hD : IsProgramMachine D DD outD) :
+    IsProgramMachine (switch k U D) (switchPrograms k DU DD) (switchOut k outU outD)
+```
+
+```lean
+/-- The switch machine's `M` is Armstrong's `P_L` for the language `switchPrograms`. -/
+theorem M_switch_eq_tsum (k : ℕ) {U D : MonoMachine α} {DU DD : Set (List Bool)}
+    {outU outD : List Bool → ℕ → List α} (hU : IsProgramMachine U DU outU)
+    (hD : IsProgramMachine D DD outD) (hDU : IsPrefixFree DU) (hDD : IsPrefixFree DD)
+    {h : List α} (hh : h ≠ []) :
+    M (switch k U D) h = ∑' q : switchPrograms k DU DD,
+      if ∃ n, h <+: switchOut k outU outD q n then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length
+      else 0
+```
+
+```lean
+theorem M_const_of_not_prefix {h x : List α} (hx : ¬x <+: h) : M (MonoMachine.const h) x = 0
+```
+
+```lean
+/-- **Negative test: the factor in invariance depends on the machines.** For a universal `U`,
+letters `a` and `b ≠ b'`, and any `C`, some universal machine predicts `b` after `a` with
+probability less than `2^{-C}` times `U`'s. (Switch to the machine that always writes `a b'`.) -/
+theorem Universal.exists_cond_lt {U : MonoMachine α} (hU : Universal U) {a b b' : α}
+    (hb : b ≠ b') (C : ℕ) : ∃ V, Universal V ∧ cond V [a] [b] < 2⁻¹ ^ C * cond U [a] [b]
+```
+
 
 ## `SOA/Solomonoff/Levin.lean`
-
-```lean
-/-- A table entry: an input word and the output word it currently owns. -/
-abbrev Entry := List Bool × List Bool
-```
-
-```lean
-/-- Each input word passes its output to both of its one-bit extensions. -/
-def inherit (L : List Entry) : List Entry :=
-  L.flatMap fun e => [(e.1 ++ [false], e.2), (e.1 ++ [true], e.2)]
-```
-
-```lean
-theorem mem_inherit {L : List Entry} {e : Entry} :
-    e ∈ inherit L ↔ ∃ e' ∈ L, ∃ b, e = (e'.1 ++ [b], e'.2)
-```
-
-```lean
-theorem countP_inherit (φ : List Bool → Bool) (L : List Entry) :
-    (inherit L).countP (fun e => φ e.2) = 2 * L.countP fun e => φ e.2
-```
-
-```lean
-theorem length_inherit (L : List Entry) : (inherit L).length = 2 * L.length
-```
-
-```lean
-theorem nodup_map_fst_inherit {L : List Entry} (h : (L.map Prod.fst).Nodup) :
-    ((inherit L).map Prod.fst).Nodup
-```
-
-```lean
-/-- Give the first `k` input words that own exactly `y` the output `x` instead. -/
-def promote (k : ℕ) (y x : List Bool) : List Entry → List Entry
-  | [] => []
-  | e :: L =>
-    if e.2 = y ∧ 0 < k then (e.1, x) :: promote (k - 1) y x L else e :: promote k y x L
-```
-
-```lean
-theorem promote_cons_pos {k : ℕ} {y x : List Bool} {e : Entry} (L : List Entry)
-    (h : e.2 = y ∧ 0 < k) : promote k y x (e :: L) = (e.1, x) :: promote (k - 1) y x L
-```
-
-```lean
-theorem promote_cons_neg {k : ℕ} {y x : List Bool} {e : Entry} (L : List Entry)
-    (h : ¬(e.2 = y ∧ 0 < k)) : promote k y x (e :: L) = e :: promote k y x L
-```
-
-```lean
-theorem map_fst_promote (k : ℕ) (y x : List Bool) (L : List Entry) :
-    (promote k y x L).map Prod.fst = L.map Prod.fst
-```
-
-```lean
-theorem length_promote (k : ℕ) (y x : List Bool) (L : List Entry) :
-    (promote k y x L).length = L.length
-```
-
-```lean
-theorem mem_promote {k : ℕ} {y x : List Bool} {L : List Entry} {e : Entry}
-    (he : e ∈ promote k y x L) : e ∈ L ∨ ((e.1, y) ∈ L ∧ e.2 = x)
-```
-
-```lean
-theorem promote_self (k : ℕ) (y : List Bool) (L : List Entry) : promote k y y L = L
-```
-
-```lean
-/-- Promotion does not change the count of a property that `y` and `x` share. -/
-theorem countP_promote_of_eq (φ : List Bool → Bool) {y x : List Bool} (h : φ x = φ y) (k : ℕ)
-    (L : List Entry) :
-    (promote k y x L).countP (fun e => φ e.2) = L.countP fun e => φ e.2
-```
-
-```lean
-/-- Promotion moves `min k (number of owners of y)` words to a property that `x` has and `y`
-lacks. -/
-theorem countP_promote_gain (φ : List Bool → Bool) {y x : List Bool} (hx : φ x = true)
-    (hy : φ y = false) (k : ℕ) (L : List Entry) :
-    (promote k y x L).countP (fun e => φ e.2) =
-      L.countP (fun e => φ e.2) + min k (L.countP fun e => decide (e.2 = y))
-```
-
-```lean
-/-- Promotion removes `min k (number of owners of y)` words from a property that `y` has and
-`x` lacks. -/
-theorem countP_promote_loss (φ : List Bool → Bool) {y x : List Bool} (hx : φ x = false)
-    (hy : φ y = true) (k : ℕ) (L : List Entry) :
-    (promote k y x L).countP (fun e => φ e.2) + min k (L.countP fun e => decide (e.2 = y)) =
-      L.countP fun e => φ e.2
-```
-
-```lean
-theorem prefix_cases (y o : List Bool) :
-    (if y <+: o then 1 else 0 : ℕ) = (if o = y then 1 else 0) +
-      (if y ++ [false] <+: o then 1 else 0) + (if y ++ [true] <+: o then 1 else 0)
-```
-
-```lean
-/-- The owners of exactly `y`, of an extension of `y ++ [false]` and of an extension of
-`y ++ [true]` partition the owners of an extension of `y`. -/
-theorem countP_prefix_eq (y : List Bool) (L : List Entry) :
-    L.countP (fun e => decide (y <+: e.2)) =
-      L.countP (fun e => decide (e.2 = y)) + L.countP (fun e => decide (y ++ [false] <+: e.2)) +
-        L.countP (fun e => decide (y ++ [true] <+: e.2))
-```
-
-```lean
-/-- The output owned by the input word `p` in the table `L` (`[]` if `p` is not a key). -/
-def lookup (L : List Entry) (p : List Bool) : List Bool :=
-  (L.map Prod.snd).getI (@List.idxOf _ instBEqOfDecidableEq p (L.map Prod.fst))
-```
-
-```lean
-/-- Looking a word up in a table with distinct keys. -/
-theorem lookup_eq {L : List Entry} (h : (L.map Prod.fst).Nodup) {p o : List Bool}
-    (hp : (p, o) ∈ L) : lookup L p = o
-```
-
-```lean
-theorem primrec_lookup : Primrec₂ lookup
-```
-
-```lean
-/-- The string whose mass is topped up at stage `t`. Every string is requested at arbitrarily
-late stages (`exists_req_eq`). -/
-def req (t : ℕ) : List Bool := (Encodable.decode (α := List Bool) t.unpair.1).getD []
-```
-
-```lean
-theorem exists_req_eq (x : List Bool) (N : ℕ) : ∃ t, N ≤ t ∧ req t = x
-```
-
-```lean
-/-- The number of the `N` input words that `x` is entitled to at stage `t`:
-`⌊(q x t).1 / (q x t).2 * N⌋`. -/
-def target (t : ℕ) (x : List Bool) (N : ℕ) : ℕ := (q x t).1 * N / (q x t).2
-```
-
-```lean
-/-- One stage: extend every input word by a bit, then promote words owned by the parent of the
-requested string `req t` to `req t`, as many as it is entitled to and the parent can spare. -/
-def step (t : ℕ) (L : List Entry) : List Entry :=
-  promote (target q t (req t) (inherit L).length -
-      (inherit L).countP fun e => decide (req t <+: e.2))
-    (req t).dropLast (req t) (inherit L)
-```
-
-```lean
-/-- The table at level `t`: every input word of length `t` with the output it owns. -/
-def lev : ℕ → List Entry
-  | 0 => [([], [])]
-  | t + 1 => step q t (lev t)
-```
-
-```lean
-/-- The run function of Levin's machine: look the input word up in the table of its level. -/
-def run (p : List Bool) : List Bool := lookup (lev q p.length) p
-```
-
-```lean
-theorem map_fst_step (t : ℕ) (L : List Entry) :
-    (step q t L).map Prod.fst = (inherit L).map Prod.fst
-```
-
-```lean
-theorem nodup_map_fst_lev (t : ℕ) : ((lev q t).map Prod.fst).Nodup
-```
-
-```lean
-theorem mem_map_fst_lev {t : ℕ} {w : List Bool} : w ∈ (lev q t).map Prod.fst ↔ w.length = t
-```
-
-```lean
-theorem length_lev (t : ℕ) : (lev q t).length = 2 ^ t
-```
-
-```lean
-theorem run_eq {p o : List Bool} (h : (p, o) ∈ lev q p.length) : run q p = o
-```
-
-```lean
-theorem mem_lev_run (p : List Bool) : (p, run q p) ∈ lev q p.length
-```
-
-```lean
-theorem length_of_mem_lev {t : ℕ} {e : Entry} (h : e ∈ lev q t) : e.1.length = t
-```
-
-```lean
-/-- Every entry of the next level extends an entry of this level, in input and in output. -/
-theorem exists_of_mem_lev_succ {t : ℕ} {e : Entry} (h : e ∈ lev q (t + 1)) :
-    ∃ p b o, (p, o) ∈ lev q t ∧ e.1 = p ++ [b] ∧ o <+: e.2
-```
-
-```lean
-theorem run_prefix_run_append_singleton (p : List Bool) (b : Bool) :
-    run q p <+: run q (p ++ [b])
-```
-
-```lean
-theorem run_mono (p r : List Bool) (h : p <+: r) : run q p <+: run q r
-```
-
-```lean
-theorem primrec_inherit : Primrec inherit
-```
-
-```lean
-theorem promote_eq_foldl (k : ℕ) (y x : List Bool) (L : List Entry) (acc : List Entry) :
-    (L.foldl (fun (s : ℕ × List Entry) (e : Entry) =>
-      if e.2 = y ∧ 0 < s.1 then (s.1 - 1, s.2 ++ [(e.1, x)]) else (s.1, s.2 ++ [e]))
-      (k, acc)).2 = acc ++ promote k y x L
-```
-
-```lean
-theorem primrec_promote :
-    Primrec fun a : ℕ × List Bool × List Bool × List Entry =>
-      promote a.1 a.2.1 a.2.2.1 a.2.2.2
-```
-
-```lean
-theorem primrec_req : Primrec req
-```
-
-```lean
-theorem primrec_dropLast : Primrec (List.dropLast : List Bool → List Bool)
-```
-
-```lean
-theorem primrec_decide_prefix :
-    Primrec₂ fun (h l : List Bool) => decide (h <+: l)
-```
-
-```lean
-theorem computable_step (hq : Computable₂ q) :
-    Computable fun a : ℕ × List Entry => step q a.1 a.2
-```
-
-```lean
-theorem computable_lev (hq : Computable₂ q) : Computable (lev q)
-```
-
-```lean
-theorem computable_run (hq : Computable₂ q) : Computable (run q)
-```
-
-```lean
-/-- The number of input words of length `t` whose output extends `z`. -/
-def cnt (t : ℕ) (z : List Bool) : ℕ := (lev q t).countP fun e => decide (z <+: e.2)
-```
-
-```lean
-/-- The number of input words of length `t` whose output is exactly `y`: the words that `y` can
-still pass on to its children. -/
-def free (t : ℕ) (y : List Bool) : ℕ := (lev q t).countP fun e => decide (e.2 = y)
-```
-
-```lean
-theorem cnt_zero {z : List Bool} (hz : z ≠ []) : cnt q 0 z = 0
-```
-
-```lean
-theorem cnt_eq_free_add (t : ℕ) (y : List Bool) :
-    cnt q t y = free q t y + cnt q t (y ++ [false]) + cnt q t (y ++ [true])
-```
-
-```lean
-theorem prefix_dropLast_iff {z x : List Bool} (h : z ≠ x) : z <+: x ↔ z <+: x.dropLast
-```
-
-```lean
-theorem cnt_succ_of_ne {t : ℕ} {z : List Bool} (h : z ≠ req t) :
-    cnt q (t + 1) z = 2 * cnt q t z
-```
-
-```lean
-theorem dropLast_ne {x : List Bool} (hx : x ≠ []) : x ≠ x.dropLast := fun h => by
-  have := congrArg List.length h
-  rw [List.length_dropLast] at this
-  have := List.length_pos_iff.2 hx
-  omega
-```
-
-```lean
-theorem cnt_succ_req {t : ℕ} (hx : req t ≠ []) :
-    cnt q (t + 1) (req t) = 2 * cnt q t (req t) +
-      min (target q t (req t) (2 ^ (t + 1)) - 2 * cnt q t (req t))
-        (2 * free q t (req t).dropLast)
-```
-
-```lean
-theorem free_succ_req {t : ℕ} (hx : req t ≠ []) :
-    free q (t + 1) (req t).dropLast +
-      min (target q t (req t) (2 ^ (t + 1)) - 2 * cnt q t (req t))
-        (2 * free q t (req t).dropLast) = 2 * free q t (req t).dropLast
-```
-
-```lean
-/-- The requested string never exceeds its entitlement by being topped up. -/
-theorem cnt_succ_req_le {t : ℕ} (hx : req t ≠ []) :
-    cnt q (t + 1) (req t) ≤ max (2 * cnt q t (req t)) (target q t (req t) (2 ^ (t + 1)))
-```
-
-```lean
-/-- After a top-up, either the requested string has its full entitlement, or its parent has
-nothing left to give: all of the parent's words belong to its two children. -/
-theorem target_le_or_cnt_eq {t : ℕ} (hx : req t ≠ []) :
-    target q t (req t) (2 ^ (t + 1)) ≤ cnt q (t + 1) (req t) ∨
-      cnt q (t + 1) (req t).dropLast = cnt q (t + 1) ((req t).dropLast ++ [false]) +
-        cnt q (t + 1) ((req t).dropLast ++ [true])
-```
-
-```lean
-/-- **Levin's machine** for a computable family `q` of rational lower approximations
-`(q x t).1 / (q x t).2`: at stage `t` it distributes the `2 ^ t` input words of length `t` among
-the output strings so that the share of each string follows its approximation. -/
-def levinMachine {q : List Bool → ℕ → ℕ × ℕ} (hq : Computable₂ q) : MonoMachine Bool where
-  run := run q
-  mono := run_mono q
-  comp := computable_run hq
-```
-
-```lean
-theorem prefixCount_levinMachine (z : List Bool) (t : ℕ) :
-    prefixCount (levinMachine hq) z t = cnt q t z
-```
-
-```lean
-/-- The mass of `z` in Levin's machine is the limit of its shares of the input words. -/
-theorem M_levinMachine (z : List Bool) :
-    M (levinMachine hq) z = ⨆ t, (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t
-```
-
-```lean
-theorem cnt_mul_le_M (z : List Bool) (t : ℕ) :
-    (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t ≤ M (levinMachine hq) z
-```
-
-```lean
-theorem monotone_cnt_mul (z : List Bool) : Monotone fun t => (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t
-```
-
-```lean
-/-- `⌊a/d · 2ⁿ⌋ / 2ⁿ ≤ a/d < (⌊a/d · 2ⁿ⌋ + 1) / 2ⁿ`, in `ℝ≥0∞`, for a finite fraction. -/
-theorem floor_bounds (a d n : ℕ) (h : (a : ℝ≥0∞) / d ≠ ⊤) :
-    ((a * 2 ^ n / d : ℕ) : ℝ≥0∞) * 2⁻¹ ^ n ≤ (a : ℝ≥0∞) / d ∧
-      (a : ℝ≥0∞) / d < (((a * 2 ^ n / d : ℕ) : ℝ≥0∞) + 1) * 2⁻¹ ^ n
-```
-
-```lean
-theorem approx_le (x : List Bool) (n : ℕ) : ((q x n).1 : ℝ≥0∞) / (q x n).2 ≤ ν x
-```
-
-```lean
-theorem approx_ne_top (x : List Bool) (n : ℕ) : ((q x n).1 : ℝ≥0∞) / (q x n).2 ≠ ⊤
-```
-
-```lean
-theorem two_mul_cast_mul (c t : ℕ) :
-    ((2 * c : ℕ) : ℝ≥0∞) * 2⁻¹ ^ (t + 1) = (c : ℝ≥0∞) * 2⁻¹ ^ t
-```
-
-```lean
-/-- No nonempty string ever holds more than its mass. -/
-theorem cnt_mul_le {z : List Bool} (hz : z ≠ []) (t : ℕ) :
-    (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t ≤ ν z
-```
-
-```lean
-theorem M_levinMachine_le {z : List Bool} (hz : z ≠ []) : M (levinMachine hq) z ≤ ν z
-```
-
-```lean
-/-- The inductive step of Levin's theorem: if the parent `y` holds at least the mass of its two
-children, then the child `y ++ [b]` reaches its full mass. Otherwise its approximations
-eventually exceed its share by a fixed margin, so at every late request the parent must have
-run out of words; but then the parent's mass is at most the child's share plus the sibling's
-mass, which is too little. -/
-theorem le_M_levinMachine_append (y : List Bool) (b : Bool)
-    (hpar : ν (y ++ [b]) + ν (y ++ [!b]) ≤ M (levinMachine hq) y) :
-    ν (y ++ [b]) ≤ M (levinMachine hq) (y ++ [b])
-```
-
-```lean
-theorem -/
-```
-
-```lean
-/-- A semimeasure on bit strings is bounded by its value at the empty string. -/
-theorem le_nil_of_superadditive {ν : List Bool → ℝ≥0∞}
-    (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) (x : List Bool) : ν x ≤ ν []
-```
-
-```lean
-/-- **Levin's theorem** (the converse half of Müller's Theorem 2.4). Every lower semicomputable
-semimeasure `ν` on bit strings is the semimeasure of a monotone machine, on all nonempty
-strings. At the empty string `M T [] = 1` for every machine, while `ν []` may be smaller. -/
-theorem exists_monoMachine_M_eq_of_ne_nil {ν : List Bool → ℝ≥0∞} (hν : LowerSemicomputable ν)
-    (hnil : ν [] ≤ 1) (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) :
-    ∃ T : MonoMachine Bool, ∀ x, x ≠ [] → M T x = ν x
-```
-
-```lean
-/-- **Levin's theorem**, normalised form: a lower semicomputable semimeasure with `ν [] = 1` is
-exactly `M T` for a monotone machine `T`. -/
-theorem exists_monoMachine_M_eq {ν : List Bool → ℝ≥0∞} (hν : LowerSemicomputable ν)
-    (hnil : ν [] = 1) (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) :
-    ∃ T : MonoMachine Bool, M T = ν
-```
-
-```lean
-/-- **The semimeasures of monotone machines are exactly the lower semicomputable semimeasures**
-with value `1` at the empty string (Zvonkin–Levin). -/
-theorem exists_monoMachine_M_eq_iff {ν : List Bool → ℝ≥0∞} :
-    (∃ T : MonoMachine Bool, M T = ν) ↔
-      LowerSemicomputable ν ∧ ν [] = 1 ∧ ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x
-```
-
-```lean
-theorem provides one. -/
-```
-
-
-## `SOA/Solomonoff/LevinAlphabet.lean`
-
-```lean
-theorem for countable and finite alphabets
-```
-
-```lean
-inductive step then reads: if the parent holds at
-least `∑' a, ν (y ++ [a])`, every child reaches its mass
-(`LevinAlphabet.le_M_levinAlphabetMachine_append`).
-```
-
-```lean
-theorem of `SOA.Solomonoff.Levin` is the case `α = Bool` (closing
-  `example`), and the uniform measure on a three-letter alphabet is a lower semicomputable
-  semimeasure to which the finite-alphabet form applies (closing `example`).
-```
 
 ```lean
 theorem is usually attributed to Levin (A. K. Zvonkin and L. A. Levin, *The complexity of
@@ -22131,26 +17986,26 @@ theorem target_le_or_free_eq_zero {t : ℕ} (hx : req α t ≠ []) :
 /-- **Levin's machine** for a computable family `q` of rational lower approximations
 `(q x t).1 / (q x t).2`: at stage `t` it distributes the `2 ^ t` input words of length `t` among
 the output strings so that the share of each string follows its approximation. -/
-def levinAlphabetMachine {q : List α → ℕ → ℕ × ℕ} (hq : Computable₂ q) : MonoMachine α where
+def levinMachine {q : List α → ℕ → ℕ × ℕ} (hq : Computable₂ q) : MonoMachine α where
   run := run q
   mono := run_mono q
   comp := computable_run hq
 ```
 
 ```lean
-theorem prefixCount_levinAlphabetMachine (z : List α) (t : ℕ) :
-    prefixCount (levinAlphabetMachine hq) z t = cnt q t z
+theorem prefixCount_levinMachine (z : List α) (t : ℕ) :
+    prefixCount (levinMachine hq) z t = cnt q t z
 ```
 
 ```lean
 /-- The mass of `z` in Levin's machine is the limit of its shares of the input words. -/
-theorem M_levinAlphabetMachine (z : List α) :
-    M (levinAlphabetMachine hq) z = ⨆ t, (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t
+theorem M_levinMachine (z : List α) :
+    M (levinMachine hq) z = ⨆ t, (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t
 ```
 
 ```lean
 theorem cnt_mul_le_M (z : List α) (t : ℕ) :
-    (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t ≤ M (levinAlphabetMachine hq) z
+    (cnt q t z : ℝ≥0∞) * 2⁻¹ ^ t ≤ M (levinMachine hq) z
 ```
 
 ```lean
@@ -22184,7 +18039,7 @@ theorem cnt_mul_le {z : List α} (hz : z ≠ []) (t : ℕ) :
 ```
 
 ```lean
-theorem M_levinAlphabetMachine_le {z : List α} (hz : z ≠ []) : M (levinAlphabetMachine hq) z ≤ ν z
+theorem M_levinMachine_le {z : List α} (hz : z ≠ []) : M (levinMachine hq) z ≤ ν z
 ```
 
 ```lean
@@ -22193,9 +18048,9 @@ children, then the child `y ++ [b]` reaches its full mass. Otherwise its approxi
 eventually exceed its share by a fixed margin, so at every late request the parent must have
 run out of words; but then the parent's mass is at most the child's share plus the mass of the
 other children, which is too little. -/
-theorem le_M_levinAlphabetMachine_append (y : List α) (b : α)
-    (hpar : ∑' a, ν (y ++ [a]) ≤ M (levinAlphabetMachine hq) y) :
-    ν (y ++ [b]) ≤ M (levinAlphabetMachine hq) (y ++ [b])
+theorem le_M_levinMachine_append (y : List α) (b : α)
+    (hpar : ∑' a, ν (y ++ [a]) ≤ M (levinMachine hq) y) :
+    ν (y ++ [b]) ≤ M (levinMachine hq) (y ++ [b])
 ```
 
 ```lean
@@ -22264,7 +18119,31 @@ theorem exists_monoMachine_M_eq_iff_sum_le {ν : List α → ℝ≥0∞} :
 ```
 
 ```lean
-theorem of `SOA.Solomonoff.Levin` is the case `α = Bool`. -/
+/-- A semimeasure on bit strings is bounded by its value at the empty string. -/
+theorem le_nil_of_superadditive (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x)
+    (x : List Bool) : ν x ≤ ν []
+```
+
+```lean
+/-- **Levin's theorem** for bit strings (the converse half of Müller's Theorem 2.4): every lower
+semicomputable semimeasure is `M T` on all nonempty strings. -/
+theorem exists_monoMachine_M_eq_of_ne_nil (hν : LowerSemicomputable ν) (hnil : ν [] ≤ 1)
+    (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) :
+    ∃ T : MonoMachine Bool, ∀ x, x ≠ [] → M T x = ν x
+```
+
+```lean
+/-- **Levin's theorem** for bit strings, normalised form. -/
+theorem exists_monoMachine_M_eq (hν : LowerSemicomputable ν) (hnil : ν [] = 1)
+    (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) : ∃ T : MonoMachine Bool, M T = ν
+```
+
+```lean
+/-- **The semimeasures of monotone machines on bits are exactly the lower semicomputable
+semimeasures** with value `1` at the empty string (Zvonkin–Levin). -/
+theorem exists_monoMachine_M_eq_iff :
+    (∃ T : MonoMachine Bool, M T = ν) ↔
+      LowerSemicomputable ν ∧ ν [] = 1 ∧ ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x
 ```
 
 ```lean
@@ -22599,37 +18478,6 @@ theorem M_firstBit_true : M firstBit [true] = 2⁻¹
 ```
 
 
-## `SOA/Solomonoff/Merging.lean`
-
-```lean
-theorem of `SOA.Solomonoff.Convergence` and its almost-sure form in
-`SOA.Solomonoff.Muller.AlmostSure` concern the prediction of the *next bit* along the realised
-sequence. The files imported here extend this to predictions about the whole future.
-```
-
-```lean
-theorem on the Cantor space
-  (`ae_tendsto_cylAverage`).
-* `SOA.Solomonoff.Merging.BlackwellDubins`: merging of opinions for binary sequences. If
-  `P ≪ Q`, the conditional distributions given the first `n` bits merge in total variation,
-  `P`-almost surely (`ae_tendsto_condVariation`); the hypothesis cannot be dropped
-  (`not_ae_tendsto_condVariation_dirac`).
-* `SOA.Solomonoff.Merging.Semimeasure`: a semimeasure that dominates a measure predicts the
-  next `k` bits as the measure does, asymptotically and uniformly in `k` (`ae_mergesAlong`), and
-  asymptotically leaks no mass over any horizon (`ae_tendsto_measurePart_div`).
-* `SOA.Solomonoff.Merging.Muller`: Müller's Lemma 4.3 and Theorems 4.4 and 5.2 (*Law without
-  law*, Quantum 4, 301 (2020)) for continuations of every length, for a universal `M`, for the
-  algorithmic prior, and for every lower semicomputable measure.
-```
-
-```lean
-theorem bounds the summed expected squared errors by
-`log (1/c) / 2`; the analogous bound for `k`-step predictions (by a block chain rule for the
-relative entropy and Pinsker's inequality on `2^k` outcomes) is not formalised.
--/
-```
-
-
 ## `SOA/Solomonoff/Merging/BlackwellDubins.lean`
 
 ```lean
@@ -22823,7 +18671,7 @@ theorem integrable_comp_take [IsFiniteMeasure Q] (G : List Bool → ℝ) (n : �
 theorem setIntegral_take_mem {g : Tape → ℝ} (hg : Integrable g Q) (n : ℕ)
     (S : Set (List Bool)) :
     ∫ ω in {ω | ω.take n ∈ S}, g ω ∂Q =
-      ∑ x ∈ wordsOfLength n, if x ∈ S then ∫ ω in cyl x, g ω ∂Q else 0
+      ∑ x ∈ words Bool n, if x ∈ S then ∫ ω in cyl x, g ω ∂Q else 0
 ```
 
 ```lean
@@ -22837,13 +18685,13 @@ theorem setIntegral_cyl_comp_take (G : List Bool → ℝ) {x : List Bool} {n : �
 theorem setIntegral_comp_take [IsFiniteMeasure Q] (G : List Bool → ℝ) (n : ℕ)
     (S : Set (List Bool)) :
     ∫ ω in {ω | ω.take n ∈ S}, G (ω.take n) ∂Q =
-      ∑ x ∈ wordsOfLength n, if x ∈ S then G x * Q.real (cyl x) else 0
+      ∑ x ∈ words Bool n, if x ∈ S then G x * Q.real (cyl x) else 0
 ```
 
 ```lean
 /-- The integral of a function of the first `n` bits is a sum over the words of length `n`. -/
 theorem integral_comp_take [IsFiniteMeasure Q] (G : List Bool → ℝ) (n : ℕ) :
-    ∫ ω, G (ω.take n) ∂Q = ∑ x ∈ wordsOfLength n, G x * Q.real (cyl x)
+    ∫ ω, G (ω.take n) ∂Q = ∑ x ∈ words Bool n, G x * Q.real (cyl x)
 ```
 
 ```lean
@@ -22884,140 +18732,6 @@ theorem ae_tendsto_cylAverage {g : Tape → ℝ} (hg : Integrable g Q) :
 ```
 
 
-## `SOA/Solomonoff/Merging/Muller.lean`
-
-```lean
-/-- Merging for all horizons contains the one-step statement of `PredictsAlong`. -/
-theorem MergesAlong.predictsAlong {ν μ : List Bool → ℝ} {z : Tape} (h : MergesAlong ν μ z) :
-    PredictsAlong ν μ z := fun b => h.tendsto_condWord_sub [b]
-```
-
-```lean
-theorem condWord_toReal_M (U : MonoMachine Bool) (x y : List Bool) :
-    condWord (fun x => (M U x).toReal) x y = (cond U x y).toReal
-```
-
-```lean
-/-- **Solomonoff induction for continuations of every length** (Müller, Lemma 4.3, general
-form). If the semimeasure `ν` dominates the measure `M T`, then along almost every output stream
-of `T` the predictions of `ν` for the next `k` bits merge with the true conditional
-probabilities, uniformly in `k`. -/
-theorem ae_law_mergesAlong {ν : List Bool → ℝ} (hT : IsBitMeasure fun x => (M T x).toReal)
-    (hν : IsBitSemimeasure ν) {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * (M T x).toReal ≤ ν x) :
-    ∀ᵐ z ∂T.law, MergesAlong ν (fun x => (M T x).toReal) z
-```
-
-```lean
-/-- A universal `M` merges with every machine-computed measure, for all horizons. -/
-theorem Universal.ae_law_mergesAlong_M (hU : Universal U)
-    (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∀ᵐ z ∂T.law, MergesAlong (fun x => (M U x).toReal) (fun x => (M T x).toReal) z
-```
-
-```lean
-/-- The algorithmic prior of a universal machine merges with every machine-computed measure, for
-all horizons. -/
-theorem Universal.ae_law_mergesAlong_algPrior (hU : Universal U)
-    (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∀ᵐ z ∂T.law,
-      MergesAlong (fun x => (algPrior U x).toReal) (fun x => (M T x).toReal) z
-```
-
-```lean
-/-- Asymptotic normalisation of a universal `M` for every horizon: along almost every stream of
-a machine-computed measure, `M U` gives the continuations by `k` bits total probability tending
-to `1`, uniformly in `k`. -/
-theorem Universal.ae_law_eventually_sum_cond_ge (hU : Universal U)
-    (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∀ᵐ z ∂T.law, ∀ ε > 0, ∀ᶠ n in atTop, ∀ k,
-      1 - ε ≤ ∑ y ∈ wordsOfLength k, (cond U (z.take n) y).toReal
-```
-
-```lean
-/-- The law of a machine-computed measure is absolutely continuous with respect to the
-algorithmic prior of a universal machine. -/
-theorem Universal.law_absolutelyContinuous_algPriorMeasure (hU : Universal U)
-    (hT : IsBitMeasure fun x => (M T x).toReal) : T.law ≪ algPriorMeasure U
-```
-
-```lean
-/-- **Merging of opinions for the algorithmic prior.** As measures on infinite sequences, the
-algorithmic prior of a universal machine and any machine-computed measure merge in total
-variation: along almost every stream of the latter, their conditional probabilities of *every*
-event about the stream come together. -/
-theorem Universal.ae_law_tendsto_condVariation_algPriorMeasure (hU : Universal U)
-    (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∀ᵐ z ∂T.law,
-      Tendsto (fun n => condVariation T.law (algPriorMeasure U) (z.take n)) atTop (𝓝 0)
-```
-
-```lean
-/-- **Emergence of objective reality for continuations of every length** (Müller,
-Theorem 5.2; the setting is that of `emergence_of_objective_reality`). With `P₃ʳᵈ = M B`
-probability one, the first-person predictions `P₁ˢᵗ` for the next `k` observations, made with
-the algorithmic prior of a universal `U` or with `M U` itself, merge with the third-person
-probabilities, uniformly in `k`; and as measures on sequences the algorithmic prior and `B.law`
-merge in total variation. -/
-theorem emergence_of_objective_reality_mergesAlong {B : MonoMachine Bool} (hU : Universal U)
-    (hB : IsBitMeasure fun x => (M B x).toReal) :
-    ∀ᵐ z ∂B.law,
-      MergesAlong (fun x => (algPrior U x).toReal) (fun x => (M B x).toReal) z ∧
-      MergesAlong (fun x => (M U x).toReal) (fun x => (M B x).toReal) z ∧
-      Tendsto (fun n => condVariation B.law (algPriorMeasure U) (z.take n)) atTop (𝓝 0)
-```
-
-```lean
-/-- **Asymptotic computability of statistics for continuations of every length** (Müller,
-Theorem 4.4). Let `U` be universal and simulate after the program `w` a machine `T` that
-computes a measure. Then with probability at least `2^{-|w|}` under the algorithmic prior of
-`U`, the predictions of the algorithmic prior (and of `M U`) for the next `k` bits merge with
-those of `M T`, uniformly in `k`. -/
-theorem Simulates.algPriorMeasure_mergesAlong_ge {w : List Bool} (hU : Universal U)
-    (hs : Simulates U T w) (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ w.length ≤ algPriorMeasure U S ∧
-      ∀ z ∈ S, MergesAlong (fun x => (algPrior U x).toReal) (fun x => (M T x).toReal) z ∧
-        MergesAlong (fun x => (M U x).toReal) (fun x => (M T x).toReal) z
-```
-
-```lean
-/-- **Solomonoff induction and emergence of objective reality** (Müller, Lemma 4.3 and
-Theorem 5.2) for an arbitrary lower semicomputable measure `μ` and continuations of every
-length: with `μ`-probability one, the predictions of the algorithmic prior of a universal
-machine, and those of its semimeasure `M U`, for the next `k` bits merge with those of `μ`,
-uniformly in `k`; and the algorithmic prior merges with `μ` in total variation. -/
-theorem Universal.ae_seqMeasure_mergesAlong (hU : Universal U) :
-    ∀ᵐ z ∂seqMeasure μ,
-      MergesAlong (fun x => (algPrior U x).toReal) (fun x => (μ x).toReal) z ∧
-      MergesAlong (fun x => (M U x).toReal) (fun x => (μ x).toReal) z ∧
-      Tendsto (fun n => condVariation (seqMeasure μ) (algPriorMeasure U) (z.take n))
-        atTop (𝓝 0)
-```
-
-```lean
-/-- **Asymptotic computability of statistics** (Müller, Theorem 4.4) for an arbitrary lower
-semicomputable measure `μ` and continuations of every length: there is a constant `K` such that
-with probability at least `2^{-K}` under the algorithmic prior, its predictions for the next `k`
-bits merge with those of `μ`, uniformly in `k`. -/
-theorem Universal.algPriorMeasure_mergesAlong_ge (hU : Universal U) :
-    ∃ K : ℕ, ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ K ≤ algPriorMeasure U S ∧
-      ∀ z ∈ S, MergesAlong (fun x => (algPrior U x).toReal) (fun x => (μ x).toReal) z
-```
-
-```lean
-theorem condWord_copyMachine (x y : List Bool) :
-    condWord (fun x => (M copyMachine x).toReal) x y = 2⁻¹ ^ y.length
-```
-
-```lean
-/-- A universal `M` learns the fair coin, for continuations of every length: on almost every
-sequence of fair coin flips, the probability it predicts for each continuation `y` tends to
-`2^{-|y|}`. -/
-theorem Universal.ae_tendsto_cond_copy_word (hU : Universal U) :
-    ∀ᵐ ω ∂tapeMeasure, ∀ y : List Bool,
-      Tendsto (fun n => (cond U (ω.take n) y).toReal) atTop (𝓝 (2⁻¹ ^ y.length))
-```
-
-
 ## `SOA/Solomonoff/Merging/Semimeasure.lean`
 
 ```lean
@@ -23037,7 +18751,7 @@ noncomputable def condWord (ν : List Bool → ℝ) (x y : List Bool) : ℝ := �
 /-- The `ℓ¹` distance between the predictions of `ν` and of `μ` for the next `k` bits after
 `x`. -/
 noncomputable def blockDist (ν μ : List Bool → ℝ) (x : List Bool) (k : ℕ) : ℝ :=
-  ∑ y ∈ wordsOfLength k, |condWord ν x y - condWord μ x y|
+  ∑ y ∈ words Bool k, |condWord ν x y - condWord μ x y|
 ```
 
 ```lean
@@ -23074,28 +18788,28 @@ theorem MergesAlong.tendsto_condWord_sub (h : MergesAlong ν μ z) (y : List Boo
 ```
 
 ```lean
-theorem sum_wordsOfLength_zero (f : List Bool → ℝ) : ∑ y ∈ wordsOfLength 0, f y = f []
+theorem sum_words_bool_zero (f : List Bool → ℝ) : ∑ y ∈ words Bool 0, f y = f []
 ```
 
 ```lean
 /-- A superadditive function loses mass along continuations. -/
-theorem sum_wordsOfLength_append_le {f : List Bool → ℝ}
+theorem sum_words_bool_append_le {f : List Bool → ℝ}
     (hf : ∀ x, f (x ++ [false]) + f (x ++ [true]) ≤ f x) (x : List Bool) (k : ℕ) :
-    ∑ y ∈ wordsOfLength k, f (x ++ y) ≤ f x
+    ∑ y ∈ words Bool k, f (x ++ y) ≤ f x
 ```
 
 ```lean
 /-- An additive function keeps its mass along continuations. -/
-theorem sum_wordsOfLength_append_eq {f : List Bool → ℝ}
+theorem sum_words_bool_append_eq {f : List Bool → ℝ}
     (hf : ∀ x, f (x ++ [false]) + f (x ++ [true]) = f x) (x : List Bool) (k : ℕ) :
-    ∑ y ∈ wordsOfLength k, f (x ++ y) = f x
+    ∑ y ∈ words Bool k, f (x ++ y) = f x
 ```
 
 ```lean
 /-- A sum over words of length `k + 1` is a sum over the first bit and words of length `k`. -/
-theorem sum_wordsOfLength_succ_cons (g : List Bool → ℝ) (k : ℕ) :
-    ∑ y ∈ wordsOfLength (k + 1), g y =
-      ∑ w ∈ wordsOfLength k, (g (false :: w) + g (true :: w))
+theorem sum_words_bool_succ_cons (g : List Bool → ℝ) (k : ℕ) :
+    ∑ y ∈ words Bool (k + 1), g y =
+      ∑ w ∈ words Bool k, (g (false :: w) + g (true :: w))
 ```
 
 ```lean
@@ -23105,13 +18819,13 @@ theorem condWord_measureReal_cyl (x y : List Bool) :
 
 ```lean
 theorem sum_cond_cyl_append (x : List Bool) {k : ℕ} {S : Finset (List Bool)}
-    (hS : S ⊆ wordsOfLength k) :
+    (hS : S ⊆ words Bool k) :
     ∑ y ∈ S, P[|cyl x].real (cyl (x ++ y)) = P[|cyl x].real (⋃ y ∈ S, cyl (x ++ y))
 ```
 
 ```lean
 theorem abs_sum_condWord_sub_le (x : List Bool) {k : ℕ} {S : Finset (List Bool)}
-    (hS : S ⊆ wordsOfLength k) :
+    (hS : S ⊆ words Bool k) :
     |∑ y ∈ S, (condWord (fun x => P.real (cyl x)) x y -
       condWord (fun x => Q.real (cyl x)) x y)| ≤ condVariation P Q x
 ```
@@ -23136,22 +18850,22 @@ theorem ae_mergesAlong_of_absolutelyContinuous (hPQ : P ≪ Q) :
 /-- The largest measure below the semimeasure `ν`: `measurePart ν x` is the limit, as `k → ∞`,
 of the mass that `ν` gives to the continuations of `x` by `k` bits. -/
 noncomputable def measurePart (ν : List Bool → ℝ) (x : List Bool) : ℝ :=
-  ⨅ k, ∑ y ∈ wordsOfLength k, ν (x ++ y)
+  ⨅ k, ∑ y ∈ words Bool k, ν (x ++ y)
 ```
 
 ```lean
 theorem IsBitSemimeasure.antitone_sum_append (x : List Bool) :
-    Antitone fun k => ∑ y ∈ wordsOfLength k, ν (x ++ y)
+    Antitone fun k => ∑ y ∈ words Bool k, ν (x ++ y)
 ```
 
 ```lean
 theorem IsBitSemimeasure.bddBelow_sum_append (x : List Bool) :
-    BddBelow (Set.range fun k => ∑ y ∈ wordsOfLength k, ν (x ++ y))
+    BddBelow (Set.range fun k => ∑ y ∈ words Bool k, ν (x ++ y))
 ```
 
 ```lean
 theorem IsBitSemimeasure.tendsto_sum_append (x : List Bool) :
-    Tendsto (fun k => ∑ y ∈ wordsOfLength k, ν (x ++ y)) atTop (𝓝 (measurePart ν x))
+    Tendsto (fun k => ∑ y ∈ words Bool k, ν (x ++ y)) atTop (𝓝 (measurePart ν x))
 ```
 
 ```lean
@@ -23177,13 +18891,13 @@ theorem le_measurePart {μ : List Bool → ℝ} (hμ : IsBitMeasure μ) {c : ℝ
 ```lean
 /-- The total mass that `ν` leaks below the words of length `n` tends to `0`. -/
 theorem IsBitSemimeasure.tendsto_sum_sub_measurePart :
-    Tendsto (fun n => ∑ x ∈ wordsOfLength n, (ν x - measurePart ν x)) atTop (𝓝 0)
+    Tendsto (fun n => ∑ x ∈ words Bool n, (ν x - measurePart ν x)) atTop (𝓝 0)
 ```
 
 ```lean
 /-- A semimeasure gives the continuations of `x` by `k` bits total probability at most `1`. -/
 theorem IsBitSemimeasure.sum_condWord_le_one {ν : List Bool → ℝ} (hν : IsBitSemimeasure ν)
-    (x : List Bool) (k : ℕ) : ∑ y ∈ wordsOfLength k, condWord ν x y ≤ 1
+    (x : List Bool) (k : ℕ) : ∑ y ∈ words Bool k, condWord ν x y ≤ 1
 ```
 
 ```lean
@@ -23200,7 +18914,7 @@ Then `δ(z₁…zₙ) / P(z₁…zₙ)` (a nonnegative supermartingale under `P`
 `P`-almost every sequence `z`. -/
 theorem ae_tendsto_div_prefixMass (P : Measure Tape) [IsFiniteMeasure P] {δ : List Bool → ℝ}
     (h0 : ∀ x, 0 ≤ δ x) (hsub : ∀ x, δ (x ++ [false]) + δ (x ++ [true]) ≤ δ x)
-    (hlim : Tendsto (fun n => ∑ x ∈ wordsOfLength n, δ x) atTop (𝓝 0)) :
+    (hlim : Tendsto (fun n => ∑ x ∈ words Bool n, δ x) atTop (𝓝 0)) :
     ∀ᵐ z ∂P, Tendsto (fun n => δ (z.take n) / prefixMass P (z.take n)) atTop (𝓝 0)
 ```
 
@@ -23233,7 +18947,7 @@ semimeasure gives to the continuations by `k` bits tends to `1`, uniformly in `k
 most `1` by `IsBitSemimeasure.sum_condWord_le_one`.) -/
 theorem ae_eventually_sum_condWord_ge :
     ∀ᵐ z ∂P, ∀ ε > 0, ∀ᶠ n in atTop, ∀ k,
-      1 - ε ≤ ∑ y ∈ wordsOfLength k, condWord ν (z.take n) y
+      1 - ε ≤ ∑ y ∈ words Bool k, condWord ν (z.take n) y
 ```
 
 ```lean
@@ -23252,6 +18966,23 @@ theorem
 * His postulates use the *algorithmic prior* `P`, the Solomonoff normalisation of `M`. Here it is
   `algPrior U` as a function on strings, with its transition probabilities `normCond`, and as a
   measure on infinite sequences, `algPriorMeasure U` (`SOA.Solomonoff.Muller.PriorMeasure`).
+  Each prediction theorem is stated once, for every semimeasure `ν` dominating `M U`; `M U`
+  itself (`hM := fun _ => le_rfl`) and `algPrior U` (`hM := toReal_M_le_algPrior U`) are
+  instances.
+```
+
+```lean
+theorem on the Cantor space
+  (`ae_tendsto_cylAverage`).
+* `SOA.Solomonoff.Merging.BlackwellDubins`: if `P ≪ Q`, the conditional distributions merge in
+  total variation, `P`-almost surely (`ae_tendsto_condVariation`); the hypothesis cannot be
+  dropped (`not_ae_tendsto_condVariation_dirac`).
+* `SOA.Solomonoff.Merging.Semimeasure`: a semimeasure dominating a measure predicts the next `k`
+  bits as the measure does, asymptotically and uniformly in `k` (`ae_mergesAlong`), and leaks no
+  mass over any horizon (`ae_tendsto_measurePart_div`).
+* `SOA.Solomonoff.Convergence`: the `k`-step rate,
+  `∑_n E_μ [blockL1Dist ^ 2] ≤ 2 k log (1/c)` (`sum_expectedSqBlockDist_le`), with a matching
+  lower bound.
 ```
 
 
@@ -23273,7 +19004,7 @@ noncomputable def normCondBit (ν : List Bool → ℝ) (x : List Bool) (b : Bool
 ```lean
 /-- The `μ`-expected squared difference of the two predictions of the bit `b` at step `t`. -/
 noncomputable def expectedSqErrorBit (μ ν : List Bool → ℝ) (b : Bool) (t : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength t, μ x * (condBit μ x b - condBit ν x b) ^ 2
+  ∑ x ∈ words Bool t, μ x * (condBit μ x b - condBit ν x b) ^ 2
 ```
 
 ```lean
@@ -23351,7 +19082,7 @@ theorem measurable_comp_take {β : Type*} [MeasurableSpace β] (G : List Bool �
 ```lean
 /-- An integral of a function of the first `t` bits is a finite sum over words. -/
 theorem lintegral_comp_take (t : ℕ) (G : List Bool → ℝ≥0∞) :
-    ∫⁻ ω, G (ω.take t) ∂P = ∑ x ∈ wordsOfLength t, G x * P {ω | ω.take t = x}
+    ∫⁻ ω, G (ω.take t) ∂P = ∑ x ∈ words Bool t, G x * P {ω | ω.take t = x}
 ```
 
 ```lean
@@ -23404,215 +19135,99 @@ theorem ae_tendsto_normCondBit_sub :
 ## `SOA/Solomonoff/Muller/Emergence.lean`
 
 ```lean
-/-- Outputs of the same length produced on one tape are equal. -/
-theorem Produces.eq_of_length_eq {α : Type} [Primcodable α] {U : MonoMachine α} {x y : List α}
-    {ω : Tape} (hx : ω ∈ Produces U x) (hy : ω ∈ Produces U y) (hl : x.length = y.length) :
-    x = y
+theorem condWord_toReal_M (U : MonoMachine Bool) (x y : List Bool) :
+    condWord (fun x => (M U x).toReal) x y = (cond U x y).toReal
 ```
 
 ```lean
-/-- The output stream of `T` on the tape `ω`: its `i`-th bit is the `i`-th bit that `T` ever
-writes (and `false` if `T` writes at most `i` bits; see `MonoMachine.OutputsForever`). -/
-noncomputable def MonoMachine.outSeq (T : MonoMachine Bool) (ω : Tape) : Tape := fun i =>
-  if h : ∃ n, i < (T.run (ω.take n)).length then
-    (T.run (ω.take (Nat.find h)))[i]'(Nat.find_spec h)
-  else false
+/-- **Solomonoff induction for continuations of every length** (Müller, Lemma 4.3). Let `ν` be a
+semimeasure dominating `M U` for a universal `U`, and let `T` compute a measure. Along almost
+every output stream of `T`, the predictions of `ν` for the next `k` bits merge with the true
+conditional probabilities, uniformly in `k`. -/
+theorem Universal.ae_law_mergesAlong :
+    ∀ᵐ z ∂T.law, MergesAlong ν (fun x => (M T x).toReal) z
 ```
 
 ```lean
-/-- The output of `T` on `ω` grows without bound. -/
-def MonoMachine.OutputsForever (T : MonoMachine Bool) (ω : Tape) : Prop :=
-  ∀ n, ∃ m, n ≤ (T.run (ω.take m)).length
+/-- **Emergence of objective reality** (Müller, Theorem 5.2), for continuations of every length.
+Assumption 5.1 is made precise as follows. Bob's third-person description, the computational
+process of Alice's world followed by the locator function `f_B`, is a monotone machine `B` driven
+by fair coin flips whose output (Bob's observer state) keeps growing: `M B` is a measure, which
+holds in particular if the output grows on every tape (`isBitMeasure_of_outputsForever`).
+`P₃ʳᵈ` is `M B`, the law of Bob's stream is `B.law`, and `P₁ˢᵗ` is the algorithmic prior
+`algPrior U` of a universal `U`. Then with `P₃ʳᵈ`-probability one the first-person predictions
+for the next `k` observations merge with the third-person ones, uniformly in `k`. As measures on
+sequences the two merge in total variation as well
+(`Universal.ae_law_tendsto_condVariation_algPriorMeasure`). -/
+theorem Universal.ae_law_mergesAlong_algPrior (hU : Universal U)
+    (hB : IsBitMeasure fun x => (M T x).toReal) :
+    ∀ᵐ z ∂T.law,
+      MergesAlong (fun x => (algPrior U x).toReal) (fun x => (M T x).toReal) z
 ```
 
 ```lean
-theorem outSeq_eq_getElem (h : ω ∈ Produces T x) {i : ℕ} (hi : i < x.length) :
-    T.outSeq ω i = x[i]
-```
-
-```lean
-/-- Whatever `T` produces is a prefix of its output stream. -/
-theorem take_outSeq_of_mem_produces (h : ω ∈ Produces T x) : (T.outSeq ω).take x.length = x
-```
-
-```lean
-theorem exists_mem_produces_of_le {n m : ℕ} (h : n ≤ (T.run (ω.take m)).length) :
-    ∃ x, x.length = n ∧ ω ∈ Produces T x
-```
-
-```lean
-theorem MonoMachine.OutputsForever.exists_mem_produces (h : T.OutputsForever ω) (n : ℕ) :
-    ∃ x, x.length = n ∧ ω ∈ Produces T x
-```
-
-```lean
-/-- Conversely, a prefix of the output stream is produced, once the output is long enough. -/
-theorem mem_produces_of_take_outSeq {m : ℕ} (hm : x.length ≤ (T.run (ω.take m)).length)
-    (h : (T.outSeq ω).take x.length = x) : ω ∈ Produces T x
-```
-
-```lean
-theorem measurable_outSeq (T : MonoMachine Bool) : Measurable T.outSeq
-```
-
-```lean
-/-- The distribution of the output stream of `T` on a fair-coin tape. -/
-noncomputable def MonoMachine.law (T : MonoMachine Bool) : Measure Tape :=
-  tapeMeasure.map T.outSeq
-```
-
-```lean
-/-- If `M T` is a measure, then `T` almost surely writes an infinite stream. -/
-theorem ae_outputsForever (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∀ᵐ ω ∂tapeMeasure, T.OutputsForever ω
-```
-
-```lean
-/-- The law of the output stream of a measure-computing machine has cylinder function `M T`. -/
-theorem prefixMass_law (hT : IsBitMeasure fun x => (M T x).toReal) (x : List Bool) :
-    prefixMass T.law x = (M T x).toReal
-```
-
-```lean
-/-- A machine whose output grows without bound on *every* tape computes a measure. This is the
-sure form of the requirement in Müller's Assumption 5.1 that the locator function "always yields
-valid sequences of observer states". -/
-theorem isBitMeasure_of_outputsForever (h : ∀ ω, T.OutputsForever ω) :
-    IsBitMeasure fun x => (M T x).toReal where
-  nonneg _ := ENNReal.toReal_nonneg
-  nil
-```
-
-```lean
-/-- The one-step predictions of `ν` and `μ` merge along the sequence `z`: for each bit `b`,
-`ν(b | z₁…zₙ) - μ(b | z₁…zₙ) → 0`. As in Müller's Lemma 4.3, neither side need converge. -/
-def PredictsAlong (ν μ : List Bool → ℝ) (z : Tape) : Prop :=
-  ∀ b, Tendsto (fun n => condBit ν (z.take n) b - condBit μ (z.take n) b) atTop (𝓝 0)
-```
-
-```lean
-/-- **Solomonoff induction** (Müller, Lemma 4.3), general form. If the semimeasure `ν` dominates
-the measure `M T`, then along almost every output stream of `T` the predictions of `ν` merge
-with the true conditional probabilities. -/
-theorem ae_law_predictsAlong :
-    ∀ᵐ z ∂T.law, PredictsAlong ν (fun x => (M T x).toReal) z
-```
-
-```lean
-/-- **Asymptotic normalisation** (Müller, Lemma 4.3): along almost every output stream of `T`, a
-dominating semimeasure asymptotically loses no mass in its one-step predictions. -/
-theorem ae_law_tendsto_sum_condBit :
-    ∀ᵐ z ∂T.law, Tendsto (fun n => condBit ν (z.take n) false + condBit ν (z.take n) true)
-      atTop (𝓝 1)
-```
-
-```lean
-/-- If `U` simulates `T` after `w`, then `M U` dominates `M T` with constant `2^{-|w|}`, as
-real numbers. -/
-theorem Simulates.toReal_dominates {w : List Bool} (hs : Simulates U T w) (x : List Bool) :
-    (2⁻¹ : ℝ) ^ w.length * (M T x).toReal ≤ (M U x).toReal
-```
-
-```lean
-/-- Solomonoff induction for a universal `M`: its predictions merge with those of every
-machine-computed measure, along almost every stream of that measure. -/
-theorem Universal.ae_law_predictsAlong_M (hU : Universal U)
+/-- Asymptotic normalisation of a universal `M` for every horizon: along almost every stream of
+a machine-computed measure, `M U` gives the continuations by `k` bits total probability tending
+to `1`, uniformly in `k`. -/
+theorem Universal.ae_law_eventually_sum_cond_ge (hU : Universal U)
     (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∀ᵐ z ∂T.law, PredictsAlong (fun x => (M U x).toReal) (fun x => (M T x).toReal) z
+    ∀ᵐ z ∂T.law, ∀ ε > 0, ∀ᶠ n in atTop, ∀ k,
+      1 - ε ≤ ∑ y ∈ words Bool k, (cond U (z.take n) y).toReal
 ```
 
 ```lean
-/-- Asymptotic normalisation for a universal `M`. -/
-theorem Universal.ae_law_tendsto_sum_condBit_M (hU : Universal U)
-    (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∀ᵐ z ∂T.law, Tendsto (fun n => condBit (fun x => (M U x).toReal) (z.take n) false +
-      condBit (fun x => (M U x).toReal) (z.take n) true) atTop (𝓝 1)
+/-- The law of a machine-computed measure is absolutely continuous with respect to the
+algorithmic prior of a universal machine. -/
+theorem Universal.law_absolutelyContinuous_algPriorMeasure (hU : Universal U)
+    (hT : IsBitMeasure fun x => (M T x).toReal) : T.law ≪ algPriorMeasure U
 ```
 
 ```lean
-/-- Solomonoff induction for the algorithmic prior `P` (the Solomonoff normalisation of a
-universal `M`): the transition probabilities `P(b | z₁…zₙ)` merge with those of every
-machine-computed measure, along almost every stream of that measure. -/
-theorem Universal.ae_law_predictsAlong_algPrior (hU : Universal U)
+/-- **Merging of opinions for the algorithmic prior.** As measures on infinite sequences, the
+algorithmic prior of a universal machine and any machine-computed measure merge in total
+variation: along almost every stream of the latter, their conditional probabilities of *every*
+event about the stream come together. -/
+theorem Universal.ae_law_tendsto_condVariation_algPriorMeasure (hU : Universal U)
     (hT : IsBitMeasure fun x => (M T x).toReal) :
     ∀ᵐ z ∂T.law,
-      PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (M T x).toReal) z
+      Tendsto (fun n => condVariation T.law (algPriorMeasure U) (z.take n)) atTop (𝓝 0)
 ```
 
 ```lean
-/-- If `U` simulates `T` after `w`, then on a tape `w ++ ω` on which `T` writes forever, `U`
-writes forever, and writes the same stream. -/
-theorem Simulates.outSeq_prepend {w : List Bool} (hs : Simulates U T w)
-    (hω : T.OutputsForever ω) :
-    U.OutputsForever (Tape.prepend w ω) ∧ U.outSeq (Tape.prepend w ω) = T.outSeq ω
+/-- **Solomonoff induction and emergence of objective reality** (Müller, Lemma 4.3 and
+Theorem 5.2) for an arbitrary lower semicomputable measure `μ` and continuations of every
+length: with `μ`-probability one, the predictions of every semimeasure `ν` dominating `M U`, for
+a universal `U`, for the next `k` bits merge with those of `μ`, uniformly in `k`; and the
+algorithmic prior merges with `μ` in total variation. -/
+theorem Universal.ae_seqMeasure_mergesAlong (hU : Universal U) :
+    ∀ᵐ z ∂seqMeasure μ, MergesAlong ν (fun x => (μ x).toReal) z ∧
+      Tendsto (fun n => condVariation (seqMeasure μ) (algPriorMeasure U) (z.take n))
+        atTop (𝓝 0)
 ```
 
 ```lean
-/-- **Asymptotic computability of statistics** (the analogue of Müller's Theorem 4.4 for the
-fair-coin input measure). Let `U` simulate after the program `w` a machine `T` that computes a
-measure, and let `ν` be a semimeasure dominating `M U`. Then there is an event of probability at
-least `2^{-|w|}` on which `U` writes an infinite stream along which the predictions of `ν` merge
-with those of the simple law `M T`. -/
-theorem Simulates.exists_measurableSet_predictsAlong {w : List Bool} (hs : Simulates U T w)
-    (hT : IsBitMeasure fun x => (M T x).toReal) {ν : List Bool → ℝ} (hν : IsBitSemimeasure ν)
-    (hM : ∀ x, (M U x).toReal ≤ ν x) :
-    ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ w.length ≤ tapeMeasure S ∧
-      ∀ ω ∈ S, U.OutputsForever ω ∧
-        PredictsAlong ν (fun x => (M T x).toReal) (U.outSeq ω)
+/-- **Asymptotic computability of statistics** (Müller, Theorem 4.4) for an arbitrary lower
+semicomputable measure `μ` and continuations of every length: there is a constant `K`, the length
+of a program making `U` emulate a machine for `μ`, such that with probability at least `2^{-K}`
+under the algorithmic prior, the predictions of every semimeasure `ν` dominating `M U` for the
+next `k` bits merge with those of `μ`, uniformly in `k`. -/
+theorem Universal.algPriorMeasure_mergesAlong_ge (hU : Universal U) :
+    ∃ K : ℕ, ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ K ≤ algPriorMeasure U S ∧
+      ∀ z ∈ S, MergesAlong ν (fun x => (μ x).toReal) z
 ```
 
 ```lean
-/-- Theorem 4.4 for a universal machine, as a lower bound on the probability of the event that
-`U` writes forever and the algorithmic prior's transition probabilities converge to those of
-`M T`. The constant `K` is the length of a program making `U` emulate `T`. -/
-theorem Universal.exists_measure_predictsAlong_ge (hU : Universal U)
-    (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∃ K : ℕ, 2⁻¹ ^ K ≤ tapeMeasure {ω | U.OutputsForever ω ∧
-      PredictsAlong (fun x => (M U x).toReal) (fun x => (M T x).toReal) (U.outSeq ω) ∧
-      PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (M T x).toReal) (U.outSeq ω)}
+theorem condWord_copyMachine (x y : List Bool) :
+    condWord (fun x => (M copyMachine x).toReal) x y = 2⁻¹ ^ y.length
 ```
 
 ```lean
-/-- **Emergence of objective reality** (Müller, Theorem 5.2). Assumption 5.1 is made precise as
-follows. Bob's third-person description, the computational process of Alice's world followed by
-the locator function `f_B`, is a monotone machine `B` driven by fair coin flips whose output
-(Bob's observer state) keeps growing: `M B` is a measure, which holds in particular if the
-output grows on every tape (`isBitMeasure_of_outputsForever`). `P₃ʳᵈ` is `M B`, the law of
-Bob's stream is `B.law`, and `P₁ˢᵗ` is the algorithmic prior `algPrior U` of a universal `U`.
-
-Then with `P₃ʳᵈ`-probability one, `P₁ˢᵗ(b | z₁…zₙ) - P₃ʳᵈ(b | z₁…zₙ) → 0` for both bits `b`;
-and the same holds for the unnormalised `M U` in place of the algorithmic prior. -/
-theorem emergence_of_objective_reality {B : MonoMachine Bool} (hU : Universal U)
-    (hB : IsBitMeasure fun x => (M B x).toReal) :
-    ∀ᵐ z ∂B.law,
-      PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (M B x).toReal) z ∧
-      PredictsAlong (fun x => (M U x).toReal) (fun x => (M B x).toReal) z
-```
-
-```lean
-theorem outSeq_copyMachine (ω : Tape) : copyMachine.outSeq ω = ω
-```
-
-```lean
-theorem law_copyMachine : copyMachine.law = tapeMeasure
-```
-
-```lean
-theorem condBit_copyMachine (x : List Bool) (b : Bool) :
-    condBit (fun x => (M copyMachine x).toReal) x b = 1 / 2
-```
-
-```lean
-theorem condBit_toReal_M (U : MonoMachine Bool) (x : List Bool) (b : Bool) :
-    condBit (fun x => (M U x).toReal) x b = (cond U x [b]).toReal
-```
-
-```lean
-/-- A universal `M` learns the fair coin: on almost every sequence of fair coin flips, its
-predicted probability for each value of the next bit tends to `1/2`. -/
-theorem Universal.ae_tendsto_cond_copy (hU : Universal U) :
-    ∀ᵐ ω ∂tapeMeasure, ∀ b,
-      Tendsto (fun n => (cond U (ω.take n) [b]).toReal) atTop (𝓝 (1 / 2))
+/-- A universal `M` learns the fair coin, for continuations of every length: on almost every
+sequence of fair coin flips, the probability it predicts for each continuation `y` tends to
+`2^{-|y|}`. -/
+theorem Universal.ae_tendsto_cond_copy_word (hU : Universal U) :
+    ∀ᵐ ω ∂tapeMeasure, ∀ y : List Bool,
+      Tendsto (fun n => (cond U (ω.take n) y).toReal) atTop (𝓝 (2⁻¹ ^ y.length))
 ```
 
 
@@ -23834,6 +19449,124 @@ theorem Universal.map_equiv {U : MonoMachine α} (hU : Universal U) (e : α ≃ 
 ```
 
 
+## `SOA/Solomonoff/Muller/OutputStream.lean`
+
+```lean
+/-- Outputs of the same length produced on one tape are equal. -/
+theorem Produces.eq_of_length_eq {α : Type} [Primcodable α] {U : MonoMachine α} {x y : List α}
+    {ω : Tape} (hx : ω ∈ Produces U x) (hy : ω ∈ Produces U y) (hl : x.length = y.length) :
+    x = y
+```
+
+```lean
+/-- The output stream of `T` on the tape `ω`: its `i`-th bit is the `i`-th bit that `T` ever
+writes (and `false` if `T` writes at most `i` bits; see `MonoMachine.OutputsForever`). -/
+noncomputable def MonoMachine.outSeq (T : MonoMachine Bool) (ω : Tape) : Tape := fun i =>
+  if h : ∃ n, i < (T.run (ω.take n)).length then
+    (T.run (ω.take (Nat.find h)))[i]'(Nat.find_spec h)
+  else false
+```
+
+```lean
+/-- The output of `T` on `ω` grows without bound. -/
+def MonoMachine.OutputsForever (T : MonoMachine Bool) (ω : Tape) : Prop :=
+  ∀ n, ∃ m, n ≤ (T.run (ω.take m)).length
+```
+
+```lean
+theorem outSeq_eq_getElem (h : ω ∈ Produces T x) {i : ℕ} (hi : i < x.length) :
+    T.outSeq ω i = x[i]
+```
+
+```lean
+/-- Whatever `T` produces is a prefix of its output stream. -/
+theorem take_outSeq_of_mem_produces (h : ω ∈ Produces T x) : (T.outSeq ω).take x.length = x
+```
+
+```lean
+theorem exists_mem_produces_of_le {n m : ℕ} (h : n ≤ (T.run (ω.take m)).length) :
+    ∃ x, x.length = n ∧ ω ∈ Produces T x
+```
+
+```lean
+theorem MonoMachine.OutputsForever.exists_mem_produces (h : T.OutputsForever ω) (n : ℕ) :
+    ∃ x, x.length = n ∧ ω ∈ Produces T x
+```
+
+```lean
+/-- Conversely, a prefix of the output stream is produced, once the output is long enough. -/
+theorem mem_produces_of_take_outSeq {m : ℕ} (hm : x.length ≤ (T.run (ω.take m)).length)
+    (h : (T.outSeq ω).take x.length = x) : ω ∈ Produces T x
+```
+
+```lean
+theorem measurable_outSeq (T : MonoMachine Bool) : Measurable T.outSeq
+```
+
+```lean
+/-- The distribution of the output stream of `T` on a fair-coin tape. -/
+noncomputable def MonoMachine.law (T : MonoMachine Bool) : Measure Tape :=
+  tapeMeasure.map T.outSeq
+```
+
+```lean
+/-- If `M T` is a measure, then `T` almost surely writes an infinite stream. -/
+theorem ae_outputsForever (hT : IsBitMeasure fun x => (M T x).toReal) :
+    ∀ᵐ ω ∂tapeMeasure, T.OutputsForever ω
+```
+
+```lean
+/-- The law of the output stream of a measure-computing machine has cylinder function `M T`. -/
+theorem prefixMass_law (hT : IsBitMeasure fun x => (M T x).toReal) (x : List Bool) :
+    prefixMass T.law x = (M T x).toReal
+```
+
+```lean
+/-- A machine whose output grows without bound on *every* tape computes a measure. This is the
+sure form of the requirement in Müller's Assumption 5.1 that the locator function "always yields
+valid sequences of observer states". -/
+theorem isBitMeasure_of_outputsForever (h : ∀ ω, T.OutputsForever ω) :
+    IsBitMeasure fun x => (M T x).toReal where
+  nonneg _ := ENNReal.toReal_nonneg
+  nil
+```
+
+```lean
+/-- If `U` simulates `T` after `w`, then `M U` dominates `M T` with constant `2^{-|w|}`, as
+real numbers. -/
+theorem Simulates.toReal_dominates {w : List Bool} (hs : Simulates U T w) (x : List Bool) :
+    (2⁻¹ : ℝ) ^ w.length * (M T x).toReal ≤ (M U x).toReal
+```
+
+```lean
+/-- If `U` simulates `T` after `w`, then on a tape `w ++ ω` on which `T` writes forever, `U`
+writes forever, and writes the same stream. -/
+theorem Simulates.outSeq_prepend {w : List Bool} (hs : Simulates U T w)
+    (hω : T.OutputsForever ω) :
+    U.OutputsForever (Tape.prepend w ω) ∧ U.outSeq (Tape.prepend w ω) = T.outSeq ω
+```
+
+```lean
+/-- **Simulation transfers almost-sure events to the fair-coin tape.** Let `U` simulate after
+the program `w` a machine `T` that computes a measure. Every property `p` of sequences that holds
+`T.law`-almost surely holds, with probability at least `2^{-|w|}` on a fair-coin tape, of the
+infinite output stream of `U`. This is the tape-measure form of Müller's Theorem 4.4 (with `p` a
+merging statement, `SOA.Solomonoff.Muller.Emergence`). -/
+theorem Simulates.exists_tapeMeasure_ge_of_ae_law {w : List Bool} (hs : Simulates U T w)
+    (hT : IsBitMeasure fun x => (M T x).toReal) {p : Tape → Prop} (hp : ∀ᵐ z ∂T.law, p z) :
+    ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ w.length ≤ tapeMeasure S ∧
+      ∀ ω ∈ S, U.OutputsForever ω ∧ p (U.outSeq ω)
+```
+
+```lean
+theorem outSeq_copyMachine (ω : Tape) : copyMachine.outSeq ω = ω
+```
+
+```lean
+theorem law_copyMachine : copyMachine.law = tapeMeasure
+```
+
+
 ## `SOA/Solomonoff/Muller/Persistence.lean`
 
 ```lean
@@ -23916,14 +19649,14 @@ theorem M_testMachine (hf : Computable f) (n : ℕ) : M (testMachine f hf) (test
 /-- The `ν`-mass of the histories of length `n` on which `f` has always held (Müller's
 `p(1ⁿ)`). -/
 noncomputable def passMass (ν : List Bool → ℝ) (f : List Bool → Bool) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength n with Passes f x, ν x
+  ∑ x ∈ words Bool n with Passes f x, ν x
 ```
 
 ```lean
 /-- The `ν`-mass of the histories of length `n + 1` on which `f` held up to time `n` and fails
 at time `n + 1` (Müller's `p(1ⁿ0)`). -/
 noncomputable def failMass (ν : List Bool → ℝ) (f : List Bool → Bool) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength (n + 1) with Passes f x.dropLast ∧ f x = false, ν x
+  ∑ x ∈ words Bool (n + 1) with Passes f x.dropLast ∧ f x = false, ν x
 ```
 
 ```lean
@@ -24055,26 +19788,6 @@ theorem toReal_M_le_algPrior (U : MonoMachine Bool) (x : List Bool) :
 ```
 
 ```lean
-/-- Theorem 4.2 for `M U` itself. -/
-theorem Universal.tendsto_passCond_M {U : MonoMachine Bool} (hU : Universal U)
-    (hf : IsSustainableTest f) :
-    Tendsto (passCond (fun x => (M U x).toReal) f) atTop (𝓝 1)
-```
-
-```lean
-/-- Theorem 4.2 for the algorithmic prior `P`, the Solomonoff normalisation of `M U`: this is
-Müller's statement. -/
-theorem Universal.tendsto_passCond_algPrior {U : MonoMachine Bool} (hU : Universal U)
-    (hf : IsSustainableTest f) :
-    Tendsto (passCond (fun x => (algPrior U x).toReal) f) atTop (𝓝 1)
-```
-
-```lean
-theorem Universal.summable_failCond_algPrior {U : MonoMachine Bool} (hU : Universal U)
-    (hf : IsSustainableTest f) : Summable (failCond (fun x => (algPrior U x).toReal) f)
-```
-
-```lean
 /-- The test "every bit so far is `1`". -/
 def allTrue (x : List Bool) : Bool := x.all id
 ```
@@ -24139,11 +19852,6 @@ theorem Universal.tendsto_cond_replicate_true {U : MonoMachine Bool} (hU : Unive
 length `K` of a program making `U` print `1 1 1 …`. -/
 theorem Universal.tsum_cond_replicate_false_le {U : MonoMachine Bool} (hU : Universal U) :
     ∃ K : ℕ, ∑' n, cond U (List.replicate n true) [false] ≤ ENNReal.ofReal (K * log 2)
-```
-
-```lean
-theorem Universal.tsum_cond_replicate_false_ne_top {U : MonoMachine Bool} (hU : Universal U) :
-    ∑' n, cond U (List.replicate n true) [false] ≠ ⊤
 ```
 
 
@@ -24242,11 +19950,10 @@ theorem Universal.sum_algPrior_append_singleton [Nonempty α] {U : MonoMachine �
 ## `SOA/Solomonoff/Muller/PriorMeasure.lean`
 
 ```lean
-theorem (`SOA.Solomonoff.Levin`), every lower semicomputable measure is `M T` for a
-  machine `T`, so Theorems 4.4 and 5.2 hold for every such measure, with no machine in the
-  statement. A measure whose values can be computed to any precision (`ComputableApprox`,
-  Müller's notion of a computable measure) is lower semicomputable
-  (`ComputableApprox.lowerSemicomputable`).
+theorem (`SOA.Solomonoff.Levin`), every lower semicomputable measure is the output
+  law of a machine (`exists_monoMachine_law_eq_seqMeasure`). A measure whose values can be
+  computed to any precision (`ComputableApprox`, Müller's notion of a computable measure) is
+  lower semicomputable (`ComputableApprox.lowerSemicomputable`).
 ```
 
 ```lean
@@ -24285,15 +19992,13 @@ theorem Simulates.smul_law_le_algPriorMeasure {w : List Bool} (hU : Universal U)
 ```
 
 ```lean
-/-- **Asymptotic computability of statistics** (Müller, Theorem 4.4). Let `U` be universal and
-simulate after the program `w` a machine `T` that computes a measure. Then with probability at
-least `2^{-|w|}` under the algorithmic prior `P` of `U`, the transition probabilities of `P`
-(and those of `M U`) merge with those of `M T` along the sequence. -/
-theorem Simulates.algPriorMeasure_predictsAlong_ge {w : List Bool} (hU : Universal U)
-    (hs : Simulates U T w) (hT : IsBitMeasure fun x => (M T x).toReal) :
-    ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ w.length ≤ algPriorMeasure U S ∧
-      ∀ z ∈ S, PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (M T x).toReal) z ∧
-        PredictsAlong (fun x => (M U x).toReal) (fun x => (M T x).toReal) z
+/-- **The algorithmic prior sees every almost-sure event of a simulated law.** If `U` is
+universal and simulates after `w` a machine `T` that computes a measure, every property that holds
+`T.law`-almost surely holds on a measurable set of `P`-probability at least `2^{-|w|}`. -/
+theorem Simulates.exists_algPriorMeasure_ge_of_ae_law {w : List Bool} (hU : Universal U)
+    (hs : Simulates U T w) (hT : IsBitMeasure fun x => (M T x).toReal) {p : Tape → Prop}
+    (hp : ∀ᵐ z ∂T.law, p z) :
+    ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ w.length ≤ algPriorMeasure U S ∧ ∀ z ∈ S, p z
 ```
 
 ```lean
@@ -24302,27 +20007,6 @@ coin flips (Levin's theorem for measures). -/
 theorem exists_monoMachine_law_eq_seqMeasure :
     ∃ T : MonoMachine Bool, M T = μ ∧ IsBitMeasure (fun x => (M T x).toReal) ∧
       T.law = seqMeasure μ
-```
-
-```lean
-/-- **Solomonoff induction and emergence of objective reality** (Müller, Lemma 4.3 and
-Theorem 5.2) for an arbitrary lower semicomputable measure `μ`: with `μ`-probability one, the
-transition probabilities of the algorithmic prior of a universal machine, and those of its
-semimeasure `M U`, merge with those of `μ`. -/
-theorem Universal.ae_seqMeasure_predictsAlong (hU : Universal U) :
-    ∀ᵐ z ∂seqMeasure μ,
-      PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (μ x).toReal) z ∧
-      PredictsAlong (fun x => (M U x).toReal) (fun x => (μ x).toReal) z
-```
-
-```lean
-/-- **Asymptotic computability of statistics** (Müller, Theorem 4.4) for an arbitrary lower
-semicomputable measure `μ`: there is a constant `K`, the length of a program making `U` emulate
-a machine for `μ`, such that with probability at least `2^{-K}` under the algorithmic prior, its
-transition probabilities converge to those of `μ`. -/
-theorem Universal.algPriorMeasure_predictsAlong_ge (hU : Universal U) :
-    ∃ K : ℕ, ∃ S : Set Tape, MeasurableSet S ∧ 2⁻¹ ^ K ≤ algPriorMeasure U S ∧
-      ∀ z ∈ S, PredictsAlong (fun x => (algPrior U x).toReal) (fun x => (μ x).toReal) z
 ```
 
 ```lean
@@ -24374,11 +20058,6 @@ of that machine is the measure. -/
 theorem ComputableApprox.exists_monoMachine {μ : List Bool → ℝ≥0∞} (hμ : ComputableApprox μ)
     (hnil : μ [] = 1) (hadd : ∀ x, μ (x ++ [false]) + μ (x ++ [true]) = μ x) :
     ∃ T : MonoMachine Bool, M T = μ ∧ T.law = seqMeasure μ
-```
-
-```lean
-theorem then
-says that a universal prior learns fair coin flips. -/
 ```
 
 
@@ -24546,6 +20225,11 @@ theorem smul_le_of_cyl_le {P Q : Measure Tape} [IsFiniteMeasure P] [IsFiniteMeas
 ## `SOA/Solomonoff/Pinsker.lean`
 
 ```lean
+theorem uses); the general case reduces to it by the log-sum inequality,
+applied to the two blocks `{i | q i ≤ p i}` and its complement.
+```
+
+```lean
 class `∑ z ≤ 1` (the source's case is `hq1` with equality). The hypothesis
   `0 < p i → 0 < q i` is the finiteness of `d`: with real
   logarithms `log (p i / 0) = 0`, so without it the right-hand side is not the relative entropy.
@@ -24553,6 +20237,46 @@ class `∑ z ≤ 1` (the source's case is `hq1` with equality). The hypothesis
   takes `p = (1, 0)` and `q = (0, 1)`: the left side is `4` and the right side is `0`.
 * Non-vacuity and sharpness of the form: the closing `example` evaluates both sides at
   `p = q`, where the inequality is `0 ≤ 0`.
+```
+
+```lean
+noncomputable def pinskerGap (y t : ℝ) : ℝ :=
+  y * log y - y * log t + (1 - y) * log (1 - y) - (1 - y) * log (1 - t) - 2 * (y - t) ^ 2
+```
+
+```lean
+theorem hasDerivAt_pinskerGap (y : ℝ) {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
+    HasDerivAt (pinskerGap y) ((t - y) * (2 * t - 1) ^ 2 / (t * (1 - t))) t
+```
+
+```lean
+theorem continuousOn_pinskerGap {y a b : ℝ} (ha : 0 < a) (hb : b < 1) :
+    ContinuousOn (pinskerGap y) (Set.Icc a b) := fun _ ht =>
+  (hasDerivAt_pinskerGap y (ha.trans_le ht.1) (ht.2.trans_lt hb)).continuousAt.continuousWithinAt
+```
+
+```lean
+theorem pinskerGap_zero : pinskerGap 0 = fun t => -log (1 - t) - 2 * t ^ 2
+```
+
+```lean
+theorem pinskerGap_one : pinskerGap 1 = fun t => -log t - 2 * (1 - t) ^ 2
+```
+
+```lean
+/-- **Binary Pinsker inequality.** -/
+theorem two_mul_sq_le_binaryKL {y z : ℝ} (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hz0 : 0 < z)
+    (hz1 : z < 1) :
+    2 * (y - z) ^ 2 ≤ y * log (y / z) + (1 - y) * log ((1 - y) / (1 - z))
+```
+
+```lean
+/-- Binary Pinsker against a subprobability `(z₀, z₁)`, `z₀ + z₁ ≤ 1`: the relative entropy of
+`(y₀, y₁)` (a probability) is at least `2 (y₀ - z₀)²`. Every `y_b > 0` needs `z_b > 0`. -/
+theorem two_mul_sq_le_kl_sub {y₀ y₁ z₀ z₁ : ℝ} (hy₀ : 0 ≤ y₀) (hy₁ : 0 ≤ y₁) (hy : y₀ + y₁ = 1)
+    (hz₀ : 0 ≤ z₀) (hz₁ : 0 ≤ z₁) (hz : z₀ + z₁ ≤ 1) (h₀ : 0 < y₀ → 0 < z₀)
+    (h₁ : 0 < y₁ → 0 < z₁) :
+    2 * (y₀ - z₀) ^ 2 ≤ y₀ * log (y₀ / z₀) + y₁ * log (y₁ / z₁)
 ```
 
 ```lean
@@ -24603,14 +20327,10 @@ semicomputable semimeasure. All lower bounds are counting arguments from Kraft's
 ```
 
 ```lean
-theorem card_wordsOfLength (n : ℕ) : (wordsOfLength n).card = 2 ^ n
-```
-
-```lean
 /-- A sum over all binary strings is a sum over lengths of the sums over the strings of each
 length. -/
-theorem tsum_eq_tsum_sum_wordsOfLength (F : List Bool → ℝ≥0∞) :
-    ∑' x, F x = ∑' n, ∑ x ∈ wordsOfLength n, F x
+theorem tsum_eq_tsum_sum_words_bool (F : List Bool → ℝ≥0∞) :
+    ∑' x, F x = ∑' n, ∑ x ∈ words Bool n, F x
 ```
 
 ```lean
@@ -24710,14 +20430,14 @@ theorem finite_setOf_KP_le (V : PrefixMachine α) (k : ℕ) : {x | V.KP x ≤ k}
 /-- **Incompressibility.** On any prefix machine, fewer than `2 ^ (n - c)` binary strings of
 length `n` have complexity less than `n - c`. -/
 theorem card_filter_KP_add_lt (V : PrefixMachine (List Bool)) (n c : ℕ) :
-    ((wordsOfLength n).filter fun x => V.KP x + c < n).card < 2 ^ (n - c)
+    ((words Bool n).filter fun x => V.KP x + c < n).card < 2 ^ (n - c)
 ```
 
 ```lean
 /-- **Most strings are incompressible**: more than `2 ^ n - 2 ^ (n - c)` of the `2 ^ n` strings
 of length `n` have `K(x) ≥ n - c`, on any prefix machine. -/
 theorem two_pow_lt_card_filter_add (V : PrefixMachine (List Bool)) (n c : ℕ) :
-    2 ^ n < ((wordsOfLength n).filter fun x => (n : ℕ∞) ≤ V.KP x + c).card + 2 ^ (n - c)
+    2 ^ n < ((words Bool n).filter fun x => (n : ℕ∞) ≤ V.KP x + c).card + 2 ^ (n - c)
 ```
 
 ```lean
@@ -24735,9 +20455,9 @@ theorem tsum_tsum_ite_length (V : PrefixMachine (List Bool)) :
 ```lean
 /-- The strings of length `n` have total weight at most a constant times `2^{-K(n)}`
 (Gács, the display before Definition 1.7.4). -/
-theorem sum_wordsOfLength_twoPowNeg_KP_le {N : PrefixMachine ℕ} (hN : N.Optimal)
+theorem sum_words_bool_twoPowNeg_KP_le {N : PrefixMachine ℕ} (hN : N.Optimal)
     (V : PrefixMachine (List Bool)) :
-    ∃ c : ℕ, ∀ n, ∑ x ∈ wordsOfLength n, twoPowNeg (V.KP x) ≤ 2 ^ c * twoPowNeg (N.KP n)
+    ∃ c : ℕ, ∀ n, ∑ x ∈ words Bool n, twoPowNeg (V.KP x) ≤ 2 ^ c * twoPowNeg (N.KP n)
 ```
 
 ```lean
@@ -25164,27 +20884,6 @@ theorem indicator_mem {σ τ : Type} [Primcodable σ] [Primcodable τ] {f : σ �
 ```
 
 ```lean
-/-- Stage `⟨encode q, s⟩` of the approximation of `2^{-K(y | z)}`: the weight `1 / 2^{|q|}` if
-`W` is seen to output `y` on `q` under the condition `z` within `s` steps, and `0` otherwise. -/
-noncomputable def kApprox (zy : γ × β) (i : ℕ) : ℕ × ℕ :=
-  (decode (α := List Bool) i.unpair.1).elim (0, 1) fun q =>
-    if stageEval W.comp i.unpair.2 (zy.1, q) = some zy.2 then (1, 2 ^ q.length) else (0, 1)
-```
-
-```lean
-theorem kApprox_snd_ne_zero (zy : γ × β) (i : ℕ) : (W.kApprox zy i).2 ≠ 0
-```
-
-```lean
-theorem computable₂_kApprox : Computable₂ W.kApprox
-```
-
-```lean
-theorem twoPowNeg_K_eq_iSup (zy : γ × β) :
-    twoPowNeg (W.K zy.1 zy.2) = ⨆ i, ((W.kApprox zy i).1 : ℝ≥0∞) / (W.kApprox zy i).2
-```
-
-```lean
 /-- **`2^{-K(y | z)}` is lower semicomputable** in `(z, y)`, for every conditional prefix
 machine. -/
 theorem lowerSemicomputable_twoPowNeg_K :
@@ -25524,143 +21223,6 @@ theorem prefixUniversalMachine_not_universal : ¬ Universal (prefixUniversalMach
 ```
 
 
-## `SOA/Solomonoff/ProgramLDependence.lean`
-
-```lean
-class of program-then-stream machines
-(`IsProgramMachine`), and no such machine is `Universal` in the frozen sense
-(`IsProgramMachine.not_universal`). The right notion there is `ProgramUniversal`: simulating
-every program-then-stream machine. `prefixUniversalMachine` is program-universal
-(`prefixUniversalMachine_programUniversal`). This file shows that within this class, as in the
-monotone class (`universal_cond_unconstrained`), universality leaves one-shot conditional
-predictions completely free.
-```
-
-```lean
-theorem holds for **every** target `D`. Take `D` to be the constant machine that outputs
-`[a, b]` (`isProgramMachine_const`): then `cond D [a] [b] = 1`, and there are program-universal
-languages `L` whose `P_L(b | a)` is as close to `1` as we like
-(`programUniversal_cond_tendsto_one`); with another `D`, as close to `0`. So the result is
-not about anthropics in particular, and in particular it is not evidence for halfer or thirder
-answers: it says that universality (in either class) does not constrain *one-shot* conditional
-predictions at all. Any argument that SOA gives a definite answer to a single anthropic
-question must constrain `L` beyond universality. The same holds for the monotone-class
-```
-
-```lean
-theorem `universal_cond_unconstrained` used in `Incubator.lean`.
-```
-
-```lean
-/-- `U` simulates every program-then-stream machine. -/
-def ProgramUniversal (U : MonoMachine α) : Prop :=
-  ∀ (T : MonoMachine α) (D : Set (List Bool)) (out : List Bool → ℕ → List α),
-    IsProgramMachine T D out → ∃ c, Simulates U T c
-```
-
-```lean
-theorem prefixUniversalMachine_programUniversal :
-    ProgramUniversal (prefixUniversalMachine α)
-```
-
-```lean
-theorem Universal.programUniversal {U : MonoMachine α} (hU : Universal U) :
-    ProgramUniversal U
-```
-
-```lean
-/-- A machine that simulates a program-universal machine is program-universal. -/
-theorem Simulates.programUniversal {U V : MonoMachine α} {c : List Bool}
-    (hUV : Simulates U V c) (hV : ProgramUniversal V) : ProgramUniversal U
-```
-
-```lean
-theorem switch_programUniversal (k : ℕ) {U : MonoMachine α} (D : MonoMachine α)
-    (hU : ProgramUniversal U) : ProgramUniversal (switch k U D)
-```
-
-```lean
-theorem isProgramMachine_const (h : List α) :
-    IsProgramMachine (MonoMachine.const h) {[]} (fun _ _ => h)
-```
-
-```lean
-theorem isPrefixFree_singleton_nil : IsPrefixFree ({[]} : Set (List Bool))
-```
-
-```lean
-theorem M_const {h x : List α} (hx : x <+: h) : M (MonoMachine.const h) x = 1
-```
-
-```lean
-/-- Program-universality is not trivial: the silent machine cannot simulate a constant one. -/
-theorem not_programUniversal_silent [Inhabited α] : ¬ ProgramUniversal (silentMachine α)
-```
-
-```lean
-/-- Programs of the switch machine: `k` bits, then a program of `U` (after `k` zeros) or of
-`D` (after any other `k` bits). -/
-def switchPrograms (k : ℕ) (DU DD : Set (List Bool)) : Set (List Bool) :=
-  {p | k ≤ p.length ∧ p.drop k ∈ (if p.take k = List.replicate k false then DU else DD)}
-```
-
-```lean
-/-- Streams of the switch machine's programs. -/
-def switchOut (k : ℕ) (outU outD : List Bool → ℕ → List α) (p : List Bool) (n : ℕ) : List α :=
-  if p.take k = List.replicate k false then outU (p.drop k) n else outD (p.drop k) n
-```
-
-```lean
-theorem isPrefixFree_switchPrograms (k : ℕ) {DU DD : Set (List Bool)} (hU : IsPrefixFree DU)
-    (hD : IsPrefixFree DD) : IsPrefixFree (switchPrograms k DU DD)
-```
-
-```lean
-theorem isProgramMachine_switch (k : ℕ) {U D : MonoMachine α} {DU DD : Set (List Bool)}
-    {outU outD : List Bool → ℕ → List α} (hU : IsProgramMachine U DU outU)
-    (hD : IsProgramMachine D DD outD) :
-    IsProgramMachine (switch k U D) (switchPrograms k DU DD) (switchOut k outU outD)
-```
-
-```lean
-/-- The switch machine's `M` is Armstrong's `P_L` for the language `switchPrograms`. -/
-theorem M_switch_eq_tsum (k : ℕ) {U D : MonoMachine α} {DU DD : Set (List Bool)}
-    {outU outD : List Bool → ℕ → List α} (hU : IsProgramMachine U DU outU)
-    (hD : IsProgramMachine D DD outD) (hDU : IsPrefixFree DU) (hDD : IsPrefixFree DD)
-    {h : List α} (hh : h ≠ []) :
-    M (switch k U D) h = ∑' q : switchPrograms k DU DD,
-      if ∃ n, h <+: switchOut k outU outD q n then (2⁻¹ : ℝ≥0∞) ^ (q : List Bool).length
-      else 0
-```
-
-```lean
-/-- **Universality among program-then-stream machines does not constrain one-shot
-predictions.** For any program-then-stream machine `D` over a prefix-free language and any `h`
-with `M D h ≠ 0`, every `switch k (prefixUniversalMachine α) D` is a program-then-stream machine
-over a prefix-free language and is program-universal, and its prediction of `h'` after `h`
-tends to `D`'s. -/
-theorem programUniversal_cond_unconstrained {D : MonoMachine α} {DD : Set (List Bool)}
-    {outD : List Bool → ℕ → List α} (hD : IsProgramMachine D DD outD) (hDD : IsPrefixFree DD)
-    (h h' : List α) (hM : M D h ≠ 0) :
-    (∀ k, ProgramUniversal (switch k (prefixUniversalMachine α) D) ∧
-      IsPrefixFree (switchPrograms k (prefixUniversalPrograms α) DD) ∧
-      IsProgramMachine (switch k (prefixUniversalMachine α) D)
-        (switchPrograms k (prefixUniversalPrograms α) DD)
-        (switchOut k (fun q n => (universalMachine α).run (q ++ List.replicate n false)) outD)) ∧
-      Tendsto (fun k => cond (switch k (prefixUniversalMachine α) D) h h') atTop
-        (𝓝 (cond D h h'))
-```
-
-```lean
-/-- The generic instance: for any letters `a`, `b`, program-universal languages predict `b`
-after `a` with probability tending to `1`. -/
-theorem programUniversal_cond_tendsto_one (a b : α) :
-    (∀ k, ProgramUniversal (switch k (prefixUniversalMachine α) (MonoMachine.const [a, b]))) ∧
-      Tendsto (fun k => cond (switch k (prefixUniversalMachine α) (MonoMachine.const [a, b]))
-        [a] [b]) atTop (𝓝 1)
-```
-
-
 ## `SOA/Solomonoff/Randomness/Deficiency.lean`
 
 ```lean
@@ -25777,108 +21339,6 @@ theorem IsMLRandom.exists_forall_le {μ : Measure Tape} {g : List Bool → ℝ�
     (h : IsMLRandom μ ω) (hμ : UpperSemicomputable fun σ : List Bool => μ (cyl σ))
     (hg : LowerSemicomputable g) (hb : AntichainBounded g) :
     ∃ c : ℕ, ∀ n, g (ω.take n) ≤ 2 ^ c * μ (cyl (ω.take n))
-```
-
-
-## `SOA/Solomonoff/Randomness/Dichotomy.lean`
-
-```lean
-theorem in its monotone form has no middle ground: along a
-Martin-Löf random sequence `Km (ω₁…ₙ) = n + O(1)`, and along a sequence that is not random
-`n - Km (ω₁…ₙ) → ∞` (not merely `sup = ∞`).
-```
-
-```lean
-theorem for the fair coin, where `-log p(x) = |x|`, and for `Km U` with `U`
-  universal; the consequence for `M U` follows from `2^{-Km} ≤ M`. The proof is the source's:
-  a word in the cover has a short prefix-free description, and every extension of it is described
-  by that description followed by the extension itself.
-* **Not proved.** The general computable `μ`, which needs the extension to be coded
-  arithmetically against `μ` instead of literally.
-* **Negative test.** No such strengthening holds for prefix complexity (the source: "if we use
-  prefix complexity, the difference in the Levin–Schnorr theorem can become negative"), and
-  none is claimed. Both branches of the dichotomy occur: `exists_isMLRandom_tapeMeasure`,
-  `not_isMLRandom_const`.
--/
-```
-
-```lean
-/-- Read a program of `V`, write its output, then copy the rest of the input. -/
-noncomputable def thenCopyRun (p : List Bool) : List Bool :=
-  (V.cand p (V.idx p)).elim [] fun y => y ++ p.drop (V.idx p)
-```
-
-```lean
-theorem thenCopyRun_of_cand {p : List Bool} {j : ℕ} {y : List Bool} (hj : j ≤ p.length)
-    (h : V.cand p j = some y) : V.thenCopyRun p = y ++ p.drop j
-```
-
-```lean
-theorem thenCopyRun_mono (p p' : List Bool) (hpp : p <+: p') :
-    V.thenCopyRun p <+: V.thenCopyRun p'
-```
-
-```lean
-theorem thenCopyRun_primrec : Primrec V.thenCopyRun
-```
-
-```lean
-/-- The monotone machine that reads a program of `V`, writes its output and then copies its
-input. -/
-noncomputable def thenCopy : MonoMachine Bool where
-  run := V.thenCopyRun
-  mono := V.thenCopyRun_mono
-  comp := V.thenCopyRun_primrec.to_comp
-```
-
-```lean
-/-- A program for `x` followed by `z` is a cylinder program for `x ++ z`. -/
-theorem describes_thenCopy {q x : List Bool} (h : x ∈ V.run q) (z : List Bool) :
-    Describes V.thenCopy (q ++ z) (x ++ z)
-```
-
-```lean
-theorem Km_thenCopy_le {q x : List Bool} (h : x ∈ V.run q) (z : List Bool) :
-    Km V.thenCopy (x ++ z) ≤ ((q.length + z.length : ℕ) : ℕ∞)
-```
-
-```lean
-theorem add_le_of_two_pow_mul_le {n L c : ℕ} {k : ℕ∞}
-    (h : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ L ≤ 2 ^ c * twoPowNeg k) : k + n ≤ L + c
-```
-
-```lean
-/-- **The coding half for monotone complexity, with a tail.** For every Martin-Löf test for the
-fair coin there is a constant `d` such that every sequence `ω` failing the test has, for each `n`,
-a position from which on `Km (ω₁…ₖ) ≤ k - n + d`. -/
-theorem MLTest.exists_forall_Km_take_add_le (T : MLTest tapeMeasure) (hU : Universal U) :
-    ∃ d : ℕ, ∀ ω ∈ T.failSet, ∀ n : ℕ, ∃ k₀, ∀ k, k₀ ≤ k →
-      Km U (ω.take k) + n ≤ ((k + d : ℕ) : ℕ∞)
-```
-
-```lean
-/-- **Non-random sequences are eventually compressible by any amount** (monotone complexity;
-Shen–Uspensky–Vereshchagin, Theorem 93, for the fair coin). If `ω` is not Martin-Löf random then
-`k - Km (ω₁…ₖ) → ∞`. -/
-theorem eventually_Km_take_add_le (hU : Universal U) (h : ¬IsMLRandom tapeMeasure ω) (n : ℕ) :
-    ∀ᶠ k in atTop, Km U (ω.take k) + n ≤ k
-```
-
-```lean
-/-- The same for the a priori probability: if `ω` is not random then
-`M (ω₁…ₖ) / 2⁻ᵏ → ∞`. -/
-theorem eventually_two_pow_mul_le_M_take (hU : Universal U) (h : ¬IsMLRandom tapeMeasure ω)
-    (n : ℕ) : ∀ᶠ k in atTop, 2 ^ n * 2⁻¹ ^ k ≤ M U (ω.take k)
-```
-
-```lean
-/-- **Dichotomy for monotone complexity** (fair coin). Either `ω` is Martin-Löf random and
-`Km (ω₁…ₙ) = n + O(1)`, or `ω` is not random and `n - Km (ω₁…ₙ) → ∞`. There is nothing in
-between. -/
-theorem isMLRandom_and_or_eventually (hU : Universal U) (ω : Tape) :
-    (IsMLRandom tapeMeasure ω ∧
-        ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ Km U (ω.take n) + c ∧ Km U (ω.take n) ≤ n + c) ∨
-      (¬IsMLRandom tapeMeasure ω ∧ ∀ n : ℕ, ∀ᶠ k in atTop, Km U (ω.take k) + n ≤ k)
 ```
 
 
@@ -26105,6 +21565,17 @@ class of measures*, arXiv:1103.1529 (2011), Theorem 2.10 (existence of a
   C. P. Schnorr, *Process complexity and effective random tests*, J. Comput. System Sci. 7
   (1973), are the original sources as cited by the books above. Neither was consulted, nor were
   Li–Vitányi, Downey–Hirschfeldt or Nies, which could not be obtained.
+```
+
+```lean
+theorem can become
+  negative"), and none is claimed.
+* **Non-vacuity.** Universal `U` and optimal `V` exist (`exists_universal`,
+  `PrefixMachine.exists_optimal`), the fair coin is computable
+  (`isComputableMeasure_tapeMeasure`), and random sequences exist
+  (`exists_isMLRandom_tapeMeasure`); an explicit one is the Hutter–Muchnik sequence of
+  `Randomness/Prediction.lean`.
+-/
 ```
 
 ```lean
@@ -26388,6 +21859,75 @@ sequence, which is computable and so not random for the fair coin (`not_isMLRand
 the only random one. -/
 theorem isMLRandom_dirac_iff {ω : Tape} :
     IsMLRandom (Measure.dirac fun _ => false) ω ↔ ω = fun _ => false
+```
+
+```lean
+/-- Read a program of `V`, write its output, then copy the rest of the input. -/
+noncomputable def thenCopyRun (p : List Bool) : List Bool :=
+  (V.cand p (V.idx p)).elim [] fun y => y ++ p.drop (V.idx p)
+```
+
+```lean
+theorem thenCopyRun_of_cand {p : List Bool} {j : ℕ} {y : List Bool} (hj : j ≤ p.length)
+    (h : V.cand p j = some y) : V.thenCopyRun p = y ++ p.drop j
+```
+
+```lean
+theorem thenCopyRun_mono (p p' : List Bool) (hpp : p <+: p') :
+    V.thenCopyRun p <+: V.thenCopyRun p'
+```
+
+```lean
+theorem thenCopyRun_primrec : Primrec V.thenCopyRun
+```
+
+```lean
+/-- The monotone machine that reads a program of `V`, writes its output and then copies its
+input. -/
+noncomputable def thenCopy : MonoMachine Bool where
+  run := V.thenCopyRun
+  mono := V.thenCopyRun_mono
+  comp := V.thenCopyRun_primrec.to_comp
+```
+
+```lean
+/-- A program for `x` followed by `z` is a cylinder program for `x ++ z`. -/
+theorem describes_thenCopy {q x : List Bool} (h : x ∈ V.run q) (z : List Bool) :
+    Describes V.thenCopy (q ++ z) (x ++ z)
+```
+
+```lean
+theorem Km_thenCopy_le {q x : List Bool} (h : x ∈ V.run q) (z : List Bool) :
+    Km V.thenCopy (x ++ z) ≤ ((q.length + z.length : ℕ) : ℕ∞)
+```
+
+```lean
+theorem add_le_of_two_pow_mul_le {n L c : ℕ} {k : ℕ∞}
+    (h : (2 : ℝ≥0∞) ^ n * 2⁻¹ ^ L ≤ 2 ^ c * twoPowNeg k) : k + n ≤ L + c
+```
+
+```lean
+/-- **The coding half for monotone complexity, with a tail.** For every Martin-Löf test for the
+fair coin there is a constant `d` such that every sequence `ω` failing the test has, for each `n`,
+a position from which on `Km (ω₁…ₖ) ≤ k - n + d`. -/
+theorem MLTest.exists_forall_Km_take_add_le (T : MLTest tapeMeasure) (hU : Universal U) :
+    ∃ d : ℕ, ∀ ω ∈ T.failSet, ∀ n : ℕ, ∃ k₀, ∀ k, k₀ ≤ k →
+      Km U (ω.take k) + n ≤ ((k + d : ℕ) : ℕ∞)
+```
+
+```lean
+/-- **Non-random sequences are eventually compressible by any amount** (monotone complexity;
+Shen–Uspensky–Vereshchagin, Theorem 93, for the fair coin). If `ω` is not Martin-Löf random then
+`k - Km (ω₁…ₖ) → ∞`. -/
+theorem eventually_Km_take_add_le (hU : Universal U) (h : ¬IsMLRandom tapeMeasure ω) (n : ℕ) :
+    ∀ᶠ k in atTop, Km U (ω.take k) + n ≤ k
+```
+
+```lean
+/-- The same for the a priori probability: if `ω` is not random then
+`M (ω₁…ₖ) / 2⁻ᵏ → ∞`. -/
+theorem eventually_two_pow_mul_le_M_take (hU : Universal U) (h : ¬IsMLRandom tapeMeasure ω)
+    (n : ℕ) : ∀ᶠ k in atTop, 2 ^ n * 2⁻¹ ^ k ≤ M U (ω.take k)
 ```
 
 
@@ -26675,7 +22215,7 @@ Lattimore–Hutter's Theorem 3, for the semimeasure `M U` of *every* universal m
 
 ```lean
 theorem with probability one, in the strong form of
-  merging for all horizons from `SOA.Solomonoff.Merging.Muller`, holds on a set of random
+  merging for all horizons from `SOA.Solomonoff.Muller.Emergence`, holds on a set of random
   sequences of measure one, because the random sequences themselves have measure one
   (`ae_isMLRandom`). So convergence can fail only on a null set of random sequences, and the
   negative half shows that this null set is never empty.
@@ -27339,15 +22879,6 @@ noncomputable def searchCost : ℕ := costBefore S ((kt S T).toNat + 1)
 ```
 
 ```lean
-/-- The fuel of the phases completed before the search succeeds: a lower bound for its cost. -/
-noncomputable def searchCostLB : ℕ := costBefore S (kt S T).toNat
-```
-
-```lean
-theorem searchCostLB_le : searchCostLB S T ≤ searchCost S T
-```
-
-```lean
 theorem two_pow_clog_lt {t : ℕ} (ht : 1 ≤ t) : 2 ^ Nat.clog 2 t < 2 * t
 ```
 
@@ -27361,113 +22892,6 @@ theorem levin_kt : searchCost S T < 2 ^ ((kt S T).toNat + 1)
 spent less than `4 · 2^{len p} · t`. -/
 theorem levin {p : P} {t : ℕ} (h : T.ok p t) (ht : 1 ≤ t) :
     searchCost S T < 4 * 2 ^ S.len p * t
-```
-
-```lean
-/-- If `W` has a success with `len p + ⌈log₂ t⌉ < k + ⌈log₂ T⌉`, and every program for `θ` has
-length at least `k` and needs fuel at least `T`, then `Kt W < Kt θ`. -/
-theorem kt_lt_of_bounds {W Θ : Task P} {p : P} {t k T₀ : ℕ} (hW : W.ok p t)
-    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → T₀ ≤ b)
-    (hlt : S.len p + Nat.clog 2 t < k + Nat.clog 2 T₀) : kt S W < kt S Θ
-```
-
-```lean
-/-- **The search frontier.** If `Kt W < Kt θ`, then all the fuel that the search for `W` can use
-(through the phase in which it succeeds) is handed out before the phase in which any program for
-`θ` can first succeed: `searchCost W ≤ searchCostLB θ`. No program for `θ` succeeds in any phase
-up to the one that finds `W`. -/
-theorem frontier {W Θ : Task P} (h : kt S W < kt S Θ) (hΘ : kt S Θ ≠ ⊤) :
-    searchCost S W ≤ searchCostLB S Θ ∧ ∀ j : ℕ, (j : ℕ∞) ≤ kt S W → ¬ FoundIn S Θ j
-```
-
-```lean
-/-- A program space is **full** when phase `j ≥ 1` costs at least `2^{j-1}`: the lengths use at
-least half of Kraft's budget. -/
-def Full : Prop := ∀ j, 1 ≤ j → 2 ^ (j - 1) ≤ phaseCost S j
-```
-
-```lean
-theorem le_costBefore (hS : Full S) {j : ℕ} (hj : 2 ≤ j) : 2 ^ (j - 2) ≤ costBefore S j
-```
-
-```lean
-/-- **Conditioning on `W` pays when both stages are cheap.** Let `Θ` be the task of finding `θ`
-and `ΘW` the task of finding `θ` from `W` (programs that read `W`). If
-`max (Kt W) (Kt (θ | W)) + 5 ≤ Kt θ`, the two-stage search (find `W`, then search for `θ` given
-`W`) spends strictly less than the phases the direct search for `θ` must complete.
-
-The margin `4` is what the argument needs: the two stages cost `< 2^{m+1}` each
-(`m = max (Kt W) (Kt (θ | W))`), and a full space spends `≥ 2^{Kt θ - 2}` before phase `Kt θ`.
-The tasks are arbitrary; the link between `ΘW` and `W` is not modelled. -/
-theorem twoStage_lt_direct (hS : Full S) {W Θ ΘW : Task P} (hW : kt S W ≠ ⊤)
-    (hΘW : kt S ΘW ≠ ⊤) (hΘ : kt S Θ ≠ ⊤) (h₁ : kt S W + 4 ≤ kt S Θ)
-    (h₂ : kt S ΘW + 4 ≤ kt S Θ) :
-    searchCost S W + searchCost S ΘW < searchCostLB S Θ
-```
-
-```lean
-/-- **Conditioning never pays when `θ` is cheaper than `W`.** If `Kt θ < Kt W`, the direct search
-for `θ` is over before the first stage (the search for `W`) has completed its phases, however
-cheap the second stage is. -/
-theorem direct_le_twoStage {W Θ : Task P} (h : kt S Θ < kt S W) (hW : kt S W ≠ ⊤) :
-    searchCost S Θ ≤ searchCostLB S W
-```
-
-```lean
-/-- **Lower bound for a search**: if every program for the task has length at least `k` and
-needs fuel at least `T₀`, a full space spends at least `2^{k + ⌈log₂ T₀⌉ - 2}` in the phases
-it must complete. -/
-theorem le_searchCostLB (hS : Full S) {Θ : Task P} {k T₀ : ℕ}
-    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → T₀ ≤ b)
-    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 T₀) :
-    2 ^ (k + Nat.clog 2 T₀ - 2) ≤ searchCostLB S Θ
-```
-
-```lean
-/-- **The two-stage search pays a sum.** If `W` is generated by a program `p` within fuel
-`T_gen` and, given `W`, the task `θ | W` is solved (candidate generated *and* checked for
-compatibility with `W`) by a program `q` within fuel `T_verify`, the two-stage search spends less
-than `4 · 2^{len p} · T_gen + 4 · 2^{len q} · T_verify`. -/
-theorem twoStage_lt_sum {W ΘW : Task P} {p q : P} {Tgen Tver : ℕ} (hW : W.ok p Tgen)
-    (hV : ΘW.ok q Tver) (hg : 1 ≤ Tgen) (hv : 1 ≤ Tver) :
-    searchCost S W + searchCost S ΘW < 4 * 2 ^ S.len p * Tgen + 4 * 2 ^ S.len q * Tver
-```
-
-```lean
-/-- **The direct search pays a product.** If every program for `θ` has length at least `k` and
-needs fuel at least `T_evolve`, the direct search spends at least
-`2^k · T_evolve / 4` (in the form `2^k · T_evolve ≤ 4 · cost`). -/
-theorem direct_ge_product (hS : Full S) {Θ : Task P} {k Tev : ℕ}
-    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → Tev ≤ b)
-    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 Tev) :
-    2 ^ k * Tev ≤ 4 * searchCostLB S Θ
-```
-
-```lean
-/-- **Case (a): cheap verification.** With the hypotheses of `twoStage_lt_sum` and
-`direct_ge_product`, if `16 · (2^{len p} · T_gen + 2^{len q} · T_verify) ≤ 2^k · T_evolve`, the
-two-stage search is strictly cheaper than the phases the direct search must complete. The
-hypothesis is what "`T_verify ≪ T_evolve`" has to mean; nothing here provides it. -/
-theorem twoStage_lt_direct_of_cheap (hS : Full S) {W Θ ΘW : Task P} {p q : P}
-    {Tgen Tver k Tev : ℕ} (hW : W.ok p Tgen) (hV : ΘW.ok q Tver) (hg : 1 ≤ Tgen) (hv : 1 ≤ Tver)
-    (hlen : ∀ r b, Θ.ok r b → k ≤ S.len r) (htime : ∀ r b, Θ.ok r b → Tev ≤ b)
-    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 Tev)
-    (hcheap : 16 * (2 ^ S.len p * Tgen + 2 ^ S.len q * Tver) ≤ 2 ^ k * Tev) :
-    searchCost S W + searchCost S ΘW < searchCostLB S Θ
-```
-
-```lean
-/-- **Case (b): verification as dear as evolution.** If every program that finds `θ` given `W`
-must still spend fuel at least `T_evolve` (compatibility with `W` can only be checked by
-re-running the history), and has length at least `k_W`, the second stage alone costs at least
-`2^{k_W} · T_evolve / 4`. Combined with `levin` (the direct search costs less than
-`4 · 2^{len r} · T_evolve` for any program `r` that finds `θ` within `T_evolve`), the gain is at
-most the factor `16 · 2^{len r - k_W}`: only the description length term `K(θ | W)` against
-`K(θ)` can shrink. -/
-theorem twoStage_ge_of_dear (hS : Full S) {ΘW : Task P} {kW Tev : ℕ}
-    (hlen : ∀ r b, ΘW.ok r b → kW ≤ S.len r) (htime : ∀ r b, ΘW.ok r b → Tev ≤ b)
-    (hΘW : kt S ΘW ≠ ⊤) (h2 : 2 ≤ kW + Nat.clog 2 Tev) {W : Task P} :
-    2 ^ kW * Tev ≤ 4 * (searchCost S W + searchCost S ΘW)
 ```
 
 ```lean
@@ -27508,10 +22932,6 @@ def gamma : ProgramSpace ℕ where
         ≤ ∑ k ∈ range j, 2 ^ (j - 1 - k) := sum_le_sum_of_subset (range_subset_range.2 (by omega))
       _ = ∑ k ∈ range j, 2 ^ k := sum_range_reflect (fun k => 2 ^ k) j
       _ ≤ 2 ^ j := (sum_range_two_pow_lt j).le
-```
-
-```lean
-theorem gamma_full : Full gamma
 ```
 
 ```lean
@@ -27647,13 +23067,6 @@ def fast : Task ℕ where
 ```
 
 ```lean
-/-- **Negative test: a short program is not enough.** The program for `slow` is shorter than
-every program for `fast`, and yet `fast` is found in a strictly earlier phase. -/
-theorem short_but_slow :
-    (∀ q b, fast.ok q b → gammaLen 0 < gammaLen q) ∧ kt gamma fast < kt gamma slow
-```
-
-```lean
 theorem gammaLen_zero : gammaLen 0 = 1
 ```
 
@@ -27667,19 +23080,6 @@ theorem kt_fast : kt gamma fast = 3
 
 ```lean
 theorem kt_slow : kt gamma slow = 11
-```
-
-```lean
-/-- **Non-vacuity of `twoStage_lt_direct`**: `Kt fast + 4 = 7 ≤ 11 = Kt slow`, so two searches
-for `fast` together cost less than the phases a search for `slow` must complete. -/
-theorem twoStage_instance :
-    searchCost gamma fast + searchCost gamma fast < searchCostLB gamma slow
-```
-
-```lean
-/-- **Non-vacuity of the frontier**: everything the search for `fast` can spend is spent before
-`slow` can be found. -/
-theorem frontier_instance : searchCost gamma fast ≤ searchCostLB gamma slow
 ```
 
 
@@ -27765,8 +23165,42 @@ function `h ↦ M U h` is lower semicomputable. -/
 theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U)
 ```
 
+```lean
+theorem natCast_div_le_div {a b c d : ℕ} (hb : b ≠ 0) (hd : d ≠ 0) (h : a * d ≤ c * b) :
+    (a : ℝ≥0∞) / b ≤ (c : ℝ≥0∞) / d
+```
 
-## `SOA/Solomonoff/SemicomputableStandard.lean`
+```lean
+/-- The running maximum of a sequence of rationals `num / den`. -/
+def runMax (g : ℕ → ℕ × ℕ) : ℕ → ℕ × ℕ
+  | 0 => (0, 1)
+  | n + 1 => if (runMax g n).1 * (g n).2 < (g n).1 * (runMax g n).2 then g n else runMax g n
+```
+
+```lean
+theorem runMax_snd_ne_zero (n : ℕ) : (runMax g n).2 ≠ 0
+```
+
+```lean
+theorem runMax_le_succ (n : ℕ) :
+    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤
+      ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
+```
+
+```lean
+theorem le_runMax_succ (n : ℕ) :
+    ((g n).1 : ℝ≥0∞) / (g n).2 ≤ ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
+```
+
+```lean
+theorem runMax_le_iSup (n : ℕ) :
+    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤ ⨆ i, ((g i).1 : ℝ≥0∞) / (g i).2
+```
+
+```lean
+theorem computable₂_runMax {β : Type} [Primcodable β] {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) :
+    Computable₂ fun b n => runMax (g b) n
+```
 
 ```lean
 /-- The textbook definition: `f` is the pointwise supremum of a computable increasing sequence of
@@ -27788,6 +23222,14 @@ semicomputable in the standard sense (the family need not be increasing). -/
 theorem StandardLowerSemicomputable.of_iSup {f : β → ℝ≥0∞} {g : β → ℕ → ℕ × ℕ}
     (hg : Computable₂ g) (hpos : ∀ b i, (g b i).2 ≠ 0)
     (hf : ∀ b, f b = ⨆ i, ((g b i).1 : ℝ≥0∞) / (g b i).2) : StandardLowerSemicomputable f
+```
+
+```lean
+/-- **Suprema are lower semicomputable.** If `f b` is the supremum of a computable family of
+rationals `num / den` with nonzero denominators, then `f` is lower semicomputable. -/
+theorem LowerSemicomputable.of_iSup {f : β → ℝ≥0∞} {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g)
+    (hpos : ∀ b i, (g b i).2 ≠ 0) (hf : ∀ b, f b = ⨆ i, ((g b i).1 : ℝ≥0∞) / (g b i).2) :
+    LowerSemicomputable f
 ```
 
 ```lean
@@ -27834,13 +23276,12 @@ theorem StandardLowerSemicomputable.exists_lt_of_lt {f : β → ℝ≥0∞}
 
 ```lean
 theorem in sum form (`PrefixMachine.Optimal.tsum_programs_le`), the programs `r`
-of `P` whose output has first component `x` have total weight at most `2 ^ c * 2^{-K(x)}`. Under
-the condition `(x, k)`, request a program of length `|r| + c - k` for `y` whenever `P` is seen
-to halt on `r` with output `(x, y)` (`SymmetryOfInformation.requests`). For `k = K(x)` the
-requests weigh at most `1`, so conditional Kraft–Chaitin (`CondPrefixMachine.K_ofRequests_le`)
-honours all of them: `K(x) + K(y | x, K(x)) ≤ K(x, y) + c`
-(`PrefixMachine.Optimal.exists_condPrefixMachine`). For other `k` the requests may overflow,
-which the allocator tolerates.
+of `P` whose output has first component `x` have total weight at most `2 ^ c * 2^{-K(x)}`, and so
+do the weights `2^{-K(x, y)}`, summed over `y` (`PrefixMachine.tsum_twoPowNeg_KP_pair_le`). So
+the lower semicomputable `μ (x, k) y = 2^{k - c} 2^{-K(x, y)}` has a row summing to at most `1`
+at `k = K(x)`, and the conditional coding theorem
+(`CondPrefixMachine.Optimal.le_twoPowNeg_K`, which allows the other rows to overflow) gives
+`K(x) + K(y | x, K(x)) ≤ K(x, y) + c` (`PrefixMachine.Optimal.add_K_le_KP`).
 ```
 
 ```lean
@@ -27964,65 +23405,23 @@ theorem PrefixMachine.Optimal.KP_pair_le_length {P : PrefixMachine (α × β)} (
 ```
 
 ```lean
-/-- `s` is the first stage at which `P` is seen to halt on `r`. -/
-noncomputable def firstHalt (s : ℕ) (r : List Bool) : Bool :=
-  (stageEval P.comp s r).isSome && (s == 0 || !(stageEval P.comp (s - 1) r).isSome)
+/-- The weights `2^{-K(x, y)}` with first component `x` are at most the total weight of the
+programs of `P` whose output has first component `x`. -/
+theorem PrefixMachine.tsum_twoPowNeg_KP_pair_le (P : PrefixMachine (α × β)) (x : α) :
+    ∑' y, twoPowNeg (P.KP (x, y)) ≤ ∑' r : List Bool,
+      (if x ∈ (P.map Prod.fst Computable.fst).run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0)
 ```
 
 ```lean
-/-- The request made at stage `⟨r, s⟩` under the condition `(x, k)`, given that `P` outputs `xy`
-on `r`. -/
-noncomputable def requestAt (xk : α × ℕ) (s : ℕ) (r : List Bool) (xy : α × β) : Option (ℕ × β) :=
-  bif firstHalt P s r && (decide (encode xy.1 = encode xk.1) && decide (xk.2 ≤ r.length + c)) then
-    some (r.length + c - xk.2, xy.2)
-  else none
-```
-
-```lean
-/-- The requests under the condition `(x, k)`: a program of length `|r| + c - k` for `y`, for
-each program `r` of `P` with output `(x, y)`, issued at the stage where `r` first halts. -/
-noncomputable def requests (xk : α × ℕ) (n : ℕ) : Option (ℕ × β) :=
-  (decode₂ (List Bool) n.unpair.1).bind fun r =>
-    (stageEval P.comp n.unpair.2 r).bind (requestAt P c xk n.unpair.2 r)
-```
-
-```lean
-theorem computable₂_requests : Computable₂ (requests P c)
-```
-
-```lean
-theorem firstHalt_unique {s s' : ℕ} {r : List Bool} (h : firstHalt P s r = true)
-    (h' : firstHalt P s' r = true) : s = s'
-```
-
-```lean
-/-- Every program `r` of `P` with output `(x, y)` and `k ≤ |r| + c` triggers a request. -/
-theorem exists_requests_eq {r : List Bool} {x : α} {y : β} {k : ℕ} (hr : (x, y) ∈ P.run r)
-    (hk : k ≤ r.length + c) : ∃ n, requests P c (x, k) n = some (r.length + c - k, y)
-```
-
-```lean
-theorem inv_two_pow_sub {m k : ℕ} (c : ℕ) (h : k ≤ m + c) :
-    (2⁻¹ : ℝ≥0∞) ^ (m + c - k) = 2 ^ k * 2⁻¹ ^ c * 2⁻¹ ^ m
-```
-
-```lean
-/-- The requests under the condition `(x, k)` weigh at most `2 ^ k * 2^{-c}` times the total
-weight of the programs of `P` whose output has first component `x`. -/
-theorem tsum_reqWeight_requests_le (x : α) (k : ℕ) :
-    ∑' n, reqWeight (lengths (requests P c (x, k)) n) ≤
-      2 ^ k * 2⁻¹ ^ c * ∑' r : List Bool,
-        (if x ∈ (P.map Prod.fst Computable.fst).run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0)
-```
-
-```lean
-/-- **Symmetry of information, hard direction.** For an optimal prefix machine `V` and any
-prefix machine `P` on pairs there is a conditional prefix machine `W₀` with
-`K(x) + K_{W₀}(y | x, K(x)) ≤ K_P(x, y) + c`. -/
-theorem PrefixMachine.Optimal.exists_condPrefixMachine {V : PrefixMachine α} (hV : V.Optimal)
-    (P : PrefixMachine (α × β)) :
-    ∃ (W₀ : CondPrefixMachine (α × ℕ) β) (c : ℕ), ∀ (x : α) (y : β) (k : ℕ), V.KP x = k →
-      k + W₀.K (x, k) y ≤ P.KP (x, y) + c
+/-- **Symmetry of information, hard direction**, from the conditional coding theorem. Let `V`
+and `W` be optimal and `P` any prefix machine on pairs. The function
+`μ (x, k) y = 2^{k - c} 2^{-K_P(x, y)}` is lower semicomputable, and its row at `k = K(x)` sums to
+at most `1` by the coding theorem in sum form (`PrefixMachine.Optimal.tsum_programs_le`, with
+constant `c`); the rows at other `k` may overflow, which `CondPrefixMachine.Optimal.le_twoPowNeg_K`
+allows. So `K(x) + K(y | x, K(x)) ≤ K_P(x, y) + O(1)`. -/
+theorem PrefixMachine.Optimal.add_K_le_KP {V : PrefixMachine α} (hV : V.Optimal)
+    {W : CondPrefixMachine (α × ℕ) β} (hW : W.Optimal) (P : PrefixMachine (α × β)) :
+    ∃ c : ℕ, ∀ (x : α) (y : β) (k : ℕ), V.KP x = k → k + W.K (x, k) y ≤ P.KP (x, y) + c
 ```
 
 ```lean
@@ -28039,41 +23438,12 @@ theorem symmetry_of_information {P : PrefixMachine (α × β)} (hP : P.Optimal)
 ```
 
 
-## `SOA/Solomonoff/TwoPowNeg.lean`
-
-```lean
-theorem twoPowNeg_zero : twoPowNeg 0 = 1
-```
-
-```lean
-/-- `2^{-(a+b)} = 2^{-a} * 2^{-b}`. -/
-theorem twoPowNeg_add (a b : ℕ∞) : twoPowNeg (a + b) = twoPowNeg a * twoPowNeg b
-```
-
-```lean
-theorem twoPowNeg_le_one (k : ℕ∞) : twoPowNeg k ≤ 1
-```
-
-```lean
-theorem twoPowNeg_ne_top (k : ℕ∞) : twoPowNeg k ≠ ⊤
-```
-
-```lean
-theorem twoPowNeg_eq_zero_iff {k : ℕ∞} : twoPowNeg k = 0 ↔ k = ⊤
-```
-
-```lean
-/-- Multiplying by `2 ^ c` undoes adding `c` to the exponent. -/
-theorem two_pow_mul_twoPowNeg_add (k : ℕ∞) (c : ℕ) :
-    2 ^ c * twoPowNeg (k + c) = twoPowNeg k
-```
-
-
 ## `SOA/Solomonoff/Universal.lean`
 
 ```lean
 class of universal machines is therefore not empty, and it is
-  not everything: `Audit.lean` shows a silent machine is not universal.
+  not everything: `not_universal_of_run_eq_nil` (in `SOA.Solomonoff.Combinators`) shows a
+  silent machine is not universal.
 ```
 
 ```lean
@@ -28839,12 +24209,606 @@ theorem variance_unif (f : α → ℝ) :
 ```
 
 
+## `SOA/Stream/Death.lean`
+
+```lean
+theorem about `M U`.
+  `Universal.sum_normCond_eq_one`: for universal `U` the normalised predictions sum to `1`
+  after every history (immortality).
+```
+
+```lean
+/-- The probability that the stream of `ν` continues one more step after `x`. -/
+noncomputable def survNext (ν : List α → ℝ≥0∞) (x : List α) : ℝ≥0∞ := ∑ b, cond ν x [b]
+```
+
+```lean
+/-- The **Solomonoff normalisation** of the next-symbol prediction of `ν` after `x` (Müller's
+algorithmic prior `P(b | x)`): the prediction conditioned on the stream continuing. -/
+noncomputable def normPred (ν : List α → ℝ≥0∞) (x : List α) (b : α) : ℝ≥0∞ :=
+  cond ν x [b] / survNext ν x
+```
+
+```lean
+theorem survNext_le_one {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (x : List α) :
+    survNext ν x ≤ 1
+```
+
+```lean
+theorem survNext_ne_top {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (x : List α) :
+    survNext ν x ≠ ⊤
+```
+
+```lean
+theorem sum_normPred_le_one (ν : List α → ℝ≥0∞) (x : List α) : ∑ b, normPred ν x b ≤ 1
+```
+
+```lean
+/-- **Immortality of the normalisation**: whenever the stream can continue, the normalised
+predictions sum to `1`. -/
+theorem sum_normPred {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) {x : List α}
+    (h0 : survNext ν x ≠ 0) : ∑ b, normPred ν x b = 1
+```
+
+```lean
+theorem normPred_eq_of_forall_mul {ν φ : List α → ℝ≥0∞} {x : List α} {k : ℝ≥0∞} (hk0 : k ≠ 0)
+    (hk : k ≠ ⊤) (h : ∀ b, cond ν x [b] = k * cond φ x [b]) (b : α) :
+    normPred ν x b = normPred φ x b
+```
+
+```lean
+/-- A prediction is its continuation probability times its normalisation. -/
+theorem cond_eq_survNext_mul_normPred {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (x : List α)
+    (b : α) : cond ν x [b] = survNext ν x * normPred ν x b
+```
+
+```lean
+/-- For a semimeasure, `normPred ν x b = ν(xb) / Σ_b' ν(xb')`, whatever `ν x` is. -/
+theorem normPred_eq_div {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (x : List α) (b : α) :
+    normPred ν x b = ν (x ++ [b]) / ∑ b', ν (x ++ [b'])
+```
+
+```lean
+/-- The kernel of normalised predictions. -/
+noncomputable def normKernel (ν : List α → ℝ≥0∞) : Kernel α :=
+  ⟨normPred ν, sum_normPred_le_one ν⟩
+```
+
+```lean
+/-- **Solomonoff's normalisation** of `ν`: `P(ε) = 1`, `P(xa) = P(x) · normPred ν x a`. -/
+noncomputable def normalize (ν : List α → ℝ≥0∞) : List α → ℝ≥0∞ := (normKernel ν).pathProb
+```
+
+```lean
+theorem normalize_nil (ν : List α → ℝ≥0∞) : normalize ν [] = 1 := rfl
+```
+
+```lean
+theorem normalize_append_singleton (ν : List α → ℝ≥0∞) (x : List α) (a : α) :
+    normalize ν (x ++ [a]) = normalize ν x * normPred ν x a
+```
+
+```lean
+theorem isSemimeasure_normalize (ν : List α → ℝ≥0∞) : IsSemimeasure (normalize ν)
+```
+
+```lean
+/-- The normalisation's own predictions are `normPred`. -/
+theorem cond_normalize {ν : List α → ℝ≥0∞} {x : List α} (h0 : normalize ν x ≠ 0) (a : α) :
+    cond (normalize ν) x [a] = normPred ν x a
+```
+
+```lean
+/-- The mixture's continuation probability is the posterior mean of the components'. -/
+theorem survNext_mixture (hν : ∀ i, IsSemimeasure (ν i)) (x : List α) :
+    survNext (mixture w ν) x = ∑' i, posterior w ν i x * survNext (ν i) x
+```
+
+```lean
+/-- **Solomonoff normalisation of a mixture is the mixture conditioned on survival.** The
+normalised prediction mixes the components' normalised predictions with their posterior weights
+multiplied by their continuation probabilities and divided by the mixture's: surviving the next
+step is evidence about the components. -/
+theorem normPred_mixture (hν : ∀ i, IsSemimeasure (ν i)) (x : List α) (b : α) :
+    normPred (mixture w ν) x b = ∑' i, posterior w ν i x * survNext (ν i) x /
+      survNext (mixture w ν) x * normPred (ν i) x b
+```
+
+```lean
+/-- `normPred (M U)` is the transition probability of Müller's algorithmic prior. -/
+theorem normPred_M (U : MonoMachine β) (x : List β) (b : β) :
+    normPred (M U) x b = normCond U x b
+```
+
+```lean
+/-- **`normalize (M U)` is Müller's algorithmic prior.** -/
+theorem normalize_M (U : MonoMachine β) (x : List β) : normalize (M U) x = algPrior U x
+```
+
+```lean
+/-- For universal `U` the algorithmic prior's transitions sum to `1` after every history: the
+stream always continues (Müller's Observation 5.4, "always experiences a next state"). -/
+theorem Universal.sum_normCond_eq_one {U : MonoMachine β} (hU : Universal U) (x : List β)
+    [Nonempty β] : ∑ a, normCond U x a = 1
+```
+
+```lean
+/-- The decomposition `M_eq_tsum_add_residual` as a mixture over `Option ι`: `none` is the
+residual (weight `1`), `some i` is `M (T i)` with weight `2^{-|w i|}`. -/
+noncomputable def codeWeight {ι : Type*} (w : ι → List Bool) : Option ι → ℝ≥0∞
+  | none => 1
+  | some i => 2⁻¹ ^ (w i).length
+```
+
+```lean
+/-- The components of `codeWeight`: the residual and the simulated machines. -/
+noncomputable def codeComponent {ι : Type*} (U : MonoMachine β) (T : ι → MonoMachine β)
+    (w : ι → List Bool) : Option ι → List β → ℝ≥0∞
+  | none => residual U w
+  | some i => M (T i)
+```
+
+```lean
+theorem M_eq_mixture_code {ι : Type*} [Countable ι] {U : MonoMachine β} {T : ι → MonoMachine β}
+    {w : ι → List Bool} (hw : ∀ i j, i ≠ j → ¬ w i <+: w j)
+    (hs : ∀ i, Simulates U (T i) (w i)) :
+    M U = mixture (codeWeight w) (codeComponent U T w)
+```
+
+```lean
+theorem isSemimeasure_codeComponent {ι : Type*} [Countable ι] (U : MonoMachine β)
+    (T : ι → MonoMachine β) (w : ι → List Bool) (j : Option ι) :
+    IsSemimeasure (codeComponent U T w j)
+```
+
+```lean
+/-- **Müller's normalised `M U`, decomposed (Observation 5.4 as a theorem).** If `U` simulates
+the machines `T i` after prefix-free codes `w i`, the transition probability of the algorithmic
+prior mixes the simulated machines' normalised predictions (and the residual's) with weights
+`posterior × continuation probability / continuation probability of M U`: a machine whose stream
+is likely to stop after `x` (Bob's meteorite) loses weight in proportion. -/
+theorem normCond_eq_tsum {ι : Type*} [Countable ι] {U : MonoMachine β} {T : ι → MonoMachine β}
+    {w : ι → List Bool} (hw : ∀ i j, i ≠ j → ¬ w i <+: w j)
+    (hs : ∀ i, Simulates U (T i) (w i)) (x : List β) (b : β) :
+    normCond U x b = ∑' j, posterior (codeWeight w) (codeComponent U T w) j x *
+      survNext (codeComponent U T w j) x / survNext (M U) x *
+        normPred (codeComponent U T w j) x b
+```
+
+```lean
+/-- A catastrophe model. World `θ` has prior `prior θ`; in each step an observer in world `θ`
+dies with probability `risk θ` (her stream ends), otherwise she survives and observes `a` with
+probability `obs θ a`. -/
+structure Catastrophe (Θ α : Type*) [Fintype Θ] [Fintype α] where
+  /-- Prior weight of world `θ`. -/
+  prior : Θ → ℝ≥0∞
+  /-- The prior is a probability distribution. -/
+  sum_prior : ∑ θ, prior θ = 1
+  /-- Probability of death per step in world `θ`. -/
+  risk : Θ → ℝ≥0∞
+  /-- Risks are probabilities. -/
+  risk_le_one : ∀ θ, risk θ ≤ 1
+  /-- Law of the observation made by a survivor in world `θ`. -/
+  obs : Θ → α → ℝ≥0∞
+  /-- Each observation law is a probability distribution. -/
+  sum_obs : ∀ θ, ∑ a, obs θ a = 1
+```
+
+```lean
+/-- Survival probability per step. -/
+noncomputable def surv (θ : Θ) : ℝ≥0∞ := 1 - m.risk θ
+```
+
+```lean
+theorem surv_le_one (θ : Θ) : m.surv θ ≤ 1 := tsub_le_self
+```
+
+```lean
+theorem surv_ne_top (θ : Θ) : m.surv θ ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (m.surv_le_one θ)
+```
+
+```lean
+theorem surv_add_risk (θ : Θ) : m.surv θ + m.risk θ = 1 := tsub_add_cancel_of_le (m.risk_le_one θ)
+```
+
+```lean
+theorem prior_le_one (θ : Θ) : m.prior θ ≤ 1
+```
+
+```lean
+theorem prior_ne_top (θ : Θ) : m.prior θ ≠ ⊤
+```
+
+```lean
+theorem obs_le_one (θ : Θ) (a : α) : m.obs θ a ≤ 1
+```
+
+```lean
+/-- World `θ`'s kernel: survive with probability `surv θ`, then observe with law `obs θ`. -/
+noncomputable def kernel (θ : Θ) : Kernel α :=
+  ⟨fun _ a => m.surv θ * m.obs θ a, fun _ => by
+    rw [← Finset.mul_sum, m.sum_obs, mul_one]; exact m.surv_le_one θ⟩
+```
+
+```lean
+/-- World `θ`'s stream semimeasure. -/
+noncomputable def stream (θ : Θ) : List α → ℝ≥0∞ := (m.kernel θ).pathProb
+```
+
+```lean
+/-- Likelihood of the observations `h` in world `θ`, given survival. -/
+noncomputable def lik (θ : Θ) (h : List α) : ℝ≥0∞ := (h.map (m.obs θ)).prod
+```
+
+```lean
+/-- SOA's semimeasure over the observer's stream: the prior mixture of the worlds' streams. -/
+noncomputable def mass : List α → ℝ≥0∞ := mixture m.prior m.stream
+```
+
+```lean
+/-- SOA's posterior on world `θ` after `h`. -/
+noncomputable def post (θ : Θ) (h : List α) : ℝ≥0∞ := posterior m.prior m.stream θ h
+```
+
+```lean
+theorem lik_append_singleton (θ : Θ) (h : List α) (a : α) :
+    m.lik θ (h ++ [a]) = m.lik θ h * m.obs θ a
+```
+
+```lean
+theorem lik_le_one (θ : Θ) (h : List α) : m.lik θ h ≤ 1
+```
+
+```lean
+theorem lik_ne_top (θ : Θ) (h : List α) : m.lik θ h ≠ ⊤
+```
+
+```lean
+theorem stream_eq (θ : Θ) (h : List α) : m.stream θ h = m.surv θ ^ h.length * m.lik θ h
+```
+
+```lean
+theorem isSemimeasure_stream (θ : Θ) : IsSemimeasure (m.stream θ)
+```
+
+```lean
+theorem mass_eq (h : List α) : m.mass h = ∑ θ, m.prior θ * m.stream θ h := tsum_fintype _
+```
+
+```lean
+theorem isSemimeasure_mass : IsSemimeasure m.mass
+```
+
+```lean
+theorem mass_nil : m.mass [] = 1
+```
+
+```lean
+theorem cond_stream_singleton {θ : Θ} {h : List α} (h0 : m.stream θ h ≠ 0) (a : α) :
+    cond (m.stream θ) h [a] = m.surv θ * m.obs θ a
+```
+
+```lean
+theorem post_nil (θ : Θ) : m.post θ [] = m.prior θ
+```
+
+```lean
+/-- SOA's one-step prediction mixes the worlds by posterior times survival probability. -/
+theorem cond_mass_singleton (h : List α) (a : α) :
+    cond m.mass h [a] = ∑ θ, m.post θ h * (m.surv θ * m.obs θ a)
+```
+
+```lean
+theorem sum_stream_append_singleton (θ : Θ) (h : List α) :
+    ∑ a, m.stream θ (h ++ [a]) = m.surv θ * m.stream θ h
+```
+
+```lean
+/-- **The death mass.** One step after `h`, SOA's semimeasure has lost exactly the mass of the
+streams that end in that step: `Σ_θ prior θ · risk θ · stream θ h`. -/
+theorem sum_mass_append_singleton (h : List α) :
+    ∑ a, m.mass (h ++ [a]) + ∑ θ, m.prior θ * m.risk θ * m.stream θ h = m.mass h
+```
+
+```lean
+/-- SOA's probability of surviving the next step is the posterior mean of the survival
+probability. -/
+theorem survNext_mass (h : List α) : survNext m.mass h = ∑ θ, m.post θ h * m.surv θ
+```
+
+```lean
+/-- **No quantum immortality under SOA.** If every world the prior allows carries a positive
+risk, then after any history the probability of surviving the next step is `< 1`. -/
+theorem survNext_mass_lt_one (hrisk : ∀ θ, m.prior θ ≠ 0 → m.risk θ ≠ 0) (h : List α) :
+    survNext m.mass h < 1
+```
+
+```lean
+/-- Normalising world `θ`'s stream removes the survival factor and leaves the observation
+likelihood (for a world that is not certain death). -/
+theorem normalize_stream {θ : Θ} (hs : m.surv θ ≠ 0) (h : List α) :
+    normalize (m.stream θ) h = m.lik θ h
+```
+
+```lean
+/-- Per-world normalised mixture: normalise each world's stream, then mix by the prior. -/
+noncomputable def normMass : List α → ℝ≥0∞ := mixture m.prior fun θ => normalize (m.stream θ)
+```
+
+```lean
+/-- Posterior on `θ` under the per-world normalised mixture. -/
+noncomputable def normPost (θ : Θ) (h : List α) : ℝ≥0∞ :=
+  posterior m.prior (fun θ => normalize (m.stream θ)) θ h
+```
+
+```lean
+theorem normMass_eq (hs : ∀ θ, m.surv θ ≠ 0) (h : List α) :
+    m.normMass h = ∑ θ, m.prior θ * m.lik θ h
+```
+
+```lean
+theorem normPost_eq (hs : ∀ θ, m.surv θ ≠ 0) (θ : Θ) (h : List α) :
+    m.normPost θ h = m.prior θ * m.lik θ h / ∑ θ', m.prior θ' * m.lik θ' h
+```
+
+```lean
+/-- **The exact anthropic shadow under per-world normalisation.** In the survival-only model
+(observations carry no information about `θ`), the normalised posterior is the prior after every
+history of survivals. -/
+theorem normPost_eq_prior (hs : ∀ θ, m.surv θ ≠ 0) {q : α → ℝ≥0∞} (hq : ∀ θ, m.obs θ = q)
+    {h : List α} (hh : (h.map q).prod ≠ 0) (θ : Θ) : m.normPost θ h = m.prior θ
+```
+
+```lean
+theorem normPost_nil (hs : ∀ θ, m.surv θ ≠ 0) (θ : Θ) : m.normPost θ [] = m.prior θ
+```
+
+```lean
+/-- **Immortality under per-world normalisation**: the probability of surviving the next step is
+`1`. -/
+theorem survNext_normMass (hs : ∀ θ, m.surv θ ≠ 0) {h : List α} (hm : m.normMass h ≠ 0) :
+    survNext m.normMass h = 1
+```
+
+```lean
+/-- Under per-world normalisation the prediction is the ordinary Bayesian one, made with the
+survival-blind posterior `normPost`. -/
+theorem cond_normMass_singleton (hs : ∀ θ, m.surv θ ≠ 0) (h : List α) (a : α) :
+    cond m.normMass h [a] = ∑ θ, m.normPost θ h * m.obs θ a
+```
+
+```lean
+/-- **SOA's posterior is the survival-blind posterior reweighted by the survival likelihood
+`surv θ ^ |h|`.** The two posteriors differ exactly by the death mass. -/
+theorem post_eq_reweight (hs : ∀ θ, m.surv θ ≠ 0) (θ : Θ) (h : List α) :
+    m.post θ h = m.normPost θ h * m.surv θ ^ h.length /
+      ∑ θ', m.normPost θ' h * m.surv θ' ^ h.length
+```
+
+```lean
+/-- **Solomonoff's normalisation of SOA's mixture mixes the worlds with SOA's posterior
+updated on surviving the next step**: survival stays evidence about `θ`. -/
+theorem normPred_mass (h : List α) (a : α) :
+    normPred m.mass h a = ∑ θ, m.post θ h * m.surv θ / survNext m.mass h * m.obs θ a
+```
+
+```lean
+/-- **Immortality under Solomonoff's normalisation.** -/
+theorem sum_normPred_mass {h : List α} (hs : survNext m.mass h ≠ 0) :
+    ∑ a, normPred m.mass h a = 1
+```
+
+```lean
+/-- Real prior. -/
+noncomputable def p (θ : Θ) : ℝ := (m.prior θ).toReal
+```
+
+```lean
+/-- Real risk. -/
+noncomputable def r (θ : Θ) : ℝ := (m.risk θ).toReal
+```
+
+```lean
+/-- Real survival probability. -/
+noncomputable def s (θ : Θ) : ℝ := (m.surv θ).toReal
+```
+
+```lean
+theorem p_nonneg (θ : Θ) : 0 ≤ m.p θ := ENNReal.toReal_nonneg
+```
+
+```lean
+theorem s_nonneg (θ : Θ) : 0 ≤ m.s θ := ENNReal.toReal_nonneg
+```
+
+```lean
+theorem r_nonneg (θ : Θ) : 0 ≤ m.r θ := ENNReal.toReal_nonneg
+```
+
+```lean
+theorem sum_p : ∑ θ, m.p θ = 1
+```
+
+```lean
+theorem s_eq (θ : Θ) : m.s θ = 1 - m.r θ
+```
+
+```lean
+theorem r_le_one (θ : Θ) : m.r θ ≤ 1
+```
+
+```lean
+theorem s_le_one (θ : Θ) : m.s θ ≤ 1
+```
+
+```lean
+theorem p_ne_zero_iff (θ : Θ) : m.p θ ≠ 0 ↔ m.prior θ ≠ 0
+```
+
+```lean
+theorem p_ne_zero_exists : ∃ θ, m.p θ ≠ 0
+```
+
+```lean
+/-- Posterior on `θ` after `n` survivals in the survival-only model. -/
+noncomputable def survPost (n : ℕ) (θ : Θ) : ℝ :=
+  m.p θ * m.s θ ^ n / ∑ θ', m.p θ' * m.s θ' ^ n
+```
+
+```lean
+/-- Probability of surviving the next step after `n` survivals in the survival-only model. -/
+noncomputable def survExp (n : ℕ) : ℝ := ∑ θ, m.survPost n θ * m.s θ
+```
+
+```lean
+/-- **SOA's posterior in the survival-only model is `survPost`.** -/
+theorem post_toReal {q : α → ℝ≥0∞} (hq : ∀ θ, m.obs θ = q) {h : List α}
+    (hh : (h.map q).prod ≠ 0) (θ : Θ) : (m.post θ h).toReal = m.survPost h.length θ
+```
+
+```lean
+theorem survNext_toReal {q : α → ℝ≥0∞} (hq : ∀ θ, m.obs θ = q) {h : List α}
+    (hh : (h.map q).prod ≠ 0) : (survNext m.mass h).toReal = m.survExp h.length
+```
+
+```lean
+theorem survPost_nonneg (n : ℕ) (θ : Θ) : 0 ≤ m.survPost n θ
+```
+
+```lean
+theorem sum_survPost_pos {θ₀ : Θ} (hp : m.p θ₀ ≠ 0) (hs : m.r θ₀ < 1) (n : ℕ) :
+    0 < ∑ θ, m.p θ * m.s θ ^ n
+```
+
+```lean
+theorem sum_survPost {θ₀ : Θ} (hp : m.p θ₀ ≠ 0) (hs : m.r θ₀ < 1) (n : ℕ) :
+    ∑ θ, m.survPost n θ = 1
+```
+
+```lean
+/-- **Survival is evidence against risk.** A world with prior weight and lower risk than `θ`
+drives the posterior on `θ` to zero. -/
+theorem tendsto_survPost_zero {θ θ' : Θ} (hp : m.p θ' ≠ 0) (hlt : m.r θ' < m.r θ) :
+    Tendsto (m.survPost · θ) atTop (𝓝 0)
+```
+
+```lean
+/-- **The posterior on the safest world rises with every survival.** -/
+theorem monotone_survPost {θ₀ : Θ} (hp : m.p θ₀ ≠ 0) (hs : m.r θ₀ < 1)
+    (hmin : ∀ θ, m.r θ₀ ≤ m.r θ) : Monotone (m.survPost · θ₀)
+```
+
+```lean
+/-- **SOA's survival forecast tends to the best survival probability the prior allows.** -/
+theorem tendsto_survExp {θ₀ : Θ} (hp : m.p θ₀ ≠ 0) (hs : m.r θ₀ < 1)
+    (hmin : ∀ θ, m.p θ ≠ 0 → m.r θ₀ ≤ m.r θ) : Tendsto m.survExp atTop (𝓝 (m.s θ₀))
+```
+
+```lean
+/-- **When SOA has an exact shadow.** Survival leaves SOA's posterior at the prior for every
+number of survivals iff all worlds with prior weight share one positive survival probability. -/
+theorem survPost_eq_prior_iff :
+    (∀ n, m.survPost n = m.p) ↔ ∃ c, 0 < c ∧ ∀ θ, m.p θ ≠ 0 → m.s θ = c
+```
+
+```lean
+/-- **When SOA has quantum immortality.** SOA predicts certain survival after every number of
+survivals iff every world with prior weight is risk-free. -/
+theorem survExp_eq_one_iff : (∀ n, m.survExp n = 1) ↔ ∀ θ, m.p θ ≠ 0 → m.r θ = 0
+```
+
+```lean
+/-- Immortality implies the shadow, in SOA. -/
+theorem survPost_eq_prior_of_survExp_eq_one (H : ∀ n, m.survExp n = 1) (n : ℕ) :
+    m.survPost n = m.p
+```
+
+```lean
+/-- Two worlds with prior `1/2` each, risk `1/2` (`true`) and `1/4` (`false`), and no
+observations beyond survival. -/
+noncomputable def twoRisks : Catastrophe Bool Unit where
+  prior := fun _ => 2⁻¹
+  sum_prior := by simp only [Fintype.sum_bool]; exact ENNReal.inv_two_add_inv_two
+  risk := fun θ => if θ then 2⁻¹ else 4⁻¹
+  risk_le_one := fun θ => by cases θ <;> simp [ENNReal.inv_le_one, show (1 : ℝ≥0∞) ≤ 4 by norm_num]
+  obs := fun _ _ => 1
+  sum_obs := fun _ => by simp
+```
+
+```lean
+theorem twoRisks_risk_ne_zero : ∀ θ, twoRisks.prior θ ≠ 0 → twoRisks.risk θ ≠ 0
+```
+
+```lean
+theorem twoRisks_r (θ : Bool) : twoRisks.r θ = if θ then 1 / 2 else 1 / 4
+```
+
+```lean
+theorem twoRisks_p (θ : Bool) : twoRisks.p θ = 1 / 2
+```
+
+```lean
+/-- **Negative test for the shadow under SOA.** After one survival SOA's posterior on the riskier
+world is `2/5`, not the prior `1/2`, while the per-world normalised posterior stays `1/2`. -/
+theorem twoRisks_post_ne_normPost :
+    (twoRisks.post true [()]).toReal = 2 / 5 ∧ twoRisks.normPost true [()] = 2⁻¹
+```
+
+```lean
+/-- Constant risk `1/2`: shadow without immortality. -/
+noncomputable def constRisk : Catastrophe Bool Unit where
+  prior := fun _ => 2⁻¹
+  sum_prior := by simp only [Fintype.sum_bool]; exact ENNReal.inv_two_add_inv_two
+  risk := fun _ => 2⁻¹
+  risk_le_one := fun _ => by simp [ENNReal.inv_le_one]
+  obs := fun _ _ => 1
+  sum_obs := fun _ => by simp
+```
+
+```lean
+/-- **Shadow does not imply immortality.** With equal risks SOA's posterior never moves, yet
+SOA's survival forecast is `1/2`. -/
+theorem constRisk_shadow_not_immortal :
+    (∀ n, constRisk.survPost n = constRisk.p) ∧ ¬ ∀ n, constRisk.survExp n = 1
+```
+
+```lean
+theorem quarter_add_three_quarters : (4⁻¹ : ℝ≥0∞) + 3 * 4⁻¹ = 1
+```
+
+```lean
+/-- Two worlds whose survivors see a signal: the risky world (`true`, risk `1/2`) shows `true`
+with probability `1/4`, the safe world (`false`, risk `0`) with probability `3/4`. -/
+noncomputable def signal : Catastrophe Bool Bool where
+  prior := fun _ => 2⁻¹
+  sum_prior := by simp only [Fintype.sum_bool]; exact ENNReal.inv_two_add_inv_two
+  risk := fun θ => if θ then 2⁻¹ else 0
+  risk_le_one := fun θ => by cases θ <;> simp [ENNReal.inv_le_one]
+  obs := fun θ a => if θ = a then 4⁻¹ else 3 * 4⁻¹
+  sum_obs := fun θ => by
+    cases θ <;> simp only [Fintype.sum_bool] <;> simp
+    · rw [add_comm]; exact quarter_add_three_quarters
+    · exact quarter_add_three_quarters
+```
+
+```lean
+/-- **Solomonoff's normalisation gives immortality but no shadow.** Before any observation,
+SOA predicts the signal `true` with probability `7/16` (and death with `1/4`); Solomonoff's
+normalised mixture predicts it with `7/12`, i.e. SOA conditioned on survival; the per-world
+normalised mixture predicts `1/2`, the prior average. -/
+theorem signal_three_predictions :
+    (cond signal.mass [] [true]).toReal = 7 / 16 ∧ (survNext signal.mass []).toReal = 3 / 4 ∧
+      (normPred signal.mass [] true).toReal = 7 / 12 ∧
+      (cond signal.normMass [] [true]).toReal = 1 / 2
+```
+
+
 ## `SOA/Stream/Divergence.lean`
 
 ```lean
 /-- The Bhattacharyya coefficient of `ν` and `μ` on histories of length `n`. -/
 noncomputable def bhattacharyya (ν μ : List Bool → ℝ) (n : ℕ) : ℝ :=
-  ∑ x ∈ wordsOfLength n, √(ν x * μ x)
+  ∑ x ∈ words Bool n, √(ν x * μ x)
 ```
 
 ```lean
@@ -32222,273 +28186,4 @@ theorem cond_rare_true (n : ℕ) :
 most `1 / (n + 2)²`: both are at most that. -/
 theorem cond_prior_true_le (n : ℕ) :
     cond prior (List.replicate n false) [true] ≤ (p n : ℝ≥0∞)
-```
-
-
-## `SOA/UDASSA.lean`
-
-```lean
-/-- An observer-moment is its content: weight `1` on the content `m`, if the moment exists
-(`content x = some m`). -/
-def momentKernel (content : O × T → Option (List α)) (x : O × T) (m : List α) : ℝ≥0∞ :=
-  if content x = some m then 1 else 0
-```
-
-```lean
-/-- **The UDASSA measure** of "the current moment's content is `m`, and the world lies in `E`":
-the moment bridge weight of all moments with content `m`. -/
-noncomputable def udassaJoint (μ : Measure W) (b : General.Bridge W (O × T))
-    (content : O × T → Option (List α)) (m : List α) (E : Set W) : ℝ≥0∞ :=
-  General.joint μ b (momentKernel content) m E
-```
-
-```lean
-/-- The ASSA posterior over worlds given the current moment. -/
-noncomputable def udassaPost (μ : Measure W) (b : General.Bridge W (O × T))
-    (content : O × T → Option (List α)) (m : List α) (E : Set W) : ℝ≥0∞ :=
-  General.post μ b (momentKernel content) m E
-```
-
-```lean
-theorem udassaPost_eq (μ : Measure W) (b : General.Bridge W (O × T))
-    (content : O × T → Option (List α)) (m : List α) (E : Set W) :
-    udassaPost μ b content m E = udassaJoint μ b content m E / udassaJoint μ b content m Set.univ
-```
-
-```lean
-/-- SOA's kernel: the observer's stream begins with `h`. -/
-def streamKernel (life : O → List α) (o : O) (h : List α) : ℝ≥0∞ :=
-  if h <+: life o then 1 else 0
-```
-
-```lean
-/-- Moment `(o, t)` exists while `t ≤ |life o|`, and its content is the history so far. -/
-def clockContent {N : ℕ} (life : O → List α) (x : O × Fin (N + 1)) : Option (List α) :=
-  if x.2.val ≤ (life x.1).length then some ((life x.1).take x.2) else none
-```
-
-```lean
-/-- The moment bridge that names the observer with `b` and the time with a code of weight
-`τ t`. -/
-noncomputable def clockBridge {N : ℕ} (b : General.Bridge W O) (τ : Fin (N + 1) → ℝ≥0∞) :
-    General.Bridge W (O × Fin (N + 1)) :=
-  ⟨fun w x => b.sel w x.1 * τ x.2⟩
-```
-
-```lean
-theorem sum_clock {N : ℕ} (life : O → List α) (τ : Fin (N + 1) → ℝ≥0∞) (o : O) {h : List α}
-    (hN : h.length ≤ N) :
-    ∑ t : Fin (N + 1), τ t * momentKernel (clockContent life) (o, t) h =
-      τ ⟨h.length, Nat.lt_succ_of_le hN⟩ * streamKernel life o h
-```
-
-```lean
-/-- **UDASSA with a clock is SOA times `τ |h|`.** If the moment bridge names the observer
-with an SOA bridge `b` and the time with a world- and observer-independent code `τ`, and a
-moment's content is the history so far of a deterministic world-independent life, the UDASSA
-measure of the current moment `h` is `τ |h|` times SOA's measure of the stream beginning `h`.
-The factor varies with `h`; only the posterior over worlds at a fixed `h` agrees
-(`udassaPost_clock_eq_post`). -/
-theorem udassa_clock_eq {N : ℕ} (μ : Measure W) (b : General.Bridge W O)
-    (τ : Fin (N + 1) → ℝ≥0∞) (hτ : ∀ t, τ t ≠ ⊤) (life : O → List α) {h : List α}
-    (hN : h.length ≤ N) (E : Set W) :
-    udassaJoint μ (clockBridge b τ) (clockContent life) h E =
-      τ ⟨h.length, Nat.lt_succ_of_le hN⟩ * General.joint μ b (streamKernel life) h E
-```
-
-```lean
-/-- **The ASSA posterior with a clock is SOA's posterior** (for a fixed current moment `h`;
-deterministic world-independent lives, world- and observer-independent time code). -/
-theorem udassaPost_clock_eq_post {N : ℕ} (μ : Measure W) (b : General.Bridge W O)
-    (τ : Fin (N + 1) → ℝ≥0∞) (hτ : ∀ t, τ t ≠ ⊤) (life : O → List α) {h : List α}
-    (hN : h.length ≤ N) (hτ0 : τ ⟨h.length, Nat.lt_succ_of_le hN⟩ ≠ 0) (E : Set W) :
-    udassaPost μ (clockBridge b τ) (clockContent life) h E =
-      General.post μ b (streamKernel life) h E
-```
-
-```lean
-/-- On two worlds with counting measure, a posterior is a ratio of the two worlds' weights. -/
-theorem post_count_bool {O' H : Type*} [Fintype O'] (b : General.Bridge Bool O')
-    (K : O' → H → ℝ≥0∞) (h : H) :
-    General.post Measure.count b K h {true} =
-      (∑ o, b.sel true o * K o h) /
-        ((∑ o, b.sel true o * K o h) + ∑ o, b.sel false o * K o h)
-```
-
-```lean
-/-- One observer per world: world `w`'s observer is `w`. -/
-def own : General.Bridge Bool Bool := ⟨fun w o => if o = w then 1 else 0⟩
-```
-
-```lean
-/-- A short life `[e]` in world `false`, a long life `[e, f]` in world `true`. -/
-def longevityLife (o : Bool) : List Bool := if o then [false, true] else [false]
-```
-
-```lean
-/-- **SOA: having seen `[e]`, the two worlds stay `1/2 : 1/2`.** Both streams begin with `e`. -/
-theorem longevity_soa :
-    General.post Measure.count own (streamKernel longevityLife) [false] {true} = 2⁻¹
-```
-
-```lean
-/-- The census over moments: name the observer, then one of *her* moments uniformly. -/
-noncomputable def momentCensus : General.Bridge Bool (Bool × Fin 3) :=
-  ⟨fun w x => if x.1 = w ∧ 1 ≤ x.2.val ∧ x.2.val ≤ (longevityLife x.1).length then
-    ((longevityLife x.1).length : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-/-- **UDASSA with a census over moments: `1/3`.** The long life spreads its weight over two
-moments, so the current moment `[e]` is half as likely in the long-life world. This is a property
-of the census bridge `momentCensus`; with `momentAddress` the value is `1/2`
-(`longevity_udassa_address`). -/
-theorem longevity_udassa :
-    udassaPost Measure.count momentCensus (clockContent longevityLife) [false] {true} =
-      3⁻¹
-```
-
-```lean
-/-- Forgetful Sleeping Beauty: heads (`false`), one awakening; tails (`true`), two, the second
-after an amnesia drug. Every awakening is experienced as `awake` (`false`). -/
-def forgetLife (o : Bool) : List Bool := if o then [false, false] else [false]
-```
-
-```lean
-/-- **SOA with one tails stream: `1/2`.** One stream per world, and both begin with `awake`.
-`SOA.Forgetful` instead gives tails two streams `(T, Mon)`, `(T, Tue)`. -/
-theorem forgetful_soa :
-    General.post Measure.count own (streamKernel forgetLife) [false] {true} = 2⁻¹
-```
-
-```lean
-/-- Memoryless moments: a moment's content is only the present experience. -/
-def forgetContent (x : Bool × Fin 3) : Option (List Bool) :=
-  if 1 ≤ x.2.val ∧ x.2.val ≤ (forgetLife x.1).length then some [false] else none
-```
-
-```lean
-/-- The address bridge over moments: weight `1` on every moment of the world's observer. -/
-def momentAddress : General.Bridge Bool (Bool × Fin 3) :=
-  ⟨fun w x => if x.1 = w then 1 else 0⟩
-```
-
-```lean
-/-- **UDASSA with memoryless moments and an address over moments: `2/3`.** Tails has two
-moments with content `awake`, each of weight `1`. A census over moments gives `1/2`
-(`forgetful_udassa_census`). -/
-theorem forgetful_udassa :
-    udassaPost Measure.count momentAddress forgetContent [false] {true} = 2 / 3
-```
-
-```lean
-/-- **UDASSA with memory-carrying moments and a clock: `1/2`, as `forgetful_soa` (the
-one-tails-stream model).** -/
-theorem forgetful_udassa_memory :
-    udassaPost Measure.count (clockBridge (N := 2) own fun _ => 1) (clockContent forgetLife)
-      [false] {true} = 2⁻¹
-```
-
-```lean
-/-- `momentCensus`'s recipe (name the observer, then one of her moments uniformly) on forgetful
-Beauty. -/
-noncomputable def forgetCensus : General.Bridge Bool (Bool × Fin 3) :=
-  ⟨fun w x => if x.1 = w ∧ 1 ≤ x.2.val ∧ x.2.val ≤ (forgetLife x.1).length then
-    ((forgetLife x.1).length : ℝ≥0∞)⁻¹ else 0⟩
-```
-
-```lean
-/-- **Memoryless moments with a census over moments: `1/2`**, not `2/3`. -/
-theorem forgetful_udassa_census :
-    udassaPost Measure.count forgetCensus forgetContent [false] {true} = 2⁻¹
-```
-
-```lean
-/-- A prefix code for the time: moment `1` costs one bit, moment `2` two bits. -/
-noncomputable def forgetClock : General.Bridge Bool (Bool × Fin 3) :=
-  ⟨fun w x => if x.1 = w then (if x.2.val = 1 then 2⁻¹ else if x.2.val = 2 then 4⁻¹ else 0)
-    else 0⟩
-```
-
-```lean
-/-- **Memoryless moments with a prefix-coded time: `3/5`.** -/
-theorem forgetful_udassa_prefixClock :
-    udassaPost Measure.count forgetClock forgetContent [false] {true} = 3 / 5
-```
-
-```lean
-/-- **Longevity with an address over moments: `1/2`**, no longevity penalty. -/
-theorem longevity_udassa_address :
-    udassaPost Measure.count momentAddress (clockContent longevityLife) [false] {true} = 2⁻¹
-```
-
-```lean
-/-- "The content of the moment begins with `m`": the kernel a machine printing the moment's
-content contributes to `M`. -/
-def prefixKernel (content : O × T → Option (List α)) (x : O × T) (m : List α) : ℝ≥0∞ :=
-  match content x with
-  | some c => if m <+: c then 1 else 0
-  | none => 0
-```
-
-```lean
-/-- When no moment's content strictly extends `m`, "begins with `m`" is "is `m`". -/
-theorem prefixKernel_eq_momentKernel (content : O × T → Option (List α)) {m : List α}
-    (hpf : ∀ x c, content x = some c → m <+: c → c = m) (x : O × T) :
-    prefixKernel content x m = momentKernel content x m
-```
-
-```lean
-/-- **Clock contents are not prefix-free**, so `prefixKernel_eq_momentKernel` does not apply to
-them: a later moment's content strictly extends an earlier one's. -/
-theorem clockContent_not_prefix_free :
-    clockContent (N := 2) longevityLife (true, 2) = some [false, true] ∧
-      [false] <+: [false, true] ∧ [false, true] ≠ [false]
-```
-
-```lean
-/-- **The prefix kernel on the longevity example gives `1/2`**, not `longevity_udassa`'s `1/3`:
-the machine-side measure differs from `udassaJoint` for clock contents. -/
-theorem longevity_prefixKernel :
-    General.post Measure.count momentCensus (prefixKernel (clockContent longevityLife))
-      [false] {true} = 2⁻¹
-```
-
-```lean
-/-- The life machine of moment `x`: it prints the moment's content (nothing if there is no such
-moment). -/
-def contentLife (content : O × T → Option (List α)) : ParamMachine (O × T) α where
-  run x _ := (content x).getD []
-  mono _ _ _ _ := List.prefix_refl _
-  comp := ((Primrec.dom_finite fun x : O × T => (content x).getD []).comp Primrec.fst).to_comp
-```
-
-```lean
-theorem lifeKernel_contentLife (content : O × T → Option (List α)) (x : O × T) {h : List α}
-    (hh : h ≠ []) : lifeKernel (contentLife content) x h = prefixKernel content x h
-```
-
-```lean
-/-- **Finney-style two-part programs as composite machines.** A world sampler, a bridge that
-names an observer-moment, and a machine that prints the moment's content: `M` of the composite is
-the joint with the "content begins with `h`" kernel (`prefixKernel`). This is not `udassaJoint`
-(exact content) in general: they differ for `clockContent` (`longevity_prefixKernel`), and
-Finney's UD measures exact output, whereas `M` measures output beginning with `h`. -/
-theorem M_composite_eq_udassaPrefix [MeasurableSpace W] [MeasurableSingletonClass W]
-    (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option (O × T)))
-    (content : O × T → Option (List α)) {h : List α} (hh : h ≠ []) :
-    M (composite Wd Bd (contentLife content)) h =
-      General.joint (worldMeasure Wd) (bridgeOf Bd) (prefixKernel content) h Set.univ
-```
-
-```lean
-/-- **Every universal machine dominates the prefix-kernel measure of every two-part program
-class**, with a constant independent of the moment. (This is the prefix-kernel joint, not
-`udassaJoint`; see `M_composite_eq_udassaPrefix`.) -/
-theorem Universal.dominates_udassaPrefix [MeasurableSpace W] [MeasurableSingletonClass W]
-    {U : MonoMachine α} (hU : Universal U) (Wd : PrefixDecoder Unit W)
-    (Bd : PrefixDecoder W (Option (O × T))) (content : O × T → Option (List α)) :
-    ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, h ≠ [] →
-      C * General.joint (worldMeasure Wd) (bridgeOf Bd) (prefixKernel content) h Set.univ ≤
-        M U h
 ```

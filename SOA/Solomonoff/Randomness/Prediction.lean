@@ -1,5 +1,5 @@
 import SOA.Solomonoff.Randomness.LevinSchnorr
-import SOA.Solomonoff.Merging.Muller
+import SOA.Solomonoff.Muller.Emergence
 
 /-!
 # Solomonoff prediction on Martin-Löf random sequences
@@ -80,7 +80,7 @@ Lattimore–Hutter's Theorem 3, for the semimeasure `M U` of *every* universal m
   results that are **not formalised**: Hutter–Muchnik, Theorem 11 (a non-universal enumerable
   semimeasure `W` that converges on every `μ`-random sequence, for every computable `μ`).
 * **The positive half.** Solomonoff's theorem with probability one, in the strong form of
-  merging for all horizons from `SOA.Solomonoff.Merging.Muller`, holds on a set of random
+  merging for all horizons from `SOA.Solomonoff.Muller.Emergence`, holds on a set of random
   sequences of measure one, because the random sequences themselves have measure one
   (`ae_isMLRandom`). So convergence can fail only on a null set of random sequences, and the
   negative half shows that this null set is never empty.
@@ -551,10 +551,11 @@ theorem Universal.ae_isMLRandom_and_mergesAlong (hU : Universal U) {P : Measure 
     [IsProbabilityMeasure P] (hP : IsComputableMeasure P) :
     ∀ᵐ z ∂P, IsMLRandom P z ∧
       MergesAlong (fun x => (M U x).toReal) (fun x => (P (cyl x)).toReal) z := by
-  have h := Universal.ae_seqMeasure_mergesAlong hP.lower (by simp) (measure_cyl_add P) hU
+  have h := Universal.ae_seqMeasure_mergesAlong hP.lower (by simp) (measure_cyl_add P)
+    (isBitSemimeasure_M U) (fun _ => le_rfl) hU
   rw [seqMeasure_measure_cyl P] at h
   filter_upwards [h, ae_isMLRandom hP] with z hz hr
-  exact ⟨hr, hz.2.1⟩
+  exact ⟨hr, hz.1⟩
 
 /-- For the fair coin: on almost every sequence, which is in particular Martin-Löf random, a
 universal `M` comes to give every continuation `y` probability `2^{-|y|}`. -/

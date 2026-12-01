@@ -1,5 +1,4 @@
 import SOA.Solomonoff.Coding
-import SOA.Solomonoff.TwoPowNeg
 
 /-!
 # `2^{-K}` is a universal lower semicomputable discrete semimeasure
@@ -19,10 +18,9 @@ machine `U`.
 
 ## Main results
 
-* `LowerSemicomputable.of_iSup`: a supremum of a computable family of rationals is lower
-  semicomputable.
-* `PrefixMachine.lowerSemicomputable_twoPowNeg_KP`: `x ↦ 2^{-KP x}` is lower semicomputable,
-  for every prefix machine.
+* `lowerSemicomputable_twoPowNeg_shortest`: the weight `2^{-k}` of a shortest program for a
+  partial computable map is lower semicomputable. `PrefixMachine.lowerSemicomputable_twoPowNeg_KP`
+  (`x ↦ 2^{-KP x}`) and `CondPrefixMachine.lowerSemicomputable_twoPowNeg_K` are its instances.
 * `PrefixMachine.Optimal.isUniversalSemimeasure`: for an optimal prefix machine,
   `x ↦ 2^{-KP x}` is a universal semimeasure.
 * `Universal.isUniversalSemimeasure_M_singleton`: for a universal monotone machine `U`,
@@ -107,90 +105,74 @@ theorem tsum_decode₂_elim {α : Type} [Encodable α] (g : α → ℝ≥0∞) :
     · simp [h] at ha
     · exact ⟨x, mem_decode₂.1 h⟩
 
-/-! ### Suprema of computable families of rationals -/
+/-! ### Weights of shortest programs -/
 
-theorem natCast_div_le_div {a b c d : ℕ} (hb : b ≠ 0) (hd : d ≠ 0) (h : a * d ≤ c * b) :
-    (a : ℝ≥0∞) / b ≤ (c : ℝ≥0∞) / d := by
-  rw [ENNReal.div_le_iff_le_mul (.inl (by exact_mod_cast hb)) (.inl (by simp)),
-    ← ENNReal.mul_div_right_comm,
-    ENNReal.le_div_iff_mul_le (.inl (by exact_mod_cast hd)) (.inl (by simp))]
-  exact_mod_cast h
+section Shortest
 
-/-- The running maximum of a sequence of rationals `num / den`. -/
-def runMax (g : ℕ → ℕ × ℕ) : ℕ → ℕ × ℕ
-  | 0 => (0, 1)
-  | n + 1 => if (runMax g n).1 * (g n).2 < (g n).1 * (runMax g n).2 then g n else runMax g n
+variable {σ τ : Type} [Primcodable σ] [Primcodable τ] {f : σ × List Bool →. τ} (hf : Partrec f)
 
-section RunMax
+open Classical in
+/-- Stage `⟨encode q, s⟩` of the approximation of the weight of a shortest program for `b`
+given `a`: `1 / 2^{|q|}` if `f` is seen to output `b` on `(a, q)` within `s` steps, and `0`
+otherwise. -/
+noncomputable def progApprox (ab : σ × τ) (i : ℕ) : ℕ × ℕ :=
+  (decode (α := List Bool) i.unpair.1).elim (0, 1) fun q =>
+    if stageEval hf i.unpair.2 (ab.1, q) = some ab.2 then (1, 2 ^ q.length) else (0, 1)
 
-variable {g : ℕ → ℕ × ℕ} (hpos : ∀ i, (g i).2 ≠ 0)
+theorem progApprox_snd_ne_zero (ab : σ × τ) (i : ℕ) : (progApprox hf ab i).2 ≠ 0 := by
+  rw [progApprox]
+  rcases decode (α := List Bool) i.unpair.1 with - | q
+  · simp
+  · simp only [Option.elim_some]; split_ifs <;> simp
 
-include hpos
+theorem computable₂_progApprox : Computable₂ (progApprox hf) := by
+  classical
+  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
+  have h : Primrec fun p : (σ × τ) × ℕ => progApprox hf p.1 p.2 := by
+    refine (Primrec.option_casesOn
+      (Primrec.decode.comp (Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)))
+      (Primrec.const (0, 1))
+      (Primrec.ite
+        (Primrec.eq.comp ((primrec_stageEval hf).comp
+          (Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.fst)))
+          (Primrec.pair (Primrec.fst.comp (Primrec.fst.comp Primrec.fst)) Primrec.snd))
+          (Primrec.option_some.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))))
+        (Primrec.pair (Primrec.const 1)
+          (hpow.comp (Primrec.const 2) (Primrec.list_length.comp Primrec.snd)))
+        (Primrec.const (0, 1))).to₂).of_eq fun p => ?_
+    rw [progApprox]
+    rcases decode (α := List Bool) p.2.unpair.1 with - | q <;> rfl
+  exact h.to_comp
 
-theorem runMax_snd_ne_zero (n : ℕ) : (runMax g n).2 ≠ 0 := by
-  induction n with
-  | zero => simp [runMax]
-  | succ n ih => rw [runMax]; split_ifs <;> simp [hpos, ih]
+include hf in
+/-- **Weights of shortest programs are lower semicomputable.** If `k a b` is the length of a
+shortest `q` with `b ∈ f (a, q)`, for a partial computable `f`, then `(a, b) ↦ 2^{-k a b}` is
+lower semicomputable. Prefix complexity (`a` trivial) and conditional prefix complexity are the
+two instances. -/
+theorem lowerSemicomputable_twoPowNeg_shortest {k : σ → τ → ℕ∞}
+    (hle : ∀ {a q b}, b ∈ f (a, q) → k a b ≤ q.length)
+    (hex : ∀ {a b}, k a b ≠ ⊤ → ∃ q, b ∈ f (a, q) ∧ (q.length : ℕ∞) = k a b) :
+    LowerSemicomputable fun ab : σ × τ => twoPowNeg (k ab.1 ab.2) := by
+  classical
+  refine .of_iSup (computable₂_progApprox hf) (progApprox_snd_ne_zero hf) fun ab => ?_
+  refine le_antisymm ?_ (iSup_le fun i => ?_)
+  · by_cases hK : k ab.1 ab.2 = ⊤
+    · rw [hK, twoPowNeg_top]; exact zero_le
+    obtain ⟨q, hq, hql⟩ := hex hK
+    obtain ⟨s, hs⟩ := stageEval_complete (hf := hf) hq
+    refine le_trans ?_ (le_iSup _ (Nat.pair (encode q) s))
+    rw [← hql, twoPowNeg_coe, progApprox]
+    simp [hs, ENNReal.inv_pow]
+  · rw [progApprox]
+    rcases decode (α := List Bool) i.unpair.1 with - | q
+    · simp
+    · simp only [Option.elim_some]
+      split_ifs with h
+      · refine le_trans ?_ (twoPowNeg_antitone (hle (stageEval_sound h)))
+        simp [ENNReal.inv_pow]
+      · simp
 
-theorem runMax_le_succ (n : ℕ) :
-    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤
-      ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2 := by
-  rw [runMax]
-  split_ifs with h
-  · exact natCast_div_le_div (runMax_snd_ne_zero hpos n) (hpos n) h.le
-  · exact le_rfl
-
-theorem le_runMax_succ (n : ℕ) :
-    ((g n).1 : ℝ≥0∞) / (g n).2 ≤ ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2 := by
-  rw [runMax]
-  split_ifs with h
-  · exact le_rfl
-  · exact natCast_div_le_div (hpos n) (runMax_snd_ne_zero hpos n) (not_lt.1 h)
-
-omit hpos in
-theorem runMax_le_iSup (n : ℕ) :
-    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤ ⨆ i, ((g i).1 : ℝ≥0∞) / (g i).2 := by
-  induction n with
-  | zero => simp [runMax]
-  | succ n ih =>
-    rw [runMax]
-    split_ifs
-    · exact le_iSup (fun i => ((g i).1 : ℝ≥0∞) / (g i).2) n
-    · exact ih
-
-end RunMax
-
-theorem computable₂_runMax {β : Type} [Primcodable β] {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) :
-    Computable₂ fun b n => runMax (g b) n := by
-  have hG : Computable fun a : (β × ℕ) × ℕ × ℕ × ℕ => g a.1.1 a.2.1 :=
-    hg.comp (Computable.fst.comp Computable.fst) (Computable.fst.comp Computable.snd)
-  have hR : Computable fun a : (β × ℕ) × ℕ × ℕ × ℕ => a.2.2 := Computable.snd.comp Computable.snd
-  have hstep : Computable₂ fun (a : β × ℕ) (p : ℕ × ℕ × ℕ) =>
-      if p.2.1 * (g a.1 p.1).2 < (g a.1 p.1).1 * p.2.2 then g a.1 p.1 else p.2 := by
-    refine (Computable.cond (c := fun a : (β × ℕ) × ℕ × ℕ × ℕ =>
-        decide (a.2.2.1 * (g a.1.1 a.2.1).2 < (g a.1.1 a.2.1).1 * a.2.2.2))
-      (Primrec.nat_lt.decide.to_comp.comp
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hR) (Computable.snd.comp hG))
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hG) (Computable.snd.comp hR)))
-      hG hR).of_eq fun a => ?_
-    simp only [Bool.cond_decide]
-  refine (Computable.nat_rec Computable.snd (Computable.const (0, 1)) hstep).of_eq fun a => ?_
-  rcases a with ⟨b, n⟩
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [runMax] at ih ⊢; rw [← ih]
-
-/-- **Suprema are lower semicomputable.** If `f b` is the supremum of a computable family of
-rationals `num / den` with nonzero denominators, then `f` is lower semicomputable. -/
-theorem LowerSemicomputable.of_iSup {β : Type} [Primcodable β] {f : β → ℝ≥0∞}
-    {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) (hpos : ∀ b i, (g b i).2 ≠ 0)
-    (hf : ∀ b, f b = ⨆ i, ((g b i).1 : ℝ≥0∞) / (g b i).2) : LowerSemicomputable f := by
-  refine ⟨fun b n => runMax (g b) n, computable₂_runMax hg,
-    fun b => monotone_nat_of_le_succ (runMax_le_succ (hpos b)), fun b => ?_⟩
-  rw [hf b]
-  refine le_antisymm (iSup_le fun i => ?_) (iSup_le fun n => runMax_le_iSup n)
-  exact (le_runMax_succ (hpos b) i).trans
-    (le_iSup (fun n => ((runMax (g b) n).1 : ℝ≥0∞) / (runMax (g b) n).2) (i + 1))
+end Shortest
 
 /-! ### `2^{-KP}` is lower semicomputable -/
 
@@ -200,60 +182,11 @@ namespace PrefixMachine
 
 variable (V : PrefixMachine α)
 
-open Classical in
-/-- Stage `⟨encode q, s⟩` of the approximation of `2^{-KP x}`: the weight `1 / 2^{|q|}` if `V` is
-seen to output `x` on `q` within `s` steps, and `0` otherwise. -/
-noncomputable def kpApprox (x : α) (i : ℕ) : ℕ × ℕ :=
-  (decode (α := List Bool) i.unpair.1).elim (0, 1) fun q =>
-    if stageEval V.comp i.unpair.2 q = some x then (1, 2 ^ q.length) else (0, 1)
-
-theorem kpApprox_snd_ne_zero (x : α) (i : ℕ) : (V.kpApprox x i).2 ≠ 0 := by
-  rw [kpApprox]
-  rcases decode (α := List Bool) i.unpair.1 with - | q
-  · simp
-  · simp only [Option.elim_some]; split_ifs <;> simp
-
-theorem computable₂_kpApprox : Computable₂ V.kpApprox := by
-  classical
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have h : Primrec fun p : α × ℕ => V.kpApprox p.1 p.2 := by
-    refine (Primrec.option_casesOn
-      (Primrec.decode.comp (Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)))
-      (Primrec.const (0, 1))
-      (Primrec.ite
-        (Primrec.eq.comp ((primrec_stageEval V.comp).comp
-          (Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.fst))) Primrec.snd)
-          (Primrec.option_some.comp (Primrec.fst.comp Primrec.fst)))
-        (Primrec.pair (Primrec.const 1)
-          (hpow.comp (Primrec.const 2) (Primrec.list_length.comp Primrec.snd)))
-        (Primrec.const (0, 1))).to₂).of_eq fun p => ?_
-    rw [kpApprox]
-    rcases decode (α := List Bool) p.2.unpair.1 with - | q <;> rfl
-  exact h.to_comp
-
-theorem twoPowNeg_KP_eq_iSup (x : α) :
-    twoPowNeg (V.KP x) = ⨆ i, ((V.kpApprox x i).1 : ℝ≥0∞) / (V.kpApprox x i).2 := by
-  classical
-  refine le_antisymm ?_ (iSup_le fun i => ?_)
-  · by_cases hK : V.KP x = ⊤
-    · rw [hK, twoPowNeg_top]; exact zero_le
-    obtain ⟨q, hq, hql⟩ := V.exists_eq_KP hK
-    obtain ⟨s, hs⟩ := stageEval_complete (hf := V.comp) hq
-    refine le_trans ?_ (le_iSup _ (Nat.pair (encode q) s))
-    rw [← hql, twoPowNeg_coe, kpApprox]
-    simp [hs, ENNReal.inv_pow]
-  · rw [kpApprox]
-    rcases decode (α := List Bool) i.unpair.1 with - | q
-    · simp
-    · simp only [Option.elim_some]
-      split_ifs with h
-      · refine le_trans ?_ (twoPowNeg_antitone (V.KP_le (stageEval_sound h)))
-        simp [ENNReal.inv_pow]
-      · simp
-
 /-- **`2^{-KP}` is lower semicomputable**, for every prefix machine. -/
 theorem lowerSemicomputable_twoPowNeg_KP : LowerSemicomputable fun x => twoPowNeg (V.KP x) :=
-  .of_iSup V.computable₂_kpApprox V.kpApprox_snd_ne_zero V.twoPowNeg_KP_eq_iSup
+  (lowerSemicomputable_twoPowNeg_shortest (f := fun p : Unit × List Bool => V.run p.2)
+    (V.comp.comp Computable.snd) (k := fun _ x => V.KP x) V.KP_le V.exists_eq_KP).comp
+    (Computable.pair (Computable.const ()) Computable.id)
 
 /-! ### The total weight of the programs for one output -/
 

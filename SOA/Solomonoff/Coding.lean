@@ -93,12 +93,6 @@ theorem tsum_ite_inv_two_pow_lt_le (m : ℝ≥0∞) :
       fun k => ite_eq_right fun hk => h ⟨k, hk⟩
     simp only [this, tsum_zero, zero_le]
 
-theorem twoPowNeg_add_natCast (k : ℕ∞) (c : ℕ) :
-    twoPowNeg (k + c) = twoPowNeg k * 2⁻¹ ^ c := by
-  induction k using ENat.recTopCoe with
-  | top => simp
-  | coe n => rw [← Nat.cast_add, twoPowNeg_coe, twoPowNeg_coe, pow_add]
-
 /-- Precomposing a lower semicomputable function with a computable map. -/
 theorem LowerSemicomputable.comp {β γ : Type} [Primcodable β] [Primcodable γ] {f : γ → ℝ≥0∞}
     (hf : LowerSemicomputable f) {g : β → γ} (hg : Computable g) :
@@ -398,7 +392,7 @@ theorem le_twoPowNeg_KP (hV : V.Optimal) (hμ : LowerSemicomputable μ) (hsum : 
   obtain ⟨c, hc⟩ := hV (ofSemimeasure hμ)
   refine ⟨c + 2, fun x => (le_twoPowNeg_KP_ofSemimeasure hμ hsum x).trans ?_⟩
   have h1 : twoPowNeg ((ofSemimeasure hμ).KP x) * 2⁻¹ ^ c ≤ twoPowNeg (V.KP x) := by
-    rw [← twoPowNeg_add_natCast]
+    rw [← twoPowNeg_coe c, ← twoPowNeg_add]
     exact twoPowNeg_antitone (hc x)
   have h2 : twoPowNeg ((ofSemimeasure hμ).KP x) =
       2 ^ c * (twoPowNeg ((ofSemimeasure hμ).KP x) * 2⁻¹ ^ c) := by

@@ -56,7 +56,7 @@ noncomputable def condWord (ν : List Bool → ℝ) (x y : List Bool) : ℝ := �
 /-- The `ℓ¹` distance between the predictions of `ν` and of `μ` for the next `k` bits after
 `x`. -/
 noncomputable def blockDist (ν μ : List Bool → ℝ) (x : List Bool) (k : ℕ) : ℝ :=
-  ∑ y ∈ wordsOfLength k, |condWord ν x y - condWord μ x y|
+  ∑ y ∈ words Bool k, |condWord ν x y - condWord μ x y|
 
 /-- The predictions of `ν` and `μ` merge along the sequence `z`: the `ℓ¹` distance between their
 predictions for the next `k` bits after `z₁…zₙ` tends to `0` as `n → ∞`, uniformly in `k`. -/
@@ -81,7 +81,7 @@ theorem blockDist_comm (ν μ : List Bool → ℝ) (x : List Bool) (k : ℕ) :
 theorem abs_condWord_sub_le_blockDist (ν μ : List Bool → ℝ) (x y : List Bool) :
     |condWord ν x y - condWord μ x y| ≤ blockDist ν μ x y.length :=
   Finset.single_le_sum (f := fun y => |condWord ν x y - condWord μ x y|)
-    (fun _ _ => abs_nonneg _) (mem_wordsOfLength.2 rfl)
+    (fun _ _ => abs_nonneg _) (mem_words.2 rfl)
 
 /-- Merging gives convergence of the predicted probability of each fixed continuation. -/
 theorem MergesAlong.tendsto_condWord_sub (h : MergesAlong ν μ z) (y : List Bool) :
@@ -94,41 +94,41 @@ end Defs
 
 /-! ### Sums over continuations -/
 
-theorem sum_wordsOfLength_zero (f : List Bool → ℝ) : ∑ y ∈ wordsOfLength 0, f y = f [] := by
-  simp [wordsOfLength, bitWords]
+theorem sum_words_bool_zero (f : List Bool → ℝ) : ∑ y ∈ words Bool 0, f y = f [] := by
+  simp
 
 /-- A superadditive function loses mass along continuations. -/
-theorem sum_wordsOfLength_append_le {f : List Bool → ℝ}
+theorem sum_words_bool_append_le {f : List Bool → ℝ}
     (hf : ∀ x, f (x ++ [false]) + f (x ++ [true]) ≤ f x) (x : List Bool) (k : ℕ) :
-    ∑ y ∈ wordsOfLength k, f (x ++ y) ≤ f x := by
+    ∑ y ∈ words Bool k, f (x ++ y) ≤ f x := by
   induction k with
-  | zero => simp [sum_wordsOfLength_zero]
+  | zero => simp [sum_words_bool_zero]
   | succ k ih =>
-    rw [sum_wordsOfLength_succ]
+    rw [sum_words_bool_succ]
     refine le_trans (Finset.sum_le_sum fun w _ => ?_) ih
     rw [← List.append_assoc, ← List.append_assoc]
     exact hf _
 
 /-- An additive function keeps its mass along continuations. -/
-theorem sum_wordsOfLength_append_eq {f : List Bool → ℝ}
+theorem sum_words_bool_append_eq {f : List Bool → ℝ}
     (hf : ∀ x, f (x ++ [false]) + f (x ++ [true]) = f x) (x : List Bool) (k : ℕ) :
-    ∑ y ∈ wordsOfLength k, f (x ++ y) = f x := by
+    ∑ y ∈ words Bool k, f (x ++ y) = f x := by
   induction k with
-  | zero => simp [sum_wordsOfLength_zero]
+  | zero => simp [sum_words_bool_zero]
   | succ k ih =>
-    rw [sum_wordsOfLength_succ, ← ih]
+    rw [sum_words_bool_succ, ← ih]
     refine Finset.sum_congr rfl fun w _ => ?_
     rw [← List.append_assoc, ← List.append_assoc]
     exact hf _
 
 /-- A sum over words of length `k + 1` is a sum over the first bit and words of length `k`. -/
-theorem sum_wordsOfLength_succ_cons (g : List Bool → ℝ) (k : ℕ) :
-    ∑ y ∈ wordsOfLength (k + 1), g y =
-      ∑ w ∈ wordsOfLength k, (g (false :: w) + g (true :: w)) := by
+theorem sum_words_bool_succ_cons (g : List Bool → ℝ) (k : ℕ) :
+    ∑ y ∈ words Bool (k + 1), g y =
+      ∑ w ∈ words Bool k, (g (false :: w) + g (true :: w)) := by
   induction k generalizing g with
-  | zero => simp [sum_wordsOfLength_succ, sum_wordsOfLength_zero]
+  | zero => simp [sum_words_bool_succ, sum_words_bool_zero]
   | succ k ih =>
-    rw [sum_wordsOfLength_succ, ih, sum_wordsOfLength_succ]
+    rw [sum_words_bool_succ, ih, sum_words_bool_succ]
     refine Finset.sum_congr rfl fun u _ => ?_
     simp only [List.cons_append]
     ring
@@ -145,16 +145,16 @@ theorem condWord_measureReal_cyl (x y : List Bool) :
     div_eq_inv_mul]
 
 theorem sum_cond_cyl_append (x : List Bool) {k : ℕ} {S : Finset (List Bool)}
-    (hS : S ⊆ wordsOfLength k) :
+    (hS : S ⊆ words Bool k) :
     ∑ y ∈ S, P[|cyl x].real (cyl (x ++ y)) = P[|cyl x].real (⋃ y ∈ S, cyl (x ++ y)) := by
   refine (measureReal_biUnion_finset (fun y hy y' hy' hne => ?_)
     (fun y _ => measurableSet_cyl _)).symm
   refine disjoint_cyl_of_length_eq ?_ fun h => hne (List.append_cancel_left h)
-  rw [List.length_append, List.length_append, mem_wordsOfLength.1 (hS hy),
-    mem_wordsOfLength.1 (hS hy')]
+  rw [List.length_append, List.length_append, mem_words.1 (hS hy),
+    mem_words.1 (hS hy')]
 
 theorem abs_sum_condWord_sub_le (x : List Bool) {k : ℕ} {S : Finset (List Bool)}
-    (hS : S ⊆ wordsOfLength k) :
+    (hS : S ⊆ words Bool k) :
     |∑ y ∈ S, (condWord (fun x => P.real (cyl x)) x y -
       condWord (fun x => Q.real (cyl x)) x y)| ≤ condVariation P Q x := by
   simp only [condWord_measureReal_cyl, Finset.sum_sub_distrib]
@@ -169,15 +169,15 @@ theorem blockDist_cyl_le (x : List Bool) (k : ℕ) :
       2 * condVariation P Q x := by
   set d : List Bool → ℝ := fun y =>
     condWord (fun x => P.real (cyl x)) x y - condWord (fun x => Q.real (cyl x)) x y with hd
-  have h₁ : ∑ y ∈ (wordsOfLength k).filter (fun y => 0 ≤ d y), |d y| ≤ condVariation P Q x := by
+  have h₁ : ∑ y ∈ (words Bool k).filter (fun y => 0 ≤ d y), |d y| ≤ condVariation P Q x := by
     rw [Finset.sum_congr rfl fun y hy => abs_of_nonneg (Finset.mem_filter.1 hy).2]
     exact (le_abs_self _).trans (abs_sum_condWord_sub_le P Q x (Finset.filter_subset _ _))
-  have h₂ : ∑ y ∈ (wordsOfLength k).filter (fun y => ¬ 0 ≤ d y), |d y| ≤
+  have h₂ : ∑ y ∈ (words Bool k).filter (fun y => ¬ 0 ≤ d y), |d y| ≤
       condVariation P Q x := by
     rw [Finset.sum_congr rfl fun y hy => abs_of_neg (not_le.1 (Finset.mem_filter.1 hy).2),
       Finset.sum_neg_distrib]
     exact (neg_le_abs _).trans (abs_sum_condWord_sub_le P Q x (Finset.filter_subset _ _))
-  have := Finset.sum_filter_add_sum_filter_not (wordsOfLength k) (fun y => 0 ≤ d y)
+  have := Finset.sum_filter_add_sum_filter_not (words Bool k) (fun y => 0 ≤ d y)
     fun y => |d y|
   rw [blockDist, ← this]
   linarith
@@ -202,7 +202,7 @@ end Measures
 /-- The largest measure below the semimeasure `ν`: `measurePart ν x` is the limit, as `k → ∞`,
 of the mass that `ν` gives to the continuations of `x` by `k` bits. -/
 noncomputable def measurePart (ν : List Bool → ℝ) (x : List Bool) : ℝ :=
-  ⨅ k, ∑ y ∈ wordsOfLength k, ν (x ++ y)
+  ⨅ k, ∑ y ∈ words Bool k, ν (x ++ y)
 
 section MeasurePart
 
@@ -210,19 +210,19 @@ variable {ν : List Bool → ℝ} (hν : IsBitSemimeasure ν)
 include hν
 
 theorem IsBitSemimeasure.antitone_sum_append (x : List Bool) :
-    Antitone fun k => ∑ y ∈ wordsOfLength k, ν (x ++ y) := by
+    Antitone fun k => ∑ y ∈ words Bool k, ν (x ++ y) := by
   refine antitone_nat_of_succ_le fun k => ?_
-  rw [sum_wordsOfLength_succ]
+  rw [sum_words_bool_succ]
   refine Finset.sum_le_sum fun w _ => ?_
   rw [← List.append_assoc, ← List.append_assoc]
   exact hν.superadditive _
 
 theorem IsBitSemimeasure.bddBelow_sum_append (x : List Bool) :
-    BddBelow (Set.range fun k => ∑ y ∈ wordsOfLength k, ν (x ++ y)) :=
+    BddBelow (Set.range fun k => ∑ y ∈ words Bool k, ν (x ++ y)) :=
   ⟨0, by rintro _ ⟨k, rfl⟩; exact Finset.sum_nonneg fun _ _ => hν.nonneg _⟩
 
 theorem IsBitSemimeasure.tendsto_sum_append (x : List Bool) :
-    Tendsto (fun k => ∑ y ∈ wordsOfLength k, ν (x ++ y)) atTop (𝓝 (measurePart ν x)) :=
+    Tendsto (fun k => ∑ y ∈ words Bool k, ν (x ++ y)) atTop (𝓝 (measurePart ν x)) :=
   tendsto_atTop_ciInf (hν.antitone_sum_append x) (hν.bddBelow_sum_append x)
 
 theorem IsBitSemimeasure.measurePart_nonneg (x : List Bool) : 0 ≤ measurePart ν x :=
@@ -230,7 +230,7 @@ theorem IsBitSemimeasure.measurePart_nonneg (x : List Bool) : 0 ≤ measurePart 
 
 theorem IsBitSemimeasure.measurePart_le (x : List Bool) : measurePart ν x ≤ ν x := by
   refine (ciInf_le (hν.bddBelow_sum_append x) 0).trans_eq ?_
-  rw [sum_wordsOfLength_zero fun y => ν (x ++ y), List.append_nil]
+  rw [sum_words_bool_zero fun y => ν (x ++ y), List.append_nil]
 
 /-- The measure part is additive. -/
 theorem IsBitSemimeasure.measurePart_additive (x : List Bool) :
@@ -238,7 +238,7 @@ theorem IsBitSemimeasure.measurePart_additive (x : List Bool) :
   refine tendsto_nhds_unique
     ((hν.tendsto_sum_append (x ++ [false])).add (hν.tendsto_sum_append (x ++ [true]))) ?_
   refine ((tendsto_add_atTop_iff_nat 1).2 (hν.tendsto_sum_append x)).congr fun k => ?_
-  rw [sum_wordsOfLength_succ_cons, Finset.sum_add_distrib]
+  rw [sum_words_bool_succ_cons, Finset.sum_add_distrib]
   simp only [List.append_assoc, List.singleton_append]
 
 omit hν in
@@ -246,17 +246,17 @@ omit hν in
 theorem le_measurePart {μ : List Bool → ℝ} (hμ : IsBitMeasure μ) {c : ℝ}
     (hdom : ∀ x, c * μ x ≤ ν x) (x : List Bool) : c * μ x ≤ measurePart ν x := by
   refine le_ciInf fun k => ?_
-  rw [← sum_wordsOfLength_append_eq hμ.additive x k, Finset.mul_sum]
+  rw [← sum_words_bool_append_eq hμ.additive x k, Finset.mul_sum]
   exact Finset.sum_le_sum fun y _ => hdom _
 
 /-- The total mass that `ν` leaks below the words of length `n` tends to `0`. -/
 theorem IsBitSemimeasure.tendsto_sum_sub_measurePart :
-    Tendsto (fun n => ∑ x ∈ wordsOfLength n, (ν x - measurePart ν x)) atTop (𝓝 0) := by
+    Tendsto (fun n => ∑ x ∈ words Bool n, (ν x - measurePart ν x)) atTop (𝓝 0) := by
   have h := (hν.tendsto_sum_append []).sub_const (measurePart ν [])
   rw [sub_self] at h
   refine h.congr fun n => ?_
   rw [Finset.sum_sub_distrib]
-  have := sum_wordsOfLength_append_eq hν.measurePart_additive [] n
+  have := sum_words_bool_append_eq hν.measurePart_additive [] n
   simp only [List.nil_append] at this ⊢
   rw [this]
 
@@ -264,10 +264,10 @@ end MeasurePart
 
 /-- A semimeasure gives the continuations of `x` by `k` bits total probability at most `1`. -/
 theorem IsBitSemimeasure.sum_condWord_le_one {ν : List Bool → ℝ} (hν : IsBitSemimeasure ν)
-    (x : List Bool) (k : ℕ) : ∑ y ∈ wordsOfLength k, condWord ν x y ≤ 1 := by
+    (x : List Bool) (k : ℕ) : ∑ y ∈ words Bool k, condWord ν x y ≤ 1 := by
   simp only [condWord]
   rw [← Finset.sum_div]
-  exact div_le_one_of_le₀ (sum_wordsOfLength_append_le hν.superadditive x k) (hν.nonneg x)
+  exact div_le_one_of_le₀ (sum_words_bool_append_le hν.superadditive x k) (hν.nonneg x)
 
 /-! ### A vanishing supermartingale -/
 
@@ -285,7 +285,7 @@ Then `δ(z₁…zₙ) / P(z₁…zₙ)` (a nonnegative supermartingale under `P`
 `P`-almost every sequence `z`. -/
 theorem ae_tendsto_div_prefixMass (P : Measure Tape) [IsFiniteMeasure P] {δ : List Bool → ℝ}
     (h0 : ∀ x, 0 ≤ δ x) (hsub : ∀ x, δ (x ++ [false]) + δ (x ++ [true]) ≤ δ x)
-    (hlim : Tendsto (fun n => ∑ x ∈ wordsOfLength n, δ x) atTop (𝓝 0)) :
+    (hlim : Tendsto (fun n => ∑ x ∈ words Bool n, δ x) atTop (𝓝 0)) :
     ∀ᵐ z ∂P, Tendsto (fun n => δ (z.take n) / prefixMass P (z.take n)) atTop (𝓝 0) := by
   set G : List Bool → ℝ := fun x => δ x / prefixMass P x with hG
   set X : ℕ → Tape → ℝ := fun n ω => G (ω.take n) with hX
@@ -318,16 +318,16 @@ theorem ae_tendsto_div_prefixMass (P : Measure Tape) [IsFiniteMeasure P] {δ : L
     classical
     rw [setIntegral_comp_take (Q := P) G i S]
     nth_rewrite 1 [hset]
-    rw [setIntegral_comp_take (Q := P) G (i + 1), sum_wordsOfLength_succ]
+    rw [setIntegral_comp_take (Q := P) G (i + 1), sum_words_bool_succ]
     refine Finset.sum_le_sum fun x hx => ?_
-    have hl := mem_wordsOfLength.1 hx
+    have hl := mem_words.1 hx
     simp only [Set.mem_ofPred_eq, List.take_left' hl]
     by_cases hxS : x ∈ S
     · simpa only [hxS, ↓reduceIte, prefixMass_eq] using hcore x
     · simp only [hxS, ↓reduceIte, add_zero, le_refl]
   -- expectations are bounded by the level sums of `δ`
   have hE : ∀ n, ∫⁻ ω, ENNReal.ofReal (X n ω) ∂P ≤
-      ENNReal.ofReal (∑ x ∈ wordsOfLength n, δ x) := by
+      ENNReal.ofReal (∑ x ∈ words Bool n, δ x) := by
     intro n
     rw [← ofReal_integral_eq_lintegral_ofReal (hint n) (ae_of_all _ fun ω => hG0 _)]
     exact ENNReal.ofReal_le_ofReal ((integral_comp_take (Q := P) G n).trans_le
@@ -337,7 +337,7 @@ theorem ae_tendsto_div_prefixMass (P : Measure Tape) [IsFiniteMeasure P] {δ : L
     rw [Pi.neg_apply, eLpNorm_neg, eLpNorm_one_eq_lintegral_eNorm (hint n).1]
     refine (lintegral_congr fun ω : Tape => Real.eNorm_eq_ofReal (hG0 (ω.take n))).le.trans
       ((hE n).trans (ENNReal.ofReal_le_ofReal ?_))
-    simpa using sum_wordsOfLength_append_le hsub [] n
+    simpa using sum_words_bool_append_le hsub [] n
   -- the limit exists, and by Fatou's lemma it is `0`
   have hzero : (fun ω => liminf (fun n => ENNReal.ofReal (X n ω)) atTop) =ᵐ[P] 0 := by
     rw [← lintegral_eq_zero_iff
@@ -387,21 +387,21 @@ theorem blockDist_le_add {ν ν' μ : List Bool → ℝ}
       constructor <;> linarith
     have h2 := abs_sub_le (condWord ν x y) (condWord ν' x y) (condWord μ x y)
     linarith
-  have hsum₁ : ∑ y ∈ wordsOfLength k, (ν (x ++ y) - ν' (x ++ y)) / ν x ≤
+  have hsum₁ : ∑ y ∈ words Bool k, (ν (x ++ y) - ν' (x ++ y)) / ν x ≤
       (ν x - ν' x) / ν x := by
-    rw [← Finset.sum_div, Finset.sum_sub_distrib, sum_wordsOfLength_append_eq hadd]
+    rw [← Finset.sum_div, Finset.sum_sub_distrib, sum_words_bool_append_eq hadd]
     exact div_le_div_of_nonneg_right
-      (sub_le_sub_right (sum_wordsOfLength_append_le hsup x k) _) hb.le
-  have hsum₂ : ∑ y ∈ wordsOfLength k, ν' (x ++ y) / ν' x * ((ν x - ν' x) / ν x) =
+      (sub_le_sub_right (sum_words_bool_append_le hsup x k) _) hb.le
+  have hsum₂ : ∑ y ∈ words Bool k, ν' (x ++ y) / ν' x * ((ν x - ν' x) / ν x) =
       (ν x - ν' x) / ν x := by
-    rw [← Finset.sum_mul, ← Finset.sum_div, sum_wordsOfLength_append_eq hadd, div_self hx.ne',
+    rw [← Finset.sum_mul, ← Finset.sum_div, sum_words_bool_append_eq hadd, div_self hx.ne',
       one_mul]
   calc blockDist ν μ x k
-      ≤ ∑ y ∈ wordsOfLength k, (|condWord ν' x y - condWord μ x y| +
+      ≤ ∑ y ∈ words Bool k, (|condWord ν' x y - condWord μ x y| +
           ((ν (x ++ y) - ν' (x ++ y)) / ν x + ν' (x ++ y) / ν' x * ((ν x - ν' x) / ν x))) :=
         Finset.sum_le_sum fun y _ => hterm y
-    _ = blockDist ν' μ x k + (∑ y ∈ wordsOfLength k, (ν (x ++ y) - ν' (x ++ y)) / ν x +
-          ∑ y ∈ wordsOfLength k, ν' (x ++ y) / ν' x * ((ν x - ν' x) / ν x)) := by
+    _ = blockDist ν' μ x k + (∑ y ∈ words Bool k, (ν (x ++ y) - ν' (x ++ y)) / ν x +
+          ∑ y ∈ words Bool k, ν' (x ++ y) / ν' x * ((ν x - ν' x) / ν x)) := by
         rw [Finset.sum_add_distrib, Finset.sum_add_distrib, blockDist]
     _ ≤ blockDist ν' μ x k + 2 * ((ν x - ν' x) / ν x) := by
         rw [hsum₂]
@@ -452,7 +452,7 @@ semimeasure gives to the continuations by `k` bits tends to `1`, uniformly in `k
 most `1` by `IsBitSemimeasure.sum_condWord_le_one`.) -/
 theorem ae_eventually_sum_condWord_ge :
     ∀ᵐ z ∂P, ∀ ε > 0, ∀ᶠ n in atTop, ∀ k,
-      1 - ε ≤ ∑ y ∈ wordsOfLength k, condWord ν (z.take n) y := by
+      1 - ε ≤ ∑ y ∈ words Bool k, condWord ν (z.take n) y := by
   filter_upwards [ae_tendsto_measurePart_div hν hc hdom] with z hz ε hε
   filter_upwards [hz.eventually (lt_mem_nhds (sub_lt_self 1 hε))] with n hn k
   refine hn.le.trans ?_

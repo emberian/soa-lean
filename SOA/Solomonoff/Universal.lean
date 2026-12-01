@@ -23,7 +23,8 @@ every code by construction, and for a code of a genuine monotone machine `T` eve
   for every code `c` of `T.run` (one exists: `UMachine.exists_code`).
 * `universalMachine_universal`, `exists_universal`: universal monotone machines exist, for every
   primcodable output alphabet. The class of universal machines is therefore not empty, and it is
-  not everything: `Audit.lean` shows a silent machine is not universal.
+  not everything: `not_universal_of_run_eq_nil` (in `SOA.Solomonoff.Combinators`) shows a
+  silent machine is not universal.
 
 Reference: monotone machines and the universal semimeasure, Zvonkin–Levin (1970). The
 construction is the usual dovetailing over codes, here with `Nat.Partrec.Code.evaln`.

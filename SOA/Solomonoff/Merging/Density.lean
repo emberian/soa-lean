@@ -112,9 +112,9 @@ variable (Q : Measure Tape)
 theorem integrable_comp_take [IsFiniteMeasure Q] (G : List Bool → ℝ) (n : ℕ) :
     Integrable (fun ω : Tape => G (ω.take n)) Q := by
   refine Integrable.of_bound (measurable_comp_take G n).aestronglyMeasurable
-    (∑ x ∈ wordsOfLength n, ‖G x‖) (ae_of_all _ fun ω => ?_)
+    (∑ x ∈ words Bool n, ‖G x‖) (ae_of_all _ fun ω => ?_)
   exact Finset.single_le_sum (f := fun x => ‖G x‖) (fun _ _ => norm_nonneg _)
-    (mem_wordsOfLength.2 (Tape.length_take ω n))
+    (mem_words.2 (Tape.length_take ω n))
 
 variable {Q}
 
@@ -123,10 +123,10 @@ open Classical in
 theorem setIntegral_take_mem {g : Tape → ℝ} (hg : Integrable g Q) (n : ℕ)
     (S : Set (List Bool)) :
     ∫ ω in {ω | ω.take n ∈ S}, g ω ∂Q =
-      ∑ x ∈ wordsOfLength n, if x ∈ S then ∫ ω in cyl x, g ω ∂Q else 0 := by
-  have hset : {ω : Tape | ω.take n ∈ S} = ⋃ x ∈ (wordsOfLength n).filter (· ∈ S), cyl x := by
+      ∑ x ∈ words Bool n, if x ∈ S then ∫ ω in cyl x, g ω ∂Q else 0 := by
+  have hset : {ω : Tape | ω.take n ∈ S} = ⋃ x ∈ (words Bool n).filter (· ∈ S), cyl x := by
     ext ω
-    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_filter, mem_wordsOfLength,
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_filter, mem_words,
       exists_prop]
     constructor
     · intro h
@@ -140,7 +140,7 @@ theorem setIntegral_take_mem {g : Tape → ℝ} (hg : Integrable g Q) (n : ℕ)
   have hx' := (Finset.mem_filter.1 hx).1
   have hy' := (Finset.mem_filter.1 hy).1
   exact disjoint_cyl_of_length_eq
-    ((mem_wordsOfLength.1 hx').trans (mem_wordsOfLength.1 hy').symm) hxy
+    ((mem_words.1 hx').trans (mem_words.1 hy').symm) hxy
 
 /-- On the cylinder of a word of length `n`, a function of the first `n` bits is constant. -/
 theorem setIntegral_cyl_comp_take (G : List Bool → ℝ) {x : List Bool} {n : ℕ}
@@ -156,14 +156,14 @@ open Classical in
 theorem setIntegral_comp_take [IsFiniteMeasure Q] (G : List Bool → ℝ) (n : ℕ)
     (S : Set (List Bool)) :
     ∫ ω in {ω | ω.take n ∈ S}, G (ω.take n) ∂Q =
-      ∑ x ∈ wordsOfLength n, if x ∈ S then G x * Q.real (cyl x) else 0 := by
+      ∑ x ∈ words Bool n, if x ∈ S then G x * Q.real (cyl x) else 0 := by
   rw [setIntegral_take_mem (integrable_comp_take Q G n)]
   refine Finset.sum_congr rfl fun x hx => ?_
-  rw [setIntegral_cyl_comp_take G (mem_wordsOfLength.1 hx)]
+  rw [setIntegral_cyl_comp_take G (mem_words.1 hx)]
 
 /-- The integral of a function of the first `n` bits is a sum over the words of length `n`. -/
 theorem integral_comp_take [IsFiniteMeasure Q] (G : List Bool → ℝ) (n : ℕ) :
-    ∫ ω, G (ω.take n) ∂Q = ∑ x ∈ wordsOfLength n, G x * Q.real (cyl x) := by
+    ∫ ω, G (ω.take n) ∂Q = ∑ x ∈ words Bool n, G x * Q.real (cyl x) := by
   have h := setIntegral_comp_take (Q := Q) G n Set.univ
   simpa using h
 

@@ -825,4 +825,171 @@ theorem godsCoinToss_ssa (i : Fin 1000) (hi : (i : ℕ) < 10) :
 
 end GodsCoinToss
 
+/-! ### Dilution: SSA with a reference class swamped by bystanders tends to SIA
+
+A census whose reference class contains, besides the observers who share my evidence, a large
+number of bystanders who never do, weights a world by `pop / (pop + bystanders)`. When the
+bystander counts are `a k + d w` (a common count `a k → ∞` plus a world-dependent offset `d w`
+that does not grow) the SSA posterior tends to SIA (`PopulationModel.tendsto_ssa_withBystanders`).
+The offsets must stay bounded: bystanders in heads worlds only give limit `0`
+(`tendsto_ssa_headsOnly`), and counts `k` against `2k + 1`, both tending to infinity, give `2/3`
+at every stage while SIA gives `1/2` (`ssa_proportional`). -/
+
+open Filter Topology
+
+namespace PopulationModel
+
+variable {W C : Type*} [Fintype W] [Fintype C] [DecidableEq C]
+
+/-- The population model `M` with `n w` bystanders added to world `w`, as the class `none`: they
+are in the reference class `univ` and see something no observer of `M` sees. -/
+def withBystanders (M : PopulationModel W C) (n : W → ℕ) : PopulationModel W (Option C) where
+  prior := M.prior
+  sum_prior := M.sum_prior
+  pop w o := o.elim (n w) (M.pop w)
+
+theorem total_withBystanders (M : PopulationModel W C) (n : W → ℕ) (w : W) :
+    (M.withBystanders n).total univ w = n w + M.total univ w := by
+  simp [total, withBystanders, Fintype.sum_option]
+
+theorem sia_withBystanders (M : PopulationModel W C) (n : W → ℕ) (c : C) :
+    (M.withBystanders n).sia (some c) = M.sia c := rfl
+
+@[simp] theorem withBystanders_pop_some (M : PopulationModel W C) (n : W → ℕ) (w : W) (c : C) :
+    (M.withBystanders n).pop w (some c) = M.pop w c := rfl
+
+@[simp] theorem withBystanders_prior (M : PopulationModel W C) (n : W → ℕ) :
+    (M.withBystanders n).prior = M.prior := rfl
+
+theorem natCast_mul_inv_add (c n : ℕ) (hn : n ≠ 0) :
+    (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹ = (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹ := by
+  have hn' : (n : ℝ≥0∞) ≠ 0 := by exact_mod_cast hn
+  rw [← inv_inv ((n : ℝ≥0∞) * _)]
+  congr 1
+  rw [ENNReal.mul_inv (Or.inl hn') (Or.inl (ENNReal.natCast_ne_top n)), inv_inv, Nat.cast_add,
+    mul_add, ENNReal.inv_mul_cancel hn' (ENNReal.natCast_ne_top n), add_comm, mul_comm]
+
+theorem tendsto_natCast_mul_inv_add (c : ℕ) :
+    Tendsto (fun n : ℕ => (n : ℝ≥0∞) * ((c + n : ℕ) : ℝ≥0∞)⁻¹) atTop (𝓝 1) := by
+  have h0 : Tendsto (fun n : ℕ => (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹) atTop (𝓝 0) := by
+    simpa using ENNReal.Tendsto.const_mul ENNReal.tendsto_inv_nat_nhds_zero (Or.inr (by simp))
+  have h1 : Tendsto (fun n : ℕ => (1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹)⁻¹) atTop (𝓝 1) := by
+    have h2 : Tendsto (fun n : ℕ => 1 + (c : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹) atTop (𝓝 1) := by
+      simpa using (tendsto_const_nhds (x := (1 : ℝ≥0∞))).add h0
+    have h3 := tendsto_inv_iff.2 h2
+    rwa [inv_one] at h3
+  refine h1.congr' ?_
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  rw [natCast_mul_inv_add c n hn]
+
+/-- `a k * (p / (m + a k)) → p` as `a k → ∞`. -/
+theorem tendsto_mul_div_add {a : ℕ → ℕ} (ha : Tendsto a atTop atTop) (p m : ℕ) :
+    Tendsto (fun k => (a k : ℝ≥0∞) * ((p : ℝ≥0∞) / ((m + a k : ℕ) : ℝ≥0∞))) atTop (𝓝 p) := by
+  have := ENNReal.Tendsto.const_mul ((tendsto_natCast_mul_inv_add m).comp ha)
+    (Or.inr (ENNReal.natCast_ne_top p)) (a := (p : ℝ≥0∞))
+  simp only [mul_one] at this
+  refine this.congr fun k => ?_
+  simp only [Function.comp_apply, div_eq_mul_inv]
+  ring
+
+/-- **SSA → SIA under dilution.** Add `a k + d w` bystanders to world `w` (a common count
+`a k → ∞` and a bounded world-dependent offset `d w`). The census posterior for an observer of
+class `c` tends to the SIA posterior, provided some world with prior weight has such an
+observer. -/
+theorem tendsto_ssa_withBystanders (M : PopulationModel W C) (c : C) {a : ℕ → ℕ}
+    (ha : Tendsto a atTop atTop) (d : W → ℕ) (h0 : ∑ w, M.prior w * M.pop w c ≠ 0) (w : W) :
+    Tendsto (fun k => (M.withBystanders fun w => a k + d w).ssa univ (some c) w) atTop
+      (𝓝 (M.sia c w)) := by
+  set g : ℕ → W → ℝ≥0∞ := fun k w =>
+    (a k : ℝ≥0∞) * ((M.pop w c : ℝ≥0∞) / ((d w + M.total univ w + a k : ℕ) : ℝ≥0∞)) with hg
+  have hlim : ∀ w, Tendsto (fun k => g k w) atTop (𝓝 (M.pop w c : ℝ≥0∞)) := fun w =>
+    tendsto_mul_div_add ha _ _
+  have hden : Tendsto (fun k => ∑ w, M.prior w * g k w) atTop (𝓝 (∑ w, M.prior w * M.pop w c)) :=
+    tendsto_finsetSum _ fun w _ => ENNReal.Tendsto.const_mul (hlim w) (Or.inr (M.prior_ne_top w))
+  have hdiv := ENNReal.Tendsto.div (ENNReal.Tendsto.const_mul (hlim w)
+    (Or.inr (M.prior_ne_top w))) (Or.inr h0) hden
+    (Or.inl (ENNReal.sum_ne_top.2 fun w _ => ENNReal.mul_ne_top (M.prior_ne_top w) (by simp)))
+  refine hdiv.congr' ?_
+  filter_upwards [ha.eventually_ne_atTop 0] with k hk
+  have hk0 : (a k : ℝ≥0∞) ≠ 0 := by exact_mod_cast hk
+  have key : ∀ w, ((M.withBystanders fun w => a k + d w).pop w (some c) : ℝ≥0∞) /
+      ((M.withBystanders fun w => a k + d w).total univ w : ℝ≥0∞) * (a k : ℝ≥0∞) = g k w :=
+    fun w => by
+      rw [total_withBystanders, withBystanders_pop_some, hg,
+        show a k + d w + M.total univ w = d w + M.total univ w + a k by omega, mul_comm]
+  rw [ssa, ← tilt_const_mul _ _ hk0 (ENNReal.natCast_ne_top _), tilt]
+  simp only [key, withBystanders_prior]
+
+/-- One subject in each of two equiprobable worlds (`true` is heads). -/
+noncomputable def oneSubject : PopulationModel Bool Unit where
+  prior _ := 2⁻¹
+  sum_prior := by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]
+  pop _ _ := 1
+
+theorem oneSubject_sia : oneSubject.sia () true = 2⁻¹ := by
+  simp [sia, tilt, oneSubject]
+  rw [ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, div_one]
+
+theorem oneSubject_total (b : Bool) : oneSubject.total univ b = 1 := by
+  simp [total, oneSubject]
+
+theorem ssa_withBystanders_bool (n : Bool → ℕ) :
+    (oneSubject.withBystanders n).ssa univ (some ()) true =
+      ((1 + n true : ℕ) : ℝ≥0∞)⁻¹ / (((1 + n true : ℕ) : ℝ≥0∞)⁻¹ + ((1 + n false : ℕ) : ℝ≥0∞)⁻¹)
+    := by
+  have e : ∀ b, (oneSubject.withBystanders n).total univ b = 1 + n b := fun b => by
+    rw [total_withBystanders, oneSubject_total, add_comm]
+  simp only [ssa, tilt, Fintype.sum_bool, e, withBystanders_pop_some, withBystanders_prior]
+  simp only [oneSubject, Nat.cast_one, one_div]
+  rw [← mul_add, ENNReal.mul_div_mul_left _ _ (by simp) (by simp)]
+
+/-- **Bystanders in heads worlds only**: the SSA answer tends to `0`, not to SIA's `1/2`. -/
+theorem tendsto_ssa_headsOnly :
+    Tendsto (fun k : ℕ => (oneSubject.withBystanders fun w => bif w then k else 0).ssa univ
+      (some ()) true) atTop (𝓝 0) ∧ oneSubject.sia () true ≠ 0 := by
+  refine ⟨?_, by rw [oneSubject_sia]; simp⟩
+  have hx : Tendsto (fun k : ℕ => (((1 + k : ℕ)) : ℝ≥0∞)⁻¹) atTop (𝓝 0) :=
+    ENNReal.tendsto_inv_nat_nhds_zero.comp
+      (tendsto_atTop_mono (fun k => Nat.le_add_left k 1) tendsto_id)
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hx (fun _ => zero_le)
+    fun k => ?_
+  rw [ssa_withBystanders_bool]
+  simp only [Bool.cond_true, Bool.cond_false, Nat.add_zero, Nat.cast_one, inv_one]
+  exact (ENNReal.div_le_div_left (le_add_self : (1 : ℝ≥0∞) ≤ _ + 1) _).trans (div_one _).le
+
+/-- **Bystander counts `k` (heads) and `2k + 1` (tails)**: both tend to infinity, yet the SSA
+answer is `(1 + 2⁻¹)⁻¹ = 2/3` at every stage, not SIA's `1/2`. -/
+theorem ssa_proportional (k : ℕ) :
+    (oneSubject.withBystanders fun w => bif w then k else 2 * k + 1).ssa univ (some ()) true =
+      (1 + 2⁻¹)⁻¹ ∧ (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ oneSubject.sia () true := by
+  constructor
+  · rw [ssa_withBystanders_bool]
+    simp only [Bool.cond_true, Bool.cond_false]
+    set x : ℝ≥0∞ := ((1 + k : ℕ) : ℝ≥0∞)⁻¹
+    have hx0 : x ≠ 0 := ENNReal.inv_ne_zero.2 (ENNReal.natCast_ne_top _)
+    have hxt : x ≠ ⊤ := ENNReal.inv_ne_top.2 (Nat.cast_ne_zero.2 (by omega))
+    have h2 : (((1 + (2 * k + 1)) : ℕ) : ℝ≥0∞)⁻¹ = 2⁻¹ * x := by
+      rw [← ENNReal.mul_inv (Or.inl two_ne_zero) (Or.inl ENNReal.ofNat_ne_top)]
+      congr 1
+      push_cast
+      ring
+    rw [h2, show x + 2⁻¹ * x = (1 + 2⁻¹) * x by ring]
+    calc x / ((1 + 2⁻¹) * x) = 1 * x / ((1 + 2⁻¹) * x) := by rw [one_mul]
+      _ = 1 / (1 + 2⁻¹) := ENNReal.mul_div_mul_right _ _ hx0 hxt
+      _ = (1 + 2⁻¹)⁻¹ := one_div _
+  · rw [oneSubject_sia]
+    intro h
+    have h' := congrArg (·⁻¹) h
+    simp only [inv_inv] at h'
+    have hlt : (1 : ℝ≥0∞) + 2⁻¹ < 1 + 1 :=
+      ENNReal.add_lt_add_left ENNReal.one_ne_top (ENNReal.inv_lt_one.2 ENNReal.one_lt_two)
+    rw [one_add_one_eq_two] at hlt
+    exact hlt.ne h'
+
+end PopulationModel
+
+#print axioms PopulationModel.tendsto_ssa_withBystanders
+#print axioms PopulationModel.tendsto_ssa_headsOnly
+#print axioms PopulationModel.ssa_proportional
+
 end SOA.Stream

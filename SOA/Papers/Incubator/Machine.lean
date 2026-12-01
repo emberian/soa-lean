@@ -1,13 +1,13 @@
 import SOA.Solomonoff.Decomposition
 import SOA.Solomonoff.LDependence
-import SOA.FourWorld
 
 /-!
 # Incubator Sleeping Beauty as a real monotone machine
 
-`SOA/FourWorld.lean` computes Stuart Armstrong's incubator problem with an abstract bridge weight
-`Bridge.sel`. Here the same problem is a computable monotone machine on fair coin flips, with
-the world part, the bridge part and the life part read off the input tape:
+Stuart Armstrong's incubator problem as a computable monotone machine on fair coin flips, with
+the world part, the bridge part and the life part read off the input tape. The stream-level
+version (address and census bridges on `SOA.Stream.Experiment`) is
+`SOA.Stream.Experiment.incubator_address_normalizedRule` and `incubator_census_rule`:
 
 * bit 0: the coin (`true` = heads); bit 1: the auxiliary variable (the room heads-Beauty is in);
 * bits `2 … j+1`: a bridge number `x < 2^j`. `x < m` is slot code (weight `a = m/2^j`),
@@ -24,12 +24,11 @@ Results (all in `ℝ≥0∞`, for `m + k ≤ 2^j`):
 * `preLabel_heads`, `cond_early_heads`: before the label (Stuart's §1.8) the prediction is the
   same number.
 * `cond_slot`, `cond_census`: pure slot code is thirder (`1/3`), pure census code halfer (`1/2`).
-* `cond_eq_labelPost`: the number is `SOA.labelPost (mix a c slot census)` of the toy model.
 * `universal_incubator`, `universal_thirder_and_halfer`: from any universal machine, universal
   machines whose predictions tend to any of these values (via lane C's `switch`).
 * `incubator_run_eq_composite`, `M_incubator_eq_joint`: the incubator machine is a composite of
   a world decoder, a bridge decoder and a life machine (`SOA.Solomonoff.Decomposition`), so its
-  semimeasure is a `General.joint`.
+  semimeasure is a `SOA.Solomonoff.Bridge.joint`.
 
 Cylinder measures come from `SOA.Solomonoff.Measure` (`tapeMeasure_take_mem_shift_mem`).
 -/
@@ -89,7 +88,7 @@ def bitsVal (l : List Bool) : ℕ := l.foldr (fun b n => b.toNat + 2 * n) 0
 
 /-! The life part: `life r c` is the stream of the observer in room `r` (`true` = room `A`) in a
 world whose coin is `c` (`true` = heads). Given who you are, the coin enters your stream only
-through its reveal, which is the one modelling assumption of `SOA/FourWorld.lean`. -/
+through its reveal: the life kernel depends on the observer, not on the rest of the world. -/
 
 /-- Room label, then the coin reveal (Stuart's Figure 1 shape). -/
 def lateReveal (r c : Bool) : List Obs := [wake, label r, reveal c]
@@ -547,26 +546,6 @@ theorem cond_census (j k : ℕ) (hk : 0 < k) (hkj : k ≤ 2 ^ j) :
     ENNReal.mul_inv (Or.inl two_ne_zero) (Or.inl ENNReal.ofNat_ne_top), mul_assoc,
     ENNReal.inv_mul_cancel h0 h1, mul_one]
 
-/-- **The toy model's number, from a real semimeasure.** The incubator machine's prediction is
-`SOA.labelPost (mix a c slot census)` of `SOA/FourWorld.lean`, with `a = m/2^j`, `c = k/2^j`. -/
-theorem cond_eq_labelPost (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
-    cond (incubator j m k) [wake, labelA] [heads] =
-      ENNReal.ofReal (labelPost (mix ((m : ℚ) / 2 ^ j) ((k : ℚ) / 2 ^ j) slot census) : ℝ) := by
-  rw [cond_labelA_heads j m k hmk, weights_div,
-    labelPost_mix_slot_census _ _ (by positivity) (by
-      have : (0 : ℚ) < m + k := by exact_mod_cast hpos
-      rw [← add_div]; positivity)]
-  have e : ((m : ℚ) / 2 ^ j + 2 * (k / 2 ^ j)) / (3 * (m / 2 ^ j) + 4 * (k / 2 ^ j)) =
-      ((m + 2 * k : ℕ) : ℚ) / ((3 * m + 4 * k : ℕ) : ℚ) := by
-    push_cast
-    have : (2 : ℚ) ^ j ≠ 0 := by positivity
-    field_simp
-  have hd : (0 : ℝ) < ((3 * m + 4 * k : ℕ) : ℝ) := by exact_mod_cast (by omega : 0 < 3 * m + 4 * k)
-  rw [e, Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast, ENNReal.ofReal_div_of_pos hd,
-    ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
-  push_cast
-  rfl
-
 /-! ## Every universal machine is a limit of universal machines that answer this way -/
 
 theorem M_wake_labelA_ne_zero (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
@@ -587,7 +566,8 @@ theorem universal_incubator {U : MonoMachine Obs} (hU : Universal U) (j m k : �
         (nhds (((m : ℝ≥0∞) / 2 ^ j + 2 * ((k : ℝ≥0∞) / 2 ^ j)) /
           (3 * ((m : ℝ≥0∞) / 2 ^ j) + 4 * ((k : ℝ≥0∞) / 2 ^ j)))) := by
   rw [← cond_labelA_heads j m k hmk]
-  exact universal_cond_unconstrained hU _ _ _ (M_wake_labelA_ne_zero j m k hmk hpos)
+  exact ⟨fun n => switch_universal n _ hU,
+    tendsto_cond_switch _ _ _ _ (M_wake_labelA_ne_zero j m k hmk hpos)⟩
 
 /-- In particular, from any universal machine: universal machines whose `A`-observer
 prediction tends to the thirder `1/3`, and others whose prediction tends to the halfer `1/2`. -/
@@ -598,13 +578,13 @@ theorem universal_thirder_and_halfer {U : MonoMachine Obs} (hU : Universal U) :
     (∀ n, Universal (switch n U (incubator 0 0 1))) ∧
       Filter.Tendsto (fun n => cond (switch n U (incubator 0 0 1)) [wake, labelA] [heads])
         Filter.atTop (nhds 2⁻¹) := by
-  obtain ⟨h1, h2⟩ := universal_cond_unconstrained hU (incubator 0 1 0) [wake, labelA] [heads]
+  have h2 := tendsto_cond_switch U (incubator 0 1 0) [wake, labelA] [heads]
     (M_wake_labelA_ne_zero 0 1 0 (by norm_num) (by norm_num))
-  obtain ⟨h3, h4⟩ := universal_cond_unconstrained hU (incubator 0 0 1) [wake, labelA] [heads]
+  have h4 := tendsto_cond_switch U (incubator 0 0 1) [wake, labelA] [heads]
     (M_wake_labelA_ne_zero 0 0 1 (by norm_num) (by norm_num))
   rw [cond_slot 0 1 (by norm_num) (by norm_num)] at h2
   rw [cond_census 0 1 (by norm_num) (by norm_num)] at h4
-  exact ⟨h1, h2, h3, h4⟩
+  exact ⟨fun n => switch_universal n _ hU, h2, fun n => switch_universal n _ hU, h4⟩
 
 #print axioms universal_incubator
 #print axioms universal_thirder_and_halfer
@@ -615,7 +595,6 @@ theorem universal_thirder_and_halfer {U : MonoMachine Obs} (hU : Universal U) :
 #print axioms cond_early_heads
 #print axioms cond_slot
 #print axioms cond_census
-#print axioms cond_eq_labelPost
 
 end SOA.Solomonoff.Incubator
 
@@ -724,11 +703,11 @@ theorem incubator_run_eq_composite (life : Bool → Bool → List Obs) (j m k : 
     have : ¬ j + 3 ≤ p.length := by omega
     simp only [this, ↓reduceIte]
 
-/-- So the incubator's semimeasure is a `General.joint` of its world, bridge and life parts. -/
+/-- So the incubator's semimeasure is a `Bridge.joint` of its world, bridge and life parts. -/
 theorem M_incubator_eq_joint (life : Bool → Bool → List Obs) (j m k : ℕ) {h : List Obs}
     (hh : h ≠ []) :
     M (incubatorWith life j m k) h =
-      SOA.General.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
+      SOA.Solomonoff.Bridge.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
         (lifeKernel (incLife life)) h univ := by
   rw [← M_composite _ _ _ hh]
   unfold M Produces
