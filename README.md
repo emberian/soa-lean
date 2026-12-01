@@ -44,10 +44,15 @@ just whether proofs check. Their check files are in `lanes/audit-fable/`.
   - Sleeping Beauty and the Sailor's Child are the same formal object;
   - validation (§1.4) is not modelled.
 
-  In particular **"history cannot pick the bridge" is false one step outside the toy**: with one
-  observed past coin, a census/address mixture gives 4/7 vs 6/11 depending on the past
-  (`lanes/audit-fable/C1_MixHistory.lean`). That is Armstrong's mechanism, which the toy model
-  defined away. These modules are being re-modelled; until then, read their results as statements
+  On **whether history can pick the bridge**: an audit counterexample (4/7 vs 6/11,
+  `lanes/audit-fable/C1_MixHistory.lean`) shows a census/address mixture moved by one observed past
+  coin. But a follow-up audit found it relies on a *past duplication*. For histories made only of
+  single-observer existence events (Armstrong's "fifth planet" kind of evidence), address and
+  census coincide (`lanes/audit-fable/C4_Stream.lean`), so the history cannot separate them and
+  their odds stay at the prior until the first multi-observer event. History discriminates only
+  through past multi-observer events. So for an observer without them the original L-dependence
+  stands, and Armstrong's "the thirder model is automatically validated" is not supported.
+  These modules are being re-modelled; until then, read their results as statements
   about the toy, not about SOA.
 
 Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem depends only on
@@ -146,7 +151,7 @@ bridges nothing in the history graphs chooses between them (result 1). For conte
 bridges the histories do matter (`sailor_rest_not_pair`: divergent lives remove the
 label-blind pair test).
 
-**3. In the one-shot toy, history cannot pick the bridge** (false with repeated experiments; see Audit status) (`likelihood_slot_div_census_of_A_history`, `likelihood_slot_div_census_of_shared`).
+**3. In the one-shot toy, history cannot pick the bridge** (also true for single-observer histories; false once the history contains multi-observer events; see Audit status) (`likelihood_slot_div_census_of_A_history`, `likelihood_slot_div_census_of_shared`).
 For every experimental history, before or after the label and however long, the slot bridge
 has exactly `3/4` of the census bridge's likelihood. That factor is the evidence from
 existing at all. For these two stream-blind bridges no later observation moves it; bridges that address observers by content behave differently (`lateBeauty_evidence`).
@@ -242,8 +247,10 @@ through which tests are cheap; see `ContentAddressed.lean`.
   gather evidence for the boundary separating it from its environment. The bridge here plays the
   role of that partition (which observer's stream is "mine"). An earlier version of this README
   claimed part of their thesis as a theorem; the audit showed that result only holds in a one-shot
-  toy where history is uninformative by construction. With repeated experiments the history *does*
-  discriminate bridges (`lanes/audit-fable/C1_MixHistory.lean`), so the honest status is open.
+  toy where history is uninformative by construction. History discriminates bridges only through
+  past multi-observer events; for single-observer histories address and census coincide
+  (`lanes/audit-fable/C4_Stream.lean`). So the comparison holds for an observer with no such events,
+  and fails for one who has witnessed duplications.
 - Brian Tomasik, *Anthropics without Reference Classes*; Leike & Hutter, *Bad Universal Priors
   and Notions of Optimality* (COLT 2015); Radford Neal, arXiv:math/0608592 (the Sailor's Child).
 
