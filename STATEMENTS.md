@@ -7487,6 +7487,1025 @@ theorem thirder_not_steady (r : Decision) : ¬ (thirder r).Steady
 ```
 
 
+## `SOA/Problems/ContentTestMixture.lean`
+
+```lean
+class that contains the lives of both
+  subjects and of no bystander has a test of some complexity `c`, and then
+  `cred ≥ 1/(3 - 2^{-c})` in every such scenario, whatever the history, the law of the lives and
+  the number of bystanders. `exists_inv_le_cred_of_class`: a computable class containing `B`'s
+  lives gives `cred ≥ 1/(3 - 2·2^{-c}/((m+1)(m+2)))` with `m` bystanders, by transforming every
+  test (`gate`, `Universal.KU_map_le`). In particular nobody is exactly a thirder
+  (`third_lt_cred`; the margin is `2·2^{-c}/((m+1)(m+2))` from the accept-everything test, which
+  with no bystanders is the census over the subjects). `exists_cred_le_of_label`: a computable
+  class containing `A`'s lives and none of `B`'s gives `cred ≤ 1/(2 + 2^{-c})`.
+* **Early-label Beauty** (`earlyBeauty_cred`): the room label gives both classes at constant
+  cost, so her credence is strictly between `1/3` and `1/2` for every universal machine on
+  tests. The margins `2^{-c₁}`, `2^{-c₂}` are machine constants with no bound proved, so this
+  refutes "exactly `1/2`", not "`1/2` up to a small error".
+* **Late-label Beauty** (`lateBeauty_cred_after`, `lateBeauty_cred_before_eq_third`): after the
+  label the …
+```
+
+```lean
+class containing exactly
+the pair of subjects bounds `s` below, at any history length; in a crowd some member has small
+`s`. The comparison is between a *marked pair* and an *unmarked crowd member*. It is not a
+comparison between Sleeping Beauty and the Sailor's Child:
+```
+
+```lean
+theorem is a fact about content tests, not about bridges.
+```
+
+```lean
+/-- A content test is a program `e`; it *accepts* the life `x` when it halts on `x` with output
+`0`. Rejection and divergence are not distinguished, so the tests are exactly the recursively
+enumerable sets of lives. -/
+def Accepts (e : Code) (x : List α) : Prop := e.eval (encode x) = Part.some 0
+```
+
+```lean
+/-- `gate c₀ cf e` runs the flag program `cf`; on flag `0` it answers as `c₀`, on flag `1` it
+answers as `e` (provided `c₀` halts). -/
+def gate (c₀ cf e : Code) : Code :=
+  Code.comp (Code.prec c₀ (Code.comp e Code.left)) (Code.pair Code.id cf)
+```
+
+```lean
+/-- Different tests give different gated tests. -/
+theorem gate_injective (c₀ cf : Code) : Function.Injective (gate c₀ cf)
+```
+
+```lean
+/-- Gating is a computable transformation of programs. -/
+theorem computable_gate (c₀ cf : Code) : Computable (gate c₀ cf)
+```
+
+```lean
+theorem eval_pair_id {cf : Code} {n v : ℕ} (h : cf.eval n = Part.some v) :
+    (Code.pair Code.id cf).eval n = Part.some (Nat.pair n v)
+```
+
+```lean
+theorem eval_gate_zero {c₀ cf e : Code} {n : ℕ} (h : cf.eval n = Part.some 0) :
+    (gate c₀ cf e).eval n = c₀.eval n
+```
+
+```lean
+theorem eval_gate_one {c₀ cf e : Code} {n v : ℕ} (h : cf.eval n = Part.some 1)
+    (h0 : c₀.eval n = Part.some v) : (gate c₀ cf e).eval n = e.eval n
+```
+
+```lean
+theorem eval_zero (n : ℕ) : Code.zero.eval n = Part.some 0 := rfl
+```
+
+```lean
+/-- A computable Boolean function on lives, followed by any `v : Bool → ℕ`, has a code. -/
+theorem exists_flagCode {b : List α → Bool} (hb : Computable b) (v : Bool → ℕ) :
+    ∃ cf : Code, ∀ x, cf.eval (encode x) = Part.some (v (b x))
+```
+
+```lean
+/-- **Disjunction with a decidable class costs a transformation of codes.** -/
+theorem exists_orCode {b : List α → Bool} (hb : Computable b) :
+    ∃ cf : Code, ∀ (e : Code) (x : List α),
+      Accepts (gate Code.zero cf e) x ↔ (b x = true ∨ Accepts e x)
+```
+
+```lean
+/-- **Conjunction with a decidable class costs a transformation of codes.** -/
+theorem exists_andCode {b : List α → Bool} (hb : Computable b) :
+    ∃ cf : Code, ∀ (e : Code) (x : List α),
+      Accepts (gate (Code.const 1) cf e) x ↔ (b x = true ∧ Accepts e x)
+```
+
+```lean
+/-- A weighting of tests is *invariant* when a computable transformation of tests loses at most
+a constant factor. -/
+def Invariant (wt : Code → ℝ≥0∞) : Prop :=
+  ∀ g : Code → Code, Computable g → ∃ c : ℕ, ∀ e, 2⁻¹ ^ c * wt e ≤ wt (g e)
+```
+
+```lean
+/-- The universal prior on tests: `2^{-K(e)}`. -/
+noncomputable def testWeight (U : MonoMachine Code) (e : Code) : ℝ≥0∞ := twoPowNeg (KU U e)
+```
+
+```lean
+theorem invariant_testWeight {U : MonoMachine Code} (hU : Universal U) :
+    Invariant (testWeight U)
+```
+
+```lean
+theorem invariant_twoPowNeg_KP {V : PrefixMachine Code} (hV : V.Optimal) :
+    Invariant fun e => twoPowNeg (V.KP e)
+```
+
+```lean
+theorem two_mul_four_inv : (2 : ℝ≥0∞) * 4⁻¹ = 2⁻¹
+```
+
+```lean
+theorem four_inv_add_four_inv : (4 : ℝ≥0∞)⁻¹ + 4⁻¹ = 2⁻¹
+```
+
+```lean
+theorem four_inv_mul_two : (4 : ℝ≥0∞)⁻¹ * 2 = 2⁻¹
+```
+
+```lean
+/-- `1/(n+2) + 1/((n+1)(n+2)) = 1/(n+1)`. -/
+theorem inv_add_inv_mul (n : ℕ) :
+    (((n + 2 : ℕ) : ℝ≥0∞))⁻¹ + ((((n + 1) * (n + 2) : ℕ) : ℝ≥0∞))⁻¹ = (((n + 1 : ℕ) : ℝ≥0∞))⁻¹
+```
+
+```lean
+theorem inv_succ_le_two_mul (n : ℕ) :
+    (((n + 1 : ℕ) : ℝ≥0∞))⁻¹ ≤ 2 * (((n + 2 : ℕ) : ℝ≥0∞))⁻¹
+```
+
+```lean
+/-- Credence bounds from mass bounds: lower. -/
+theorem inv_sub_le_div {H T k : ℝ≥0∞} (hH0 : H ≠ 0) (hH : H ≠ ⊤) (hk : k ≤ 2)
+    (h : T + k * H ≤ 2 * H) : (3 - k)⁻¹ ≤ H / (H + T)
+```
+
+```lean
+/-- Credence bounds from mass bounds: upper. -/
+theorem div_le_inv_add {H T k : ℝ≥0∞} (hk : k ≠ ⊤) (h : (1 + k) * H ≤ T) :
+    H / (H + T) ≤ (2 + k)⁻¹
+```
+
+```lean
+/-- The credence is at most `1/(3 - ε)` exactly when the tails mass is at least `(2 - ε)` times
+the heads mass. -/
+theorem div_le_inv_sub_iff {H T ε : ℝ≥0∞} (hH : H ≠ ⊤) (hε : ε ≤ 2) :
+    H / (H + T) ≤ (3 - ε)⁻¹ ↔ (2 - ε) * H ≤ T
+```
+
+```lean
+/-- An incubator-type scenario with stochastic lives. `Ω` is the randomness of the lives, with
+law `μ`; the two experimental subjects (`Side.A`, `Side.B`) live `subject ω s`; the bystanders,
+indexed by `ι`, live `other ω i` and exist in every world. The coin and the auxiliary variable
+(`SOA.Problems.World`) decide only which subjects exist. -/
+structure Scenario (α : Type) where
+  /-- The randomness of the lives. -/
+  Ω : Type
+  /-- There are finitely many outcomes. -/
+  [fintypeΩ : Fintype Ω]
+  /-- The law of the lives. -/
+  μ : Ω → ℝ≥0∞
+  /-- The law is a probability distribution. -/
+  sum_μ : ∑ ω, μ ω = 1
+  /-- The bystanders. -/
+  ι : Type
+  /-- There are finitely many bystanders. -/
+  [fintypeι : Fintype ι]
+  /-- The life of the experimental subject at each place. -/
+  subject : Ω → Side → List α
+  /-- The lives of the bystanders. -/
+  other : Ω → ι → List α
+```
+
+```lean
+/-- The observers of a scenario: the two subjects and the bystanders. -/
+abbrev Person : Type := Side ⊕ S.ι
+```
+
+```lean
+/-- Who exists: on heads only the subject at the place `w.aux`, on tails both; bystanders
+always. -/
+def Present (w : World) : S.Person → Prop
+  | .inl s => w.coin = .T ∨ w.aux = s
+  | .inr _ => True
+```
+
+```lean
+/-- The life of an observer. -/
+def life (ω : S.Ω) : S.Person → List α := Sum.elim (S.subject ω) (S.other ω)
+```
+
+```lean
+/-- The observers of the world `w` whose life the test `e` accepts. -/
+noncomputable def passers (e : Code) (w : World) (ω : S.Ω) : Finset S.Person :=
+  univ.filter fun p => S.Present w p ∧ Accepts e (S.life ω p)
+```
+
+```lean
+/-- The bridge of the test `e` simulates the world, selects uniformly among the observers whose
+life `e` accepts, and outputs the selected observer's stream (it outputs nothing when nobody is
+accepted). `selMass e w ω h` is the probability that the output begins with `h`. -/
+noncomputable def selMass (e : Code) (w : World) (ω : S.Ω) (h : List α) : ℝ≥0∞ :=
+  (#((S.passers e w ω).filter fun p => h <+: S.life ω p) : ℝ≥0∞) / #(S.passers e w ω)
+```
+
+```lean
+/-- The number of bystanders accepted by `e`. -/
+noncomputable def crowd (e : Code) (ω : S.Ω) : ℕ := #(univ.filter fun i => Accepts e (S.other ω i))
+```
+
+```lean
+/-- Subject `A`'s life begins with `h` and is accepted by `e`. -/
+def Own (e : Code) (h : List α) (ω : S.Ω) : Prop :=
+  h <+: S.subject ω .A ∧ Accepts e (S.subject ω .A)
+```
+
+```lean
+/-- Selection mass in the heads world where `A` exists, for evidence exclusive to `A`. -/
+noncomputable def selHeads (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
+  if S.Own e h ω then (((S.crowd e ω + 1 : ℕ) : ℝ≥0∞))⁻¹ else 0
+```
+
+```lean
+/-- Selection mass in a tails world, for evidence exclusive to `A`. -/
+noncomputable def selTails (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
+  if S.Own e h ω then
+    if Accepts e (S.subject ω .B) then (((S.crowd e ω + 2 : ℕ) : ℝ≥0∞))⁻¹
+    else (((S.crowd e ω + 1 : ℕ) : ℝ≥0∞))⁻¹
+  else 0
+```
+
+```lean
+/-- What a test that accepts both subjects loses on tails. -/
+noncomputable def pairPart (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
+  if S.Own e h ω ∧ Accepts e (S.subject ω .B) then
+    ((((S.crowd e ω + 1) * (S.crowd e ω + 2) : ℕ) : ℝ≥0∞))⁻¹
+  else 0
+```
+
+```lean
+/-- The selection mass of a test that rejects subject `B`. -/
+noncomputable def soloPart (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
+  if S.Own e h ω ∧ ¬Accepts e (S.subject ω .B) then (((S.crowd e ω + 1 : ℕ) : ℝ≥0∞))⁻¹ else 0
+```
+
+```lean
+/-- The stream weight of the history `h` in the world `w` under the bridge of the test `e`. -/
+noncomputable def rho (e : Code) (w : World) (h : List α) : ℝ≥0∞ :=
+  4⁻¹ * ∑ ω, S.μ ω * S.selMass e w ω h
+```
+
+```lean
+/-- The mixture of all test bridges, with weights `wt`. -/
+noncomputable def mass (wt : Code → ℝ≥0∞) (w : World) (h : List α) : ℝ≥0∞ :=
+  ∑' e, wt e * S.rho e w h
+```
+
+```lean
+/-- The mixture weight of `h` on heads. -/
+noncomputable def headsMass (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  S.mass wt ⟨.H, .A⟩ h + S.mass wt ⟨.H, .B⟩ h
+```
+
+```lean
+/-- The mixture weight of `h` on tails. -/
+noncomputable def tailsMass (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  S.mass wt ⟨.T, .A⟩ h + S.mass wt ⟨.T, .B⟩ h
+```
+
+```lean
+/-- The mixture's credence in heads after the history `h`. -/
+noncomputable def cred (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  S.headsMass wt h / (S.headsMass wt h + S.tailsMass wt h)
+```
+
+```lean
+/-- The evidence `h` is exclusive to subject `A`: no life of subject `B` or of a bystander
+begins with it. -/
+def Exclusive (h : List α) : Prop :=
+  ∀ ω, ¬h <+: S.subject ω .B ∧ ∀ i, ¬h <+: S.other ω i
+```
+
+```lean
+/-- `agg wt F = Σ_e wt(e) Σ_ω μ(ω) F(e, ω)`. -/
+noncomputable def agg (wt : Code → ℝ≥0∞) (F : Code → S.Ω → ℝ≥0∞) : ℝ≥0∞ :=
+  ∑' e, wt e * ∑ ω, S.μ ω * F e ω
+```
+
+```lean
+/-- The mixture weight lost on tails by the tests that accept both subjects. -/
+noncomputable def pairMass (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  2⁻¹ * S.agg wt fun e ω => S.pairPart e h ω
+```
+
+```lean
+theorem card_filter_person (P : S.Person → Prop) [DecidablePred P] :
+    #(univ.filter P) = (if P (.inl .A) then 1 else 0) + (if P (.inl .B) then 1 else 0) +
+      #(univ.filter fun i : S.ι => P (.inr i))
+```
+
+```lean
+theorem card_passers (e : Code) (w : World) (ω : S.Ω) : #(S.passers e w ω) =
+    (if (w.coin = .T ∨ w.aux = .A) ∧ Accepts e (S.subject ω .A) then 1 else 0) +
+      (if (w.coin = .T ∨ w.aux = .B) ∧ Accepts e (S.subject ω .B) then 1 else 0) +
+        S.crowd e ω
+```
+
+```lean
+theorem card_hits (hex : S.Exclusive h) (e : Code) (w : World) (ω : S.Ω) :
+    #((S.passers e w ω).filter fun p => h <+: S.life ω p) =
+      if (w.coin = .T ∨ w.aux = .A) ∧ S.Own e h ω then 1 else 0
+```
+
+```lean
+theorem selMass_headsA (hex : S.Exclusive h) :
+    S.selMass e ⟨.H, .A⟩ ω h = S.selHeads e h ω
+```
+
+```lean
+theorem selMass_headsB (hex : S.Exclusive h) : S.selMass e ⟨.H, .B⟩ ω h = 0
+```
+
+```lean
+theorem selMass_tails (hex : S.Exclusive h) (s : Side) :
+    S.selMass e ⟨.T, s⟩ ω h = S.selTails e h ω
+```
+
+```lean
+theorem selTails_add_pairPart (e : Code) (h : List α) (ω : S.Ω) :
+    S.selTails e h ω + S.pairPart e h ω = S.selHeads e h ω
+```
+
+```lean
+theorem selHeads_add_soloPart_le (e : Code) (h : List α) (ω : S.Ω) :
+    S.selHeads e h ω + S.soloPart e h ω ≤ 2 * S.selTails e h ω
+```
+
+```lean
+theorem selHeads_le_one (e : Code) (h : List α) (ω : S.Ω) : S.selHeads e h ω ≤ 1
+```
+
+```lean
+theorem crowd_le (e : Code) (ω : S.Ω) : S.crowd e ω ≤ Fintype.card S.ι := card_le_univ _
+```
+
+```lean
+theorem agg_mono {F G : Code → S.Ω → ℝ≥0∞} (hFG : ∀ e ω, F e ω ≤ G e ω) :
+    S.agg wt F ≤ S.agg wt G
+```
+
+```lean
+theorem agg_add (F G : Code → S.Ω → ℝ≥0∞) :
+    S.agg wt (fun e ω => F e ω + G e ω) = S.agg wt F + S.agg wt G
+```
+
+```lean
+theorem agg_const_mul (c : ℝ≥0∞) (F : Code → S.Ω → ℝ≥0∞) :
+    S.agg wt (fun e ω => c * F e ω) = c * S.agg wt F
+```
+
+```lean
+/-- **Transporting mass along an injective computable transformation of tests.** -/
+theorem agg_map_le {g : Code → Code} (hg : Function.Injective g) {c : ℕ}
+    (hc : ∀ e, 2⁻¹ ^ c * wt e ≤ wt (g e)) {k : ℝ≥0∞} {F G : Code → S.Ω → ℝ≥0∞}
+    (hFG : ∀ e ω, k * F e ω ≤ G (g e) ω) : 2⁻¹ ^ c * (k * S.agg wt F) ≤ S.agg wt G
+```
+
+```lean
+theorem mass_headsA (hex : S.Exclusive h) :
+    S.mass wt ⟨.H, .A⟩ h = 4⁻¹ * S.agg wt fun e ω => S.selHeads e h ω
+```
+
+```lean
+theorem mass_headsB (hex : S.Exclusive h) : S.mass wt ⟨.H, .B⟩ h = 0
+```
+
+```lean
+theorem mass_tails (hex : S.Exclusive h) (s : Side) :
+    S.mass wt ⟨.T, s⟩ h = 4⁻¹ * S.agg wt fun e ω => S.selTails e h ω
+```
+
+```lean
+theorem headsMass_eq (hex : S.Exclusive h) :
+    S.headsMass wt h = 4⁻¹ * S.agg wt fun e ω => S.selHeads e h ω
+```
+
+```lean
+theorem tailsMass_eq (hex : S.Exclusive h) :
+    S.tailsMass wt h = 2⁻¹ * S.agg wt fun e ω => S.selTails e h ω
+```
+
+```lean
+/-- **The tails mass falls short of twice the heads mass by exactly the pair mass.** -/
+theorem tailsMass_add_pairMass (hex : S.Exclusive h) :
+    S.tailsMass wt h + S.pairMass wt h = 2 * S.headsMass wt h
+```
+
+```lean
+theorem tailsMass_le_two_mul_headsMass (hex : S.Exclusive h) :
+    S.tailsMass wt h ≤ 2 * S.headsMass wt h
+```
+
+```lean
+theorem headsMass_le_tailsMass (hex : S.Exclusive h) : S.headsMass wt h ≤ S.tailsMass wt h
+```
+
+```lean
+theorem agg_selHeads_le : (S.agg wt fun e ω => S.selHeads e h ω) ≤ ∑' e, wt e
+```
+
+```lean
+theorem headsMass_ne_top (hex : S.Exclusive h) (hwt : ∑' e, wt e ≠ ⊤) :
+    S.headsMass wt h ≠ ⊤
+```
+
+```lean
+theorem headsMass_ne_zero (hex : S.Exclusive h) (hw : wt e ≠ 0) (hμ : S.μ ω ≠ 0)
+    (ho : S.Own e h ω) : S.headsMass wt h ≠ 0
+```
+
+```lean
+/-- Every mixture of content-test bridges is at least a thirder. -/
+theorem third_le_cred (hex : S.Exclusive h) (h0 : S.headsMass wt h ≠ 0)
+    (hT : S.headsMass wt h ≠ ⊤) : 3⁻¹ ≤ S.cred wt h
+```
+
+```lean
+/-- Every mixture of content-test bridges is at most a halfer. -/
+theorem cred_le_half (hex : S.Exclusive h) : S.cred wt h ≤ 2⁻¹
+```
+
+```lean
+/-- **The credence is `1/(3 - s)`, where `s` is the share of the pair mass in the heads mass**:
+it is at most `1/(3 - ε)` exactly when the pair mass is at most `ε` times the heads mass. -/
+theorem cred_le_iff_pairMass_le (hex : S.Exclusive h) (hT : S.headsMass wt h ≠ ⊤) {ε : ℝ≥0∞}
+    (hε : ε ≤ 2) : S.cred wt h ≤ (3 - ε)⁻¹ ↔ S.pairMass wt h ≤ ε * S.headsMass wt h
+```
+
+```lean
+/-- **A decidable class containing the other subject's lives keeps the pair mass up.** For
+invariant weights and a computable class `b`, there is a constant `c`, depending only on the
+weights and on `b`, such that in every scenario in which all of `B`'s lives are in the class,
+the pair mass is at least `2^{-c} / ((m+1)(m+2))` times twice the heads mass, `m` being the number
+of bystanders. -/
+theorem exists_le_pairMass {wt : Code → ℝ≥0∞} (hwt : Invariant wt) {b : List α → Bool}
+    (hb : Computable b) :
+    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h →
+      (∀ ω, b (S.subject ω .B) = true) →
+      2⁻¹ ^ c * ((((Fintype.card S.ι + 1) * (Fintype.card S.ι + 2) : ℕ) : ℝ≥0∞)⁻¹ *
+        (2 * S.headsMass wt h)) ≤ S.pairMass wt h
+```
+
+```lean
+/-- **A decidable label separating the subjects keeps the solo mass up.** For invariant weights
+and a computable class `b`, there is a constant `c`, depending only on the weights and on `b`,
+such that in every scenario in which the class contains all of `A`'s lives and none of `B`'s,
+the tails mass is at least `1 + 2^{-c}` times the heads mass. -/
+theorem exists_mul_headsMass_le_tailsMass {wt : Code → ℝ≥0∞} (hwt : Invariant wt)
+    {b : List α → Bool} (hb : Computable b) :
+    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h →
+      (∀ ω, b (S.subject ω .A) = true) → (∀ ω, b (S.subject ω .B) = false) →
+      (1 + 2⁻¹ ^ c) * S.headsMass wt h ≤ S.tailsMass wt h
+```
+
+```lean
+theorem accepts_zero (x : List α) : Accepts Code.zero x := eval_zero _
+```
+
+```lean
+/-- Every computable class of lives is the acceptance set of a test. -/
+theorem exists_code_accepts {b : List α → Bool} (hb : Computable b) :
+    ∃ e : Code, ∀ x, Accepts e x ↔ b x = true
+```
+
+```lean
+theorem tsum_testWeight_le_one (U : MonoMachine Code) : ∑' e, testWeight U e ≤ 1
+```
+
+```lean
+theorem tsum_testWeight_ne_top (U : MonoMachine Code) : ∑' e, testWeight U e ≠ ⊤
+```
+
+```lean
+/-- Under a universal machine every test has weight `2^{-c}` for some finite `c`. -/
+theorem exists_testWeight_eq {U : MonoMachine Code} (hU : Universal U) (e : Code) :
+    ∃ c : ℕ, testWeight U e = 2⁻¹ ^ c
+```
+
+```lean
+theorem testWeight_ne_zero {U : MonoMachine Code} (hU : Universal U) (e : Code) :
+    testWeight U e ≠ 0
+```
+
+```lean
+/-- Subject `A` sees the history `h` with positive probability. -/
+def Possible (h : List α) : Prop := ∃ ω, S.μ ω ≠ 0 ∧ h <+: S.subject ω .A
+```
+
+```lean
+theorem headsMass_testWeight_ne_zero {U : MonoMachine Code} (hU : Universal U)
+    (hex : S.Exclusive h) (hp : S.Possible h) : S.headsMass (testWeight U) h ≠ 0
+```
+
+```lean
+/-- **A test that accepts exactly the two subjects carries its whole weight into the pair
+mass.** If `eS` accepts every life of `B`, every life of `A` that begins with `h`, and no
+bystander, then the pair mass is at least `wt eS` times the heads mass, for any weights of total
+at most `1`. -/
+theorem mul_headsMass_le_pairMass (hex : S.Exclusive h) (hwt : ∑' e, wt e ≤ 1) {eS : Code}
+    (hA : ∀ ω, h <+: S.subject ω .A → Accepts eS (S.subject ω .A))
+    (hB : ∀ ω, Accepts eS (S.subject ω .B)) (hO : ∀ ω i, ¬Accepts eS (S.other ω i)) :
+    wt eS * S.headsMass wt h ≤ S.pairMass wt h
+```
+
+```lean
+/-- **Between a third and a half.** For evidence exclusive to subject `A`, the universal mixture
+of content-test bridges gives heads a credence in `[1/3, 1/2]`. -/
+theorem third_le_cred_and_cred_le_half (hU : Universal U) (S : Scenario α) {h : List α}
+    (hex : S.Exclusive h) (hp : S.Possible h) :
+    3⁻¹ ≤ S.cred (testWeight U) h ∧ S.cred (testWeight U) h ≤ 2⁻¹
+```
+
+```lean
+/-- **A cheap description of the pair keeps the credence above a third, in any crowd.** For a
+computable class `b` of lives there is a constant `c` (the complexity of a test for `b`) such
+that in every scenario in which `b` contains all lives of both subjects and no life of a
+bystander, the credence is at least `1/(3 - 2^{-c})`. -/
+theorem exists_inv_le_cred_of_subjectClass (hU : Universal U) {b : List α → Bool}
+    (hb : Computable b) :
+    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h → S.Possible h →
+      (∀ ω s, b (S.subject ω s) = true) → (∀ ω i, b (S.other ω i) = false) →
+      (3 - 2⁻¹ ^ c)⁻¹ ≤ S.cred (testWeight U) h
+```
+
+```lean
+/-- **A cheap description of the other subject keeps the credence above a third.** For a
+computable class `b` of lives there is a constant `c`, depending only on `U` and `b`, such that
+in every scenario in which `b` contains all of `B`'s lives, the credence is at least
+`1/(3 - 2 · 2^{-c}/((m+1)(m+2)))`, `m` being the number of bystanders. -/
+theorem exists_inv_le_cred_of_class (hU : Universal U) {b : List α → Bool} (hb : Computable b) :
+    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h → S.Possible h →
+      (∀ ω, b (S.subject ω .B) = true) →
+      (3 - 2 * (2⁻¹ ^ c *
+        (((Fintype.card S.ι + 1) * (Fintype.card S.ι + 2) : ℕ) : ℝ≥0∞)⁻¹))⁻¹ ≤
+        S.cred (testWeight U) h
+```
+
+```lean
+/-- **A cheap label keeps the credence below a half.** For a computable class `b` of lives there
+is a constant `c`, depending only on `U` and `b`, such that in every scenario in which `b`
+contains all of `A`'s lives and none of `B`'s, the credence is at most `1/(2 + 2^{-c})`. -/
+theorem exists_cred_le_of_label (hU : Universal U) {b : List α → Bool} (hb : Computable b) :
+    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h →
+      (∀ ω, b (S.subject ω .A) = true) → (∀ ω, b (S.subject ω .B) = false) →
+      S.cred (testWeight U) h ≤ (2 + 2⁻¹ ^ c)⁻¹
+```
+
+```lean
+/-- **Never exactly a thirder.** -/
+theorem third_lt_cred (hU : Universal U) (S : Scenario α) {h : List α} (hex : S.Exclusive h)
+    (hp : S.Possible h) : 3⁻¹ < S.cred (testWeight U) h
+```
+
+```lean
+/-- **The thirder limit is exactly the vanishing of the pair mass.** -/
+theorem cred_le_iff_pairMass_le (S : Scenario α) {h : List α} (hex : S.Exclusive h)
+    {ε : ℝ≥0∞} (hε : ε ≤ 2) :
+    S.cred (testWeight U) h ≤ (3 - ε)⁻¹ ↔
+      S.pairMass (testWeight U) h ≤ ε * S.headsMass (testWeight U) h
+```
+
+```lean
+theorem inv_sub_lt_inv_sub {x y : ℝ≥0∞} (hxy : x < y) (hy : y ≤ 2) :
+    (3 - x)⁻¹ < (3 - y)⁻¹
+```
+
+```lean
+/-- The scenario in which subject `A` lives `a`, subject `B` is the `j`-th member of a pool of
+`m + 1` observers, and the other `m` members of the pool are bystanders. -/
+abbrev crowdScenario (j : Fin (m + 1)) : Scenario α where
+  Ω := Ω
+  μ := μ
+  sum_μ := hμ
+  ι := Fin m
+  subject ω s := match s with
+    | .A => a ω
+    | .B => pool ω j
+  other ω i := pool ω (j.succAbove i)
+```
+
+```lean
+theorem crowdScenario_exclusive (hex : ∀ ω i, ¬h <+: pool ω i) (j : Fin (m + 1)) :
+    (crowdScenario μ hμ a pool j).Exclusive h := fun ω => ⟨hex ω j, fun _ => hex ω _⟩
+```
+
+```lean
+theorem card_filter_succAbove (P : Fin (m + 1) → Prop) [DecidablePred P] (j : Fin (m + 1)) :
+    #(univ.filter P) =
+      (if P j then 1 else 0) + #(univ.filter fun i : Fin m => P (j.succAbove i))
+```
+
+```lean
+/-- For one test and one outcome, the pair parts of the `m + 1` candidates for `B` add up to at
+most the tails selection mass (which does not depend on the candidate). -/
+theorem sum_pairPart_crowd_le (e : Code) (h : List α) (ω : Ω) (j₀ : Fin (m + 1)) :
+    ∑ j, (crowdScenario μ hμ a pool j).pairPart e h ω ≤
+      (crowdScenario μ hμ a pool j₀).selTails e h ω
+```
+
+```lean
+/-- **The pair masses of all candidates add up to at most one tails mass.** -/
+theorem sum_pairMass_crowd_le (hex : ∀ ω i, ¬h <+: pool ω i) (j₀ : Fin (m + 1)) :
+    ∑ j, (crowdScenario μ hμ a pool j).pairMass wt h ≤
+      (crowdScenario μ hμ a pool j₀).tailsMass wt h
+```
+
+```lean
+/-- **Some member of the crowd is at most a `2/(m+1)` sibling**, for any weights. -/
+theorem exists_crowd_pairMass_le (hex : ∀ ω i, ¬h <+: pool ω i) :
+    ∃ j, ((m + 1 : ℕ) : ℝ≥0∞) * (crowdScenario μ hμ a pool j).pairMass wt h ≤
+      2 * (crowdScenario μ hμ a pool j).headsMass wt h
+```
+
+```lean
+/-- **In a crowd, somebody's sibling is nearly a thirder.** Whatever the lives are, for at
+least one member `j` of the pool, the universal mixture gives the `A`-subject whose possible
+sibling is `j` a credence of at most `1/(3 - 2/(m+1))` in heads. -/
+theorem exists_crowd_cred_le (U : MonoMachine Code) (hex : ∀ ω i, ¬h <+: pool ω i) :
+    ∃ j, (crowdScenario μ hμ a pool j).cred (testWeight U) h ≤
+      (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
+```
+
+```lean
+/-- **A marked pair against an unmarked crowd member.** Fix a computable class `b` of lives, of test complexity
+`c`. Let `B` be any scenario in which `b` contains the lives of both subjects and of no
+bystander (for instance "the stream starts with a room label"). In any crowd scenario whose pool has
+more than `2 · 2^c` members, some member `j` is such that the subject whose possible sibling is
+`j` gives heads strictly less credence than `B`'s subject does. -/
+theorem exists_crowd_cred_lt_cred {U : MonoMachine Code} (hU : Universal U) {b : List α → Bool}
+    (hb : Computable b) :
+    ∃ c : ℕ, ∀ (B : Scenario α) (hB : List α), B.Exclusive hB → B.Possible hB →
+      (∀ ω s, b (B.subject ω s) = true) → (∀ ω i, b (B.other ω i) = false) →
+      ∀ {Ω : Type} [Fintype Ω] (μ : Ω → ℝ≥0∞) (hμ : ∑ ω, μ ω = 1) (m : ℕ) (a : Ω → List α)
+        (pool : Ω → Fin (m + 1) → List α) (h : List α), (∀ ω i, ¬h <+: pool ω i) →
+        2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
+        ∃ j, (crowdScenario μ hμ a pool j).cred (testWeight U) h < B.cred (testWeight U) hB
+```
+
+```lean
+/-- The total stream weight of a history under the mixture of all test bridges. -/
+noncomputable def streamWeight (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ := ∑ w, S.mass wt w h
+```
+
+```lean
+theorem selMass_le_one (e : Code) (w : World) (ω : S.Ω) (h : List α) :
+    S.selMass e w ω h ≤ 1
+```
+
+```lean
+theorem sum_selMass_append_le (e : Code) (w : World) (ω : S.Ω) (h : List α) (s : Finset α) :
+    ∑ x ∈ s, S.selMass e w ω (h ++ [x]) ≤ S.selMass e w ω h
+```
+
+```lean
+theorem streamWeight_nil_le (hwt : ∑' e, wt e ≤ 1) : S.streamWeight wt [] ≤ 1
+```
+
+```lean
+theorem sum_streamWeight_append_le (h : List α) (s : Finset α) :
+    ∑ x ∈ s, S.streamWeight wt (h ++ [x]) ≤ S.streamWeight wt h
+```
+
+```lean
+/-- **The mixture of all test bridges is a semimeasure on streams**, for any weights of total at
+most `1`. -/
+theorem isSemimeasure_streamWeight (hwt : ∑' e, wt e ≤ 1) :
+    SOA.Stream.IsSemimeasure (S.streamWeight wt)
+```
+
+```lean
+/-- The credence in heads is the share of the heads worlds in the stream weight. -/
+theorem cred_eq (wt : Code → ℝ≥0∞) (h : List α) :
+    S.cred wt h = S.headsMass wt h / S.streamWeight wt h
+```
+
+```lean
+/-- A mixture supported on tests that reject every life of `B` is at most a thirder: the strict
+inequality of `third_lt_cred` needs the universal prior. -/
+theorem cred_le_third_of_forall_not_accepts {S : Scenario α} {h : List α}
+    (hex : S.Exclusive h) (hT : S.headsMass wt h ≠ ⊤)
+    (hsupp : ∀ e, wt e ≠ 0 → ∀ ω, ¬Accepts e (S.subject ω .B)) : S.cred wt h ≤ 3⁻¹
+```
+
+```lean
+/-- The class "the stream starts with a letter below `n`" is computable. -/
+theorem computable_headI_lt (n : ℕ) : Computable fun x : List ℕ => decide (x.headI < n)
+```
+
+```lean
+theorem sum_bool_inv_two : ∑ _ω : Bool, (2 : ℝ≥0∞)⁻¹ = 1
+```
+
+```lean
+/-- **Early-label Beauty** (§1.8) with stochastic, branching shared experiences. The copy in
+room `r` sees its label (`0` for `A`, `1` for `B`) and then the validating experiences
+`[2, 3]` or `[2, 4]`, a fair branching common to both copies. One bystander (label `9`) has the
+same experiences. -/
+noncomputable def earlyBeauty : Scenario ℕ where
+  Ω := Bool
+  μ _ := 2⁻¹
+  sum_μ := sum_bool_inv_two
+  ι := Unit
+  subject ω s := (match s with | .A => 0 | .B => 1) :: [2, if ω then 3 else 4]
+  other ω _ := 9 :: [2, if ω then 3 else 4]
+```
+
+```lean
+theorem earlyBeauty_exclusive : earlyBeauty.Exclusive [0, 2]
+```
+
+```lean
+theorem earlyBeauty_possible : earlyBeauty.Possible [0, 2]
+```
+
+```lean
+/-- **Early-label Beauty is strictly between the thirder and the halfer**, for every universal
+machine: the cheap pair test ("starts with a room label") and the cheap solo test ("starts with
+label `A`") both carry weight. The constants are machine constants; no bound on them is
+proved. -/
+theorem earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c₁ c₂ : ℕ, (3 - 2⁻¹ ^ c₁)⁻¹ ≤ earlyBeauty.cred (testWeight U) [0, 2] ∧
+      earlyBeauty.cred (testWeight U) [0, 2] ≤ (2 + 2⁻¹ ^ c₂)⁻¹
+```
+
+```lean
+/-- Early-label Beauty is neither a thirder nor a halfer under any universal machine. -/
+theorem earlyBeauty_third_lt_cred_and_cred_lt_half {U : MonoMachine Code} (hU : Universal U) :
+    3⁻¹ < earlyBeauty.cred (testWeight U) [0, 2] ∧
+      earlyBeauty.cred (testWeight U) [0, 2] < 2⁻¹
+```
+
+```lean
+/-- **Negative test: universality is needed for the strict thirder bound.** A weighting
+concentrated on one address test ("starts with label `A`") makes early-label Beauty exactly a
+thirder, against `third_lt_cred`. -/
+theorem exists_earlyBeauty_cred_eq_third :
+    ∃ wt : Code → ℝ≥0∞, ∑' e, wt e ≤ 1 ∧ earlyBeauty.cred wt [0, 2] = 3⁻¹
+```
+
+```lean
+/-- **An unmarked crowd.** Subject `A`'s life is `[0, 5, 7]` or `[0, 5, 8]` (a fair
+branching); subject `B` is one of a pool of `m + 1` observers with lives `[i % 2, 6 + i]`: the
+even ones share the prefix `[0]` with `A`, the odd ones do not. Nothing marks the pair `{A, j}`
+among the pool. This is not a model of the Sailor's children, who share a father and a story
+(compare `markedSailor`). -/
+noncomputable abbrev unmarkedCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
+  crowdScenario (Ω := Bool) (fun _ => 2⁻¹) sum_bool_inv_two
+    (fun ω => [0, 5, if ω then 7 else 8]) (fun _ i => [(i : ℕ) % 2, 6 + i]) j
+```
+
+```lean
+theorem unmarkedCrowd_exclusive (m : ℕ) (i : Fin (m + 1)) :
+    ¬[0, 5] <+: [(i : ℕ) % 2, 6 + i]
+```
+
+```lean
+theorem unmarkedCrowd_possible (m : ℕ) (j : Fin (m + 1)) : (unmarkedCrowd m j).Possible [0, 5]
+```
+
+```lean
+/-- In the unmarked crowd, for some candidate `j` (the one of least pair mass) the credence is
+at most `1/(3 - 2/(m+1))`, and nobody is a thirder exactly. -/
+theorem unmarkedCrowd_cred {U : MonoMachine Code} (hU : Universal U) (m : ℕ) :
+    ∃ j, 3⁻¹ < (unmarkedCrowd m j).cred (testWeight U) [0, 5] ∧
+      (unmarkedCrowd m j).cred (testWeight U) [0, 5] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
+```
+
+```lean
+/-- For every universal machine there is a crowd size beyond which some candidate `j` of the
+unmarked crowd has strictly less credence in heads than early-label Beauty has. The roles can be
+exchanged (`beautyCrowd_cred_lt_markedSailor_cred`). -/
+theorem unmarkedCrowd_cred_lt_earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c : ℕ, ∀ m : ℕ, 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
+      ∃ j, (unmarkedCrowd m j).cred (testWeight U) [0, 5] <
+        earlyBeauty.cred (testWeight U) [0, 2]
+```
+
+```lean
+/-- The crowd-size hypothesis of `unmarkedCrowd_cred_lt_earlyBeauty_cred` is met by
+`m + 1 = 2 ^ (c + 2)`. -/
+theorem two_mul_inv_lt (c : ℕ) :
+    2 * (((2 ^ (c + 2) - 1 + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c
+```
+
+```lean
+/-- **A marked Sailor's child.** The Amsterdam child lives `[0, 5, 7]` or `[0, 5, 8]`, the
+Boston child `[1, 60, 61, 62]` (other symbols, another length, independent of `ω`); both lives
+start with a symbol below `2` ("child of this sailor"). The bystander `[9, 5, 7|8]` shares the
+Amsterdam child's experiences and not the mark. -/
+noncomputable def markedSailor : Scenario ℕ where
+  Ω := Bool
+  μ _ := 2⁻¹
+  sum_μ := sum_bool_inv_two
+  ι := Unit
+  subject ω s := match s with
+    | .A => [0, 5, if ω then 7 else 8]
+    | .B => [1, 60, 61, 62]
+  other ω _ := [9, 5, if ω then 7 else 8]
+```
+
+```lean
+theorem markedSailor_exclusive : markedSailor.Exclusive [0, 5]
+```
+
+```lean
+theorem markedSailor_possible : markedSailor.Possible [0, 5]
+```
+
+```lean
+/-- **The marked Sailor's child has early-label Beauty's interval, with the same constants.** -/
+theorem markedSailor_same_interval {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c₁ c₂ : ℕ,
+      ((3 - 2⁻¹ ^ c₁)⁻¹ ≤ earlyBeauty.cred (testWeight U) [0, 2] ∧
+        earlyBeauty.cred (testWeight U) [0, 2] ≤ (2 + 2⁻¹ ^ c₂)⁻¹) ∧
+      ((3 - 2⁻¹ ^ c₁)⁻¹ ≤ markedSailor.cred (testWeight U) [0, 5] ∧
+        markedSailor.cred (testWeight U) [0, 5] ≤ (2 + 2⁻¹ ^ c₂)⁻¹)
+```
+
+```lean
+/-- **Early-label Beauty in a crowd.** Copy `A` lives `[0, 2, 3|4]`; the possible copy is one of
+the `m + 1` occupants of rooms `1, …, m + 1`, all with the same experiences. Every candidate's
+life is `A`'s with the first symbol replaced. -/
+noncomputable abbrev beautyCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
+  crowdScenario (Ω := Bool) (fun _ => 2⁻¹) sum_bool_inv_two
+    (fun ω => [0, 2, if ω then 3 else 4]) (fun ω i => [(i : ℕ) + 1, 2, if ω then 3 else 4]) j
+```
+
+```lean
+theorem beautyCrowd_exclusive (m : ℕ) (ω : Bool) (i : Fin (m + 1)) :
+    ¬[0, 2] <+: [(i : ℕ) + 1, 2, if ω then 3 else 4]
+```
+
+```lean
+/-- The crowd bound holds verbatim for Beauty in a crowd. -/
+theorem beautyCrowd_cred (U : MonoMachine Code) (m : ℕ) :
+    ∃ j, (beautyCrowd m j).cred (testWeight U) [0, 2] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
+```
+
+```lean
+/-- **Negative test: the comparison reverses.** With the roles exchanged in
+`exists_crowd_cred_lt_cred`, some crowd Beauty has strictly less credence in heads than the
+marked Sailor's child. -/
+theorem beautyCrowd_cred_lt_markedSailor_cred {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c : ℕ, ∀ m : ℕ, 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
+      ∃ j, (beautyCrowd m j).cred (testWeight U) [0, 2] <
+        markedSailor.cred (testWeight U) [0, 5]
+```
+
+```lean
+/-- **Late-label Beauty** (§1.6): both copies see `2`, then `3` or `4`, then their label. No
+bystander. -/
+noncomputable def lateBeauty : Scenario ℕ where
+  Ω := Bool
+  μ _ := 2⁻¹
+  sum_μ := sum_bool_inv_two
+  ι := Empty
+  subject ω s := [2, if ω then 3 else 4, match s with | .A => 0 | .B => 1]
+  other _ i := i.elim
+```
+
+```lean
+/-- The class "the third letter is below `n`" is computable. -/
+theorem computable_getD_two_lt (n : ℕ) : Computable fun x : List ℕ => decide (x.getD 2 7 < n)
+```
+
+```lean
+theorem lateBeauty_exclusive : lateBeauty.Exclusive [2, 3, 0]
+```
+
+```lean
+/-- After the label, late-label Beauty has the two-sided bound of `earlyBeauty_cred`. -/
+theorem lateBeauty_cred_after {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c₁ c₂ : ℕ, (3 - 2⁻¹ ^ c₁)⁻¹ ≤ lateBeauty.cred (testWeight U) [2, 3, 0] ∧
+      lateBeauty.cred (testWeight U) [2, 3, 0] ≤ (2 + 2⁻¹ ^ c₂)⁻¹
+```
+
+```lean
+/-- **Negative test: before the label, a content test can still be a thirder.** The evidence
+`[2]` is shared by both copies. The test "my label will be `0`" reads the complete life, so its
+bridge is silent in the heads world where only `B` exists; a weighting concentrated on it gives
+heads the credence `1/3`. -/
+theorem lateBeauty_cred_before_eq_third :
+    ∃ wt : Code → ℝ≥0∞, ∑' e, wt e ≤ 1 ∧ lateBeauty.cred wt [2] = 3⁻¹
+```
+
+```lean
+/-- Uniform selection among the present subjects whose place is in `t`, outputting the selected
+stream; silent if there is none. `sSel S t w ω h` is the probability that the output begins
+with `h`. -/
+noncomputable def sSel (S : Scenario α) (t : Side → Bool) (w : World) (ω : S.Ω) (h : List α) :
+    ℝ≥0∞ :=
+  (#(univ.filter fun s : Side => ((w.coin = .T ∨ w.aux = s) ∧ t s = true) ∧ h <+: S.subject ω s) :
+    ℝ≥0∞) / #(univ.filter fun s : Side => (w.coin = .T ∨ w.aux = s) ∧ t s = true)
+```
+
+```lean
+/-- The stream weight of `h` in the world `w` under the stream-blind bridge `t`. -/
+noncomputable def sRho (S : Scenario α) (t : Side → Bool) (w : World) (h : List α) : ℝ≥0∞ :=
+  4⁻¹ * ∑ ω, S.μ ω * sSel S t w ω h
+```
+
+```lean
+/-- The probability that subject `A`'s life begins with `h`. -/
+noncomputable def ell (S : Scenario α) (h : List α) : ℝ≥0∞ :=
+  ∑ ω, S.μ ω * (if h <+: S.subject ω .A then 1 else 0)
+```
+
+```lean
+/-- The stream-blind census over the two subjects (SSA with the minimal reference class). -/
+def pairT : Side → Bool := fun _ => true
+```
+
+```lean
+/-- The stream-blind address of subject `A`, silent if `A` does not exist (SIA). -/
+def addrT : Side → Bool := fun s => decide (s = .A)
+```
+
+```lean
+/-- Heads mass of the mixture `W · address + W' · subject census`. -/
+noncomputable def sHeads (S : Scenario α) (W W' : ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  W * (sRho S addrT ⟨.H, .A⟩ h + sRho S addrT ⟨.H, .B⟩ h) +
+    W' * (sRho S pairT ⟨.H, .A⟩ h + sRho S pairT ⟨.H, .B⟩ h)
+```
+
+```lean
+/-- Tails mass of the mixture `W · address + W' · subject census`. -/
+noncomputable def sTails (S : Scenario α) (W W' : ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  W * (sRho S addrT ⟨.T, .A⟩ h + sRho S addrT ⟨.T, .B⟩ h) +
+    W' * (sRho S pairT ⟨.T, .A⟩ h + sRho S pairT ⟨.T, .B⟩ h)
+```
+
+```lean
+/-- Credence in heads of the mixture `W · address + W' · subject census`. -/
+noncomputable def sCred (S : Scenario α) (W W' : ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  sHeads S W W' h / (sHeads S W W' h + sTails S W W' h)
+```
+
+```lean
+theorem card_filter_side (P : Side → Prop) [DecidablePred P] :
+    #(univ.filter P) = (if P .A then 1 else 0) + (if P .B then 1 else 0)
+```
+
+```lean
+theorem sSel_pairT (hex : S.Exclusive h) (ω : S.Ω) :
+    sSel S pairT ⟨.H, .A⟩ ω h = (if h <+: S.subject ω .A then 1 else 0) ∧
+    sSel S pairT ⟨.H, .B⟩ ω h = 0 ∧
+    (∀ s, sSel S pairT ⟨.T, s⟩ ω h = 2⁻¹ * (if h <+: S.subject ω .A then 1 else 0))
+```
+
+```lean
+theorem sSel_addrT (ω : S.Ω) :
+    sSel S addrT ⟨.H, .A⟩ ω h = (if h <+: S.subject ω .A then 1 else 0) ∧
+    sSel S addrT ⟨.H, .B⟩ ω h = 0 ∧
+    (∀ s, sSel S addrT ⟨.T, s⟩ ω h = (if h <+: S.subject ω .A then 1 else 0))
+```
+
+```lean
+/-- The heads mass depends on the scenario only through `ell`. -/
+theorem sHeads_eq (hex : S.Exclusive h) (W W' : ℝ≥0∞) :
+    sHeads S W W' h = (W + W') * (4⁻¹ * ell S h)
+```
+
+```lean
+/-- The tails mass depends on the scenario only through `ell`. -/
+theorem sTails_eq (hex : S.Exclusive h) (W W' : ℝ≥0∞) :
+    sTails S W W' h = (2 * W + W') * (4⁻¹ * ell S h)
+```
+
+```lean
+/-- **Stream-blind bridges give the same credence in any two scenarios with the same `ell`**,
+whatever the lives, the bystanders and the weights. -/
+theorem sCred_eq_of_ell_eq {S' : Scenario α} {h' : List α} (hex : S.Exclusive h)
+    (hex' : S'.Exclusive h') (hl : ell S h = ell S' h') (W W' : ℝ≥0∞) :
+    sCred S W W' h = sCred S' W W' h'
+```
+
+```lean
+theorem ell_earlyBeauty : ell earlyBeauty [0, 2] = 1
+```
+
+```lean
+theorem ell_unmarkedCrowd (m : ℕ) (j : Fin (m + 1)) : ell (unmarkedCrowd m j) [0, 5] = 1
+```
+
+```lean
+/-- **Negative test: with stream-blind bridges the collapse persists.** Under the stream-blind
+address and subject-census bridges, at any weights, every member of every unmarked crowd has
+exactly early-label Beauty's credence. -/
+theorem unmarkedCrowd_sCred_eq_earlyBeauty (W W' : ℝ≥0∞) (m : ℕ) (j : Fin (m + 1)) :
+    sCred (unmarkedCrowd m j) W W' [0, 5] = sCred earlyBeauty W W' [0, 2]
+```
+
+```lean
+/-- The stream-blind subject census alone makes every crowd member exactly a halfer: the bound
+of `exists_crowd_cred_le` is a property of content tests. -/
+theorem unmarkedCrowd_sCred_census (m : ℕ) (j : Fin (m + 1)) :
+    sCred (unmarkedCrowd m j) 0 1 [0, 5] = 2⁻¹
+```
+
+
 ## `SOA/Problems/Duplication.lean`
 
 ```lean
@@ -8778,797 +9797,6 @@ theorem credAll_forwardAddress :
 /-- The address bridge (weight one on each body) is calibrated on Sunday under either body
 rule. -/
 theorem address_calibratedBody (κ : Centring) : CalibratedBody κ address
-```
-
-
-## `SOA/Problems/SailorValidation.lean`
-
-```lean
-class that contains the lives of both
-  subjects and of no bystander has a test of some complexity `c`, and then
-  `cred ≥ 1/(3 - 2^{-c})` in every such scenario, whatever the history, the law of the lives and
-  the number of bystanders. `exists_inv_le_cred_of_class`: a computable class containing `B`'s
-  lives gives `cred ≥ 1/(3 - 2·2^{-c}/((m+1)(m+2)))` with `m` bystanders, by transforming every
-  test (`gate`, `Universal.KU_map_le`). In particular nobody is exactly a thirder
-  (`third_lt_cred`). `exists_cred_le_of_label`: a computable class containing `A`'s lives and
-  none of `B`'s gives `cred ≤ 1/(2 + 2^{-c})`.
-* **Beauty** (`earlyBeauty_cred`): the room label gives both classes at constant cost, so
-  early-label Beauty is strictly between the thirder and the halfer, for every universal
-  machine. She is not a halfer: the label test is an address bridge of constant cost.
-* **The Sailor's child, without a complexity hypothesis** (`sum_pairMass_crowd_le`,
-  `exists_crowd_cred_le`): if the possible sibling is one of a pool of `m + 1` observers, the
-  pair masses of the `m + 1` candidates add up to at most one tails mass, so some candidate has
-  `cred ≤ 1/(3 - 2/(m+1))`. This is c …
-```
-
-```lean
-/-- A content test is a program `e`; it *accepts* the life `x` when it halts on `x` with output
-`0`. Rejection and divergence are not distinguished, so the tests are exactly the recursively
-enumerable sets of lives. -/
-def Accepts (e : Code) (x : List α) : Prop := e.eval (encode x) = Part.some 0
-```
-
-```lean
-/-- `gate c₀ cf e` runs the flag program `cf`; on flag `0` it answers as `c₀`, on flag `1` it
-answers as `e` (provided `c₀` halts). -/
-def gate (c₀ cf e : Code) : Code :=
-  Code.comp (Code.prec c₀ (Code.comp e Code.left)) (Code.pair Code.id cf)
-```
-
-```lean
-/-- Different tests give different gated tests. -/
-theorem gate_injective (c₀ cf : Code) : Function.Injective (gate c₀ cf)
-```
-
-```lean
-/-- Gating is a computable transformation of programs. -/
-theorem computable_gate (c₀ cf : Code) : Computable (gate c₀ cf)
-```
-
-```lean
-theorem eval_pair_id {cf : Code} {n v : ℕ} (h : cf.eval n = Part.some v) :
-    (Code.pair Code.id cf).eval n = Part.some (Nat.pair n v)
-```
-
-```lean
-theorem eval_gate_zero {c₀ cf e : Code} {n : ℕ} (h : cf.eval n = Part.some 0) :
-    (gate c₀ cf e).eval n = c₀.eval n
-```
-
-```lean
-theorem eval_gate_one {c₀ cf e : Code} {n v : ℕ} (h : cf.eval n = Part.some 1)
-    (h0 : c₀.eval n = Part.some v) : (gate c₀ cf e).eval n = e.eval n
-```
-
-```lean
-theorem eval_zero (n : ℕ) : Code.zero.eval n = Part.some 0 := rfl
-```
-
-```lean
-/-- A computable Boolean function on lives, followed by any `v : Bool → ℕ`, has a code. -/
-theorem exists_flagCode {b : List α → Bool} (hb : Computable b) (v : Bool → ℕ) :
-    ∃ cf : Code, ∀ x, cf.eval (encode x) = Part.some (v (b x))
-```
-
-```lean
-/-- **Disjunction with a decidable class costs a transformation of codes.** -/
-theorem exists_orCode {b : List α → Bool} (hb : Computable b) :
-    ∃ cf : Code, ∀ (e : Code) (x : List α),
-      Accepts (gate Code.zero cf e) x ↔ (b x = true ∨ Accepts e x)
-```
-
-```lean
-/-- **Conjunction with a decidable class costs a transformation of codes.** -/
-theorem exists_andCode {b : List α → Bool} (hb : Computable b) :
-    ∃ cf : Code, ∀ (e : Code) (x : List α),
-      Accepts (gate (Code.const 1) cf e) x ↔ (b x = true ∧ Accepts e x)
-```
-
-```lean
-/-- A weighting of tests is *invariant* when a computable transformation of tests loses at most
-a constant factor. -/
-def Invariant (wt : Code → ℝ≥0∞) : Prop :=
-  ∀ g : Code → Code, Computable g → ∃ c : ℕ, ∀ e, 2⁻¹ ^ c * wt e ≤ wt (g e)
-```
-
-```lean
-/-- The universal prior on tests: `2^{-K(e)}`. -/
-noncomputable def testWeight (U : MonoMachine Code) (e : Code) : ℝ≥0∞ := twoPowNeg (KU U e)
-```
-
-```lean
-theorem invariant_testWeight {U : MonoMachine Code} (hU : Universal U) :
-    Invariant (testWeight U)
-```
-
-```lean
-theorem invariant_twoPowNeg_KP {V : PrefixMachine Code} (hV : V.Optimal) :
-    Invariant fun e => twoPowNeg (V.KP e)
-```
-
-```lean
-theorem two_mul_four_inv : (2 : ℝ≥0∞) * 4⁻¹ = 2⁻¹
-```
-
-```lean
-theorem four_inv_add_four_inv : (4 : ℝ≥0∞)⁻¹ + 4⁻¹ = 2⁻¹
-```
-
-```lean
-theorem four_inv_mul_two : (4 : ℝ≥0∞)⁻¹ * 2 = 2⁻¹
-```
-
-```lean
-/-- `1/(n+2) + 1/((n+1)(n+2)) = 1/(n+1)`. -/
-theorem inv_add_inv_mul (n : ℕ) :
-    (((n + 2 : ℕ) : ℝ≥0∞))⁻¹ + ((((n + 1) * (n + 2) : ℕ) : ℝ≥0∞))⁻¹ = (((n + 1 : ℕ) : ℝ≥0∞))⁻¹
-```
-
-```lean
-theorem inv_succ_le_two_mul (n : ℕ) :
-    (((n + 1 : ℕ) : ℝ≥0∞))⁻¹ ≤ 2 * (((n + 2 : ℕ) : ℝ≥0∞))⁻¹
-```
-
-```lean
-/-- Credence bounds from mass bounds: lower. -/
-theorem inv_sub_le_div {H T k : ℝ≥0∞} (hH0 : H ≠ 0) (hH : H ≠ ⊤) (hk : k ≤ 2)
-    (h : T + k * H ≤ 2 * H) : (3 - k)⁻¹ ≤ H / (H + T)
-```
-
-```lean
-/-- Credence bounds from mass bounds: upper. -/
-theorem div_le_inv_add {H T k : ℝ≥0∞} (hk : k ≠ ⊤) (h : (1 + k) * H ≤ T) :
-    H / (H + T) ≤ (2 + k)⁻¹
-```
-
-```lean
-/-- The credence is at most `1/(3 - ε)` exactly when the tails mass is at least `(2 - ε)` times
-the heads mass. -/
-theorem div_le_inv_sub_iff {H T ε : ℝ≥0∞} (hH : H ≠ ⊤) (hε : ε ≤ 2) :
-    H / (H + T) ≤ (3 - ε)⁻¹ ↔ (2 - ε) * H ≤ T
-```
-
-```lean
-/-- An incubator-type scenario with stochastic lives. `Ω` is the randomness of the lives, with
-law `μ`; the two experimental subjects (`Side.A`, `Side.B`) live `subject ω s`; the bystanders,
-indexed by `ι`, live `other ω i` and exist in every world. The coin and the auxiliary variable
-(`SOA.Problems.World`) decide only which subjects exist. -/
-structure Scenario (α : Type) where
-  /-- The randomness of the lives. -/
-  Ω : Type
-  /-- There are finitely many outcomes. -/
-  [fintypeΩ : Fintype Ω]
-  /-- The law of the lives. -/
-  μ : Ω → ℝ≥0∞
-  /-- The law is a probability distribution. -/
-  sum_μ : ∑ ω, μ ω = 1
-  /-- The bystanders. -/
-  ι : Type
-  /-- There are finitely many bystanders. -/
-  [fintypeι : Fintype ι]
-  /-- The life of the experimental subject at each place. -/
-  subject : Ω → Side → List α
-  /-- The lives of the bystanders. -/
-  other : Ω → ι → List α
-```
-
-```lean
-/-- The observers of a scenario: the two subjects and the bystanders. -/
-abbrev Person : Type := Side ⊕ S.ι
-```
-
-```lean
-/-- Who exists: on heads only the subject at the place `w.aux`, on tails both; bystanders
-always. -/
-def Present (w : World) : S.Person → Prop
-  | .inl s => w.coin = .T ∨ w.aux = s
-  | .inr _ => True
-```
-
-```lean
-/-- The life of an observer. -/
-def life (ω : S.Ω) : S.Person → List α := Sum.elim (S.subject ω) (S.other ω)
-```
-
-```lean
-/-- The observers of the world `w` whose life the test `e` accepts. -/
-noncomputable def passers (e : Code) (w : World) (ω : S.Ω) : Finset S.Person :=
-  univ.filter fun p => S.Present w p ∧ Accepts e (S.life ω p)
-```
-
-```lean
-/-- The bridge of the test `e` simulates the world, selects uniformly among the observers whose
-life `e` accepts, and outputs the selected observer's stream (it outputs nothing when nobody is
-accepted). `selMass e w ω h` is the probability that the output begins with `h`. -/
-noncomputable def selMass (e : Code) (w : World) (ω : S.Ω) (h : List α) : ℝ≥0∞ :=
-  (#((S.passers e w ω).filter fun p => h <+: S.life ω p) : ℝ≥0∞) / #(S.passers e w ω)
-```
-
-```lean
-/-- The number of bystanders accepted by `e`. -/
-noncomputable def crowd (e : Code) (ω : S.Ω) : ℕ := #(univ.filter fun i => Accepts e (S.other ω i))
-```
-
-```lean
-/-- Subject `A`'s life begins with `h` and is accepted by `e`. -/
-def Own (e : Code) (h : List α) (ω : S.Ω) : Prop :=
-  h <+: S.subject ω .A ∧ Accepts e (S.subject ω .A)
-```
-
-```lean
-/-- Selection mass in the heads world where `A` exists, for evidence exclusive to `A`. -/
-noncomputable def selHeads (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
-  if S.Own e h ω then (((S.crowd e ω + 1 : ℕ) : ℝ≥0∞))⁻¹ else 0
-```
-
-```lean
-/-- Selection mass in a tails world, for evidence exclusive to `A`. -/
-noncomputable def selTails (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
-  if S.Own e h ω then
-    if Accepts e (S.subject ω .B) then (((S.crowd e ω + 2 : ℕ) : ℝ≥0∞))⁻¹
-    else (((S.crowd e ω + 1 : ℕ) : ℝ≥0∞))⁻¹
-  else 0
-```
-
-```lean
-/-- What a test that accepts both subjects loses on tails. -/
-noncomputable def pairPart (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
-  if S.Own e h ω ∧ Accepts e (S.subject ω .B) then
-    ((((S.crowd e ω + 1) * (S.crowd e ω + 2) : ℕ) : ℝ≥0∞))⁻¹
-  else 0
-```
-
-```lean
-/-- The selection mass of a test that rejects subject `B`. -/
-noncomputable def soloPart (e : Code) (h : List α) (ω : S.Ω) : ℝ≥0∞ :=
-  if S.Own e h ω ∧ ¬Accepts e (S.subject ω .B) then (((S.crowd e ω + 1 : ℕ) : ℝ≥0∞))⁻¹ else 0
-```
-
-```lean
-/-- The stream weight of the history `h` in the world `w` under the bridge of the test `e`. -/
-noncomputable def rho (e : Code) (w : World) (h : List α) : ℝ≥0∞ :=
-  4⁻¹ * ∑ ω, S.μ ω * S.selMass e w ω h
-```
-
-```lean
-/-- The mixture of all test bridges, with weights `wt`. -/
-noncomputable def mass (wt : Code → ℝ≥0∞) (w : World) (h : List α) : ℝ≥0∞ :=
-  ∑' e, wt e * S.rho e w h
-```
-
-```lean
-/-- The mixture weight of `h` on heads. -/
-noncomputable def headsMass (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
-  S.mass wt ⟨.H, .A⟩ h + S.mass wt ⟨.H, .B⟩ h
-```
-
-```lean
-/-- The mixture weight of `h` on tails. -/
-noncomputable def tailsMass (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
-  S.mass wt ⟨.T, .A⟩ h + S.mass wt ⟨.T, .B⟩ h
-```
-
-```lean
-/-- The mixture's credence in heads after the history `h`. -/
-noncomputable def cred (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
-  S.headsMass wt h / (S.headsMass wt h + S.tailsMass wt h)
-```
-
-```lean
-/-- The evidence `h` is exclusive to subject `A`: no life of subject `B` or of a bystander
-begins with it. -/
-def Exclusive (h : List α) : Prop :=
-  ∀ ω, ¬h <+: S.subject ω .B ∧ ∀ i, ¬h <+: S.other ω i
-```
-
-```lean
-/-- `agg wt F = Σ_e wt(e) Σ_ω μ(ω) F(e, ω)`. -/
-noncomputable def agg (wt : Code → ℝ≥0∞) (F : Code → S.Ω → ℝ≥0∞) : ℝ≥0∞ :=
-  ∑' e, wt e * ∑ ω, S.μ ω * F e ω
-```
-
-```lean
-/-- The mixture weight lost on tails by the tests that accept both subjects. -/
-noncomputable def pairMass (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
-  2⁻¹ * S.agg wt fun e ω => S.pairPart e h ω
-```
-
-```lean
-theorem card_filter_person (P : S.Person → Prop) [DecidablePred P] :
-    #(univ.filter P) = (if P (.inl .A) then 1 else 0) + (if P (.inl .B) then 1 else 0) +
-      #(univ.filter fun i : S.ι => P (.inr i))
-```
-
-```lean
-theorem card_passers (e : Code) (w : World) (ω : S.Ω) : #(S.passers e w ω) =
-    (if (w.coin = .T ∨ w.aux = .A) ∧ Accepts e (S.subject ω .A) then 1 else 0) +
-      (if (w.coin = .T ∨ w.aux = .B) ∧ Accepts e (S.subject ω .B) then 1 else 0) +
-        S.crowd e ω
-```
-
-```lean
-theorem card_hits (hex : S.Exclusive h) (e : Code) (w : World) (ω : S.Ω) :
-    #((S.passers e w ω).filter fun p => h <+: S.life ω p) =
-      if (w.coin = .T ∨ w.aux = .A) ∧ S.Own e h ω then 1 else 0
-```
-
-```lean
-theorem selMass_headsA (hex : S.Exclusive h) :
-    S.selMass e ⟨.H, .A⟩ ω h = S.selHeads e h ω
-```
-
-```lean
-theorem selMass_headsB (hex : S.Exclusive h) : S.selMass e ⟨.H, .B⟩ ω h = 0
-```
-
-```lean
-theorem selMass_tails (hex : S.Exclusive h) (s : Side) :
-    S.selMass e ⟨.T, s⟩ ω h = S.selTails e h ω
-```
-
-```lean
-theorem selTails_add_pairPart (e : Code) (h : List α) (ω : S.Ω) :
-    S.selTails e h ω + S.pairPart e h ω = S.selHeads e h ω
-```
-
-```lean
-theorem selHeads_add_soloPart_le (e : Code) (h : List α) (ω : S.Ω) :
-    S.selHeads e h ω + S.soloPart e h ω ≤ 2 * S.selTails e h ω
-```
-
-```lean
-theorem selHeads_le_one (e : Code) (h : List α) (ω : S.Ω) : S.selHeads e h ω ≤ 1
-```
-
-```lean
-theorem crowd_le (e : Code) (ω : S.Ω) : S.crowd e ω ≤ Fintype.card S.ι := card_le_univ _
-```
-
-```lean
-theorem agg_mono {F G : Code → S.Ω → ℝ≥0∞} (hFG : ∀ e ω, F e ω ≤ G e ω) :
-    S.agg wt F ≤ S.agg wt G
-```
-
-```lean
-theorem agg_add (F G : Code → S.Ω → ℝ≥0∞) :
-    S.agg wt (fun e ω => F e ω + G e ω) = S.agg wt F + S.agg wt G
-```
-
-```lean
-theorem agg_const_mul (c : ℝ≥0∞) (F : Code → S.Ω → ℝ≥0∞) :
-    S.agg wt (fun e ω => c * F e ω) = c * S.agg wt F
-```
-
-```lean
-/-- **Transporting mass along an injective computable transformation of tests.** -/
-theorem agg_map_le {g : Code → Code} (hg : Function.Injective g) {c : ℕ}
-    (hc : ∀ e, 2⁻¹ ^ c * wt e ≤ wt (g e)) {k : ℝ≥0∞} {F G : Code → S.Ω → ℝ≥0∞}
-    (hFG : ∀ e ω, k * F e ω ≤ G (g e) ω) : 2⁻¹ ^ c * (k * S.agg wt F) ≤ S.agg wt G
-```
-
-```lean
-theorem mass_headsA (hex : S.Exclusive h) :
-    S.mass wt ⟨.H, .A⟩ h = 4⁻¹ * S.agg wt fun e ω => S.selHeads e h ω
-```
-
-```lean
-theorem mass_headsB (hex : S.Exclusive h) : S.mass wt ⟨.H, .B⟩ h = 0
-```
-
-```lean
-theorem mass_tails (hex : S.Exclusive h) (s : Side) :
-    S.mass wt ⟨.T, s⟩ h = 4⁻¹ * S.agg wt fun e ω => S.selTails e h ω
-```
-
-```lean
-theorem headsMass_eq (hex : S.Exclusive h) :
-    S.headsMass wt h = 4⁻¹ * S.agg wt fun e ω => S.selHeads e h ω
-```
-
-```lean
-theorem tailsMass_eq (hex : S.Exclusive h) :
-    S.tailsMass wt h = 2⁻¹ * S.agg wt fun e ω => S.selTails e h ω
-```
-
-```lean
-/-- **The tails mass falls short of twice the heads mass by exactly the pair mass.** -/
-theorem tailsMass_add_pairMass (hex : S.Exclusive h) :
-    S.tailsMass wt h + S.pairMass wt h = 2 * S.headsMass wt h
-```
-
-```lean
-theorem tailsMass_le_two_mul_headsMass (hex : S.Exclusive h) :
-    S.tailsMass wt h ≤ 2 * S.headsMass wt h
-```
-
-```lean
-theorem headsMass_le_tailsMass (hex : S.Exclusive h) : S.headsMass wt h ≤ S.tailsMass wt h
-```
-
-```lean
-theorem agg_selHeads_le : (S.agg wt fun e ω => S.selHeads e h ω) ≤ ∑' e, wt e
-```
-
-```lean
-theorem headsMass_ne_top (hex : S.Exclusive h) (hwt : ∑' e, wt e ≠ ⊤) :
-    S.headsMass wt h ≠ ⊤
-```
-
-```lean
-theorem headsMass_ne_zero (hex : S.Exclusive h) (hw : wt e ≠ 0) (hμ : S.μ ω ≠ 0)
-    (ho : S.Own e h ω) : S.headsMass wt h ≠ 0
-```
-
-```lean
-/-- Every mixture of content-test bridges is at least a thirder. -/
-theorem third_le_cred (hex : S.Exclusive h) (h0 : S.headsMass wt h ≠ 0)
-    (hT : S.headsMass wt h ≠ ⊤) : 3⁻¹ ≤ S.cred wt h
-```
-
-```lean
-/-- Every mixture of content-test bridges is at most a halfer. -/
-theorem cred_le_half (hex : S.Exclusive h) : S.cred wt h ≤ 2⁻¹
-```
-
-```lean
-/-- **The credence is `1/(3 - s)`, where `s` is the share of the pair mass in the heads mass**:
-it is at most `1/(3 - ε)` exactly when the pair mass is at most `ε` times the heads mass. -/
-theorem cred_le_iff_pairMass_le (hex : S.Exclusive h) (hT : S.headsMass wt h ≠ ⊤) {ε : ℝ≥0∞}
-    (hε : ε ≤ 2) : S.cred wt h ≤ (3 - ε)⁻¹ ↔ S.pairMass wt h ≤ ε * S.headsMass wt h
-```
-
-```lean
-/-- **A decidable class containing the other subject's lives keeps the pair mass up.** For
-invariant weights and a computable class `b`, there is a constant `c`, depending only on the
-weights and on `b`, such that in every scenario in which all of `B`'s lives are in the class,
-the pair mass is at least `2^{-c} / ((m+1)(m+2))` times twice the heads mass, `m` being the number
-of bystanders. -/
-theorem exists_le_pairMass {wt : Code → ℝ≥0∞} (hwt : Invariant wt) {b : List α → Bool}
-    (hb : Computable b) :
-    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h →
-      (∀ ω, b (S.subject ω .B) = true) →
-      2⁻¹ ^ c * ((((Fintype.card S.ι + 1) * (Fintype.card S.ι + 2) : ℕ) : ℝ≥0∞)⁻¹ *
-        (2 * S.headsMass wt h)) ≤ S.pairMass wt h
-```
-
-```lean
-/-- **A decidable label separating the subjects keeps the solo mass up.** For invariant weights
-and a computable class `b`, there is a constant `c`, depending only on the weights and on `b`,
-such that in every scenario in which the class contains all of `A`'s lives and none of `B`'s,
-the tails mass is at least `1 + 2^{-c}` times the heads mass. -/
-theorem exists_mul_headsMass_le_tailsMass {wt : Code → ℝ≥0∞} (hwt : Invariant wt)
-    {b : List α → Bool} (hb : Computable b) :
-    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h →
-      (∀ ω, b (S.subject ω .A) = true) → (∀ ω, b (S.subject ω .B) = false) →
-      (1 + 2⁻¹ ^ c) * S.headsMass wt h ≤ S.tailsMass wt h
-```
-
-```lean
-theorem accepts_zero (x : List α) : Accepts Code.zero x := eval_zero _
-```
-
-```lean
-/-- Every computable class of lives is the acceptance set of a test. -/
-theorem exists_code_accepts {b : List α → Bool} (hb : Computable b) :
-    ∃ e : Code, ∀ x, Accepts e x ↔ b x = true
-```
-
-```lean
-theorem tsum_testWeight_le_one (U : MonoMachine Code) : ∑' e, testWeight U e ≤ 1
-```
-
-```lean
-theorem tsum_testWeight_ne_top (U : MonoMachine Code) : ∑' e, testWeight U e ≠ ⊤
-```
-
-```lean
-/-- Under a universal machine every test has weight `2^{-c}` for some finite `c`. -/
-theorem exists_testWeight_eq {U : MonoMachine Code} (hU : Universal U) (e : Code) :
-    ∃ c : ℕ, testWeight U e = 2⁻¹ ^ c
-```
-
-```lean
-theorem testWeight_ne_zero {U : MonoMachine Code} (hU : Universal U) (e : Code) :
-    testWeight U e ≠ 0
-```
-
-```lean
-/-- Subject `A` sees the history `h` with positive probability. -/
-def Possible (h : List α) : Prop := ∃ ω, S.μ ω ≠ 0 ∧ h <+: S.subject ω .A
-```
-
-```lean
-theorem headsMass_testWeight_ne_zero {U : MonoMachine Code} (hU : Universal U)
-    (hex : S.Exclusive h) (hp : S.Possible h) : S.headsMass (testWeight U) h ≠ 0
-```
-
-```lean
-/-- **A test that accepts exactly the two subjects carries its whole weight into the pair
-mass.** If `eS` accepts every life of `B`, every life of `A` that begins with `h`, and no
-bystander, then the pair mass is at least `wt eS` times the heads mass, for any weights of total
-at most `1`. -/
-theorem mul_headsMass_le_pairMass (hex : S.Exclusive h) (hwt : ∑' e, wt e ≤ 1) {eS : Code}
-    (hA : ∀ ω, h <+: S.subject ω .A → Accepts eS (S.subject ω .A))
-    (hB : ∀ ω, Accepts eS (S.subject ω .B)) (hO : ∀ ω i, ¬Accepts eS (S.other ω i)) :
-    wt eS * S.headsMass wt h ≤ S.pairMass wt h
-```
-
-```lean
-/-- **Between a third and a half.** For evidence exclusive to subject `A`, the universal mixture
-of content-test bridges gives heads a credence in `[1/3, 1/2]`. -/
-theorem third_le_cred_and_cred_le_half (hU : Universal U) (S : Scenario α) {h : List α}
-    (hex : S.Exclusive h) (hp : S.Possible h) :
-    3⁻¹ ≤ S.cred (testWeight U) h ∧ S.cred (testWeight U) h ≤ 2⁻¹
-```
-
-```lean
-/-- **A cheap description of the pair keeps the credence above a third, in any crowd.** For a
-computable class `b` of lives there is a constant `c` (the complexity of a test for `b`) such
-that in every scenario in which `b` contains all lives of both subjects and no life of a
-bystander, the credence is at least `1/(3 - 2^{-c})`. -/
-theorem exists_inv_le_cred_of_subjectClass (hU : Universal U) {b : List α → Bool}
-    (hb : Computable b) :
-    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h → S.Possible h →
-      (∀ ω s, b (S.subject ω s) = true) → (∀ ω i, b (S.other ω i) = false) →
-      (3 - 2⁻¹ ^ c)⁻¹ ≤ S.cred (testWeight U) h
-```
-
-```lean
-/-- **A cheap description of the other subject keeps the credence above a third.** For a
-computable class `b` of lives there is a constant `c`, depending only on `U` and `b`, such that
-in every scenario in which `b` contains all of `B`'s lives, the credence is at least
-`1/(3 - 2 · 2^{-c}/((m+1)(m+2)))`, `m` being the number of bystanders. -/
-theorem exists_inv_le_cred_of_class (hU : Universal U) {b : List α → Bool} (hb : Computable b) :
-    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h → S.Possible h →
-      (∀ ω, b (S.subject ω .B) = true) →
-      (3 - 2 * (2⁻¹ ^ c *
-        (((Fintype.card S.ι + 1) * (Fintype.card S.ι + 2) : ℕ) : ℝ≥0∞)⁻¹))⁻¹ ≤
-        S.cred (testWeight U) h
-```
-
-```lean
-/-- **A cheap label keeps the credence below a half.** For a computable class `b` of lives there
-is a constant `c`, depending only on `U` and `b`, such that in every scenario in which `b`
-contains all of `A`'s lives and none of `B`'s, the credence is at most `1/(2 + 2^{-c})`. -/
-theorem exists_cred_le_of_label (hU : Universal U) {b : List α → Bool} (hb : Computable b) :
-    ∃ c : ℕ, ∀ (S : Scenario α) (h : List α), S.Exclusive h →
-      (∀ ω, b (S.subject ω .A) = true) → (∀ ω, b (S.subject ω .B) = false) →
-      S.cred (testWeight U) h ≤ (2 + 2⁻¹ ^ c)⁻¹
-```
-
-```lean
-/-- **Never exactly a thirder.** -/
-theorem third_lt_cred (hU : Universal U) (S : Scenario α) {h : List α} (hex : S.Exclusive h)
-    (hp : S.Possible h) : 3⁻¹ < S.cred (testWeight U) h
-```
-
-```lean
-/-- **The thirder limit is exactly the vanishing of the pair mass.** -/
-theorem cred_le_iff_pairMass_le (S : Scenario α) {h : List α} (hex : S.Exclusive h)
-    {ε : ℝ≥0∞} (hε : ε ≤ 2) :
-    S.cred (testWeight U) h ≤ (3 - ε)⁻¹ ↔
-      S.pairMass (testWeight U) h ≤ ε * S.headsMass (testWeight U) h
-```
-
-```lean
-theorem inv_sub_lt_inv_sub {x y : ℝ≥0∞} (hxy : x < y) (hy : y ≤ 2) :
-    (3 - x)⁻¹ < (3 - y)⁻¹
-```
-
-```lean
-/-- The scenario in which subject `A` lives `a`, subject `B` is the `j`-th member of a pool of
-`m + 1` observers, and the other `m` members of the pool are bystanders. -/
-abbrev crowdScenario (j : Fin (m + 1)) : Scenario α where
-  Ω := Ω
-  μ := μ
-  sum_μ := hμ
-  ι := Fin m
-  subject ω s := match s with
-    | .A => a ω
-    | .B => pool ω j
-  other ω i := pool ω (j.succAbove i)
-```
-
-```lean
-theorem crowdScenario_exclusive (hex : ∀ ω i, ¬h <+: pool ω i) (j : Fin (m + 1)) :
-    (crowdScenario μ hμ a pool j).Exclusive h := fun ω => ⟨hex ω j, fun _ => hex ω _⟩
-```
-
-```lean
-theorem card_filter_succAbove (P : Fin (m + 1) → Prop) [DecidablePred P] (j : Fin (m + 1)) :
-    #(univ.filter P) =
-      (if P j then 1 else 0) + #(univ.filter fun i : Fin m => P (j.succAbove i))
-```
-
-```lean
-/-- For one test and one outcome, the pair parts of the `m + 1` candidates for `B` add up to at
-most the tails selection mass (which does not depend on the candidate). -/
-theorem sum_pairPart_crowd_le (e : Code) (h : List α) (ω : Ω) (j₀ : Fin (m + 1)) :
-    ∑ j, (crowdScenario μ hμ a pool j).pairPart e h ω ≤
-      (crowdScenario μ hμ a pool j₀).selTails e h ω
-```
-
-```lean
-/-- **The pair masses of all candidates add up to at most one tails mass.** -/
-theorem sum_pairMass_crowd_le (hex : ∀ ω i, ¬h <+: pool ω i) (j₀ : Fin (m + 1)) :
-    ∑ j, (crowdScenario μ hμ a pool j).pairMass wt h ≤
-      (crowdScenario μ hμ a pool j₀).tailsMass wt h
-```
-
-```lean
-/-- **Some member of the crowd is at most a `2/(m+1)` sibling**, for any weights. -/
-theorem exists_crowd_pairMass_le (hex : ∀ ω i, ¬h <+: pool ω i) :
-    ∃ j, ((m + 1 : ℕ) : ℝ≥0∞) * (crowdScenario μ hμ a pool j).pairMass wt h ≤
-      2 * (crowdScenario μ hμ a pool j).headsMass wt h
-```
-
-```lean
-/-- **In a crowd, somebody's sibling is nearly a thirder.** Whatever the lives are, for at
-least one member `j` of the pool, the universal mixture gives the `A`-subject whose possible
-sibling is `j` a credence of at most `1/(3 - 2/(m+1))` in heads. -/
-theorem exists_crowd_cred_le (U : MonoMachine Code) (hex : ∀ ω i, ¬h <+: pool ω i) :
-    ∃ j, (crowdScenario μ hμ a pool j).cred (testWeight U) h ≤
-      (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
-```
-
-```lean
-/-- **An unconditional separation.** Fix a computable class `b` of lives, of test complexity
-`c`. Let `B` be any scenario in which `b` contains the lives of both subjects and of no
-bystander (Beauty: "the stream starts with a room label"). In any crowd scenario whose pool has
-more than `2 · 2^c` members, some member `j` is such that the subject whose possible sibling is
-`j` gives heads strictly less credence than `B`'s subject does. -/
-theorem exists_crowd_cred_lt_cred {U : MonoMachine Code} (hU : Universal U) {b : List α → Bool}
-    (hb : Computable b) :
-    ∃ c : ℕ, ∀ (B : Scenario α) (hB : List α), B.Exclusive hB → B.Possible hB →
-      (∀ ω s, b (B.subject ω s) = true) → (∀ ω i, b (B.other ω i) = false) →
-      ∀ {Ω : Type} [Fintype Ω] (μ : Ω → ℝ≥0∞) (hμ : ∑ ω, μ ω = 1) (m : ℕ) (a : Ω → List α)
-        (pool : Ω → Fin (m + 1) → List α) (h : List α), (∀ ω i, ¬h <+: pool ω i) →
-        2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
-        ∃ j, (crowdScenario μ hμ a pool j).cred (testWeight U) h < B.cred (testWeight U) hB
-```
-
-```lean
-/-- The total stream weight of a history under the mixture of all test bridges. -/
-noncomputable def streamWeight (wt : Code → ℝ≥0∞) (h : List α) : ℝ≥0∞ := ∑ w, S.mass wt w h
-```
-
-```lean
-theorem selMass_le_one (e : Code) (w : World) (ω : S.Ω) (h : List α) :
-    S.selMass e w ω h ≤ 1
-```
-
-```lean
-theorem sum_selMass_append_le (e : Code) (w : World) (ω : S.Ω) (h : List α) (s : Finset α) :
-    ∑ x ∈ s, S.selMass e w ω (h ++ [x]) ≤ S.selMass e w ω h
-```
-
-```lean
-theorem streamWeight_nil_le (hwt : ∑' e, wt e ≤ 1) : S.streamWeight wt [] ≤ 1
-```
-
-```lean
-theorem sum_streamWeight_append_le (h : List α) (s : Finset α) :
-    ∑ x ∈ s, S.streamWeight wt (h ++ [x]) ≤ S.streamWeight wt h
-```
-
-```lean
-/-- **The mixture of all test bridges is a semimeasure on streams**, for any weights of total at
-most `1`. -/
-theorem isSemimeasure_streamWeight (hwt : ∑' e, wt e ≤ 1) :
-    SOA.Stream.IsSemimeasure (S.streamWeight wt)
-```
-
-```lean
-/-- The credence in heads is the share of the heads worlds in the stream weight. -/
-theorem cred_eq (wt : Code → ℝ≥0∞) (h : List α) :
-    S.cred wt h = S.headsMass wt h / S.streamWeight wt h
-```
-
-```lean
-/-- A mixture supported on tests that reject every life of `B` is at most a thirder: the strict
-inequality of `third_lt_cred` needs the universal prior. -/
-theorem cred_le_third_of_forall_not_accepts {S : Scenario α} {h : List α}
-    (hex : S.Exclusive h) (hT : S.headsMass wt h ≠ ⊤)
-    (hsupp : ∀ e, wt e ≠ 0 → ∀ ω, ¬Accepts e (S.subject ω .B)) : S.cred wt h ≤ 3⁻¹
-```
-
-```lean
-/-- The class "the stream starts with a letter below `n`" is computable. -/
-theorem computable_headI_lt (n : ℕ) : Computable fun x : List ℕ => decide (x.headI < n)
-```
-
-```lean
-theorem sum_bool_inv_two : ∑ _ω : Bool, (2 : ℝ≥0∞)⁻¹ = 1
-```
-
-```lean
-/-- **Early-label Beauty** (§1.8) with stochastic, branching shared experiences. The copy in
-room `r` sees its label (`0` for `A`, `1` for `B`) and then the validating experiences
-`[2, 3]` or `[2, 4]`, a fair branching common to both copies. One bystander (label `9`) has the
-same experiences. -/
-noncomputable def earlyBeauty : Scenario ℕ where
-  Ω := Bool
-  μ _ := 2⁻¹
-  sum_μ := sum_bool_inv_two
-  ι := Unit
-  subject ω s := (match s with | .A => 0 | .B => 1) :: [2, if ω then 3 else 4]
-  other ω _ := 9 :: [2, if ω then 3 else 4]
-```
-
-```lean
-theorem earlyBeauty_exclusive : earlyBeauty.Exclusive [0, 2]
-```
-
-```lean
-theorem earlyBeauty_possible : earlyBeauty.Possible [0, 2]
-```
-
-```lean
-/-- **Early-label Beauty is strictly between the thirder and the halfer**, for every universal
-machine: the cheap pair test ("starts with a room label") and the cheap solo test ("starts with
-label `A`") both carry weight. -/
-theorem earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
-    ∃ c₁ c₂ : ℕ, (3 - 2⁻¹ ^ c₁)⁻¹ ≤ earlyBeauty.cred (testWeight U) [0, 2] ∧
-      earlyBeauty.cred (testWeight U) [0, 2] ≤ (2 + 2⁻¹ ^ c₂)⁻¹
-```
-
-```lean
-/-- Early-label Beauty is neither a thirder nor a halfer under any universal machine. -/
-theorem earlyBeauty_third_lt_cred_and_cred_lt_half {U : MonoMachine Code} (hU : Universal U) :
-    3⁻¹ < earlyBeauty.cred (testWeight U) [0, 2] ∧
-      earlyBeauty.cred (testWeight U) [0, 2] < 2⁻¹
-```
-
-```lean
-/-- **Negative test: universality is needed for the strict thirder bound.** A weighting
-concentrated on one address test ("starts with label `A`") makes early-label Beauty exactly a
-thirder, against `third_lt_cred`. -/
-theorem exists_earlyBeauty_cred_eq_third :
-    ∃ wt : Code → ℝ≥0∞, ∑' e, wt e ≤ 1 ∧ earlyBeauty.cred wt [0, 2] = 3⁻¹
-```
-
-```lean
-/-- **The Sailor's children in a crowd.** The Amsterdam child's life is `[0, 5, 7]` or
-`[0, 5, 8]` (a fair branching); the pool of `m + 1` other children, one of whom may be the
-Boston sibling, has lives `[i % 2, 6 + i]`: the even ones start like the Amsterdam child (they
-share the prefix `[0]` with the subject), the odd ones do not. -/
-noncomputable abbrev sailorCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
-  crowdScenario (Ω := Bool) (fun _ => 2⁻¹) sum_bool_inv_two
-    (fun ω => [0, 5, if ω then 7 else 8]) (fun _ i => [(i : ℕ) % 2, 6 + i]) j
-```
-
-```lean
-theorem sailorCrowd_exclusive (m : ℕ) (i : Fin (m + 1)) :
-    ¬[0, 5] <+: [(i : ℕ) % 2, 6 + i]
-```
-
-```lean
-theorem sailorCrowd_possible (m : ℕ) (j : Fin (m + 1)) : (sailorCrowd m j).Possible [0, 5]
-```
-
-```lean
-/-- In the Sailor crowd, some candidate sibling leaves the Amsterdam child within
-`1/(3 - 2/(m+1))` of the thirder answer, and nobody is a thirder exactly. -/
-theorem sailorCrowd_cred {U : MonoMachine Code} (hU : Universal U) (m : ℕ) :
-    ∃ j, 3⁻¹ < (sailorCrowd m j).cred (testWeight U) [0, 5] ∧
-      (sailorCrowd m j).cred (testWeight U) [0, 5] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
-```
-
-```lean
-/-- **Beauty and the Sailor's child come apart**: for every universal machine there is a crowd
-size beyond which some candidate sibling gives the Amsterdam child strictly less credence in
-heads than early-label Beauty has. -/
-theorem sailorCrowd_cred_lt_earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
-    ∃ c : ℕ, ∀ m : ℕ, 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
-      ∃ j, (sailorCrowd m j).cred (testWeight U) [0, 5] <
-        earlyBeauty.cred (testWeight U) [0, 2]
-```
-
-```lean
-/-- The crowd-size hypothesis of `sailorCrowd_cred_lt_earlyBeauty_cred` is met by
-`m + 1 = 2 ^ (c + 2)`. -/
-theorem two_mul_inv_lt (c : ℕ) :
-    2 * (((2 ^ (c + 2) - 1 + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c
 ```
 
 
@@ -16025,6 +16253,188 @@ difference of the two cylinder functions is additive, so it is itself the cylind
 a measure `R`, and `P = c • Q + R`. -/
 theorem smul_le_of_cyl_le {P Q : Measure Tape} [IsFiniteMeasure P] [IsFiniteMeasure Q]
     {c : ℝ≥0∞} (hc : c ≠ ⊤) (h : ∀ x, c * Q (cyl x) ≤ P (cyl x)) : c • Q ≤ P
+```
+
+
+## `SOA/Solomonoff/Prefix/Semicomputable.lean`
+
+```lean
+class is closed under the
+operations that the theory of prefix complexity uses all the time: sums, products, case
+distinctions on a decidable condition, and countable sums over a second argument. These are the
+"constructive semimeasure" manipulations of Gács's notes, §1.6.2 (for instance the marginal
+`x ↦ ∑ y, m (x, y)` in Lemma 1.7.3).
+```
+
+```lean
+/-- The sum of two fractions given as numerator/denominator pairs. -/
+def pairAdd (p r : ℕ × ℕ) : ℕ × ℕ := (p.1 * r.2 + r.1 * p.2, p.2 * r.2)
+```
+
+```lean
+/-- The product of two fractions given as numerator/denominator pairs. -/
+def pairMul (p r : ℕ × ℕ) : ℕ × ℕ := (p.1 * r.1, p.2 * r.2)
+```
+
+```lean
+theorem pairAdd_snd_ne_zero {p r : ℕ × ℕ} (hp : p.2 ≠ 0) (hr : r.2 ≠ 0) : (pairAdd p r).2 ≠ 0
+```
+
+```lean
+theorem pairMul_snd_ne_zero {p r : ℕ × ℕ} (hp : p.2 ≠ 0) (hr : r.2 ≠ 0) : (pairMul p r).2 ≠ 0
+```
+
+```lean
+theorem pairAdd_div {p r : ℕ × ℕ} (hp : p.2 ≠ 0) (hr : r.2 ≠ 0) :
+    ((pairAdd p r).1 : ℝ≥0∞) / (pairAdd p r).2 = (p.1 : ℝ≥0∞) / p.2 + (r.1 : ℝ≥0∞) / r.2
+```
+
+```lean
+theorem pairMul_div (p r : ℕ × ℕ) :
+    ((pairMul p r).1 : ℝ≥0∞) / (pairMul p r).2 = (p.1 : ℝ≥0∞) / p.2 * ((r.1 : ℝ≥0∞) / r.2)
+```
+
+```lean
+theorem primrec₂_pairAdd : Primrec₂ pairAdd
+```
+
+```lean
+theorem primrec₂_pairMul : Primrec₂ pairMul
+```
+
+```lean
+/-- The sum of the first `n` fractions of a sequence of numerator/denominator pairs. -/
+def pairSum (g : ℕ → ℕ × ℕ) : ℕ → ℕ × ℕ
+  | 0 => (0, 1)
+  | n + 1 => pairAdd (pairSum g n) (g n)
+```
+
+```lean
+theorem pairSum_snd_ne_zero {g : ℕ → ℕ × ℕ} (hg : ∀ i, (g i).2 ≠ 0) :
+    ∀ n, (pairSum g n).2 ≠ 0
+  | 0 => one_ne_zero
+  | n + 1 => pairAdd_snd_ne_zero (pairSum_snd_ne_zero hg n) (hg n)
+```
+
+```lean
+theorem pairSum_div {g : ℕ → ℕ × ℕ} (hg : ∀ i, (g i).2 ≠ 0) :
+    ∀ n, ((pairSum g n).1 : ℝ≥0∞) / (pairSum g n).2 =
+      ∑ i ∈ Finset.range n, ((g i).1 : ℝ≥0∞) / (g i).2
+  | 0 => by simp [pairSum]
+  | n + 1 => by
+    rw [pairSum, pairAdd_div (pairSum_snd_ne_zero hg n) (hg n), pairSum_div hg n,
+      Finset.sum_range_succ]
+```
+
+```lean
+theorem computable₂_pairSum {γ : Type} [Primcodable γ] {g : γ → ℕ → ℕ × ℕ}
+    (hg : Computable₂ g) : Computable₂ fun c n => pairSum (g c) n
+```
+
+```lean
+/-- A function with computable rational values is lower semicomputable. -/
+theorem of_computable {g : β → ℕ × ℕ} (hg : Computable g) :
+    LowerSemicomputable fun b => ((g b).1 : ℝ≥0∞) / (g b).2
+```
+
+```lean
+theorem const_zero : LowerSemicomputable fun _ : β => (0 : ℝ≥0∞)
+```
+
+```lean
+theorem const_one : LowerSemicomputable fun _ : β => (1 : ℝ≥0∞)
+```
+
+```lean
+/-- `b ↦ 2^{-g b}` is lower semicomputable for computable `g`. -/
+theorem inv_two_pow {g : β → ℕ} (hg : Computable g) :
+    LowerSemicomputable fun b => (2⁻¹ : ℝ≥0∞) ^ g b
+```
+
+```lean
+/-- `b ↦ 2^{g b}` is lower semicomputable for computable `g`. -/
+theorem two_pow {g : β → ℕ} (hg : Computable g) :
+    LowerSemicomputable fun b => (2 : ℝ≥0∞) ^ g b
+```
+
+```lean
+/-- **Sums of lower semicomputable functions are lower semicomputable.** -/
+theorem add (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
+    LowerSemicomputable fun b => f b + g b
+```
+
+```lean
+/-- **Products of lower semicomputable functions are lower semicomputable.** -/
+theorem mul (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
+    LowerSemicomputable fun b => f b * g b
+```
+
+```lean
+/-- A case distinction on a computable Boolean between lower semicomputable functions. -/
+theorem ite {c : β → Bool} (hc : Computable c) (hf : LowerSemicomputable f)
+    (hg : LowerSemicomputable g) :
+    LowerSemicomputable fun b => if c b = true then f b else g b
+```
+
+```lean
+/-- **Marginals over `ℕ` are lower semicomputable.** -/
+theorem tsum_nat {f : β → ℕ → ℝ≥0∞} (hf : LowerSemicomputable fun p : β × ℕ => f p.1 p.2) :
+    LowerSemicomputable fun b => ∑' n, f b n
+```
+
+```lean
+/-- Extending a lower semicomputable function by `0` along `decode₂`. -/
+theorem decode₂_elim {α : Type} [Primcodable α] {f : β → α → ℝ≥0∞}
+    (hf : LowerSemicomputable fun p : β × α => f p.1 p.2) :
+    LowerSemicomputable fun p : β × ℕ => (decode₂ α p.2).elim 0 (f p.1)
+```
+
+```lean
+/-- **Marginals are lower semicomputable.** If `(b, x) ↦ f b x` is lower semicomputable, so is
+`b ↦ ∑' x, f b x`. -/
+theorem tsum {α : Type} [Primcodable α] {f : β → α → ℝ≥0∞}
+    (hf : LowerSemicomputable fun p : β × α => f p.1 p.2) :
+    LowerSemicomputable fun b => ∑' x, f b x
+```
+
+```lean
+/-- The indicator of the graph of a partial computable function is lower semicomputable. -/
+theorem indicator_mem {σ τ : Type} [Primcodable σ] [Primcodable τ] {f : σ →. τ}
+    (hf : Partrec f) :
+    LowerSemicomputable fun p : σ × τ => if p.2 ∈ f p.1 then (1 : ℝ≥0∞) else 0
+```
+
+```lean
+/-- Stage `⟨encode q, s⟩` of the approximation of `2^{-K(y | z)}`: the weight `1 / 2^{|q|}` if
+`W` is seen to output `y` on `q` under the condition `z` within `s` steps, and `0` otherwise. -/
+noncomputable def kApprox (zy : γ × β) (i : ℕ) : ℕ × ℕ :=
+  (decode (α := List Bool) i.unpair.1).elim (0, 1) fun q =>
+    if stageEval W.comp i.unpair.2 (zy.1, q) = some zy.2 then (1, 2 ^ q.length) else (0, 1)
+```
+
+```lean
+theorem kApprox_snd_ne_zero (zy : γ × β) (i : ℕ) : (W.kApprox zy i).2 ≠ 0
+```
+
+```lean
+theorem computable₂_kApprox : Computable₂ W.kApprox
+```
+
+```lean
+theorem twoPowNeg_K_eq_iSup (zy : γ × β) :
+    twoPowNeg (W.K zy.1 zy.2) = ⨆ i, ((W.kApprox zy i).1 : ℝ≥0∞) / (W.kApprox zy i).2
+```
+
+```lean
+/-- **`2^{-K(y | z)}` is lower semicomputable** in `(z, y)`, for every conditional prefix
+machine. -/
+theorem lowerSemicomputable_twoPowNeg_K :
+    LowerSemicomputable fun zy : γ × β => twoPowNeg (W.K zy.1 zy.2)
+```
+
+```lean
+/-- Kraft's inequality for conditional prefix complexity. -/
+theorem tsum_twoPowNeg_K_le_one (z : γ) : ∑' y, twoPowNeg (W.K z y) ≤ 1
 ```
 
 

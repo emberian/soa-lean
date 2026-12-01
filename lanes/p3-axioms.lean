@@ -1,8 +1,8 @@
-import SOA.Problems.SailorValidation
+import SOA.Problems.ContentTestMixture
 
-/-! Axiom check for lane P3 (`SOA/Problems/SailorValidation.lean`). -/
+/-! Axiom check for lane P3 (`SOA/Problems/ContentTestMixture.lean`). -/
 
-open SOA.Problems.SailorValidation
+open SOA.Problems.ContentTestMixture
 
 #print axioms exists_orCode
 #print axioms exists_andCode
@@ -27,8 +27,16 @@ open SOA.Problems.SailorValidation
 #print axioms exists_crowd_cred_le
 #print axioms exists_crowd_cred_lt_cred
 #print axioms earlyBeauty_cred
-#print axioms sailorCrowd_cred
-#print axioms sailorCrowd_cred_lt_earlyBeauty_cred
+#print axioms unmarkedCrowd_cred
+#print axioms unmarkedCrowd_cred_lt_earlyBeauty_cred
 #print axioms two_mul_inv_lt
 #print axioms earlyBeauty_third_lt_cred_and_cred_lt_half
 #print axioms exists_earlyBeauty_cred_eq_third
+#print axioms markedSailor_same_interval
+#print axioms beautyCrowd_cred
+#print axioms beautyCrowd_cred_lt_markedSailor_cred
+#print axioms lateBeauty_cred_after
+#print axioms lateBeauty_cred_before_eq_third
+#print axioms sCred_eq_of_ell_eq
+#print axioms unmarkedCrowd_sCred_eq_earlyBeauty
+#print axioms unmarkedCrowd_sCred_census

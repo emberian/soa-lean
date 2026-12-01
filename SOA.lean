@@ -68,6 +68,7 @@ import SOA.Stream.UniversalBridge
 import SOA.Papers.Armstrong.Impossibility
 import SOA.Papers.Neal.FNC
 import SOA.Papers.Bostrom.Canon
+import SOA.Problems.ContentTestMixture
 
 /-!
 # SOA: umbrella

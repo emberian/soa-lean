@@ -3,14 +3,15 @@ import SOA.Solomonoff.Coding
 import SOA.Stream.Semimeasure
 
 /-!
-# Beauty and the Sailor's Child under a universal prior over content tests
+# Mixtures of content-test bridges under a universal prior over tests
 
 Armstrong (`source/post.md` §1.6–1.9) says an SOA agent is a halfer as incubator Sleeping Beauty
 and a thirder as the Sailor's Child, because the children have "very distinct experiences"
 before either validates the setup, while the two Beauties are related by a map of low Kolmogorov
-complexity (§1.8, condition 4). `SOA/Problems/BeautySailor.lean` could not express this: there
-both children observe the same stream and the problems have the same weights. This file puts
-the two missing ingredients in the model and proves what they do.
+complexity (§1.8, condition 4). This file studies one family of bridges, uniform selection
+among the observers whose life passes a content test, with tests priced by their description
+cost, and proves what that family does. It does not settle whether the two problems come apart
+(see *What this does and does not show*).
 
 ## The model
 
@@ -23,24 +24,25 @@ the two missing ingredients in the model and proves what they do.
   halts on it with output `0` (`Accepts`), so the tests are all recursively enumerable classes
   of lives. The bridge of `e` selects uniformly among the observers of the world whose life `e`
   accepts and outputs the selected stream; it outputs nothing if nobody is accepted
-  (`selMass`). A test accepting only `A` is the address bridge (SIA), a test accepting both
-  subjects and nobody else is the census bridge (SSA over the subjects).
+  (`selMass`). A test accepting only `A` acts as the address bridge (SIA), a test accepting both
+  subjects and nobody else as the census bridge (SSA over the subjects).
 * **Weights are description costs**: `testWeight U e = 2^{-KU U e}` for a universal monotone
   machine `U` on programs. The mass-level results hold for every `Invariant` weighting, which
   includes `2^{-KP}` for an optimal prefix machine (`invariant_twoPowNeg_KP`).
 * The mixture of all bridges is a semimeasure on streams (`isSemimeasure_streamWeight`), and
   `cred` is the posterior of heads given a history (`cred_eq`).
 
-All credence results are for evidence `h` that only subject `A` can have (`Exclusive`): the
-agent knows who they are, as in §1.7 and §1.8.
+The credence results are for evidence `h` that only subject `A` can have (`Exclusive`), except
+`lateBeauty_cred_before_eq_third`.
 
 ## Results
 
 * `third_le_cred_and_cred_le_half`: the credence is in `[1/3, 1/2]`.
 * `tailsMass_add_pairMass`, `cred_le_iff_pairMass_le`: the tails mass is twice the heads mass
   minus the *pair mass*, the mass of the tests that accept both subjects, discounted by the
-  bystanders they also accept. So `cred = 1/(3 - s)` with `s = pairMass / headsMass`: the
-  answer is the thirder one exactly as far as pair tests carry no mass.
+  bystanders they also accept. So `cred = 1/(3 - s)` with `s = pairMass / headsMass`.
+  `cred_le_iff_pairMass_le` is this identity rearranged: it restates a bound on the credence, it
+  is not an independent hypothesis, and nothing here bounds `pairMass` above by a complexity.
 * **Upper bounds on description cost are theorems.**
   `exists_inv_le_cred_of_subjectClass`: a computable class that contains the lives of both
   subjects and of no bystander has a test of some complexity `c`, and then
@@ -48,41 +50,60 @@ agent knows who they are, as in §1.7 and §1.8.
   the number of bystanders. `exists_inv_le_cred_of_class`: a computable class containing `B`'s
   lives gives `cred ≥ 1/(3 - 2·2^{-c}/((m+1)(m+2)))` with `m` bystanders, by transforming every
   test (`gate`, `Universal.KU_map_le`). In particular nobody is exactly a thirder
-  (`third_lt_cred`). `exists_cred_le_of_label`: a computable class containing `A`'s lives and
-  none of `B`'s gives `cred ≤ 1/(2 + 2^{-c})`.
-* **Beauty** (`earlyBeauty_cred`): the room label gives both classes at constant cost, so
-  early-label Beauty is strictly between the thirder and the halfer, for every universal
-  machine. She is not a halfer: the label test is an address bridge of constant cost.
-* **The Sailor's child, without a complexity hypothesis** (`sum_pairMass_crowd_le`,
-  `exists_crowd_cred_le`): if the possible sibling is one of a pool of `m + 1` observers, the
-  pair masses of the `m + 1` candidates add up to at most one tails mass, so some candidate has
-  `cred ≤ 1/(3 - 2/(m+1))`. This is counting, for arbitrary lives and weights: a test cannot
-  single out most members of a crowd together with `A` without also accepting the crowd.
-* **Separation** (`exists_crowd_cred_lt_cred`, `sailorCrowd_cred_lt_earlyBeauty_cred`): a
-  scenario with a cheap class for the pair has strictly larger credence in heads than some
-  candidate of any large enough crowd.
+  (`third_lt_cred`; the margin is `2·2^{-c}/((m+1)(m+2))` from the accept-everything test, which
+  with no bystanders is the census over the subjects). `exists_cred_le_of_label`: a computable
+  class containing `A`'s lives and none of `B`'s gives `cred ≤ 1/(2 + 2^{-c})`.
+* **Early-label Beauty** (`earlyBeauty_cred`): the room label gives both classes at constant
+  cost, so her credence is strictly between `1/3` and `1/2` for every universal machine on
+  tests. The margins `2^{-c₁}`, `2^{-c₂}` are machine constants with no bound proved, so this
+  refutes "exactly `1/2`", not "`1/2` up to a small error".
+* **Late-label Beauty** (`lateBeauty_cred_after`, `lateBeauty_cred_before_eq_third`): after the
+  label the same interval holds. Before the label, with evidence both copies share, the mixture
+  still contains thirder bridges, because tests read complete lives: the test "my label will be
+  `0`" is silent in the heads world where only `B` exists, and alone gives `1/3`.
+* **Counting in a crowd** (`sum_pairMass_crowd_le`, `exists_crowd_cred_le`): if subject `B` is
+  one of a pool of `m + 1` observers, the pair masses of the `m + 1` candidates add up to at most
+  one tails mass, so some candidate has `cred ≤ 1/(3 - 2/(m+1))` (no content for `m ≤ 1`). The
+  candidate is the one of least pair mass, chosen after the fact and depending on the weights;
+  nothing is proved for a named candidate.
+* **Marked pair against unmarked crowd member** (`exists_crowd_cred_lt_cred`,
+  `unmarkedCrowd_cred_lt_earlyBeauty_cred`): a scenario with a cheap class for the pair has
+  strictly larger credence in heads than some candidate of any large enough crowd.
 
-## Verdict
+## What this does and does not show
 
-The two problems come apart in the direction Armstrong states for the Sailor's child and not for
-Beauty. What separates them is whether a cheap test singles out the pair of subjects among all
-observers. Beauty's copies have one (the labels; equivalently the cheap map of §1.8), so her
-credence stays at least `1/(3 - 2^{-c})`, but it also stays at most `1/(2 + 2^{-c'})`, so she is
-not a halfer. A Sailor's child is pushed towards `1/3` only by the absence of such a test, which
-is a lower bound on complexity. For a *named* sibling that lower bound is a hypothesis: it is
-`pairMass ≤ ε * headsMass`, and by `cred_le_iff_pairMass_le` this is equivalent to
-`cred ≤ 1/(3 - ε)`, so no weaker hypothesis will do. It fails whenever the children share a
-cheaply recognisable mark (`exists_inv_le_cred_of_subjectClass` applies to them as it does to
-Beauty), for instance if both have been told the story in recognisably the same words, and it
-fails in a world with few bystanders. It holds for at least one member of any crowd.
+In content-test mixtures the credence is `1/(3 - s)`; a cheap decidable class containing exactly
+the pair of subjects bounds `s` below, at any history length; in a crowd some member has small
+`s`. The comparison is between a *marked pair* and an *unmarked crowd member*. It is not a
+comparison between Sleeping Beauty and the Sailor's Child:
+
+* `markedSailor_same_interval`: two children with unrelated experiences whose lives share a
+  cheap mark get the same interval, with the same constants, as early-label Beauty.
+* `beautyCrowd_cred`: the crowd bound holds verbatim for early-label Beauty whose possible copy
+  is one of `m + 1` labelled rooms.
+* `beautyCrowd_cred_lt_markedSailor_cred`: with the roles exchanged, some crowd Beauty has
+  strictly less credence in heads than the marked Sailor's child.
+* `unmarkedCrowd_sCred_eq_earlyBeauty`, `unmarkedCrowd_sCred_census`: with the stream-blind
+  address bridge and the stream-blind census over the two subjects in the mixture, at any
+  weights, every member of every crowd has exactly early-label Beauty's credence, and the census
+  alone gives `1/2`. The counting theorem is a fact about content tests, not about bridges.
+
+No map between the subjects' histories is in the model, so Armstrong's condition 4 of §1.8 is
+not represented; the criterion here is a shared decidable mark.
 
 ## Scope
 
 The bridges are the uniform-selection bridges of content tests; bridges that address an
 observer by something other than the content of the life, or select non-uniformly, are not in
-the mixture. The mixture is a stream semimeasure but is not derived here as a part of `M U` for
-a stream machine `U`. Tests read complete lives. Nothing is proved for evidence that another
-observer could share.
+the mixture. **The crowd results depend on world-independent pricing**: a test is priced by
+`KU` of its code alone, so the pair of subjects must be recognised by content at a price that
+does not see the world, although a `Scenario` itself designates the two subjects and the census
+over them is a constant-size program given the world (`sSel`). `U` is a machine on tests,
+unrelated to the machine of the observation stream. The mixture is a stream semimeasure but is
+not derived here as a part of `M U` for a stream machine `U`. Tests read complete lives. The
+world prior is fixed; nothing about validating a world model is modelled, and the constants do
+not depend on the history. Apart from `lateBeauty_cred_before_eq_third`, nothing is proved for
+evidence that another observer could share.
 
 References: S. Armstrong, *The Stream of Observations Assumption* (`source/post.md`), §1.4–1.9,
 and his replies to V. Kosoy in `source/comments.md`; R. Neal (2006) for the Sailor's Child.
@@ -92,7 +113,7 @@ open scoped ENNReal
 open Nat.Partrec (Code)
 open Encodable Finset
 
-namespace SOA.Problems.SailorValidation
+namespace SOA.Problems.ContentTestMixture
 
 open SOA.Solomonoff
 
@@ -1061,9 +1082,9 @@ theorem exists_crowd_cred_le (U : MonoMachine Code) (hex : ∀ ω i, ¬h <+: poo
 
 end Crowd
 
-/-- **An unconditional separation.** Fix a computable class `b` of lives, of test complexity
+/-- **A marked pair against an unmarked crowd member.** Fix a computable class `b` of lives, of test complexity
 `c`. Let `B` be any scenario in which `b` contains the lives of both subjects and of no
-bystander (Beauty: "the stream starts with a room label"). In any crowd scenario whose pool has
+bystander (for instance "the stream starts with a room label"). In any crowd scenario whose pool has
 more than `2 · 2^c` members, some member `j` is such that the subject whose possible sibling is
 `j` gives heads strictly less credence than `B`'s subject does. -/
 theorem exists_crowd_cred_lt_cred {U : MonoMachine Code} (hU : Universal U) {b : List α → Bool}
@@ -1206,7 +1227,8 @@ theorem earlyBeauty_possible : earlyBeauty.Possible [0, 2] :=
 
 /-- **Early-label Beauty is strictly between the thirder and the halfer**, for every universal
 machine: the cheap pair test ("starts with a room label") and the cheap solo test ("starts with
-label `A`") both carry weight. -/
+label `A`") both carry weight. The constants are machine constants; no bound on them is
+proved. -/
 theorem earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
     ∃ c₁ c₂ : ℕ, (3 - 2⁻¹ ^ c₁)⁻¹ ≤ earlyBeauty.cred (testWeight U) [0, 2] ∧
       earlyBeauty.cred (testWeight U) [0, 2] ≤ (2 + 2⁻¹ ^ c₂)⁻¹ := by
@@ -1250,49 +1272,50 @@ theorem exists_earlyBeauty_cred_eq_third :
   have := (hA _).1 hacc
   simp [earlyBeauty] at this
 
-/-- **The Sailor's children in a crowd.** The Amsterdam child's life is `[0, 5, 7]` or
-`[0, 5, 8]` (a fair branching); the pool of `m + 1` other children, one of whom may be the
-Boston sibling, has lives `[i % 2, 6 + i]`: the even ones start like the Amsterdam child (they
-share the prefix `[0]` with the subject), the odd ones do not. -/
-noncomputable abbrev sailorCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
+/-- **An unmarked crowd.** Subject `A`'s life is `[0, 5, 7]` or `[0, 5, 8]` (a fair
+branching); subject `B` is one of a pool of `m + 1` observers with lives `[i % 2, 6 + i]`: the
+even ones share the prefix `[0]` with `A`, the odd ones do not. Nothing marks the pair `{A, j}`
+among the pool. This is not a model of the Sailor's children, who share a father and a story
+(compare `markedSailor`). -/
+noncomputable abbrev unmarkedCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
   crowdScenario (Ω := Bool) (fun _ => 2⁻¹) sum_bool_inv_two
     (fun ω => [0, 5, if ω then 7 else 8]) (fun _ i => [(i : ℕ) % 2, 6 + i]) j
 
-theorem sailorCrowd_exclusive (m : ℕ) (i : Fin (m + 1)) :
+theorem unmarkedCrowd_exclusive (m : ℕ) (i : Fin (m + 1)) :
     ¬[0, 5] <+: [(i : ℕ) % 2, 6 + i] := by
   simp only [List.cons_prefix_cons, not_and]
   intro _ h5
   omega
 
-theorem sailorCrowd_possible (m : ℕ) (j : Fin (m + 1)) : (sailorCrowd m j).Possible [0, 5] :=
+theorem unmarkedCrowd_possible (m : ℕ) (j : Fin (m + 1)) : (unmarkedCrowd m j).Possible [0, 5] :=
   ⟨true, by simp, by simp⟩
 
-/-- In the Sailor crowd, some candidate sibling leaves the Amsterdam child within
-`1/(3 - 2/(m+1))` of the thirder answer, and nobody is a thirder exactly. -/
-theorem sailorCrowd_cred {U : MonoMachine Code} (hU : Universal U) (m : ℕ) :
-    ∃ j, 3⁻¹ < (sailorCrowd m j).cred (testWeight U) [0, 5] ∧
-      (sailorCrowd m j).cred (testWeight U) [0, 5] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹ := by
+/-- In the unmarked crowd, for some candidate `j` (the one of least pair mass) the credence is
+at most `1/(3 - 2/(m+1))`, and nobody is a thirder exactly. -/
+theorem unmarkedCrowd_cred {U : MonoMachine Code} (hU : Universal U) (m : ℕ) :
+    ∃ j, 3⁻¹ < (unmarkedCrowd m j).cred (testWeight U) [0, 5] ∧
+      (unmarkedCrowd m j).cred (testWeight U) [0, 5] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹ := by
   obtain ⟨j, hj⟩ := exists_crowd_cred_le (μ := fun _ : Bool => 2⁻¹)
     (hμ := sum_bool_inv_two) (a := fun ω => [0, 5, if ω then 7 else 8])
     U (h := [0, 5]) (pool := fun _ (i : Fin (m + 1)) => [(i : ℕ) % 2, 6 + i])
-    (fun _ i => sailorCrowd_exclusive m i)
+    (fun _ i => unmarkedCrowd_exclusive m i)
   exact ⟨j, third_lt_cred hU _ (crowdScenario_exclusive
-    (fun _ i => sailorCrowd_exclusive m i) j) (sailorCrowd_possible m j), hj⟩
+    (fun _ i => unmarkedCrowd_exclusive m i) j) (unmarkedCrowd_possible m j), hj⟩
 
-/-- **Beauty and the Sailor's child come apart**: for every universal machine there is a crowd
-size beyond which some candidate sibling gives the Amsterdam child strictly less credence in
-heads than early-label Beauty has. -/
-theorem sailorCrowd_cred_lt_earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
+/-- For every universal machine there is a crowd size beyond which some candidate `j` of the
+unmarked crowd has strictly less credence in heads than early-label Beauty has. The roles can be
+exchanged (`beautyCrowd_cred_lt_markedSailor_cred`). -/
+theorem unmarkedCrowd_cred_lt_earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
     ∃ c : ℕ, ∀ m : ℕ, 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
-      ∃ j, (sailorCrowd m j).cred (testWeight U) [0, 5] <
+      ∃ j, (unmarkedCrowd m j).cred (testWeight U) [0, 5] <
         earlyBeauty.cred (testWeight U) [0, 2] := by
   obtain ⟨c, hc⟩ := exists_crowd_cred_lt_cred hU (computable_headI_lt 2)
   refine ⟨c, fun m hm => hc earlyBeauty [0, 2] earlyBeauty_exclusive earlyBeauty_possible ?_ ?_
-    _ _ m _ _ [0, 5] (fun _ i => sailorCrowd_exclusive m i) hm⟩
+    _ _ m _ _ [0, 5] (fun _ i => unmarkedCrowd_exclusive m i) hm⟩
   · intro ω s; cases s <;> simp [earlyBeauty]
   · intro ω i; simp [earlyBeauty]
 
-/-- The crowd-size hypothesis of `sailorCrowd_cred_lt_earlyBeauty_cred` is met by
+/-- The crowd-size hypothesis of `unmarkedCrowd_cred_lt_earlyBeauty_cred` is met by
 `m + 1 = 2 ^ (c + 2)`. -/
 theorem two_mul_inv_lt (c : ℕ) :
     2 * (((2 ^ (c + 2) - 1 + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c := by
@@ -1307,6 +1330,316 @@ theorem two_mul_inv_lt (c : ℕ) :
           (ENNReal.pow_ne_top (by simp))).2 (by simp)
     _ = _ := mul_one _
 
+/-! ### A marked pair is not Beauty, an unmarked crowd member is not the Sailor's child -/
+
+/-- **A marked Sailor's child.** The Amsterdam child lives `[0, 5, 7]` or `[0, 5, 8]`, the
+Boston child `[1, 60, 61, 62]` (other symbols, another length, independent of `ω`); both lives
+start with a symbol below `2` ("child of this sailor"). The bystander `[9, 5, 7|8]` shares the
+Amsterdam child's experiences and not the mark. -/
+noncomputable def markedSailor : Scenario ℕ where
+  Ω := Bool
+  μ _ := 2⁻¹
+  sum_μ := sum_bool_inv_two
+  ι := Unit
+  subject ω s := match s with
+    | .A => [0, 5, if ω then 7 else 8]
+    | .B => [1, 60, 61, 62]
+  other ω _ := [9, 5, if ω then 7 else 8]
+
+theorem markedSailor_exclusive : markedSailor.Exclusive [0, 5] := by
+  intro ω
+  simp [markedSailor]
+
+theorem markedSailor_possible : markedSailor.Possible [0, 5] :=
+  ⟨true, by simp [markedSailor], by simp [markedSailor]⟩
+
+/-- **The marked Sailor's child has early-label Beauty's interval, with the same constants.** -/
+theorem markedSailor_same_interval {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c₁ c₂ : ℕ,
+      ((3 - 2⁻¹ ^ c₁)⁻¹ ≤ earlyBeauty.cred (testWeight U) [0, 2] ∧
+        earlyBeauty.cred (testWeight U) [0, 2] ≤ (2 + 2⁻¹ ^ c₂)⁻¹) ∧
+      ((3 - 2⁻¹ ^ c₁)⁻¹ ≤ markedSailor.cred (testWeight U) [0, 5] ∧
+        markedSailor.cred (testWeight U) [0, 5] ≤ (2 + 2⁻¹ ^ c₂)⁻¹) := by
+  obtain ⟨c₁, h₁⟩ := exists_inv_le_cred_of_subjectClass hU (computable_headI_lt 2)
+  obtain ⟨c₂, h₂⟩ := exists_cred_le_of_label hU (computable_headI_lt 1)
+  refine ⟨c₁, c₂, ⟨h₁ _ _ earlyBeauty_exclusive earlyBeauty_possible ?_ ?_,
+    h₂ _ _ earlyBeauty_exclusive ?_ ?_⟩,
+    ⟨h₁ _ _ markedSailor_exclusive markedSailor_possible ?_ ?_,
+    h₂ _ _ markedSailor_exclusive ?_ ?_⟩⟩
+  · intro ω s; cases s <;> simp [earlyBeauty]
+  · intro ω i; simp [earlyBeauty]
+  · intro ω; simp [earlyBeauty]
+  · intro ω; simp [earlyBeauty]
+  · intro ω s; cases s <;> simp [markedSailor]
+  · intro ω i; simp [markedSailor]
+  · intro ω; simp [markedSailor]
+  · intro ω; simp [markedSailor]
+
+/-- **Early-label Beauty in a crowd.** Copy `A` lives `[0, 2, 3|4]`; the possible copy is one of
+the `m + 1` occupants of rooms `1, …, m + 1`, all with the same experiences. Every candidate's
+life is `A`'s with the first symbol replaced. -/
+noncomputable abbrev beautyCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
+  crowdScenario (Ω := Bool) (fun _ => 2⁻¹) sum_bool_inv_two
+    (fun ω => [0, 2, if ω then 3 else 4]) (fun ω i => [(i : ℕ) + 1, 2, if ω then 3 else 4]) j
+
+theorem beautyCrowd_exclusive (m : ℕ) (ω : Bool) (i : Fin (m + 1)) :
+    ¬[0, 2] <+: [(i : ℕ) + 1, 2, if ω then 3 else 4] := by
+  simp
+
+/-- The crowd bound holds verbatim for Beauty in a crowd. -/
+theorem beautyCrowd_cred (U : MonoMachine Code) (m : ℕ) :
+    ∃ j, (beautyCrowd m j).cred (testWeight U) [0, 2] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹ :=
+  exists_crowd_cred_le (μ := fun _ : Bool => 2⁻¹) (hμ := sum_bool_inv_two)
+    (a := fun ω => [0, 2, if ω then 3 else 4]) U (h := [0, 2])
+    (pool := fun ω (i : Fin (m + 1)) => [(i : ℕ) + 1, 2, if ω then 3 else 4])
+    (fun ω i => beautyCrowd_exclusive m ω i)
+
+/-- **Negative test: the comparison reverses.** With the roles exchanged in
+`exists_crowd_cred_lt_cred`, some crowd Beauty has strictly less credence in heads than the
+marked Sailor's child. -/
+theorem beautyCrowd_cred_lt_markedSailor_cred {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c : ℕ, ∀ m : ℕ, 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
+      ∃ j, (beautyCrowd m j).cred (testWeight U) [0, 2] <
+        markedSailor.cred (testWeight U) [0, 5] := by
+  obtain ⟨c, hc⟩ := exists_crowd_cred_lt_cred hU (computable_headI_lt 2)
+  refine ⟨c, fun m hm => hc markedSailor [0, 5] markedSailor_exclusive markedSailor_possible ?_ ?_
+    _ _ m _ _ [0, 2] (fun ω i => beautyCrowd_exclusive m ω i) hm⟩
+  · intro ω s; cases s <;> simp [markedSailor]
+  · intro ω i; simp [markedSailor]
+
+/-! ### Late-label Beauty -/
+
+/-- **Late-label Beauty** (§1.6): both copies see `2`, then `3` or `4`, then their label. No
+bystander. -/
+noncomputable def lateBeauty : Scenario ℕ where
+  Ω := Bool
+  μ _ := 2⁻¹
+  sum_μ := sum_bool_inv_two
+  ι := Empty
+  subject ω s := [2, if ω then 3 else 4, match s with | .A => 0 | .B => 1]
+  other _ i := i.elim
+
+/-- The class "the third letter is below `n`" is computable. -/
+theorem computable_getD_two_lt (n : ℕ) : Computable fun x : List ℕ => decide (x.getD 2 7 < n) :=
+  (Primrec.nat_lt.comp ((Primrec.list_getD 7).comp Primrec.id (Primrec.const 2))
+    (Primrec.const n)).decide.to_comp
+
+theorem lateBeauty_exclusive : lateBeauty.Exclusive [2, 3, 0] := by
+  intro ω
+  refine ⟨?_, fun i => i.elim⟩
+  cases ω <;> simp [lateBeauty]
+
+/-- After the label, late-label Beauty has the two-sided bound of `earlyBeauty_cred`. -/
+theorem lateBeauty_cred_after {U : MonoMachine Code} (hU : Universal U) :
+    ∃ c₁ c₂ : ℕ, (3 - 2⁻¹ ^ c₁)⁻¹ ≤ lateBeauty.cred (testWeight U) [2, 3, 0] ∧
+      lateBeauty.cred (testWeight U) [2, 3, 0] ≤ (2 + 2⁻¹ ^ c₂)⁻¹ := by
+  obtain ⟨c₁, h₁⟩ := exists_inv_le_cred_of_subjectClass hU (computable_getD_two_lt 2)
+  obtain ⟨c₂, h₂⟩ := exists_cred_le_of_label hU (computable_getD_two_lt 1)
+  refine ⟨c₁, c₂, h₁ _ _ lateBeauty_exclusive ⟨true, by simp [lateBeauty], by simp [lateBeauty]⟩
+    ?_ ?_, h₂ _ _ lateBeauty_exclusive ?_ ?_⟩
+  · intro ω s; cases s <;> simp [lateBeauty]
+  · intro ω i; exact i.elim
+  · intro ω; simp [lateBeauty]
+  · intro ω; simp [lateBeauty]
+
+open Classical in
+/-- **Negative test: before the label, a content test can still be a thirder.** The evidence
+`[2]` is shared by both copies. The test "my label will be `0`" reads the complete life, so its
+bridge is silent in the heads world where only `B` exists; a weighting concentrated on it gives
+heads the credence `1/3`. -/
+theorem lateBeauty_cred_before_eq_third :
+    ∃ wt : Code → ℝ≥0∞, ∑' e, wt e ≤ 1 ∧ lateBeauty.cred wt [2] = 3⁻¹ := by
+  obtain ⟨eA, hA⟩ := exists_code_accepts (computable_getD_two_lt 1)
+  have accA : ∀ ω, Accepts eA (lateBeauty.subject ω .A) := fun ω =>
+    (hA _).2 (by simp [lateBeauty])
+  have accB : ∀ ω, ¬Accepts eA (lateBeauty.subject ω .B) := fun ω hacc => by
+    have := (hA _).1 hacc
+    simp [lateBeauty] at this
+  have hsum : ∑' e, (if e = eA then (1 : ℝ≥0∞) else 0) = 1 := tsum_ite_eq eA 1
+  have hmass : ∀ w, lateBeauty.mass (fun e => if e = eA then (1 : ℝ≥0∞) else 0) w [2] =
+      lateBeauty.rho eA w [2] := fun w => by
+    unfold Scenario.mass
+    rw [tsum_eq_single eA (fun e he => by simp [he])]
+    simp
+  have hsel : ∀ (w : World) (ω : lateBeauty.Ω), lateBeauty.selMass eA w ω [2] =
+      if w.coin = .T ∨ w.aux = .A then 1 else 0 := fun w ω => by
+    have hall : ∀ inst : DecidablePred fun p : lateBeauty.Person => [2] <+: lateBeauty.life ω p,
+        @Finset.filter _ (fun p => [2] <+: lateBeauty.life ω p) inst (lateBeauty.passers eA w ω) =
+        lateBeauty.passers eA w ω := by
+      intro inst
+      refine filter_true_of_mem fun p _ => ?_
+      rcases p with s | i
+      · cases s <;> simp [Scenario.life, lateBeauty]
+      · exact i.elim
+    have hcrowd : lateBeauty.crowd eA ω = 0 := by
+      unfold Scenario.crowd
+      rw [card_eq_zero, filter_eq_empty_iff]
+      exact fun i => i.elim
+    rw [Scenario.selMass, hall, Scenario.card_passers, hcrowd]
+    by_cases hw : w.coin = .T ∨ w.aux = .A <;> simp [hw, accA ω, accB ω]
+  have hrho : ∀ w : World, lateBeauty.rho eA w [2] =
+      4⁻¹ * (if w.coin = .T ∨ w.aux = .A then 1 else 0) := fun w => by
+    unfold Scenario.rho
+    simp only [hsel]
+    rw [← Finset.sum_mul, lateBeauty.sum_μ, one_mul]
+  refine ⟨_, hsum.le, ?_⟩
+  simp only [Scenario.cred, Scenario.headsMass, Scenario.tailsMass, hmass, hrho]
+  simp only [reduceCtorEq, false_or, ↓reduceIte, mul_one, mul_zero, add_zero, true_or]
+  rw [four_inv_add_four_inv, ENNReal.div_eq_inv_mul]
+  have e4 : (4 : ℝ≥0∞)⁻¹ + 2⁻¹ = 3 * 4⁻¹ := by
+    rw [← four_inv_add_four_inv]; ring
+  rw [e4, ENNReal.mul_inv (by simp) (by simp), mul_assoc,
+    ENNReal.inv_mul_cancel (by simp) (by simp), mul_one]
+
 end Instances
 
-end SOA.Problems.SailorValidation
+/-! ### Stream-blind bridges: the collapse persists
+
+A *stream-blind* bridge selects among the experimental subjects by their place in the world, not
+by the content of their lives. These bridges are not in the mixture above. This section shows
+what they would do: for evidence exclusive to `A` their stream weights depend on the scenario
+only through the probability that `A`'s life begins with the evidence, so they give the same
+credence in every scenario. -/
+
+section StreamBlind
+
+open Classical in
+/-- Uniform selection among the present subjects whose place is in `t`, outputting the selected
+stream; silent if there is none. `sSel S t w ω h` is the probability that the output begins
+with `h`. -/
+noncomputable def sSel (S : Scenario α) (t : Side → Bool) (w : World) (ω : S.Ω) (h : List α) :
+    ℝ≥0∞ :=
+  (#(univ.filter fun s : Side => ((w.coin = .T ∨ w.aux = s) ∧ t s = true) ∧ h <+: S.subject ω s) :
+    ℝ≥0∞) / #(univ.filter fun s : Side => (w.coin = .T ∨ w.aux = s) ∧ t s = true)
+
+/-- The stream weight of `h` in the world `w` under the stream-blind bridge `t`. -/
+noncomputable def sRho (S : Scenario α) (t : Side → Bool) (w : World) (h : List α) : ℝ≥0∞ :=
+  4⁻¹ * ∑ ω, S.μ ω * sSel S t w ω h
+
+open Classical in
+/-- The probability that subject `A`'s life begins with `h`. -/
+noncomputable def ell (S : Scenario α) (h : List α) : ℝ≥0∞ :=
+  ∑ ω, S.μ ω * (if h <+: S.subject ω .A then 1 else 0)
+
+/-- The stream-blind census over the two subjects (SSA with the minimal reference class). -/
+def pairT : Side → Bool := fun _ => true
+
+/-- The stream-blind address of subject `A`, silent if `A` does not exist (SIA). -/
+def addrT : Side → Bool := fun s => decide (s = .A)
+
+/-- Heads mass of the mixture `W · address + W' · subject census`. -/
+noncomputable def sHeads (S : Scenario α) (W W' : ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  W * (sRho S addrT ⟨.H, .A⟩ h + sRho S addrT ⟨.H, .B⟩ h) +
+    W' * (sRho S pairT ⟨.H, .A⟩ h + sRho S pairT ⟨.H, .B⟩ h)
+
+/-- Tails mass of the mixture `W · address + W' · subject census`. -/
+noncomputable def sTails (S : Scenario α) (W W' : ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  W * (sRho S addrT ⟨.T, .A⟩ h + sRho S addrT ⟨.T, .B⟩ h) +
+    W' * (sRho S pairT ⟨.T, .A⟩ h + sRho S pairT ⟨.T, .B⟩ h)
+
+/-- Credence in heads of the mixture `W · address + W' · subject census`. -/
+noncomputable def sCred (S : Scenario α) (W W' : ℝ≥0∞) (h : List α) : ℝ≥0∞ :=
+  sHeads S W W' h / (sHeads S W W' h + sTails S W W' h)
+
+variable {S : Scenario α} {h : List α}
+
+theorem card_filter_side (P : Side → Prop) [DecidablePred P] :
+    #(univ.filter P) = (if P .A then 1 else 0) + (if P .B then 1 else 0) := by
+  simp only [card_filter, Side.sum_eq]
+
+section
+open Classical
+
+omit [Primcodable α] in
+theorem sSel_pairT (hex : S.Exclusive h) (ω : S.Ω) :
+    sSel S pairT ⟨.H, .A⟩ ω h = (if h <+: S.subject ω .A then 1 else 0) ∧
+    sSel S pairT ⟨.H, .B⟩ ω h = 0 ∧
+    (∀ s, sSel S pairT ⟨.T, s⟩ ω h = 2⁻¹ * (if h <+: S.subject ω .A then 1 else 0)) := by
+  have hB := (hex ω).1
+  refine ⟨?_, ?_, fun s => ?_⟩
+  · simp only [sSel, card_filter, Side.sum_eq, pairT]
+    by_cases hA : h <+: S.subject ω .A <;> simp [hA]
+  · simp only [sSel, card_filter, Side.sum_eq, pairT]
+    simp [hB]
+  · simp only [sSel, card_filter, Side.sum_eq, pairT]
+    by_cases hA : h <+: S.subject ω .A <;> simp [hA, hB, one_add_one_eq_two]
+
+omit [Primcodable α] in
+theorem sSel_addrT (ω : S.Ω) :
+    sSel S addrT ⟨.H, .A⟩ ω h = (if h <+: S.subject ω .A then 1 else 0) ∧
+    sSel S addrT ⟨.H, .B⟩ ω h = 0 ∧
+    (∀ s, sSel S addrT ⟨.T, s⟩ ω h = (if h <+: S.subject ω .A then 1 else 0)) := by
+  refine ⟨?_, ?_, fun s => ?_⟩
+  · unfold sSel; rw [card_filter_side, card_filter_side]
+    by_cases hA : h <+: S.subject ω .A <;> simp [hA, addrT]
+  · unfold sSel; rw [card_filter_side, card_filter_side]
+    simp [addrT]
+  · unfold sSel; rw [card_filter_side, card_filter_side]
+    by_cases hA : h <+: S.subject ω .A <;> simp [hA, addrT]
+
+omit [Primcodable α] in
+/-- The heads mass depends on the scenario only through `ell`. -/
+theorem sHeads_eq (hex : S.Exclusive h) (W W' : ℝ≥0∞) :
+    sHeads S W W' h = (W + W') * (4⁻¹ * ell S h) := by
+  simp only [sHeads, sRho, (sSel_pairT hex _).1, (sSel_pairT hex _).2.1, (sSel_addrT _).1,
+    (sSel_addrT _).2.1, mul_zero, sum_const_zero, add_zero, ell]
+  ring
+
+omit [Primcodable α] in
+/-- The tails mass depends on the scenario only through `ell`. -/
+theorem sTails_eq (hex : S.Exclusive h) (W W' : ℝ≥0∞) :
+    sTails S W W' h = (2 * W + W') * (4⁻¹ * ell S h) := by
+  have e : ∀ x : ℝ≥0∞, x = 2 * (2⁻¹ * x) := fun x => by
+    rw [← mul_assoc, ENNReal.mul_inv_cancel (by simp) (by simp), one_mul]
+  simp only [sTails, sRho, (sSel_pairT hex _).2.2, (sSel_addrT _).2.2, ell]
+  have : ∑ ω, S.μ ω * (2⁻¹ * (if h <+: S.subject ω .A then (1 : ℝ≥0∞) else 0)) =
+      2⁻¹ * ∑ ω, S.μ ω * (if h <+: S.subject ω .A then (1 : ℝ≥0∞) else 0) := by
+    rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun ω _ => by ring
+  rw [this]
+  generalize (∑ ω, S.μ ω * (if h <+: S.subject ω .A then (1 : ℝ≥0∞) else 0)) = L
+  calc W * (4⁻¹ * L + 4⁻¹ * L) + W' * (4⁻¹ * (2⁻¹ * L) + 4⁻¹ * (2⁻¹ * L))
+      = 2 * W * (4⁻¹ * L) + W' * (4⁻¹ * (2 * (2⁻¹ * L))) := by ring
+    _ = (2 * W + W') * (4⁻¹ * L) := by rw [← e]; ring
+
+end
+
+omit [Primcodable α] in
+/-- **Stream-blind bridges give the same credence in any two scenarios with the same `ell`**,
+whatever the lives, the bystanders and the weights. -/
+theorem sCred_eq_of_ell_eq {S' : Scenario α} {h' : List α} (hex : S.Exclusive h)
+    (hex' : S'.Exclusive h') (hl : ell S h = ell S' h') (W W' : ℝ≥0∞) :
+    sCred S W W' h = sCred S' W W' h' := by
+  simp only [sCred, sHeads_eq hex, sTails_eq hex, sHeads_eq hex', sTails_eq hex', hl]
+
+theorem ell_earlyBeauty : ell earlyBeauty [0, 2] = 1 := by
+  unfold ell
+  refine (Fintype.sum_bool (α := ℝ≥0∞) _).trans ?_
+  simp [earlyBeauty, ENNReal.inv_two_add_inv_two]
+
+theorem ell_unmarkedCrowd (m : ℕ) (j : Fin (m + 1)) : ell (unmarkedCrowd m j) [0, 5] = 1 := by
+  simp [ell]
+  exact ENNReal.mul_inv_cancel (by simp) (by simp)
+
+/-- **Negative test: with stream-blind bridges the collapse persists.** Under the stream-blind
+address and subject-census bridges, at any weights, every member of every unmarked crowd has
+exactly early-label Beauty's credence. -/
+theorem unmarkedCrowd_sCred_eq_earlyBeauty (W W' : ℝ≥0∞) (m : ℕ) (j : Fin (m + 1)) :
+    sCred (unmarkedCrowd m j) W W' [0, 5] = sCred earlyBeauty W W' [0, 2] :=
+  sCred_eq_of_ell_eq
+    (crowdScenario_exclusive (fun _ i => unmarkedCrowd_exclusive m i) j) earlyBeauty_exclusive
+    ((ell_unmarkedCrowd m j).trans ell_earlyBeauty.symm) W W'
+
+/-- The stream-blind subject census alone makes every crowd member exactly a halfer: the bound
+of `exists_crowd_cred_le` is a property of content tests. -/
+theorem unmarkedCrowd_sCred_census (m : ℕ) (j : Fin (m + 1)) :
+    sCred (unmarkedCrowd m j) 0 1 [0, 5] = 2⁻¹ := by
+  have hex := crowdScenario_exclusive (μ := fun _ : Bool => (2 : ℝ≥0∞)⁻¹) (hμ := sum_bool_inv_two)
+    (a := fun ω => [0, 5, if ω then 7 else 8]) (fun _ i => unmarkedCrowd_exclusive m i) j
+  rw [sCred, sHeads_eq hex, sTails_eq hex, ell_unmarkedCrowd]
+  simp only [zero_add, mul_zero, one_mul, mul_one]
+  rw [← two_mul, ENNReal.div_eq_inv_mul, ENNReal.mul_inv (by simp) (by simp), mul_assoc,
+    ENNReal.inv_mul_cancel (by simp) (by simp), mul_one]
+
+end StreamBlind
+
+end SOA.Problems.ContentTestMixture
