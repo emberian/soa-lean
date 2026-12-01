@@ -93,6 +93,23 @@ after the audits. Each file passed a Fable fidelity audit and re-check.
 | `Exception.lean` | an exception rule's odds against the global rule stay at the prior until its event; its share is bounded by its prior share |
 | `Experiment.lean` | **Armstrong's situation**: single-observer existence filters followed by one multi-observer event. Address and census are the same rule on the filters (`addressBridge_rule_eq_censusBridge_rule`), so their posterior odds stay at the prior (`posterior_address_div_census`) and the event is predicted by the prior mixture (`cond_mixture_filterThenEvent`). The repeated incubator's own address rule loses to census on every history (`leaky_le_halfer`); `thirder` is a typed-in direct model |
 
+## `SOA/Problems/`: the rebuilt problem models (audited)
+
+Agents through time (stages with body and memory lineages, forks, memory erasure distinct from
+death), with bridges that may weigh any stage. A bridge that stops after Sunday is a halting
+program, as Armstrong §2.4 allows. Each file passed a Fable fidelity audit and re-check. These
+supersede the toy modules `Duplication`, `Forgetful`, `SleepingBeautyCanon` and `DutchBooks`.
+
+| file | main results |
+|---|---|
+| `Temporal.lean` | the stage model; `credAll` over all stages; `CertainFor` relative to the bridge; the old leaf-only results are the sure-to-continue case |
+| `Duplication.lean` | §2.2 with a Sunday stage. A forward slot bridge (follow Sunday Beauty, halt at an empty slot) gives SIA's credences on both days, 1/2 → 1/3 → 1/2 (`exists_bridge_eq_sia`), because it is not sure she wakes (3/4). No leaf-only bridge does (`not_exists_leafOnly_bridge_eq_sia`) |
+| `Forgetful.lean` | §2.3: "forgetting = death" is a testable claim, true for memory lineages and false for body lineages |
+| `ElgaLewis.lean` | Elga (2000) and Lewis (2001) with P₋ → P → P₊ and coin chance θ: both arguments, their clash, and the jumps θ(1−θ)/(2−θ) vs θ(1−θ)/(1+θ) (equal only at θ = 1/2). Lewis's position is the census bridge; Elga's is reachable by the forward slot bridge (`elga_forward`). **No bridge certain on Sunday of waking satisfies Elga's (E7)** (`not_e7_of_certainFor`) |
+| `Betting.lean` | Dutch books with each rule's own Sunday credence and per-person wallets: the general criterion (`exists_book_iff`), Hitchcock's and Briggs's canonical verdicts, and the forward slot agent as the thirder (causal-safe, evidential-booked in one wallet) |
+| `BeautySailor.lean` | Beauty and the Sailor's Child as physically different worlds. They have the **same stream weights** (`rho_sailor_eq_rho_collapse`), so the collapse persists; separating them needs different validation streams and bridge costs in the model (not yet done) |
+| `StreamMixture.lean` | link to `SOA/Stream/`: these models are stream mixtures (`ofReal_rho_eq_mixture`, scope: leaf weights, no posterior link) |
+
 ## `SOA/Solomonoff/`: algorithmic probability, and links to the bridge framework
 
 Solomonoff's semimeasure, built from scratch: monotone machines on fair-coin tapes, with

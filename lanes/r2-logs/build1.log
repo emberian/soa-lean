@@ -1,0 +1,10 @@
+warning: SOA/Problems/Duplication.lean:292:78: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+✔ [18268/18275] Built SOA.Problems.BeautySailor (10s)
+✔ [18270/18275] Built SOA.Problems.Forgetful (11s)
+✔ [18272/18275] Built SOA.Problems.ElgaLewis (11s)
+✔ [18274/18275] Built SOA.Problems.Betting (10s)
+Build completed successfully (18275 jobs).
+lake build SOA.Problems.Betting SOA.Problems.ElgaLewis  29.70s user 31.51s system 185% cpu 33.036 total
