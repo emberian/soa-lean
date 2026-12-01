@@ -1,18 +1,18 @@
-import SOA
+import SOA.Problems.Basic
 import SOA.Problems.Temporal
 
 /-!
 # Sleeping Beauty and the Sailor's Child: physically different worlds, the same stream weights
 
-In `SOA.lean` the incubator Sleeping Beauty and the Sailor's Child are one object: the same
-four worlds, the same `occupied`, the same prior. Physically they are not.
+In the toy `SOA/FourWorld.lean` the incubator Sleeping Beauty and the Sailor's Child are one
+object: the same four worlds, the same `occupied`, the same prior. Physically they are not.
 
 * **Beauty** (`beauty`): on tails there is *one* world, with two copies made by one process.
   Which room the single heads copy is put in is a physical fact; on tails nothing corresponds to
   it. So there are three worlds, `BWorld = heads A | heads B | tails`, with prior
   `1/4, 1/4, 1/2`.
 * **Sailor** (`sailor`): the order of the ports is a physical fact in every world, so there are
-  four worlds `SOA.World` with prior `1/4` each, and on tails the two differ in which child was
+  four worlds `World` with prior `1/4` each, and on tails the two differ in which child was
   conceived first (`birthOrder`).
 
 Each observer has two stages. In `beautyLate` (§1.6) she first validates the setup and then

@@ -1,4 +1,4 @@
-import SOA
+import SOA.FourWorld
 
 /-!
 # Stuart's information criterion (SOA post §1.7.1) on the finite model
@@ -14,7 +14,7 @@ The post (edit of 2026-11-30) ends §1.7.1 with: "In terms of information theory
 Beauty, both T/H and A/B always provide relevant information about the agent's properties,
 while in the Sailor's Child, A/B is irrelevant given T."
 
-The model of `SOA.lean` has three random variables, which the post writes with two letters:
+The model of `SOA/FourWorld.lean` has three random variables, which the post writes with two letters:
 
 * `C`, the coin (`coinV`);
 * `G`, the auxiliary world variable (`auxV`): the room heads-Beauty is created in, or the port
@@ -145,7 +145,7 @@ def mass (b : Bridge) (K : Side → Hist → ℚ) (ω : Outcome Hist) : ℚ :=
     K ω.2.2.1 ω.2.2.2
 
 omit [Fintype Hist] [MeasurableSpace Hist] [MeasurableSingletonClass Hist] in
-/-- The model of `SOA.lean` is the `(C, G)`-marginal of `mass`: `weight` sums `mass` over the
+/-- The model of `SOA/FourWorld.lean` is the `(C, G)`-marginal of `mass`: `weight` sums `mass` over the
 location. -/
 theorem weight_eq_sum_mass (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) (c : Coin) (g : Side) :
     weight b K h ⟨c, g⟩ = ∑ x, mass b K (c, g, (x, h)) := by

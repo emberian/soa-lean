@@ -1,4 +1,4 @@
-import SOA
+import SOA.FourWorld
 
 /-!
 # Anthropic decision theory in bridge language
@@ -32,7 +32,7 @@ General setting (any world measure, finitely many candidate observers, reference
   `General.egoAccepts_censusBridge_iff_of_exclusive`: the same after the agent learns *which*
   observer it is, provided every observer's position is symmetric with respect to the bet.
 
-Incubator (`SOA.lean`'s four worlds, rational payoffs of either sign):
+Incubator (`SOA/FourWorld.lean`'s four worlds, rational payoffs of either sign):
 
 * `postEV_eq_of_A_history`, `postEV_eq_of_shared`: for every bridge, after or before the room
   label, the egoistic expected payoff of a coin bet is `p·u H + (1-p)·u T` with

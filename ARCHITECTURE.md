@@ -27,10 +27,32 @@ Rules:
 
 ## The toys (to be deleted once their faithful content is ported)
 
-`SOA.lean` (as toy root), `SOA/General.lean`, `ContentAddressed`, `InfoCriterion`, `Sculpture`,
-`Validation`, `Duplication`, `Forgetful`, `SleepingBeautyCanon`, `DutchBooks`, `Decision`,
-`Multiverse`, `Shadow`, `Simulation`, `UDASSA`, `Infinite`, `Bostrom`, `FNC`, `Impossibility`,
-`Solomonoff/Incubator` (its generic L-dependence instance), and the deprecated aliases.
+`SOA/FourWorld.lean` (the former toy root), `SOA/General.lean`, `ContentAddressed`,
+`InfoCriterion`, `Sculpture`, `Duplication`, `Decision`, `Multiverse`, `Shadow`, `Simulation`,
+`UDASSA`, `Infinite`, `Bostrom`, `FNC`, `Impossibility`, `Papers/Incubator/Machine` (its generic
+L-dependence instance and its link to the toy), and the deprecated aliases.
+
+### Purge log
+
+- **Deleted** (superseded by `SOA/Problems/*` and `SOA/Stream/*`): `SOA/Forgetful.lean`,
+  `SOA/SleepingBeautyCanon.lean`, `SOA/DutchBooks.lean`, `SOA/Validation.lean`. Hitchcock's and
+  Briggs's literal bets moved into `SOA/Problems/Betting.lean`; `Betting.toy_book_iff` (a
+  comparison with the deleted protocol) went with them.
+- **Not yet deleted**: `SOA/Duplication.lean`, because `SOA/Impossibility.lean` uses its
+  `cellPost`, `preLabelPost`, `census`, `slot` and `prior`. It goes when the impossibility core is
+  ported.
+- **Moved, no content change**: `SOA/DSIA.lean` → `SOA/Papers/Armstrong/DSIA.lean`;
+  `SOA/DutchBooksGeneral.lean` → `SOA/Papers/Briggs/DutchBooksGeneral.lean`.
+- **`SOA.lean` is now the umbrella.** The four-world toy it used to hold is
+  `SOA/FourWorld.lean` (a toy, same declarations, namespace `SOA`).
+- **`SOA/Solomonoff/Incubator.lean` is gone.** Its content and the incubator section of
+  `Decomposition.lean` are `SOA/Papers/Incubator/Machine.lean`, which still imports the toy
+  `SOA.FourWorld` for `cond_eq_labelPost`. `Decomposition.lean` no longer depends on it.
+- **`SOA/Solomonoff/BridgeMixture.lean`** holds `Bridge`, `joint` and `post`, cut out of
+  `SOA/General.lean` so that `Decomposition.lean` imports no toy. They keep the namespace
+  `SOA.General` while the toys that use them exist; rename when `General.lean` is deleted.
+- `SOA/Problems/Basic.lean` holds `Coin`, `Side`, `World` (namespace `SOA.Problems`), so no
+  problem model imports the toy root.
 
 Faithful content to port (per the audits): the impossibility core and its source-slip findings;
 FNC (Neal); most of Bostrom; D-SIA; the general Dutch-book criterion; the FNC/SIA/SSA parts of

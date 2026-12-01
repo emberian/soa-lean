@@ -1,9 +1,10 @@
-import Mathlib
+import SOA.Solomonoff.BridgeMixture
 
 /-!
 # SOA as a mixture of bridge rules: the general statement
 
-`SOA.lean` handles Stuart's two four-world problems. This file covers any world space.
+`SOA/FourWorld.lean` handles Stuart's two four-world problems. This file covers any world
+space.
 
 * worlds `W`: any measurable space with any measure `μ` (continuous cosmological
   parameters, unbounded populations, …). This is the world part of the programs;
@@ -56,23 +57,6 @@ open scoped ENNReal
 namespace SOA.General
 
 variable {W O H : Type*}
-
-/-- A bridge rule: program weight for "given world `w`, output observer `o`'s stream". -/
-structure Bridge (W O : Type*) where
-  /-- `sel w o`: program weight for "in world `w`, output observer `o`'s stream". -/
-  sel : W → O → ℝ≥0∞
-
-/-- `P_L`-weight of: the world lies in `E`, and the output stream begins with `h`. -/
-noncomputable def joint [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    (E : Set W) : ℝ≥0∞ :=
-  ∫⁻ w in E, ∑ o, b.sel w o * K o h ∂μ
-
-/-- `P(world ∈ E | h)`. -/
-noncomputable def post [MeasurableSpace W] [Fintype O]
-    (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
-    (E : Set W) : ℝ≥0∞ :=
-  joint μ b K h E / joint μ b K h Set.univ
 
 /-- The posterior from the bare fact "I am observer `o`", with no life history. -/
 noncomputable def labelPost [MeasurableSpace W]

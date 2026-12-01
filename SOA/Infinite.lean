@@ -1,5 +1,5 @@
 import SOA.FNC
-import SOA.DSIA
+import SOA.Papers.Armstrong.DSIA
 
 /-!
 # Infinite worlds: FNC, SIA, SSA, D-SIA and SOA
@@ -7,7 +7,7 @@ import SOA.DSIA
 Sources (read): Neal 2006 (`source/neal/neal2006.txt`) §6 opening and §7.2; Armstrong, "III.
 Anthropic reasoning has issues with infinite worlds; D-SIA can fix this"
 (`source/armstrong/wZFxgrQmA8Gfmw7AG.md`); Armstrong's SOA post §3.1-3.2 (`source/post.md`).
-D-SIA on finitely many worlds is in `SOA/DSIA.lean` (adopted from lane I's draft).
+D-SIA on finitely many worlds is in `SOA/Papers/Armstrong/DSIA.lean` (adopted from lane I's draft).
 
 An infinite world is handled two ways: exactly (`ℕ∞` populations, `Measure.infinitePi`), and as
 the limit of finite truncations (counts `a k w → n w`).
@@ -494,7 +494,7 @@ end InfiniteBeauty
 
 /-! ## D-SIA (Armstrong, post III) in infinite worlds
 
-`SOA/DSIA.lean` (adopted from lane I's draft) has D-SIA on finitely many worlds: weight
+`SOA/Papers/Armstrong/DSIA.lean` (adopted from lane I's draft) has D-SIA on finitely many worlds: weight
 `p(w)/q_w²`, with `q_w² = ∑ₐ q_w(a)²` the Simpson index. Here: what it does with the infinite
 world of Infinite Sleeping Beauty, and the modal-control approximation. -/
 

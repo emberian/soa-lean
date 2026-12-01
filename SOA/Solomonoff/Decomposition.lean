@@ -1,9 +1,10 @@
-import SOA.Solomonoff.Incubator
+import SOA.Solomonoff.BridgeMixture
+import SOA.Solomonoff.Measure
 
 /-!
 # World, bridge and life: the bridge theory as a real machine
 
-`SOA.General` states the bridge results for an abstract world measure `μ`, bridge weights
+`SOA.Solomonoff.BridgeMixture` defines, for an abstract world measure `μ`, bridge weights
 `b.sel w o` and life kernel `K o h`, with `joint μ b K h E = ∫⁻ w in E, Σ_o b.sel w o * K o h ∂μ`.
 This file builds, from any computable world sampler, bridge and life machine, a monotone machine
 whose Solomonoff semimeasure has exactly that shape, and every universal machine dominates it.
@@ -39,9 +40,8 @@ codewords form a prefix-free set (`PrefixDecoder.isPrefixFree_codes`).
   mixture `joint … h univ` up to a constant `2⁻¹ ^ |prefix|`.
 * `coinComposite`, `M_coinComposite`: a concrete composite machine (fair-coin world, one-bit
   bridge), with `M` computed through `M_composite`.
-* `incubator_run_eq_composite`, `M_incubator_eq_joint`: lane B's incubator machine
-  (`SOA.Solomonoff.Incubator.incubatorWith`) is a composite, so its semimeasure is a
-  `General.joint`.
+* `fixedDecoder`: the decoder that reads exactly `n` bits. `SOA.Papers.Incubator.Machine` uses
+  it to show that the incubator machine is a composite.
 -/
 
 open MeasureTheory Set
@@ -550,7 +550,7 @@ theorem M_coinComposite (b : Bool) : M coinComposite [b] = 2⁻¹ := by
   cases b <;> simp only [Bool.true_eq_false, Bool.false_eq_true, ite_true, ite_false, zero_add,
     add_zero] <;> rw [← mul_add, ENNReal.inv_two_add_inv_two, mul_one]
 
-/-! ### Lane B's incubator machine is a composite -/
+/-! ### Fixed-length decoders -/
 
 /-- Reads exactly `n` bits and decodes them with `f`. -/
 def fixedDecoder (P : Type) [Primcodable P] {X : Type} [Primcodable X] (n : ℕ)
@@ -577,116 +577,5 @@ def fixedDecoder (P : Type) [Primcodable P] {X : Type} [Primcodable X] (n : ℕ)
       (Primrec.option_some.comp (Primrec.pair (hf.comp Primrec.fst
         (Primrec.list_take.comp (Primrec.const n) Primrec.snd)) (Primrec.const n)))
       (Primrec.const none)).to_comp
-
-namespace Incubator
-
-/-- The incubator's world: the coin and the auxiliary variable, two bits. -/
-def incWorld : PrefixDecoder Unit (Bool × Bool) :=
-  fixedDecoder Unit 2 (f := fun _ p => (p.getD 0 false, p.getD 1 false))
-    (Primrec.pair ((Primrec.list_getD false).comp Primrec.snd (Primrec.const 0))
-      ((Primrec.list_getD false).comp Primrec.snd (Primrec.const 1))).to₂
-
-/-- The bridge's choice in world `(c, s)` from bridge number `x` and index bit `i`: an observer
-`(room, coin)`, or `none`. -/
-def incChoice (m k : ℕ) (c s : Bool) (x : ℕ) (i : Bool) : Option (Bool × Bool) :=
-  if x < m then (if c = true ∧ s ≠ i then none else some (i, c))
-  else if x < m + k then some (if c = true then s else i, c) else none
-
-theorem primrec_bitsVal : Primrec bitsVal := by
-  have hh : Primrec₂ fun (_ : List Bool) (bn : Bool × ℕ) => bn.1.toNat + 2 * bn.2 :=
-    (Primrec.nat_add.comp ((Primrec.dom_finite Bool.toNat).comp Primrec.fst)
-      (Primrec.nat_double.comp Primrec.snd)).comp₂ Primrec₂.right
-  exact (Primrec.list_foldr Primrec.id (Primrec.const 0) hh).of_eq fun p => rfl
-
-/-- The incubator's bridge: `j` bits of bridge number and an index bit. -/
-def incBridge (j m k : ℕ) : PrefixDecoder (Bool × Bool) (Option (Bool × Bool)) :=
-  fixedDecoder (Bool × Bool) (j + 1)
-    (f := fun cs r => incChoice m k cs.1 cs.2 (bitsVal (r.take j)) (r.getD j false)) (by
-      have hc : Primrec fun t : (Bool × Bool) × ℕ × Bool =>
-          incChoice m k t.1.1 t.1.2 t.2.1 t.2.2 := by
-        unfold incChoice
-        refine Primrec.ite (Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd)
-          (Primrec.const m)) (Primrec.dom_finite (fun u : Bool × Bool × Bool =>
-            if u.1 = true ∧ u.2.1 ≠ u.2.2 then none else some (u.2.2, u.1)) |>.comp
-            (Primrec.pair (Primrec.fst.comp Primrec.fst) (Primrec.pair
-              (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd)))) ?_
-        refine Primrec.ite (Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd)
-          (Primrec.const (m + k))) ?_ (Primrec.const none)
-        exact Primrec.dom_finite (fun u : Bool × Bool × Bool =>
-            some (if u.1 = true then u.2.1 else u.2.2, u.1)) |>.comp
-            (Primrec.pair (Primrec.fst.comp Primrec.fst) (Primrec.pair
-              (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd)))
-      exact hc.comp (Primrec.pair Primrec.fst (Primrec.pair
-        (primrec_bitsVal.comp (Primrec.list_take.comp (Primrec.const j) Primrec.snd))
-        ((Primrec.list_getD false).comp Primrec.snd (Primrec.const j)))))
-
-/-- The incubator's life machine: observer `(r, c)` outputs `life r c`. -/
-def incLife (life : Bool → Bool → List Obs) : ParamMachine (Bool × Bool) Obs where
-  run rc _ := life rc.1 rc.2
-  mono _ _ _ _ := List.prefix_refl _
-  comp := ((Primrec.dom_finite fun rc : Bool × Bool => life rc.1 rc.2).comp Primrec.fst).to_comp
-
-/-- **The incubator machine is a composite** of a two-bit world, a `(j + 1)`-bit bridge and the
-observers' lives. -/
-theorem incubator_run_eq_composite (life : Bool → Bool → List Obs) (j m k : ℕ) :
-    (incubatorWith life j m k).run = (composite incWorld (incBridge j m k) (incLife life)).run := by
-  funext p
-  change incRun life j m k p = compositeRun incWorld (incBridge j m k) (incLife life) p
-  by_cases hp2 : 2 ≤ p.length
-  · have hW : incWorld.run () p = some ((p.getD 0 false, p.getD 1 false), 2) := by
-      simp [incWorld, fixedDecoder, hp2, List.getD_eq_getElem?_getD]
-    rw [compositeRun_of_run hW]
-    by_cases hp : j + 3 ≤ p.length
-    · have hlen : j + 1 ≤ (p.drop 2).length := by simp; omega
-      have hx : bitsVal (((p.drop 2).take (j + 1)).take j) = bridgeBits j p := by
-        rw [List.take_take, min_eq_left (Nat.le_succ j)]
-        rfl
-      have hi : ((p.drop 2).take (j + 1)).getD j false = p.getD (j + 2) false := by
-        simp only [List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop]
-        simp [add_comm]
-      have hB : (incBridge j m k).run (p.getD 0 false, p.getD 1 false) (p.drop 2) =
-          some (incChoice m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p)
-            (p.getD (j + 2) false), j + 1) := by
-        simp only [incBridge, fixedDecoder, hlen, ite_true]
-        rw [hx, hi]
-      unfold incRun
-      simp only [hp, ↓reduceIte]
-      rcases hC : incChoice m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p)
-          (p.getD (j + 2) false) with _ | ⟨r, c⟩
-      · rw [hC] at hB
-        rw [afterWorld_eq_nil fun o j => by rw [hB]; simp]
-        unfold incChoice at hC
-        unfold decode slotOut
-        split_ifs at hC ⊢ <;> simp_all
-      · rw [hC] at hB
-        rw [afterWorld_of_run hB]
-        change _ = life r c
-        unfold incChoice at hC
-        unfold decode slotOut censusOut
-        split_ifs at hC ⊢ <;> simp_all
-    · have hB : (incBridge j m k).run (p.getD 0 false, p.getD 1 false) (p.drop 2) = none := by
-        have : ¬ j + 1 ≤ (p.drop 2).length := by simp only [List.length_drop]; omega
-        simp only [incBridge, fixedDecoder, this, ↓reduceIte]
-      rw [afterWorld_eq_nil fun o j => by rw [hB]; simp]
-      unfold incRun
-      simp only [hp, ↓reduceIte]
-  · have hW : incWorld.run () p = none := by
-      simp [incWorld, fixedDecoder, hp2]
-    rw [compositeRun_of_none hW]
-    unfold incRun
-    have : ¬ j + 3 ≤ p.length := by omega
-    simp only [this, ↓reduceIte]
-
-/-- So the incubator's semimeasure is a `General.joint` of its world, bridge and life parts. -/
-theorem M_incubator_eq_joint (life : Bool → Bool → List Obs) (j m k : ℕ) {h : List Obs}
-    (hh : h ≠ []) :
-    M (incubatorWith life j m k) h =
-      SOA.General.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
-        (lifeKernel (incLife life)) h univ := by
-  rw [← M_composite _ _ _ hh]
-  unfold M Produces
-  rw [incubator_run_eq_composite]
-
-end Incubator
 
 end SOA.Solomonoff

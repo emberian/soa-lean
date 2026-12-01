@@ -3,8 +3,8 @@ import Mathlib
 /-!
 # Temporal agents: stages, lineages, forks, death and forgetting
 
-The toy models of `SOA.lean`, `SOA/Duplication.lean` and `SOA/Forgetful.lean` have no time: an
-observer is a point with a kernel, "duplication" has no Sunday, and "memory loss = death" is the
+The one-shot toy models (`SOA/FourWorld.lean`, `SOA/Duplication.lean`) have no time: an observer
+is a point with a kernel, "duplication" has no Sunday, and "memory loss = death" is the
 definition of the stream. This file is the replacement foundation.
 
 ## The model

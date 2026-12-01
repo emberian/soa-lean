@@ -1,14 +1,13 @@
 import SOA.Problems.Duplication
 import SOA.Problems.Forgetful
 import SOA.Problems.BeautySailor
-import SOA.DutchBooks
 
 /-!
 # Dutch books with a consistent Sunday and one wallet per person
 
-`SOA/DutchBooks.lean` proves the bookability criterion for Hitchcock's protocol with every
-agent pricing the Sunday bet at `1/2` and all the money in one wallet. Here the Sunday credence
-is the agent's own and the wallet is a parameter.
+The bookability criterion for Hitchcock's protocol, with the agent's own Sunday credence and
+the wallet as a parameter. (Pricing every Sunday bet at `1/2` with all the money in one wallet
+is the case `Book Wallet.oneBody (1 / 2) (1 / 2)`.)
 
 ## The protocol
 
@@ -56,15 +55,12 @@ is negative whatever the coin.
   stage before the fork (`incubator_no_shared_stage`), so an incubator observer cannot be
   booked by this protocol at all.
 
-## Against the toy
+## Which slot bridge is safe
 
-* `DutchBooks.soa_dutchBook_iff` ("only the pure slot bridge is safe for the causal egoist") is
-  right for the forward slot bridge (`forwardAgent_oneBody`) and wrong for the backward one,
-  which prices Sunday at `1/3` (`address_causal_bookable`). Census-weighted sure-to-wake
-  bridges are steady: booked causally in one wallet, never booked evidentially.
-* `toy_book_iff` identifies the toy's `DutchBook` with `Book` at Sunday credence `1/2` in
-  `Wallet.oneBody`; the toy's criterion `exists_dutchBook_linear_iff` is that case of
-  `exists_book_iff`.
+"Only the pure slot bridge is safe for the causal egoist" is right for the forward slot bridge
+(`forwardAgent_oneBody`) and wrong for the backward one, which prices Sunday at `1/3`
+(`address_causal_bookable`). Census-weighted sure-to-wake bridges are steady: booked causally
+in one wallet, never booked evidentially.
 
 References: C. Hitchcock, *Beauty and the bets*, Synthese 139 (2004); R. Briggs, *Putting a
 value on Beauty*, Oxford Studies in Epistemology 3 (2010); S. Armstrong, *Anthropic decision
@@ -512,34 +508,44 @@ theorem canonical_selfish :
 
 /-! ### The literal books -/
 
+/-- Briggs's bet (9) with `ε = 1`: Sunday, `-13` on heads, `16` on tails. -/
+def hitchcockSunday : Bet := fun c => match c with | .H => -13 | .T => 16
+/-- Briggs's bet (10) with `ε = 1`: each awakening, `11` on heads, `-9` on tails. -/
+def hitchcockWake : Bet := fun c => match c with | .H => 11 | .T => -9
+
+/-- Briggs's bet (11) with `ε = 1`: Sunday, `17` on heads, `-14` on tails. -/
+def briggsSunday : Bet := fun c => match c with | .H => 17 | .T => -14
+/-- Briggs's bet (12) with `ε = 1`: each awakening, `-19` on heads, `6` on tails. -/
+def briggsWake : Bet := fun c => match c with | .H => -19 | .T => 6
+
 /-- **Hitchcock's book** (Briggs's bets (9), (10), `ε = 1`) against the causal halfer in one
 wallet: she loses `2` whatever the coin. -/
 theorem hitchcock_book :
-    Book Wallet.oneBody (1 / 2) (1 / 2) (1 / 2) (1 / 2) SOA.DutchBooks.hitchcockSunday
-        SOA.DutchBooks.hitchcockWake ∧
-      utility Wallet.oneBody SOA.DutchBooks.hitchcockSunday SOA.DutchBooks.hitchcockWake =
+    Book Wallet.oneBody (1 / 2) (1 / 2) (1 / 2) (1 / 2) hitchcockSunday
+        hitchcockWake ∧
+      utility Wallet.oneBody hitchcockSunday hitchcockWake =
         fun _ => -2 := by
   refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩ <;>
     first
     | (funext c; cases c <;>
-        norm_num [utility, Wallet.oneBody, SOA.DutchBooks.hitchcockSunday,
-          SOA.DutchBooks.hitchcockWake])
-    | norm_num [Accepts, utility, Wallet.oneBody, SOA.DutchBooks.hitchcockSunday,
-        SOA.DutchBooks.hitchcockWake]
+        norm_num [utility, Wallet.oneBody, hitchcockSunday,
+          hitchcockWake])
+    | norm_num [Accepts, utility, Wallet.oneBody, hitchcockSunday,
+        hitchcockWake]
 
 /-- **Briggs's book** (bets (11), (12), `ε = 1`) against the evidential thirder in one wallet. -/
 theorem briggs_book :
-    Book Wallet.oneBody (1 / 2) (1 / 2) (1 / 3) (2 / 3 * 2) SOA.DutchBooks.briggsSunday
-        SOA.DutchBooks.briggsWake ∧
-      utility Wallet.oneBody SOA.DutchBooks.briggsSunday SOA.DutchBooks.briggsWake =
+    Book Wallet.oneBody (1 / 2) (1 / 2) (1 / 3) (2 / 3 * 2) briggsSunday
+        briggsWake ∧
+      utility Wallet.oneBody briggsSunday briggsWake =
         fun _ => -2 := by
   refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩ <;>
     first
     | (funext c; cases c <;>
-        norm_num [utility, Wallet.oneBody, SOA.DutchBooks.briggsSunday,
-          SOA.DutchBooks.briggsWake])
-    | norm_num [Accepts, utility, Wallet.oneBody, SOA.DutchBooks.briggsSunday,
-        SOA.DutchBooks.briggsWake]
+        norm_num [utility, Wallet.oneBody, briggsSunday,
+          briggsWake])
+    | norm_num [Accepts, utility, Wallet.oneBody, briggsSunday,
+        briggsWake]
 
 /-- The backward slot bridge on forgetful Beauty (sure to wake, weight one per stream): `1/3`
 on Sunday and on waking. -/
@@ -559,9 +565,9 @@ theorem address_book :
       (fun c => match c with | .H => 5 | .T => -2) := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> norm_num [Accepts, utility, Wallet.oneBody]
 
-/-- **The backward slot bridge is not safe.** The toy's verdict that the causal slot agent
-cannot be booked is about an agent who buys the Sunday bet at `1/2`: that is the forward slot
-bridge (`forwardAgent_oneBody`). -/
+/-- **The backward slot bridge is not safe.** The verdict that the causal slot agent cannot be
+booked is about an agent who buys the Sunday bet at `1/2`: that is the forward slot bridge
+(`forwardAgent_oneBody`). -/
 theorem address_causal_bookable : (forgetfulAgent address .causal).Bookable Wallet.oneBody := by
   rw [forgetfulAgent_address]
   refine ⟨fun c => match c with | .H => -6 | .T => 7 / 2,
@@ -592,17 +598,6 @@ theorem forwardAgent_oneBody :
       (forwardAgent .evidential).Bookable Wallet.oneBody := by
   rw [forwardAgent_eq_thirder, forwardAgent_eq_thirder]
   exact ⟨canonical_oneBody.1, canonical_oneBody.2.1⟩
-
-/-! ### The toy protocol is one case -/
-
-/-- The toy's Dutch book is a `Book` in one wallet against an agent who prices Sunday's bet at
-`1/2` whatever her awakening rule. -/
-theorem toy_book_iff (dH dT : ℚ) (u₀ u₁ : Bet) :
-    SOA.DutchBooks.DutchBook (SOA.DutchBooks.LinAccepts dH dT) u₀ u₁ ↔
-      Book Wallet.oneBody (1 / 2) (1 / 2) dH dT u₀ u₁ := by
-  simp only [SOA.DutchBooks.DutchBook, SOA.DutchBooks.SundayAccepts, SOA.DutchBooks.LinAccepts,
-    SOA.DutchBooks.net, Book, Accepts, utility, Wallet.oneBody, one_mul]
-  constructor <;> rintro ⟨h0, h1, h2, h3⟩ <;> exact ⟨by linarith, h1, h2, h3⟩
 
 /-- The thirder is not steady, so it is not the agent of any sure-to-wake bridge. -/
 theorem thirder_not_steady (r : Decision) : ¬ (thirder r).Steady := by

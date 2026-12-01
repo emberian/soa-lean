@@ -3,8 +3,9 @@ import Mathlib
 /-!
 # Dutch books at thirder odds for any finite world space
 
-Generalises `SOA.DutchBooks` beyond Hitchcock's protocol, following R. Briggs, *Putting a value
-on Beauty* (2010), §3.4–3.5. Briggs proves immunity at thirder odds and exhibits specific books;
+Dutch books beyond Hitchcock's two-world protocol (`SOA.Problems.Betting`), following
+R. Briggs, *Putting a value on Beauty* (2010), §3.4–3.5. Briggs proves immunity at thirder odds
+and exhibits specific books;
 the exact characterisation `exists_dutchBook_iff` (its `⇐` direction in particular) is this
 file's addition.
 
@@ -52,7 +53,7 @@ The characterisation is in terms of the accepted bets and is exact. Translating 
 credence must be the Thirder Rule's" (causal) or "the Halfer Rule's" (evidential) needs a
 Farkas-type lemma (a linear acceptance rule `d · u > 0` lies inside `{e · u ≥ 0}` only if `d` is
 a nonnegative multiple of `e`); that converse is proved only for two worlds and one state
-(`SOA.DutchBooks.exists_dutchBook_linear_iff`). Bets whose acceptance is evidence about the
+(`SOA.Problems.Betting.exists_book_iff`). Bets whose acceptance is evidence about the
 world, and bets that differ between indistinguishable awakenings, are outside the setting, as
 in Briggs.
 -/

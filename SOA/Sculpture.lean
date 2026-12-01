@@ -1,4 +1,4 @@
-import SOA
+import SOA.FourWorld
 
 /-!
 # The sculpture argument (Armstrong, reply g4xSAciWb5fAYiF8r to Vanessa Kosoy)
@@ -193,7 +193,7 @@ theorem labelled_hasCounterpart {X : Type} (π : X → ℚ) (x : X) :
     HasCounterpart (labelled π) swapLabel (x, .A) := by
   simp [HasCounterpart, labelled, swapLabel, Side.swap]
 
-/-- `SOA.divergentLives` (the Sailor's children of `SOA.lean`) is a labelled kernel. -/
+/-- `SOA.divergentLives` (the Sailor's children of `SOA/FourWorld.lean`) is a labelled kernel. -/
 theorem divergentLives_eq_labelled :
     divergentLives = labelled fun n : ℕ => 1 / ((n : ℚ) + 2) := by
   funext r p

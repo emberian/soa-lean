@@ -1,4 +1,4 @@
-import SOA
+import SOA.Problems.Basic
 import SOA.Problems.Temporal
 
 /-!

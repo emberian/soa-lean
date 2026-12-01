@@ -1,4 +1,4 @@
-import SOA
+import SOA.FourWorld
 
 /-!
 # Sleeping Beauty with duplication (Armstrong, §2.2)

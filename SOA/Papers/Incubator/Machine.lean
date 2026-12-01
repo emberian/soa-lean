@@ -1,11 +1,11 @@
+import SOA.Solomonoff.Decomposition
 import SOA.Solomonoff.LDependence
-import SOA.Solomonoff.Measure
-import SOA
+import SOA.FourWorld
 
 /-!
 # Incubator Sleeping Beauty as a real monotone machine
 
-`SOA.lean` computes Stuart Armstrong's incubator problem with an abstract bridge weight
+`SOA/FourWorld.lean` computes Stuart Armstrong's incubator problem with an abstract bridge weight
 `Bridge.sel`. Here the same problem is a computable monotone machine on fair coin flips, with
 the world part, the bridge part and the life part read off the input tape:
 
@@ -27,6 +27,9 @@ Results (all in `ℝ≥0∞`, for `m + k ≤ 2^j`):
 * `cond_eq_labelPost`: the number is `SOA.labelPost (mix a c slot census)` of the toy model.
 * `universal_incubator`, `universal_thirder_and_halfer`: from any universal machine, universal
   machines whose predictions tend to any of these values (via lane C's `switch`).
+* `incubator_run_eq_composite`, `M_incubator_eq_joint`: the incubator machine is a composite of
+  a world decoder, a bridge decoder and a life machine (`SOA.Solomonoff.Decomposition`), so its
+  semimeasure is a `General.joint`.
 
 Cylinder measures come from `SOA.Solomonoff.Measure` (`tapeMeasure_take_mem_shift_mem`).
 -/
@@ -86,7 +89,7 @@ def bitsVal (l : List Bool) : ℕ := l.foldr (fun b n => b.toNat + 2 * n) 0
 
 /-! The life part: `life r c` is the stream of the observer in room `r` (`true` = room `A`) in a
 world whose coin is `c` (`true` = heads). Given who you are, the coin enters your stream only
-through its reveal, which is the one modelling assumption of `SOA.lean`. -/
+through its reveal, which is the one modelling assumption of `SOA/FourWorld.lean`. -/
 
 /-- Room label, then the coin reveal (Stuart's Figure 1 shape). -/
 def lateReveal (r c : Bool) : List Obs := [wake, label r, reveal c]
@@ -545,7 +548,7 @@ theorem cond_census (j k : ℕ) (hk : 0 < k) (hkj : k ≤ 2 ^ j) :
     ENNReal.inv_mul_cancel h0 h1, mul_one]
 
 /-- **The toy model's number, from a real semimeasure.** The incubator machine's prediction is
-`SOA.labelPost (mix a c slot census)` of `SOA.lean`, with `a = m/2^j`, `c = k/2^j`. -/
+`SOA.labelPost (mix a c slot census)` of `SOA/FourWorld.lean`, with `a = m/2^j`, `c = k/2^j`. -/
 theorem cond_eq_labelPost (j m k : ℕ) (hmk : m + k ≤ 2 ^ j) (hpos : 0 < m + k) :
     cond (incubator j m k) [wake, labelA] [heads] =
       ENNReal.ofReal (labelPost (mix ((m : ℚ) / 2 ^ j) ((k : ℚ) / 2 ^ j) slot census) : ℝ) := by
@@ -615,3 +618,122 @@ theorem universal_thirder_and_halfer {U : MonoMachine Obs} (hU : Universal U) :
 #print axioms cond_eq_labelPost
 
 end SOA.Solomonoff.Incubator
+
+/-! ## The incubator machine is a composite of world, bridge and life -/
+
+open Set
+
+namespace SOA.Solomonoff
+
+namespace Incubator
+
+/-- The incubator's world: the coin and the auxiliary variable, two bits. -/
+def incWorld : PrefixDecoder Unit (Bool × Bool) :=
+  fixedDecoder Unit 2 (f := fun _ p => (p.getD 0 false, p.getD 1 false))
+    (Primrec.pair ((Primrec.list_getD false).comp Primrec.snd (Primrec.const 0))
+      ((Primrec.list_getD false).comp Primrec.snd (Primrec.const 1))).to₂
+
+/-- The bridge's choice in world `(c, s)` from bridge number `x` and index bit `i`: an observer
+`(room, coin)`, or `none`. -/
+def incChoice (m k : ℕ) (c s : Bool) (x : ℕ) (i : Bool) : Option (Bool × Bool) :=
+  if x < m then (if c = true ∧ s ≠ i then none else some (i, c))
+  else if x < m + k then some (if c = true then s else i, c) else none
+
+theorem primrec_bitsVal : Primrec bitsVal := by
+  have hh : Primrec₂ fun (_ : List Bool) (bn : Bool × ℕ) => bn.1.toNat + 2 * bn.2 :=
+    (Primrec.nat_add.comp ((Primrec.dom_finite Bool.toNat).comp Primrec.fst)
+      (Primrec.nat_double.comp Primrec.snd)).comp₂ Primrec₂.right
+  exact (Primrec.list_foldr Primrec.id (Primrec.const 0) hh).of_eq fun p => rfl
+
+/-- The incubator's bridge: `j` bits of bridge number and an index bit. -/
+def incBridge (j m k : ℕ) : PrefixDecoder (Bool × Bool) (Option (Bool × Bool)) :=
+  fixedDecoder (Bool × Bool) (j + 1)
+    (f := fun cs r => incChoice m k cs.1 cs.2 (bitsVal (r.take j)) (r.getD j false)) (by
+      have hc : Primrec fun t : (Bool × Bool) × ℕ × Bool =>
+          incChoice m k t.1.1 t.1.2 t.2.1 t.2.2 := by
+        unfold incChoice
+        refine Primrec.ite (Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd)
+          (Primrec.const m)) (Primrec.dom_finite (fun u : Bool × Bool × Bool =>
+            if u.1 = true ∧ u.2.1 ≠ u.2.2 then none else some (u.2.2, u.1)) |>.comp
+            (Primrec.pair (Primrec.fst.comp Primrec.fst) (Primrec.pair
+              (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd)))) ?_
+        refine Primrec.ite (Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd)
+          (Primrec.const (m + k))) ?_ (Primrec.const none)
+        exact Primrec.dom_finite (fun u : Bool × Bool × Bool =>
+            some (if u.1 = true then u.2.1 else u.2.2, u.1)) |>.comp
+            (Primrec.pair (Primrec.fst.comp Primrec.fst) (Primrec.pair
+              (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd)))
+      exact hc.comp (Primrec.pair Primrec.fst (Primrec.pair
+        (primrec_bitsVal.comp (Primrec.list_take.comp (Primrec.const j) Primrec.snd))
+        ((Primrec.list_getD false).comp Primrec.snd (Primrec.const j)))))
+
+/-- The incubator's life machine: observer `(r, c)` outputs `life r c`. -/
+def incLife (life : Bool → Bool → List Obs) : ParamMachine (Bool × Bool) Obs where
+  run rc _ := life rc.1 rc.2
+  mono _ _ _ _ := List.prefix_refl _
+  comp := ((Primrec.dom_finite fun rc : Bool × Bool => life rc.1 rc.2).comp Primrec.fst).to_comp
+
+/-- **The incubator machine is a composite** of a two-bit world, a `(j + 1)`-bit bridge and the
+observers' lives. -/
+theorem incubator_run_eq_composite (life : Bool → Bool → List Obs) (j m k : ℕ) :
+    (incubatorWith life j m k).run = (composite incWorld (incBridge j m k) (incLife life)).run := by
+  funext p
+  change incRun life j m k p = compositeRun incWorld (incBridge j m k) (incLife life) p
+  by_cases hp2 : 2 ≤ p.length
+  · have hW : incWorld.run () p = some ((p.getD 0 false, p.getD 1 false), 2) := by
+      simp [incWorld, fixedDecoder, hp2, List.getD_eq_getElem?_getD]
+    rw [compositeRun_of_run hW]
+    by_cases hp : j + 3 ≤ p.length
+    · have hlen : j + 1 ≤ (p.drop 2).length := by simp; omega
+      have hx : bitsVal (((p.drop 2).take (j + 1)).take j) = bridgeBits j p := by
+        rw [List.take_take, min_eq_left (Nat.le_succ j)]
+        rfl
+      have hi : ((p.drop 2).take (j + 1)).getD j false = p.getD (j + 2) false := by
+        simp only [List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop]
+        simp [add_comm]
+      have hB : (incBridge j m k).run (p.getD 0 false, p.getD 1 false) (p.drop 2) =
+          some (incChoice m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p)
+            (p.getD (j + 2) false), j + 1) := by
+        simp only [incBridge, fixedDecoder, hlen, ite_true]
+        rw [hx, hi]
+      unfold incRun
+      simp only [hp, ↓reduceIte]
+      rcases hC : incChoice m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p)
+          (p.getD (j + 2) false) with _ | ⟨r, c⟩
+      · rw [hC] at hB
+        rw [afterWorld_eq_nil fun o j => by rw [hB]; simp]
+        unfold incChoice at hC
+        unfold decode slotOut
+        split_ifs at hC ⊢ <;> simp_all
+      · rw [hC] at hB
+        rw [afterWorld_of_run hB]
+        change _ = life r c
+        unfold incChoice at hC
+        unfold decode slotOut censusOut
+        split_ifs at hC ⊢ <;> simp_all
+    · have hB : (incBridge j m k).run (p.getD 0 false, p.getD 1 false) (p.drop 2) = none := by
+        have : ¬ j + 1 ≤ (p.drop 2).length := by simp only [List.length_drop]; omega
+        simp only [incBridge, fixedDecoder, this, ↓reduceIte]
+      rw [afterWorld_eq_nil fun o j => by rw [hB]; simp]
+      unfold incRun
+      simp only [hp, ↓reduceIte]
+  · have hW : incWorld.run () p = none := by
+      simp [incWorld, fixedDecoder, hp2]
+    rw [compositeRun_of_none hW]
+    unfold incRun
+    have : ¬ j + 3 ≤ p.length := by omega
+    simp only [this, ↓reduceIte]
+
+/-- So the incubator's semimeasure is a `General.joint` of its world, bridge and life parts. -/
+theorem M_incubator_eq_joint (life : Bool → Bool → List Obs) (j m k : ℕ) {h : List Obs}
+    (hh : h ≠ []) :
+    M (incubatorWith life j m k) h =
+      SOA.General.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
+        (lifeKernel (incLife life)) h univ := by
+  rw [← M_composite _ _ _ hh]
+  unfold M Produces
+  rw [incubator_run_eq_composite]
+
+end Incubator
+
+end SOA.Solomonoff
