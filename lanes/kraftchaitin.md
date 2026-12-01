@@ -59,3 +59,55 @@ thousands of lines of noise). Logs in `lanes/kraftchaitin-logs/`.
   has `SOA.Solomonoff.twoPowNeg_add_natCast` with the factors in the other order. One of them
   should move next to `twoPowNeg` in Complexity.lean.
 - Source attributions in the two module docstrings are from memory and say so.
+
+# Round 2: universal semimeasure, conditional complexity, symmetry of information
+
+New files (all green, curated linters clean, axioms = propext/Classical.choice/Quot.sound):
+`SOA/Solomonoff/TwoPowNeg.lean`, `DiscreteSemimeasure.lean`, `ConditionalComplexity.lean`,
+`SymmetryOfInformation.lean`. Build: `lake build SOA.Solomonoff.SymmetryOfInformation`.
+
+## DiscreteSemimeasure.lean
+- `stageEval hf s a` for any `Partrec f`: step-bounded evaluation with sound / complete / mono /
+  primrec lemmas. Every later construction uses it instead of raw `Code.evaln`.
+- `LowerSemicomputable.of_iSup` (running maximum of rationals, `runMax`).
+- `PrefixMachine.lowerSemicomputable_twoPowNeg_KP` (every prefix machine, not only optimal).
+- `IsUniversalSemimeasure`; `Optimal.isUniversalSemimeasure`;
+  `Universal.isUniversalSemimeasure_M_singleton`.
+- `PrefixMachine.tsum_programs_le_M` (from `tapeMeasure_exists_prefix_mem` in Measure.lean) and
+  `Optimal.tsum_programs_le`: the sum form of the coding theorem. This is what the hard direction
+  of symmetry of information needs.
+
+## ConditionalComplexity.lean
+- `CondPrefixMachine γ β`, `K`, `Optimal`.
+- Universal machine by *trimming*: program `0ⁿ1q` runs code `n` on `(z, q)`; `q` is accepted at a
+  stage where it has halted and no comparable word has (`Trim.clash` checks all words with
+  `encode q' < s`; `Code.evaln_bound` makes that enough). Prefix-free for every code, identity on
+  codes that are already prefix-free. `universal_optimal`.
+- `CondPrefixMachine.ofRequests`, `K_ofRequests_le`: Kraft–Chaitin uniformly in the condition
+  (`computable₂_free`, `computable₂_code`). KraftChaitin.lean's `computable_free/code` are the
+  constant-parameter case and could be derived from these.
+- `Optimal.K_le_KP`, `K_lt_top`, `K_self_le`; `PrefixMachine.exists_lt_KP`.
+
+## SymmetryOfInformation.lean
+- Easy: `PrefixMachine.pairWith` (stage machine; split point found with `Nat.findGreatest`),
+  `Optimal.KP_pair_le` (condition `(x, p)`, any program `p` of `x`), `KP_pair_le_length`.
+- Hard: `SymmetryOfInformation.requests`, `tsum_reqWeight_requests_le`,
+  `Optimal.exists_condPrefixMachine`. Works because the allocator refuses overflowing requests,
+  so the machine is prefix-free also under wrong guesses `k ≠ K(x)`.
+- `symmetry_of_information`.
+
+## Dedupe of `twoPowNeg (k + c)`
+Canonical: `SOA.Solomonoff.twoPowNeg_add (a b : ℕ∞)` in TwoPowNeg.lean (imports only Complexity).
+Call sites to switch (not edited by me):
+- `SOA/ContentAddressed.lean`: definition `twoPowNeg_add_nat` (line ~1037) and its uses
+  (`rw [testWeight, testWeight, ← twoPowNeg_add_nat]`, line ~1052, and any later ones);
+  replacement: `twoPowNeg_add` + `twoPowNeg_coe` + `mul_comm`.
+- `SOA/Solomonoff/Coding.lean`: definition `twoPowNeg_add_natCast` and its one use in
+  `PrefixMachine.Optimal.le_twoPowNeg_KP`; replacement: `twoPowNeg_add` + `twoPowNeg_coe`.
+TwoPowNeg.lean ends with an `example` deriving the ContentAddressed form.
+
+## Not done
+- `K(y | x*)` vs `K(y | x, K(x))` equivalence as a stated theorem (the easy direction is proved
+  for the condition `(x, p)` with `p` any program, which covers `x*`).
+- Chain rule variants with logarithmic terms for plain conditions `K(y | x)`; conditional coding
+  theorem; mutual information.

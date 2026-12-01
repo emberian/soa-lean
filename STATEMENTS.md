@@ -3068,6 +3068,151 @@ theorem labelPost_mix_eq_credAfter {a c : ℚ} (hc : 0 ≤ c) (hac : 0 < a + c) 
 ```
 
 
+## `SOA/DutchBooksGeneral.lean`
+
+```lean
+theorem for any finite world space
+```
+
+```lean
+lemma (a linear acceptance rule `d · u > 0` lies inside `{e · u ≥ 0}` only if `d` is
+a nonnegative multiple of `e`); that converse is proved only for two worlds and one state
+(`SOA.DutchBooks.exists_dutchBook_linear_iff`). Bets whose acceptance is evidence about the
+world, and bets that differ between indistinguishable awakenings, are outside the setting, as
+in Briggs.
+-/
+```
+
+```lean
+/-- Prior expectation of a bet. -/
+def priorEV (cr : W → ℚ) (u : W → ℚ) : ℚ := ∑ w, cr w * u w
+```
+
+```lean
+/-- Thirder value of a bet offered at every awakening in state `s`. -/
+def thirderValue (cr : W → ℚ) (n : W → S → ℕ) (s : S) (u : W → ℚ) : ℚ :=
+  ∑ w, cr w * n w s * u w
+```
+
+```lean
+/-- A book: `a` Sunday bets and `b` awakening bets, the `k`-th offered in state `st k`. -/
+structure Book (W S : Type*) (a b : ℕ) where
+  /-- Sunday bets. -/
+  sun : Fin a → W → ℚ
+  /-- The state in which each awakening bet is offered. -/
+  st : Fin b → S
+  /-- Awakening bets. -/
+  wake : Fin b → W → ℚ
+```
+
+```lean
+/-- Net payoff in world `w`: each awakening bet is paid once per awakening in its state. -/
+def Book.net {a b : ℕ} (n : W → S → ℕ) (B : Book W S a b) (w : W) : ℚ :=
+  ∑ i, B.sun i w + ∑ k, (n w (B.st k) : ℚ) * B.wake k w
+```
+
+```lean
+/-- A Dutch book against the awakening acceptance rule `accepts`. -/
+def IsDutchBook {a b : ℕ} (cr : W → ℚ) (n : W → S → ℕ) (accepts : S → (W → ℚ) → Prop)
+    (B : Book W S a b) : Prop :=
+  (∀ i, 0 < priorEV cr (B.sun i)) ∧ (∀ k, accepts (B.st k) (B.wake k)) ∧ ∀ w, B.net n w < 0
+```
+
+```lean
+/-- The prior expectation of the net payoff splits into Sunday expectations and thirder
+values. -/
+theorem sum_cr_mul_net {a b : ℕ} (cr : W → ℚ) (n : W → S → ℕ) (B : Book W S a b) :
+    ∑ w, cr w * B.net n w =
+      ∑ i, priorEV cr (B.sun i) + ∑ k, thirderValue cr n (B.st k) (B.wake k)
+```
+
+```lean
+/-- **Briggs's immunity theorem.** A Dutch book exists iff some accepted awakening bet has
+negative thirder value. -/
+theorem exists_dutchBook_iff (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w) (hpos : 0 < ∑ w, cr w)
+    (n : W → S → ℕ) (accepts : S → (W → ℚ) → Prop) :
+    (∃ a b, ∃ B : Book W S a b, IsDutchBook cr n accepts B) ↔
+      ∃ s u, accepts s u ∧ thirderValue cr n s u < 0
+```
+
+```lean
+/-- **Thirder odds are immune**: accepting only bets with nonnegative thirder value. -/
+theorem not_isDutchBook_of_thirderOdds (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w)
+    (hpos : 0 < ∑ w, cr w) (n : W → S → ℕ) {accepts : S → (W → ℚ) → Prop}
+    (h : ∀ s u, accepts s u → 0 ≤ thirderValue cr n s u) {a b : ℕ} (B : Book W S a b) :
+    ¬ IsDutchBook cr n accepts B := fun hB =>
+  let ⟨_, _, hacc, hlt⟩ := (exists_dutchBook_iff cr hcr hpos n accepts).1 ⟨a, b, B, hB⟩
+  (h _ _ hacc).not_gt hlt
+```
+
+```lean
+/-- A causal agent: accept iff the credence-weighted payoff at this awakening is positive. -/
+def CdtAccepts (q : S → W → ℚ) (s : S) (u : W → ℚ) : Prop := 0 < ∑ w, q s w * u w
+```
+
+```lean
+/-- An evidential agent: the payoff is collected at all `n w s` linked awakenings. -/
+def EdtAccepts (q : S → W → ℚ) (n : W → S → ℕ) (s : S) (u : W → ℚ) : Prop :=
+  0 < ∑ w, q s w * n w s * u w
+```
+
+```lean
+/-- Thirder-Rule credence in world `w` at an awakening in state `s`. -/
+def thirderRule (cr : W → ℚ) (n : W → S → ℕ) (s : S) (w : W) : ℚ :=
+  cr w * n w s / ∑ w', cr w' * n w' s
+```
+
+```lean
+/-- Halfer-Rule credence: the prior conditioned on the worlds containing state `s`. -/
+def halferRule (cr : W → ℚ) (n : W → S → ℕ) (s : S) (w : W) : ℚ :=
+  (if n w s = 0 then 0 else cr w) / ∑ w', (if n w' s = 0 then 0 else cr w')
+```
+
+```lean
+/-- **Causal + Thirder Rule is immune** (Briggs §3.5). -/
+theorem not_isDutchBook_cdt_thirderRule (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w)
+    (hpos : 0 < ∑ w, cr w) (n : W → S → ℕ) {a b : ℕ} (B : Book W S a b) :
+    ¬ IsDutchBook cr n (CdtAccepts (thirderRule cr n)) B
+```
+
+```lean
+/-- **Evidential + Halfer Rule is immune** (Briggs §3.5). -/
+theorem not_isDutchBook_edt_halferRule (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w)
+    (hpos : 0 < ∑ w, cr w) (n : W → S → ℕ) {a b : ℕ} (B : Book W S a b) :
+    ¬ IsDutchBook cr n (EdtAccepts (halferRule cr n) n) B
+```
+
+```lean
+/-- Two states: an unlabelled awakening, and the moment after being told "Monday". -/
+inductive SBState
+  | awake
+  | toldMonday
+```
+
+```lean
+/-- Awakenings: heads one, tails two; "told Monday" happens once in either world. Worlds:
+`true` = heads. -/
+def sbN : Bool → SBState → ℕ
+  | true, .awake => 1
+  | false, .awake => 2
+  | _, .toldMonday => 1
+```
+
+```lean
+/-- Lewis's causal credences: `1/2` on waking, `2/3` after "Monday". -/
+def lewisQ : SBState → Bool → ℚ
+  | .awake, w => bif w then 1 / 2 else 1 / 2
+  | .toldMonday, w => bif w then 2 / 3 else 1 / 3
+```
+
+```lean
+/-- **Lewis's `P+(HEADS) = 2/3` is Dutch-bookable** (with a fair-coin prior). -/
+theorem lewis_told_monday_bookable :
+    ∃ a b, ∃ B : Book Bool SBState a b,
+      IsDutchBook (fun _ => (1 : ℚ) / 2) sbN (CdtAccepts lewisQ) B
+```
+
+
 ## `SOA/FNC.lean`
 
 ```lean
@@ -5068,6 +5213,305 @@ theorem fnc_infiniteBeauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
         (fun _ => ε) {true}) atTop (𝓝 2⁻¹)
 ```
 
+```lean
+/-- An agent of Infinite Sleeping Beauty: `(galaxy, room)`, with room `false` = room 1. -/
+abbrev Agent := ℕ × Bool
+```
+
+```lean
+/-- Heads (`true`): every galaxy has a Beauty in room 1 only; tails: in both rooms. -/
+def isbAlive (w : Bool) (x : Agent) : Prop := w = false ∨ x.2 = false
+```
+
+```lean
+/-- A finite window of the infinite world: room 1 of the first `a` galaxies and room 2 of the
+first `b`. Every agent lies in all large enough windows of the family `a = α(k+1)`,
+`b = β(k+1)` (`mem_window_eventually`). -/
+def window (a b : ℕ) : Finset Agent := range a ×ˢ {false} ∪ range b ×ˢ {true}
+```
+
+```lean
+/-- The Beauties of world `w` inside the window. -/
+def isbRef (a b : ℕ) (w : Bool) : Finset Agent := (window a b).filter (isbAlive w)
+```
+
+```lean
+theorem isbRef_true (a b : ℕ) : isbRef a b true = range a ×ˢ {false}
+```
+
+```lean
+theorem isbRef_false (a b : ℕ) : isbRef a b false = window a b
+```
+
+```lean
+theorem card_isbRef_true (a b : ℕ) : (isbRef a b true).card = a
+```
+
+```lean
+theorem card_isbRef_false (a b : ℕ) : (isbRef a b false).card = a + b
+```
+
+```lean
+/-- The windows `α(k+1) × β(k+1)` exhaust the infinite population. -/
+theorem mem_window_eventually {α β : ℕ} (hα : 0 < α) (hβ : 0 < β) (x : Agent) :
+    ∀ᶠ k in atTop, x ∈ window (α * (k + 1)) (β * (k + 1))
+```
+
+```lean
+theorem inv_div_inv_add {x y : ℝ≥0∞} (hx0 : x ≠ 0) (hxt : x ≠ ∞) (hy0 : y ≠ 0) (hyt : y ≠ ∞) :
+    x⁻¹ / (x⁻¹ + y⁻¹) = y / (x + y)
+```
+
+```lean
+/-- **SIA on a window**: `a` heads-Beauties against `a + b` tails-Beauties give heads
+`a/(2a + b)`. Along the exhausting windows `α(k+1) × β(k+1)` this is the constant
+`α/(2α + β)`: every rational in `(0, 1/2)` is the SIA "answer" for the *same* infinite world,
+depending only on how it is exhausted (post III, problem 2). -/
+theorem countPost_window (a b : ℕ) :
+    countPost (General.uniform Bool) (fun w => (isbRef a b w).card) {true} =
+      (a : ℝ≥0∞) / (2 * a + b)
+```
+
+```lean
+/-- **SSA on a window**, reference class "the Beauties", for "I am the Beauty in room 1 of
+galaxy 0": heads `(a + b)/(2a + b)`; along exhausting windows any rational in `(1/2, 1)`.
+SSA's `|D|/|C|` ratios are `1/∞` in the infinite world, and their truncations depend on the
+exhaustion. -/
+theorem ssaPost_window {a : ℕ} (ha : 0 < a) (b : ℕ) :
+    General.ssaPost (General.uniform Bool) (isbRef a b) ((0 : ℕ), false) {true} =
+      ((a + b : ℕ) : ℝ≥0∞) / (2 * a + b)
+```
+
+```lean
+/-- The galaxy pairing `α = β` gives SIA `1/3` and SSA (room 1) `2/3`; `α = 2β` gives `2/5` and
+`3/5`: the infinite world does not determine either theory's answer. -/
+theorem window_answers_differ :
+    countPost (General.uniform Bool) (fun w => (isbRef 1 1 w).card) {true} = 3⁻¹ ∧
+      countPost (General.uniform Bool) (fun w => (isbRef 2 1 w).card) {true} = 2 / 5 ∧
+      General.ssaPost (General.uniform Bool) (isbRef 1 1) ((0 : ℕ), false) {true} = 2 / 3 ∧
+      General.ssaPost (General.uniform Bool) (isbRef 2 1) ((0 : ℕ), false) {true} = 3 / 5
+```
+
+```lean
+/-- The scaled windows give the same answer at every stage `k`, so each scale is an
+exhaustion with its own SIA limit. -/
+theorem countPost_window_scale (α β k : ℕ) :
+    countPost (General.uniform Bool) (fun w => (isbRef (α * (k + 1)) (β * (k + 1)) w).card)
+      {true} = countPost (General.uniform Bool) (fun w => (isbRef α β w).card) {true}
+```
+
+```lean
+/-- **D-SIA cannot tell Armstrong's "errors" from a choice of aggregation.** The window
+frequencies of `window a b` in the tails world, `(a/(a+b), b/(a+b))`, are exactly
+`errorsQ ε true` with `ε = (a - b)/(a + b)`. -/
+theorem errorsQ_window {a b : ℕ} (h : 0 < a + b) :
+    errorsQ (((a : ℝ) - b) / (a + b)) true = ![(a : ℝ) / (a + b), (b : ℝ) / (a + b)]
+```
+
+```lean
+/-- **D-SIA's answer for Infinite Sleeping Beauty depends on the aggregation, within
+`[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`DSIA.dsiaPost_errors`) for room-1 frequency
+`(1 + ε)/2`, which is at least `1/2` and at most `2/3`, with `2/3` exactly at the galaxy
+pairing `ε = 0`. C-SIA's window answers instead range over all of `(1/2, 1)` for tails
+(`countPost_window`). -/
+theorem dsiaPost_errors_mem {ε : ℝ} (h : ε ^ 2 ≤ 1) :
+    1 / 2 ≤ dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ∧
+      dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ≤ 2 / 3 ∧
+      (dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / 3 ↔ ε = 0)
+```
+
+```lean
+/-- A modal (most probable) type of `q`. -/
+noncomputable def mode (q : A → ℝ) : A := (exists_max_image univ q univ_nonempty).choose
+```
+
+```lean
+theorem le_mode (q : A → ℝ) (a : A) : q a ≤ q (mode q)
+```
+
+```lean
+/-- Armstrong's `λ ⋆ q`: if the modal type has probability below `λ`, raise it to `λ` and scale
+the others by `C = (1 - λ)/(1 - q(mode))`. -/
+noncomputable def lamStar (lam : ℝ) (q : A → ℝ) : A → ℝ :=
+  if lam ≤ q (mode q) then q
+  else fun a => if a = mode q then lam else (1 - lam) / (1 - q (mode q)) * q a
+```
+
+```lean
+theorem simpson_eq_mode_add (f : A → ℝ) (m : A) :
+    simpson f = f m ^ 2 + ∑ a ∈ univ.erase m, f a ^ 2
+```
+
+```lean
+/-- `λ ⋆ q` is modally controlled: its modal value is at least `λ` (when `λ ≤ 1`... and in
+fact whenever it changes `q`). -/
+theorem lamStar_mode_ge (lam : ℝ) (q : A → ℝ) : lam ≤ lamStar lam q (mode q)
+```
+
+```lean
+/-- `λ ⋆ q = q` once `λ` is below the modal probability: the approximation is eventually exact
+in every world as `λ → 0`. -/
+theorem lamStar_of_le {lam : ℝ} {q : A → ℝ} (h : lam ≤ q (mode q)) : lamStar lam q = q
+```
+
+```lean
+theorem lamStar_of_lt {lam : ℝ} {q : A → ℝ} (h : q (mode q) < lam) :
+    lamStar lam q = fun a => if a = mode q then lam else (1 - lam) / (1 - q (mode q)) * q a
+```
+
+```lean
+theorem sum_lamStar_of_lt {lam : ℝ} {q : A → ℝ} (h : q (mode q) < lam) (g : ℝ → ℝ) :
+    ∑ a, g (lamStar lam q a) =
+      g lam + ∑ a ∈ univ.erase (mode q), g ((1 - lam) / (1 - q (mode q)) * q a)
+```
+
+```lean
+/-- `λ ⋆ q` is a probability distribution. -/
+theorem lamStar_sum {lam : ℝ} (hl : lam ≤ 1) {q : A → ℝ} (hq1 : ∑ a, q a = 1) :
+    ∑ a, lamStar lam q a = 1
+```
+
+```lean
+/-- **`λ ⋆ q` approximates from below**: its D-SIA reweighting `1/(λ⋆q)²` never exceeds
+`1/q²`, because `(λ⋆q)² ≥ q²`. -/
+theorem simpson_le_lamStar {lam : ℝ} (hl : lam ≤ 1) {q : A → ℝ} (hq : ∀ a, 0 ≤ q a)
+    (hq1 : ∑ a, q a = 1) : simpson q ≤ simpson (lamStar lam q)
+```
+
+```lean
+theorem mode_pos {q : A → ℝ} (hq1 : ∑ a, q a = 1) : 0 < q (mode q)
+```
+
+```lean
+theorem simpson_pos {q : A → ℝ} (hq : ∀ a, 0 ≤ q a) (hq1 : ∑ a, q a = 1) : 0 < simpson q
+```
+
+```lean
+/-- D-SIA's weight of world `w` (world `w` has its own finite set of agent types `B w`): prior `p w` times `1/q_w²`. -/
+noncomputable def dsiaW (p : W → ℝ≥0∞) (q : (w : W) → B w → ℝ) (w : W) : ℝ≥0∞ :=
+  p w * ENNReal.ofReal (simpson (q w))⁻¹
+```
+
+```lean
+/-- D-SIA's posterior over countably many worlds, `Σ_{w ∈ E} p(w)/q_w² / Σ_w p(w)/q_w²`
+(integrals against counting measure are sums, `lintegral_count`). -/
+noncomputable def dsiaPostC (p : W → ℝ≥0∞) (q : (w : W) → B w → ℝ) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, dsiaW p q w ∂Measure.count) / ∫⁻ w, dsiaW p q w ∂Measure.count
+```
+
+```lean
+/-- **Modal control makes D-SIA well defined for every prior** (Armstrong): if every world has
+a type of probability at least `λ > 0`, the total D-SIA weight is at most `1/λ²` times the
+total prior. -/
+theorem lintegral_dsiaW_le {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} {lam : ℝ} (hl : 0 < lam)
+    (hmod : ∀ w, ∃ a, lam ≤ q w a) :
+    ∫⁻ w, dsiaW p q w ∂Measure.count ≤ (∫⁻ w, p w ∂Measure.count) * ENNReal.ofReal (lam ^ 2)⁻¹
+```
+
+```lean
+/-- The `λ ⋆ q` weights are below the D-SIA weights and eventually equal to them as `λ → 0`. -/
+theorem dsiaW_lamStar_le {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (hq : ∀ w (a : B w), 0 ≤ q w a)
+    (hq1 : ∀ w, ∑ a, q w a = 1) {lam : ℝ} (hl : lam ≤ 1) (w : W) :
+    dsiaW p (fun w => lamStar lam (q w)) w ≤ dsiaW p q w
+```
+
+```lean
+/-- **Armstrong's approximation from below.** Replace every `q_w` by `λ ⋆ q_w` (each stage is
+modally controlled, so well defined by `lintegral_dsiaW_le`) and let `λ → 0⁺`. If D-SIA is
+well defined for the original `q` (finite nonzero total), the approximations converge to it. -/
+theorem tendsto_dsiaPostC_lamStar {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (hq : ∀ w (a : B w), 0 ≤ q w a)
+    (hq1 : ∀ w, ∑ a, q w a = 1) (hfin : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ ∞)
+    (hpos : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ 0) (E : Set W) :
+    Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0)
+      (𝓝 (dsiaPostC p q E))
+```
+
+```lean
+/-- **When D-SIA itself diverges, the approximations do not converge to a distribution**:
+every set of worlds with finite D-SIA weight loses all its probability as `λ → 0⁺`. -/
+theorem tendsto_dsiaPostC_lamStar_zero {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (hq : ∀ w (a : B w), 0 ≤ q w a)
+    (hq1 : ∀ w, ∑ a, q w a = 1) (hinf : ∫⁻ w, dsiaW p q w ∂Measure.count = ∞) {E : Set W}
+    (hE : ∫⁻ w in E, dsiaW p q w ∂Measure.count ≠ ∞) :
+    Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0) (𝓝 0)
+```
+
+```lean
+/-- **Armstrong's divergent example defeats D-SIA too** (he says so: uniform `q_w` is C-SIA).
+World `m` (prior `2⁻ᵐ`) has `4ᵐ` equiprobable types, so its D-SIA weight is `2ᵐ`; the total
+is infinite, and the modally controlled approximations `λ ⋆ q` lose every world's probability
+as `λ → 0⁺`. This is the non-vacuity instance for `tendsto_dsiaPostC_lamStar_zero`. -/
+theorem dsia_fourPow :
+    ∫⁻ m, dsiaW (fun m : ℕ => 2⁻¹ ^ m) (fun m => unif (univ : Finset (Fin (4 ^ m)))) m
+        ∂Measure.count = ∞ ∧
+      ∀ m₀ : ℕ, Tendsto (fun lam => dsiaPostC (fun m : ℕ => 2⁻¹ ^ m)
+        (fun m => lamStar lam (unif (univ : Finset (Fin (4 ^ m))))) {m₀}) (𝓝[>] 0) (𝓝 0)
+```
+
+```lean
+/-- `P_L`-weight of "world in `E`, output stream begins with `h`" for a bridge over countably
+many candidate observers (`General.joint` with a sum over all observers). -/
+noncomputable def tjoint (μ : Measure W) (b : General.Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (E : Set W) : ℝ≥0∞ :=
+  ∫⁻ w in E, ∑' o, b.sel w o * K o h ∂μ
+```
+
+```lean
+theorem tjoint_eq_joint [Fintype O] (μ : Measure W) (b : General.Bridge W O)
+    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) : tjoint μ b K h E = General.joint μ b K h E
+```
+
+```lean
+/-- **No population, finite or infinite, gives a world more than its prior.** A bridge is a set
+of programs reading the world, so its weights on the observers of one world obey Kraft's
+inequality, `∑ₒ sel w o ≤ 1`; with life weights at most `1` the `P_L`-weight of any event is at
+most its prior. -/
+theorem tjoint_le (μ : Measure W) (b : General.Bridge W O) (hb : ∀ w, ∑' o, b.sel w o ≤ 1)
+    (K : O → H → ℝ≥0∞) (h : H) (hK : ∀ o, K o h ≤ 1) (E : Set W) : tjoint μ b K h E ≤ μ E
+```
+
+```lean
+/-- The world copied once for each index `i : I` (`I` finite or countably infinite), with a
+code of weight `c i` for the copy index. -/
+noncomputable def copied {I : Type*} (c : I → ℝ≥0∞) (b : General.Bridge W O) : General.Bridge W (I × O) :=
+  ⟨fun w io => c io.1 * b.sel w io.2⟩
+```
+
+```lean
+/-- **Copies cash out only through observations.** If copy `i`'s observers live `K i`, the
+copied world's weight is the code-weighted average of the single world's weights: the
+population enters only through what the copies observe. -/
+theorem tjoint_copied {I : Type*} [Countable I] [Countable O] (μ : Measure W)
+    (c : I → ℝ≥0∞) (b : General.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
+    (K : I → O → H → ℝ≥0∞) (h : H) (E : Set W) :
+    tjoint μ (copied c b) (fun io => K io.1 io.2) h E = ∑' i, c i * tjoint μ b (K i) h E
+```
+
+```lean
+/-- **SOA is indifferent between one world, `n` copies and infinitely many copies**, when
+the copies observe alike: with any complete code for the copy index (`∑ c = 1`; e.g. `1/n` for
+`n` copies, `2^{-(i+1)}` for infinitely many) the weight equals the single world's, for every
+event and history. -/
+theorem tjoint_copied_same {I : Type*} [Countable I] [Countable O] (μ : Measure W)
+    {c : I → ℝ≥0∞} (hc : ∑' i, c i = 1) (b : General.Bridge W O)
+    (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
+    tjoint μ (copied c b) (fun io => K io.2) h E = tjoint μ b K h E
+```
+
+```lean
+/-- A complete code for infinitely many copies: `2^{-(i+1)}`. -/
+theorem tsum_halves : ∑' i : ℕ, (2⁻¹ : ℝ≥0∞) ^ (i + 1) = 1
+```
+
+```lean
+/-- **SIA's bridge is not a program**: weight `1` on every one of infinitely many copies breaks
+Kraft's inequality and gives the copied world infinite weight whenever the single world has
+positive weight. -/
+theorem tjoint_copied_one_eq_top {I : Type*} [Countable I] [Infinite I] [Countable O]
+    (μ : Measure W) (b : General.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
+    (K : O → H → ℝ≥0∞) (h : H) (E : Set W) (hpos : tjoint μ b K h E ≠ 0) :
+    tjoint μ (copied (fun _ : I => 1) b) (fun io => K io.2) h E = ∞
+```
+
 
 ## `SOA/InfoCriterion.lean`
 
@@ -6240,6 +6684,255 @@ theorem halfKilled_posteriors :
 ```
 
 
+## `SOA/Simulation.lean`
+
+```lean
+lemma (§IV)
+```
+
+```lean
+lemma -/
+```
+
+```lean
+/-- Bostrom's `(*)`: the fraction of observers with human-type experiences who are simulated. -/
+noncomputable def fsim (fP fI NI : ℝ) : ℝ :=
+  fP * fI * NI / (fP * fI * NI + 1)
+```
+
+```lean
+/-- `(*)` from the counts: `f_P N H` simulated observers per `f_P N H + H` observers, with
+`N = f_I N_I` and `H > 0` observers per history (simulated or not). -/
+theorem fsim_of_counts (fP fI NI H : ℝ) (hH : 0 < H) (hx : 0 ≤ fP * fI * NI) :
+    fP * (fI * NI) * H / (fP * (fI * NI) * H + H) = fsim fP fI NI
+```
+
+```lean
+/-- **Bostrom's trilemma.** For all `δ, ε > 0` there is an `M` such that if posthuman
+civilisations run at least `M` simulations each, then `f_P ≤ δ` (1), `f_I ≤ δ` (2), or
+`f_sim ≥ 1 - ε` (3). -/
+theorem trilemma {δ ε : ℝ} (hδ : 0 < δ) (hε : 0 < ε) :
+    ∃ M : ℝ, ∀ fP fI NI : ℝ, M ≤ NI → fP ≤ δ ∨ fI ≤ δ ∨ 1 - ε ≤ fsim fP fI NI
+```
+
+```lean
+/-- The bridge weight on the simulated observers of world `w`. -/
+noncomputable def simWeight (b : General.Bridge W O) (sim : W → O → Prop)
+    [∀ w o, Decidable (sim w o)]
+    (w : W) : ℝ≥0∞ :=
+  ∑ o, if sim w o then b.sel w o else 0
+```
+
+```lean
+/-- The bridge weight on all observers of world `w`. -/
+noncomputable def totalWeight (b : General.Bridge W O) (w : W) : ℝ≥0∞ :=
+  ∑ o, b.sel w o
+```
+
+```lean
+/-- The credence of being simulated, given that the world lies in `E`: the bridge weight of
+simulated observers over the weight of all observers, for a history all of them share. -/
+noncomputable def simPost (μ : Measure W) (b : General.Bridge W O) (sim : W → O → Prop)
+    [∀ w o, Decidable (sim w o)] (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, simWeight b sim w ∂μ) / ∫⁻ w in E, totalWeight b w ∂μ
+```
+
+```lean
+/-- A bridge whose simulated weight is the fraction `x` of its total weight in every world of
+`E` gives credence `x`. -/
+theorem simPost_eq_of_proportional (μ : Measure W) (b : General.Bridge W O) {E : Set W}
+    (hE : MeasurableSet E) {x : ℝ≥0∞} (hx : x ≠ ⊤)
+    (hprop : ∀ w ∈ E, simWeight b sim w = x * totalWeight b w)
+    (h0 : ∫⁻ w in E, totalWeight b w ∂μ ≠ 0) (ht : ∫⁻ w in E, totalWeight b w ∂μ ≠ ⊤) :
+    simPost μ b sim E = x
+```
+
+```lean
+/-- Bostrom's `f_sim` in world `w`: the fraction of the observers-like-you who are simulated. -/
+noncomputable def simFrac (R : W → Finset O) (w : W) : ℝ≥0∞ :=
+  ((R w).filter (sim w)).card / (R w).card
+```
+
+```lean
+theorem sum_ite_mem_filter (R : W → Finset O) (w : W) (c : ℝ≥0∞) :
+    (∑ o, if sim w o then (if o ∈ R w then c else 0) else 0) = ((R w).filter (sim w)).card * c
+```
+
+```lean
+theorem simWeight_censusBridge (R : W → Finset O) (w : W) :
+    simWeight (General.censusBridge R) sim w = simFrac sim R w
+```
+
+```lean
+/-- **The census over all observers-like-you is the bland indifference principle.**
+Conditional on worlds with `f_sim = x`, the credence of being simulated is `x`. -/
+theorem simPost_censusBridge (μ : Measure W) (R : W → Finset O) {E : Set W}
+    (hE : MeasurableSet E) {x : ℝ≥0∞} (hx : x ≠ ⊤) (hne : ∀ w ∈ E, (R w).Nonempty)
+    (hfrac : ∀ w ∈ E, simFrac sim R w = x) (h0 : μ E ≠ 0) (ht : μ E ≠ ⊤) :
+    simPost μ (General.censusBridge R) sim E = x
+```
+
+```lean
+/-- **The fixed-address bridge (SIA) satisfies the bland indifference principle too.**
+Conditional on `f_sim = x` in every world of `E` (with a bounded number of observers-like-you,
+so that the total weight is finite), the credence is `x`. -/
+theorem simPost_addressBridge (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞} {E : Set W}
+    (hE : MeasurableSet E) {x : ℝ≥0∞} (hx : x ≠ ⊤)
+    (hne : ∀ w ∈ E, (R w).Nonempty) (hfrac : ∀ w ∈ E, simFrac sim R w = x)
+    (h0 : ∫⁻ w in E, totalWeight (General.addressBridge (fun w o => o ∈ R w) c) w ∂μ ≠ 0)
+    (ht : ∫⁻ w in E, totalWeight (General.addressBridge (fun w o => o ∈ R w) c) w ∂μ ≠ ⊤) :
+    simPost μ (General.addressBridge (fun w o => o ∈ R w) c) sim E = x
+```
+
+```lean
+/-- A bridge with weight `α w` for each unsimulated and `β w` for each simulated
+observer-like-you. -/
+def kindBridge (R : W → Finset O) (α β : W → ℝ≥0∞) : General.Bridge W O :=
+  ⟨fun w o => if o ∈ R w then (if sim w o then β w else α w) else 0⟩
+```
+
+```lean
+/-- The number of simulated observers-like-you in `w`. -/
+def nSim (R : W → Finset O) (w : W) : ℕ := ((R w).filter (sim w)).card
+```
+
+```lean
+/-- The number of unsimulated observers-like-you in `w`. -/
+def nReal (R : W → Finset O) (w : W) : ℕ := ((R w).filter fun o => ¬ sim w o).card
+```
+
+```lean
+theorem simWeight_kindBridge (R : W → Finset O) (α β : W → ℝ≥0∞) (w : W) :
+    simWeight (kindBridge sim R α β) sim w = nSim sim R w * β w
+```
+
+```lean
+theorem totalWeight_kindBridge (R : W → Finset O) (α β : W → ℝ≥0∞) (w : W) :
+    totalWeight (kindBridge sim R α β) w = nSim sim R w * β w + nReal sim R w * α w
+```
+
+```lean
+/-- In a single world with `r` unsimulated and `s` simulated observers-like-you, the credence
+of being simulated is `β s / (β s + α r)`. -/
+theorem simPost_kindBridge_singleton (μ : Measure W) (R : W → Finset O) (α β : W → ℝ≥0∞)
+    (w : W) (h0 : μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) :
+    simPost μ (kindBridge sim R α β) sim {w} =
+      nSim sim R w * β w / (nSim sim R w * β w + nReal sim R w * α w)
+```
+
+```lean
+/-- The credence `β s / (β s + α r)` as a real number. -/
+noncomputable def credence (s r : ℕ) (α β : ℝ) : ℝ :=
+  s * β / (s * β + r * α)
+```
+
+```lean
+theorem simPost_kindBridge_toReal (μ : Measure W) (R : W → Finset O) (α β : W → ℝ≥0∞)
+    (w : W) (h0 : μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα : α w ≠ ⊤) (hβ : β w ≠ ⊤) :
+    (simPost μ (kindBridge sim R α β) sim {w}).toReal =
+      credence (nSim sim R w) (nReal sim R w) (α w).toReal (β w).toReal
+```
+
+```lean
+/-- `f_sim` in a world with `r` unsimulated and `s` simulated observers-like-you. -/
+noncomputable def frac (s r : ℕ) : ℝ := s / (s + r)
+```
+
+```lean
+/-- **The bland indifference principle is the assumption `α = β`.** In a world with both
+simulated and unsimulated observers-like-you, and positive finite prices, the credence equals
+`f_sim` iff the bridge prices both kinds equally. -/
+theorem bland_iff {s r : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
+    credence s r α β = frac s r ↔ α = β
+```
+
+```lean
+/-- The description-length bridge: a simulated observer costs `k` extra bits to locate. -/
+noncomputable def dlBridge (R : W → Finset O) (α : W → ℝ≥0∞) (k : ℕ) : General.Bridge W O :=
+  kindBridge sim R α fun w => 2⁻¹ ^ k * α w
+```
+
+```lean
+/-- **Description-length credence**: `s / (s + 2^k r)`. -/
+theorem credence_dlBridge (s r k : ℕ) {α : ℝ} (hα : 0 < α) (hsr : s + r ≠ 0) :
+    credence s r α ((2 : ℝ)⁻¹ ^ k * α) = s / (s + 2 ^ k * r)
+```
+
+```lean
+theorem simPost_dlBridge_toReal (μ : Measure W) (R : W → Finset O) (α : W → ℝ≥0∞) (k : ℕ)
+    (w : W) (h0 : μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα0 : α w ≠ 0) (hα : α w ≠ ⊤)
+    (hne : (R w).Nonempty) :
+    (simPost μ (dlBridge sim R α k) sim {w}).toReal =
+      nSim sim R w / (nSim sim R w + 2 ^ k * nReal sim R w)
+```
+
+```lean
+/-- If the simulated observers do not outnumber the unsimulated ones by more than the location
+cost, `s ≤ 2^k r`, the description-length credence of being simulated is at most `1/2`. -/
+theorem credence_dlBridge_le_half {s r k : ℕ} (h : s ≤ 2 ^ k * r) :
+    (s : ℝ) / (s + 2 ^ k * r) ≤ 1 / 2
+```
+
+```lean
+/-- **Paying for the index.** With `s = 2^k` simulations, each costing exactly the `k` bits that
+name it, the credence of being simulated is `1/(1 + r)` however many simulations there are. -/
+theorem credence_dlBridge_index (r k : ℕ) :
+    ((2 ^ k : ℕ) : ℝ) / ((2 ^ k : ℕ) + 2 ^ k * r) = 1 / (1 + r)
+```
+
+```lean
+/-- **The indifference principle fails for the description-length bridge.** With both kinds
+present and any positive location cost, the credence differs from `f_sim`. -/
+theorem dl_ne_frac {s r k : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) (hk : k ≠ 0) :
+    credence s r 1 ((2 : ℝ)⁻¹ ^ k * 1) ≠ frac s r
+```
+
+```lean
+/-- Bostrom's limit: a fraction `s/(s+r)` of simulated observers tends to `1` as `s → ∞`, but the
+description-length credence with `k` bits of location cost stays `s/(s + 2^k r)`, which is `1/2`
+at `s = 2^k r`. -/
+theorem dl_at_threshold (r k : ℕ) (hr : r ≠ 0) :
+    ((2 ^ k * r : ℕ) : ℝ) / ((2 ^ k * r : ℕ) + 2 ^ k * r) = 1 / 2 ∧
+      frac (2 ^ k * r) r = 2 ^ k / (2 ^ k + 1)
+```
+
+```lean
+/-- Observers `0, …, n` are all like you. -/
+def everyone : Unit → Finset (Fin (n + 1)) := fun _ => univ
+```
+
+```lean
+/-- Observer `0` is unsimulated, the other `n` are simulated. -/
+def simulated : Unit → Fin (n + 1) → Prop := fun _ o => o ≠ 0
+```
+
+```lean
+theorem card_simulated : ((univ : Finset (Fin (n + 1))).filter fun o => o ≠ 0).card = n
+```
+
+```lean
+theorem nSim_example : nSim (simulated n) (everyone n) () = n := card_simulated n
+```
+
+```lean
+theorem nReal_example : nReal (simulated n) (everyone n) () = 1
+```
+
+```lean
+/-- The census credence is Bostrom's `f_sim = n/(n+1)`. -/
+theorem census_example :
+    simPost (Measure.dirac ()) (General.censusBridge (everyone n)) (simulated n) Set.univ =
+      n / (n + 1)
+```
+
+```lean
+/-- The description-length credence with `k` bits of location cost is `n/(n + 2^k)`. -/
+theorem dl_example (k : ℕ) :
+    (simPost (Measure.dirac ()) (dlBridge (simulated n) (everyone n) (fun _ => 1) k)
+      (simulated n) {()}).toReal = n / (n + 2 ^ k)
+```
+
+
 ## `SOA/SleepingBeautyCanon.lean`
 
 ```lean
@@ -6489,6 +7182,125 @@ theorem lewis_is_census {H : Type*} (K : Side → H → ENNReal) {hw hm : H} {k 
     (hk : ∀ r, K r hw = k) (hk0 : k ≠ 0) (hkt : k ≠ ⊤) (hx : General.Exclusive K .A hm) :
     General.post Duplication.prior Duplication.census K hw Duplication.heads = 2⁻¹ ∧
       General.post Duplication.prior Duplication.census K hm Duplication.heads = 2 / 3
+```
+
+
+## `SOA/UDASSA.lean`
+
+```lean
+/-- An observer-moment is its content: weight `1` on the content `m`, if the moment exists
+(`content x = some m`). -/
+def momentKernel (content : O × T → Option (List α)) (x : O × T) (m : List α) : ℝ≥0∞ :=
+  if content x = some m then 1 else 0
+```
+
+```lean
+/-- **The UDASSA measure** of "the current moment's content is `m`, and the world lies in `E`":
+the moment bridge weight of all moments with content `m`. -/
+noncomputable def udassaJoint (μ : Measure W) (b : General.Bridge W (O × T))
+    (content : O × T → Option (List α)) (m : List α) (E : Set W) : ℝ≥0∞ :=
+  General.joint μ b (momentKernel content) m E
+```
+
+```lean
+/-- The ASSA posterior over worlds given the current moment. -/
+noncomputable def udassaPost (μ : Measure W) (b : General.Bridge W (O × T))
+    (content : O × T → Option (List α)) (m : List α) (E : Set W) : ℝ≥0∞ :=
+  General.post μ b (momentKernel content) m E
+```
+
+```lean
+theorem udassaPost_eq (μ : Measure W) (b : General.Bridge W (O × T))
+    (content : O × T → Option (List α)) (m : List α) (E : Set W) :
+    udassaPost μ b content m E = udassaJoint μ b content m E / udassaJoint μ b content m Set.univ
+```
+
+```lean
+/-- SOA's kernel: the observer's stream begins with `h`. -/
+def streamKernel (life : O → List α) (o : O) (h : List α) : ℝ≥0∞ :=
+  if h <+: life o then 1 else 0
+```
+
+```lean
+/-- Moment `(o, t)` exists while `t ≤ |life o|`, and its content is the history so far. -/
+def clockContent {N : ℕ} (life : O → List α) (x : O × Fin (N + 1)) : Option (List α) :=
+  if x.2.val ≤ (life x.1).length then some ((life x.1).take x.2) else none
+```
+
+```lean
+/-- The moment bridge that names the observer with `b` and the time with a code of weight
+`τ t`. -/
+noncomputable def clockBridge {N : ℕ} (b : General.Bridge W O) (τ : Fin (N + 1) → ℝ≥0∞) :
+    General.Bridge W (O × Fin (N + 1)) :=
+  ⟨fun w x => b.sel w x.1 * τ x.2⟩
+```
+
+```lean
+theorem sum_clock {N : ℕ} (life : O → List α) (τ : Fin (N + 1) → ℝ≥0∞) (o : O) {h : List α}
+    (hN : h.length ≤ N) :
+    ∑ t : Fin (N + 1), τ t * momentKernel (clockContent life) (o, t) h =
+      τ ⟨h.length, Nat.lt_succ_of_le hN⟩ * streamKernel life o h
+```
+
+```lean
+/-- **UDASSA with a clock is SOA times a constant.** If the moment bridge names the observer
+with an SOA bridge `b` and the time with a code `τ`, and a moment's content is the history so far,
+the UDASSA measure of the current moment `h` is `τ |h|` times SOA's measure of the stream
+beginning `h`. -/
+theorem udassa_clock_eq {N : ℕ} (μ : Measure W) (b : General.Bridge W O)
+    (τ : Fin (N + 1) → ℝ≥0∞) (hτ : ∀ t, τ t ≠ ⊤) (life : O → List α) {h : List α}
+    (hN : h.length ≤ N) (E : Set W) :
+    udassaJoint μ (clockBridge b τ) (clockContent life) h E =
+      τ ⟨h.length, Nat.lt_succ_of_le hN⟩ * General.joint μ b (streamKernel life) h E
+```
+
+```lean
+/-- **The ASSA posterior with a clock is SOA's posterior.** -/
+theorem udassaPost_clock_eq_post {N : ℕ} (μ : Measure W) (b : General.Bridge W O)
+    (τ : Fin (N + 1) → ℝ≥0∞) (hτ : ∀ t, τ t ≠ ⊤) (life : O → List α) {h : List α}
+    (hN : h.length ≤ N) (hτ0 : τ ⟨h.length, Nat.lt_succ_of_le hN⟩ ≠ 0) (E : Set W) :
+    udassaPost μ (clockBridge b τ) (clockContent life) h E =
+      General.post μ b (streamKernel life) h E
+```
+
+```lean
+/-- On two worlds with counting measure, a posterior is a ratio of the two worlds' weights. -/
+theorem post_count_bool {O' H : Type*} [Fintype O'] (b : General.Bridge Bool O')
+    (K : O' → H → ℝ≥0∞) (h : H) :
+    General.post Measure.count b K h {true} =
+      (∑ o, b.sel true o * K o h) /
+        ((∑ o, b.sel true o * K o h) + ∑ o, b.sel false o * K o h)
+```
+
+```lean
+/-- One observer per world: world `w`'s observer is `w`. -/
+def own : General.Bridge Bool Bool := ⟨fun w o => if o = w then 1 else 0⟩
+```
+
+```lean
+/-- A short life `[e]` in world `false`, a long life `[e, f]` in world `true`. -/
+def longevityLife (o : Bool) : List Bool := if o then [false, true] else [false]
+```
+
+```lean
+/-- **SOA: having seen `[e]`, the two worlds stay `1/2 : 1/2`.** Both streams begin with `e`. -/
+theorem longevity_soa :
+    General.post Measure.count own (streamKernel longevityLife) [false] {true} = 2⁻¹
+```
+
+```lean
+/-- The census over moments: name the observer, then one of *her* moments uniformly. -/
+noncomputable def momentCensus : General.Bridge Bool (Bool × Fin 3) :=
+  ⟨fun w x => if x.1 = w ∧ 1 ≤ x.2.val ∧ x.2.val ≤ (longevityLife x.1).length then
+    ((longevityLife x.1).length : ℝ≥0∞)⁻¹ else 0⟩
+```
+
+```lean
+/-- **UDASSA with a census over moments: `1/3`.** The long life spreads its weight over two
+moments, so the current moment `[e]` is half as likely in the long-life world. -/
+theorem longevity_udassa :
+    udassaPost Measure.count momentCensus (clockContent longevityLife) [false] {true} =
+      3⁻¹
 ```
 
 
@@ -7609,6 +8421,20 @@ theorem K_le_KP (hW : W.Optimal) (V : PrefixMachine β) : ∃ c : ℕ, ∀ z y, 
 theorem K_lt_top (hW : W.Optimal) (z : γ) (y : β) : W.K z y < ⊤
 ```
 
+```lean
+/-- **`K(z | z) = O(1)`**: given `z`, an optimal conditional machine needs boundedly many bits to
+output `z`. -/
+theorem CondPrefixMachine.Optimal.K_self_le {W : CondPrefixMachine γ γ} (hW : W.Optimal) :
+    ∃ c : ℕ, ∀ z, W.K z z ≤ c
+```
+
+```lean
+/-- Unconditional prefix complexity is unbounded on an infinite alphabet (by Kraft), in contrast
+with `CondPrefixMachine.Optimal.K_self_le`. -/
+theorem PrefixMachine.exists_lt_KP [Infinite β] (V : PrefixMachine β) (n : ℕ) :
+    ∃ y, (n : ℕ∞) < V.KP y
+```
+
 
 ## `SOA/Solomonoff/Convergence.lean`
 
@@ -8299,7 +9125,8 @@ theorem runMax_snd_ne_zero (n : ℕ) : (runMax g n).2 ≠ 0
 
 ```lean
 theorem runMax_le_succ (n : ℕ) :
-    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤ ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
+    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤
+      ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
 ```
 
 ```lean
@@ -10363,6 +11190,215 @@ theorem mul_inv_two_pow_eq_div (c n : ℕ) :
 /-- **Lower semicomputability of `M`** (Zvonkin–Levin): for every monotone machine `U`, the
 function `h ↦ M U h` is lower semicomputable. -/
 theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U)
+```
+
+
+## `SOA/Solomonoff/SymmetryOfInformation.lean`
+
+```lean
+theorem in sum form (`PrefixMachine.Optimal.tsum_programs_le`), the programs `r`
+of `P` whose output has first component `x` have total weight at most `2 ^ c * 2^{-K(x)}`. Under
+the condition `(x, k)`, request a program of length `|r| + c - k` for `y` whenever `P` is seen
+to halt on `r` with output `(x, y)` (`SymmetryOfInformation.requests`). For `k = K(x)` the
+requests weigh at most `1`, so conditional Kraft–Chaitin (`CondPrefixMachine.K_ofRequests_le`)
+honours all of them: `K(x) + K(y | x, K(x)) ≤ K(x, y) + c`
+(`PrefixMachine.Optimal.exists_condPrefixMachine`). For other `k` the requests may overflow,
+which the allocator tolerates.
+```
+
+```lean
+/-- Post-compose a prefix machine with a computable map. -/
+def PrefixMachine.map (V : PrefixMachine α) (f : α → β) (hf : Computable f) : PrefixMachine β where
+  run q := (V.run q).map f
+  prefixFree := V.prefixFree
+  comp := V.comp.map (hf.comp Computable.snd).to₂
+```
+
+```lean
+/-- Pre-compose a conditional prefix machine with a computable map of conditions. -/
+def CondPrefixMachine.comap (W : CondPrefixMachine γ β) (g : γ' → γ) (hg : Computable g) :
+    CondPrefixMachine γ' β where
+  run z := W.run (g z)
+  prefixFree z := W.prefixFree (g z)
+  comp := W.comp.comp (hg.comp Computable.fst) Computable.snd
+```
+
+```lean
+theorem CondPrefixMachine.K_comap (W : CondPrefixMachine γ β) (g : γ' → γ)
+    (hg : Computable g) (z : γ') (y : β) : (W.comap g hg).K z y = W.K (g z) y := rfl
+```
+
+```lean
+/-- `r` splits as a `V`-program `p` for `x` followed by a `W`-program for `y` given `(x, p)`. -/
+def Splits (r : List Bool) (x : α) (y : β) : Prop :=
+  ∃ j ≤ r.length, x ∈ V.run (r.take j) ∧ y ∈ W.run (x, r.take j) (r.drop j)
+```
+
+```lean
+theorem Splits.unique {r : List Bool} {x x' : α} {y y' : β} (h : Splits V W r x y)
+    (h' : Splits V W r x' y') : (x, y) = (x', y')
+```
+
+```lean
+/-- The last prefix length of `r` at which `V` has halted within `s` steps. -/
+noncomputable def pairIdx (r : List Bool) (s : ℕ) : ℕ :=
+  Nat.findGreatest (fun j => (stageEval V.comp s (r.take j)).isSome) r.length
+```
+
+```lean
+/-- Stage `s` of the pairing machine. -/
+noncomputable def pairStage (r : List Bool) (s : ℕ) : Option (α × β) :=
+  (stageEval V.comp s (r.take (V.pairIdx r s))).bind fun x =>
+    (stageEval W.comp s ((x, r.take (V.pairIdx r s)), r.drop (V.pairIdx r s))).map fun y => (x, y)
+```
+
+```lean
+theorem pairStage_sound {r : List Bool} {s : ℕ} {x : α} {y : β}
+    (h : pairStage V W r s = some (x, y)) : Splits V W r x y
+```
+
+```lean
+theorem pairStage_complete {r : List Bool} {x : α} {y : β} (h : Splits V W r x y) :
+    ∃ s, pairStage V W r s = some (x, y)
+```
+
+```lean
+theorem primrec_pairStage : Primrec₂ (pairStage V W)
+```
+
+```lean
+/-- The pairing machine: on `p ++ q` with `V p = x` and `W (x, p) q = y`, output `(x, y)`. -/
+noncomputable def pairWith : PrefixMachine (α × β) where
+  run r := Nat.rfindOpt (pairStage V W r)
+  prefixFree := by
+    have hmem : ∀ {r : List Bool} {xy : α × β}, xy ∈ Nat.rfindOpt (pairStage V W r) →
+        Splits V W r xy.1 xy.2 := fun h =>
+      let ⟨_, hs⟩ := Nat.rfindOpt_spec h
+      pairStage_sound hs
+    intro r hr r' hr' hpre
+    have h1 := hmem (Part.get_mem hr)
+    have h2 := hmem (Part.get_mem hr')
+    generalize (Nat.rfindOpt (pairStage V W r)).get hr = xy at h1
+    generalize (Nat.rfindOpt (pairStage V W r')).get hr' = xy' at h2
+    obtain ⟨x, y⟩ := xy
+    obtain ⟨x', y'⟩ := xy'
+    obtain ⟨j, hj, hx, hy⟩ := h1
+    obtain ⟨j', hj', hx', hy'⟩ := h2
+    obtain ⟨t, rfl⟩ := hpre
+    have hd : r.take j ∈ {q | (V.run q).Dom} := Part.dom_iff_mem.2 ⟨_, hx⟩
+    have hd' : (r ++ t).take j' ∈ {q | (V.run q).Dom} := Part.dom_iff_mem.2 ⟨_, hx'⟩
+    have htake : r.take j = (r ++ t).take j' := by
+      rcases List.prefix_or_prefix_of_prefix
+        ((List.take_prefix j r).trans (List.prefix_append r t))
+        (List.take_prefix j' (r ++ t)) with hp | hp
+      · exact V.prefixFree _ hd _ hd' hp
+      · exact (V.prefixFree _ hd' _ hd hp).symm
+    have hjj : j' = j := by
+      have …
+```
+
+```lean
+theorem mem_run_pairWith {r : List Bool} {x : α} {y : β} :
+    (x, y) ∈ (V.pairWith W).run r ↔ Splits V W r x y
+```
+
+```lean
+/-- A program for `x` followed by a program for `y` given `x` and that program is a program for
+the pair. -/
+theorem KP_pairWith_le {p q : List Bool} {x : α} {y : β} (hx : x ∈ V.run p)
+    (hy : y ∈ W.run (x, p) q) : (V.pairWith W).KP (x, y) ≤ (p.length + q.length : ℕ)
+```
+
+```lean
+/-- **Symmetry of information, easy direction.** For an optimal prefix machine `P` on pairs:
+`K(x, y) ≤ |p| + K(y | x, p) + c` for every `V`-program `p` of `x`. -/
+theorem PrefixMachine.Optimal.KP_pair_le {P : PrefixMachine (α × β)} (hP : P.Optimal)
+    (V : PrefixMachine α) (W : CondPrefixMachine (α × List Bool) β) :
+    ∃ c : ℕ, ∀ (x : α) (y : β) (p : List Bool), x ∈ V.run p →
+      P.KP (x, y) ≤ p.length + W.K (x, p) y + c
+```
+
+```lean
+/-- **Symmetry of information, easy direction**, conditioning on `x` and the length of its
+program: `K(x, y) ≤ K(x) + K(y | x, K(x)) + c`. -/
+theorem PrefixMachine.Optimal.KP_pair_le_length {P : PrefixMachine (α × β)} (hP : P.Optimal)
+    (V : PrefixMachine α) (W : CondPrefixMachine (α × ℕ) β) :
+    ∃ c : ℕ, ∀ (x : α) (y : β) (k : ℕ), V.KP x = k → P.KP (x, y) ≤ k + W.K (x, k) y + c
+```
+
+```lean
+/-- `s` is the first stage at which `P` is seen to halt on `r`. -/
+noncomputable def firstHalt (s : ℕ) (r : List Bool) : Bool :=
+  (stageEval P.comp s r).isSome && (s == 0 || !(stageEval P.comp (s - 1) r).isSome)
+```
+
+```lean
+/-- The request made at stage `⟨r, s⟩` under the condition `(x, k)`, given that `P` outputs `xy`
+on `r`. -/
+noncomputable def requestAt (xk : α × ℕ) (s : ℕ) (r : List Bool) (xy : α × β) : Option (ℕ × β) :=
+  bif firstHalt P s r && (decide (encode xy.1 = encode xk.1) && decide (xk.2 ≤ r.length + c)) then
+    some (r.length + c - xk.2, xy.2)
+  else none
+```
+
+```lean
+/-- The requests under the condition `(x, k)`: a program of length `|r| + c - k` for `y`, for
+each program `r` of `P` with output `(x, y)`, issued at the stage where `r` first halts. -/
+noncomputable def requests (xk : α × ℕ) (n : ℕ) : Option (ℕ × β) :=
+  (decode₂ (List Bool) n.unpair.1).bind fun r =>
+    (stageEval P.comp n.unpair.2 r).bind (requestAt P c xk n.unpair.2 r)
+```
+
+```lean
+theorem computable₂_requests : Computable₂ (requests P c)
+```
+
+```lean
+theorem firstHalt_unique {s s' : ℕ} {r : List Bool} (h : firstHalt P s r = true)
+    (h' : firstHalt P s' r = true) : s = s'
+```
+
+```lean
+/-- Every program `r` of `P` with output `(x, y)` and `k ≤ |r| + c` triggers a request. -/
+theorem exists_requests_eq {r : List Bool} {x : α} {y : β} {k : ℕ} (hr : (x, y) ∈ P.run r)
+    (hk : k ≤ r.length + c) : ∃ n, requests P c (x, k) n = some (r.length + c - k, y)
+```
+
+```lean
+theorem inv_two_pow_sub {m k : ℕ} (c : ℕ) (h : k ≤ m + c) :
+    (2⁻¹ : ℝ≥0∞) ^ (m + c - k) = 2 ^ k * 2⁻¹ ^ c * 2⁻¹ ^ m
+```
+
+```lean
+/-- The requests under the condition `(x, k)` weigh at most `2 ^ k * 2^{-c}` times the total
+weight of the programs of `P` whose output has first component `x`. -/
+theorem tsum_reqWeight_requests_le (x : α) (k : ℕ) :
+    ∑' n, reqWeight (lengths (requests P c (x, k)) n) ≤
+      2 ^ k * 2⁻¹ ^ c * ∑' r : List Bool,
+        (if x ∈ (P.map Prod.fst Computable.fst).run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0)
+```
+
+```lean
+/-- **Symmetry of information, hard direction.** For an optimal prefix machine `V` and any
+prefix machine `P` on pairs there is a conditional prefix machine `W₀` with
+`K(x) + K_{W₀}(y | x, K(x)) ≤ K_P(x, y) + c`. -/
+theorem PrefixMachine.Optimal.exists_condPrefixMachine {V : PrefixMachine α} (hV : V.Optimal)
+    (P : PrefixMachine (α × β)) :
+    ∃ (W₀ : CondPrefixMachine (α × ℕ) β) (c : ℕ), ∀ (x : α) (y : β) (k : ℕ), V.KP x = k →
+      k + W₀.K (x, k) y ≤ P.KP (x, y) + c
+```
+
+```lean
+/-- **Symmetry of information** (Kolmogorov–Levin; Gács, Chaitin for prefix complexity). For
+optimal prefix machines `P` on pairs and `V` on first components, and an optimal conditional
+prefix machine `W`:
+
+  `K(x, y) = K(x) + K(y | x, K(x)) + O(1)`. -/
+theorem symmetry_of_information {P : PrefixMachine (α × β)} (hP : P.Optimal)
+    {V : PrefixMachine α} (hV : V.Optimal) {W : CondPrefixMachine (α × ℕ) β} (hW : W.Optimal) :
+    ∃ c : ℕ, ∀ (x : α) (y : β),
+      P.KP (x, y) ≤ V.KP x + W.K (x, (V.KP x).toNat) y + c ∧
+        V.KP x + W.K (x, (V.KP x).toNat) y ≤ P.KP (x, y) + c
 ```
 
 

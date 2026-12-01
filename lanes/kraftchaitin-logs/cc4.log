@@ -1,0 +1,12 @@
+SOA/Solomonoff/ConditionalComplexity.lean:207:4: error: Type mismatch
+  Primrec.to₂
+    (Primrec.of_eq
+      (Primrec.option_casesOn (Primrec.comp Primrec.decode Primrec.snd) (Primrec.const false)
+        (Primrec.to₂ primrec_clashAt))
+      fun b => ?m.106)
+has type
+  Primrec₂ fun a b => ?m.114 (a, b)
+but is expected to have type
+  Primrec₂ fun a i => (decode i).elim false (clashAt a.1 a.2.1 a.2.2.1 a.2.2.2)
+'SOA.Solomonoff.CondPrefixMachine.universal_optimal' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'SOA.Solomonoff.CondPrefixMachine.K_ofRequests_le' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,6 @@
+'SOA.Solomonoff.PrefixMachine.lowerSemicomputable_twoPowNeg_KP' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SOA.Solomonoff.PrefixMachine.Optimal.isUniversalSemimeasure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SOA.Solomonoff.PrefixMachine.Optimal.tsum_programs_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SOA.Solomonoff.Universal.isUniversalSemimeasure_M_singleton' depends on axioms: [propext, Classical.choice, Quot.sound]

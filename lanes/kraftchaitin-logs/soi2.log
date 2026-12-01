@@ -1,0 +1,45 @@
+SOA/Solomonoff/SymmetryOfInformation.lean:116:84: error: Application type mismatch: The argument
+  hy'
+has type
+  stageEval ⋯ s ((x', List.take (V.pairIdx r s) r), List.drop (V.pairIdx r s) r) = some y'
+but is expected to have type
+  stageEval ?m.134 ?m.135 (List.drop (V.pairIdx r s) r) = some y'
+in the application
+  stageEval_sound hy'
+SOA/Solomonoff/SymmetryOfInformation.lean:448:10: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  if ?m.217 (x, y) ∈ Part.map ?m.217 (P.run r) then ?m.231 else ?m.232
+in the target expression
+  2⁻¹ ^ r.length ≤ if x ∈ (P.map Prod.fst ⋯).run r then 2⁻¹ ^ r.length else 0
+
+α β : Type
+inst✝¹ : Primcodable α
+inst✝ : Primcodable β
+V : PrefixMachine α
+hV : V.Optimal
+P : PrefixMachine (α × β)
+c : ℕ
+hc :
+  ∀ (x : α),
+    (∑' (q : List Bool), if x ∈ (P.map Prod.fst ⋯).run q then 2⁻¹ ^ q.length else 0) ≤ 2 ^ c * twoPowNeg (V.KP x)
+x : α
+y : β
+k : ℕ
+hk : V.KP x = ↑k
+hbound : (∑' (q : List Bool), if x ∈ (P.map Prod.fst ⋯).run q then 2⁻¹ ^ q.length else 0) ≤ 2 ^ c * 2⁻¹ ^ k
+hK : ¬P.KP (x, y) = ⊤
+r : List Bool
+hr : (x, y) ∈ P.run r
+hrl : ↑r.length = P.KP (x, y)
+hcon : r.length + c < k
+⊢ 2⁻¹ ^ r.length ≤ if x ∈ (P.map Prod.fst ⋯).run r then 2⁻¹ ^ r.length else 0
+
+Note: The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.
+Full error:
+  function expected
+    (P.map Prod.fst ⋯).run r
+'SOA.Solomonoff.PrefixMachine.Optimal.KP_pair_le' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'SOA.Solomonoff.PrefixMachine.Optimal.exists_condPrefixMachine' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'SOA.Solomonoff.symmetry_of_information' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
