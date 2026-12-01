@@ -1448,7 +1448,8 @@ theorem postExpect_of_shared (μ : Measure W) (b : Bridge W O) (K : O → H → 
 ```lean
 /-- The fixed-address bridge weights every existing copy by `c`: its copy-weighted value is `c`
 times the total value. -/
-theorem careValue_addressBridge [DecidableEq O] (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞} (hc : c ≠ ∞)
+theorem careValue_addressBridge [DecidableEq O] (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞}
+    (hc : c ≠ ∞)
     (f : W → ℝ≥0∞) :
     careValue μ (addressBridge (fun w o => o ∈ R w) c) f = c * totalValue μ R f
 ```
@@ -1463,8 +1464,8 @@ theorem careValue_censusBridge [DecidableEq O] (μ : Measure W) (R : W → Finse
 
 ```lean
 /-- **SIA egoist = total utilitarian (expectations).** -/
-theorem postExpect_addressBridge_of_shared [DecidableEq O] (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞}
-    (hc0 : c ≠ 0) (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k)
+theorem postExpect_addressBridge_of_shared [DecidableEq O] (μ : Measure W) (R : W → Finset O)
+    {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k)
     (hk0 : k ≠ 0) (hkt : k ≠ ∞) (f : W → ℝ≥0∞) :
     postExpect μ (addressBridge (fun w o => o ∈ R w) c) K h f =
       totalValue μ R f / totalValue μ R 1
@@ -1589,7 +1590,8 @@ theorem measurable_censusBridge_sel [DecidableEq O] (R : W → Finset O)
 
 ```lean
 /-- The fixed-address bridge on a measurable reference class is measurable in the world. -/
-theorem measurable_addressBridge_sel [DecidableEq O] (R : W → Finset O) (hR : ∀ o, MeasurableSet {w | o ∈ R w})
+theorem measurable_addressBridge_sel [DecidableEq O] (R : W → Finset O)
+    (hR : ∀ o, MeasurableSet {w | o ∈ R w})
     (c : ℝ≥0∞) (o : O) :
     Measurable fun w => (addressBridge (fun w o => o ∈ R w) c).sel w o
 ```

@@ -154,10 +154,19 @@ through which tests are cheap; see `ContentAddressed.lean`.
 
 ## Further directions (in progress)
 
-- **Anthropic shadow and quantum immortality** (`SOA/Shadow.lean`). A semimeasure loses mass
-  when a stream ends. Conjecture: conditioning *with* that loss (SOA) makes survival ordinary
-  evidence of low risk, with no shadow and no quantum immortality. Renormalising over
-  continuing streams gives both, and they are the same switch.
+- **Anthropic shadow and quantum immortality** (`SOA/Shadow.lean`, done). A semimeasure loses
+  mass when a stream ends (death). There are three ways to condition, and they differ:
+  - **SOA (unnormalised):** survival is evidence of low risk (`tendsto_survPost_zero`), so there is
+    no shadow, and the survival forecast is below 1 (`survNext_lt_one`), so there is no immortality.
+  - **Per-world renormalisation:** an exact shadow (`normPost_eq_prior`) *and* immortality.
+  - **Global Solomonoff normalisation** (the one Müller's postulates use): immortality *without*
+    the shadow. It is SOA conditioned on surviving the next step (`globalCond_eq`).
+
+  So the shadow comes from renormalising each world separately, and immortality from
+  renormalising at all. My original conjecture, that one switch gives both, was only half right.
+  Immortality implies the shadow within SOA, not conversely (`constRisk_shadow_not_immortal`).
+  With many observers, a census over the *survivors* shows the shadow; censuses over the
+  pre-catastrophe population, and address bridges, do not (`postDep_censusBridge_survivors`).
 - **Anthropic decision theory as bridges** (`SOA/Decision.lean`). Slot posterior with per-copy
   payoff ≡ world prior with total payoff; census posterior ≡ world prior with average payoff.
 - **Validation cancels** (`SOA/Validation.lean`, done). The life may depend arbitrarily on an
