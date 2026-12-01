@@ -107,6 +107,11 @@ import SOA.Stream.SizeBias
 import SOA.Stream.SizeBiasParadoxes
 import SOA.Stream.Association
 import SOA.Papers.Mariven.MultiplicityPumping
+import SOA.Papers.Autodidactic.CubicLoop
+import SOA.Papers.Autodidactic.LearningDynamics
+import SOA.Papers.Autodidactic.Precedence
+import SOA.Papers.Autodidactic.PrecedenceLimit
+import SOA.Papers.Autodidactic.Variety
 
 /-!
 # SOA: umbrella

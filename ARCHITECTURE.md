@@ -25,6 +25,8 @@ Rules:
 - Every applied module passes an independent fidelity audit (a different agent, with the
   primary source) and a re-check before it lands. Check files go in `lanes/audit-fable/`.
 
+- `SOA/Selection/**` is an applied layer like `SOA/Papers/**`: it may import paper modules (e.g. `Papers/Olum`, `Papers/Mariven`); nothing in `Solomonoff`, `Stream` or `Problems` may import it.
+
 ## The toys (to be deleted once their faithful content is ported)
 
 `SOA/FourWorld.lean` (the former toy root), `SOA/General.lean`, `ContentAddressed`,

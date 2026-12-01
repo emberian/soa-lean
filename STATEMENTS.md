@@ -6,6 +6,1325 @@ Auto-extracted from the Lean sources (proofs omitted) for review of the *stateme
 ## `SOA.lean`
 
 
+## `SOA/Bell/Behaviour.lean`
+
+```lean
+/-- The `±1` value of an outcome: `true ↦ 1`, `false ↦ -1`. -/
+def sgn (b : Bool) : ℝ := if b then 1 else -1
+```
+
+```lean
+lemma sgn_true : sgn true = 1 := rfl
+```
+
+```lean
+lemma sgn_false : sgn false = -1 := rfl
+```
+
+```lean
+/-- A table of conditional probabilities `p x y a b = P(a, b | x, y)`. -/
+abbrev Table := Bool → Bool → Bool → Bool → ℝ
+```
+
+```lean
+/-- `p` is a behaviour: for each pair of settings, a probability distribution on outcomes. -/
+def IsBehaviour (p : Table) : Prop :=
+  (∀ x y a b, 0 ≤ p x y a b) ∧ ∀ x y, ∑ a, ∑ b, p x y a b = 1
+```
+
+```lean
+/-- No-signalling: Alice's marginal is independent of Bob's setting and conversely. -/
+def NoSignalling (p : Table) : Prop :=
+  (∀ x a, ∑ b, p x false a b = ∑ b, p x true a b) ∧
+    ∀ y b, ∑ a, p false y a b = ∑ a, p true y a b
+```
+
+```lean
+/-- Alice's marginal `P(A_x = a)` (read at Bob's setting `false`; any setting under
+no-signalling). -/
+def margA (p : Table) (x a : Bool) : ℝ := ∑ b, p x false a b
+```
+
+```lean
+/-- Bob's marginal `P(B_y = b)` (read at Alice's setting `false`). -/
+def margB (p : Table) (y b : Bool) : ℝ := ∑ a, p false y a b
+```
+
+```lean
+/-- The correlator `⟨A_x B_y⟩`. -/
+def corr (p : Table) (x y : Bool) : ℝ := ∑ a, ∑ b, sgn a * sgn b * p x y a b
+```
+
+```lean
+/-- The sign pattern of a CHSH expression: `-1` on `(x₀, y₀)`, `+1` elsewhere. -/
+def chshSign (x₀ y₀ x y : Bool) : ℝ := if x = x₀ ∧ y = y₀ then -1 else 1
+```
+
+```lean
+/-- The CHSH expression with the minus sign on `(x₀, y₀)`. The canonical
+`⟨A₀B₀⟩ + ⟨A₀B₁⟩ + ⟨A₁B₀⟩ - ⟨A₁B₁⟩` is `chsh p true true`. -/
+def chsh (p : Table) (x₀ y₀ : Bool) : ℝ := ∑ x, ∑ y, chshSign x₀ y₀ x y * corr p x y
+```
+
+```lean
+/-- Fine's Clauser–Horne form: `∑ ± P(A_x = B_y = +) - P(A_{¬x₀} = +) - P(B_{¬y₀} = +)`. -/
+def ch (p : Table) (x₀ y₀ : Bool) : ℝ :=
+  (∑ x, ∑ y, chshSign x₀ y₀ x y * p x y true true) - margA p (!x₀) true - margB p (!y₀) true
+```
+
+```lean
+/-- Selecting the observable for a setting from a tuple `(v₀, v₁)`. -/
+def pick (x v₀ v₁ : Bool) : Bool := cond x v₁ v₀
+```
+
+```lean
+/-- The pairwise marginals of a global joint distribution `J a₀ a₁ b₀ b₁` of the four
+observables `A₀, A₁, B₀, B₁`: `P(A_x = a, B_y = b)`. -/
+def jointMarg (J : Bool → Bool → Bool → Bool → ℝ) : Table := fun x y a b =>
+  ∑ a₀, ∑ a₁, ∑ b₀, ∑ b₁, if pick x a₀ a₁ = a ∧ pick y b₀ b₁ = b then J a₀ a₁ b₀ b₁ else 0
+```
+
+```lean
+/-- `J` is a global joint distribution for `p`: nonnegative, with pairwise marginals `p`.
+(Normalisation follows from that of `p`.) -/
+def IsGlobalJoint (p : Table) (J : Bool → Bool → Bool → Bool → ℝ) : Prop :=
+  (∀ a₀ a₁ b₀ b₁, 0 ≤ J a₀ a₁ b₀ b₁) ∧ p = jointMarg J
+```
+
+```lean
+/-- The Popescu–Rohrlich box: `a ⊕ b = x ∧ y`, each allowed pair with probability `1/2`. -/
+noncomputable def prBox : Table := fun x y a b => if (a ^^ b) = (x && y) then 1 / 2 else 0
+```
+
+```lean
+lemma margA_eq_of_noSignalling (h : NoSignalling p) (x y a : Bool) :
+    margA p x a = ∑ b, p x y a b
+```
+
+```lean
+lemma margB_eq_of_noSignalling (h : NoSignalling p) (x y b : Bool) :
+    margB p y b = ∑ a, p x y a b
+```
+
+```lean
+/-- Under no-signalling the four cells of `p x y` are fixed by `P(A_x=+)`, `P(B_y=+)` and
+`P(A_x=+, B_y=+)`. -/
+lemma cells_of_noSignalling (hb : IsBehaviour p) (h : NoSignalling p) (x y : Bool) :
+    p x y true false = margA p x true - p x y true true ∧
+    p x y false true = margB p y true - p x y true true ∧
+    p x y false false = 1 - margA p x true - margB p y true + p x y true true
+```
+
+```lean
+lemma corr_eq (x y : Bool) :
+    corr p x y = p x y true true - p x y true false - p x y false true + p x y false false
+```
+
+```lean
+/-- **CHSH = 2 + 4 · CH** under no-signalling. -/
+theorem chsh_eq_two_add_four_mul_ch (hb : IsBehaviour p) (h : NoSignalling p) (x₀ y₀ : Bool) :
+    chsh p x₀ y₀ = 2 + 4 * ch p x₀ y₀
+```
+
+```lean
+/-- The eight CHSH inequalities are Fine's eight Bell/CH inequalities. -/
+theorem abs_chsh_le_two_iff (hb : IsBehaviour p) (h : NoSignalling p) (x₀ y₀ : Bool) :
+    |chsh p x₀ y₀| ≤ 2 ↔ -1 ≤ ch p x₀ y₀ ∧ ch p x₀ y₀ ≤ 0
+```
+
+```lean
+lemma abs_corr_le_one (hb : IsBehaviour p) (x y : Bool) : |corr p x y| ≤ 1
+```
+
+```lean
+/-- Every behaviour has `|CHSH| ≤ 4`. -/
+theorem abs_chsh_le_four (hb : IsBehaviour p) (x₀ y₀ : Bool) : |chsh p x₀ y₀| ≤ 4
+```
+
+```lean
+/-- The pairwise marginals, as explicit sums over the two unobserved variables. -/
+lemma jointMarg_ff (J : Bool → Bool → Bool → Bool → ℝ) (a b : Bool) :
+    jointMarg J false false a b = ∑ a₁, ∑ b₁, J a a₁ b b₁
+```
+
+```lean
+lemma jointMarg_ft (J : Bool → Bool → Bool → Bool → ℝ) (a b : Bool) :
+    jointMarg J false true a b = ∑ a₁, ∑ b₀, J a a₁ b₀ b
+```
+
+```lean
+lemma jointMarg_tf (J : Bool → Bool → Bool → Bool → ℝ) (a b : Bool) :
+    jointMarg J true false a b = ∑ a₀, ∑ b₁, J a₀ a b b₁
+```
+
+```lean
+lemma jointMarg_tt (J : Bool → Bool → Bool → Bool → ℝ) (a b : Bool) :
+    jointMarg J true true a b = ∑ a₀, ∑ b₀, J a₀ a b₀ b
+```
+
+```lean
+/-- The marginals of a joint distribution never signal. -/
+theorem noSignalling_jointMarg (J : Bool → Bool → Bool → Bool → ℝ) :
+    NoSignalling (jointMarg J)
+```
+
+```lean
+lemma prBox_isBehaviour : IsBehaviour prBox
+```
+
+```lean
+lemma prBox_noSignalling : NoSignalling prBox
+```
+
+```lean
+/-- The PR box reaches the algebraic maximum of the canonical CHSH expression. -/
+theorem chsh_prBox : chsh prBox true true = 4
+```
+
+```lean
+/-- Negative test for `chsh_eq_two_add_four_mul_ch`: without no-signalling it fails. Here Alice
+answers `x && y` (she sees Bob's setting) and Bob always answers `true`. -/
+theorem chsh_ne_two_add_four_mul_ch_of_signalling :
+    ∃ p : Table, IsBehaviour p ∧ ¬ NoSignalling p ∧ chsh p true true ≠ 2 + 4 * ch p true true
+```
+
+
+## `SOA/Bell/Fine.lean`
+
+```lean
+theorem
+
+For the two-party, two-setting, two-outcome scenario, a no-signalling behaviour `p` has a global
+joint distribution `J a₀ a₁ b₀ b₁` of the four observables whose pairwise marginals are `p` if
+and only if all eight CHSH inequalities hold (Fine 1982, Proposition (2)).
+```
+
+```lean
+/-- Fine's gluing `P(A A' B B') = P(A B B') P(A' B B') / P(B B')` (zero where `P(B B') = 0`,
+which is Lean's division by zero). -/
+noncomputable def glue (T T' : Bool → Bool → Bool → ℝ) (R : Bool → Bool → ℝ) : Bool → Bool → Bool → Bool → ℝ :=
+  fun a₀ a₁ b₀ b₁ => T a₀ b₀ b₁ * T' a₁ b₀ b₁ / R b₀ b₁
+```
+
+```lean
+lemma glue_nonneg {T T' : Bool → Bool → Bool → ℝ} {R : Bool → Bool → ℝ} (hT : ∀ a b₀ b₁, 0 ≤ T a b₀ b₁)
+    (hT' : ∀ a b₀ b₁, 0 ≤ T' a b₀ b₁) (hR : ∀ b₀ b₁, 0 ≤ R b₀ b₁) (a₀ a₁ b₀ b₁ : Bool) :
+    0 ≤ glue T T' R a₀ a₁ b₀ b₁
+```
+
+```lean
+lemma glue_aux (t s₁ s₂ r : ℝ) (hs : s₁ + s₂ = r) (ht : r = 0 → t = 0) :
+    t * s₁ / r + t * s₂ / r = t
+```
+
+```lean
+/-- **Fine's Proposition (1)**, first triple: summing out `A'` returns `P(A B B')`. -/
+theorem glue_marg_left {T T' : Bool → Bool → Bool → ℝ} {R : Bool → Bool → ℝ} (hT : ∀ a b₀ b₁, 0 ≤ T a b₀ b₁)
+    (hTR : ∀ b₀ b₁, ∑ a, T a b₀ b₁ = R b₀ b₁) (hT'R : ∀ b₀ b₁, ∑ a, T' a b₀ b₁ = R b₀ b₁)
+    (a₀ b₀ b₁ : Bool) : ∑ a₁, glue T T' R a₀ a₁ b₀ b₁ = T a₀ b₀ b₁
+```
+
+```lean
+/-- **Fine's Proposition (1)**, second triple: summing out `A` returns `P(A' B B')`. -/
+theorem glue_marg_right {T T' : Bool → Bool → Bool → ℝ} {R : Bool → Bool → ℝ} (hT' : ∀ a b₀ b₁, 0 ≤ T' a b₀ b₁)
+    (hTR : ∀ b₀ b₁, ∑ a, T a b₀ b₁ = R b₀ b₁) (hT'R : ∀ b₀ b₁, ∑ a, T' a b₀ b₁ = R b₀ b₁)
+    (a₁ b₀ b₁ : Bool) : ∑ a₀, glue T T' R a₀ a₁ b₀ b₁ = T' a₁ b₀ b₁
+```
+
+```lean
+/-- The four cells of a pair `(S, T)` with `P(S=+) = s`, `P(T=+) = t`, `P(S=+, T=+) = c`. -/
+def cell (s t c : ℝ) : Bool → Bool → ℝ
+  | true, true => c
+  | true, false => s - c
+  | false, true => t - c
+  | false, false => 1 - s - t + c
+```
+
+```lean
+/-- Fine's triple `P(A B B')` with `P(A)=a`, `P(B)=b₀`, `P(B')=b₁`, `P(AB)=c₀`, `P(AB')=c₁`,
+`P(BB')=β` and `P(ABB')=α`. -/
+def triple (a b₀ b₁ c₀ c₁ β α : ℝ) : Bool → Bool → Bool → ℝ
+  | true, true, true => α
+  | true, true, false => c₀ - α
+  | true, false, true => c₁ - α
+  | true, false, false => a - c₀ - c₁ + α
+  | false, true, true => β - α
+  | false, true, false => b₀ - c₀ - (β - α)
+  | false, false, true => b₁ - c₁ - (β - α)
+  | false, false, false => 1 - a - b₀ - b₁ + c₀ + c₁ + (β - α)
+```
+
+```lean
+lemma sum_triple (a b₀ b₁ c₀ c₁ β α : ℝ) (u v : Bool) :
+    ∑ x, triple a b₀ b₁ c₀ c₁ β α x u v = cell b₀ b₁ β u v
+```
+
+```lean
+lemma sum_triple_right (a b₀ b₁ c₀ c₁ β α : ℝ) (x u : Bool) :
+    ∑ v, triple a b₀ b₁ c₀ c₁ β α x u v = cell a b₀ c₀ x u
+```
+
+```lean
+lemma sum_triple_left (a b₀ b₁ c₀ c₁ β α : ℝ) (x v : Bool) :
+    ∑ u, triple a b₀ b₁ c₀ c₁ β α x u v = cell a b₁ c₁ x v
+```
+
+```lean
+/-- Fine's `β`: the minimum of `P(B), P(B'), P(AB) + P(B') - P(AB'), P(AB') + P(B) - P(AB),
+P(A'B) + P(B') - P(A'B'), P(A'B') + P(B) - P(A'B)`. Parameters: `a x = P(A_x)`, `b y = P(B_y)`,
+`c x y = P(A_x B_y)`. -/
+noncomputable def fineBeta (b : Bool → ℝ) (c : Bool → Bool → ℝ) : ℝ :=
+  min (min (min (b false) (b true)) (min (c false false + b true - c false true)
+    (c false true + b false - c false false)))
+    (min (c true false + b true - c true true) (c true true + b false - c true false))
+```
+
+```lean
+/-- Fine's `α` (for `x = false`) and `α'` (for `x = true`):
+`min(β, β - [P(A_x) + P(B) + P(B') - P(A_x B') - P(A_x B) - 1], P(A_x B), P(A_x B'))`. -/
+noncomputable def fineAlpha (a b : Bool → ℝ) (c : Bool → Bool → ℝ) (x : Bool) : ℝ :=
+  min (min (fineBeta b c) (fineBeta b c - (a x + b false + b true - c x true - c x false - 1)))
+    (min (c x false) (c x true))
+```
+
+```lean
+/-- The triple `P(A_x B B')` of Fine's construction. -/
+noncomputable def fineTriple (a b : Bool → ℝ) (c : Bool → Bool → ℝ) (x : Bool) :
+    Bool → Bool → Bool → ℝ :=
+  triple (a x) (b false) (b true) (c x false) (c x true) (fineBeta b c) (fineAlpha a b c x)
+```
+
+```lean
+/-- Fine's global joint `P(A A' B B')`. -/
+noncomputable def fineJoint (a b : Bool → ℝ) (c : Bool → Bool → ℝ) :
+    Bool → Bool → Bool → Bool → ℝ :=
+  glue (fineTriple a b c false) (fineTriple a b c true) (cell (b false) (b true) (fineBeta b c))
+```
+
+```lean
+/-- The hypotheses of Fine's construction: the pairs are probability tables, and the eight
+Bell/CH inequalities hold. -/
+structure FineHyp (a b : Bool → ℝ) (c : Bool → Bool → ℝ) : Prop where
+  c_nonneg : ∀ x y, 0 ≤ c x y
+  c_le_a : ∀ x y, c x y ≤ a x
+  c_le_b : ∀ x y, c x y ≤ b y
+  le_c : ∀ x y, a x + b y - 1 ≤ c x y
+  ch_lower : ∀ x₀ y₀, -1 ≤ (∑ x, ∑ y, chshSign x₀ y₀ x y * c x y) - a (!x₀) - b (!y₀)
+  ch_upper : ∀ x₀ y₀, (∑ x, ∑ y, chshSign x₀ y₀ x y * c x y) - a (!x₀) - b (!y₀) ≤ 0
+```
+
+```lean
+/-- The lower bounds on `β` that the cells need; the CH inequalities enter here. -/
+lemma beta_lower (h : FineHyp a b c) :
+    0 ≤ fineBeta b c ∧ b false + b true - 1 ≤ fineBeta b c ∧
+    (∀ x, c x false + c x true - a x ≤ fineBeta b c) ∧
+    ∀ x, a x + b false + b true - c x true - c x false - 1 ≤ fineBeta b c
+```
+
+```lean
+lemma beta_upper (b : Bool → ℝ) (c : Bool → Bool → ℝ) :
+    fineBeta b c ≤ b false ∧ fineBeta b c ≤ b true ∧
+    fineBeta b c ≤ c false false + b true - c false true ∧
+    fineBeta b c ≤ c false true + b false - c false false ∧
+    fineBeta b c ≤ c true false + b true - c true true ∧
+    fineBeta b c ≤ c true true + b false - c true false
+```
+
+```lean
+/-- Every cell of Fine's triples and of the common pair is nonnegative. -/
+theorem fineParam_nonneg (h : FineHyp a b c) :
+    (∀ x u v w, 0 ≤ fineTriple a b c x u v w) ∧
+      ∀ u v, 0 ≤ cell (b false) (b true) (fineBeta b c) u v
+```
+
+```lean
+/-- Fine's joint returns the given pair tables: `P(A_x = u, B_y = v) = cell (a x) (b y) (c x y)`. -/
+theorem jointMarg_fineJoint (h : FineHyp a b c) (x y u v : Bool) :
+    jointMarg (fineJoint a b c) x y u v = cell (a x) (b y) (c x y) u v
+```
+
+```lean
+theorem -/
+```
+
+```lean
+/-- A no-signalling behaviour is the table of its eight parameters. -/
+lemma eq_cell_of_noSignalling (hb : IsBehaviour p) (h : NoSignalling p) (x y u v : Bool) :
+    p x y u v = cell (margA p x true) (margB p y true) (p x y true true) u v
+```
+
+```lean
+/-- **Necessity**: a global joint forces the eight Bell/CH inequalities. -/
+theorem ch_bounds_of_isGlobalJoint {J : Bool → Bool → Bool → Bool → ℝ} (hb : IsBehaviour p)
+    (hJ : IsGlobalJoint p J) (x₀ y₀ : Bool) : -1 ≤ ch p x₀ y₀ ∧ ch p x₀ y₀ ≤ 0
+```
+
+```lean
+/-- **Fine's theorem, CH form.** A no-signalling behaviour has a global joint distribution iff
+the eight Bell/CH inequalities hold. -/
+theorem exists_isGlobalJoint_iff_ch (hb : IsBehaviour p) (h : NoSignalling p) :
+    (∃ J, IsGlobalJoint p J) ↔ ∀ x₀ y₀, -1 ≤ ch p x₀ y₀ ∧ ch p x₀ y₀ ≤ 0
+```
+
+```lean
+/-- **Fine's theorem** (Fine 1982, Prop. (2)), correlator form. A no-signalling behaviour has a
+global joint distribution of `A₀, A₁, B₀, B₁` returning its pairwise marginals iff all eight
+CHSH inequalities `|chsh p x₀ y₀| ≤ 2` hold. -/
+theorem exists_isGlobalJoint_iff_chsh (hb : IsBehaviour p) (h : NoSignalling p) :
+    (∃ J, IsGlobalJoint p J) ↔ ∀ x₀ y₀, |chsh p x₀ y₀| ≤ 2
+```
+
+```lean
+/-- The PR box has no global joint distribution. -/
+theorem not_exists_isGlobalJoint_prBox : ¬ ∃ J, IsGlobalJoint prBox J
+```
+
+```lean
+/-- Non-vacuity on the holding side: the uniform behaviour has the uniform joint. -/
+theorem isGlobalJoint_uniform : IsGlobalJoint (fun _ _ _ _ => 1 / 4) (fun _ _ _ _ => 1 / 16)
+```
+
+```lean
+/-- Negative test: no-signalling is necessary for sufficiency. Alice answers Bob's setting `y`
+and Bob answers `true`: every CHSH expression is `±2` (so all eight inequalities hold), but the
+marginals signal, so no joint returns them. -/
+theorem chsh_signalling_no_joint :
+    ∃ p : Table, IsBehaviour p ∧ (∀ x₀ y₀, |chsh p x₀ y₀| ≤ 2) ∧ ¬ ∃ J, IsGlobalJoint p J
+```
+
+
+## `SOA/Bell/HiddenVariable.lean`
+
+```lean
+class of
+  *factorisable* (local stochastic) models, which Hall's `I = 0` excludes; the proof is Hall's
+  Appendix B (eqs. (B1)–(B6)) with the deterministic bound (B1) replaced by the bilinear bound
+  `chsh_le_point`. Excluded: the `I > 0`, `S > 0` rows (indeterministic and signalling models).
+  The bound is stated with `|·|` and for all eight sign patterns; Hall states one pattern.
+* `M` is Hall's: densities with respect to an arbitrary reference measure (Hall writes `∫ dλ`;
+  "Integration is replaced by summation over discrete ranges of λ" is `μ = count`). The bound
+  holds with the supremum over all pairs of settings; Hall's proof uses only the four pairs that
+  differ in one party's setting (`(1,2), (3,4), (1,3), (2,4)` in his labels), and so does ours.
+* Fine 1982 Prop. (3): "There exists a factorizable stochastic hidden-variables model for a
+  correlation experiment if and only if there exists a deterministic hidden-variables model".
+  Here as items 1 ⇔ 2 of `tfae_local_joint_chsh`.
+```
+
+```lean
+/-- A hidden-variable model of the CHSH scenario on `(Λ, μ)`. -/
+structure HVModel (Λ : Type*) [MeasurableSpace Λ] (μ : Measure Λ) where
+  /-- `ρ x y λ = p(λ | x, y)`, a density with respect to `μ`. -/
+  dens : Bool → Bool → Λ → ℝ
+  dens_nonneg : ∀ x y l, 0 ≤ dens x y l
+  dens_integrable : ∀ x y, Integrable (dens x y) μ
+  dens_total : ∀ x y, ∫ l, dens x y l ∂μ = 1
+  /-- `resp x y λ a b = p(a, b | x, y, λ)`. -/
+  resp : Bool → Bool → Λ → Bool → Bool → ℝ
+  resp_nonneg : ∀ x y l a b, 0 ≤ resp x y l a b
+  resp_total : ∀ x y l, ∑ a, ∑ b, resp x y l a b = 1
+  resp_measurable : ∀ x y a b, Measurable fun l => resp x y l a b
+```
+
+```lean
+/-- The behaviour of the model, `p(a, b | x, y) = ∫ ρ_{xy}(λ) p(a, b | x, y, λ) dμ`. -/
+noncomputable def prob : Table := fun x y a b => ∫ l, M.dens x y l * M.resp x y l a b ∂μ
+```
+
+```lean
+/-- **Factorisability** (Bell locality): `p(a, b | x, y, λ) = p(a | x, λ) p(b | y, λ)` with local
+response probabilities. -/
+def Factorisable : Prop :=
+  ∃ (A B : Bool → Λ → Bool → ℝ), (∀ x l a, 0 ≤ A x l a) ∧ (∀ x l, ∑ a, A x l a = 1) ∧
+    (∀ y l b, 0 ≤ B y l b) ∧ (∀ y l, ∑ b, B y l b = 1) ∧
+    ∀ x y l a b, M.resp x y l a b = A x l a * B y l b
+```
+
+```lean
+/-- **Determinism**: every response probability is `0` or `1`. -/
+def Deterministic : Prop := ∀ x y l a b, M.resp x y l a b = 0 ∨ M.resp x y l a b = 1
+```
+
+```lean
+/-- **Measurement independence**: `p(λ | x, y) = p(λ | x', y')` (`μ`-a.e.). -/
+def MeasIndependent : Prop := ∀ x y x' y', M.dens x y =ᵐ[μ] M.dens x' y'
+```
+
+```lean
+/-- Hall's measurement dependence is at most `m`: `∫ |ρ_{xy} - ρ_{x'y'}| dμ ≤ m` for all pairs. -/
+def MDBound (m : ℝ) : Prop := ∀ x y x' y', ∫ l, |M.dens x y l - M.dens x' y' l| ∂μ ≤ m
+```
+
+```lean
+lemma resp_le_one (x y l a b) : M.resp x y l a b ≤ 1
+```
+
+```lean
+lemma integrable_dens_mul_resp (x y a b) :
+    Integrable (fun l => M.dens x y l * M.resp x y l a b) μ
+```
+
+```lean
+lemma _root_.SOA.Bell.integral_sum_sum {Λ : Type*} [MeasurableSpace Λ] {μ : Measure Λ}
+    {f : Bool → Bool → Λ → ℝ} (hf : ∀ a b, Integrable (f a b) μ) :
+    ∫ l, ∑ a, ∑ b, f a b l ∂μ = ∑ a, ∑ b, ∫ l, f a b l ∂μ
+```
+
+```lean
+theorem prob_isBehaviour : IsBehaviour M.prob
+```
+
+```lean
+/-- The correlator at `λ`: `∑ sgn a · sgn b · p(a, b | x, y, λ)`. -/
+def corrAt (x y : Bool) (l : Λ) : ℝ := ∑ a, ∑ b, sgn a * sgn b * M.resp x y l a b
+```
+
+```lean
+lemma corrAt_eq (x y : Bool) (l : Λ) :
+    M.corrAt x y l = M.resp x y l true true - M.resp x y l true false - M.resp x y l false true +
+      M.resp x y l false false
+```
+
+```lean
+lemma integrable_dens_mul_corrAt (x y) :
+    Integrable (fun l => M.dens x y l * M.corrAt x y l) μ
+```
+
+```lean
+lemma corr_prob (x y : Bool) : corr M.prob x y = ∫ l, M.dens x y l * M.corrAt x y l ∂μ
+```
+
+```lean
+/-- The CHSH integrand. -/
+def chshAt (x₀ y₀ : Bool) (l : Λ) : ℝ :=
+  ∑ x, ∑ y, chshSign x₀ y₀ x y * (M.dens x y l * M.corrAt x y l)
+```
+
+```lean
+lemma chsh_prob (x₀ y₀ : Bool) : chsh M.prob x₀ y₀ = ∫ l, M.chshAt x₀ y₀ l ∂μ
+```
+
+```lean
+/-- Hall's lower estimate of `min(w, x, y, z)` (Hall 2011, eq. (B6)). -/
+noncomputable def hallR (w x y z : ℝ) : ℝ :=
+  (w + x + y + z) / 4 - |w - x| / 4 - |y - z| / 4 - |w - y| / 2 - |x - z| / 2
+```
+
+```lean
+lemma hallR_le (w x y z : ℝ) :
+    hallR w x y z ≤ w ∧ hallR w x y z ≤ x ∧ hallR w x y z ≤ y ∧ hallR w x y z ≤ z
+```
+
+```lean
+lemma mul_le_abs {c B : ℝ} (hB : |B| ≤ 1) : c * B ≤ |c|
+```
+
+```lean
+/-- **The pointwise CHSH bound for local responses**: for weights `P₁, …, P₄ ≥ 0` and local
+expectations in `[-1, 1]`, `P₁AB + P₂AB' + P₃A'B - P₄A'B' ≤ ∑ Pⱼ - 2r` whenever `r ≤ Pⱼ` for all
+`j`. With `r = min Pⱼ` and `±1` values this is Hall's (B1)–(B2); the bilinear form extends it to
+stochastic local responses. -/
+theorem chsh_le_point {P₁ P₂ P₃ P₄ A A' B B' r : ℝ} (h₁ : 0 ≤ P₁) (h₂ : 0 ≤ P₂) (h₃ : 0 ≤ P₃)
+    (h₄ : 0 ≤ P₄) (hA : |A| ≤ 1) (hA' : |A'| ≤ 1) (hB : |B| ≤ 1) (hB' : |B'| ≤ 1)
+    (r₁ : r ≤ P₁) (r₂ : r ≤ P₂) (r₃ : r ≤ P₃) (r₄ : r ≤ P₄) :
+    P₁ * A * B + P₂ * A * B' + P₃ * A' * B - P₄ * A' * B' ≤ P₁ + P₂ + P₃ + P₄ - 2 * r
+```
+
+```lean
+/-- Integrating the pointwise bound. -/
+lemma integral_le_two_add_three_mul {P₁ P₂ P₃ P₄ T : Λ → ℝ} {m : ℝ}
+    (i₁ : Integrable P₁ μ) (i₂ : Integrable P₂ μ) (i₃ : Integrable P₃ μ) (i₄ : Integrable P₄ μ)
+    (iT : Integrable T μ) (t₁ : ∫ l, P₁ l ∂μ = 1) (t₂ : ∫ l, P₂ l ∂μ = 1)
+    (t₃ : ∫ l, P₃ l ∂μ = 1) (t₄ : ∫ l, P₄ l ∂μ = 1)
+    (hT : ∀ l, T l ≤ P₁ l + P₂ l + P₃ l + P₄ l - 2 * hallR (P₁ l) (P₂ l) (P₃ l) (P₄ l))
+    (d₁₂ : ∫ l, |P₁ l - P₂ l| ∂μ ≤ m) (d₃₄ : ∫ l, |P₃ l - P₄ l| ∂μ ≤ m)
+    (d₁₃ : ∫ l, |P₁ l - P₃ l| ∂μ ≤ m) (d₂₄ : ∫ l, |P₂ l - P₄ l| ∂μ ≤ m) :
+    ∫ l, T l ∂μ ≤ 2 + 3 * m
+```
+
+```lean
+lemma integrable_chshAt (x₀ y₀ : Bool) : Integrable (M.chshAt x₀ y₀) μ
+```
+
+```lean
+/-- Local expectations of a factorisable model. -/
+lemma corrAt_eq_of_factorisable {A B : Bool → Λ → Bool → ℝ}
+    (hf : ∀ x y l a b, M.resp x y l a b = A x l a * B y l b) (x y : Bool) (l : Λ) :
+    M.corrAt x y l = (∑ a, sgn a * A x l a) * (∑ b, sgn b * B y l b)
+```
+
+```lean
+lemma abs_local_le_one {A : Λ → Bool → ℝ} (h0 : ∀ a, 0 ≤ A l a) (h1 : ∑ a, A l a = 1) :
+    |∑ a, sgn a * A l a| ≤ 1
+```
+
+```lean
+/-- One CHSH expression, from above, for a factorisable model with measurement dependence
+at most `m`. -/
+lemma chsh_le_two_add_three_mul (hf : M.Factorisable) {m : ℝ} (hm : M.MDBound m)
+    (x₀ y₀ : Bool) (s : ℝ) (hs : s = 1 ∨ s = -1) :
+    s * chsh M.prob x₀ y₀ ≤ 2 + 3 * m
+```
+
+```lean
+/-- **Hall's relaxed Bell–CHSH inequality for local models** (Hall 2011, Theorem, row
+`I = S = 0`; Hall 2010, eq. (11) optimality): a factorisable model whose measurement dependence
+is at most `m` satisfies `|chsh| ≤ 2 + 3m` for every CHSH expression. -/
+theorem abs_chsh_le_two_add_three_mul (hf : M.Factorisable) {m : ℝ} (hm : M.MDBound m)
+    (x₀ y₀ : Bool) : |chsh M.prob x₀ y₀| ≤ 2 + 3 * m
+```
+
+```lean
+lemma mdBound_zero_of_measIndependent (hmi : M.MeasIndependent) : M.MDBound 0
+```
+
+```lean
+/-- **The CHSH inequality** (Clauser–Horne–Shimony–Holt 1969, from Bell 1964): a factorisable,
+measurement-independent hidden-variable model satisfies all eight CHSH inequalities. -/
+theorem abs_chsh_le_two (hf : M.Factorisable) (hmi : M.MeasIndependent) (x₀ y₀ : Bool) :
+    |chsh M.prob x₀ y₀| ≤ 2
+```
+
+```lean
+/-- A factorisable, measurement-independent model never signals. -/
+theorem noSignalling_prob (hf : M.Factorisable) (hmi : M.MeasIndependent) :
+    NoSignalling M.prob
+```
+
+```lean
+/-- The sixteen response patterns `(a₀, a₁, b₀, b₁)`. -/
+abbrev Pattern := Bool × Bool × Bool × Bool
+```
+
+```lean
+/-- Fine's canonical deterministic model of a global joint `J` (Fine 1982, the paragraph after
+eq. (3)): `Λ` is the set of sixteen response patterns, `ρ = J` for every pair of settings, and
+`A_x(λ) = λ_{a_x}`, `B_y(λ) = λ_{b_y}`. -/
+noncomputable def HVModel.ofJoint (J : Bool → Bool → Bool → Bool → ℝ)
+    (h0 : ∀ a₀ a₁ b₀ b₁, 0 ≤ J a₀ a₁ b₀ b₁) (h1 : ∑ a₀, ∑ a₁, ∑ b₀, ∑ b₁, J a₀ a₁ b₀ b₁ = 1) :
+    HVModel Pattern Measure.count where
+  dens _ _ l := J l.1 l.2.1 l.2.2.1 l.2.2.2
+  dens_nonneg _ _ l := h0 _ _ _ _
+  dens_integrable _ _ := Integrable.of_finite
+  dens_total _ _ := by simpa [Fintype.sum_prod_type] using h1
+  resp x y l a b := if pick x l.1 l.2.1 = a ∧ pick y l.2.2.1 l.2.2.2 = b then 1 else 0
+  resp_nonneg _ _ _ _ _ := by split_ifs <;> norm_num
+  resp_total x y l := by
+    rcases l with ⟨a₀, a₁, b₀, b₁⟩
+    cases x <;> cases y <;> cases a₀ <;> cases a₁ <;> cases b₀ <;> cases b₁ <;>
+      simp only [pick, Fintype.sum_bool] <;> norm_num
+  resp_measurable _ _ _ _ := measurable_of_countable _
+```
+
+```lean
+theorem ofJoint_prob : (ofJoint J h0 h1).prob = jointMarg J
+```
+
+```lean
+theorem ofJoint_factorisable : (ofJoint J h0 h1).Factorisable
+```
+
+```lean
+theorem ofJoint_deterministic : (ofJoint J h0 h1).Deterministic
+```
+
+```lean
+theorem ofJoint_measIndependent : (ofJoint J h0 h1).MeasIndependent
+```
+
+```lean
+/-- A factorisable, measurement-independent model of `p` exists (on some measurable space). -/
+def IsLocal (p : Table) : Prop :=
+  ∃ (Λ : Type) (_ : MeasurableSpace Λ) (μ : Measure Λ) (M : HVModel Λ μ),
+    M.Factorisable ∧ M.MeasIndependent ∧ M.prob = p
+```
+
+```lean
+/-- A deterministic, factorisable, measurement-independent model of `p` exists on a finite
+`Λ` with the counting measure. -/
+def IsLocalDeterministic (p : Table) : Prop :=
+  ∃ (Λ : Type) (_ : Fintype Λ) (_ : MeasurableSpace Λ) (_ : MeasurableSingletonClass Λ)
+    (M : HVModel Λ Measure.count),
+    M.Factorisable ∧ M.Deterministic ∧ M.MeasIndependent ∧ M.prob = p
+```
+
+```lean
+/-- **Bell locality, joint distributions and CHSH coincide** (Fine 1982, Props. (1)–(3)). For a
+no-signalling behaviour the following are equivalent: (1) a factorisable measurement-independent
+hidden-variable model; (2) a deterministic one with finitely many hidden states; (3) a global
+joint distribution of `A₀, A₁, B₀, B₁`; (4) all eight CHSH inequalities. -/
+theorem tfae_local_joint_chsh {p : Table} (hb : IsBehaviour p) (hns : NoSignalling p) :
+    List.TFAE [IsLocal p, IsLocalDeterministic p, ∃ J, IsGlobalJoint p J,
+      ∀ x₀ y₀, |chsh p x₀ y₀| ≤ 2]
+```
+
+```lean
+/-- **The PR box is no-signalling but not local**: no factorisable, measurement-independent
+model on any measurable space reproduces it. -/
+theorem prBox_not_local : ¬ IsLocal prBox
+```
+
+```lean
+/-- Negative test (factorisability is needed in `abs_chsh_le_two`): with a single hidden state
+and the PR box as the response, the model is measurement independent and reaches `4`. -/
+theorem exists_measIndependent_not_factorisable_chsh_eq_four :
+    ∃ M : HVModel Unit Measure.count, M.MeasIndependent ∧ ¬ M.Factorisable ∧
+      chsh M.prob true true = 4
+```
+
+
+## `SOA/Bell/MeasurementDependence.lean`
+
+```lean
+theorem does not eliminate fully causal hidden variables*, Int. J. Theor.
+  Phys. 27 (1988) 219–226, doi:10.1007/BF00670750 (abstract only, via ADS; metadata verified via
+  Crossref).
+* J. Barrett, N. Gisin, *How much measurement independence is needed to demonstrate
+  nonlocality?*, Phys. Rev. Lett. 106 (2011) 100406, arXiv:1008.3612 (read).
+-/
+```
+
+```lean
+/-- Every model has measurement dependence at most `2`. -/
+theorem mdBound_two : M.MDBound 2
+```
+
+```lean
+/-- Alice's deterministic outcomes in Hall's tables (`a = b = c = d = e = 1`): `X` is always `+1`;
+`X'` is `-1` on `λ₂` and `λ₄`. Indices `0, …, 4` are `λ₁, …, λ₅`. -/
+def hallA : Bool → Fin 5 → Bool
+  | false, _ => true
+  | true, k => !(k = 1 ∨ k = 3)
+```
+
+```lean
+/-- Bob's outcomes: `Y` is `-1` on `λ₄`, `Y'` is `-1` on `λ₃`. -/
+def hallB : Bool → Fin 5 → Bool
+  | false, k => !(k = 3)
+  | true, k => !(k = 2)
+```
+
+```lean
+/-- The hidden state on which the density of the settings `(x, y)` vanishes: Hall's `λ_k` with
+`j + k = 5`, where `j = 1, 2, 3, 4` labels `(X,Y), (X,Y'), (X',Y), (X',Y')`. -/
+def hallZero : Bool → Bool → Fin 5
+  | false, false => 3
+  | false, true => 2
+  | true, false => 1
+  | true, true => 0
+```
+
+```lean
+/-- The hidden state with weight `p` in Table II: `λ_j` for settings `j`. -/
+def hallDiag : Bool → Bool → Fin 5
+  | false, false => 0
+  | false, true => 1
+  | true, false => 2
+  | true, true => 3
+```
+
+```lean
+/-- Hall's Table I density (`0 ≤ p ≤ 1/3`). -/
+noncomputable def hallDensI (p : ℝ) (x y : Bool) (k : Fin 5) : ℝ :=
+  if k = 4 then 1 - 3 * p else if k = hallZero x y then 0 else p
+```
+
+```lean
+/-- Hall's Table II density (`0 ≤ p ≤ 1/3`). -/
+noncomputable def hallDensII (p : ℝ) (x y : Bool) (k : Fin 5) : ℝ :=
+  if k = 4 then 0 else if k = hallZero x y then 0 else if k = hallDiag x y then p else (1 - p) / 2
+```
+
+```lean
+/-- A deterministic local model on `Fin 5` with Hall's outcomes and a given density. -/
+noncomputable def hallModel (d : Bool → Bool → Fin 5 → ℝ) (h0 : ∀ x y k, 0 ≤ d x y k)
+    (h1 : ∀ x y, ∑ k, d x y k = 1) : HVModel (Fin 5) Measure.count where
+  dens := d
+  dens_nonneg := h0
+  dens_integrable _ _ := Integrable.of_finite
+  dens_total x y := by simpa using h1 x y
+  resp x y k a b := if hallA x k = a ∧ hallB y k = b then 1 else 0
+  resp_nonneg _ _ _ _ _ := by split_ifs <;> norm_num
+  resp_total x y k := by
+    cases h : hallA x k <;> cases h' : hallB y k <;> simp only [Fintype.sum_bool, h, h'] <;>
+      norm_num
+  resp_measurable _ _ _ _ := measurable_of_countable _
+```
+
+```lean
+lemma hallModel_factorisable : (hallModel d h0 h1).Factorisable
+```
+
+```lean
+lemma hallModel_deterministic : (hallModel d h0 h1).Deterministic
+```
+
+```lean
+lemma hallModel_corr (x y : Bool) :
+    corr (hallModel d h0 h1).prob x y = ∑ k, d x y k * (sgn (hallA x k) * sgn (hallB y k))
+```
+
+```lean
+lemma hallDensI_nonneg (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) (x y k) : 0 ≤ hallDensI p x y k
+```
+
+```lean
+lemma hallDensI_total (x y) : ∑ k, hallDensI p x y k = 1
+```
+
+```lean
+lemma hallDensII_nonneg (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) (x y k) : 0 ≤ hallDensII p x y k
+```
+
+```lean
+lemma hallDensII_total (x y) : ∑ k, hallDensII p x y k = 1
+```
+
+```lean
+/-- Hall's Table I. -/
+noncomputable def hallModelI (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) : HVModel (Fin 5) Measure.count :=
+  hallModel (hallDensI p) (hallDensI_nonneg hp0 hp1) fun _ _ => hallDensI_total _ _
+```
+
+```lean
+/-- Hall's Table II. -/
+noncomputable def hallModelII (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) : HVModel (Fin 5) Measure.count :=
+  hallModel (hallDensII p) (hallDensII_nonneg hp0 hp1) fun _ _ => hallDensII_total _ _
+```
+
+```lean
+/-- Table I: `⟨XY⟩ = ⟨XY'⟩ = ⟨X'Y⟩ = 1`, `⟨X'Y'⟩ = 1 - 6p`, so `E = 2 + 6p`. -/
+theorem chsh_hallModelI (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) :
+    chsh (hallModelI hp0 hp1).prob true true = 2 + 6 * p
+```
+
+```lean
+/-- Table II: `E = 4`. -/
+theorem chsh_hallModelII (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) :
+    chsh (hallModelII hp0 hp1).prob true true = 4
+```
+
+```lean
+/-- Table I has measurement dependence `M = 2p`, attained by `(X, Y)` and `(X, Y')`. -/
+theorem hallModelI_md (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) :
+    (hallModelI hp0 hp1).MDBound (2 * p) ∧
+      ∫ k, |(hallModelI hp0 hp1).dens false false k - (hallModelI hp0 hp1).dens false true k|
+        ∂Measure.count = 2 * p
+```
+
+```lean
+/-- Table II has measurement dependence `M = 2 - 4p`, attained by `(X, Y)` and `(X, Y')`. -/
+theorem hallModelII_md (hp0 : 0 ≤ p) (hp1 : p ≤ 1 / 3) :
+    (hallModelII hp0 hp1).MDBound (2 - 4 * p) ∧
+      ∫ k, |(hallModelII hp0 hp1).dens false false k - (hallModelII hp0 hp1).dens false true k|
+        ∂Measure.count = 2 - 4 * p
+```
+
+```lean
+/-- **Hall's trade-off is tight** (Hall 2010, eq. (11); Hall 2011, App. B). For every
+`0 ≤ m ≤ 2` there is a deterministic factorisable model on `Fin 5` whose measurement dependence is
+exactly `m` and whose CHSH value is `min (2 + 3m) 4`. -/
+theorem hall_tight {m : ℝ} (hm0 : 0 ≤ m) (hm2 : m ≤ 2) :
+    ∃ M : HVModel (Fin 5) Measure.count, M.Factorisable ∧ M.Deterministic ∧ M.MDBound m ∧
+      ∫ k, |M.dens false false k - M.dens false true k| ∂Measure.count = m ∧
+      chsh M.prob true true = min (2 + 3 * m) 4
+```
+
+```lean
+/-- **The maximal CHSH value under measurement dependence `m`** is `min (2 + 3m) 4`: it bounds
+every factorisable model on every `(Λ, μ)` (`abs_chsh_le_two_add_three_mul`, `abs_chsh_le_four`)
+and is attained on `Fin 5`. -/
+theorem isGreatest_chsh {m : ℝ} (hm0 : 0 ≤ m) (hm2 : m ≤ 2) :
+    IsGreatest {E | ∃ M : HVModel (Fin 5) Measure.count, M.Factorisable ∧ M.MDBound m ∧
+      E = chsh M.prob true true} (min (2 + 3 * m) 4)
+```
+
+```lean
+/-- Maximal violation `4` needs measurement dependence at least `2/3`: at least a third of
+measurement independence (`F = 1 - m/2 ≤ 2/3`) must be given up. -/
+theorem two_thirds_le_of_chsh_eq_four (M : HVModel Λ μ) (hf : M.Factorisable) {m : ℝ}
+    (hm : M.MDBound m) {x₀ y₀ : Bool} (h4 : chsh M.prob x₀ y₀ = 4) : 2 / 3 ≤ m
+```
+
+```lean
+/-- Hall's singlet threshold: reaching the Tsirelson value `2√2` needs measurement dependence at
+least `2(√2 - 1)/3 ≈ 0.276` (`F ≤ (4 - √2)/3 ≈ 86%`). -/
+theorem singlet_threshold_le (M : HVModel Λ μ) (hf : M.Factorisable) {m : ℝ}
+    (hm : M.MDBound m) {x₀ y₀ : Bool} (h : 2 * Real.sqrt 2 ≤ chsh M.prob x₀ y₀) :
+    2 * (Real.sqrt 2 - 1) / 3 ≤ m
+```
+
+```lean
+/-- The singlet threshold is attained: Table I with `p = (√2 - 1)/3` reaches `2√2` with measurement
+dependence exactly `2(√2 - 1)/3`. -/
+theorem exists_chsh_eq_two_sqrt_two :
+    ∃ M : HVModel (Fin 5) Measure.count, M.Factorisable ∧ M.Deterministic ∧
+      M.MDBound (2 * (Real.sqrt 2 - 1) / 3) ∧ chsh M.prob true true = 2 * Real.sqrt 2
+```
+
+```lean
+/-- **Negative test for `abs_chsh_le_two`**: measurement independence cannot be dropped. A
+deterministic factorisable model (Hall's Table I at `p = 1/3`) reaches the algebraic maximum. -/
+theorem exists_local_deterministic_chsh_eq_four :
+    ∃ M : HVModel (Fin 5) Measure.count, M.Factorisable ∧ M.Deterministic ∧
+      chsh M.prob true true = 4
+```
+
+```lean
+/-- Hidden states of Brans's model: the settings and the outcomes `(x, y, a, b)`. -/
+abbrev BransState := Bool × Bool × Bool × Bool
+```
+
+```lean
+/-- **Brans's fully causal model** of an arbitrary behaviour `p`: the hidden variable carries the
+settings and the outcomes, `p(λ | x, y) = [λ_{xy} = (x, y)] p(λ_{ab} | x, y)`, and each party
+reads its own outcome off `λ`. -/
+noncomputable def bransModel (p : Table) (hp : IsBehaviour p) : HVModel BransState Measure.count where
+  dens x y l := if l.1 = x ∧ l.2.1 = y then p x y l.2.2.1 l.2.2.2 else 0
+  dens_nonneg x y l := by split_ifs <;> simp [hp.1]
+  dens_integrable _ _ := Integrable.of_finite
+  dens_total x y := by
+    rw [integral_count, ← hp.2 x y]
+    simp only [Fintype.sum_prod_type]
+    cases x <;> cases y <;> simp [Fintype.sum_bool]
+  resp _ _ l a b := if l.2.2.1 = a ∧ l.2.2.2 = b then 1 else 0
+  resp_nonneg _ _ _ _ _ := by split_ifs <;> norm_num
+  resp_total _ _ l := by
+    rcases l with ⟨_, _, a, b⟩
+    cases a <;> cases b <;> simp only [Fintype.sum_bool] <;> norm_num
+  resp_measurable _ _ _ _ := measurable_of_countable _
+```
+
+```lean
+/-- **Brans (1988)**: every behaviour, signalling or not, is the behaviour of a deterministic,
+factorisable hidden-variable model, once the hidden variable may determine the settings. -/
+theorem brans_model :
+    (bransModel p hp).prob = p ∧ (bransModel p hp).Factorisable ∧
+      (bransModel p hp).Deterministic
+```
+
+```lean
+/-- Brans's model has the maximal measurement dependence `2`: distinct settings have disjoint
+hidden-state supports. -/
+theorem brans_mdDist {x y x' y' : Bool} (hne : (x, y) ≠ (x', y')) :
+    ∫ l, |(bransModel p hp).dens x y l - (bransModel p hp).dens x' y' l| ∂Measure.count = 2
+```
+
+
+## `SOA/Bell/SettingInformation.lean`
+
+```lean
+theorem shows that no local model does better.
+```
+
+```lean
+/-- The joint `P(s, λ) = ρ_s(λ) / 4` for uniform settings `s = (x, y)`. -/
+noncomputable def joint (s : Bool × Bool) (l : Λ) : ℝ := M.dens s.1 s.2 l / 4
+```
+
+```lean
+/-- The mutual information `I(x, y : λ)` (nats) for uniform settings. -/
+noncomputable def settingInfo : ℝ :=
+  ∑ s, ∑ l, M.joint s l * Real.log (M.joint s l / ((1 / 4) * ∑ s', M.joint s' l))
+```
+
+```lean
+/-- The probability of winning the CHSH game at settings `(x, y)` and hidden state `λ`:
+`P(a ⊕ b = x ∧ y | x, y, λ)`. -/
+noncomputable def winAt (s : Bool × Bool) (l : Λ) : ℝ :=
+  ∑ a, ∑ b, (if (a ^^ b) = (s.1 && s.2) then 1 else 0) * M.resp s.1 s.2 l a b
+```
+
+```lean
+/-- The CHSH winning probability `q` for uniform settings. -/
+noncomputable def winProb : ℝ := ∑ s, ∑ l, M.joint s l * M.winAt s l
+```
+
+```lean
+lemma sum_dens (x y : Bool) : ∑ l, M.dens x y l = 1
+```
+
+```lean
+lemma winAt_nonneg (s l) : 0 ≤ M.winAt s l
+```
+
+```lean
+lemma winAt_le_one (s l) : M.winAt s l ≤ 1
+```
+
+```lean
+lemma joint_nonneg (s l) : 0 ≤ M.joint s l := div_nonneg (M.dens_nonneg _ _ _) (by norm_num)
+```
+
+```lean
+lemma sum_joint : ∑ l, ∑ s, M.joint s l = 1
+```
+
+```lean
+/-- `q = 1/2 + chsh/8`: winning the CHSH game is the CHSH value, rescaled. -/
+theorem winProb_eq : M.winProb = 1 / 2 + chsh M.prob true true / 8
+```
+
+```lean
+/-- **A local hidden state wins at most three of the four settings**, in expectation. -/
+theorem sum_winAt_le_three (hf : M.Factorisable) (l : Λ) : ∑ s, M.winAt s l ≤ 3
+```
+
+```lean
+/-- **The per-state Gibbs (Donsker–Varadhan) bound.** For weights `a ≥ 0` on the four settings
+with total `A`, win probabilities `w ∈ [0, 1]` with `∑ w ≤ 3`, and `t ≥ 1`:
+`log t · ∑ a w - A log ((3t+1)/4) ≤ ∑ a log (a / (A/4))`. -/
+theorem donskerVaradhan_step {a w : Bool × Bool → ℝ} (ha : ∀ i, 0 ≤ a i) (hw0 : ∀ i, 0 ≤ w i)
+    (hw1 : ∀ i, w i ≤ 1) (hw3 : ∑ i, w i ≤ 3) {t : ℝ} (ht : 1 ≤ t) :
+    Real.log t * ∑ i, a i * w i - (∑ i, a i) * Real.log ((3 * t + 1) / 4) ≤
+      ∑ i, a i * Real.log (a i / ((∑ j, a j) / 4))
+```
+
+```lean
+/-- **The setting information bound.** For a factorisable model with uniform settings and every
+`t ≥ 1`: `q log t - log ((3t + 1)/4) ≤ I(x, y : λ)`. -/
+theorem settingInfo_ge (hf : M.Factorisable) {t : ℝ} (ht : 1 ≤ t) :
+    M.winProb * Real.log t - Real.log ((3 * t + 1) / 4) ≤ M.settingInfo
+```
+
+```lean
+/-- The binary relative entropy `D(q ‖ 3/4)` in nats. -/
+noncomputable def binKL (q : ℝ) : ℝ :=
+  q * Real.log (q / (3 / 4)) + (1 - q) * Real.log ((1 - q) / (1 / 4))
+```
+
+```lean
+/-- The optimal tilt `t = q / (3(1 - q))` turns the bound into `D(q ‖ 3/4)`. -/
+lemma tilt_eq_binKL {q : ℝ} (hq0 : 0 < q) (hq1 : q < 1) :
+    q * Real.log (q / (3 * (1 - q))) - Real.log ((3 * (q / (3 * (1 - q))) + 1) / 4) = binKL q
+```
+
+```lean
+/-- **`D(q ‖ 3/4)` setting information is necessary** to win the CHSH game with probability
+`q ∈ [3/4, 1)` in a factorisable model. -/
+theorem HVModel.binKL_le_settingInfo (M : HVModel Λ Measure.count) (hf : M.Factorisable)
+    (hq : 3 / 4 ≤ M.winProb) (hq1 : M.winProb < 1) : binKL M.winProb ≤ M.settingInfo
+```
+
+```lean
+/-- The setting at which hidden state `j` loses: `j = 0, 1, 2, 3` lose at
+`(1,1), (1,0), (0,1), (0,0)`. -/
+def loseAt : Fin 4 → Bool × Bool
+  | 0 => (true, true)
+  | 1 => (true, false)
+  | 2 => (false, true)
+  | 3 => (false, false)
+```
+
+```lean
+/-- Deterministic local strategies `(a₀, a₁, b₀, b₁)` losing exactly at `loseAt j`. -/
+def loseStrategy : Fin 4 → Bool × Bool × Bool × Bool
+  | 0 => (false, false, false, false)
+  | 1 => (false, true, false, false)
+  | 2 => (false, false, false, true)
+  | 3 => (true, false, false, true)
+```
+
+```lean
+lemma loseStrategy_win (j : Fin 4) (x y : Bool) :
+    ((pick x (loseStrategy j).1 (loseStrategy j).2.1 ^^
+      pick y (loseStrategy j).2.2.1 (loseStrategy j).2.2.2) = (x && y)) ↔ (x, y) ≠ loseAt j
+```
+
+```lean
+/-- The density of the attaining model: `ρ_s(j) = 1 - q` if `j` loses at `s`, else `q/3`. -/
+noncomputable def infoDens (q : ℝ) (x y : Bool) (j : Fin 4) : ℝ :=
+  if loseAt j = (x, y) then 1 - q else q / 3
+```
+
+```lean
+/-- The attaining model (Hall's construction at the CHSH settings, made finite). -/
+noncomputable def infoModel {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q ≤ 1) : HVModel (Fin 4) Measure.count where
+  dens := infoDens q
+  dens_nonneg x y j := by unfold infoDens; split_ifs <;> linarith
+  dens_integrable _ _ := Integrable.of_finite
+  dens_total x y := by
+    simp only [integral_count, infoDens, Fin.sum_univ_four]
+    cases x <;> cases y <;> simp [loseAt] <;> ring
+  resp x y j a b := if pick x (loseStrategy j).1 (loseStrategy j).2.1 = a ∧
+    pick y (loseStrategy j).2.2.1 (loseStrategy j).2.2.2 = b then 1 else 0
+  resp_nonneg _ _ _ _ _ := by split_ifs <;> norm_num
+  resp_total x y j := by
+    fin_cases j <;> cases x <;> cases y <;> simp only [Fintype.sum_bool, loseStrategy, pick] <;>
+      norm_num
+  resp_measurable _ _ _ _ := measurable_of_countable _
+```
+
+```lean
+theorem infoModel_factorisable : (infoModel hq0 hq1).Factorisable
+```
+
+```lean
+theorem infoModel_deterministic : (infoModel hq0 hq1).Deterministic
+```
+
+```lean
+theorem infoModel_winProb : (infoModel hq0 hq1).winProb = q
+```
+
+```lean
+theorem infoModel_settingInfo (hq0' : 0 < q) (hq1' : q < 1) :
+    (infoModel hq0 hq1).settingInfo = binKL q
+```
+
+
+## `SOA/Bell/Tsirelson.lean`
+
+```lean
+theorem in the CHSH case: the maximum of
+  `⟨A₀B₀⟩ + ⟨A₀B₁⟩ + ⟨A₁B₀⟩ - ⟨A₁B₁⟩` over quantum models is `2√2`. Proved in the
+  commuting-operator framework (which contains the tensor-product one), for `±1` observables
+  (two-outcome projective measurements; POVMs are excluded here, since a two-outcome POVM's
+  `E_+ - E_-` is a contraction, not an involution). The proof is the standard sum of squares, not
+  Tsirelson's original Grothendieck-inequality argument.
+* The attaining model is computed on `ℝ⁴ = ℝ² ⊗ ℝ²`: all operators are real, and the state
+  `ψ = (|00⟩ + |11⟩)/√2` gives `ω(σ ⊗ τ) = (1/2) ∑ σᵢⱼ τᵢⱼ`.
+* Negative test: the PR box shows that no-signalling alone does not imply the bound.
+* Non-vacuity: `tsirelson_attained` satisfies every hypothesis and makes the bound an equality.
+```
+
+```lean
+/-- A quantum model of the CHSH scenario on a real `*`-algebra `R`. -/
+structure QuantumModel (R : Type*) [Ring R] [StarRing R] [Algebra ℝ R] [StarModule ℝ R] where
+  /-- The state. -/
+  state : R →ₗ[ℝ] ℝ
+  state_one : state 1 = 1
+  state_pos : ∀ x, 0 ≤ state (star x * x)
+  /-- Alice's observables. -/
+  A : Bool → R
+  /-- Bob's observables. -/
+  B : Bool → R
+  A_sa : ∀ x, star (A x) = A x
+  A_sq : ∀ x, A x * A x = 1
+  B_sa : ∀ y, star (B y) = B y
+  B_sq : ∀ y, B y * B y = 1
+  comm : ∀ x y, B y * A x = A x * B y
+```
+
+```lean
+/-- The spectral projection `P_s(X) = (1 + s X)/2` for `s = ±1`. -/
+noncomputable def specProj (s : ℝ) (X : R) : R := (1 / 2 : ℝ) • (1 + s • X)
+```
+
+```lean
+lemma sum_specProj (X : R) : ∑ a, specProj (sgn a) X = 1
+```
+
+```lean
+lemma sum_sgn_smul_specProj (X : R) : ∑ a, sgn a • specProj (sgn a) X = X
+```
+
+```lean
+lemma specProj_mul_self {X : R} (hX : X * X = 1) (a : Bool) :
+    specProj (sgn a) X * specProj (sgn a) X = specProj (sgn a) X
+```
+
+```lean
+lemma star_specProj {X : R} (hX : star X = X) (s : ℝ) : star (specProj s X) = specProj s X
+```
+
+```lean
+lemma specProj_comm {X Y : R} (h : Y * X = X * Y) (s t : ℝ) :
+    specProj t Y * specProj s X = specProj s X * specProj t Y
+```
+
+```lean
+/-- **The sum-of-squares identity** behind Tsirelson's bound. -/
+theorem sos_identity {A₀ A₁ B₀ B₁ : R} (hA0 : A₀ * A₀ = 1) (hA1 : A₁ * A₁ = 1)
+    (hB0 : B₀ * B₀ = 1) (hB1 : B₁ * B₁ = 1) (c00 : B₀ * A₀ = A₀ * B₀) (c01 : B₁ * A₀ = A₀ * B₁)
+    (c10 : B₀ * A₁ = A₁ * B₀) (c11 : B₁ * A₁ = A₁ * B₁) :
+    (Real.sqrt 2 • A₀ - (B₀ + B₁)) * (Real.sqrt 2 • A₀ - (B₀ + B₁)) +
+        (Real.sqrt 2 • A₁ - (B₀ - B₁)) * (Real.sqrt 2 • A₁ - (B₀ - B₁)) =
+      (8 : ℝ) • (1 : R) - (2 * Real.sqrt 2) • (A₀ * B₀ + A₀ * B₁ + A₁ * B₀ - A₁ * B₁)
+```
+
+```lean
+/-- **Tsirelson's bound**, canonical form: for a state and commuting `±1` observables,
+`ω(A₀B₀ + A₀B₁ + A₁B₀ - A₁B₁) ≤ 2√2`. -/
+theorem tsirelson_le (ω : R →ₗ[ℝ] ℝ) (h1 : ω 1 = 1) (hpos : ∀ x, 0 ≤ ω (star x * x))
+    {A₀ A₁ B₀ B₁ : R} (sA0 : star A₀ = A₀) (sA1 : star A₁ = A₁) (sB0 : star B₀ = B₀)
+    (sB1 : star B₁ = B₁) (hA0 : A₀ * A₀ = 1) (hA1 : A₁ * A₁ = 1)
+    (hB0 : B₀ * B₀ = 1) (hB1 : B₁ * B₁ = 1) (c00 : B₀ * A₀ = A₀ * B₀) (c01 : B₁ * A₀ = A₀ * B₁)
+    (c10 : B₀ * A₁ = A₁ * B₀) (c11 : B₁ * A₁ = A₁ * B₁) :
+    ω (A₀ * B₀) + ω (A₀ * B₁) + ω (A₁ * B₀) - ω (A₁ * B₁) ≤ 2 * Real.sqrt 2
+```
+
+```lean
+/-- The behaviour `p(a, b | x, y) = ω(P_a(A_x) P_b(B_y))`. -/
+noncomputable def prob : Table := fun x y a b =>
+  Q.state (specProj (sgn a) (Q.A x) * specProj (sgn b) (Q.B y))
+```
+
+```lean
+theorem prob_isBehaviour : IsBehaviour Q.prob
+```
+
+```lean
+theorem prob_noSignalling : NoSignalling Q.prob
+```
+
+```lean
+/-- The correlators of a quantum behaviour are `ω(A_x B_y)`. -/
+theorem corr_prob (x y : Bool) : corr Q.prob x y = Q.state (Q.A x * Q.B y)
+```
+
+```lean
+lemma key (s : ℝ) (hs : s * s = 1) (u v : Bool) :
+    s * (Q.state (Q.A u * Q.B v) + Q.state (Q.A u * Q.B (!v)) + Q.state (Q.A (!u) * Q.B v) -
+      Q.state (Q.A (!u) * Q.B (!v))) ≤ 2 * Real.sqrt 2
+```
+
+```lean
+/-- **Tsirelson's bound** (Cirel'son 1980): every CHSH expression of a quantum behaviour is at
+most `2√2` in absolute value. -/
+theorem abs_chsh_le (x₀ y₀ : Bool) : |chsh Q.prob x₀ y₀| ≤ 2 * Real.sqrt 2
+```
+
+```lean
+/-- A behaviour is quantum if some quantum model on some real `*`-algebra produces it. -/
+def IsQuantum (p : Table) : Prop :=
+  ∃ (R : Type) (_ : Ring R) (_ : StarRing R) (_ : Algebra ℝ R) (_ : StarModule ℝ R)
+    (Q : QuantumModel R), Q.prob = p
+```
+
+```lean
+/-- **The PR box is not quantum**, although it is no-signalling. -/
+theorem prBox_not_quantum : ¬ IsQuantum prBox
+```
+
+```lean
+/-- Two-qubit operators, `ℝ² ⊗ ℝ²`. -/
+abbrev Op4 := Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ
+```
+
+```lean
+/-- The maximally entangled state `ψ = (|00⟩ + |11⟩)/√2`, as a functional:
+`ω(M) = ⟨ψ, M ψ⟩`. -/
+noncomputable def phiPlus : Op4 →ₗ[ℝ] ℝ where
+  toFun M := (M (0, 0) (0, 0) + M (0, 0) (1, 1) + M (1, 1) (0, 0) + M (1, 1) (1, 1)) / 2
+  map_add' M N := by simp only [Matrix.add_apply]; ring
+  map_smul' c M := by simp only [Matrix.smul_apply, smul_eq_mul, RingHom.id_apply]; ring
+```
+
+```lean
+lemma phiPlus_pos (X : Op4) : 0 ≤ phiPlus (star X * X)
+```
+
+```lean
+lemma phiPlus_kron (σ τ : Matrix (Fin 2) (Fin 2) ℝ) :
+    phiPlus (σ ⊗ₖ τ) = (σ 0 0 * τ 0 0 + σ 0 1 * τ 0 1 + σ 1 0 * τ 1 0 + σ 1 1 * τ 1 1) / 2
+```
+
+```lean
+/-- Pauli `Z`. -/
+def pauliZ : Matrix (Fin 2) (Fin 2) ℝ := !![1, 0; 0, -1]
+```
+
+```lean
+/-- Pauli `X`. -/
+def pauliX : Matrix (Fin 2) (Fin 2) ℝ := !![0, 1; 1, 0]
+```
+
+```lean
+/-- `(Z + X)/√2`. -/
+noncomputable def obsB0 : Matrix (Fin 2) (Fin 2) ℝ :=
+  !![1 / Real.sqrt 2, 1 / Real.sqrt 2; 1 / Real.sqrt 2, -(1 / Real.sqrt 2)]
+```
+
+```lean
+/-- `(Z - X)/√2`. -/
+noncomputable def obsB1 : Matrix (Fin 2) (Fin 2) ℝ :=
+  !![1 / Real.sqrt 2, -(1 / Real.sqrt 2); -(1 / Real.sqrt 2), -(1 / Real.sqrt 2)]
+```
+
+```lean
+lemma inv_sqrt_two_sq : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = 1 / 2
+```
+
+```lean
+lemma pauliZ_sq : pauliZ * pauliZ = 1
+```
+
+```lean
+lemma pauliX_sq : pauliX * pauliX = 1
+```
+
+```lean
+lemma obsB0_sq : obsB0 * obsB0 = 1
+```
+
+```lean
+lemma obsB1_sq : obsB1 * obsB1 = 1
+```
+
+```lean
+lemma star_pauliZ : star pauliZ = pauliZ
+```
+
+```lean
+lemma star_pauliX : star pauliX = pauliX
+```
+
+```lean
+lemma star_obsB0 : star obsB0 = obsB0
+```
+
+```lean
+lemma star_obsB1 : star obsB1 = obsB1
+```
+
+```lean
+/-- Alice's two-qubit observables `Z ⊗ 1`, `X ⊗ 1`. -/
+noncomputable def qA (x : Bool) : Op4 := (if x then pauliX else pauliZ) ⊗ₖ 1
+```
+
+```lean
+/-- Bob's two-qubit observables `1 ⊗ (Z ± X)/√2`. -/
+noncomputable def qB (y : Bool) : Op4 := 1 ⊗ₖ (if y then obsB1 else obsB0)
+```
+
+```lean
+lemma kron_sq {σ τ : Matrix (Fin 2) (Fin 2) ℝ} (hσ : σ * σ = 1) (hτ : τ * τ = 1) :
+    (σ ⊗ₖ τ) * (σ ⊗ₖ τ) = (1 : Op4)
+```
+
+```lean
+lemma star_kron {σ τ : Matrix (Fin 2) (Fin 2) ℝ} (hσ : star σ = σ) (hτ : star τ = τ) :
+    star (σ ⊗ₖ τ) = σ ⊗ₖ τ
+```
+
+```lean
+/-- The two-qubit quantum model of the optimal CHSH experiment. -/
+noncomputable def twoQubit : QuantumModel Op4 where
+  state := phiPlus
+  state_one := by simp [phiPlus]
+  state_pos := phiPlus_pos
+  A := qA
+  B := qB
+  A_sa x := by cases x <;> exact star_kron (by simp [star_pauliZ, star_pauliX]) (by simp)
+  A_sq x := by cases x <;> exact kron_sq (by simp [pauliZ_sq, pauliX_sq]) (by simp)
+  B_sa y := by cases y <;> exact star_kron (by simp) (by simp [star_obsB0, star_obsB1])
+  B_sq y := by cases y <;> exact kron_sq (by simp) (by simp [obsB0_sq, obsB1_sq])
+  comm x y := by
+    simp only [qA, qB, ← mul_kronecker_mul, one_mul, mul_one]
+```
+
+```lean
+/-- **Tsirelson's bound is attained**: the two-qubit model reaches `2√2`. -/
+theorem tsirelson_attained : chsh twoQubit.prob true true = 2 * Real.sqrt 2
+```
+
+```lean
+/-- Hence the quantum maximum of the canonical CHSH expression is exactly `2√2`. -/
+theorem isGreatest_quantum_chsh :
+    IsGreatest {E | ∃ p, IsQuantum p ∧ E = chsh p true true} (2 * Real.sqrt 2)
+```
+
+
 ## `SOA/ContentAddressed.lean`
 
 ```lean
@@ -5093,6 +6412,650 @@ theorem monday_ignores_tuesday :
       mondayBridge.sel .T .tueWake = 0 ∧
       rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge univ hTold =
         rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge univ hWake
+```
+
+
+## `SOA/Papers/Autodidactic/CubicLoop.lean`
+
+```lean
+/-- The commutator of antisymmetric matrices is antisymmetric. -/
+theorem transpose_commutator_of_skew {B C : Matrix n n K} (hB : Bᵀ = -B) (hC : Cᵀ = -C) :
+    (B * C - C * B)ᵀ = -(B * C - C * B)
+```
+
+```lean
+/-- The update `Aₙ₊₁ = [Bₙ, Cₙ] + bₙ aₙᵀ` of Eq. (79), outer-product reading. -/
+def loopUpdate (B C : Matrix n n K) (a b : n → K) : Matrix n n K :=
+  B * C - C * B + vecMulVec b a
+```
+
+```lean
+/-- The update `Aₙ₊₁ = [Bₙ, Cₙ] + (bₙ · aₙ) I` of Eq. (79), scalar reading. -/
+def loopUpdateScalar (B C : Matrix n n K) (a b : n → K) : Matrix n n K :=
+  B * C - C * B + (b ⬝ᵥ a) • (1 : Matrix n n K)
+```
+
+```lean
+/-- A rank-one matrix `b aᵀ` is antisymmetric only if it is zero. -/
+theorem vecMulVec_skew_iff (a b : n → K) :
+    (vecMulVec b a)ᵀ = -vecMulVec b a ↔ b = 0 ∨ a = 0
+```
+
+```lean
+/-- **Eq. (79) leaves `so(N)`** (outer-product reading): for antisymmetric `Bₙ, Cₙ`, the update
+`Aₙ₊₁` is antisymmetric if and only if `bₙ = 0` or `aₙ = 0`. -/
+theorem loopUpdate_skew_iff {B C : Matrix n n K} (hB : Bᵀ = -B) (hC : Cᵀ = -C) (a b : n → K) :
+    (loopUpdate B C a b)ᵀ = -loopUpdate B C a b ↔ b = 0 ∨ a = 0
+```
+
+```lean
+/-- **Eq. (79) leaves `so(N)`** (scalar reading): for antisymmetric `Bₙ, Cₙ` and `N ≥ 1`, the
+update `Aₙ₊₁` is antisymmetric if and only if `bₙ · aₙ = 0`. -/
+theorem loopUpdateScalar_skew_iff [Nonempty n] {B C : Matrix n n K} (hB : Bᵀ = -B)
+    (hC : Cᵀ = -C) (a b : n → K) :
+    (loopUpdateScalar B C a b)ᵀ = -loopUpdateScalar B C a b ↔ b ⬝ᵥ a = 0
+```
+
+
+## `SOA/Papers/Autodidactic/LearningDynamics.lean`
+
+```lean
+theorem above is about every solution from
+  such a point; existence is exhibited only from the points `(v₀, 0)`, see Fidelity.)
+* `isRBMFlow_decay`: the explicit trajectory `W ≡ 0`, `v t = e^{-t} v₀` (for any `v₀ ≠ 0` in any
+  dimension) solves the paper's equations and converges to the non-orthogonal law `W = 0`.
+* `isRBMFlow_const_of_isometry` (the paper's Eq. (18) is right: orthogonal `W` are fixed
+  points) and `isRBMFlow_const_zero` (but so is every `(0, W)`, orthogonal or not).
+```
+
+```lean
+/-- A trajectory of the paper's continuous RBM learning flow with biases zero, Eqs. (16)–(17):
+`v̇ = (Wᵀ W - I) v` and `Ẇ = -β (v̇ hᵀ + v ḣᵀ)` with `h = W v`, `ḣ = Ẇ v + W v̇`, and
+`v hᵀ = rankOne ℝ v h`. `β` is the paper's `α / 2`. -/
+structure IsRBMFlow (β : ℝ) (v : ℝ → E) (W : ℝ → E →L[ℝ] E) (v' : ℝ → E)
+    (W' : ℝ → E →L[ℝ] E) : Prop where
+  hasDerivAt_v : ∀ t, 0 ≤ t → HasDerivAt v (v' t) t
+  hasDerivAt_W : ∀ t, 0 ≤ t → HasDerivAt W (W' t) t
+  eq16 : ∀ t, 0 ≤ t → v' t = adjoint (W t) (W t (v t)) - v t
+  eq17 : ∀ t, 0 ≤ t →
+    W' t = -β • (rankOne ℝ (v' t) (W t (v t)) + rankOne ℝ (v t) (W' t (v t) + W t (v' t)))
+```
+
+```lean
+/-- The conserved operator `C = W + β · v (W v)ᵀ` (Eq. (17) integrated). -/
+noncomputable def leafInvariant (β : ℝ) (v : E) (W : E →L[ℝ] E) : E →L[ℝ] E :=
+  W + β • rankOne ℝ v (W v)
+```
+
+```lean
+theorem leafInvariant_zero_right (β : ℝ) (v : E) : leafInvariant β v 0 = 0
+```
+
+```lean
+theorem inner_leafInvariant_apply (β : ℝ) (v : E) (W : E →L[ℝ] E) (x y : E) :
+    inner ℝ y (leafInvariant β v W x) = inner ℝ y (W x) + β * (inner ℝ (W v) x * inner ℝ y v)
+```
+
+```lean
+theorem continuousOn_v (hf : IsRBMFlow β v W v' W') : ContinuousOn v (Ici 0)
+```
+
+```lean
+/-- **Eq. (17) is a total time derivative.** The operator `W + β · v (W v)ᵀ` is constant along
+every trajectory. -/
+theorem leafInvariant_eq (hf : IsRBMFlow β v W v' W') {t : ℝ} (ht : 0 ≤ t) :
+    leafInvariant β (v t) (W t) = leafInvariant β (v 0) (W 0)
+```
+
+```lean
+/-- `‖W v‖ ≤ ‖C v‖` for the conserved operator `C = W + β · v (W v)ᵀ`, when `β ≥ 0`. -/
+theorem norm_apply_le_norm_leafInvariant_apply {β : ℝ} (hβ : 0 ≤ β) (v : E) (W : E →L[ℝ] E) :
+    ‖W v‖ ≤ ‖leafInvariant β v W v‖
+```
+
+```lean
+/-- An operator of norm `< 1` is at distance at least `1 - ‖C‖` from every isometry. -/
+theorem one_sub_norm_le_norm_sub_isometry [Nontrivial E] (C U : E →L[ℝ] E)
+    (hU : ∀ x, ‖U x‖ = ‖x‖) : 1 - ‖C‖ ≤ ‖C - U‖
+```
+
+```lean
+/-- `d/dt ‖v‖² = 2 (‖W v‖² - ‖v‖²)` along the flow (Eq. (16)). -/
+theorem hasDerivAt_norm_sq (hf : IsRBMFlow β v W v' W') {t : ℝ} (ht : 0 ≤ t) :
+    HasDerivAt (fun s => ‖v s‖ ^ 2) (2 * (‖W t (v t)‖ ^ 2 - ‖v t‖ ^ 2)) t
+```
+
+```lean
+/-- **The convergence claim fails on an open set.** If `β ≥ 0` and the conserved operator
+`C = W + β · v (W v)ᵀ` has norm `< 1`, then `v` decays exponentially and `W t → C`, an operator
+at distance at least `1 - ‖C‖ > 0` from every isometry (orthogonal matrix). -/
+theorem tendsto_of_norm_lt_one [Nontrivial E] (hf : IsRBMFlow β v W v' W') (hβ : 0 ≤ β)
+    (hC : ‖leafInvariant β (v 0) (W 0)‖ < 1) :
+    (∀ t, 0 ≤ t → ‖v t‖ ≤ Real.exp (-(1 - ‖leafInvariant β (v 0) (W 0)‖ ^ 2) * t) * ‖v 0‖) ∧
+      Tendsto W atTop (𝓝 (leafInvariant β (v 0) (W 0))) ∧
+      ∀ U : E →L[ℝ] E, (∀ x, ‖U x‖ = ‖x‖) → 1 - ‖leafInvariant β (v 0) (W 0)‖ ≤
+        ‖leafInvariant β (v 0) (W 0) - U‖
+```
+
+```lean
+/-- The initial conditions with `‖W + β · v (W v)ᵀ‖ < 1` form an open set. -/
+theorem isOpen_leafInvariant_norm_lt_one (β : ℝ) :
+    IsOpen {p : E × (E →L[ℝ] E) | ‖leafInvariant β p.1 p.2‖ < 1}
+```
+
+```lean
+/-- **Non-vacuity.** `W ≡ 0`, `v t = e^{-t} v₀` solves Eqs. (16)–(17) for every `β`, and
+converges to the non-orthogonal law `W = 0`. -/
+theorem isRBMFlow_decay (β : ℝ) (v₀ : E) :
+    IsRBMFlow β (fun t => Real.exp (-t) • v₀) (fun _ => 0) (fun t => -(Real.exp (-t) • v₀))
+      (fun _ => 0) where
+  hasDerivAt_v t _
+```
+
+```lean
+/-- **The paper's Eq. (18) holds**: an isometry `U` (orthogonal matrix), with any `v₀`, is a
+fixed point of the flow. -/
+theorem isRBMFlow_const_of_isometry (β : ℝ) (v₀ : E) (U : E →L[ℝ] E)
+    (hU : adjoint U ∘L U = ContinuousLinearMap.id ℝ E) :
+    IsRBMFlow β (fun _ => v₀) (fun _ => U) (fun _ => 0) (fun _ => 0) where
+  hasDerivAt_v t _ := hasDerivAt_const t v₀
+  hasDerivAt_W t _ := hasDerivAt_const t U
+  eq16 t _
+```
+
+```lean
+/-- **But fixed points are not only orthogonal**: `(0, W)` is a fixed point for every `W`. -/
+theorem isRBMFlow_const_zero (β : ℝ) (W₀ : E →L[ℝ] E) :
+    IsRBMFlow β (fun _ => (0 : E)) (fun _ => W₀) (fun _ => 0) (fun _ => 0) where
+  hasDerivAt_v t _ := hasDerivAt_const t 0
+  hasDerivAt_W t _ := hasDerivAt_const t W₀
+  eq16 t _
+```
+
+```lean
+/-- The explicit decaying trajectory meets every hypothesis of `tendsto_of_norm_lt_one`. -/
+theorem leafInvariant_decay (β : ℝ) (v₀ : E) :
+    leafInvariant β ((fun t => Real.exp (-t) • v₀) 0) ((fun _ => (0 : E →L[ℝ] E)) 0) = 0
+```
+
+
+## `SOA/Papers/Autodidactic/Precedence.lean`
+
+```lean
+/-- The rising factorial `x (x + 1) ⋯ (x + n - 1)`. -/
+def rising (x : ℝ) (n : ℕ) : ℝ := ∏ i ∈ range n, (x + i)
+```
+
+```lean
+theorem rising_zero (x : ℝ) : rising x 0 = 1
+```
+
+```lean
+theorem rising_succ (x : ℝ) (n : ℕ) : rising x (n + 1) = x * rising (x + 1) n
+```
+
+```lean
+theorem rising_pos {x : ℝ} (hx : 0 < x) (n : ℕ) : 0 < rising x n
+```
+
+```lean
+theorem rising_nonneg {x : ℝ} (hx : 0 ≤ x) (n : ℕ) : 0 ≤ rising x n
+```
+
+```lean
+theorem sum_count_eq_length (h : List Ω) : ∑ k, (h.count k : ℝ) = h.length
+```
+
+```lean
+/-- The precedence rule with a reservoir of `a k` virtual precedents of outcome `k`: after the
+history `h`, the next outcome is `k` with probability `(a k + count k h) / (∑ a + |h|)`. -/
+noncomputable def predictive (a : Ω → ℝ) (h : List Ω) (k : Ω) : ℝ :=
+  (a k + h.count k) / (∑ j, a j + h.length)
+```
+
+```lean
+theorem predictive_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (h : List Ω) (k : Ω) :
+    0 ≤ predictive a h k
+```
+
+```lean
+theorem sum_predictive {a : Ω → ℝ} (ha : 0 < ∑ j, a j) (h : List Ω) :
+    ∑ k, predictive a h k = 1
+```
+
+```lean
+/-- The probability that the outcomes after history `h` are `xs`, in order. -/
+noncomputable def seqProbFrom (a : Ω → ℝ) : List Ω → List Ω → ℝ
+  | _, [] => 1
+  | h, x :: xs => predictive a h x * seqProbFrom a (h ++ [x]) xs
+```
+
+```lean
+/-- The law of the first `|xs|` outcomes of the precedence process. -/
+noncomputable def seqProb (a : Ω → ℝ) (xs : List Ω) : ℝ := seqProbFrom a [] xs
+```
+
+```lean
+/-- **Closed form.** The probability of a continuation is a ratio of rising factorials; it
+depends on `xs` only through its counts. -/
+theorem seqProbFrom_eq {a : Ω → ℝ} (hpos : 0 < ∑ j, a j) (h xs : List Ω) :
+    seqProbFrom a h xs = (∏ k, rising (a k + h.count k) (xs.count k)) /
+      rising (∑ j, a j + h.length) xs.length
+```
+
+```lean
+/-- **Exchangeability.** The law of the precedence process is invariant under permutations of
+the outcomes. -/
+theorem seqProb_perm {a : Ω → ℝ} (hpos : 0 < ∑ j, a j) {xs ys : List Ω}
+    (hp : xs.Perm ys) : seqProb a xs = seqProb a ys
+```
+
+```lean
+theorem seqProbFrom_append_singleton (a : Ω → ℝ) (h xs : List Ω) (y : Ω) :
+    seqProbFrom a h (xs ++ [y]) = seqProbFrom a h xs * predictive a (h ++ xs) y
+```
+
+```lean
+/-- The one-step extension: `P(xs ++ [y]) = P(xs) · P(y | xs)`. -/
+theorem seqProb_append_singleton (a : Ω → ℝ) (xs : List Ω) (y : Ω) :
+    seqProb a (xs ++ [y]) = seqProb a xs * predictive a xs y
+```
+
+```lean
+/-- Consistency: the laws of the first `n` outcomes are marginals of each other. -/
+theorem sum_seqProb_append_singleton {a : Ω → ℝ} (hpos : 0 < ∑ j, a j) (xs : List Ω) :
+    ∑ y, seqProb a (xs ++ [y]) = seqProb a xs
+```
+
+```lean
+theorem seqProb_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (xs : List Ω) : 0 ≤ seqProb a xs
+```
+
+```lean
+/-- With no reservoir, after a history made only of `x` the rule copies `x` with certainty. -/
+theorem seqProbFrom_zero_replicate {m : ℕ} (hm : 0 < m) (x : Ω) (xs : List Ω) :
+    seqProbFrom (0 : Ω → ℝ) (List.replicate m x) xs = if ∀ y ∈ xs, y = x then 1 else 0
+```
+
+```lean
+/-- The literal Principle of Precedence: the first outcome is drawn from `u` ("completely
+random"), every later one copies a uniformly chosen precedent. -/
+noncomputable def litProb (u : Ω → ℝ) : List Ω → ℝ
+  | [] => 1
+  | x :: xs => u x * seqProbFrom (0 : Ω → ℝ) [x] xs
+```
+
+```lean
+/-- **Lock-in of the literal rule.** A run has positive probability only if it is constant, and
+then its probability is that of its first outcome. -/
+theorem litProb_cons (u : Ω → ℝ) (x : Ω) (xs : List Ω) :
+    litProb u (x :: xs) = if ∀ y ∈ xs, y = x then u x else 0
+```
+
+```lean
+/-- §4.5.2's exploration mixing, transplanted to a fixed preparation context with the precedence
+function specialised to §4.2's copy rule: with probability `ξ n` (where `n = |h|`) sample the base
+measure `u`, otherwise copy a uniformly chosen precedent. The first step samples `u`. -/
+noncomputable def exploreRule (ξ : ℕ → ℝ) (u : Ω → ℝ) (h : List Ω) (k : Ω) : ℝ :=
+  if h = [] then u k else ξ h.length * u k + (1 - ξ h.length) * (h.count k / h.length)
+```
+
+```lean
+/-- **The Blackwell–MacQueen schedule.** With `ξₙ = θ / (θ + n)` the exploration rule (with
+uniform copying as the precedence function) is the Pólya urn with pseudo-counts `θ u`. -/
+theorem exploreRule_eq_predictive {θ : ℝ} (hθ : 0 < θ) {u : Ω → ℝ} (hu : ∑ k, u k = 1)
+    (h : List Ω) (k : Ω) :
+    exploreRule (fun n => θ / (θ + n)) u h k = predictive (θ • u) h k
+```
+
+```lean
+/-- With `ξ = 0` after the first step, the exploration rule is the literal precedence rule. -/
+theorem exploreRule_zero_eq_predictive (u : Ω → ℝ) {h : List Ω} (hh : h ≠ []) (k : Ω) :
+    exploreRule (fun _ => 0) u h k = predictive (0 : Ω → ℝ) h k
+```
+
+```lean
+/-- The probability of a run under the exploration rule. -/
+noncomputable def exploreProbFrom (ξ : ℕ → ℝ) (u : Ω → ℝ) : List Ω → List Ω → ℝ
+  | _, [] => 1
+  | h, x :: xs => exploreRule ξ u h x * exploreProbFrom ξ u (h ++ [x]) xs
+```
+
+```lean
+/-- **A constant exploration rate breaks exchangeability.** With two distinct outcomes `x ≠ y`,
+`u x = u y = 1/2` and a constant `ξ ∈ (0, 1)`, the runs `x x y` and `y x x` have different
+probabilities. -/
+theorem exploreRule_not_exchangeable {ξ : ℝ} (hξ0 : 0 < ξ) (hξ1 : ξ < 1) {u : Ω → ℝ} {x y : Ω}
+    (hxy : x ≠ y) (hux : u x = 1 / 2) (huy : u y = 1 / 2) :
+    exploreProbFrom (fun _ => ξ) u [] [x, x, y] ≠ exploreProbFrom (fun _ => ξ) u [] [y, x, x]
+```
+
+
+## `SOA/Papers/Autodidactic/PrecedenceLimit.lean`
+
+```lean
+theorem it
+converges almost surely, and so do the empirical frequencies (`tendsto_freq_sub_polyaFreq`). The
+limit is random: it is not almost surely equal to any constant (`polyaLimit_not_ae_const`).
+```
+
+```lean
+/-- The martingale identity of the precedence urn: the expected next predictive probability is
+the current one. -/
+theorem sum_predictive_append_mul {Ω : Type*} [Fintype Ω] [DecidableEq Ω] {a : Ω → ℝ}
+    (hpos : 0 < ∑ j, a j) (h : List Ω) (k : Ω) :
+    ∑ b, predictive a (h ++ [b]) k * predictive a h b = predictive a h k
+```
+
+```lean
+theorem predictive_le_one {Ω : Type*} [Fintype Ω] [DecidableEq Ω] {a : Ω → ℝ}
+    (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (h : List Ω) (k : Ω) : predictive a h k ≤ 1
+```
+
+```lean
+/-- The cylinder function of the precedence process on two outcomes. -/
+noncomputable def polyaCyl (a : Bool → ℝ) (x : List Bool) : ℝ≥0∞ := ENNReal.ofReal (seqProb a x)
+```
+
+```lean
+/-- The law of the precedence process on infinite two-outcome sequences. -/
+noncomputable def polyaMeasure (a : Bool → ℝ) : Measure Tape := seqMeasure (polyaCyl a)
+```
+
+```lean
+theorem polyaCyl_add (x : List Bool) :
+    polyaCyl a (x ++ [false]) + polyaCyl a (x ++ [true]) = polyaCyl a x
+```
+
+```lean
+theorem polyaCyl_nil : polyaCyl a [] = 1
+```
+
+```lean
+theorem polyaMeasure_cyl (x : List Bool) :
+    polyaMeasure a (cyl x) = ENNReal.ofReal (seqProb a x)
+```
+
+```lean
+theorem polyaMeasure_real_cyl (x : List Bool) : (polyaMeasure a).real (cyl x) = seqProb a x
+```
+
+```lean
+/-- The predictive probability `Zₙ` that the next outcome is `true`, after the first `n`. -/
+noncomputable def polyaFreq (a : Bool → ℝ) (n : ℕ) (ω : Tape) : ℝ := predictive a (ω.take n) true
+```
+
+```lean
+/-- The almost-sure limit of `Zₙ`. -/
+noncomputable def polyaLimit (a : Bool → ℝ) : Tape → ℝ :=
+  prefixFiltration.limitProcess (polyaFreq a) (polyaMeasure a)
+```
+
+```lean
+/-- Integrals of a function of the first `n + 1` outcomes, as a sum over the first `n` and the
+next one, against the urn's probabilities. -/
+theorem integral_succ_eq_sum (G : List Bool → ℝ) (n : ℕ) (S : Set (List Bool)) :
+    ∫ ω in {ω : Tape | ω.take n ∈ S}, G (ω.take (n + 1)) ∂(polyaMeasure a) =
+      ∑ w ∈ wordsOfLength n, if w ∈ S then
+        (G (w ++ [false]) * predictive a w false + G (w ++ [true]) * predictive a w true) *
+          seqProb a w else 0
+```
+
+```lean
+/-- The martingale step: `∫ₛ Zₙ = ∫ₛ Zₙ₊₁` on events about the first `n` outcomes. -/
+theorem setIntegral_polyaFreq_succ (n : ℕ) (S : Set (List Bool)) :
+    ∫ ω in {ω : Tape | ω.take n ∈ S}, polyaFreq a n ω ∂(polyaMeasure a) =
+      ∫ ω in {ω : Tape | ω.take n ∈ S}, polyaFreq a (n + 1) ω ∂(polyaMeasure a)
+```
+
+```lean
+/-- **The predictive probabilities form a martingale.** -/
+theorem polyaFreq_martingale : Martingale (polyaFreq a) prefixFiltration (polyaMeasure a)
+```
+
+```lean
+theorem polyaFreq_mem_Icc (n : ℕ) (ω : Tape) : polyaFreq a n ω ∈ Set.Icc (0 : ℝ) 1
+```
+
+```lean
+/-- **Almost-sure convergence.** `Zₙ` converges almost surely to `Z∞ ∈ [0, 1]`. -/
+theorem ae_tendsto_polyaLimit :
+    ∀ᵐ ω ∂(polyaMeasure a), Tendsto (fun n => polyaFreq a n ω) atTop (𝓝 (polyaLimit a ω)) ∧
+      polyaLimit a ω ∈ Set.Icc (0 : ℝ) 1
+```
+
+```lean
+theorem integral_polyaFreq (n : ℕ) :
+    ∫ ω, polyaFreq a n ω ∂(polyaMeasure a) = a true / ∑ j, a j
+```
+
+```lean
+/-- The second moment of `Zₙ` is nondecreasing (conditional Jensen, by hand). -/
+theorem integral_sq_polyaFreq_le_succ (n : ℕ) :
+    ∫ ω, polyaFreq a n ω ^ 2 ∂(polyaMeasure a) ≤
+      ∫ ω, polyaFreq a (n + 1) ω ^ 2 ∂(polyaMeasure a)
+```
+
+```lean
+/-- One step of the urn raises the conditional second moment by the conditional variance
+`z (1 - z) / (∑ a + n + 1)²`. -/
+theorem sq_step (w : List Bool) :
+    predictive a (w ++ [false]) true ^ 2 * predictive a w false +
+        predictive a (w ++ [true]) true ^ 2 * predictive a w true =
+      predictive a w true ^ 2 +
+        (predictive a w true - predictive a w true ^ 2) / (∑ j, a j + w.length + 1) ^ 2
+```
+
+```lean
+/-- The exact second moment: `E Zₙ² = μ - μ (1 - μ) T (T + n + 1) / ((T + 1)(T + n))` with
+`T = ∑ a`, `μ = a true / T`. -/
+theorem integral_sq_polyaFreq (n : ℕ) :
+    ∫ ω, polyaFreq a n ω ^ 2 ∂(polyaMeasure a) =
+      (a true / ∑ j, a j) - (a true / ∑ j, a j) * (1 - a true / ∑ j, a j) *
+        ((∑ j, a j) * ((∑ j, a j) + n + 1) / (((∑ j, a j) + 1) * ((∑ j, a j) + n)))
+```
+
+```lean
+theorem ha_of : ∀ k, 0 ≤ a k := fun k => by cases k <;> [exact hf.le; exact ht.le]
+```
+
+```lean
+theorem hpos_of : 0 < ∑ j, a j
+```
+
+```lean
+/-- The first step strictly raises the second moment. -/
+theorem sq_integral_lt_integral_sq_polyaFreq_one :
+    (a true / ∑ j, a j) ^ 2 < ∫ ω, polyaFreq a 1 ω ^ 2 ∂(polyaMeasure a)
+```
+
+```lean
+/-- `E Z∞ = a true / ∑ a`. -/
+theorem integral_polyaLimit :
+    ∫ ω, polyaLimit a ω ∂(polyaMeasure a) = a true / ∑ j, a j
+```
+
+```lean
+/-- `E Z∞² > (E Z∞)²`. -/
+theorem sq_integral_lt_integral_sq_polyaLimit :
+    (a true / ∑ j, a j) ^ 2 < ∫ ω, polyaLimit a ω ^ 2 ∂(polyaMeasure a)
+```
+
+```lean
+/-- **Lock-in to a random law.** When both outcomes have a positive reservoir, the limiting
+probability of `true` is not almost surely equal to any constant: different runs of the
+precedence process settle on different laws. -/
+theorem polyaLimit_not_ae_const (c : ℝ) :
+    ¬ (polyaLimit a =ᵐ[polyaMeasure a] fun _ => c)
+```
+
+```lean
+/-- **The exact spread of the random limit**: `Var Z∞ = μ (1 - μ) / (∑ a + 1)` with
+`μ = a true / ∑ a`. A larger reservoir ("if that ensemble is large enough") concentrates the
+limit law near `μ`, but for every finite reservoir it stays random. -/
+theorem variance_polyaLimit :
+    ∫ ω, (polyaLimit a ω - a true / ∑ j, a j) ^ 2 ∂(polyaMeasure a) =
+      (a true / ∑ j, a j) * (1 - a true / ∑ j, a j) / ((∑ j, a j) + 1)
+```
+
+```lean
+/-- The empirical frequency of `true` and the predictive probability `Zₙ` merge on every
+sequence, so the empirical frequencies converge wherever `Zₙ` does. -/
+theorem tendsto_freq_sub_polyaFreq (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (ω : Tape) :
+    Tendsto (fun n : ℕ => ((ω.take n).count true : ℝ) / n - polyaFreq a n ω) atTop (𝓝 0)
+```
+
+
+## `SOA/Papers/Autodidactic/Variety.lean`
+
+```lean
+/-- The `m`-th neighbourhood ball of `i`: the nodes at most `m` hops from `i`. -/
+def nbhd (i : V) (m : ℕ) : Set V := {j | G.edist i j ≤ m}
+```
+
+```lean
+/-- Nodes `i` and `j` are distinguishable at radius `m`: `Nᵐ(i)` and `Nᵐ(j)` are not isomorphic. -/
+def Distinguishable (m : ℕ) (i j : V) : Prop :=
+  IsEmpty (G.induce (nbhd G i m) ≃g G.induce (nbhd G j m))
+```
+
+```lean
+/-- The paper's `m(i, j)`, the least radius at which `i` and `j` are distinguishable (`0` if
+there is none). -/
+noncomputable def distIndex (i j : V) : ℕ :=
+  if h : ∃ m, Distinguishable G m i j then Nat.find h else 0
+```
+
+```lean
+/-- The distinguishability `D(i, j) = 1 / m(i, j)` (Eq. (108)), `0` if never distinguishable. -/
+noncomputable def distinguishability (i j : V) : ℝ := (distIndex G i j : ℝ)⁻¹
+```
+
+```lean
+/-- The variety `V = ∑_{i<j} D(i, j)` of a graph on `N` nodes (Eq. (109)). -/
+noncomputable def variety {N : ℕ} (G : SimpleGraph (Fin N)) : ℝ :=
+  ∑ p ∈ univ.filter (fun p : Fin N × Fin N => p.1 < p.2), distinguishability G p.1 p.2
+```
+
+```lean
+theorem nbhd_zero (i : V) : nbhd G i 0 = {i}
+```
+
+```lean
+theorem mem_nbhd_zero_iff {i j : V} : j ∈ nbhd G i 0 ↔ j = i
+```
+
+```lean
+theorem nbhd_one [DecidableEq V] (i : V) : nbhd G i 1 = {j | j = i ∨ G.Adj i j}
+```
+
+```lean
+/-- Radius-zero neighbourhoods are single nodes, always isomorphic. -/
+theorem not_distinguishable_zero (i j : V) : ¬ Distinguishable G 0 i j
+```
+
+```lean
+theorem distIndex_ne_zero_iff (i j : V) : distIndex G i j ≠ 0 ↔ ∃ m, Distinguishable G m i j
+```
+
+```lean
+theorem distinguishability_nonneg (i j : V) : 0 ≤ distinguishability G i j
+```
+
+```lean
+theorem distinguishability_le_one (i j : V) : distinguishability G i j ≤ 1
+```
+
+```lean
+/-- `D(i, j) = 1` exactly when the first neighbourhoods `N¹(i)` and `N¹(j)` are not isomorphic. -/
+theorem distinguishability_eq_one_iff (i j : V) :
+    distinguishability G i j = 1 ↔ Distinguishable G 1 i j
+```
+
+```lean
+/-- The number of pairs `i < j` of nodes. -/
+theorem card_pairs_lt (N : ℕ) :
+    (univ.filter (fun p : Fin N × Fin N => p.1 < p.2)).card = N.choose 2
+```
+
+```lean
+/-- **The maximum variety.** `V(G) ≤ N(N-1)/2`. -/
+theorem variety_le {N : ℕ} (G : SimpleGraph (Fin N)) : variety G ≤ N.choose 2
+```
+
+```lean
+/-- **The paper's characterisation of the maximum.** `V(G) = N(N-1)/2` iff the first
+neighbourhoods of any two distinct nodes are non-isomorphic. -/
+theorem variety_eq_max_iff {N : ℕ} (G : SimpleGraph (Fin N)) :
+    variety G = N.choose 2 ↔ ∀ i j : Fin N, i ≠ j → Distinguishable G 1 i j
+```
+
+```lean
+/-- An automorphism carrying `i` to `j` carries every neighbourhood `Nᵐ(i)` onto `Nᵐ(j)`. -/
+noncomputable def nbhdIsoOfIso (σ : G ≃g G) (i : V) (m : ℕ) :
+    G.induce (nbhd G i m) ≃g G.induce (nbhd G (σ i) m) where
+  toFun x := ⟨σ x, by
+    show G.edist (σ i) (σ x) ≤ m; rw [σ.edist_eq]; exact x.2⟩
+  invFun y := ⟨σ.symm y, by
+    show G.edist i (σ.symm y) ≤ m
+    have := σ.symm.edist_eq (σ i) y
+    rw [RelIso.symm_apply_apply] at this; rw [this]; exact y.2⟩
+  left_inv x := Subtype.ext (σ.symm_apply_apply x)
+  right_inv y := Subtype.ext (σ.apply_symm_apply y)
+  map_rel_iff' {a b} := by
+    simp only [Equiv.coe_fn_mk, SimpleGraph.comap_adj, Function.Embedding.coe_subtype]
+    exact σ.map_adj_iff
+```
+
+```lean
+/-- Nodes exchanged by an automorphism are never distinguishable: `D(i, σ i) = 0`. -/
+theorem distinguishability_eq_zero_of_iso (σ : G ≃g G) (i : V) :
+    distinguishability G i (σ i) = 0
+```
+
+```lean
+/-- **Maximal variety forces asymmetry**: a graph of maximal variety has no nontrivial
+automorphism. -/
+theorem isAsymmetric_of_variety_eq_max {N : ℕ} {G : SimpleGraph (Fin N)}
+    (h : variety G = N.choose 2) (σ : G ≃g G) : σ = RelIso.refl _
+```
+
+```lean
+/-- **Negative test**: no graph on two nodes has maximal variety (swapping the nodes is an
+automorphism). -/
+theorem variety_lt_max_two (G : SimpleGraph (Fin 2)) : variety G < (2 : ℕ).choose 2
+```
+
+```lean
+/-- Edges of a 6-node graph whose closed first neighbourhoods are pairwise non-isomorphic. -/
+def example6Edges : List (ℕ × ℕ) := [(0, 4), (0, 5), (1, 3), (1, 5), (2, 3), (2, 4), (2, 5), (3, 4), (4, 5)]
+```
+
+```lean
+/-- The graph on `Fin 6` with edges `example6Edges`. -/
+def example6 : SimpleGraph (Fin 6) where
+  Adj a b := a ≠ b ∧ ((a.val, b.val) ∈ example6Edges ∨ (b.val, a.val) ∈ example6Edges)
+  symm := ⟨fun _ _ h => ⟨Ne.symm h.1, h.2.symm⟩⟩
+  loopless := ⟨fun _ h => h.1 rfl⟩
+```
+
+```lean
+theorem card_eq_of_induce_iso {s t : Set V} (e : G.induce s ≃g G.induce t) :
+    Nat.card s = Nat.card t
+```
+
+```lean
+theorem card_adjPairs_eq_of_induce_iso {s t : Set V} (e : G.induce s ≃g G.induce t) :
+    Nat.card {p : s × s // G.Adj p.1 p.2} = Nat.card {p : t × t // G.Adj p.1 p.2}
+```
+
+```lean
+theorem example6_distinguishable (i j : Fin 6) (hij : i ≠ j) : Distinguishable example6 1 i j
+```
+
+```lean
+/-- **Non-vacuity**: the maximum `N(N-1)/2` of the variety is attained, by `example6` (`N = 6`). -/
+theorem variety_example6_eq_max : variety example6 = (6 : ℕ).choose 2
 ```
 
 
@@ -15097,6 +17060,586 @@ theorem sailor_hasCounterpart (n : ℕ) :
 ```
 
 
+## `SOA/Selection/CosmologicalSelection.lean`
+
+```lean
+class of
+  observers, all of whom share my evidence) with probability `∝ law n t * [o t ≠ 0]`: the law
+  conditioned on observers existing. These are the bridge posteriors of
+  `SOA.Papers.Olum.Population` (`PopulationModel.posterior_address`, `posterior_census`), which
+  are size-biased laws (`sia_observerModel_eq_sizeBiased`, via
+  `SOA.Stream.Experiment.tilt_eq_sizeBiased`). Without mutation both are
+  `tilt m₀ (N^n * w)`, `w = o` or `w = [o ≠ 0]` (`sia_observerModel_noMutation`).
+```
+
+```lean
+theorem (almost-sure convergence of the random
+  proportions to the left eigenvector). Smolin's "very mild assumptions" are not specified in
+  the sources read.
+* **The brief's expectation corrected.** "The stationary distribution is the size-biased law by
+  reproductive number" is false as stated (`tilt_eq_self_iff`): what is size-biased by `N` is the
+  law of the *parent* of a random universe (`gen_succ_eq_mutate_tilt`, `stationary_iff`); deep
+  ancestors are size-biased by the long-run descendant numbers (`ancestorLaw`).
+* **Assumed.** Finitely many types; deterministic expected counts; one spammer type in the
+  mutation theorem (a class of spammers that all self-reproduce at rate at least `λ` reduces to
+  it only if they are lumped, which is not done here).
+* **Negative tests.** `tilt_eq_self_iff` (the size-bias fixed-point claim fails whenever `N`
+  varies on the support); `gate_spammerParent_zero` vs `gated_spammerParent_share_ge` (a gate
+  that admits the spammer does nothing).
+* **Non-vacuity.** `Example.pumping`: a two-type ensemble (structured type with `N = 2`, `o = 1`;
+  spammer with `N = 3`, `o = 0`) satisfying the hypotheses of
+  `tendsto_tiltProb_observers_zero`; `Example.spammer_hyp` instantiates the hypotheses of
+  `spammerParent_share_ge` (spammer `N = 10`, `Q s₀ s₀ = 9/10`, `q = 1/10`; structured `N = 2`).
+```
+
+```lean
+/-- Expected numbers of universes of each type, generation by generation: a type-`s` universe has
+`N s` children on average, each of type `t` with probability `Q s t`. -/
+noncomputable def gen (N : T → ℝ≥0∞) (Q : T → T → ℝ≥0∞) (m₀ : T → ℝ≥0∞) : ℕ → T → ℝ≥0∞
+  | 0 => m₀
+  | n + 1 => fun t => ∑ s, gen N Q m₀ n s * N s * Q s t
+```
+
+```lean
+/-- Mutating a law with the kernel `Q`. -/
+noncomputable def mutate (Q : T → T → ℝ≥0∞) (p : T → ℝ≥0∞) (t : T) : ℝ≥0∞ := ∑ s, p s * Q s t
+```
+
+```lean
+/-- The law of the type of a random universe of a population with expected counts `m`. -/
+noncomputable def law (m : T → ℝ≥0∞) : T → ℝ≥0∞ := tilt m fun _ => 1
+```
+
+```lean
+theorem law_eq (m : T → ℝ≥0∞) (t : T) : law m t = m t / ∑ s, m s
+```
+
+```lean
+/-- **One generation is size-biasing by the reproductive number, then mutation.** The law of the
+type of a random generation-`(n+1)` universe is `mutate Q (tilt (gen n) N)`, provided `Q` is a
+stochastic kernel (with the conventions of `ℝ≥0∞` division when the population is `0` or
+`⊤`). The law `tilt (gen n) N` is
+the law of the type of the parent of a random generation-`(n+1)` universe. -/
+theorem gen_succ_eq_mutate_tilt (hQ : ∀ s, ∑ t, Q s t = 1) (n : ℕ) :
+    law (gen N Q m₀ (n + 1)) = mutate Q (tilt (gen N Q m₀ n) N)
+```
+
+```lean
+/-- **A law is its own size-biased law iff the size is constant on its support.** -/
+theorem tilt_eq_self_iff {p g : T → ℝ≥0∞} (hp : ∑ s, p s = 1) (h0 : ∑ s, p s * g s ≠ 0)
+    (htop : ∑ s, p s * g s ≠ ⊤) :
+    tilt p g = p ↔ ∀ s, p s ≠ 0 → g s = ∑ s', p s' * g s'
+```
+
+```lean
+/-- **Stationarity.** A law `π` reproduces itself up to the growth factor `ρ` (`π A = ρ π` for the
+mean matrix `A s t = N s * Q s t`) iff `π` is the mutation image of its own size-biased law by `N`
+(and then `ρ = ∑ π s * N s`). -/
+theorem stationary_iff (hQ : ∀ s, ∑ t, Q s t = 1) {π : T → ℝ≥0∞} (hπ : ∑ s, π s = 1)
+    (h0 : ∑ s, π s * N s ≠ 0) (htop : ∑ s, π s * N s ≠ ⊤) :
+    (∃ ρ : ℝ≥0∞, ∀ t, ∑ s, π s * N s * Q s t = ρ * π t) ↔ mutate Q (tilt π N) = π
+```
+
+```lean
+/-- The expected number of `k`-th generation descendants of a type-`s` universe. -/
+noncomputable def desc (N : T → ℝ≥0∞) (Q : T → T → ℝ≥0∞) : ℕ → T → ℝ≥0∞
+  | 0 => fun _ => 1
+  | k + 1 => fun s => N s * ∑ t, Q s t * desc N Q k t
+```
+
+```lean
+/-- **Counting descendants**: the expected size of generation `n + k` is the sum over the
+types of generation `n` of their expected numbers of `k`-th generation descendants. -/
+theorem gen_add_eq_sum_desc (n k : ℕ) :
+    ∑ t, gen N Q m₀ (n + k) t = ∑ s, gen N Q m₀ n s * desc N Q k s
+```
+
+```lean
+/-- The law of the type of the generation-`n` ancestor of a random generation-`(n+k)` universe:
+each type-`s` universe of generation `n` stands behind `desc k s` of them on average. -/
+noncomputable def ancestorLaw (N : T → ℝ≥0∞) (Q : T → T → ℝ≥0∞) (m₀ : T → ℝ≥0∞) (n k : ℕ) :
+    T → ℝ≥0∞ :=
+  fun s => gen N Q m₀ n s * desc N Q k s / ∑ t, gen N Q m₀ (n + k) t
+```
+
+```lean
+/-- **The ancestor law is the size-biased law by the descendant numbers.** -/
+theorem ancestorLaw_eq_tilt (n k : ℕ) :
+    ancestorLaw N Q m₀ n k = tilt (gen N Q m₀ n) (desc N Q k)
+```
+
+```lean
+/-- Without mutation (`Q = id`), generation `n` is the initial population times `N^n`. -/
+theorem gen_noMutation [DecidableEq T] (n : ℕ) :
+    gen N (fun s t => if s = t then 1 else 0) m₀ n = fun t => m₀ t * N t ^ n
+```
+
+```lean
+/-- Without mutation the law of generation `n` is the initial population size-biased by
+`N^n`. -/
+theorem law_gen_noMutation [DecidableEq T] (n : ℕ) :
+    law (gen N (fun s t => if s = t then 1 else 0) m₀ n) = tilt m₀ fun t => N t ^ n
+```
+
+```lean
+/-- The set of types of maximal fitness `Nmax` among those present. -/
+noncomputable def top (m₀ : T → ℝ≥0∞) (N : T → ℝ≥0∞) (Nmax : ℝ≥0∞) : Finset T :=
+  {t | m₀ t ≠ 0 ∧ N t = Nmax}
+```
+
+```lean
+/-- **The mass off the fittest types decays geometrically.** If every present type has fitness at
+most `Nmax`, then under `tilt m₀ (N^n)` the probability of the type `t ∉ top` is at most
+`m₀ t / m₀(top) * (N t / Nmax)^n`. -/
+theorem tilt_le_of_not_top {Nmax : ℝ≥0∞} (hN0 : Nmax ≠ 0) (hNt : Nmax ≠ ⊤)
+    (htop0 : ∑ s ∈ top m₀ N Nmax, m₀ s ≠ 0) (n : ℕ) (t : T) :
+    tilt m₀ (fun t => N t ^ n) t ≤
+      m₀ t / (∑ s ∈ top m₀ N Nmax, m₀ s) * (N t / Nmax) ^ n
+```
+
+```lean
+/-- **Concentration on the global maxima of fitness.** Without mutation, if every present type
+has fitness at most `Nmax < ⊤`, attained by some present type, then the law of generation `n`
+puts mass tending to `0` on every present type of smaller fitness. -/
+theorem tendsto_tilt_of_lt {Nmax : ℝ≥0∞} (hN0 : Nmax ≠ 0) (hNt : Nmax ≠ ⊤)
+    (htop0 : ∑ s ∈ top m₀ N Nmax, m₀ s ≠ 0) {t : T} (hm : m₀ t ≠ ⊤) (ht : N t < Nmax) :
+    Tendsto (fun n => tilt m₀ (fun t => N t ^ n) t) atTop (𝓝 0)
+```
+
+```lean
+/-- The population model of generation `n`: the prior is the law of the type of a random
+universe, and a type-`t` universe holds `o t` observers, all of one class (they share the
+observer's evidence). -/
+noncomputable def observerModel (p : T → ℝ≥0∞) (hp : ∑ t, p t = 1) (o : T → ℕ) :
+    PopulationModel T Unit where
+  prior := p
+  sum_prior := hp
+  pop t _ := o t
+```
+
+```lean
+/-- **The address bridge (SIA) weights the universe by its number of observers.** -/
+theorem sia_observerModel (p : T → ℝ≥0∞) (hp : ∑ t, p t = 1) (o : T → ℕ) :
+    (observerModel p hp o).sia () = tilt p fun t => (o t : ℝ≥0∞) := rfl
+```
+
+```lean
+/-- **The census bridge conditions on observers existing.** -/
+theorem ssa_observerModel (p : T → ℝ≥0∞) (hp : ∑ t, p t = 1) (o : T → ℕ) :
+    (observerModel p hp o).ssa {()} () = tilt p fun t => if o t = 0 then 0 else 1
+```
+
+```lean
+/-- The address-bridge law of the observer's universe is the size-biased law of the universe
+prior by the number of observers (`SOA.Stream.sizeBiased`). -/
+theorem sia_observerModel_eq_sizeBiased [MeasurableSpace T] [MeasurableSingletonClass T]
+    (p : T → ℝ≥0∞) (hp : ∑ t, p t = 1) (o : T → ℕ) (t : T) :
+    (observerModel p hp o).sia () t =
+      sizeBiased ((observerModel p hp o).toExperiment {()}).priorMeasure
+        (fun t => (o t : ℝ≥0)) {t}
+```
+
+```lean
+/-- **Without mutation, the observer's universe is size-biased by `N^n * o`** (address bridge).
+-/
+theorem sia_observerModel_noMutation [DecidableEq T] (hm : ∀ t, m₀ t ≠ ⊤) (hN : ∀ t, N t ≠ ⊤)
+    (n : ℕ) (h0 : ∑ t, m₀ t * N t ^ n ≠ 0) (o : T → ℕ) (hp) :
+    (observerModel (law (gen N (fun s t => if s = t then 1 else 0) m₀ n)) hp o).sia () =
+      tilt m₀ fun t => N t ^ n * o t
+```
+
+```lean
+/-- **Pumping.** Without mutation: if an observer-free type `s₀` present at the start is strictly
+fitter than every type with observers, the probability that a random universe of generation `n`
+has observers tends to `0`. -/
+theorem tendsto_tiltProb_observers_zero (o : T → ℕ) {s₀ : T} (hs₀ : m₀ s₀ ≠ 0)
+    (hm : ∀ t, m₀ t ≠ ⊤) (hN0 : N s₀ ≠ 0) (hNt : N s₀ ≠ ⊤)
+    (hlt : ∀ t, o t ≠ 0 → N t < N s₀) :
+    Tendsto (fun n => tiltProb m₀ (fun t => N t ^ n) {t | o t ≠ 0}) atTop (𝓝 0)
+```
+
+```lean
+/-- The mean process with real weights (and a possibly substochastic kernel, for gated
+processes). -/
+def genR (N : T → ℝ) (Q : T → T → ℝ) (m₀ : T → ℝ) : ℕ → T → ℝ
+  | 0 => m₀
+  | n + 1 => fun t => ∑ s, genR N Q m₀ n s * N s * Q s t
+```
+
+```lean
+/-- The expected number of observer-bearing universes of generation `n + 1` whose parent is the
+spammer `s₀`. -/
+def spammerParent (N : T → ℝ) (Q : T → T → ℝ) (m₀ : T → ℝ) (s₀ : T) (Obs : Finset T) (n : ℕ) :
+    ℝ :=
+  genR N Q m₀ n s₀ * N s₀ * ∑ t ∈ Obs, Q s₀ t
+```
+
+```lean
+/-- The expected number of observer-bearing universes of generation `n`. -/
+def obsCount (N : T → ℝ) (Q : T → T → ℝ) (m₀ : T → ℝ) (Obs : Finset T) (n : ℕ) : ℝ :=
+  ∑ t ∈ Obs, genR N Q m₀ n t
+```
+
+```lean
+/-- Hypotheses of the pumping theorem: nonnegative data, a substochastic kernel, every type is
+the spammer `s₀` or observer-bearing (`Obs`), the observer-bearing types have fitness at most
+`Nstar`, and the spammer reproduces itself at rate `λ = N s₀ * Q s₀ s₀ > Nstar`. -/
+structure PumpHyp (N : T → ℝ) (Q : T → T → ℝ) (m₀ : T → ℝ) (s₀ : T) (Obs : Finset T)
+    (Nstar : ℝ) : Prop where
+  N_nonneg : ∀ s, 0 ≤ N s
+  Q_nonneg : ∀ s t, 0 ≤ Q s t
+  Q_sum : ∀ s, ∑ t, Q s t ≤ 1
+  m₀_nonneg : ∀ s, 0 ≤ m₀ s
+  m₀_pos : 0 < m₀ s₀
+  s₀_not_mem : s₀ ∉ Obs
+  univ_eq : (univ : Finset T) = insert s₀ Obs
+  N_le : ∀ t ∈ Obs, N t ≤ Nstar
+  Nstar_nonneg : 0 ≤ Nstar
+  rate : Nstar < N s₀ * Q s₀ s₀
+```
+
+```lean
+theorem genR_nonneg (n : ℕ) (t : T) : 0 ≤ genR N Q m₀ n t
+```
+
+```lean
+theorem lam_pos : 0 < N s₀ * Q s₀ s₀ := H.Nstar_nonneg.trans_lt H.rate
+```
+
+```lean
+/-- The spammer population grows at least like `λ^n`. -/
+theorem spammer_ge (n : ℕ) : m₀ s₀ * (N s₀ * Q s₀ s₀) ^ n ≤ genR N Q m₀ n s₀
+```
+
+```lean
+theorem spammer_pos (n : ℕ) : 0 < genR N Q m₀ n s₀
+```
+
+```lean
+/-- The spammer population grows by a factor at least `λ` per generation. -/
+theorem spammer_succ (n : ℕ) :
+    genR N Q m₀ n s₀ * (N s₀ * Q s₀ s₀) ≤ genR N Q m₀ (n + 1) s₀
+```
+
+```lean
+/-- The observer-bearing population of the next generation: children of the spammer plus
+children of observer-bearing universes, the latter at most `Nstar` per parent. -/
+theorem obsCount_succ_le (n : ℕ) :
+    obsCount N Q m₀ Obs (n + 1) ≤ spammerParent N Q m₀ s₀ Obs n + Nstar * obsCount N Q m₀ Obs n
+```
+
+```lean
+/-- **The ratio of observer-bearing universes to spammers stays bounded**: with
+`ρ = Nstar / λ < 1` and `c = N s₀ * q / λ`, `y_n / x_n ≤ ρ^n y_0 / x_0 + c / (1 - ρ)`. -/
+theorem ratio_le (n : ℕ) :
+    obsCount N Q m₀ Obs n / genR N Q m₀ n s₀ ≤
+      (Nstar / (N s₀ * Q s₀ s₀)) ^ n * (obsCount N Q m₀ Obs 0 / m₀ s₀) +
+        N s₀ * (∑ t ∈ Obs, Q s₀ t) / (N s₀ * Q s₀ s₀ - Nstar)
+```
+
+```lean
+/-- **The share of observer-bearing universes born to a spammer**, explicit for every generation:
+with `B_n` the bound of `ratio_le`, the share in generation `n + 1` is at least
+`N s₀ q / (N s₀ q + Nstar B_n)`, where `q = ∑_{t ∈ Obs} Q s₀ t`. -/
+theorem spammerParent_share_ge (hq : 0 < ∑ t ∈ Obs, Q s₀ t) (n : ℕ) :
+    N s₀ * (∑ t ∈ Obs, Q s₀ t) /
+        (N s₀ * (∑ t ∈ Obs, Q s₀ t) + Nstar *
+          ((Nstar / (N s₀ * Q s₀ s₀)) ^ n * (obsCount N Q m₀ Obs 0 / m₀ s₀) +
+            N s₀ * (∑ t ∈ Obs, Q s₀ t) / (N s₀ * Q s₀ s₀ - Nstar))) ≤
+      spammerParent N Q m₀ s₀ Obs n / obsCount N Q m₀ Obs (n + 1)
+```
+
+```lean
+/-- **Eventually almost every observer-bearing universe is a spammer's child**: for every
+`ε > 0`, from some generation on the share is at least `1 - Nstar / λ - ε`. -/
+theorem eventually_spammerParent_share_ge (hq : 0 < ∑ t ∈ Obs, Q s₀ t) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ n in atTop, 1 - Nstar / (N s₀ * Q s₀ s₀) - ε ≤
+      spammerParent N Q m₀ s₀ Obs n / obsCount N Q m₀ Obs (n + 1)
+```
+
+```lean
+/-- The gated kernel: only children whose type passes the filter `G` count as universes. -/
+def gateKernel (Q : T → T → ℝ) (G : Finset T) (s t : T) : ℝ := if t ∈ G then Q s t else 0
+```
+
+```lean
+/-- **A gate that excludes the spammer removes it**: in the gated process the spammer population
+is `0` from the first generation on, and no observer-bearing universe has a spammer parent. -/
+theorem gate_spammerParent_zero {G : Finset T} {s₀ : T} (hs₀ : s₀ ∉ G) (Obs : Finset T) (n : ℕ) :
+    spammerParent N (gateKernel Q G) m₀ s₀ Obs (n + 1) = 0
+```
+
+```lean
+/-- **A gate that admits the spammer does nothing against pumping**: the gated process satisfies
+the pumping hypotheses with the same self-reproduction rate `λ` (the gated kernel agrees with
+`Q` on `G`), so the conclusion of `PumpHyp.eventually_spammerParent_share_ge` holds for it. -/
+theorem gated_pumpHyp {G : Finset T} {s₀ : T} {Obs : Finset T} {Nstar : ℝ}
+    (H : PumpHyp N Q m₀ s₀ Obs Nstar) (hs₀ : s₀ ∈ G) : PumpHyp N (gateKernel Q G) m₀ s₀ Obs Nstar where
+  N_nonneg := H.N_nonneg
+  Q_nonneg s t
+```
+
+```lean
+theorem gated_spammerParent_share_ge {G : Finset T} {s₀ : T} {Obs : Finset T} {Nstar : ℝ}
+    (H : PumpHyp N Q m₀ s₀ Obs Nstar) (hs₀ : s₀ ∈ G) (hq : 0 < ∑ t ∈ Obs ∩ G, Q s₀ t) {ε : ℝ}
+    (hε : 0 < ε) :
+    ∀ᶠ n in atTop, 1 - Nstar / (N s₀ * Q s₀ s₀) - ε ≤
+      spammerParent N (gateKernel Q G) m₀ s₀ Obs n /
+        obsCount N (gateKernel Q G) m₀ Obs (n + 1)
+```
+
+```lean
+/-- Two types: `false` structured (`N = 2`, one observer), `true` the spammer (`N = 3`, no
+observers). -/
+noncomputable def N₂ : Bool → ℝ≥0∞ := fun b => bif b then 3 else 2
+```
+
+```lean
+def o₂ : Bool → ℕ := fun b => bif b then 0 else 1
+```
+
+```lean
+/-- **Non-vacuity of pumping without mutation.** -/
+theorem pumping :
+    Tendsto (fun n => tiltProb (fun _ => (2⁻¹ : ℝ≥0∞)) (fun t => N₂ t ^ n) {t | o₂ t ≠ 0}) atTop
+      (𝓝 0)
+```
+
+```lean
+/-- **Non-vacuity of the pumping theorem with mutation.** Spammer `true`: `N = 10`, stays a
+spammer with probability `9/10`, mutates into the structured type with probability `1/10`.
+Structured type `false`: `N = 2`, breeds true. -/
+theorem spammer_hyp :
+    PumpHyp (fun b => bif b then (10 : ℝ) else 2)
+      (fun s t => bif s then (bif t then 9 / 10 else 1 / 10) else (bif t then 0 else 1))
+      (fun _ => 1) true {false} 2 where
+  N_nonneg s
+```
+
+
+## `SOA/Selection/SpeedPrior.lean`
+
+```lean
+/-- A deterministic explanation of streams: a program of length `len` whose output after `k`
+steps is `out k`, monotone in `k`. -/
+structure Explanation (α : Type*) where
+  /-- The program length. -/
+  len : ℕ
+  /-- The output after `k` steps. -/
+  out : ℕ → List α
+  mono : ∀ {k k' : ℕ}, k ≤ k' → out k <+: out k'
+```
+
+```lean
+/-- `e` eventually outputs `h`. -/
+def Produces : Prop := ∃ k, h <+: e.out k
+```
+
+```lean
+/-- The number of steps `e` needs to output `h` (`0` if it never does). -/
+noncomputable def time : ℕ := if hp : e.Produces h then Nat.find hp else 0
+```
+
+```lean
+theorem prefix_out_iff (hp : e.Produces h) {k : ℕ} : h <+: e.out k ↔ e.time h ≤ k
+```
+
+```lean
+/-- An explanation of length `len` that outputs `L` at step `t` and nothing before. -/
+def ofTime (len t : ℕ) (L : List α) : Explanation α where
+  len := len
+  out k := if t ≤ k then L else []
+  mono {k k'} hkk := by
+    by_cases hk : t ≤ k
+    · simp [hk, hk.trans hkk]
+    · simp [hk]
+```
+
+```lean
+theorem produces_ofTime (len t : ℕ) (L : List α) : (ofTime len t L).Produces L
+```
+
+```lean
+theorem time_ofTime {len t : ℕ} {L : List α} (hL : L ≠ []) : (ofTime len t L).time L = t
+```
+
+```lean
+/-- The contribution of `e` to Solomonoff's `M(h)`. -/
+noncomputable def weightM (e : Explanation α) (h : List α) : ℝ≥0∞ :=
+  open Classical in if e.Produces h then 2⁻¹ ^ e.len else 0
+```
+
+```lean
+/-- Levin's `Kt` weighting of `e` on `h`: `2^{-(len + ⌈log₂ time⌉)}`. -/
+noncomputable def weightKt (e : Explanation α) (h : List α) : ℝ≥0∞ :=
+  open Classical in if e.Produces h then 2⁻¹ ^ (e.len + Nat.clog 2 (e.time h)) else 0
+```
+
+```lean
+/-- Phase `i` of FAST runs `e` for `2^{i - len e}` steps: does `e` output `h` there? -/
+noncomputable def phaseHyp (e : Explanation α) (i : ℕ) (h : List α) : ℝ≥0∞ :=
+  open Classical in if e.len ≤ i ∧ h <+: e.out (2 ^ (i - e.len)) then 1 else 0
+```
+
+```lean
+/-- The contribution of `e` to Schmidhuber's speed prior `S(h) = ∑ᵢ 2^{-i} Sᵢ(h)`. -/
+noncomputable def weightS (e : Explanation α) (h : List α) : ℝ≥0∞ :=
+  ∑' i, 2⁻¹ ^ e.len * 2⁻¹ ^ i * phaseHyp e i h
+```
+
+```lean
+theorem phaseHyp_eq {e : Explanation α} {h : List α} (hp : e.Produces h) (i : ℕ) :
+    phaseHyp e i h = if e.len + Nat.clog 2 (e.time h) ≤ i then 1 else 0
+```
+
+```lean
+theorem tsum_ite_inv_two_pow (K : ℕ) :
+    ∑' i, (if K ≤ i then (2⁻¹ : ℝ≥0∞) ^ i else 0) = 2 * 2⁻¹ ^ K
+```
+
+```lean
+/-- **The speed prior counts length twice**: the contribution of `e` to `S(h)` is
+`2 · 2^{-(2 len e + ⌈log₂ time⌉)}`. -/
+theorem weightS_eq {e : Explanation α} {h : List α} (hp : e.Produces h) :
+    weightS e h = 2 * 2⁻¹ ^ (2 * e.len + Nat.clog 2 (e.time h))
+```
+
+```lean
+theorem weightS_eq_zero {e : Explanation α} {h : List α} (hp : ¬ e.Produces h) :
+    weightS e h = 0
+```
+
+```lean
+theorem inv_two_pow_lt_iff {a b : ℕ} : (2⁻¹ : ℝ≥0∞) ^ a < 2⁻¹ ^ b ↔ b < a
+```
+
+```lean
+/-- **Under `M`** the toy explanation outweighs physics with a locator iff it is shorter. -/
+theorem weightM_lt_iff (hT : eT.Produces h) (hP : eP.Produces h) :
+    weightM eP h < weightM eT h ↔ eT.len < eP.len
+```
+
+```lean
+/-- **Under `Kt`** the toy outweighs physics iff
+`ℓ_T + ⌈log₂ T_T⌉ < ℓ_P + ℓ_L + ⌈log₂ T_P⌉`, i.e. `ℓ_T - ℓ_P - ℓ_L < ⌈log₂ T_P⌉ - ⌈log₂ T_T⌉`. -/
+theorem weightKt_lt_iff (hT : eT.Produces h) (hP : eP.Produces h) :
+    weightKt eP h < weightKt eT h ↔
+      eT.len + Nat.clog 2 (eT.time h) < eP.len + Nat.clog 2 (eP.time h)
+```
+
+```lean
+/-- **Under the speed prior** the toy outweighs physics iff
+`2 ℓ_T + ⌈log₂ T_T⌉ < 2 (ℓ_P + ℓ_L) + ⌈log₂ T_P⌉`. -/
+theorem weightS_lt_iff (hT : eT.Produces h) (hP : eP.Produces h) :
+    weightS eP h < weightS eT h ↔
+      2 * eT.len + Nat.clog 2 (eT.time h) < 2 * eP.len + Nat.clog 2 (eP.time h)
+```
+
+```lean
+/-- The deterministic stream hypothesis of an explanation under `M`. -/
+noncomputable def hypM (j : ι) (h : List α) : ℝ≥0∞ :=
+  open Classical in if (E j).Produces h then 1 else 0
+```
+
+```lean
+/-- The mixture of a family of explanations under `M`. -/
+noncomputable def mixM (h : List α) : ℝ≥0∞ := mixture (fun j => 2⁻¹ ^ (E j).len) (hypM E) h
+```
+
+```lean
+/-- The prior weight of the explanation `j` in phase `i` of the speed prior. -/
+noncomputable def priorS (ji : ι × ℕ) : ℝ≥0∞ := 2⁻¹ ^ (E ji.1).len * 2⁻¹ ^ ji.2
+```
+
+```lean
+/-- The mixture of a family of explanations under the speed prior: one hypothesis per explanation
+and phase. -/
+noncomputable def mixS (h : List α) : ℝ≥0∞ :=
+  mixture (priorS E) (fun ji => phaseHyp (E ji.1) ji.2) h
+```
+
+```lean
+/-- The posterior of the explanation `j` under the speed prior, summed over phases. -/
+noncomputable def famPostS (j : ι) (h : List α) : ℝ≥0∞ :=
+  ∑' i, posterior (priorS E) (fun ji => phaseHyp (E ji.1) ji.2) (j, i) h
+```
+
+```lean
+theorem weightM_eq (j : ι) (h : List α) : 2⁻¹ ^ (E j).len * hypM E j h = weightM (E j) h
+```
+
+```lean
+theorem famPostS_eq (j : ι) (h : List α) : famPostS E j h = weightS (E j) h / mixS E h
+```
+
+```lean
+theorem weightS_le_mixS (j : ι) (h : List α) : weightS (E j) h ≤ mixS E h
+```
+
+```lean
+/-- **Posterior odds under `M`** are the ratio of the `M`-weights. -/
+theorem posteriorM_div (j j' : ι) {h : List α} (h0 : mixM E h ≠ 0) (htop : mixM E h ≠ ⊤) :
+    posterior (fun j => 2⁻¹ ^ (E j).len) (hypM E) j h /
+        posterior (fun j => 2⁻¹ ^ (E j).len) (hypM E) j' h =
+      weightM (E j) h / weightM (E j') h
+```
+
+```lean
+/-- **Under `M` the odds are frozen**: for every history that both explanations produce, the
+posterior odds of the toy `j` against physics `j'` are `2^{len j' - len j}`, independent of the
+running times. -/
+theorem posteriorM_div_frozen (j j' : ι) {h : List α} (hT : (E j).Produces h)
+    (hP : (E j').Produces h) (h0 : mixM E h ≠ 0) (htop : mixM E h ≠ ⊤) :
+    posterior (fun j => 2⁻¹ ^ (E j).len) (hypM E) j h /
+        posterior (fun j => 2⁻¹ ^ (E j).len) (hypM E) j' h = 2⁻¹ ^ (E j).len / 2⁻¹ ^ (E j').len
+```
+
+```lean
+/-- **Posterior odds under the speed prior** are the ratio of the `S`-weights. -/
+theorem famPostS_div (j j' : ι) {h : List α} (h0 : mixS E h ≠ 0) (htop : mixS E h ≠ ⊤) :
+    famPostS E j h / famPostS E j' h = weightS (E j) h / weightS (E j') h
+```
+
+```lean
+/-- **The Boltzmann brain on steroids.** Under the speed prior, if the toy `j` and physics `j'`
+both produce `h` and `2 ℓ_T + ⌈log₂ T_T⌉ + d ≤ 2 ℓ_P' + ⌈log₂ T_P⌉` (with `ℓ_P'` the length of
+physics with its locator), the posterior of physics is at most `2^{-d}`, whatever else is in the
+mixture. -/
+theorem famPostS_le (j j' : ι) {h : List α} (hT : (E j).Produces h) (hP : (E j').Produces h)
+    {d : ℕ} (hd : 2 * (E j).len + Nat.clog 2 ((E j).time h) + d ≤
+      2 * (E j').len + Nat.clog 2 ((E j').time h)) :
+    famPostS E j' h ≤ 2⁻¹ ^ d
+```
+
+```lean
+/-- Along a sequence of histories on which both explanations produce `hₙ` and the runtime gap
+`⌈log₂ T_P(hₙ)⌉ - ⌈log₂ T_T(hₙ)⌉` outgrows every bound, the speed prior's posterior of physics
+tends to `0`. -/
+theorem tendsto_famPostS_zero (j j' : ι) (hs : ℕ → List α) (hT : ∀ n, (E j).Produces (hs n))
+    (hP : ∀ n, (E j').Produces (hs n))
+    (hgap : ∀ d : ℕ, ∀ᶠ n in atTop, 2 * (E j).len + Nat.clog 2 ((E j).time (hs n)) + d ≤
+      2 * (E j').len + Nat.clog 2 ((E j').time (hs n))) :
+    Tendsto (fun n => famPostS E j' (hs n)) atTop (𝓝 0)
+```
+
+```lean
+/-- The toy: length `10`, outputs `[true]` at once. -/
+def toy : Explanation Bool := ofTime 10 1 [true]
+```
+
+```lean
+/-- Physics with a locator: length `8`, reaches `[true]` after `8` steps. -/
+def phys : Explanation Bool := ofTime 8 8 [true]
+```
+
+```lean
+/-- **Negative test.** Physics wins under `M`, the toy under `Kt`, physics again under `S`. -/
+theorem orders_differ :
+    weightM toy [true] < weightM phys [true] ∧ weightKt phys [true] < weightKt toy [true] ∧
+      weightS toy [true] < weightS phys [true]
+```
+
+
 ## `SOA/Shadow.lean`
 
 ```lean
@@ -24449,6 +26992,417 @@ theorem not_isMLRandom_of_computable {ω : Tape} (hω : Computable ω) :
 ```lean
 /-- The constant sequences are not Martin-Löf random for the fair coin. -/
 theorem not_isMLRandom_const (b : Bool) : ¬IsMLRandom tapeMeasure fun _ => b
+```
+
+
+## `SOA/Solomonoff/Search/Levin.lean`
+
+```lean
+/-- A space of programs with prefix-code lengths: the programs of length at most `j` form a
+finite set, and Kraft's inequality holds in the form `∑_{len p ≤ j} 2^{j - len p} ≤ 2^j`. -/
+structure ProgramSpace (P : Type*) where
+  /-- The length of a program, in bits. -/
+  len : P → ℕ
+  /-- The programs of length at most `j`. -/
+  upto : ℕ → Finset P
+  mem_upto : ∀ {j : ℕ} {p : P}, p ∈ upto j ↔ len p ≤ j
+  /-- Kraft's inequality. -/
+  kraft : ∀ j, ∑ p ∈ upto j, 2 ^ (j - len p) ≤ 2 ^ j
+```
+
+```lean
+/-- A search task: `ok p b` says that program `p`, run with fuel `b`, produces an answer and the
+answer passes the check within that fuel. More fuel never hurts. -/
+structure Task (P : Type*) where
+  /-- `p` succeeds within fuel `b`. -/
+  ok : P → ℕ → Prop
+  mono : ∀ {p : P} {b b' : ℕ}, b ≤ b' → ok p b → ok p b'
+```
+
+```lean
+/-- Phase `j` of Levin search finds a success: a program of length at most `j` succeeds within
+fuel `2^{j - len p}`. -/
+def FoundIn (j : ℕ) : Prop := ∃ p ∈ S.upto j, T.ok p (2 ^ (j - S.len p))
+```
+
+```lean
+/-- The fuel handed out in phase `j`. -/
+def phaseCost (j : ℕ) : ℕ := ∑ p ∈ S.upto j, 2 ^ (j - S.len p)
+```
+
+```lean
+/-- The fuel handed out in the phases before `j`. -/
+def costBefore (j : ℕ) : ℕ := ∑ i ∈ range j, phaseCost S i
+```
+
+```lean
+/-- **Levin's complexity of a task**: the first phase in which the search succeeds (`⊤` if no
+program ever succeeds). By `kt_le_iff` this is `min (len p + ⌈log₂ b⌉)` over the successes. -/
+noncomputable def kt : ℕ∞ := if h : ∃ j, FoundIn S T j then (Nat.find h : ℕ∞) else ⊤
+```
+
+```lean
+theorem foundIn_mono {i j : ℕ} (hij : i ≤ j) (h : FoundIn S T i) : FoundIn S T j
+```
+
+```lean
+/-- **The search succeeds by phase `j` iff some program has `len p + ⌈log₂ b⌉ ≤ j`.** -/
+theorem foundIn_iff {j : ℕ} :
+    FoundIn S T j ↔ ∃ p b, T.ok p b ∧ S.len p + Nat.clog 2 b ≤ j
+```
+
+```lean
+theorem kt_le_iff {j : ℕ} : kt S T ≤ j ↔ FoundIn S T j
+```
+
+```lean
+/-- `Kt` is at most `len p + ⌈log₂ b⌉` for every success. -/
+theorem kt_le {p : P} {b : ℕ} (h : T.ok p b) : kt S T ≤ (S.len p + Nat.clog 2 b : ℕ)
+```
+
+```lean
+/-- `Kt` is at least `k` if every success has `len p + ⌈log₂ b⌉ ≥ k`. -/
+theorem le_kt {k : ℕ} (h : ∀ p b, T.ok p b → k ≤ S.len p + Nat.clog 2 b) : (k : ℕ∞) ≤ kt S T
+```
+
+```lean
+theorem kt_ne_top {p : P} {b : ℕ} (h : T.ok p b) : kt S T ≠ ⊤
+```
+
+```lean
+theorem phaseCost_le (j : ℕ) : phaseCost S j ≤ 2 ^ j := S.kraft j
+```
+
+```lean
+/-- **Kraft bounds the fuel**: the phases before `j` hand out less than `2^j` units of fuel. -/
+theorem costBefore_lt (j : ℕ) : costBefore S j < 2 ^ j
+```
+
+```lean
+theorem costBefore_mono {i j : ℕ} (h : i ≤ j) : costBefore S i ≤ costBefore S j
+```
+
+```lean
+/-- The fuel handed out up to and including the phase in which the search succeeds: an upper
+bound for the cost of the whole search (it may stop part-way through that phase). -/
+noncomputable def searchCost : ℕ := costBefore S ((kt S T).toNat + 1)
+```
+
+```lean
+/-- The fuel of the phases completed before the search succeeds: a lower bound for its cost. -/
+noncomputable def searchCostLB : ℕ := costBefore S (kt S T).toNat
+```
+
+```lean
+theorem searchCostLB_le : searchCostLB S T ≤ searchCost S T
+```
+
+```lean
+theorem two_pow_clog_lt {t : ℕ} (ht : 1 ≤ t) : 2 ^ Nat.clog 2 t < 2 * t
+```
+
+```lean
+/-- **Levin's bound in terms of `Kt`**: the search spends less than `2^{Kt + 1}`. -/
+theorem levin_kt : searchCost S T < 2 ^ ((kt S T).toNat + 1)
+```
+
+```lean
+/-- **Levin's bound.** If the program `p` succeeds within fuel `t ≥ 1`, the search stops having
+spent less than `4 · 2^{len p} · t`. -/
+theorem levin {p : P} {t : ℕ} (h : T.ok p t) (ht : 1 ≤ t) :
+    searchCost S T < 4 * 2 ^ S.len p * t
+```
+
+```lean
+/-- If `W` has a success with `len p + ⌈log₂ t⌉ < k + ⌈log₂ T⌉`, and every program for `θ` has
+length at least `k` and needs fuel at least `T`, then `Kt W < Kt θ`. -/
+theorem kt_lt_of_bounds {W Θ : Task P} {p : P} {t k T₀ : ℕ} (hW : W.ok p t)
+    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → T₀ ≤ b)
+    (hlt : S.len p + Nat.clog 2 t < k + Nat.clog 2 T₀) : kt S W < kt S Θ
+```
+
+```lean
+/-- **The search frontier.** If `Kt W < Kt θ`, then all the fuel that the search for `W` can use
+(through the phase in which it succeeds) is handed out before the phase in which any program for
+`θ` can first succeed: `searchCost W ≤ searchCostLB θ`. No program for `θ` succeeds in any phase
+up to the one that finds `W`. -/
+theorem frontier {W Θ : Task P} (h : kt S W < kt S Θ) (hΘ : kt S Θ ≠ ⊤) :
+    searchCost S W ≤ searchCostLB S Θ ∧ ∀ j : ℕ, (j : ℕ∞) ≤ kt S W → ¬ FoundIn S Θ j
+```
+
+```lean
+/-- A program space is **full** when phase `j ≥ 1` costs at least `2^{j-1}`: the lengths use at
+least half of Kraft's budget. -/
+def Full : Prop := ∀ j, 1 ≤ j → 2 ^ (j - 1) ≤ phaseCost S j
+```
+
+```lean
+theorem le_costBefore (hS : Full S) {j : ℕ} (hj : 2 ≤ j) : 2 ^ (j - 2) ≤ costBefore S j
+```
+
+```lean
+/-- **Conditioning on `W` pays when both stages are cheap.** Let `Θ` be the task of finding `θ`
+and `ΘW` the task of finding `θ` from `W` (programs that read `W`). If
+`max (Kt W) (Kt (θ | W)) + 5 ≤ Kt θ`, the two-stage search (find `W`, then search for `θ` given
+`W`) spends strictly less than the phases the direct search for `θ` must complete. -/
+theorem twoStage_lt_direct (hS : Full S) {W Θ ΘW : Task P} (hW : kt S W ≠ ⊤)
+    (hΘW : kt S ΘW ≠ ⊤) (hΘ : kt S Θ ≠ ⊤) (h₁ : kt S W + 5 ≤ kt S Θ)
+    (h₂ : kt S ΘW + 5 ≤ kt S Θ) :
+    searchCost S W + searchCost S ΘW < searchCostLB S Θ
+```
+
+```lean
+/-- **Conditioning never pays when `θ` is cheaper than `W`.** If `Kt θ < Kt W`, the direct search
+for `θ` is over before the first stage (the search for `W`) has completed its phases, however
+cheap the second stage is. -/
+theorem direct_le_twoStage {W Θ : Task P} (h : kt S Θ < kt S W) (hW : kt S W ≠ ⊤) :
+    searchCost S Θ ≤ searchCostLB S W
+```
+
+```lean
+/-- **Lower bound for a search**: if every program for the task has length at least `k` and
+needs fuel at least `T₀`, a full space spends at least `2^{k + ⌈log₂ T₀⌉ - 2}` in the phases
+it must complete. -/
+theorem le_searchCostLB (hS : Full S) {Θ : Task P} {k T₀ : ℕ}
+    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → T₀ ≤ b)
+    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 T₀) :
+    2 ^ (k + Nat.clog 2 T₀ - 2) ≤ searchCostLB S Θ
+```
+
+```lean
+/-- **The two-stage search pays a sum.** If `W` is generated by a program `p` within fuel
+`T_gen` and, given `W`, the task `θ | W` is solved (candidate generated *and* checked for
+compatibility with `W`) by a program `q` within fuel `T_verify`, the two-stage search spends less
+than `4 · 2^{len p} · T_gen + 4 · 2^{len q} · T_verify`. -/
+theorem twoStage_lt_sum {W ΘW : Task P} {p q : P} {Tgen Tver : ℕ} (hW : W.ok p Tgen)
+    (hV : ΘW.ok q Tver) (hg : 1 ≤ Tgen) (hv : 1 ≤ Tver) :
+    searchCost S W + searchCost S ΘW < 4 * 2 ^ S.len p * Tgen + 4 * 2 ^ S.len q * Tver
+```
+
+```lean
+/-- **The direct search pays a product.** If every program for `θ` has length at least `k` and
+needs fuel at least `T_evolve`, the direct search spends at least
+`2^k · T_evolve / 8` (in the form `2^k · T_evolve ≤ 8 · cost`). -/
+theorem direct_ge_product (hS : Full S) {Θ : Task P} {k Tev : ℕ}
+    (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → Tev ≤ b)
+    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 Tev) :
+    2 ^ k * Tev ≤ 4 * searchCostLB S Θ
+```
+
+```lean
+/-- **Case (a): cheap verification.** With the hypotheses of `twoStage_lt_sum` and
+`direct_ge_product`, if `16 · (2^{len p} · T_gen + 2^{len q} · T_verify) ≤ 2^k · T_evolve`, the
+two-stage search is strictly cheaper than the phases the direct search must complete. The
+hypothesis is what "`T_verify ≪ T_evolve`" has to mean; nothing here provides it. -/
+theorem twoStage_lt_direct_of_cheap (hS : Full S) {W Θ ΘW : Task P} {p q : P}
+    {Tgen Tver k Tev : ℕ} (hW : W.ok p Tgen) (hV : ΘW.ok q Tver) (hg : 1 ≤ Tgen) (hv : 1 ≤ Tver)
+    (hlen : ∀ r b, Θ.ok r b → k ≤ S.len r) (htime : ∀ r b, Θ.ok r b → Tev ≤ b)
+    (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 Tev)
+    (hcheap : 16 * (2 ^ S.len p * Tgen + 2 ^ S.len q * Tver) ≤ 2 ^ k * Tev) :
+    searchCost S W + searchCost S ΘW < searchCostLB S Θ
+```
+
+```lean
+/-- **Case (b): verification as dear as evolution.** If every program that finds `θ` given `W`
+must still spend fuel at least `T_evolve` (compatibility with `W` can only be checked by
+re-running the history), and has length at least `k_W`, the second stage alone costs at least
+`2^{k_W} · T_evolve / 4`. Against the direct search, which costs less than
+`4 · 2^{len r} · T_evolve` for any program `r` that finds `θ` within `T_evolve`, the gain is at
+most the factor `16 · 2^{len r - k_W}`: only the description length term `K(θ | W)` against
+`K(θ)` can shrink. -/
+theorem twoStage_ge_of_dear (hS : Full S) {ΘW : Task P} {kW Tev : ℕ}
+    (hlen : ∀ r b, ΘW.ok r b → kW ≤ S.len r) (htime : ∀ r b, ΘW.ok r b → Tev ≤ b)
+    (hΘW : kt S ΘW ≠ ⊤) (h2 : 2 ≤ kW + Nat.clog 2 Tev) {W : Task P} :
+    2 ^ kW * Tev ≤ 4 * (searchCost S W + searchCost S ΘW)
+```
+
+```lean
+/-- The Elias-gamma code length of `n`: `2 ⌊log₂ (n+1)⌋ + 1` bits. -/
+def gammaLen (n : ℕ) : ℕ := 2 * Nat.log 2 (n + 1) + 1
+```
+
+```lean
+theorem lt_iff_gammaLen_le {n j : ℕ} : n < 2 ^ ((j + 1) / 2) - 1 ↔ gammaLen n ≤ j
+```
+
+```lean
+/-- Summing a function of `⌊log₂ (n+1)⌋` over `n < 2^m - 1`: the value `k` is taken `2^k` times. -/
+theorem sum_range_log (m : ℕ) (f : ℕ → ℕ) :
+    ∑ n ∈ range (2 ^ m - 1), f (Nat.log 2 (n + 1)) = ∑ k ∈ range m, 2 ^ k * f k
+```
+
+```lean
+theorem sum_range_two_pow_lt (j : ℕ) : ∑ k ∈ range j, 2 ^ k < 2 ^ j
+```
+
+```lean
+theorem gamma_phase (j : ℕ) :
+    ∑ n ∈ range (2 ^ ((j + 1) / 2) - 1), 2 ^ (j - gammaLen n) =
+      ∑ k ∈ range ((j + 1) / 2), 2 ^ (j - 1 - k)
+```
+
+```lean
+/-- **The Elias-gamma program space**: programs are natural numbers (Gödel numbers), the program
+`n` has length `2 ⌊log₂ (n+1)⌋ + 1`. Phase `j` costs `∑_{k < ⌈j/2⌉} 2^{j-1-k} < 2^j`. -/
+def gamma : ProgramSpace ℕ where
+  len := gammaLen
+  upto j := range (2 ^ ((j + 1) / 2) - 1)
+  mem_upto := by intro j p; rw [mem_range]; exact lt_iff_gammaLen_le
+  kraft j := by
+    rw [gamma_phase]
+    calc ∑ k ∈ range ((j + 1) / 2), 2 ^ (j - 1 - k)
+        ≤ ∑ k ∈ range j, 2 ^ (j - 1 - k) := sum_le_sum_of_subset (range_subset_range.2 (by omega))
+      _ = ∑ k ∈ range j, 2 ^ k := sum_range_reflect (fun k => 2 ^ k) j
+      _ ≤ 2 ^ j := (sum_range_two_pow_lt j).le
+```
+
+```lean
+theorem gamma_full : Full gamma
+```
+
+```lean
+/-- **The search task of a verifier**: find a code (by its index `n`) whose output `y` on the
+instance `z` is accepted by the verifier code `v` (`v` outputs `0` on `⟨z, y⟩`). Fuel is
+`Nat.Partrec.Code.evaln` fuel, and the same fuel must suffice for the candidate and for the
+verifier, so the success time of a candidate is the larger of its running time and the
+verification time of its answer. -/
+def codeTask (v : Code) (z : ℕ) : Task ℕ where
+  ok n b := ∃ y, y ∈ Code.evaln b (Denumerable.ofNat Code n) z ∧ 0 ∈ Code.evaln b v (Nat.pair z y)
+  mono := by
+    rintro n b b' hbb ⟨y, hy, hv⟩
+    exact ⟨y, Code.evaln_mono hbb hy, Code.evaln_mono hbb hv⟩
+```
+
+```lean
+/-- A success of `codeTask v z` is a genuine solution: the candidate outputs `y` on `z` and the
+verifier accepts `⟨z, y⟩`. -/
+theorem codeTask_sound {v : Code} {z n b : ℕ} (h : (codeTask v z).ok n b) :
+    ∃ y, y ∈ Code.eval (Denumerable.ofNat Code n) z ∧ 0 ∈ Code.eval v (Nat.pair z y)
+```
+
+```lean
+/-- **The search task of a verifier is solvable iff the instance has a solution.** -/
+theorem codeTask_solvable_iff {v : Code} {z : ℕ} :
+    (∃ n b, (codeTask v z).ok n b) ↔ ∃ y, 0 ∈ Code.eval v (Nat.pair z y)
+```
+
+```lean
+/-- **Levin's bound for verifier search over codes.** If the code with index `n` outputs, on `z`,
+an answer the verifier accepts, both within `evaln` fuel `t ≥ 1`, Levin search over the
+Elias-gamma space spends less than `4 · 2^{2 ⌊log₂ (n+1)⌋ + 1} · t`. -/
+theorem levin_codeTask {v : Code} {z n t : ℕ} (h : (codeTask v z).ok n t) (ht : 1 ≤ t) :
+    searchCost gamma (codeTask v z) < 4 * 2 ^ gammaLen n * t
+```
+
+```lean
+/-- The candidates of phase `j` in the Elias-gamma space, with their fuel: the programs
+`2^k - 1 + r` (`r < 2^k`, length `2k + 1 ≤ j`) with fuel `2^{j - (2k+1)}`. -/
+def phaseList (j : ℕ) : List (ℕ × ℕ) :=
+  (List.range ((j + 1) / 2)).flatMap fun k =>
+    (List.range (2 ^ k)).map fun r => (2 ^ k - 1 + r, 2 ^ (j - (2 * k + 1)))
+```
+
+```lean
+theorem gammaLen_eq {k r : ℕ} (hr : r < 2 ^ k) : gammaLen (2 ^ k - 1 + r) = 2 * k + 1
+```
+
+```lean
+theorem mem_phaseList {j n b : ℕ} :
+    (n, b) ∈ phaseList j ↔ gammaLen n ≤ j ∧ b = 2 ^ (j - gammaLen n)
+```
+
+```lean
+/-- Run the candidate `n` with fuel `b` and check its answer with the verifier `v`. -/
+def tryCand (v : Code) (z : ℕ) (nb : ℕ × ℕ) : Option ℕ :=
+  (Code.evaln nb.2 (Denumerable.ofNat Code nb.1) z).bind fun y =>
+    bif decide (Code.evaln nb.2 v (Nat.pair z y) = some 0) then some y else none
+```
+
+```lean
+theorem tryCand_eq_some {v : Code} {z n b y : ℕ} :
+    tryCand v z (n, b) = some y ↔
+      y ∈ Code.evaln b (Denumerable.ofNat Code n) z ∧ 0 ∈ Code.evaln b v (Nat.pair z y)
+```
+
+```lean
+/-- The answer found in phase `j`, if any. -/
+def phaseResult (v : Code) (z j : ℕ) : Option ℕ := ((phaseList j).filterMap (tryCand v z)).head?
+```
+
+```lean
+theorem phaseResult_isSome_iff {v : Code} {z j : ℕ} :
+    (phaseResult v z j).isSome ↔ FoundIn gamma (codeTask v z) j
+```
+
+```lean
+theorem phaseResult_sound {v : Code} {z j y : ℕ} (h : phaseResult v z j = some y) :
+    0 ∈ Code.eval v (Nat.pair z y)
+```
+
+```lean
+/-- **Levin search over `Nat.Partrec.Code`**: try the phases `j = 0, 1, …` in order and return
+the first verified answer. -/
+def levinSearch (v : Code) (z : ℕ) : Part ℕ := Nat.rfindOpt (phaseResult v z)
+```
+
+```lean
+/-- Every answer of `levinSearch` is verified. -/
+theorem levinSearch_sound {v : Code} {z y : ℕ} (h : y ∈ levinSearch v z) :
+    0 ∈ Code.eval v (Nat.pair z y)
+```
+
+```lean
+/-- `levinSearch v z` halts iff the instance `z` has a solution. -/
+theorem levinSearch_dom_iff {v : Code} {z : ℕ} :
+    (levinSearch v z).Dom ↔ ∃ y, 0 ∈ Code.eval v (Nat.pair z y)
+```
+
+```lean
+/-- **`levinSearch` stops in phase `Kt`**: its answer comes from the phase `kt gamma (codeTask v z)`,
+so the fuel it hands out is at most `searchCost gamma (codeTask v z)` (`levin_codeTask`). -/
+theorem levinSearch_phase {v : Code} {z y : ℕ} (h : y ∈ levinSearch v z) :
+    ∃ j : ℕ, (j : ℕ∞) = kt gamma (codeTask v z) ∧ phaseResult v z j = some y
+```
+
+```lean
+theorem primrec_phaseList : Primrec phaseList
+```
+
+```lean
+theorem primrec_tryCand :
+    Primrec fun a : (Code × ℕ) × (ℕ × ℕ) => tryCand a.1.1 a.1.2 a.2
+```
+
+```lean
+/-- **Levin search is a partial recursive function** of the verifier and the instance. -/
+theorem levinSearch_partrec : Partrec₂ levinSearch
+```
+
+```lean
+/-- A task whose only program is `0` (length `1`), which needs fuel `2^10`. -/
+def slow : Task ℕ where
+  ok n b := n = 0 ∧ 2 ^ 10 ≤ b
+  mono := fun hbb h => ⟨h.1, h.2.trans hbb⟩
+```
+
+```lean
+/-- A task whose only program is `1` (length `3`), which needs fuel `1`. -/
+def fast : Task ℕ where
+  ok n b := n = 1 ∧ 1 ≤ b
+  mono := fun hbb h => ⟨h.1, h.2.trans hbb⟩
+```
+
+```lean
+/-- **Negative test: a short program is not enough.** The program for `slow` is shorter than
+every program for `fast`, and yet `fast` is found in a strictly earlier phase. -/
+theorem short_but_slow :
+    (∀ q b, fast.ok q b → gammaLen 0 < gammaLen q) ∧ kt gamma fast < kt gamma slow
+```
+
+```lean
+/-- **Non-vacuity of the frontier**: everything the search for `fast` can spend is spent before
+`slow` can be found. -/
+theorem frontier_instance : searchCost gamma fast ≤ searchCostLB gamma slow
 ```
 
 
