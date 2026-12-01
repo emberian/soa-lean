@@ -35,3 +35,20 @@ finite `O` and reference class `R`.
 - Eve's card trick (same structure as Lazy Adam; not separately stated).
 - No connection to the universal machine: bridge weights a, c are free parameters.
 - Gott's delta-t version not formalised (Bostrom calls it incorrect).
+
+# Quest 2: Elga 2000 / Lewis 2001 (SOA/SleepingBeautyCanon.lean)
+
+Status: DONE, green, `lake build SOA.SleepingBeautyCanon` ok, axioms in lanes/sbcanon-axioms.log
+(all [propext, Classical.choice, Quot.sound]). Both papers read in full:
+source/canon/elga2000.{pdf,txt} (princeton.edu/~adame), source/canon/lewis2001.{pdf,txt}
+(fitelson.org copy of Analysis 61.3 pp. 171-176).
+
+Model: Forgetful.Awakening weights w (ℚ); streams [wake, monday] for H1,T1 and [wake, tuesday]
+for T2; P = credAfter w [wake], P+ = credAfter w [wake, monday] (real SOA posterior, Lewis (2)-(4)
+are theorems). Premises: Indifference (w T1 = w T2), ElgaPremise (E1, w H1 = w T1),
+LewisPremise (L2, w H1 = w T1 + w T2). Results: elga_argument (E4-E6), lewis_argument (L3-L7),
+antinomy, jump_eq_sixth_iff (jump = 1/6 iff E1 or L2), slot = Elga, census = Lewis,
+elga_lewis_disagreement, mix_premises (P_L mixtures violate both), lewisPlus_eq_wednesday_death,
+elga_is_slot / lewis_is_census (General, via Duplication with A = Monday).
+Not formalised: the arguments for choosing a premise (Elga's toss-after-Monday + chance-credence;
+Lewis's proviso). Bridge weights free.

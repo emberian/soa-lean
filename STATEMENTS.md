@@ -5853,6 +5853,258 @@ theorem halfKilled_posteriors :
 ```
 
 
+## `SOA/SleepingBeautyCanon.lean`
+
+```lean
+theorem (`credAfter_monday`,
+`credAfter_wake`), not an assumption. The in-experiment credence agrees with
+`Forgetful.post` under either Wednesday reading (`credAfter_wake_eq_forgetful`).
+```
+
+```lean
+/-- What Beauty observes in the experiment. -/
+inductive Obs
+  /-- An awakening, indistinguishable between the three. -/
+  | wake
+  /-- Being told "it is Monday". -/
+  | monday
+  /-- What she sees later on Tuesday (anything but "Monday"). -/
+  | tuesday
+  deriving DecidableEq
+```
+
+```lean
+/-- Lewis's experiment: each awakening's stream. -/
+def life : Awakening → List Obs
+  | .hMon => [.wake, .monday]
+  | .tMon => [.wake, .monday]
+  | .tTue => [.wake, .tuesday]
+```
+
+```lean
+/-- SOA weight of the streams in `S` that begin with `h`, with awakening weights `w`. -/
+def rhoOn (S : Finset Awakening) (w : Awakening → ℚ) (h : List Obs) : ℚ :=
+  ∑ a ∈ S, if h <+: life a then w a else 0
+```
+
+```lean
+/-- Credence in the centred proposition `S` after the stream `h`. -/
+def credAfter (w : Awakening → ℚ) (h : List Obs) (S : Finset Awakening) : ℚ :=
+  rhoOn S w h / rhoOn Finset.univ w h
+```
+
+```lean
+/-- Conditional credence `P(S | T)` after the stream `h`. -/
+def condAfter (w : Awakening → ℚ) (h : List Obs) (S T : Finset Awakening) : ℚ :=
+  rhoOn (S ∩ T) w h / rhoOn T w h
+```
+
+```lean
+/-- `HEADS`, i.e. `H1`. -/
+def heads : Finset Awakening := {.hMon}
+```
+
+```lean
+/-- `TAILS = T1 ∨ T2`. -/
+def tails : Finset Awakening := {.tMon, .tTue}
+```
+
+```lean
+/-- "It is Monday": `H1 ∨ T1`. -/
+def monday : Finset Awakening := {.hMon, .tMon}
+```
+
+```lean
+/-- All three awakenings have positive weight. -/
+def Positive (w : Awakening → ℚ) : Prop := ∀ a, 0 < w a
+```
+
+```lean
+/-- Elga's restricted indifference: `P(T1 | T1 ∨ T2) = P(T2 | T1 ∨ T2)` on waking. -/
+def Indifference (w : Awakening → ℚ) : Prop :=
+  condAfter w [.wake] {.tMon} tails = condAfter w [.wake] {.tTue} tails
+```
+
+```lean
+/-- Elga's premise (E1): after being told it is Monday, `P+(HEADS) = 1/2`. -/
+def ElgaPremise (w : Awakening → ℚ) : Prop := credAfter w [.wake, .monday] heads = 1 / 2
+```
+
+```lean
+/-- Lewis's (L2): on waking, `P(HEADS) = 1/2`, the Sunday credence `P-(HEADS)`. -/
+def LewisPremise (w : Awakening → ℚ) : Prop := credAfter w [.wake] heads = 1 / 2
+```
+
+```lean
+theorem rhoOn_wake (S : Finset Awakening) (w : Awakening → ℚ) :
+    rhoOn S w [.wake] = ∑ a ∈ S, w a
+```
+
+```lean
+theorem rhoOn_monday (S : Finset Awakening) (w : Awakening → ℚ) :
+    rhoOn S w [.wake, .monday] = ∑ a ∈ S ∩ monday, w a
+```
+
+```lean
+/-- Lewis (4): `P(S) = Σ_S w / Σ w`. -/
+theorem credAfter_wake (w : Awakening → ℚ) (S : Finset Awakening) :
+    credAfter w [.wake] S = (∑ a ∈ S, w a) / (w .hMon + w .tMon + w .tTue)
+```
+
+```lean
+/-- Lewis (2), (3): being told "Monday" is conditioning on the centred evidence `H1 ∨ T1`. -/
+theorem credAfter_monday (w : Awakening → ℚ) (S : Finset Awakening) :
+    credAfter w [.wake, .monday] S = condAfter w [.wake] S monday
+```
+
+```lean
+theorem credAfter_monday_heads (w : Awakening → ℚ) :
+    credAfter w [.wake, .monday] heads = w .hMon / (w .hMon + w .tMon)
+```
+
+```lean
+theorem credAfter_wake_heads (w : Awakening → ℚ) :
+    credAfter w [.wake] heads = w .hMon / (w .hMon + w .tMon + w .tTue)
+```
+
+```lean
+/-- The in-experiment credence is `Forgetful.post` on an awakening, under either reading. -/
+theorem credAfter_wake_eq_forgetful {α : Type} [Fintype α] [DecidableEq α]
+    (r : Forgetful.Reading) (w : Awakening → ℚ) (Kw Kd : α → ℚ) (e : α) (he : Kw e ≠ 0)
+    (hKd : ∑ f, Kd f = 1) :
+    Forgetful.post r w Kw Kd [e] = credAfter w [.wake] heads
+```
+
+```lean
+/-- Indifference is `w T1 = w T2`. -/
+theorem indifference_iff {w : Awakening → ℚ} (hw : Positive w) :
+    Indifference w ↔ w .tMon = w .tTue
+```
+
+```lean
+theorem elgaPremise_iff {w : Awakening → ℚ} (hw : Positive w) :
+    ElgaPremise w ↔ w .hMon = w .tMon
+```
+
+```lean
+theorem lewisPremise_iff {w : Awakening → ℚ} (hw : Positive w) :
+    LewisPremise w ↔ w .hMon = w .tMon + w .tTue
+```
+
+```lean
+/-- **Elga.** (E4) `P(H1) = P(T1) = P(T2) = 1/3`, (E5) `P(HEADS) = 1/3`,
+(E6) `P+(HEADS) = P(HEADS) + 1/6`. -/
+theorem elga_argument {w : Awakening → ℚ} (hw : Positive w) (hI : Indifference w)
+    (hE : ElgaPremise w) :
+    credAfter w [.wake] {.hMon} = 1 / 3 ∧ credAfter w [.wake] {.tMon} = 1 / 3 ∧
+      credAfter w [.wake] {.tTue} = 1 / 3 ∧ credAfter w [.wake] heads = 1 / 3 ∧
+      credAfter w [.wake, .monday] heads = credAfter w [.wake] heads + 1 / 6
+```
+
+```lean
+/-- **Lewis.** (L4) `P(T1) = P(T2) = 1/4`, (L3) `P(H1) = 1/2`, (L6) `P+(HEADS) = 2/3`,
+(L7) `P+(HEADS) = P(HEADS) + 1/6`. -/
+theorem lewis_argument {w : Awakening → ℚ} (hw : Positive w) (hI : Indifference w)
+    (hL : LewisPremise w) :
+    credAfter w [.wake] {.hMon} = 1 / 2 ∧ credAfter w [.wake] {.tMon} = 1 / 4 ∧
+      credAfter w [.wake] {.tTue} = 1 / 4 ∧ credAfter w [.wake, .monday] heads = 2 / 3 ∧
+      credAfter w [.wake, .monday] heads = credAfter w [.wake] heads + 1 / 6
+```
+
+```lean
+/-- **The antinomy** (Lewis §5): given indifference, (E1) and (L2) are inconsistent. -/
+theorem not_elgaPremise_and_lewisPremise {w : Awakening → ℚ} (hw : Positive w)
+    (hI : Indifference w) : ¬ (ElgaPremise w ∧ LewisPremise w)
+```
+
+```lean
+/-- **Why both sides find `1/6`.** Given indifference, `P+(HEADS) - P(HEADS) = 1/6` exactly when
+(E1) or (L2) holds: with `h = w H1`, `t = w T1 = w T2`, the jump is `h t / ((h + t)(h + 2t))`,
+and `6 h t = (h + t)(h + 2t)` iff `(h - t)(h - 2t) = 0`. -/
+theorem jump_eq_sixth_iff {w : Awakening → ℚ} (hw : Positive w) (hI : Indifference w) :
+    credAfter w [.wake, .monday] heads - credAfter w [.wake] heads = 1 / 6 ↔
+      ElgaPremise w ∨ LewisPremise w
+```
+
+```lean
+theorem positive_censusWeights : Positive Forgetful.censusWeights
+```
+
+```lean
+theorem positive_slotWeights : Positive Forgetful.slotWeights
+```
+
+```lean
+/-- **The slot bridge (SIA) is Elga's**: indifference and (E1) hold, (L2) fails. -/
+theorem slotWeights_premises :
+    Indifference Forgetful.slotWeights ∧ ElgaPremise Forgetful.slotWeights ∧
+      ¬ LewisPremise Forgetful.slotWeights
+```
+
+```lean
+/-- **The census bridge (SSA) is Lewis's**: indifference and (L2) hold, (E1) fails. -/
+theorem censusWeights_premises :
+    Indifference Forgetful.censusWeights ∧ LewisPremise Forgetful.censusWeights ∧
+      ¬ ElgaPremise Forgetful.censusWeights
+```
+
+```lean
+/-- **The point of disagreement.** Under indifference (which both accept) the two premises are
+jointly inconsistent; the slot bridge, which yields Elga's `1/3`, satisfies (E1) and violates
+exactly (L2), the premise Elga rejects (his (E7) against Lewis's (L1)); the census bridge, which
+yields Lewis's `1/2`, satisfies (L2) and violates exactly (E1), the premise Lewis rejects (his
+(L6) against Elga's (E1)). -/
+theorem elga_lewis_disagreement :
+    (∀ w, Positive w → Indifference w → ¬ (ElgaPremise w ∧ LewisPremise w)) ∧
+      (Indifference Forgetful.slotWeights ∧ ElgaPremise Forgetful.slotWeights ∧
+        ¬ LewisPremise Forgetful.slotWeights ∧
+        credAfter Forgetful.slotWeights [.wake] heads = 1 / 3) ∧
+      (Indifference Forgetful.censusWeights ∧ LewisPremise Forgetful.censusWeights ∧
+        ¬ ElgaPremise Forgetful.censusWeights ∧
+        credAfter Forgetful.censusWeights [.wake, .monday] heads = 2 / 3)
+```
+
+```lean
+/-- The mixture `a · census + c · slot` of awakening weights. -/
+def mixWeights (a c : ℚ) (w : Awakening) : ℚ :=
+  a * Forgetful.censusWeights w + c * Forgetful.slotWeights w
+```
+
+```lean
+/-- **SOA sides with neither.** A mixture with both weights positive satisfies indifference and
+violates both (E1) and (L2): its `P(HEADS)` lies strictly between `1/3` and `1/2`. -/
+theorem mix_premises {a c : ℚ} (ha : 0 < a) (hc : 0 < c) :
+    Indifference (mixWeights a c) ∧ ¬ ElgaPremise (mixWeights a c) ∧
+      ¬ LewisPremise (mixWeights a c)
+```
+
+```lean
+/-- **Lewis's Monday credence is SOA's Wednesday credence under stream death.** Telling her
+"Monday" removes `T2`; on Wednesday stream death removes `T1`. Under indifference the two
+agree, for every bridge. -/
+theorem lewisPlus_eq_wednesday_death {α : Type} [Fintype α] [DecidableEq α]
+    {w : Awakening → ℚ} (hw : Positive w) (hI : Indifference w) (Kw Kd : α → ℚ) (e f : α)
+    (he : Kw e ≠ 0) (hf : Kd f ≠ 0) :
+    credAfter w [.wake, .monday] heads = Forgetful.post .death w Kw Kd [e, f]
+```
+
+```lean
+/-- Elga's numbers from the slot bridge: `P(HEADS) = 1/3` on waking, `1/2` after "Monday". -/
+theorem elga_is_slot {H : Type*} (K : Side → H → ENNReal) {hw hm : H} {k : ENNReal}
+    (hk : ∀ r, K r hw = k) (hk0 : k ≠ 0) (hkt : k ≠ ⊤) (hx : General.Exclusive K .A hm) :
+    General.post Duplication.prior Duplication.slot K hw Duplication.heads = 3⁻¹ ∧
+      General.post Duplication.prior Duplication.slot K hm Duplication.heads = 2⁻¹
+```
+
+```lean
+/-- Lewis's numbers from the census bridge: `P(HEADS) = 1/2` on waking, `2/3` after "Monday". -/
+theorem lewis_is_census {H : Type*} (K : Side → H → ENNReal) {hw hm : H} {k : ENNReal}
+    (hk : ∀ r, K r hw = k) (hk0 : k ≠ 0) (hkt : k ≠ ⊤) (hx : General.Exclusive K .A hm) :
+    General.post Duplication.prior Duplication.census K hw Duplication.heads = 2⁻¹ ∧
+      General.post Duplication.prior Duplication.census K hm Duplication.heads = 2 / 3
+```
+
+
 ## `SOA/Validation.lean`
 
 ```lean
@@ -8351,7 +8603,8 @@ theorem promote_eq_foldl (k : ℕ) (y x : List Bool) (L : List Entry) (acc : Lis
 
 ```lean
 theorem primrec_promote :
-    Primrec fun a : ℕ × List Bool × List Bool × List Entry => promote a.1 a.2.1 a.2.2.1 a.2.2.2
+    Primrec fun a : ℕ × List Bool × List Bool × List Entry =>
+      promote a.1 a.2.1 a.2.2.1 a.2.2.2
 ```
 
 ```lean
