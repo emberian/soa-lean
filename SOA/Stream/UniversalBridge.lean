@@ -5,7 +5,9 @@ import SOA.Stream.Experiment
 # Experiments, bridges and Armstrong's situation inside a universal `M`
 
 `SOA.Stream.Experiment` studies the address and the census bridge in mixtures whose weights are
-chosen by hand. Here the weights come from a universal monotone machine. All statements about
+chosen by hand. Here the weights are those of one decomposition of `M U`: `2^{-V.KP}` for an
+arbitrary prefix machine `V` on the hypothesis labels, times the weight `2^{-k}` of one code of
+the universal monotone machine `U`. All statements about
 `M U` are for the binary alphabet, because Levin's theorem (`SOA.Solomonoff.Levin`) is proved
 for bits only.
 
@@ -26,7 +28,9 @@ all computable bridges inside `M U`, with frozen odds as a theorem about `M U`. 
 two-bridge family indexed by `(bridge bit, event time)` and, for each prefix machine `V` on
 those indices, one decomposition of `M U`. The weights and odds below belong to that
 decomposition: they change with `V`, from `⊤` to `0`
-(`exists_prefixMachine_odds_eq_top`, `exists_prefixMachine_odds_eq_zero`). The label
+(`exists_prefixMachine_odds_eq_top`, `exists_prefixMachine_odds_eq_zero`; these two examples
+are degenerate, one component having weight `0`, and no example with two different finite odds
+is formalised). The label
 `(false, m)` or `(true, m)` is not a description of a bridge, so `V.KP` of it is not a bridge
 complexity. What item 1 needs: a family over encoded bridge tables (a `Primcodable` type of
 rational bridges of `G`, so that `KP` is the complexity of the bridge itself), and a weight
@@ -45,6 +49,9 @@ experiment `G`". With `b₀` the address and `b₁` the census bridge these are 
     `M U = 2^{-k} 2^{-V.KP (false, m)} * φ₀ + 2^{-k} 2^{-V.KP (true, m)} * φ₁ + ρ`
 
   with `ρ` a semimeasure.
+* `Experiment.exists_weight_le_componentWeight`: these two weights are lower bounds for the
+  component weights of the two versions in `M U`. Nothing else is proved about the component
+  weights.
 * `Experiment.share_filterThenEvent_div`, `Experiment.share_filterThenEvent_le`: in any `ν` of
   this form, after a history of at most `m` filters the two components have shares in the ratio
   of their weights, and neither exceeds its weight's share of the two.
@@ -66,12 +73,13 @@ experiment `G`". With `b₀` the address and `b₁` the census bridge these are 
   `1 - share` that a component of this decomposition certifies through `validates_share` is at
   least the prior share of the other component, hence at least `1 / (1 + 2 ^ c)` for an optimal
   `V`. This does not bound the level at which `M U` validates either version: other parts of
-  `M U` can validate a version at any level while this bound holds.
+  `M U` can validate a version at a level at most any given `ε ≠ 0` while this bound holds.
 * `not_validates_half_and_quarter`: for every `ν` whatever, two models that give a continuation
   the probabilities `1/2` and `1/4` are not both validated at levels up to `1/8`. Nothing about
   universality or observers is used.
 * `Kernel.IsComputable.exists_universal_validates`: every computable kernel is validated, after
-  any history it allows and at any level, by some universal machine (the switch construction).
+  any history it allows and at a level at most any given `ε ≠ 0`, by some universal machine
+  (the switch construction).
 * `Experiment.exists_universal_validates_filterThenEvent`,
   `exists_universal_validates_census_not_address`,
   `exists_universal_validates_address_not_census`: these two generic facts applied to the
@@ -380,7 +388,7 @@ theorem share_filterThenEvent_div_append
 
 end Filter
 
-/-! ### Armstrong's situation inside a universal `M` -/
+/-! ### Armstrong's situation inside a universal `M`: one decomposition -/
 
 section Universal
 
@@ -409,9 +417,11 @@ theorem isComputableFamily_eventFamily (hF : F.IsRational) (hG : G.IsRational) {
       exact ⟨n, d, fun _ => h⟩
   exact hfilter.exceptAt hevent
 
-/-- **Armstrong's situation inside a universal `M`.** Let `U` be a universal monotone machine on
+/-- **Armstrong's situation inside a universal `M`: one decomposition.** The weights are those
+of the decomposition that `V` produces, not weights of the hypotheses in `M U`. Let `U` be a
+universal monotone machine on
 bits, `F` a rational single-observer filter, `b₀`, `b₁` rational bridges on a rational
-experiment `G`, and `V` a prefix machine on the indices `(bridge, event time)`. There is one
+experiment `G`, and `V` any prefix machine on the indices `(bridge, event time)`. There is one
 constant `k` such that for every event time `m`
 
   `M U = 2^{-k} 2^{-V.KP (false, m)} * φ₀ + 2^{-k} 2^{-V.KP (true, m)} * φ₁ + ρ`,
@@ -435,6 +445,35 @@ theorem exists_M_eq_filterThenEvent_add {U : MonoMachine Bool} (hU : Universal U
       V.tsum_twoPowNeg_KP_le_one).trans (one_mul _).le
   exact exists_eq_add_add_of_mixture hsum (fun p => Kernel.isSemimeasure_pathProb _) hρ
     (M_nil U).le hM (i := (false, m)) (j := (true, m)) (by simp)
+
+/-- **The weights of the decomposition are lower bounds for the component weights.** With the
+hypotheses of `exists_M_eq_filterThenEvent_add`, for every event time `m` the weights
+`2^{-k} 2^{-V.KP (false, m)}` and `2^{-k} 2^{-V.KP (true, m)}` are at most
+`componentWeight (M U)` of the `b₀`- and of the `b₁`-version (`le_componentWeight`, with the
+other version added to the remainder). No upper bound on the component weights is proved. -/
+theorem exists_weight_le_componentWeight {U : MonoMachine Bool} (hU : Universal U)
+    (V : PrefixMachine (Bool × ℕ)) (hF : F.IsRational) (hG : G.IsRational) {b₀ b₁ : G.Bridge}
+    (h₀ : b₀.IsRational) (h₁ : b₁.IsRational) :
+    ∃ k : ℕ, ∀ m : ℕ,
+      2⁻¹ ^ k * twoPowNeg (V.KP (false, m)) ≤
+        componentWeight (M U) (filterThenEvent F b₀ m).pathProb ∧
+      2⁻¹ ^ k * twoPowNeg (V.KP (true, m)) ≤
+        componentWeight (M U) (filterThenEvent F b₁ m).pathProb := by
+  obtain ⟨k, hk⟩ := exists_M_eq_filterThenEvent_add hU V hF hG h₀ h₁
+  refine ⟨k, fun m => ?_⟩
+  obtain ⟨ρ, hρ, hM⟩ := hk m
+  have key : ∀ (a a' : ℝ≥0∞) (φ φ' : List Bool → ℝ≥0∞), IsSemimeasure φ' →
+      (∀ h, M U h = a * φ h + a' * φ' h + ρ h) → a ≤ componentWeight (M U) φ := by
+    intro a a' φ φ' hφ' hdec
+    refine le_componentWeight (ρ := fun h => a' * φ' h + ρ h) ⟨?_, fun h s => ?_⟩
+      (fun x => by rw [hdec, add_assoc])
+    · calc a' * φ' [] + ρ [] ≤ M U [] := by rw [hdec, add_assoc]; exact le_add_self
+        _ ≤ 1 := (M_nil U).le
+    · rw [Finset.sum_add_distrib, ← Finset.mul_sum]
+      exact add_le_add (mul_le_mul_right (hφ'.superadditive h s) _) (hρ.superadditive h s)
+  exact ⟨key _ _ _ _ (Kernel.isSemimeasure_pathProb _) hM,
+    key _ _ _ _ (Kernel.isSemimeasure_pathProb _) fun h => by
+      rw [hM, add_comm (_ * (filterThenEvent F b₀ m).pathProb h)]⟩
 
 /-- **Frozen odds and the prediction at the event, for one decomposition of `M U`.** The weights
 and the odds are those of the decomposition that `V` produces; `V` is any prefix machine, and
@@ -702,10 +741,17 @@ private theorem KP_pure_ne {a b : Bool × ℕ} (h : b ≠ a) : (PrefixMachine.pu
   rw [this, Set.image_empty, sInf_empty]
 
 /-- **The odds of `Experiment.exists_filterThenEvent_frozen_odds` are not odds "in `M U`".** For
-every universal `U`, a prefix machine `V` exists for which the decomposition gives the address
-version against the census version the odds `⊤`, at the event time `0` and the empty history. -/
+every universal `U`, a prefix machine `V` exists for which the decomposition of `M U` that `V`
+produces gives the address version against the census version the odds `⊤`, at the event time
+`0` and the empty history. The example is degenerate: `V = pure (false, 0)` gives the census
+component the weight `0`. -/
 theorem exists_prefixMachine_odds_eq_top {U : MonoMachine Bool} (hU : Universal U) :
-    ∃ V : PrefixMachine (Bool × ℕ), ∃ k : ℕ,
+    ∃ V : PrefixMachine (Bool × ℕ), ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
+      (∀ h, M U h =
+        2⁻¹ ^ k * twoPowNeg (V.KP (false, 0)) *
+          (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb h +
+        2⁻¹ ^ k * twoPowNeg (V.KP (true, 0)) *
+          (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb h + ρ h) ∧
       share (M U) (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb
           (2⁻¹ ^ k * twoPowNeg (V.KP (false, 0))) [] /
         share (M U) (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb
@@ -714,15 +760,21 @@ theorem exists_prefixMachine_odds_eq_top {U : MonoMachine Bool} (hU : Universal 
   obtain ⟨k, hk⟩ := Experiment.exists_filterThenEvent_frozen_odds hU
     (PrefixMachine.pure (false, 0)) survival_isRational incubator_isRational
     incubator.isRational_addressBridge incubator.isRational_censusBridge
-  obtain ⟨ρ, -, -, hodds, -⟩ := hk 0
-  refine ⟨k, ?_⟩
+  obtain ⟨ρ, hρ, hM, hodds, -⟩ := hk 0
+  refine ⟨k, ρ, hρ, hM, ?_⟩
   rw [hodds [] le_rfl (by simp), PrefixMachine.KP_pure, KP_pure_ne (by simp)]
   simp
 
 /-- For the same `U`, the same two hypotheses and the same history, another prefix machine gives
-the odds `0`. -/
+a decomposition of `M U` with the odds `0`. Degenerate in the same way: `V = pure (true, 0)`
+gives the address component the weight `0`. -/
 theorem exists_prefixMachine_odds_eq_zero {U : MonoMachine Bool} (hU : Universal U) :
-    ∃ V : PrefixMachine (Bool × ℕ), ∃ k : ℕ,
+    ∃ V : PrefixMachine (Bool × ℕ), ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
+      (∀ h, M U h =
+        2⁻¹ ^ k * twoPowNeg (V.KP (false, 0)) *
+          (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb h +
+        2⁻¹ ^ k * twoPowNeg (V.KP (true, 0)) *
+          (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb h + ρ h) ∧
       share (M U) (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb
           (2⁻¹ ^ k * twoPowNeg (V.KP (false, 0))) [] /
         share (M U) (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb
@@ -731,8 +783,8 @@ theorem exists_prefixMachine_odds_eq_zero {U : MonoMachine Bool} (hU : Universal
   obtain ⟨k, hk⟩ := Experiment.exists_filterThenEvent_frozen_odds hU
     (PrefixMachine.pure (true, 0)) survival_isRational incubator_isRational
     incubator.isRational_addressBridge incubator.isRational_censusBridge
-  obtain ⟨ρ, -, -, hodds, -⟩ := hk 0
-  refine ⟨k, ?_⟩
+  obtain ⟨ρ, hρ, hM, hodds, -⟩ := hk 0
+  refine ⟨k, ρ, hρ, hM, ?_⟩
   rw [hodds [] le_rfl (by simp), PrefixMachine.KP_pure, KP_pure_ne (by simp)]
   simp
 
@@ -804,6 +856,7 @@ end SOA.Stream
 #print axioms SOA.Solomonoff.Universal.exists_share_div_share_eq
 #print axioms SOA.Stream.exists_universal_validates
 #print axioms SOA.Stream.Experiment.exists_M_eq_filterThenEvent_add
+#print axioms SOA.Stream.Experiment.exists_weight_le_componentWeight
 #print axioms SOA.Stream.Experiment.exists_filterThenEvent_frozen_odds
 #print axioms SOA.Solomonoff.PrefixMachine.Optimal.twoPowNeg_KP_flip_le
 #print axioms SOA.Stream.Experiment.exists_filterThenEvent_one_sub_share_ge

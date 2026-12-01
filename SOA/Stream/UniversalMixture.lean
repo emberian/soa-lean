@@ -25,8 +25,8 @@ results about `M U` in this file are for `MonoMachine Bool`.
 ## Main definitions
 
 * `share ν φ c h = c * φ h / ν h`: the posterior share after `h` of a component `c * φ` of `ν`.
-* `componentWeight ν φ`: the largest `a` such that `ν - a * φ` is a semimeasure, as the supremum
-  of the weights `a` in decompositions `ν = a * φ + ρ`.
+* `componentWeight ν φ`: the supremum of the weights `a` in decompositions `ν = a * φ + ρ` with
+  `ρ` a semimeasure. That the supremum is attained is not proved, and for `φ = 0` it is `⊤`.
 
 ## Main results
 
@@ -51,8 +51,11 @@ results about `M U` in this file are for `MonoMachine Bool`.
   (`exists_prefixMachine_odds_eq_top`, `exists_prefixMachine_odds_eq_zero` in
   `SOA.Stream.UniversalBridge`).
 * **No decomposition-independent weight is computed.** The weight `2^{-k} * 2^{-V.KP i}` of a
-  decomposition is at most `componentWeight (M U) (φ i)` (`le_componentWeight`), and nothing is
-  proved about `componentWeight` beyond that: no upper bound, and no relation to `2^{-K}`. A
+  decomposition is at most `componentWeight (M U) (φ i)`: this follows from `le_componentWeight`
+  once the other members of the mixture are added to the remainder, and is proved in Lean only
+  for the two-bridge event family (`Experiment.exists_weight_le_componentWeight` in
+  `SOA.Stream.UniversalBridge`), not for a general family. Nothing else is proved about
+  `componentWeight`: no upper bound, and no relation to `2^{-K}`. A
   bound `C * 2^{-V.KP i}` on it cannot hold for an arbitrary family: if `φ i` is the same `φ`
   for every `i` in an infinite index type, the decomposition gives `φ` the weight
   `2^{-k} * ∑' i, 2^{-V.KP i}`, while `2^{-V.KP i}` is not bounded below (Kraft's inequality).
@@ -211,8 +214,9 @@ and a semimeasure `ρ` with
   `M U h = ∑' i, 2^{-k} * 2^{-V.KP i} * φ i h + ρ h`  for every history `h`.
 
 The constant `k` does not depend on `i` or `h`. `V` is arbitrary; for an optimal `V`, `V.KP` is
-prefix complexity (`PrefixMachine.exists_optimal`). This is one decomposition of `M U`, and its
-weights are lower bounds for `componentWeight (M U) (φ i)`. -/
+prefix complexity (`PrefixMachine.exists_optimal`). This is one decomposition of `M U`. Its
+weights are lower bounds for `componentWeight (M U) (φ i)`; that is proved in Lean only for the
+event family (`Experiment.exists_weight_le_componentWeight` in `SOA.Stream.UniversalBridge`). -/
 theorem _root_.SOA.Solomonoff.Universal.exists_M_eq_mixture_twoPowNeg_KP_add
     {U : MonoMachine Bool} (hU : Universal U) (V : PrefixMachine ι)
     {φ : ι → List Bool → ℝ≥0∞}
