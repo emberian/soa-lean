@@ -1997,8 +1997,9 @@ theorem simpsonObs_eq_zero_of_qObs {o : Ω} (hq : ∀ a, 0 ≤ q a) (h0 : qObs q
 ```
 
 ```lean
-/-- **D-SIA's anchor shift is a martingale** (Armstrong's footnote): delaying the anchor past
-observation `O` multiplies `w`'s weight by `D(O)`, and `E[D] = ∑_O q(O) D(O) = 1`. -/
+/-- **`E_q[D] = 1`** (Armstrong's footnote "ratioproof"): with `D(O)` the ratio of early-anchor
+weight to late-anchor weight, `∑_O q(O) D(O) = 1`. Delaying the anchor multiplies the weight by
+`1/D(O)`, whose expectation is not `1` in general (`sum_qObs_mul_inv_anchorRatio_example`). -/
 theorem sum_qObs_mul_anchorRatio (hq : ∀ a, 0 ≤ q a) (hs : simpson q ≠ 0) :
     ∑ o, qObs q obs o * anchorRatio q obs o = 1
 ```
@@ -2016,6 +2017,32 @@ observing `O₁` and the others `O₂` gives `D(O₁) = 4/3`. So D-SIA's answer 
 (only its expectation does not). -/
 theorem anchorRatio_example :
     anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] false = 4 / 3
+```
+
+```lean
+/-- `D(O₂) = 2/3` in the same example. -/
+theorem anchorRatio_example_true :
+    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] true = 2 / 3
+```
+
+```lean
+/-- **Delaying the anchor changes the expected weight** (Fable audit, 2026-11-30): delaying
+multiplies the weight by `1/D(O)`, and for `q = (1/2, 1/4, 1/4)` its expectation under `q` is
+`9/8`, not `1`. -/
+theorem sum_qObs_mul_inv_anchorRatio_example :
+    ∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o *
+      (anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] o)⁻¹ = 9 / 8
+```
+
+```lean
+/-- **The world's total weight depends on the anchor** (Fable audit, 2026-11-30): for
+`q = (1/2, 1/4, 1/4)`, the early-anchor weight summed over observations is `1/q² = 8/3`, the
+late-anchor weight `∑_O 1/(q|O)²` is `3`. -/
+theorem anchor_total_weights_example :
+    (∑ o : Bool, qObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o /
+        simpson ![(1 : ℝ) / 2, 1 / 4, 1 / 4]) = 8 / 3 ∧
+      (∑ o : Bool, (simpson (condObs ![(1 : ℝ) / 2, 1 / 4, 1 / 4] ![false, true, true] o))⁻¹)
+        = 3
 ```
 
 ```lean
@@ -3071,10 +3098,6 @@ theorem labelPost_mix_eq_credAfter {a c : ℚ} (hc : 0 ≤ c) (hac : 0 < a + c) 
 ## `SOA/DutchBooksGeneral.lean`
 
 ```lean
-theorem for any finite world space
-```
-
-```lean
 lemma (a linear acceptance rule `d · u > 0` lies inside `{e · u ≥ 0}` only if `d` is
 a nonnegative multiple of `e`); that converse is proved only for two worlds and one state
 (`SOA.DutchBooks.exists_dutchBook_linear_iff`). Bets whose acceptance is evidence about the
@@ -3127,8 +3150,10 @@ theorem sum_cr_mul_net {a b : ℕ} (cr : W → ℚ) (n : W → S → ℕ) (B : B
 ```
 
 ```lean
-/-- **Briggs's immunity theorem.** A Dutch book exists iff some accepted awakening bet has
-negative thirder value. -/
+/-- **Dutch books are exactly accepted bets of negative thirder value.** A Dutch book exists iff
+some accepted awakening bet has negative thirder value. The `⇒` direction is Briggs's immunity
+at thirder odds (§3.4); the `⇐` direction is this file's addition. `cr` is the agent's actual
+Sunday credence and `Book.net` one agent's wallet (see the module docstring). -/
 theorem exists_dutchBook_iff (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w) (hpos : 0 < ∑ w, cr w)
     (n : W → S → ℕ) (accepts : S → (W → ℚ) → Prop) :
     (∃ a b, ∃ B : Book W S a b, IsDutchBook cr n accepts B) ↔
@@ -3210,6 +3235,30 @@ def lewisQ : SBState → Bool → ℚ
 theorem lewis_told_monday_bookable :
     ∃ a b, ∃ B : Book Bool SBState a b,
       IsDutchBook (fun _ => (1 : ℚ) / 2) sbN (CdtAccepts lewisQ) B
+```
+
+```lean
+/-- One information state; heads (`true`) has one awakening, tails two. -/
+def sbN1 : Bool → Unit → ℕ := fun w _ => if w then 1 else 2
+```
+
+```lean
+/-- The Sunday credence `1/3` in heads (as the slot stream theory assigns). -/
+def sundayThird : Bool → ℚ := fun w => if w then 1 / 3 else 2 / 3
+```
+
+```lean
+/-- **Keeping the Sunday credence `1/3` at awakenings is bookable**: an agent with Sunday
+credence `1/3` in heads who keeps it (causally) at her awakenings accepts a bet of negative
+thirder value. -/
+theorem bookable_of_sunday_third :
+    ∃ a b, ∃ B : Book Bool Unit a b,
+      IsDutchBook sundayThird sbN1 (CdtAccepts fun _ => sundayThird) B
+```
+
+```lean
+/-- With Sunday credence `1/3`, the immune causal awakening credence in heads is `1/5`. -/
+theorem thirderRule_sunday_third : thirderRule sundayThird sbN1 () true = 1 / 5
 ```
 
 
@@ -5067,8 +5116,10 @@ theorem infinitePi_someMatch {D : Type*} [MeasurableSpace D] [MeasurableSingleto
 ```
 
 ```lean
-/-- The chance that somebody among `n ≤ ∞` independent candidates matches: `1` for
-infinitely many (`infinitePi_someMatch`). -/
+/-- The chance that somebody among `n ≤ ∞` independent candidates matches. For infinitely many
+it is **stipulated** to be `1` for every `ε`, including `ε = 0` (where no candidate can match);
+for `ε ≠ 0` this agrees with `infinitePi_someMatch` and with the limit of finite truncations
+(`tendsto_matchProbE`). -/
 noncomputable def matchProbE (ε : ℝ≥0∞) (n : ℕ∞) : ℝ≥0∞ :=
   if n = ⊤ then 1 else matchProb ε n.toNat
 ```
@@ -5109,8 +5160,8 @@ theorem le_matchProbE {ε : ℝ≥0∞} (h1 : ε ≤ 1) {n : ℕ∞} (hn : 1 ≤
 ```lean
 /-- **FNC in an infinite world is the limit of every truncation.** If finite counts `a k w`
 converge to the (possibly infinite) population `n w` in every world, the FNC posteriors of the
-truncations converge to `fncPostE`: the answer does not depend on how the infinite worlds are
-truncated. -/
+truncations converge to `fncPostE`: the *limit* does not depend on how the infinite worlds are
+truncated. The value at a finite truncation does (`fncPostOf_trunc_beauty`). -/
 theorem tendsto_fncPostOf_trunc (μ : Measure W) [IsFiniteMeasure μ] {n : W → ℕ∞}
     {a : ℕ → W → ℕ} (ha : ∀ k, Measurable (a k))
     (hlim : ∀ w, Tendsto (fun k => (a k w : ℕ∞)) atTop (𝓝 (n w))) {ε : ℝ≥0∞} (h0 : ε ≠ 0)
@@ -5120,7 +5171,8 @@ theorem tendsto_fncPostOf_trunc (μ : Measure W) [IsFiniteMeasure μ] {n : W →
 
 ```lean
 /-- **Neal §7.2: if every world is infinite, FNC is the prior.** Somebody with my memories
-exists with probability one whatever else is true, so conditioning on it changes nothing. -/
+exists with probability one whatever else is true, so conditioning on it changes nothing. There
+is no `ε ≠ 0` hypothesis because `matchProbE ε ⊤ = 1` is stipulated, even for `ε = 0`. -/
 theorem fncPostE_top (μ : Measure W) {ε : ℝ≥0∞} (E : Set W) :
     fncPostE μ (fun _ => ⊤) ε E = μ E / μ Set.univ
 ```
@@ -5214,6 +5266,16 @@ theorem fnc_infiniteBeauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
 ```
 
 ```lean
+/-- **A finite truncation of Infinite Sleeping Beauty is not the limit.** With `k` heads- and
+`2k` tails-candidates and detail probability `ε ≠ 0`, heads gets `1/(2 + (1-ε)^k)`. This is close
+to `1/3` when `εk ≪ 1` (Neal's regime) and tends to the limit `1/2` only as `k → ∞`: the limits
+`ε → 0` and `k → ∞` do not commute. (Fable audit, 2026-11-30.) -/
+theorem fncPostOf_trunc_beauty {ε : ℝ≥0∞} (h0 : ε ≠ 0) {k : ℕ} (hk : k ≠ 0) :
+    fncPostOf (General.uniform Bool) (fun w => bif w then k else 2 * k) (fun _ => ε) {true} =
+      (2 + (1 - ε) ^ k)⁻¹
+```
+
+```lean
 /-- An agent of Infinite Sleeping Beauty: `(galaxy, room)`, with room `false` = room 1. -/
 abbrev Agent := ℕ × Bool
 ```
@@ -5266,7 +5328,8 @@ theorem inv_div_inv_add {x y : ℝ≥0∞} (hx0 : x ≠ 0) (hxt : x ≠ ∞) (hy
 /-- **SIA on a window**: `a` heads-Beauties against `a + b` tails-Beauties give heads
 `a/(2a + b)`. Along the exhausting windows `α(k+1) × β(k+1)` this is the constant
 `α/(2α + β)`: every rational in `(0, 1/2)` is the SIA "answer" for the *same* infinite world,
-depending only on how it is exhausted (post III, problem 2). -/
+depending only on how it is exhausted (post III, problem 2). The dependence needs windows that
+split galaxies (`α ≠ β`); exhausting by whole galaxies (`α = β`) always gives `1/3`. -/
 theorem countPost_window (a b : ℕ) :
     countPost (General.uniform Bool) (fun w => (isbRef a b w).card) {true} =
       (a : ℝ≥0∞) / (2 * a + b)
@@ -5284,7 +5347,8 @@ theorem ssaPost_window {a : ℕ} (ha : 0 < a) (b : ℕ) :
 
 ```lean
 /-- The galaxy pairing `α = β` gives SIA `1/3` and SSA (room 1) `2/3`; `α = 2β` gives `2/5` and
-`3/5`: the infinite world does not determine either theory's answer. -/
+`3/5`. The infinite world alone does not determine either theory's answer once windows that split
+galaxies are allowed; every exhaustion by whole galaxies gives the `α = β` values. -/
 theorem window_answers_differ :
     countPost (General.uniform Bool) (fun w => (isbRef 1 1 w).card) {true} = 3⁻¹ ∧
       countPost (General.uniform Bool) (fun w => (isbRef 2 1 w).card) {true} = 2 / 5 ∧
@@ -5301,19 +5365,22 @@ theorem countPost_window_scale (α β k : ℕ) :
 ```
 
 ```lean
-/-- **D-SIA cannot tell Armstrong's "errors" from a choice of aggregation.** The window
-frequencies of `window a b` in the tails world, `(a/(a+b), b/(a+b))`, are exactly
-`errorsQ ε true` with `ε = (a - b)/(a + b)`. -/
+/-- **Window frequencies in the form of the "errors" distribution** (a reparametrisation). The
+room frequencies of `window a b` in the tails world, `(a/(a+b), b/(a+b))`, are `errorsQ ε true`
+with `ε = (a - b)/(a + b)`. Armstrong aggregates by density, which on the error-free world gives
+`a = b`, i.e. `ε = 0`, uniquely; windows with `a ≠ b` split galaxies and are not density
+aggregations. -/
 theorem errorsQ_window {a b : ℕ} (h : 0 < a + b) :
     errorsQ (((a : ℝ) - b) / (a + b)) true = ![(a : ℝ) / (a + b), (b : ℝ) / (a + b)]
 ```
 
 ```lean
-/-- **D-SIA's answer for Infinite Sleeping Beauty depends on the aggregation, within
-`[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`DSIA.dsiaPost_errors`) for room-1 frequency
-`(1 + ε)/2`, which is at least `1/2` and at most `2/3`, with `2/3` exactly at the galaxy
-pairing `ε = 0`. C-SIA's window answers instead range over all of `(1/2, 1)` for tails
-(`countPost_window`). -/
+/-- **D-SIA on Infinite Sleeping Beauty with room-1 frequency `(1 + ε)/2` lies in
+`[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`DSIA.dsiaPost_errors`), at least `1/2` and at most
+`2/3`, with `2/3` exactly at `ε = 0`. Armstrong's density aggregation of the error-free world is
+`ε = 0`; values below `2/3` arise only from genuine errors or from non-density windows
+(`errorsQ_window` with `a ≠ b`), which he excludes. C-SIA's window answers range over all of
+`(1/2, 1)` for tails (`countPost_window`), again only for windows splitting galaxies. -/
 theorem dsiaPost_errors_mem {ε : ℝ} (h : ε ^ 2 ≤ 1) :
     1 / 2 ≤ dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ∧
       dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ≤ 2 / 3 ∧
@@ -5387,7 +5454,8 @@ theorem simpson_pos {q : A → ℝ} (hq : ∀ a, 0 ≤ q a) (hq1 : ∑ a, q a = 
 ```
 
 ```lean
-/-- D-SIA's weight of world `w` (world `w` has its own finite set of agent types `B w`): prior `p w` times `1/q_w²`. -/
+/-- D-SIA's weight of world `w` (world `w` has its own finite set of agent types `B w`):
+prior `p w` times `1/q_w²`. -/
 noncomputable def dsiaW (p : W → ℝ≥0∞) (q : (w : W) → B w → ℝ) (w : W) : ℝ≥0∞ :=
   p w * ENNReal.ofReal (simpson (q w))⁻¹
 ```
@@ -5419,7 +5487,8 @@ theorem dsiaW_lamStar_le {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (h
 /-- **Armstrong's approximation from below.** Replace every `q_w` by `λ ⋆ q_w` (each stage is
 modally controlled, so well defined by `lintegral_dsiaW_le`) and let `λ → 0⁺`. If D-SIA is
 well defined for the original `q` (finite nonzero total), the approximations converge to it. -/
-theorem tendsto_dsiaPostC_lamStar {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (hq : ∀ w (a : B w), 0 ≤ q w a)
+theorem tendsto_dsiaPostC_lamStar {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ}
+    (hq : ∀ w (a : B w), 0 ≤ q w a)
     (hq1 : ∀ w, ∑ a, q w a = 1) (hfin : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ ∞)
     (hpos : ∫⁻ w, dsiaW p q w ∂Measure.count ≠ 0) (E : Set W) :
     Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0)
@@ -5429,7 +5498,8 @@ theorem tendsto_dsiaPostC_lamStar {p : W → ℝ≥0∞} {q : (w : W) → B w �
 ```lean
 /-- **When D-SIA itself diverges, the approximations do not converge to a distribution**:
 every set of worlds with finite D-SIA weight loses all its probability as `λ → 0⁺`. -/
-theorem tendsto_dsiaPostC_lamStar_zero {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ} (hq : ∀ w (a : B w), 0 ≤ q w a)
+theorem tendsto_dsiaPostC_lamStar_zero {p : W → ℝ≥0∞} {q : (w : W) → B w → ℝ}
+    (hq : ∀ w (a : B w), 0 ≤ q w a)
     (hq1 : ∀ w, ∑ a, q w a = 1) (hinf : ∫⁻ w, dsiaW p q w ∂Measure.count = ∞) {E : Set W}
     (hE : ∫⁻ w in E, dsiaW p q w ∂Measure.count ≠ ∞) :
     Tendsto (fun lam => dsiaPostC p (fun w => lamStar lam (q w)) E) (𝓝[>] 0) (𝓝 0)
@@ -5472,7 +5542,8 @@ theorem tjoint_le (μ : Measure W) (b : General.Bridge W O) (hb : ∀ w, ∑' o,
 ```lean
 /-- The world copied once for each index `i : I` (`I` finite or countably infinite), with a
 code of weight `c i` for the copy index. -/
-noncomputable def copied {I : Type*} (c : I → ℝ≥0∞) (b : General.Bridge W O) : General.Bridge W (I × O) :=
+noncomputable def copied {I : Type*} (c : I → ℝ≥0∞) (b : General.Bridge W O) :
+    General.Bridge W (I × O) :=
   ⟨fun w io => c io.1 * b.sel w io.2⟩
 ```
 
@@ -5510,6 +5581,38 @@ theorem tjoint_copied_one_eq_top {I : Type*} [Countable I] [Infinite I] [Countab
     (μ : Measure W) (b : General.Bridge W O) (hb : ∀ o, Measurable fun w => b.sel w o)
     (K : O → H → ℝ≥0∞) (h : H) (E : Set W) (hpos : tjoint μ b K h E ≠ 0) :
     tjoint μ (copied (fun _ : I => 1) b) (fun io => K io.2) h E = ∞
+```
+
+```lean
+/-- One prefix code for observer addresses (address `o` costs `o + 1` bits), shared by both
+worlds. World `false` has one observer (address `0`), world `true` infinitely many. -/
+noncomputable def sharedAddr : General.Bridge Bool ℕ :=
+  ⟨fun w o => if w = true ∨ o = 0 then 2⁻¹ ^ (o + 1) else 0⟩
+```
+
+```lean
+theorem tsum_sharedAddr_true : ∑' o, sharedAddr.sel true o = 1
+```
+
+```lean
+theorem tsum_sharedAddr_false : ∑' o, sharedAddr.sel false o = 2⁻¹
+```
+
+```lean
+/-- `sharedAddr` obeys Kraft's inequality in every world (`tjoint_le`'s hypothesis). -/
+theorem tsum_sharedAddr_le_one (w : Bool) : ∑' o, sharedAddr.sel w o ≤ 1
+```
+
+```lean
+/-- **Kraft does not make population irrelevant**: with all observers observing alike and equal
+priors, the shared address code gives the infinite world weight `1` and the one-observer world
+`1/2`, so the infinite world has posterior `2/3`. -/
+theorem sharedAddr_post :
+    tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} = 1 ∧
+      tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {false} = 2⁻¹ ∧
+      tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} /
+        (tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {true} +
+          tjoint Measure.count sharedAddr (fun _ (_ : Unit) => 1) () {false}) = 2 / 3
 ```
 
 
@@ -6839,9 +6942,11 @@ noncomputable def frac (s r : ℕ) : ℝ := s / (s + r)
 ```
 
 ```lean
-/-- **The bland indifference principle is the assumption `α = β`.** In a world with both
-simulated and unsimulated observers-like-you, and positive finite prices, the credence equals
-`f_sim` iff the bridge prices both kinds equally. -/
+/-- **Within the two-price family, the bland indifference principle is `α = β`.** In a world
+with both simulated and unsimulated observers-like-you, and positive finite prices `α`, `β` (one
+per kind), the credence equals `f_sim` iff the bridge prices both kinds equally. Bridges that
+price individual observers differently can satisfy `(#)` with unequal prices
+(`simPost_unequal_prices`); the general condition is `simPost_eq_of_proportional`. -/
 theorem bland_iff {s r : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
     credence s r α β = frac s r ↔ α = β
 ```
@@ -6867,15 +6972,18 @@ theorem simPost_dlBridge_toReal (μ : Measure W) (R : W → Finset O) (α : W �
 ```
 
 ```lean
-/-- If the simulated observers do not outnumber the unsimulated ones by more than the location
-cost, `s ≤ 2^k r`, the description-length credence of being simulated is at most `1/2`. -/
+/-- If `s ≤ 2^k r`, the description-length credence of being simulated is at most `1/2`. This
+only restates the hypothesis; for fixed `k` and growing `s` the credence still tends to `1`
+(`credence_dlBridge_ninetyNine`). -/
 theorem credence_dlBridge_le_half {s r k : ℕ} (h : s ≤ 2 ^ k * r) :
     (s : ℝ) / (s + 2 ^ k * r) ≤ 1 / 2
 ```
 
 ```lean
-/-- **Paying for the index.** With `s = 2^k` simulations, each costing exactly the `k` bits that
-name it, the credence of being simulated is `1/(1 + r)` however many simulations there are. -/
+/-- **Paying for the index, asymmetrically.** With `s = 2^k` simulations, each costing exactly
+the `k` bits that name it, and the `r` unsimulated observers charged nothing, the credence of
+being simulated is `1/(1 + r)` however many simulations there are. Charging the unsimulated
+observers their index too gives `1/2` (`credence_both_indexed`). -/
 theorem credence_dlBridge_index (r k : ℕ) :
     ((2 ^ k : ℕ) : ℝ) / ((2 ^ k : ℕ) + 2 ^ k * r) = 1 / (1 + r)
 ```
@@ -6888,12 +6996,42 @@ theorem dl_ne_frac {s r k : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) (hk : k ≠ 0) :
 ```
 
 ```lean
-/-- Bostrom's limit: a fraction `s/(s+r)` of simulated observers tends to `1` as `s → ∞`, but the
-description-length credence with `k` bits of location cost stays `s/(s + 2^k r)`, which is `1/2`
-at `s = 2^k r`. -/
+/-- At `s = 2^k r` the description-length credence is `1/2` while `f_sim = 2^k/(2^k + 1)`. This
+is one point, not a bound: for fixed `k` the credence still tends to `1` as `s → ∞`
+(`credence_dlBridge_ninetyNine`). -/
 theorem dl_at_threshold (r k : ℕ) (hr : r ≠ 0) :
     ((2 ^ k * r : ℕ) : ℝ) / ((2 ^ k * r : ℕ) + 2 ^ k * r) = 1 / 2 ∧
       frac (2 ^ k * r) r = 2 ^ k / (2 ^ k + 1)
+```
+
+```lean
+/-- **A fixed location cost does not stop Bostrom's limit**: with `s = 99 · 2^k r` simulated
+observers the description-length credence is `99/100`, for every `k`. -/
+theorem credence_dlBridge_ninetyNine (k r : ℕ) (hr : r ≠ 0) :
+    credence (99 * 2 ^ k * r) r 1 ((2 : ℝ)⁻¹ ^ k * 1) = 99 / 100
+```
+
+```lean
+/-- **Cheaper simulated observers**: if simulated observers are `k ≥ 1` bits cheaper to locate,
+the credence of being simulated exceeds `f_sim`. -/
+theorem frac_lt_credence_of_cheaper {s r k : ℕ} (hs : s ≠ 0) (hr : r ≠ 0) (hk : k ≠ 0) :
+    frac s r < credence s r 1 ((2 : ℝ) ^ k)
+```
+
+```lean
+/-- **Symmetric indexing gives `1/2`**: if the `2^k` simulated observers pay `k` bits for their
+index and the `2^j` unsimulated ones pay `j` bits for theirs, the credence is `1/2` whatever the
+counts. -/
+theorem credence_both_indexed (k j : ℕ) :
+    credence (2 ^ k) (2 ^ j) ((2 : ℝ)⁻¹ ^ j) ((2 : ℝ)⁻¹ ^ k) = 1 / 2
+```
+
+```lean
+/-- **`(#)` does not force equal prices**: a bridge with weights `1, 3` on the two unsimulated
+and `3, 1` on the two simulated observers gives credence `f_sim = 1/2`. -/
+theorem simPost_unequal_prices :
+    simPost (Measure.dirac ()) (⟨fun _ o => ![1, 3, 3, 1] o⟩ : General.Bridge Unit (Fin 4))
+      (fun _ o => 2 ≤ o.val) Set.univ = 2⁻¹
 ```
 
 ```lean
@@ -7268,10 +7406,12 @@ theorem sum_clock {N : ℕ} (life : O → List α) (τ : Fin (N + 1) → ℝ≥0
 ```
 
 ```lean
-/-- **UDASSA with a clock is SOA times a constant.** If the moment bridge names the observer
-with an SOA bridge `b` and the time with a code `τ`, and a moment's content is the history so far,
-the UDASSA measure of the current moment `h` is `τ |h|` times SOA's measure of the stream
-beginning `h`. -/
+/-- **UDASSA with a clock is SOA times `τ |h|`.** If the moment bridge names the observer
+with an SOA bridge `b` and the time with a world- and observer-independent code `τ`, and a
+moment's content is the history so far of a deterministic world-independent life, the UDASSA
+measure of the current moment `h` is `τ |h|` times SOA's measure of the stream beginning `h`.
+The factor varies with `h`; only the posterior over worlds at a fixed `h` agrees
+(`udassaPost_clock_eq_post`). -/
 theorem udassa_clock_eq {N : ℕ} (μ : Measure W) (b : General.Bridge W O)
     (τ : Fin (N + 1) → ℝ≥0∞) (hτ : ∀ t, τ t ≠ ⊤) (life : O → List α) {h : List α}
     (hN : h.length ≤ N) (E : Set W) :
@@ -7280,7 +7420,8 @@ theorem udassa_clock_eq {N : ℕ} (μ : Measure W) (b : General.Bridge W O)
 ```
 
 ```lean
-/-- **The ASSA posterior with a clock is SOA's posterior.** -/
+/-- **The ASSA posterior with a clock is SOA's posterior** (for a fixed current moment `h`;
+deterministic world-independent lives, world- and observer-independent time code). -/
 theorem udassaPost_clock_eq_post {N : ℕ} (μ : Measure W) (b : General.Bridge W O)
     (τ : Fin (N + 1) → ℝ≥0∞) (hτ : ∀ t, τ t ≠ ⊤) (life : O → List α) {h : List α}
     (hN : h.length ≤ N) (hτ0 : τ ⟨h.length, Nat.lt_succ_of_le hN⟩ ≠ 0) (E : Set W) :
@@ -7322,7 +7463,9 @@ noncomputable def momentCensus : General.Bridge Bool (Bool × Fin 3) :=
 
 ```lean
 /-- **UDASSA with a census over moments: `1/3`.** The long life spreads its weight over two
-moments, so the current moment `[e]` is half as likely in the long-life world. -/
+moments, so the current moment `[e]` is half as likely in the long-life world. This is a property
+of the census bridge `momentCensus`; with `momentAddress` the value is `1/2`
+(`longevity_udassa_address`). -/
 theorem longevity_udassa :
     udassaPost Measure.count momentCensus (clockContent longevityLife) [false] {true} =
       3⁻¹
@@ -7335,7 +7478,8 @@ def forgetLife (o : Bool) : List Bool := if o then [false, false] else [false]
 ```
 
 ```lean
-/-- **SOA: `1/2`.** One stream per world, and both begin with `awake`. -/
+/-- **SOA with one tails stream: `1/2`.** One stream per world, and both begin with `awake`.
+`SOA.Forgetful` instead gives tails two streams `(T, Mon)`, `(T, Tue)`. -/
 theorem forgetful_soa :
     General.post Measure.count own (streamKernel forgetLife) [false] {true} = 2⁻¹
 ```
@@ -7353,7 +7497,9 @@ def momentAddress : General.Bridge Bool (Bool × Fin 3) :=
 ```
 
 ```lean
-/-- **UDASSA with memoryless moments: `2/3`.** Tails has two moments with content `awake`. -/
+/-- **UDASSA with memoryless moments and an address over moments: `2/3`.** Tails has two
+moments with content `awake`, each of weight `1`. A census over moments gives `1/2`
+(`forgetful_udassa_census`). -/
 theorem forgetful_udassa :
     udassaPost Measure.count momentAddress forgetContent [false] {true} = 2 / 3
 ```
@@ -7363,6 +7509,39 @@ theorem forgetful_udassa :
 theorem forgetful_udassa_memory :
     udassaPost Measure.count (clockBridge (N := 2) own fun _ => 1) (clockContent forgetLife)
       [false] {true} = 2⁻¹
+```
+
+```lean
+/-- `momentCensus`'s recipe (name the observer, then one of her moments uniformly) on forgetful
+Beauty. -/
+noncomputable def forgetCensus : General.Bridge Bool (Bool × Fin 3) :=
+  ⟨fun w x => if x.1 = w ∧ 1 ≤ x.2.val ∧ x.2.val ≤ (forgetLife x.1).length then
+    ((forgetLife x.1).length : ℝ≥0∞)⁻¹ else 0⟩
+```
+
+```lean
+/-- **Memoryless moments with a census over moments: `1/2`**, not `2/3`. -/
+theorem forgetful_udassa_census :
+    udassaPost Measure.count forgetCensus forgetContent [false] {true} = 2⁻¹
+```
+
+```lean
+/-- A prefix code for the time: moment `1` costs one bit, moment `2` two bits. -/
+noncomputable def forgetClock : General.Bridge Bool (Bool × Fin 3) :=
+  ⟨fun w x => if x.1 = w then (if x.2.val = 1 then 2⁻¹ else if x.2.val = 2 then 4⁻¹ else 0)
+    else 0⟩
+```
+
+```lean
+/-- **Memoryless moments with a prefix-coded time: `3/5`.** -/
+theorem forgetful_udassa_prefixClock :
+    udassaPost Measure.count forgetClock forgetContent [false] {true} = 3 / 5
+```
+
+```lean
+/-- **Longevity with an address over moments: `1/2`**, no longevity penalty. -/
+theorem longevity_udassa_address :
+    udassaPost Measure.count momentAddress (clockContent longevityLife) [false] {true} = 2⁻¹
 ```
 
 ```lean
@@ -7382,6 +7561,22 @@ theorem prefixKernel_eq_momentKernel (content : O × T → Option (List α)) {m 
 ```
 
 ```lean
+/-- **Clock contents are not prefix-free**, so `prefixKernel_eq_momentKernel` does not apply to
+them: a later moment's content strictly extends an earlier one's. -/
+theorem clockContent_not_prefix_free :
+    clockContent (N := 2) longevityLife (true, 2) = some [false, true] ∧
+      [false] <+: [false, true] ∧ [false, true] ≠ [false]
+```
+
+```lean
+/-- **The prefix kernel on the longevity example gives `1/2`**, not `longevity_udassa`'s `1/3`:
+the machine-side measure differs from `udassaJoint` for clock contents. -/
+theorem longevity_prefixKernel :
+    General.post Measure.count momentCensus (prefixKernel (clockContent longevityLife))
+      [false] {true} = 2⁻¹
+```
+
+```lean
 /-- The life machine of moment `x`: it prints the moment's content (nothing if there is no such
 moment). -/
 def contentLife (content : O × T → Option (List α)) : ParamMachine (O × T) α where
@@ -7396,9 +7591,11 @@ theorem lifeKernel_contentLife (content : O × T → Option (List α)) (x : O ×
 ```
 
 ```lean
-/-- **Finney's two-part programs are composite machines.** A world sampler, a bridge that names
-an observer-moment, and a machine that prints the moment's content: `M` of the composite is the
-UDASSA joint with the "content begins with `h`" kernel. -/
+/-- **Finney-style two-part programs as composite machines.** A world sampler, a bridge that
+names an observer-moment, and a machine that prints the moment's content: `M` of the composite is
+the joint with the "content begins with `h`" kernel (`prefixKernel`). This is not `udassaJoint`
+(exact content) in general: they differ for `clockContent` (`longevity_prefixKernel`), and
+Finney's UD measures exact output, whereas `M` measures output beginning with `h`. -/
 theorem M_composite_eq_udassaPrefix [MeasurableSpace W] [MeasurableSingletonClass W]
     (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option (O × T)))
     (content : O × T → Option (List α)) {h : List α} (hh : h ≠ []) :
@@ -7407,8 +7604,9 @@ theorem M_composite_eq_udassaPrefix [MeasurableSpace W] [MeasurableSingletonClas
 ```
 
 ```lean
-/-- **Every universal machine dominates the UDASSA measure of every two-part program class**,
-with a constant independent of the moment. -/
+/-- **Every universal machine dominates the prefix-kernel measure of every two-part program
+class**, with a constant independent of the moment. (This is the prefix-kernel joint, not
+`udassaJoint`; see `M_composite_eq_udassaPrefix`.) -/
 theorem Universal.dominates_udassaPrefix [MeasurableSpace W] [MeasurableSingletonClass W]
     {U : MonoMachine α} (hU : Universal U) (Wd : PrefixDecoder Unit W)
     (Bd : PrefixDecoder W (Option (O × T))) (content : O × T → Option (List α)) :

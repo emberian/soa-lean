@@ -1,0 +1,12 @@
+== Density
+== BlackwellDubins
+SOA/Solomonoff/Merging/BlackwellDubins.lean:119:100: warning: This line exceeds the 100 character limit, please shorten it!
+
+Note: This linter can be disabled with `set_option linter.style.longLine false`
+SOA/Solomonoff/Merging/BlackwellDubins.lean:121:100: warning: This line exceeds the 100 character limit, please shorten it!
+
+Note: This linter can be disabled with `set_option linter.style.longLine false`
+== Semimeasure
+== Muller
+== axioms
+0

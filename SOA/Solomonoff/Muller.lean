@@ -5,6 +5,7 @@ import SOA.Solomonoff.Muller.AlmostSure
 import SOA.Solomonoff.Muller.Emergence
 import SOA.Solomonoff.Muller.PriorMeasure
 import SOA.Solomonoff.Levin
+import SOA.Solomonoff.Merging
 
 /-!
 # Müller's *Law without law*: the core theorems
@@ -60,18 +61,17 @@ Two differences of setting run through everything.
 * **Def. 4.5, Obs. 4.6** (computational ontological models). Only the machine model that he
   gives as his example: a `MonoMachine` with `IsBitMeasure`, and `MonoMachine.law`. General
   countable Markov processes are not formalised.
-* **Assumption 5.1, Thm 5.2** (emergence of objective reality). Proved for one-bit
-  continuations, with the third-person process a coin-driven monotone machine:
-  `emergence_of_objective_reality`, `isBitMeasure_of_outputsForever`.
+* **Assumption 5.1, Thm 5.2** (emergence of objective reality). Proved for continuations of
+  every length, uniformly in the horizon, with the third-person process a coin-driven monotone
+  machine: `emergence_of_objective_reality` (one bit), `emergence_of_objective_reality_mergesAlong`
+  (all lengths, via Blackwell–Dubins in `SOA.Solomonoff.Merging`), `isBitMeasure_of_outputsForever`.
 * **Obs. 5.3** (probabilistic zombies). Not attempted.
 * **Obs. 5.4** (subjective immortality). See `SOA/Shadow.lean`.
 
 Not available, and what each would need:
 
-* Continuations longer than one bit in Lemma 4.3 and Thm 5.2 (needs a block KL chain rule or a
-  merging-of-opinions theorem).
 * Theorem 5.2 for an arbitrary computational ontological model: that every computable Markov
   process on a countable state space with a computable read-out is the output law of a
   coin-driven monotone machine.
-* Lemma 4.3 and Theorem 5.2 for continuations `y` longer than one bit.
+* A convergence *rate* for k-step predictions (merging is proved without a rate).
 -/
