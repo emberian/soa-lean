@@ -167,8 +167,16 @@ through which tests are cheap; see `ContentAddressed.lean`.
   Immortality implies the shadow within SOA, not conversely (`constRisk_shadow_not_immortal`).
   With many observers, a census over the *survivors* shows the shadow; censuses over the
   pre-catastrophe population, and address bridges, do not (`postDep_censusBridge_survivors`).
-- **Anthropic decision theory as bridges** (`SOA/Decision.lean`). Slot posterior with per-copy
-  payoff ≡ world prior with total payoff; census posterior ≡ world prior with average payoff.
+- **Anthropic decision theory as bridges** (`SOA/Decision.lean`, done). A bridge's weights are
+  exactly the weights a world-prior agent puts on its copies. An egoist using the address (SIA)
+  posterior accepts exactly the bets a *total* utilitarian accepts; one using the census (SSA)
+  posterior accepts exactly the bets an *average* utilitarian accepts. This holds before the
+  label for any bet, and after it for symmetric bets (`egoAccepts_addressBridge_iff_of_shared`,
+  `egoAccepts_censusBridge_iff_of_shared`, `egoAccepts_iff_of_exclusive_of_symmetric`). It is a
+  bridge form of Armstrong's *Anthropic decision theory* (arXiv:1110.6437). On the thread's
+  betting question: the heads ticket's break-even price is 1/2 for census and 1/3 for slot. The
+  bet "win 1 on heads, lose 3/4 on tails" is accepted by census Beauties (+1/8 each) while
+  losing money in total (−1/4; `census_accepts_total_rejects`).
 - **Validation cancels** (`SOA/Validation.lean`, done). The life may depend arbitrarily on an
   environment/world-model that is independent of the experiment, even under an improper prior,
   and the validation integral still cancels (`postDep_liftEnv_eq_labelPost`). Validation
