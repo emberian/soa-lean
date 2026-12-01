@@ -1,4 +1,4 @@
-import SOA.Stream.Exception
+import SOA.Stream.HypothesisWeight
 
 /-!
 # Repeated existence-relevant experiments: address, census and exception rules
@@ -44,31 +44,27 @@ census bridge (`incubator_address_rule`, `incubator_census_rule`).
 
 ## Main results
 
-* `Experiment.posterior_address_div_census`, `Experiment.cond_mixture_filterThenEvent`:
-  **Armstrong's situation.** After any number of single-observer existence filters the posterior
-  odds of address against census are the prior odds, and the first multi-observer event is
-  predicted by the prior mixture of the two bridges.
-
-* `ae_tendsto_halfer_div_thirder`, `ae_tendsto_thirder_div_halfer`: an observer who witnesses
-  the coin of one incubator-like event after another tells the direct model `thirder` and the
-  census rule `halfer` apart: the
-  likelihood ratio of the wrong one tends to `0` almost surely.
-* `cond_mixture_heads_after_heads`, `cond_mixture_heads_after_tails`: already one witnessed coin
-  moves the weights. The equal mixture predicts heads with probability `13/30` after a head and
-  `17/42` after a tail. This is analogous to the `4/7` vs `6/11` of
-  `lanes/audit-fable/C1_MixHistory.lean`, not a normalised version of it: it is for the direct
-  model `thirder`, not for a bridge on a world.
+* `Experiment.Bridge.pathProb_rule_ofFn`, `Experiment.pathProb_address_rule_ofFn`,
+  `Experiment.pathProb_census_rule_ofFn`: the rule of a bridge is the bridge applied to the
+  repeated world.
+* `Experiment.addressBridge_sel_eq_censusBridge_sel`: **with one candidate observer the address
+  and the census bridge coincide.** This is the content of Armstrong's situation
+  (`Experiment.filterThenEvent`: single-observer existence filters, then one multi-observer
+  event): up to the event the two versions give every history the same probability
+  (`Experiment.pathProb_filterThenEvent_eq`), so their odds are frozen
+  (`posterior_div_posterior_of_eq`), and the event is predicted by the prior mixture
+  (`Kernel.cond_mixture_exceptOn_singleton`).
+* `incubator_address_rule`, `incubator_census_rule`, `incubator_address_normalizedRule`: the
+  incubator's rules are `leaky`, `halfer`, and (normalised) `thirder`.
+* `leaky_le_halfer`, `pathProb_leaky`: in the repeated incubator the address rule never gains on
+  the census rule; it loses `(3/4)ⁿ` to empty addresses (a missed address, not a death).
 * `inv_three_le_cond_mixture`, `cond_mixture_le_inv_two`, `cond_mixture_ne_three_fifths`: every
-  mixture of the two rules predicts heads with a probability in `[1/3, 1/2]`. The value `3/5`,
-  which the one-shot toy model reached with weights `a = -1`, `c = 2`
-  (`SOA.labelPost_mix_slot_census`), is excluded.
+  mixture of `thirder` and `halfer` predicts heads with a probability in `[1/3, 1/2]`. The value
+  `3/5`, which the one-shot toy model reached with weights `a = -1`, `c = 2`, is excluded.
 * `validates_thirder_of_hack`, `not_validates_hack`: at a one-shot event, with the thirder rule
   and the hack "thirder everywhere except here, where it is a halfer" in the prior with weights
   `a₀`, `a₁`, the history validates the thirder rule at every level `ε ≥ a₁ / (a₀ + a₁)`, and
   for `ε < 1/7` it then does not validate the hack. The condition is on the prior weights alone.
-* `pathProb_leaky`: the address rule that halts on an empty address assigns a history of `n`
-  experiments `(3/4)ⁿ` times the probability its normalisation assigns: it loses `(3/4)ⁿ` to
-  empty addresses (a missed address, not a death).
 -/
 
 open MeasureTheory Filter Topology
@@ -331,6 +327,36 @@ noncomputable def filterThenEvent (F : Experiment W Unit α) {G : Experiment W' 
     (b : G.Bridge) (m : ℕ) : Kernel α :=
   F.addressBridge.rule.exceptAt b.rule m
 
+section
+
+variable (F : Experiment W Unit α) {G : Experiment W' O α} {m : ℕ}
+
+omit [DecidableEq O] in
+/-- Up to the event, the rule gives a history the probability of the filters. -/
+theorem pathProb_filterThenEvent (b : G.Bridge) {x : List α} (hx : x.length ≤ m) :
+    (filterThenEvent F b m).pathProb x = F.addressBridge.rule.pathProb x := by
+  rw [filterThenEvent, Kernel.pathProb_exceptAt hx]
+
+omit [DecidableEq O] in
+/-- At the event, the outcome `o` has the probability that the bridge gives it. -/
+theorem pathProb_filterThenEvent_append_singleton (b : G.Bridge) {x : List α}
+    (hx : x.length = m) (o : α) :
+    (filterThenEvent F b m).pathProb (x ++ [o]) = F.addressBridge.rule.pathProb x * b.emit o := by
+  rw [Kernel.pathProb_append_singleton, pathProb_filterThenEvent F b hx.le, filterThenEvent,
+    Kernel.exceptOn_apply_of_mem (show x ∈ {y : List α | y.length = m} from hx)]
+  rfl
+
+omit [DecidableEq O] in
+/-- The prediction of the rule at the event is the bridge's. -/
+theorem cond_filterThenEvent (b : G.Bridge) {x : List α} (hx : x.length = m)
+    (h0 : F.addressBridge.rule.pathProb x ≠ 0) (o : α) :
+    cond (filterThenEvent F b m).pathProb x [o] = b.emit o := by
+  rw [cond, pathProb_filterThenEvent_append_singleton F b hx,
+    pathProb_filterThenEvent F b hx.le, mul_comm,
+    ENNReal.mul_div_cancel_right h0 (Kernel.pathProb_ne_top _ _)]
+
+end
+
 variable (F : Experiment W Unit α) (G : Experiment W' O α) (m : ℕ)
 
 /-- **No history of existence filters separates address from census.** Up to the multi-observer
@@ -341,57 +367,27 @@ theorem pathProb_filterThenEvent_eq {x : List α} (hx : x.length ≤ m) :
       (filterThenEvent F G.censusBridge m).pathProb x := by
   rw [filterThenEvent, filterThenEvent, Kernel.pathProb_exceptAt hx, Kernel.pathProb_exceptAt hx]
 
-private theorem mixture_filterThenEvent (a₀ a₁ : ℝ≥0∞) {x : List α} (hx : x.length ≤ m) :
-    mixture (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
-          else (filterThenEvent F G.addressBridge m).pathProb) x =
-      (a₀ + a₁) * F.addressBridge.rule.pathProb x := by
-  simp only [mixture, tsum_bool, Bool.cond_false, Bool.cond_true, filterThenEvent,
-    Kernel.pathProb_exceptAt hx]
-  ring
-
-/-- **Frozen odds.** In the prior that mixes the address version (weight `a₀`) and the census
-version (weight `a₁`), after any history of at most `m` existence filters the posterior odds of
-address against census are the prior odds. -/
-theorem posterior_address_div_census {a₀ a₁ : ℝ≥0∞} (ha : a₀ + a₁ ≠ 0) (ha' : a₀ + a₁ ≠ ⊤)
-    {x : List α} (hx : x.length ≤ m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) :
+/-- **Frozen odds in Armstrong's situation**, as an instance of
+`posterior_div_posterior_of_eq`: in the prior that mixes the address version (weight `a₀`) and
+the census version (weight `a₁`), after any history of at most `m` existence filters the
+posterior odds are the prior odds. The modelling content is `pathProb_filterThenEvent_eq`. -/
+example {a₀ a₁ : ℝ≥0∞} {x : List α} (hx : x.length ≤ m)
+    (h0 : F.addressBridge.rule.pathProb x ≠ 0)
+    (hmix : mixture (fun i : Bool => bif i then a₁ else a₀)
+      (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
+        else (filterThenEvent F G.addressBridge m).pathProb) x ≠ 0)
+    (htop : mixture (fun i : Bool => bif i then a₁ else a₀)
+      (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
+        else (filterThenEvent F G.addressBridge m).pathProb) x ≠ ⊤) :
     posterior (fun i : Bool => bif i then a₁ else a₀)
         (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
           else (filterThenEvent F G.addressBridge m).pathProb) false x /
       posterior (fun i : Bool => bif i then a₁ else a₀)
         (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
-          else (filterThenEvent F G.addressBridge m).pathProb) true x = a₀ / a₁ := by
-  have htop := F.addressBridge.rule.pathProb_ne_top x
-  rw [posterior_div_posterior false true
-    (by rw [mixture_filterThenEvent F G m a₀ a₁ hx]; exact mul_ne_zero ha h0)
-    (by rw [mixture_filterThenEvent F G m a₀ a₁ hx]; exact ENNReal.mul_ne_top ha' htop)]
-  simp only [Bool.cond_false, Bool.cond_true, filterThenEvent, Kernel.pathProb_exceptAt hx]
-  exact ENNReal.mul_div_mul_right _ _ h0 htop
-
-/-- **The multi-observer event is predicted by the prior mixture.** After `m` existence filters,
-the predicted probability of the outcome `b` of the event is the average of the address and the
-census probabilities of `b`, with the *prior* weights. The filters have taught nothing about
-which bridge to use. -/
-theorem cond_mixture_filterThenEvent (a₀ a₁ : ℝ≥0∞) {x : List α} (hx : x.length = m)
-    (h0 : F.addressBridge.rule.pathProb x ≠ 0) (b : α) :
-    cond (mixture (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
-          else (filterThenEvent F G.addressBridge m).pathProb)) x [b] =
-      (a₀ * G.addressBridge.emit b + a₁ * G.censusBridge.emit b) / (a₀ + a₁) := by
-  have htop := F.addressBridge.rule.pathProb_ne_top x
-  have hmem : x ∈ {y : List α | y.length = m} := hx
-  have hstep : ∀ c : G.Bridge, (filterThenEvent F c m).pathProb (x ++ [b]) =
-      F.addressBridge.rule.pathProb x * c.emit b := fun c => by
-    rw [Kernel.pathProb_append_singleton, filterThenEvent, Kernel.pathProb_exceptAt hx.le,
-      Kernel.exceptOn_apply_of_mem hmem]
-    rfl
-  rw [cond, mixture_filterThenEvent F G m a₀ a₁ hx.le]
-  simp only [mixture, tsum_bool, Bool.cond_false, Bool.cond_true, hstep]
-  have h1 : a₀ * (F.addressBridge.rule.pathProb x * G.addressBridge.emit b) +
-      a₁ * (F.addressBridge.rule.pathProb x * G.censusBridge.emit b) =
-      (a₀ * G.addressBridge.emit b + a₁ * G.censusBridge.emit b) *
-        F.addressBridge.rule.pathProb x := by ring
-  rw [h1, ENNReal.mul_div_mul_right _ _ h0 htop]
+          else (filterThenEvent F G.addressBridge m).pathProb) true x = a₀ / a₁ :=
+  posterior_div_posterior_of_eq false true (pathProb_filterThenEvent_eq F G m hx)
+    (by rwa [Bool.cond_true, pathProb_filterThenEvent F _ hx])
+    (Kernel.pathProb_ne_top _ _) hmix htop
 
 end Filter
 
@@ -588,7 +584,10 @@ theorem incubator_address_normalizedRule : incubator.addressBridge.normalizedRul
       push_cast
       norm_num
 
-/-! ### History tells the direct model `thirder` and the census rule `halfer` apart -/
+/-! ### Example: witnessed coins refute the wrong rule
+
+A non-vacuity instance of `Kernel.ae_tendsto_pathProb_div` (`SOA.Stream.Divergence`): the
+direct model `thirder` and the census rule `halfer` satisfy its affinity hypothesis. -/
 
 theorem affinity_thirder_halfer_le (x : List Bool) :
     Kernel.affinity thirder halfer x ≤ 99 / 100 := by
@@ -604,48 +603,12 @@ private theorem tendsto_prod_const :
   simp only [Finset.prod_const, Finset.card_range]
   exact tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
 
-/-- **Streams sampled from the thirder model refute the halfer rule.** (The sampling measure is
-a choice of bridge: no world is "a thirder world".) Along almost every stream of witnessed coins
-generated by the thirder rule, the likelihood ratio of the halfer rule to the thirder rule tends
-to `0`. -/
-theorem ae_tendsto_halfer_div_thirder : ∀ᵐ z ∂thirder.law,
+/-- Along almost every stream sampled from the thirder model (a choice of bridge: no world is
+"a thirder world"), the likelihood ratio of the halfer rule to the thirder rule tends to `0`. -/
+example : ∀ᵐ z ∂thirder.law,
     Tendsto (fun n => halfer.pathProb (z.take n) / thirder.pathProb (z.take n)) atTop (𝓝 0) :=
   Kernel.ae_tendsto_pathProb_div thirder_isStochastic (ρ := fun _ => 99 / 100)
     (fun _ => by norm_num) affinity_thirder_halfer_le tendsto_prod_const
-
-/-- **Streams sampled from the halfer rule refute the thirder model.** -/
-theorem ae_tendsto_thirder_div_halfer : ∀ᵐ z ∂halfer.law,
-    Tendsto (fun n => thirder.pathProb (z.take n) / halfer.pathProb (z.take n)) atTop (𝓝 0) :=
-  Kernel.ae_tendsto_pathProb_div halfer_isStochastic (ρ := fun _ => 99 / 100)
-    (fun _ => by norm_num)
-    (fun x => (Kernel.affinity_comm halfer thirder x).trans_le (affinity_thirder_halfer_le x))
-    tendsto_prod_const
-
-/-- **Validation of the thirder rule by its own streams** (§1.4): with the thirder and the
-halfer rule in the prior, almost every thirder stream eventually validates the thirder rule at
-every level. -/
-theorem ae_eventually_validates_thirder {a₀ a₁ : ℝ≥0∞} (ha₀ : a₀ ≠ 0) (ha : a₀ + a₁ ≤ 1) :
-    ∀ᵐ z ∂thirder.law, ∀ ε : ℝ≥0∞, ε ≠ 0 → ε ≤ 1 → ∀ᶠ n in atTop,
-      Validates (mixture (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then halfer.pathProb else thirder.pathProb)) thirder.pathProb
-        (z.take n) ε :=
-  Kernel.ae_eventually_validates thirder_isStochastic (ρ := fun _ => 99 / 100)
-    (fun _ => by norm_num) affinity_thirder_halfer_le tendsto_prod_const ha₀ ha
-
-/-- **The exception keeps its prior share**, for the incubator rules: along streams sampled from the `thirder` model, with
-the thirder rule, the halfer rule and any rule "thirder, except halfer on `S`" in the prior, the
-posterior weight of the exception rule before any node of `S` is reached is eventually between
-`a 2 / (a 0 + a 2 + a 1 * δ)` and `a 2 / (a 2 + a 0)`. -/
-theorem ae_exception_posterior_thirder (a : Fin 3 → ℝ≥0∞) :
-    ∀ᵐ z ∂thirder.law, ∀ δ : ℝ≥0∞, δ ≠ 0 → ∀ᶠ n in atTop, ∀ S : Set (List Bool),
-      (∀ k < n, z.take k ∉ S) →
-      a 2 / (a 0 + a 2 + a 1 * δ) ≤ posterior a
-          ![thirder.pathProb, halfer.pathProb, (thirder.exceptOn halfer S).pathProb] 2
-          (z.take n) ∧
-        posterior a ![thirder.pathProb, halfer.pathProb, (thirder.exceptOn halfer S).pathProb] 2
-          (z.take n) ≤ a 2 / (a 2 + a 0) :=
-  Kernel.ae_exception_posterior thirder_isStochastic (ρ := fun _ => 99 / 100)
-    (fun _ => by norm_num) affinity_thirder_halfer_le tendsto_prod_const a
 
 /-! ### Mixtures of the direct model `thirder` and the census rule `halfer` -/
 
@@ -686,40 +649,6 @@ theorem cond_mixture_ne_three_fifths (a c : ℝ≥0∞) (x : List Bool) :
   refine ((cond_mixture_le_inv_two a c x).trans_lt ?_).ne
   refine (ENNReal.toReal_lt_toReal (by simp) (ENNReal.div_ne_top (by simp) (by simp))).1 ?_
   simp only [ENNReal.toReal_inv, ENNReal.toReal_div, ENNReal.toReal_ofNat]
-  norm_num
-
-private theorem ruleMixture_half (x : List Bool) :
-    ruleMixture 2⁻¹ 2⁻¹ x = ((2⁻¹ * (3⁻¹ ^ x.count true * (2 / 3) ^ x.count false) +
-      2⁻¹ * (2⁻¹ ^ x.count true * 2⁻¹ ^ x.count false) : ℝ≥0) : ℝ≥0∞) := by
-  rw [ruleMixture_apply, thirder, halfer, pathProb_coinRule, pathProb_coinRule]
-  push_cast
-  simp
-
-/-- **The history moves the weights of the rules.** After one witnessed head, the equal mixture
-of the direct model `thirder` and the census rule `halfer` predicts heads with probability
-`13/30`. -/
-theorem cond_mixture_heads_after_heads : cond (ruleMixture 2⁻¹ 2⁻¹) [true] [true] = 13 / 30 := by
-  have e : (13 / 30 : ℝ≥0∞) = ((13 / 30 : ℝ≥0) : ℝ≥0∞) := by
-    rw [ENNReal.coe_div (by norm_num)]
-    simp
-  rw [cond, ruleMixture_half, ruleMixture_half, e, ← ENNReal.coe_div (by positivity),
-    ENNReal.coe_inj, ← NNReal.coe_inj]
-  simp only [List.cons_append, List.nil_append, List.count_cons_self, List.count_nil,
-    List.count_cons_of_ne (by decide : true ≠ false), zero_add]
-  push_cast
-  norm_num
-
-/-- After one witnessed tail, the same mixture predicts heads with probability `17/42`. -/
-theorem cond_mixture_heads_after_tails : cond (ruleMixture 2⁻¹ 2⁻¹) [false] [true] = 17 / 42 := by
-  have e : (17 / 42 : ℝ≥0∞) = ((17 / 42 : ℝ≥0) : ℝ≥0∞) := by
-    rw [ENNReal.coe_div (by norm_num)]
-    simp
-  rw [cond, ruleMixture_half, ruleMixture_half, e, ← ENNReal.coe_div (by positivity),
-    ENNReal.coe_inj, ← NNReal.coe_inj]
-  simp only [List.cons_append, List.nil_append, List.count_cons_self, List.count_nil,
-    List.count_cons_of_ne (by decide : true ≠ false),
-    List.count_cons_of_ne (by decide : false ≠ true), zero_add]
-  push_cast
   norm_num
 
 /-! ### The one-shot event and the hack -/

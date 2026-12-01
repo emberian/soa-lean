@@ -1,4 +1,4 @@
-import SOA.Papers.Halpern.Asynchrony
+import SOA.Papers.DeSe.Instances
 
 /-!
 # Draper and Pust (2008): diachronic Dutch books and Sleeping Beauty
@@ -49,7 +49,7 @@ penultimate version).
   `1/3`". Proved: `ddb_iff` for all credences, and `ddb_iff_not_thirder` under
   `ElgaLewis.CommonGround` (conditionalization on "Monday" and indifference) and the chance on
   Sunday. Those hypotheses are needed and the source uses them ("assuming as Lewis does"): the
-  double halfer of `SOA/Papers/Bostrom/Hybrid.lean` has `q = p = θ` after being told and is not
+  double halfer of `SOA.Papers.Bostrom.Hybrid` (`SOA/Papers/DeSe/Instances.lean`) has `q = p = θ` after being told and is not
   booked by §4 (`doubleHalfer_not_booked`).
 * **Note 5.** Source: the reply of not updating to `2/3` "can be forestalled by modifying our
   DDB so that instead of the unconditional bet on HEADS on Monday afternoon, the bookie sells

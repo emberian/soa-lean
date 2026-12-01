@@ -64,6 +64,15 @@ the plan and UN++ rows are `doomsday_census` and `doomsday_address` at rank `0`
   burst" is `(m / (m + 9))^n`, tending to `1` as `m → ∞` (`tendsto_unpp_census`);
   `unpp_address`: `(1/10)^n`.
 
+## Relation to the population models of `SOA.Papers.Olum.Population`
+
+The general SIA/SSA statements on populations live in `SOA.Papers.Olum.Population`
+(`PopulationModel.sia_birthRank`, `PopulationModel.ssa_birthRank`, `posterior_address`,
+`posterior_census`), on `ℝ≥0∞`-valued stream mixtures. The rows above are the same shifts
+computed on this file's `ℚ`-valued temporal model (stages with a `now` and a `later`), which is
+what the Adam & Eve and UN++ rows need; `SOA.Problems.ofReal_cred_eq_sum_posterior` identifies
+its `cred` with a stream posterior.
+
 ## Past and future (correction of the earlier module)
 
 Lazy Adam's deer is a **future** event: "Adam can then put his feet up and rationally expect

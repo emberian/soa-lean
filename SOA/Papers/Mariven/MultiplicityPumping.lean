@@ -1,5 +1,5 @@
 import SOA.Papers.Olum.Population
-import SOA.Stream.SizeBiasParadoxes
+import SOA.Stream.SizeBias
 import SOA.Stream.Association
 
 /-!
@@ -23,15 +23,19 @@ the two."
 
 ## What is proved
 
-Everything is an instance of size-biased sampling (`SOA.Stream.SizeBias`). For an experiment
+Everything is an instance of size-biased sampling (`SOA.Stream.SizeBias`). The world posterior
+of a bridge as a size-biased law (`Experiment.Bridge.worldPosterior`), the counts `count a w`
+and `pop w`, and the address and census sizes (`Experiment.worldPosterior_address`,
+`Experiment.worldPosterior_census`) are in `SOA.Papers.Olum.Population`, the home of SIA and SSA
+on populations; this file has Mariven's two claims. For an experiment
 `E`, an evidential state `a` and a world `w`, let `count a w` be the number of observers in `w`
 whose evidence is `a` (the copies of me) and `pop w` the number of all observers in `w`.
 
-* `Bridge.posterior_obs_eq_worldPosterior`, `worldPosterior_real_sub`: **every bridge
-  size-biases the world prior**, with size "the probability that the bridge shows `a` in `w`";
-  so its posterior on any `X` differs from the prior by `cov[1_X, size] / E[size]`.
-* `worldPosterior_address`, `worldPosterior_census`: the **address bridge (SIA)** has size
-  `count a w`; the **census bridge (SSA)** has size `count a w / pop w`.
+* (in `SOA.Papers.Olum.Population`) `Bridge.posterior_obs_eq_worldPosterior`,
+  `worldPosterior_real_sub`: **every bridge size-biases the world prior**, with size "the
+  probability that the bridge shows `a` in `w`"; `worldPosterior_address`,
+  `worldPosterior_census`: the **address bridge (SIA)** has size `count a w`, the **census
+  bridge (SSA)** has size `count a w / pop w`.
 
 (A), under the address bridge, with `e` the event "somebody with my evidence exists":
 
@@ -41,7 +45,6 @@ whose evidence is `a` (the copies of me) and `pop w` the number of all observers
   form, the left side the conclusion of step 2, and they are equivalent. (The source's step 1
   says "more likely to have my multiplicity pumped", a probability of duplication; the two forms
   agree when duplication is one event with a fixed number of copies, as in `Example`.)
-* `address_odds`: the odds of `X` are multiplied by `E[count | X, e] / E[count | Xᶜ, e]`.
 * `abs_address_shift_le`: `|shift| ≤ √Var[count | e] / (2 E[count | e])`: half the coefficient
   of variation of my multiplicity given my evidence. This bounds how large the shift can be; it
   is small ("negligible") only when that coefficient of variation is small.
@@ -62,8 +65,8 @@ Where the shift is absent or reversed:
 * `worldPosterior_mix`: with prior weights `a₀`, `a₁` on the two bridges the posterior is the
   mixture of the two posteriors with weights proportional to `aᵢ P_i(a)`: the current evidence
   `a` moves `a₀ : a₁` by `P_address(a) / P_census(a)`. In the separate multi-step setting of
-  `Experiment.posterior_address_div_census`, a history of single-observer existence evidence
-  does not move `a₀ : a₁` at all.
+  `Experiment.filterThenEvent`, a history of single-observer existence evidence does not move
+  `a₀ : a₁` at all (`Experiment.pathProb_filterThenEvent_eq`).
 
 "Anthropics-thinkers are overrepresented in the anthropic distribution":
 
@@ -100,7 +103,7 @@ Where the shift is absent or reversed:
   `a`: the baseline is `P(X | e)`, and the multiplicity enters through `count a`, the number of
   observers *in that same evidential state*. Copies of me with different evidence do not count.
 * **"non-zero"** is not a theorem: the shift is zero iff `cov[1_X, count | e] = 0`
-  (`address_shift_eq_zero_iff`). "Good things tend to be weakly correlated" gives `≥ 0` at best
+  (`address_shift`). "Good things tend to be weakly correlated" gives `≥ 0` at best
   (`SOA.Stream.harris`), and only for increasing functions of independent factors; under
   selection it fails (`SOA.Stream.berkson`, `SOA.Stream.not_fkg_of_exactlyOne`).
 * **(B)** needs: (i) `X` and `Y` uncorrelated within each stratum of the mediator ("all else
@@ -135,179 +138,9 @@ namespace Experiment
 
 variable {W O α : Type*} [Fintype W] [Fintype O] [MeasurableSpace W] [MeasurableSingletonClass W]
 
-/-! ### The world prior as a measure -/
-
-section Prior
-
-variable (E : Experiment W O α)
-
-omit [Fintype O] [MeasurableSpace W] [MeasurableSingletonClass W] in
-theorem prior_ne_top (w : W) : E.prior w ≠ ⊤ :=
-  ne_top_of_le_ne_top ENNReal.one_ne_top
-    (E.sum_prior ▸ Finset.single_le_sum (fun _ _ => zero_le) (mem_univ w))
-
-/-- The world prior, as a measure. -/
-noncomputable def priorMeasure : Measure W := ∑ w, E.prior w • Measure.dirac w
-
-omit [Fintype O] in
-@[simp]
-theorem priorMeasure_singleton (w : W) : E.priorMeasure {w} = E.prior w := by
-  simp only [priorMeasure, FunLike.coe_sum, Finset.sum_apply, smul_apply,
-    Measure.dirac_apply' _ (measurableSet_singleton w), smul_eq_mul]
-  rw [Finset.sum_eq_single w (fun w' _ hw' => by simp [hw'])
-    (fun h => absurd (mem_univ w) h)]
-  simp
-
-instance : IsProbabilityMeasure E.priorMeasure :=
-  ⟨by simp [priorMeasure, E.sum_prior]⟩
-
-omit [Fintype O] in
-theorem lintegral_priorMeasure (f : W → ℝ≥0∞) :
-    ∫⁻ w, f w ∂E.priorMeasure = ∑ w, E.prior w * f w := by
-  rw [lintegral_fintype]
-  simp [mul_comm]
-
-omit [Fintype O] in
-theorem integral_priorMeasure (f : W → ℝ) :
-    ∫ w, f w ∂E.priorMeasure = ∑ w, (E.prior w).toReal * f w := by
-  rw [integral_fintype .of_finite]
-  simp [Measure.real]
-
-omit [Fintype O] in
-/-- **Olum's `tilt` is the size-biased law.** -/
-theorem tilt_eq_sizeBiased (n : W → ℝ≥0) (w : W) :
-    tilt E.prior (fun w => n w) w = sizeBiased E.priorMeasure n {w} := by
-  have h : ∑ w', E.prior w' * ({w} : Set W).indicator (fun ω => (n ω : ℝ≥0∞)) w' =
-      E.prior w * n w := by
-    rw [Finset.sum_eq_single w (fun w' _ hw' => by simp [hw'])
-      (fun h => absurd (mem_univ w) h)]
-    simp
-  rw [sizeBiased_apply (measurableSet_singleton w), lintegral_priorMeasure,
-    ← lintegral_indicator (measurableSet_singleton w), lintegral_priorMeasure, tilt, h,
-    div_eq_mul_inv, mul_comm]
-
-end Prior
-
-/-! ### Every bridge size-biases the world prior -/
-
-section Bridge
-
-variable [DecidableEq α] {E : Experiment W O α}
-
-omit [MeasurableSpace W] [MeasurableSingletonClass W] in
-theorem Bridge.emitIn_ne_top (b : E.Bridge) (w : W) (a : α) : b.emitIn w a ≠ ⊤ :=
-  ne_top_of_le_ne_top ENNReal.one_ne_top (by simpa using b.sum_emitIn_le_one w {a})
-
-/-- The size by which the bridge `b` reweights the world `w` on the evidence `a`: the
-probability that the stream it outputs in `w` shows `a`. -/
-noncomputable def Bridge.size (b : E.Bridge) (a : α) (w : W) : ℝ≥0 := (b.emitIn w a).toNNReal
-
-/-- The posterior over worlds of the bridge `b` after the evidence `a`. -/
-noncomputable def Bridge.worldPosterior (b : E.Bridge) (a : α) : Measure W :=
-  sizeBiased E.priorMeasure (b.size a)
-
-/-- **Every bridge size-biases the world prior**: the posterior weight of a world in
-`SOA.Stream.posterior` is its mass under the size-biased law. -/
-theorem Bridge.posterior_obs_eq_worldPosterior (b : E.Bridge) (w : W) (a : α) :
-    posterior E.prior b.obs w [a] = b.worldPosterior a {w} := by
-  rw [b.posterior_obs_singleton, Bridge.worldPosterior, ← tilt_eq_sizeBiased]
-  simp [Bridge.size, ENNReal.coe_toNNReal (b.emitIn_ne_top _ a)]
-
-/-- **The shift of any bridge**: the posterior probability of `X` exceeds the prior by
-`cov[1_X, size] / E[size]`. -/
-theorem Bridge.worldPosterior_real_sub (b : E.Bridge) (a : α) (X : Set W)
-    (hpos : 0 < ∫ w, (b.size a w : ℝ) ∂E.priorMeasure) :
-    (b.worldPosterior a).real X - E.priorMeasure.real X =
-      cov[X.indicator 1, fun w => (b.size a w : ℝ); E.priorMeasure] /
-        ∫ w, (b.size a w : ℝ) ∂E.priorMeasure :=
-  sizeBiased_real_sub_real .of_discrete .of_finite hpos .of_discrete
-
-/-- **A mixture of two bridges** (prior weights `a₀`, `a₁`) gives the mixture of the two world
-posteriors, with weights proportional to `aᵢ` times the probability that bridge `i` shows the
-evidence. -/
-theorem Bridge.worldPosterior_mix (b₀ b₁ : E.Bridge) (a : α) {a₀ a₁ : ℝ≥0} (ha₀ : a₀ ≠ 0)
-    (ha₁ : a₁ ≠ 0) (h₀ : ∫⁻ w, b₀.size a w ∂E.priorMeasure ≠ 0)
-    (h₁ : ∫⁻ w, b₁.size a w ∂E.priorMeasure ≠ 0) :
-    sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) =
-      ((a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure) /
-          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
-          b₀.worldPosterior a +
-        ((a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure) /
-          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
-          b₁.worldPosterior a :=
-  sizeBiased_mix ha₀ ha₁ .of_discrete h₀ (lintegral_size_ne_top .of_finite) h₁
-    (lintegral_size_ne_top .of_finite)
-
-/-- The mixture of the previous theorem is the world posterior of the mixture of the two
-bridges in `SOA.Stream.posterior` (`Experiment.posterior_obs_mix`). -/
-theorem posterior_obs_mix_eq_sizeBiased (b₀ b₁ : E.Bridge) (a₀ a₁ : ℝ≥0) (w : W) (a : α) :
-    ∑ i : Bool, posterior (fun iw : Bool × W => (bif iw.1 then (a₁ : ℝ≥0∞) else a₀) * E.prior iw.2)
-        (fun iw => (bif iw.1 then b₁ else b₀).obs iw.2) (i, w) [a] =
-      sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) {w} := by
-  rw [posterior_obs_mix, ← tilt_eq_sizeBiased]
-  simp [Bridge.size, ENNReal.coe_toNNReal (Bridge.emitIn_ne_top _ _ a)]
-
-end Bridge
-
-/-! ### Address and census: number and share of the observers with my evidence -/
-
 section Count
 
 variable [DecidableEq α] [DecidableEq O] (E : Experiment W O α)
-
-/-- The number of observers in the world `w` whose evidence is `a`: the copies of me. -/
-def count (a : α) (w : W) : ℕ := #{o ∈ E.alive w | E.reveal w o = a}
-
-/-- The number of observers in the world `w`. -/
-def pop (w : W) : ℕ := #(E.alive w)
-
-/-- The event "somebody with the evidence `a` exists". -/
-def evidence (a : α) : Set W := {w | E.count a w ≠ 0}
-
-omit [Fintype O] [MeasurableSpace W] [MeasurableSingletonClass W] [DecidableEq O] in
-theorem count_le_pop (a : α) (w : W) : E.count a w ≤ E.pop w :=
-  Finset.card_le_card (Finset.filter_subset _ _)
-
-omit [MeasurableSpace W] [MeasurableSingletonClass W] in
-private theorem emitIn_aux (a : α) (w : W) (c : ℝ≥0∞) :
-    ∑ o, (if E.reveal w o = a then (if o ∈ E.alive w then c else 0) else 0) =
-      E.count a w * c := by
-  have h : ∀ o, (if E.reveal w o = a then (if o ∈ E.alive w then c else 0) else 0) =
-      if o ∈ ({o ∈ E.alive w | E.reveal w o = a} : Finset O) then c else 0 := fun o => by
-    by_cases h1 : E.reveal w o = a <;> by_cases h2 : o ∈ E.alive w <;> simp [h1, h2]
-  simp only [h]
-  rw [Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul, count]
-
-omit [MeasurableSpace W] [MeasurableSingletonClass W] in
-theorem emitIn_addressBridge (a : α) (w : W) :
-    E.addressBridge.emitIn w a = E.count a w / Fintype.card O := by
-  simp only [Bridge.emitIn, addressBridge, emitIn_aux, div_eq_mul_inv]
-
-omit [MeasurableSpace W] [MeasurableSingletonClass W] in
-theorem emitIn_censusBridge (a : α) (w : W) :
-    E.censusBridge.emitIn w a = E.count a w / E.pop w := by
-  simp only [Bridge.emitIn, censusBridge, emitIn_aux, div_eq_mul_inv, pop]
-
-omit [MeasurableSingletonClass W] in
-/-- **The address bridge (SIA) size-biases by the number of observers with my evidence.** -/
-theorem worldPosterior_address [Nonempty O] (a : α) :
-    E.addressBridge.worldPosterior a =
-      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0)) := by
-  have h : E.addressBridge.size a =
-      fun w => (Fintype.card O : ℝ≥0)⁻¹ * (E.count a w : ℝ≥0) := by
-    funext w
-    simp [Bridge.size, emitIn_addressBridge, div_eq_inv_mul]
-  rw [Bridge.worldPosterior, h, sizeBiased_smul _ _ (by simp)]
-
-omit [MeasurableSingletonClass W] in
-/-- **The census bridge (SSA) size-biases by the share of the observers with my evidence.** -/
-theorem worldPosterior_census (a : α) :
-    E.censusBridge.worldPosterior a =
-      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0) / E.pop w) := by
-  have h : E.censusBridge.size a = fun w => (E.count a w : ℝ≥0) / E.pop w := by
-    funext w
-    simp [Bridge.size, emitIn_censusBridge]
-  rw [Bridge.worldPosterior, h]
 
 /-! ### (A) Multiplicity pumping under the address bridge -/
 
@@ -359,17 +192,6 @@ theorem address_shift (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) �
   rw [worldPosterior_address_eq_cond E a he]
   exact sizeBiased_real_sub_real .of_discrete .of_finite (integral_count_cond_pos he) .of_discrete
 
-/-- The shift is zero iff the property and my multiplicity are uncorrelated given the
-evidence. -/
-theorem address_shift_eq_zero_iff (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
-    (E.addressBridge.worldPosterior a).real X = (E.priorMeasure[|E.evidence a]).real X ↔
-      cov[X.indicator 1, fun w => ((E.count a w : ℝ≥0) : ℝ);
-        E.priorMeasure[|E.evidence a]] = 0 := by
-  have := cond_isProbabilityMeasure he
-  rw [worldPosterior_address_eq_cond E a he]
-  exact sizeBiased_real_eq_real_iff .of_discrete .of_finite (integral_count_cond_pos he)
-    .of_discrete
-
 /-- **Mariven's step 1 is an iff.** For `0 < P(X | e) < 1`, the address bridge raises the
 credence in `X` iff my expected multiplicity is larger given `X` than given not-`X` (both given
 the evidence). -/
@@ -383,17 +205,6 @@ theorem address_shift_pos_iff (a : α) (X : Set W) (he : E.priorMeasure (E.evide
   rw [worldPosterior_address_eq_cond E a he]
   exact real_lt_sizeBiased_real_iff_cond .of_discrete .of_finite (integral_count_cond_pos he)
     .of_discrete h0 h1
-
-/-- **The odds form.** The address bridge multiplies the odds of `X` given the evidence by the
-ratio of my expected multiplicities given `X` and given not-`X`. -/
-theorem address_odds (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
-    (E.addressBridge.worldPosterior a).real X / (E.addressBridge.worldPosterior a).real Xᶜ =
-      (E.priorMeasure[|E.evidence a]).real X / (E.priorMeasure[|E.evidence a]).real Xᶜ *
-        ((∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|X]) /
-          ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|Xᶜ]) := by
-  have := cond_isProbabilityMeasure he
-  rw [worldPosterior_address_eq_cond E a he]
-  exact sizeBiased_real_div .of_discrete .of_finite (integral_count_cond_pos he) .of_discrete
 
 /-- **"Negligible", quantified.** The shift is at most half the coefficient of variation of my
 multiplicity given the evidence. -/

@@ -51,7 +51,10 @@ Lattimore–Hutter's Theorem 3, for the semimeasure `M U` of *every* universal m
   measure `μ` and a `μ`.M.L.-random sequence `α`, such that
   `M(αₙ|α₍<n₎) ↛ μ(αₙ|α₍<n₎)` for `n → ∞`." This is on-sequence non-convergence, for *some*
   universal lower semicomputable semimeasure; they add "We do not know whether Theorem 6 holds
-  for all universal semimeasures." **Not formalised.**
+  for all universal semimeasures." **Proved** in `SOA.Solomonoff.Randomness.OnSequence`
+  (`Universal.exists_universal_isMLRandom_not_tendsto_cond`), by their constructive proof, with
+  `μ = λ` and for a universal semimeasure that is `M U'` of a universal monotone machine `U'`
+  dominating any given universal `U` up to the factor `8`.
 * **Hutter–Muchnik, eq. (4)–(5).** The sequence `αₙ = 0` if `M(α₍<n₎0) ≤ 2⁻ⁿ`, `αₙ = 1` else,
   satisfies `M(α₁…ₙ) ≤ 2⁻ⁿ` for all `n`, "i.e. `α` is `λ`.M.L.-random". **Proved**:
   `M_hmWord_le`, `Universal.isMLRandom_hmSeq` (with randomness in the sense of Martin-Löf tests,
@@ -74,7 +77,9 @@ Lattimore–Hutter's Theorem 3, for the semimeasure `M U` of *every* universal m
   `lim M(αₙ|α₍<n₎) ≠ 1/2`", for every universal mixture). **Not formalised.** What is proved here
   is off-sequence: the predictive distribution fails to converge because it leaks mass at the
   zeros of `α`; whether the probability given to the bit that actually occurs converges is not
-  decided by this argument.
+  decided by this argument. The on-sequence failure for *some* universal machine (Hutter–Muchnik,
+  Theorem 6) is `SOA.Solomonoff.Randomness.OnSequence`; for *every* universal machine it is open
+  here.
 * **Open** (Lattimore–Hutter, "Open Problems"): whether some universal lower semicomputable
   semimeasure that is not a mixture converges on all `λ`-random sequences. Known positive
   results that are **not formalised**: Hutter–Muchnik, Theorem 11 (a non-universal enumerable

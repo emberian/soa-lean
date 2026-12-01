@@ -38,8 +38,8 @@ to the rules of `SOA/Papers/DeSe/Rules.lean`, for an arbitrary information set a
   from the credence at any synchronous information set with the same worlds (Sunday). No value
   for the credence in between satisfies the Sure-Thing Principle in both directions.
 
-Instances (non-vacuity): `SOA/Papers/Titelbaum/Technicolor.lean` (`paper_tagging`),
-`SOA/Papers/Meacham/Compartmentalized.lean` (`room_tagging`).
+Instances (non-vacuity): `SOA/Papers/DeSe/Instances.lean` (`Titelbaum.paper_tagging`,
+`Meacham.room_tagging`).
 -/
 
 open Finset
@@ -114,7 +114,8 @@ the original problem.** -/
 theorem world_tagged_of_sync {P : Rule (W × T) S}
     (hP : P.SyncPrinciple (tagPrior π μ)) (h : Tagging μ K col κ) (c : C) (w : W) :
     ∑ t, P.world (tagged K col c) (w, t) = (elga π).world K w := by
-  simp only [hP _ (tagged_sync h c), ite_nonempty h c w, htMass_tagged h, tagPrior]
+  simp only [Rule.syncPrinciple_iff.1 hP _ (tagged_sync h c), ite_nonempty h c w,
+    htMass_tagged h, tagPrior]
   rw [elga_world]
   calc ∑ t, π w * μ t / (κ * elgaMass π K) * ((K w).filter fun s => col w t s = c).card
       = π w / (κ * elgaMass π K) * (κ * (K w).card) := by

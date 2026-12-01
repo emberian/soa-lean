@@ -1,8 +1,8 @@
 import SOA.Problems.Duplication
-import SOA.Problems.StreamMixture
+import SOA.Papers.Armstrong.Stiemke
 
 /-!
-# Armstrong's anthropic impossibility theorem
+# Armstrong's anthropic impossibility theorem, and when the desiderata can be met
 
 S. Armstrong, *Simplifying the anthropic impossibility result* (LessWrong, 2026-08-08,
 `source/armstrong/mi5YYtsdbioHEYxiY.md`), with the claims of his series it rests on: *I.
@@ -15,6 +15,10 @@ usual probability properties* (`GR3TqJebMsiLQBqjv.md`).
 > following conditions: 1. Simple Bayes in non-anthropic situations. 2. Doesn't give `Q(A) = 0`
 > to a `A` unless `A` is impossible. 3. If `A` and `B` are exhaustive and mutually exclusive,
 > then `Q(A) + Q(B) = 1` and `Q(A,C) + Q(B,C) = Q(C)`."
+
+Armstrong proves this for one problem, Duplicate Sleeping Beauty. This module proves it, and then
+answers the question it raises for every finite deterministic setup: **exactly when can the three
+desiderata be met?**
 
 ## The framework
 
@@ -30,77 +34,129 @@ usual probability properties* (`GR3TqJebMsiLQBqjv.md`).
 * `Theory W α`: Armstrong's `Q`, with `Q E h` the probability that the world is in `E` and that
   I have history `h`; `Q(A | B) := Q(A, B) / Q(B)`.
 * The desiderata `SimpleBayes` (1), `Regular` (2), `TotalProbability` (3), and `Desiderata`.
+  A *probability* theory is moreover nonnegative (`∀ E h, 0 ≤ Q E h`).
 * `Theory.ofWeights g`: the theory with unnormalised weight `g w h` on "world `w`, history
-  `h`". `Setup.streamTheory a` (a weight on each complete life) is the special case used for the
-  abstract results.
+  `h`". `Setup.streamTheory a` (a weight on each complete life) is a special case.
+
+## The characterisation
+
+The *minimal lives* of a world (`Setup.minLives`) are its complete lives of which no other life
+of that world is a proper prefix; its *inner* histories (`Setup.inner`) are their prefixes. A
+weighting `v` of the minimal lives is *balanced* (`Setup.Balanced`) if on every non-anthropic
+history `h` the weight of the minimal lives through `h` (`Setup.mass`) is the same in every world
+in which `h` is inner.
+
+* `exists_desiderata_iff`: **a setup admits a nonnegative theory satisfying Simple Bayes,
+  regularity and total probability iff it has an agent and a strictly positive balanced
+  weighting of its minimal lives.** Necessity (`balancedSolvable_of_desiderata`): total
+  probability over all partitions forces `Q({w}, ·)` to be additive over the minimal lives
+  (`singleton_eq_mass`, a cut argument on the tree of each world), and Simple Bayes makes
+  `Q({w}, h) / p(w)` independent of `w` on non-anthropic `h`. Sufficiency
+  (`desiderata_ofWeights_balancedWeight`): the theory `Setup.balancedWeight` puts `p(w) v` on the
+  minimal lives, adds up along the tree, and is free on the histories that extend a minimal life,
+  which no partition of that world can contain (`Setup.mem_inner_of_mem_partition`).
+* `Setup.exists_desiderata_iff_not_certificate`: the dual, by Stiemke's theorem
+  (`exists_pos_orthogonal_iff`, from Mathlib's Farkas lemma). The desiderata are unsatisfiable iff
+  there is a **duplication-imbalance certificate** (`Setup.Certificate`): signed weights on the
+  incidences "the non-anthropic history `h` is inner in world `w`", cancelling across worlds for
+  each `h`, under which every minimal life collects a nonnegative total along its prefixes and
+  some minimal life a positive one.
+
+**The multiplier reading.** On a minimal life `ℓ` that is non-anthropic, balance says `v(w, ℓ)`
+is one number `x_ℓ` for all worlds; on Sunday's history `g` (inner everywhere, every minimal
+life through it) it says `∑_{ℓ minimal in w} x_ℓ` is the same in every world. With the room
+labels as the minimal lives this is the system `∑_{f occurs in w} x_f = 1`, whose necessity for a
+single family is `sum_occurs_mul_multiplier_eq_one`. One family is not enough for the converse:
+`DSB.single_family_not_sufficient` (the Sunday family's system is solvable, the desiderata are
+not). The balance condition ranges over all non-anthropic histories at once.
+
+## The faithful characterisation
+
+`Setup.LifeDesiderata a`: `a` is a positive weight on every agent (an atom "I am this agent of
+this world"), and the theory it induces (`Setup.streamTheory a`, additive over every split of a
+history into its continuations and its stopping point) satisfies the three desiderata.
+
+* `Setup.lifeDesiderata_iff`: for a given positive `a`, the desiderata hold iff `a / p` is
+  balanced over the agents' lives (`Setup.LifeBalanced`): on every non-anthropic `h`, the weight
+  of the agents through `h` is the same in every world containing `h`.
+* `Setup.exists_lifeDesiderata_iff`, `Setup.exists_lifeDesiderata_iff_not_certificate`: the
+  positive-solution iff and its Stiemke dual (`Setup.LifeCertificate`). Both dualities are one
+  theorem about leaf systems, `exists_leafBalanced_iff_not_certificate`.
+* `Setup.exists_lifeDesiderata_iff_exists_desiderata`: without nested lives
+  (`Setup.NoNestedLives`) the two readings are equally satisfiable. `deadCopy_separates`: with
+  nested lives they can differ.
 
 ## Main results
 
-* `sum_occurs_mul_multiplier_eq_one`: the general obstruction. Simple Bayes and total
-  probability force the multipliers `Q(f)/P(f)` of a partition of non-anthropic histories to
-  sum to `1` over the members present in each world.
-* `DSB.no_desiderata`: **Armstrong's impossibility theorem** for Duplicate Sleeping Beauty.
-  `DSB.forced`: Simple Bayes and total probability alone force `Q(h₁) = 1`, `Q(h₂) = 0`.
-  `DSB.monday_values`: post II's values. Each pair of desiderata is satisfiable:
-  `DSB.outsider_pair`, `DSB.roomA_pair`, `DSB.census_pair`, and `DSB.forward_pair`.
+* `DSB.no_desiderata`: **Armstrong's impossibility theorem** for Duplicate Sleeping Beauty, with
+  no nonnegativity assumed. `DSB.forced`: Simple Bayes and total probability alone force
+  `Q(h₁) = 1`, `Q(h₂) = 0`. `DSB.monday_values`: post II's values. `DSB.certificate_imbalance`:
+  the certificate (Sunday `+1` in tails and `-1` in heads, room `A` the reverse; the tails life in
+  room `B` collects `+1`). Each pair of desiderata is satisfiable: `DSB.outsider_pair`,
+  `DSB.roomA_pair` (and, in `Armstrong/Bridges.lean`, `DSB.census_pair`, `DSB.forward_pair`).
+* `signed_desiderata`: **nonnegativity is needed in the characterisation.** In a three-world
+  setup a signed theory (room multipliers `1, -2, 2, -1`) satisfies all three desiderata as
+  formalised, but no nonnegative theory does. Armstrong's "probability distribution" carries
+  weight.
 * `Setup.sia_eq_bayes`: SIA is Simple Bayes on non-anthropic histories (post I's equivalence).
   `Setup.desiderata_siaStream`, `Setup.siaStream_cond`: without duplication the SIA stream
   theory satisfies all three desiderata and its conditionals are SIA's. `desiderata_birth`:
   replacing the duplicate by a newly created agent removes the impossibility.
+* `inert_lifeDesiderata_iff`: under inert duplication a distribution on the agents satisfies
+  the desiderata iff the dead duplicate weighs as much as the tails copy in room `B` and the two
+  room-`A` copies weigh the same.
+* `Setup.desiderata_census_ofSplit`: when every world splits into the same number of agents the
+  census theory satisfies all three desiderata (`desiderata_symmetric`, `desiderata_inert`).
 * `DSB.no_theory_with_sia_conditionals`: no theory with total probability has SIA's
   conditionals on Sunday and Monday. `chosen_sia_strictAnti`: in chosen world-size Sleeping
   Beauty the Monday SIA credence in heads is `1/(n+2)`.
 
-## Where stream theories sit (on `SOA/Problems` and `SOA/Stream`)
+The comparison with the stream theories of temporal bridges (`SOA/Problems`, `SOA/Stream`) is in
+`Armstrong/Bridges.lean`.
 
-Duplicate Sleeping Beauty is the temporal experiment `Problems.Duplication.dup`: a Sunday stage
-that forks. `DSB.setup` is that experiment in Armstrong's vocabulary: its counts are the stage
-counts (`DSB.count_eq_stageCount`), its lives the thread streams (`DSB.life_eq_stream`), its SIA
-is SIA over stages (`DSB.sia_eq`). A bridge of the experiment gives two theories:
+## Fidelity
 
-* `DSB.sureTheory b`: the bridge read on threads (`rho`): a program that follows Sunday's Beauty
-  to the end of a life. It satisfies total probability (`totalProbability_sureTheory`) and,
-  with positive weights, regularity, so it **violates Simple Bayes**
-  (`not_simpleBayes_sureTheory`). The census breaks it on Tuesday (`census_tuesday`: `2/3`
-  against `1/2`) and keeps it on Sunday (`census_sunday`). The backward slot bridge, Armstrong's
-  "SIA over full future histories", breaks it on Sunday (`address_sunday`: `1/3`).
-* `DSB.haltTheory b`: the bridge read on every stage (`rhoAll`): a program that may stop.
-  `totalProbability_haltTheory_iff`: a nonnegative bridge satisfies Armstrong's law of total
-  probability iff it never stops before the end of a life. This is the semimeasure-defect
-  statement (the room labels exhaust the weight iff none sits on a stage that is not a leaf),
-  proved for this experiment only. The forward slot bridge
-  (`Problems.Duplication.forwardAddress`: follow Sunday's Beauty to a room, halt if it is empty)
-  satisfies Simple Bayes and regularity and violates total probability
-  (`forward_pair`): its probability of waking is `3/4` (`haltTheory_forward_monday`). Its
-  conditionals in heads are SIA's at every history of the experiment
-  (`haltTheory_forward_div_eq_sia`), and the desideratum it drops and the place it drops it
-  agree with Armstrong: "SIA breaks the law of total probability and the martingale from Sunday
-  to Monday".
-
-  The mechanism is not Armstrong's. This theory **is the census theory of his inert-duplicate
-  problem** (`haltTheory_forward_eq_inert_census`): values `1/2`, `1/4`, and `1/4` on a stream
-  that ends on Sunday. Of that move he writes that it "works (in as much as redefining the
-  problem to be a different problem can be considered to work) because they are not attacking
-  the mutual exclusivity of `h₁` and `h₂`, but the exhaustiveness". In Duplicate Sleeping Beauty
-  no agent has a history that ends on Sunday, so the forward theory fails total probability by
-  denying his key assumption 1 ("every history ends with Sleeping Beauty observing her room"),
-  not by failing additivity. A `Theory` cannot express "my history is exactly `h`", so "an
-  impossible event gets probability `0`" is not among the desiderata here.
-* `ofReal_rhoAll_eq_mixture`: in the vocabulary of `SOA/Stream`, the stream weight of a bridge
-  that may stop is the mixture of the streams of all stages, the stopped ones included.
-
-So the three desiderata sort the stream theories of this problem: a sure-to-continue bridge
-keeps total probability, and then drops Simple Bayes if its weights are positive on every copy
-(`not_simpleBayes_sureTheory`) or regularity if they vanish on one (`roomA_pair` keeps Simple
-Bayes that way); a bridge that stops drops total probability, and may or may not keep Simple
-Bayes (the forward slot bridge does). Nothing here is a statement about a universal machine's
-`M`.
+* Source claim: no `Q` for Duplicate Sleeping Beauty meets 1–3. Proved as stated
+  (`DSB.no_desiderata`), for real-valued `Q` without nonnegativity. Armstrong's argument is the
+  computation in `DSB.forced`.
+* The characterisation is not in the source. A footnote of the source says "the real result is
+  that any anthropic probability distribution [...] must break in some way"; the characterisation
+  says exactly which setups force a break. It is stated for probability theories; without
+  nonnegativity it is false (`signed_desiderata`).
+* "Probability theory" in `exists_desiderata_iff` means a nonnegative `Theory` meeting the three
+  desiderata as formalised. `TotalProbability` only quantifies over families exhaustive on whole
+  worlds, so when one life of a world is a proper prefix of another (an agent who stops observing
+  while a copy goes on), the histories past the end of the shorter life are constrained only by
+  Simple Bayes and regularity, and such a `Q` need not be additive on centred events. The faithful
+  reading is `Setup.LifeDesiderata`: a positive probability distribution on the agents, inducing
+  `Q` as a stream theory, additive over every split of a history by construction. Its
+  characterisation is `Setup.exists_lifeDesiderata_iff` (balance over the agents' lives on every
+  non-anthropic history they contain) with dual `Setup.exists_lifeDesiderata_iff_not_certificate`.
+  The two readings are equally satisfiable when no life is a proper prefix of another
+  (`Setup.exists_lifeDesiderata_iff_exists_desiderata`); `deadCopy_separates` gives a setup with
+  nested lives where the formal desiderata are satisfiable and the faithful ones are not. Nested
+  lives are necessary for a separation but not sufficient: inert duplication has nested lives and
+  is satisfiable under both readings (`desiderata_inert`, `inert_lifeDesiderata_census`).
+* Assumed: finitely many worlds, deterministic worlds, finitely many agents per world. Excluded:
+  infinite worlds (post III, `Armstrong/InfiniteWorlds.lean`).
+* Negative tests: `DSB.single_family_not_sufficient` (one family's multiplier system does not
+  decide satisfiability), `signed_desiderata` (the iff fails without nonnegativity) and
+  `deadCopy_separates` (the formal and faithful readings differ with nested lives).
+* Non-vacuity of both sides of the iff: `DSB.certificate_imbalance` (unsatisfiable),
+  `desiderata_symmetric`, `desiderata_inert`, `desiderata_birth` (satisfiable).
 
 ## Where the source has slips
 
 * The inert-duplicate footnote's `Q(h₁) = 3/4`, `Q(h₂) = 1/4` with `1/4` on the dead duplicate
   sums to `5/4` and contradicts the desiderata (`inert_not_three_quarters`); the census values
-  are `1/2, 1/4` (`inert_census_values`). Probably a typo for `1/2`.
+  are `1/2, 1/4` (`inert_census_values`). Probably a typo for `1/2`. Under the formal reading
+  the dead duplicate helps because its life `h₀` is minimal in the heads world, so the room labels
+  stop being inner there.
+  That mechanism belongs to the weak reading. Under the faithful reading
+  (`inert_lifeDesiderata_iff`) the heads world stays constrained at `h₁`, and a distribution works
+  iff the dead duplicate weighs exactly as much as the tails copy in room `B` (and the room-`A`
+  copies weigh the same). So `Q(dead) = Q(h₂)` and `Q(h₁) = 1 - 2 Q(h₂)`: the dead duplicate
+  pays for the extra tails copy.
 * Post II's chosen world-size example says a billion copies make the Monday probability of
   *heads* `10⁹/(10⁹ + 1)`; it is tails (`chosen_sia_billion`).
 
@@ -108,18 +164,23 @@ Bayes (the forward slot bridge does). Nothing here is a statement about a univer
 
 Post II's tl;dr reads "no reasonable probability theory can stay consistent across a
 duplication event". That is a claim about some duplication event (Duplicate Sleeping Beauty),
-and it is true. `Setup.desiderata_census_ofSplit` sharpens it: when every world splits into
-the same number of agents the census theory satisfies all three desiderata
-(`desiderata_symmetric`), so the obstruction needs branching that differs between worlds.
-Armstrong has the special case himself: his inert duplicates (`desiderata_inert`) make both
-worlds branch into two, and post II says "there are modifications of duplication problems
-which SIA handles perfectly fine".
+and it is true. `exists_desiderata_iff` says which duplication events: those whose minimal lives
+admit no positive balanced weighting. Uniform branching always admits one
+(`desiderata_census_ofSplit`); post II itself says "there are modifications of duplication
+problems which SIA handles perfectly fine".
 
 ## Not formalised
 
 Assumptions 1–5 of post I (counterfactual death, updating machines, Aumann agreement) are
 philosophical arguments for Simple Bayes; only the equivalence and the consistency are proved.
-Post III (infinite worlds, D-SIA) is a different module.
+
+## References
+
+* S. Armstrong, *I. Anthropic reasoning without duplicates is just standard Bayesian updating*;
+  *II. Anthropic reasoning with duplication is not consistent with the usual probability
+  properties*; *Simplifying the anthropic impossibility result*, LessWrong, 2026.
+* E. Stiemke, *Über positive Lösungen homogener linearer Gleichungen*, Math. Ann. 76 (1915)
+  340–342 (via `Armstrong/Stiemke.lean`).
 -/
 
 open Finset
@@ -495,6 +556,713 @@ theorem regular_outsider (S : Setup W O α) : Regular S (outsider S) := by
     (fun w _ => mul_nonneg (S.prior_pos w).le (Setup.occurs_nonneg w h)) hw)).ne'
   simp [Setup.occurs, hc, S.prior_pos w]
 
+/-! ## The characterisation: minimal lives and balanced weightings
+
+See the module docstring. -/
+
+namespace Setup
+
+variable [DecidableEq α] (S : Setup W O α)
+
+/-- The minimal lives of world `w`: complete lives of `w` of which no life of `w` is a proper
+prefix. -/
+def minLives (w : W) : Finset (List α) :=
+  ((S.present w).image (S.life w)).filter fun ℓ =>
+    ∀ o ∈ S.present w, S.life w o <+: ℓ → S.life w o = ℓ
+
+/-- The inner histories of `w`: the prefixes of its minimal lives. -/
+def inner (w : W) : Finset (List α) :=
+  (S.minLives w).biUnion fun ℓ => ℓ.inits.toFinset
+
+/-- The weight `v` puts on the minimal lives of `w` that pass through `h`. -/
+def mass (v : W → List α → ℝ) (w : W) (h : List α) : ℝ :=
+  ∑ ℓ ∈ S.minLives w, if h <+: ℓ then v w ℓ else 0
+
+/-- **The balance condition.** On every non-anthropic history `h`, the weight of the minimal lives
+through `h` is the same in every world in which `h` is inner. -/
+def Balanced (v : W → List α → ℝ) : Prop :=
+  ∀ h, S.NonAnthropic h → ∀ w w', h ∈ S.inner w → h ∈ S.inner w' → S.mass v w h = S.mass v w' h
+
+/-- A positive balanced weighting of the minimal lives. -/
+def BalancedSolvable : Prop :=
+  ∃ v : W → List α → ℝ, (∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) ∧ S.Balanced v
+
+variable {S}
+
+theorem mem_minLives {w : W} {ℓ : List α} :
+    ℓ ∈ S.minLives w ↔ (∃ o ∈ S.present w, S.life w o = ℓ) ∧
+      ∀ o ∈ S.present w, S.life w o <+: ℓ → S.life w o = ℓ := by
+  simp [minLives]
+
+theorem mem_inner {w : W} {h : List α} : h ∈ S.inner w ↔ ∃ ℓ ∈ S.minLives w, h <+: ℓ := by
+  simp [inner, List.mem_inits]
+
+/-- Distinct minimal lives are incomparable. -/
+theorem eq_of_prefix_of_mem_minLives {w : W} {ℓ ℓ' : List α} (hℓ : ℓ ∈ S.minLives w)
+    (hℓ' : ℓ' ∈ S.minLives w) (h : ℓ <+: ℓ') : ℓ = ℓ' := by
+  obtain ⟨⟨o, ho, rfl⟩, -⟩ := mem_minLives.1 hℓ
+  exact (mem_minLives.1 hℓ').2 o ho h
+
+/-- Every life passes through a minimal life. -/
+theorem exists_minLives_prefix {w : W} {o : O} (ho : o ∈ S.present w) :
+    ∃ ℓ ∈ S.minLives w, ℓ <+: S.life w o := by
+  obtain ⟨o', ho', hmin⟩ :=
+    ((S.present w).filter fun o' => S.life w o' <+: S.life w o).exists_min_image
+    (fun o' => (S.life w o').length) ⟨o, by simp [ho]⟩
+  rw [mem_filter] at ho'
+  refine ⟨S.life w o', mem_minLives.2 ⟨⟨o', ho'.1, rfl⟩, fun o'' ho'' hpre => ?_⟩, ho'.2⟩
+  exact hpre.eq_of_length (le_antisymm hpre.length_le
+    (hmin o'' (mem_filter.2 ⟨ho'', hpre.trans ho'.2⟩)))
+
+/-- The minimal lives of `w` are exclusive and exhaustive on `w`. -/
+theorem isPartitionOn_minLives (w : W) : S.IsPartitionOn {w} (S.minLives w) := by
+  refine ⟨fun f hf g hg h => eq_of_prefix_of_mem_minLives hf hg h, fun w' hw' o ho => ?_⟩
+  rw [mem_singleton] at hw'; subst hw'
+  exact exists_minLives_prefix ho
+
+theorem count_pos_of_mem_inner {w : W} {h : List α} (hh : h ∈ S.inner w) : 0 < S.count w h := by
+  obtain ⟨ℓ, hℓ, hpre⟩ := mem_inner.1 hh
+  obtain ⟨⟨o, ho, rfl⟩, -⟩ := mem_minLives.1 hℓ
+  exact (S.coherent w h).2 ⟨o, ho, hpre⟩
+
+theorem mass_nonneg {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) (w : W)
+    (h : List α) : 0 ≤ S.mass v w h :=
+  sum_nonneg fun ℓ hℓ => by split_ifs <;> [exact (hv w ℓ hℓ).le; exact le_rfl]
+
+theorem mass_pos {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) {w : W}
+    {h : List α} (hh : h ∈ S.inner w) : 0 < S.mass v w h := by
+  obtain ⟨ℓ, hℓ, hpre⟩ := mem_inner.1 hh
+  exact sum_pos' (fun ℓ hℓ => by split_ifs <;> [exact (hv w ℓ hℓ).le; exact le_rfl])
+    ⟨ℓ, hℓ, by simp [hpre, hv w ℓ hℓ]⟩
+
+/-- A history through which some life of `w` passes, and which lies in a partition on `w`, is
+inner: it cannot extend a minimal life. -/
+theorem mem_inner_of_mem_partition {E : Finset W} {F : Finset (List α)} (hF : S.IsPartitionOn E F)
+    {w : W} (hw : w ∈ E) {f : List α} (hf : f ∈ F) (hc : 0 < S.count w f) : f ∈ S.inner w := by
+  obtain ⟨o, ho, hfo⟩ := (S.coherent w f).1 hc
+  obtain ⟨m, hm, hmo⟩ := exists_minLives_prefix ho
+  rcases List.prefix_or_prefix_of_prefix hfo hmo with h | h
+  · exact mem_inner.2 ⟨m, hm, h⟩
+  · obtain ⟨⟨o', ho', hlife⟩, -⟩ := mem_minLives.1 hm
+    obtain ⟨g, hg, hgo⟩ := hF.2 w hw o' ho'
+    rw [hlife] at hgo
+    have := hF.1 g hg f hf (hgo.trans h)
+    subst this
+    exact mem_inner.2 ⟨m, hm, hgo⟩
+
+end Setup
+
+/-! ### Necessity -/
+
+section Necessity
+
+variable [DecidableEq α] [DecidableEq W] {S : Setup W O α} {Q : Theory W α}
+
+/-- **Total probability is additivity over the minimal lives.** At an inner history `h` of `w`,
+`Q({w}, h)` is the sum of `Q({w}, ℓ)` over the minimal lives `ℓ` of `w` through `h`. -/
+theorem singleton_eq_mass (hTP : TotalProbability S Q) {w : W} {h : List α}
+    (hh : h ∈ S.inner w) : Q {w} h = S.mass (fun w ℓ => Q {w} ℓ) w h := by
+  obtain ⟨-, -, hLTP⟩ := hTP
+  set L := S.minLives w
+  have hL := hLTP {w} L (Setup.isPartitionOn_minLives w)
+  have hnot : h ∉ L.filter fun ℓ => ¬ h <+: ℓ := by simp
+  have hC : S.IsPartitionOn {w} (insert h (L.filter fun ℓ => ¬ h <+: ℓ)) := by
+    obtain ⟨ℓ₀, hℓ₀, hpre₀⟩ := Setup.mem_inner.1 hh
+    refine ⟨fun f hf g hg hfg => ?_, fun w' hw' o ho => ?_⟩
+    · simp only [mem_insert, mem_filter] at hf hg
+      rcases hf with rfl | ⟨hf, hf'⟩ <;> rcases hg with rfl | ⟨hg, hg'⟩
+      · rfl
+      · exact absurd hfg hg'
+      · exact absurd (Setup.eq_of_prefix_of_mem_minLives hf hℓ₀ (hfg.trans hpre₀) ▸ hpre₀) hf'
+      · exact Setup.eq_of_prefix_of_mem_minLives hf hg hfg
+    · rw [mem_singleton] at hw'; subst hw'
+      obtain ⟨m, hm, hmo⟩ := Setup.exists_minLives_prefix ho
+      by_cases hhm : h <+: m
+      · exact ⟨h, mem_insert_self _ _, hhm.trans hmo⟩
+      · exact ⟨m, mem_insert_of_mem (mem_filter.2 ⟨hm, hhm⟩), hmo⟩
+  have h2 := hLTP {w} _ hC
+  rw [sum_insert hnot] at h2
+  have h3 := sum_filter_add_sum_filter_not L (fun ℓ => h <+: ℓ) fun ℓ => Q {w} ℓ
+  rw [sum_filter] at h3
+  simp only [Setup.mass]
+  linarith
+
+/-- **Necessity.** A nonnegative theory satisfying the three desiderata gives a positive balanced
+weighting of the minimal lives: `v w ℓ = Q({w}, ℓ) / p(w)`. -/
+theorem balancedSolvable_of_desiderata (hQ : Desiderata S Q) (hnn : ∀ E h, 0 ≤ Q E h) :
+    S.BalancedSolvable := by
+  obtain ⟨hSB, hReg, hTP⟩ := hQ
+  refine ⟨fun w ℓ => Q {w} ℓ / S.prior w, fun w ℓ hℓ => ?_, fun h hna w w' hw hw' => ?_⟩
+  · refine div_pos (lt_of_le_of_ne (hnn _ _) (hReg {w} ℓ ⟨w, mem_singleton_self w,
+      Setup.count_pos_of_mem_inner (Setup.mem_inner.2 ⟨ℓ, hℓ, List.prefix_rfl⟩)⟩).symm)
+      (S.prior_pos w)
+  · have key : ∀ u, h ∈ S.inner u → S.mass (fun w ℓ => Q {w} ℓ / S.prior w) u h =
+        Q univ h / S.evidence h := fun u hu => by
+      have hc := Setup.count_pos_of_mem_inner hu
+      have e1 : S.mass (fun w ℓ => Q {w} ℓ / S.prior w) u h =
+          S.mass (fun w ℓ => Q {w} ℓ) u h / S.prior u := by
+        simp only [Setup.mass, sum_div]
+        exact sum_congr rfl fun ℓ _ => by split_ifs <;> simp
+      rw [e1, ← singleton_eq_mass hTP hu, hSB h hna ⟨u, hc⟩, Setup.bayes, sum_singleton,
+        Setup.occurs_eq_one hc]
+      have := (S.prior_pos u).ne'
+      field_simp
+    rw [key w hw, key w' hw']
+
+end Necessity
+
+/-! ### Sufficiency -/
+
+namespace Setup
+
+variable [DecidableEq α] (S : Setup W O α)
+
+open Classical in
+/-- The common mass of `v` at `h`, read in some world where `h` is inner (`1` if there is none). -/
+noncomputable def commonMass (v : W → List α → ℝ) (h : List α) : ℝ :=
+  if hh : ∃ w, h ∈ S.inner w then S.mass v hh.choose h else 1
+
+open Classical in
+/-- The weights of the theory built from a balanced weighting `v`: `p(w)` times the mass of `v`
+at the inner histories of `w`, `p(w)` times the common mass at the histories of `w` that extend a
+minimal life, `0` elsewhere. -/
+noncomputable def balancedWeight (v : W → List α → ℝ) (w : W) (h : List α) : ℝ :=
+  if h ∈ S.inner w then S.prior w * S.mass v w h
+  else if 0 < S.count w h then S.prior w * S.commonMass v h else 0
+
+variable {S}
+
+theorem mass_eq_commonMass {v : W → List α → ℝ} (hb : S.Balanced v) {h : List α}
+    (hna : S.NonAnthropic h) {w : W} (hw : h ∈ S.inner w) : S.mass v w h = S.commonMass v h := by
+  have hh : ∃ w, h ∈ S.inner w := ⟨w, hw⟩
+  rw [commonMass, dite_eq_left_of_eq_true (eq_true hh)]
+  exact hb h hna w _ hw hh.choose_spec
+
+theorem commonMass_pos {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ)
+    (h : List α) : 0 < S.commonMass v h := by
+  unfold commonMass
+  split_ifs with hh
+  · exact mass_pos hv hh.choose_spec
+  · exact one_pos
+
+theorem balancedWeight_nonneg {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ)
+    (w : W) (h : List α) : 0 ≤ S.balancedWeight v w h := by
+  unfold balancedWeight
+  split_ifs
+  · exact mul_nonneg (S.prior_pos w).le (mass_nonneg hv w h)
+  · exact mul_nonneg (S.prior_pos w).le (commonMass_pos hv h).le
+  · exact le_rfl
+
+theorem balancedWeight_pos {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ)
+    {w : W} {h : List α} (hc : 0 < S.count w h) : 0 < S.balancedWeight v w h := by
+  unfold balancedWeight
+  split_ifs with hi
+  · exact mul_pos (S.prior_pos w) (mass_pos hv hi)
+  · exact mul_pos (S.prior_pos w) (commonMass_pos hv h)
+
+/-- On a partition, the weights add up to the weight of the empty history. -/
+theorem sum_balancedWeight_of_isPartitionOn {v : W → List α → ℝ} {E : Finset W}
+    {F : Finset (List α)} (hF : S.IsPartitionOn E F) {w : W} (hw : w ∈ E) :
+    ∑ f ∈ F, S.balancedWeight v w f = S.balancedWeight v w [] := by
+  have hall : ∀ f, f ∈ F ∨ f = [] → S.balancedWeight v w f = S.prior w * S.mass v w f := by
+    rintro f hf
+    unfold balancedWeight
+    split_ifs with hi hc
+    · rfl
+    · refine absurd ?_ hi
+      rcases hf with hf | rfl
+      · exact mem_inner_of_mem_partition hF hw hf hc
+      · obtain ⟨o, ho, -⟩ := (S.coherent w []).1 hc
+        obtain ⟨m, hm, -⟩ := exists_minLives_prefix ho
+        exact mem_inner.2 ⟨m, hm, List.nil_prefix⟩
+    · symm
+      refine mul_eq_zero_of_right _ (sum_eq_zero fun ℓ hℓ => ite_eq_right fun hpre => hi ?_)
+      exact mem_inner.2 ⟨ℓ, hℓ, hpre⟩
+  rw [sum_congr rfl fun f hf => hall f (.inl hf), hall [] (.inr rfl), ← mul_sum]
+  congr 1
+  simp only [mass, List.nil_prefix, ite_true]
+  rw [sum_comm]
+  refine sum_congr rfl fun ℓ hℓ => ?_
+  obtain ⟨⟨o, ho, rfl⟩, -⟩ := mem_minLives.1 hℓ
+  exact sum_ite_prefix_of_isPartitionOn hF hw ho _
+
+end Setup
+
+section Sufficiency
+
+variable [DecidableEq α] [DecidableEq W] {S : Setup W O α}
+
+omit [DecidableEq W] in
+/-- The theory of any balanced weighting, of any sign, satisfies Simple Bayes. -/
+theorem simpleBayes_balancedWeight {v : W → List α → ℝ} (hb : S.Balanced v) :
+    SimpleBayes S (Theory.ofWeights (S.balancedWeight v)) := by
+  refine simpleBayes_ofWeights fun h hna _ => ⟨S.commonMass v h, fun w => ?_⟩
+  unfold Setup.balancedWeight
+  split_ifs with hi hc
+  · rw [Setup.occurs_eq_one (Setup.count_pos_of_mem_inner hi),
+      Setup.mass_eq_commonMass hb hna hi]; ring
+  · rw [Setup.occurs_eq_one hc]; ring
+  · simp [Setup.occurs, hc]
+
+/-- The theory of any weighting of the minimal lives, of any sign and balanced or not, satisfies
+total probability once its total weight is nonzero. -/
+theorem totalProbability_balancedWeight {v : W → List α → ℝ}
+    (hZ : ∑ w, S.balancedWeight v w [] ≠ 0) :
+    TotalProbability S (Theory.ofWeights (S.balancedWeight v)) :=
+  totalProbability_ofWeights hZ fun _ _ hF _ hw => Setup.sum_balancedWeight_of_isPartitionOn hF hw
+
+/-- **Sufficiency.** A positive balanced weighting of the minimal lives of a setup with at least
+one agent gives a nonnegative theory satisfying the three desiderata. -/
+theorem desiderata_ofWeights_balancedWeight {v : W → List α → ℝ}
+    (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) (hb : S.Balanced v)
+    (hne : ∃ w, (S.present w).Nonempty) :
+    Desiderata S (Theory.ofWeights (S.balancedWeight v)) ∧
+      ∀ E h, 0 ≤ Theory.ofWeights (S.balancedWeight v) E h := by
+  obtain ⟨w₀, o₀, ho₀⟩ := hne
+  have hc₀ : 0 < S.count w₀ [] := (S.coherent w₀ []).2 ⟨o₀, ho₀, List.nil_prefix⟩
+  have hZ : 0 < ∑ w, S.balancedWeight v w [] :=
+    lt_of_lt_of_le (Setup.balancedWeight_pos hv hc₀)
+      (single_le_sum (fun w _ => Setup.balancedWeight_nonneg hv w []) (mem_univ w₀))
+  refine ⟨⟨simpleBayes_balancedWeight hb,
+    regular_ofWeights (Setup.balancedWeight_nonneg hv) (fun _ _ => Setup.balancedWeight_pos hv)
+      ⟨w₀, hc₀⟩, totalProbability_balancedWeight hZ.ne'⟩, fun E h => ?_⟩
+  exact div_nonneg (sum_nonneg fun w _ => Setup.balancedWeight_nonneg hv w h) hZ.le
+
+/-- **Armstrong's desiderata, characterised.** A finite deterministic setup admits a
+theory (a nonnegative `Q`) with Simple Bayes, regularity and total probability iff it has an agent
+and its minimal lives carry positive weights `v` that are *balanced*: on every non-anthropic
+history `h`, the weight of the minimal lives through `h` is the same in every world in which `h`
+is inner. -/
+theorem exists_desiderata_iff :
+    (∃ Q : Theory W α, Desiderata S Q ∧ ∀ E h, 0 ≤ Q E h) ↔
+      (∃ w, (S.present w).Nonempty) ∧ S.BalancedSolvable := by
+  constructor
+  · rintro ⟨Q, hQ, hnn⟩
+    refine ⟨?_, balancedSolvable_of_desiderata hQ hnn⟩
+    by_contra hne
+    simp only [not_exists, Finset.not_nonempty_iff_eq_empty] at hne
+    obtain ⟨-, -, hQ1, -, hLTP⟩ := hQ
+    have := hLTP univ ∅ ⟨by simp, fun w _ o ho => by simp [hne w] at ho⟩
+    rw [sum_empty, hQ1] at this
+    exact zero_ne_one this
+  · rintro ⟨hne, v, hv, hb⟩
+    exact ⟨_, desiderata_ofWeights_balancedWeight hv hb hne⟩
+
+end Sufficiency
+
+/-! ### The dual: duplication-imbalance certificates
+
+The duality is proved once for a *leaf system*: in each world `w` a finite set `Λ w` of leaves,
+leaf `i` labelled by a history `lab w i`, and a set `P` of constrained histories. It is used twice:
+with the minimal lives (here) and with the agents' lives (the faithful version below). -/
+
+section LeafSystem
+
+variable [DecidableEq α] {κ : Type*} (Λ : W → Finset κ) (lab : W → κ → List α)
+  (P : List α → Prop)
+
+/-- The histories of `w` that some leaf passes through. -/
+def leafSupport (w : W) : Finset (List α) := (Λ w).biUnion fun i => (lab w i).inits.toFinset
+
+/-- The weight `v` puts on the leaves of `w` through `h`. -/
+def leafMass (v : W → κ → ℝ) (w : W) (h : List α) : ℝ :=
+  ∑ i ∈ Λ w, if h <+: lab w i then v w i else 0
+
+/-- On every constrained history, the mass is the same in every world it is supported in. -/
+def LeafBalanced (v : W → κ → ℝ) : Prop :=
+  ∀ h, P h → ∀ w w', h ∈ leafSupport Λ lab w → h ∈ leafSupport Λ lab w' →
+    leafMass Λ lab v w h = leafMass Λ lab v w' h
+
+/-- The Stiemke dual of a positive balanced weighting: signed weights on the incidences
+"constrained `h` is supported in `w`", cancelling across worlds for each `h`, under which every
+leaf collects a nonnegative total along its prefixes and some leaf a positive one. -/
+def LeafCertificate (y : W → List α → ℝ) : Prop :=
+  (∀ w h, y w h ≠ 0 → P h ∧ h ∈ leafSupport Λ lab w) ∧ (∀ h, ∑ w, y w h = 0) ∧
+    (∀ w, ∀ i ∈ Λ w, 0 ≤ ∑ h ∈ (lab w i).inits.toFinset, y w h) ∧
+    ∃ w, ∃ i ∈ Λ w, 0 < ∑ h ∈ (lab w i).inits.toFinset, y w h
+
+/-- The leaves, as pairs `(w, i)`. -/
+def leafPairs : Finset (Σ _ : W, κ) := univ.sigma Λ
+
+/-- The total `y` gives to the leaf `i` along its prefixes. -/
+def pathSum (y : W → List α → ℝ) (i : leafPairs Λ) : ℝ :=
+  ∑ h ∈ (lab i.1.1 i.1.2).inits.toFinset, y i.1.1 h
+
+/-- The path totals of the signed weights that are supported on constrained incidences and cancel
+across worlds. -/
+def pathSpace : Submodule ℝ (leafPairs Λ → ℝ) where
+  carrier := {z | ∃ y : W → List α → ℝ, (∀ w h, y w h ≠ 0 → P h ∧ h ∈ leafSupport Λ lab w) ∧
+    (∀ h, ∑ w, y w h = 0) ∧ z = pathSum Λ lab y}
+  add_mem' := by
+    rintro _ _ ⟨y, hy, hy', rfl⟩ ⟨y', hz, hz', rfl⟩
+    refine ⟨y + y', fun w h hne => ?_, fun h => ?_, ?_⟩
+    · by_cases h1 : y w h = 0
+      · exact hz w h fun h2 => hne (by simp [h1, h2])
+      · exact hy w h h1
+    · simp [sum_add_distrib, hy' h, hz' h]
+    · funext i; simp [pathSum, sum_add_distrib]
+  zero_mem' := ⟨0, by simp, by simp, by funext i; simp [pathSum]⟩
+  smul_mem' := by
+    rintro c _ ⟨y, hy, hy', rfl⟩
+    refine ⟨c • y, fun w h hne => hy w h fun h0 => hne (by simp [h0]), fun h => ?_, ?_⟩
+    · simp [← mul_sum, hy' h]
+    · funext i; simp [pathSum, mul_sum]
+
+open Classical in
+/-- The common mass at `h`, read in some world supporting `h` (`1` if there is none). -/
+noncomputable def leafCommon (v : W → κ → ℝ) (h : List α) : ℝ :=
+  if hh : ∃ w, h ∈ leafSupport Λ lab w then leafMass Λ lab v hh.choose h else 1
+
+variable {Λ lab P}
+
+omit [Fintype W] in
+theorem mem_leafSupport {w : W} {h : List α} :
+    h ∈ leafSupport Λ lab w ↔ ∃ i ∈ Λ w, h <+: lab w i := by
+  simp [leafSupport, List.mem_inits]
+
+theorem leafMass_eq_leafCommon {v : W → κ → ℝ} (hb : LeafBalanced Λ lab P v) {h : List α}
+    (hP : P h) {w : W} (hw : h ∈ leafSupport Λ lab w) :
+    leafMass Λ lab v w h = leafCommon Λ lab v h := by
+  have hh : ∃ w, h ∈ leafSupport Λ lab w := ⟨w, hw⟩
+  rw [leafCommon, dite_eq_left_of_eq_true (eq_true hh)]
+  exact hb h hP w _ hw hh.choose_spec
+
+/-- Pairing a weighting with the path totals of `y` sums `y` against the masses. -/
+theorem sum_mul_pathSum (v : W → κ → ℝ) (y : W → List α → ℝ) :
+    ∑ i : leafPairs Λ, v i.1.1 i.1.2 * pathSum Λ lab y i =
+      ∑ w, ∑ h ∈ leafSupport Λ lab w, y w h * leafMass Λ lab v w h := by
+  simp only [pathSum]
+  rw [sum_coe_sort (leafPairs Λ)
+    (fun i => v i.1 i.2 * ∑ h ∈ (lab i.1 i.2).inits.toFinset, y i.1 h), leafPairs, sum_sigma]
+  refine sum_congr rfl fun w _ => ?_
+  have hinits : ∀ i ∈ Λ w, ∑ h ∈ (lab w i).inits.toFinset, y w h =
+      ∑ h ∈ leafSupport Λ lab w, if h <+: lab w i then y w h else 0 := by
+    intro i hi
+    rw [← sum_filter]
+    congr 1
+    ext h
+    simp only [List.mem_toFinset, List.mem_inits, mem_filter, mem_leafSupport]
+    exact ⟨fun hp => ⟨⟨i, hi, hp⟩, hp⟩, fun hp => hp.2⟩
+  rw [sum_congr rfl fun i hi => by rw [hinits i hi]]
+  simp only [leafMass, mul_sum, mul_ite, mul_zero]
+  rw [sum_comm]
+  exact sum_congr rfl fun h _ => sum_congr rfl fun i _ => by split_ifs <;> ring
+
+/-- Balance is orthogonality to the path space. -/
+theorem leafBalanced_iff_forall_pathSpace (v : W → κ → ℝ) :
+    LeafBalanced Λ lab P v ↔
+      ∀ z ∈ pathSpace Λ lab P, ∑ i : leafPairs Λ, v i.1.1 i.1.2 * z i = 0 := by
+  constructor
+  · rintro hb _ ⟨y, hy, hy', rfl⟩
+    rw [sum_mul_pathSum]
+    set U := univ.biUnion (leafSupport Λ lab)
+    have hext : ∀ w, ∑ h ∈ leafSupport Λ lab w, y w h * leafMass Λ lab v w h =
+        ∑ h ∈ U, y w h * leafCommon Λ lab v h := by
+      intro w
+      rw [← sum_subset (subset_biUnion_of_mem (leafSupport Λ lab) (mem_univ w))]
+      · refine sum_congr rfl fun h hh => ?_
+        by_cases h0 : y w h = 0
+        · simp [h0]
+        · rw [leafMass_eq_leafCommon hb (hy w h h0).1 hh]
+      · intro h _ hh
+        by_cases h0 : y w h = 0
+        · simp [h0]
+        · exact absurd (hy w h h0).2 hh
+    rw [sum_congr rfl fun w _ => hext w, sum_comm]
+    exact sum_eq_zero fun h _ => by rw [← sum_mul, hy' h, zero_mul]
+  · intro horth h hP w w' hw hw'
+    classical
+    let y : W → List α → ℝ := fun u k =>
+      if k = h then (if u = w then 1 else 0) - (if u = w' then 1 else 0) else 0
+    have hy : ∀ u k, y u k ≠ 0 → P k ∧ k ∈ leafSupport Λ lab u := by
+      intro u k hne
+      by_cases hk : k = h
+      · subst hk
+        refine ⟨hP, ?_⟩
+        by_cases hu : u = w
+        · exact hu ▸ hw
+        by_cases hu' : u = w'
+        · exact hu' ▸ hw'
+        · simp [y, hu, hu'] at hne
+      · simp [y, hk] at hne
+    have hy' : ∀ k, ∑ u, y u k = 0 := by
+      intro k
+      by_cases hk : k = h
+      · simp [y, hk, sum_sub_distrib]
+      · simp [y, hk]
+    have := horth _ ⟨y, hy, hy', rfl⟩
+    rw [sum_mul_pathSum] at this
+    have e : ∀ u, ∑ k ∈ leafSupport Λ lab u, y u k * leafMass Λ lab v u k =
+        ((if u = w then 1 else 0) - (if u = w' then 1 else 0)) * leafMass Λ lab v u h := by
+      intro u
+      simp only [y, ite_mul, zero_mul]
+      rw [sum_ite_eq']
+      by_cases hu : h ∈ leafSupport Λ lab u
+      · rw [ite_eq_left hu]
+      · have h1 : u ≠ w := fun e => hu (e ▸ hw)
+        have h2 : u ≠ w' := fun e => hu (e ▸ hw')
+        simp [hu, h1, h2]
+    simp only [e, sub_mul, ite_mul, one_mul, zero_mul, sum_sub_distrib, sum_ite_eq',
+      mem_univ, ite_true] at this
+    linarith
+
+/-- **Positive balanced weightings and certificates are dual** (Stiemke). -/
+theorem exists_leafBalanced_iff_not_certificate :
+    (∃ v : W → κ → ℝ, (∀ w, ∀ i ∈ Λ w, 0 < v w i) ∧ LeafBalanced Λ lab P v) ↔
+      ¬ ∃ y, LeafCertificate Λ lab P y := by
+  classical
+  have hst := exists_pos_orthogonal_iff (pathSpace Λ lab P)
+  constructor
+  · rintro ⟨v, hv, hb⟩ ⟨y, hy, hy', hnn, w, i, hi, hpos⟩
+    have hz := (hst.1 ⟨fun j => v j.1.1 j.1.2, fun j => hv _ _ (mem_sigma.1 j.2).2,
+      (leafBalanced_iff_forall_pathSpace v).1 hb⟩) _ ⟨y, hy, hy', rfl⟩
+      (fun j => hnn _ _ (mem_sigma.1 j.2).2)
+    have := congrFun hz ⟨⟨w, i⟩, mem_sigma.2 ⟨mem_univ w, hi⟩⟩
+    simp only [pathSum, Pi.zero_apply] at this
+    exact hpos.ne' this
+  · intro hno
+    obtain ⟨x, hx, horth⟩ := hst.2 fun z ⟨y, hy, hy', hz⟩ hnn => by
+      subst hz
+      by_contra hne
+      obtain ⟨j, hj⟩ := Function.ne_iff.1 hne
+      exact hno ⟨y, hy, hy', fun w i hi => hnn ⟨⟨w, i⟩, mem_sigma.2 ⟨mem_univ w, hi⟩⟩,
+        j.1.1, j.1.2, (mem_sigma.1 j.2).2, lt_of_le_of_ne (hnn j) (Ne.symm hj)⟩
+    let v : W → κ → ℝ := fun w i =>
+      if hi : (⟨w, i⟩ : Σ _ : W, κ) ∈ leafPairs Λ then x ⟨_, hi⟩ else 1
+    have hvx : ∀ j : leafPairs Λ, v j.1.1 j.1.2 = x j := fun j => by simp [v, j.2]
+    refine ⟨v, fun w i hi => ?_, (leafBalanced_iff_forall_pathSpace v).2 fun z hz => ?_⟩
+    · have hmem : (⟨w, i⟩ : Σ _ : W, κ) ∈ leafPairs Λ := mem_sigma.2 ⟨mem_univ w, hi⟩
+      simp only [v, hmem, ↓reduceDIte]
+      exact hx _
+    · simp only [hvx]; exact horth z hz
+
+end LeafSystem
+
+namespace Setup
+
+variable [DecidableEq α] (S : Setup W O α)
+
+/-- **A duplication-imbalance certificate** (the Stiemke dual of `BalancedSolvable`). A signed
+weight `y w h` on the incidences "the non-anthropic history `h` is inner in world `w`", which
+cancels across the worlds for each history, under which every minimal life collects a
+nonnegative total along its prefixes, and some minimal life a positive one. -/
+def Certificate (y : W → List α → ℝ) : Prop :=
+  LeafCertificate S.minLives (fun _ ℓ => ℓ) S.NonAnthropic y
+
+variable {S}
+
+/-- **Balanced weightings and certificates are dual** (Stiemke). A positive balanced weighting of
+the minimal lives exists iff there is no duplication-imbalance certificate. -/
+theorem balancedSolvable_iff_not_certificate :
+    S.BalancedSolvable ↔ ¬ ∃ y, S.Certificate y :=
+  exists_leafBalanced_iff_not_certificate
+
+/-- **Armstrong's desiderata, dual form.** A setup with an agent admits a nonnegative theory with
+Simple Bayes, regularity and total probability iff it has no duplication-imbalance certificate. -/
+theorem exists_desiderata_iff_not_certificate [DecidableEq W] :
+    (∃ Q : Theory W α, Desiderata S Q ∧ ∀ E h, 0 ≤ Q E h) ↔
+      (∃ w, (S.present w).Nonempty) ∧ ¬ ∃ y, S.Certificate y := by
+  rw [exists_desiderata_iff, balancedSolvable_iff_not_certificate]
+
+end Setup
+
+/-! ## The faithful version: probability distributions on lives
+
+Armstrong's `Q` is a probability distribution over "which world, and which agent am I". Each agent
+of a world is one atom: the agent with life `ℓ`. A probability distribution on these atoms induces
+`Q(E, h)` as the weight of the atoms in `E`-worlds whose life passes through `h`. That is a stream
+theory `Setup.streamTheory a`, and it is finitely additive on centred events by construction: the
+weight through `h` is the weight that stops at `h` plus the weight through each continuation.
+Regularity for atoms says every agent has positive weight. A `LifeDesiderata` theory is such a
+distribution whose induced `Q` also satisfies the three desiderata.
+
+`TotalProbability` alone is weaker. It only sees families exhaustive on whole worlds, so it does not
+constrain the histories past the end of a life that another life of the same world extends
+(`deadCopy` below). -/
+
+namespace Setup
+
+variable [DecidableEq α] (S : Setup W O α)
+
+/-- **The faithful desiderata**: `a` weighs every agent positively, and the theory it induces on
+centred events satisfies Simple Bayes, regularity and total probability. -/
+def LifeDesiderata [DecidableEq W] (a : W → O → ℝ) : Prop :=
+  (∀ w, ∀ o ∈ S.present w, 0 < a w o) ∧ Desiderata S (S.streamTheory a)
+
+/-- Balance over the agents' lives: on every non-anthropic history `h`, the weight of the agents
+through `h` is the same in every world containing `h`. -/
+def LifeBalanced (v : W → O → ℝ) : Prop :=
+  LeafBalanced S.present S.life S.NonAnthropic v
+
+/-- A positive balanced weighting of the agents. -/
+def LifeBalancedSolvable : Prop :=
+  ∃ v : W → O → ℝ, (∀ w, ∀ o ∈ S.present w, 0 < v w o) ∧ S.LifeBalanced v
+
+/-- A duplication-imbalance certificate for the agents' lives. -/
+def LifeCertificate (y : W → List α → ℝ) : Prop :=
+  LeafCertificate S.present S.life S.NonAnthropic y
+
+variable {S}
+
+theorem mem_leafSupport_lives {w : W} {h : List α} :
+    h ∈ leafSupport S.present S.life w ↔ 0 < S.count w h := by
+  rw [mem_leafSupport, S.coherent]
+
+theorem through_eq_leafMass (a : W → O → ℝ) (w : W) (h : List α) :
+    S.through a w h = leafMass S.present S.life a w h := rfl
+
+theorem through_eq_zero {a : W → O → ℝ} {w : W} {h : List α} (hc : ¬ 0 < S.count w h) :
+    S.through a w h = 0 :=
+  sum_eq_zero fun o ho => ite_eq_right fun hp => hc ((S.coherent w h).2 ⟨o, ho, hp⟩)
+
+/-- **The faithful desiderata, per weighting.** For positive weights on the agents of a setup with
+an agent, the induced theory satisfies the three desiderata iff the weights divided by the prior
+are balanced over the agents' lives. -/
+theorem lifeDesiderata_iff [DecidableEq W] {a : W → O → ℝ} (ha : ∀ w, ∀ o ∈ S.present w, 0 < a w o)
+    (hne : ∃ w, (S.present w).Nonempty) :
+    S.LifeDesiderata a ↔ S.LifeBalanced fun w o => a w o / S.prior w := by
+  have hZ := sum_through_nil_pos ha hne
+  have hdiv : ∀ w h, leafMass S.present S.life (fun w o => a w o / S.prior w) w h =
+      S.through a w h / S.prior w := fun w h => by
+    simp only [leafMass, through, sum_div]
+    exact sum_congr rfl fun o _ => by split_ifs <;> simp
+  constructor
+  · rintro ⟨-, hSB, -, -⟩ h hna w w' hw hw'
+    rw [mem_leafSupport_lives] at hw hw'
+    have key : ∀ u, 0 < S.count u h → S.through a u h / S.prior u =
+        (∑ w, S.through a w []) * (S.streamTheory a univ h / S.evidence h) := fun u hu => by
+      have e := hSB h hna ⟨u, hu⟩ {u}
+      simp only [streamTheory, Theory.ofWeights, sum_singleton, bayes, occurs_eq_one hu,
+        mul_one] at e
+      have := (S.prior_pos u).ne'
+      have := (evidence_pos ⟨u, hu⟩ : 0 < S.evidence h).ne'
+      rw [div_eq_iff hZ.ne'] at e
+      simp only [streamTheory, Theory.ofWeights]
+      rw [e]
+      field_simp
+    rw [hdiv, hdiv, key w hw, key w' hw']
+  · intro hb
+    refine ⟨ha, simpleBayes_streamTheory fun h hna ⟨w₀, hw₀⟩ => ⟨S.through a w₀ h / S.prior w₀,
+      fun w => ?_⟩, regular_streamTheory ha hne, totalProbability_streamTheory _ hZ.ne'⟩
+    by_cases hc : 0 < S.count w h
+    · have := hb h hna w w₀ (mem_leafSupport_lives.2 hc) (mem_leafSupport_lives.2 hw₀)
+      rw [hdiv, hdiv, div_eq_iff (S.prior_pos w).ne'] at this
+      rw [occurs_eq_one hc, this]; ring
+    · rw [through_eq_zero hc, occurs, ite_eq_right hc]; ring
+
+/-- **The faithful characterisation.** A setup admits a probability distribution on its agents
+whose induced theory satisfies Simple Bayes, regularity and total probability iff it has an agent
+and a positive weighting of the agents that is balanced over their lives. -/
+theorem exists_lifeDesiderata_iff [DecidableEq W] :
+    (∃ a, S.LifeDesiderata a) ↔ (∃ w, (S.present w).Nonempty) ∧ S.LifeBalancedSolvable := by
+  constructor
+  · rintro ⟨a, ha, hQ⟩
+    have hne : ∃ w, (S.present w).Nonempty := by
+      by_contra hne
+      simp only [not_exists, Finset.not_nonempty_iff_eq_empty] at hne
+      have h1 := hQ.2.2.1
+      simp [streamTheory, Theory.ofWeights, through, hne] at h1
+    exact ⟨hne, _, fun w o ho => div_pos (ha w o ho) (S.prior_pos w),
+      (lifeDesiderata_iff ha hne).1 ⟨ha, hQ⟩⟩
+  · rintro ⟨hne, v, hv, hb⟩
+    have ha : ∀ w, ∀ o ∈ S.present w, 0 < S.prior w * v w o := fun w o ho =>
+      mul_pos (S.prior_pos w) (hv w o ho)
+    refine ⟨_, (lifeDesiderata_iff ha hne).2 ?_⟩
+    have : (fun w o => S.prior w * v w o / S.prior w) = v := by
+      funext w o; field_simp [(S.prior_pos w).ne']
+    rwa [this]
+
+/-- **The faithful characterisation, dual form.** -/
+theorem exists_lifeDesiderata_iff_not_certificate [DecidableEq W] :
+    (∃ a, S.LifeDesiderata a) ↔ (∃ w, (S.present w).Nonempty) ∧ ¬ ∃ y, S.LifeCertificate y := by
+  rw [exists_lifeDesiderata_iff]
+  exact and_congr_right fun _ => exists_leafBalanced_iff_not_certificate
+
+/-- A faithful theory is a nonnegative theory satisfying the desiderata. -/
+theorem desiderata_of_lifeDesiderata [DecidableEq W] {a : W → O → ℝ} (h : S.LifeDesiderata a) :
+    Desiderata S (S.streamTheory a) ∧ ∀ E k, 0 ≤ S.streamTheory a E k := by
+  refine ⟨h.2, fun E k => div_nonneg (sum_nonneg fun w _ => through_nonneg h.1 w k)
+    (sum_nonneg fun w _ => through_nonneg h.1 w [])⟩
+
+/-- No life of a world is a proper prefix of another life of the same world. -/
+def NoNestedLives : Prop :=
+  ∀ w, ∀ o ∈ S.present w, ∀ o' ∈ S.present w, S.life w o <+: S.life w o' → S.life w o = S.life w o'
+
+theorem minLives_eq_image (hS : S.NoNestedLives) (w : W) :
+    S.minLives w = (S.present w).image (S.life w) :=
+  filter_true_of_mem fun ℓ hℓ o ho hpre => by
+    obtain ⟨o', ho', rfl⟩ := mem_image.1 hℓ
+    exact hS w o ho o' ho' hpre
+
+theorem inner_eq_leafSupport (hS : S.NoNestedLives) (w : W) :
+    S.inner w = leafSupport S.present S.life w := by
+  ext h
+  rw [mem_inner, mem_leafSupport, minLives_eq_image hS]
+  simp
+
+/-- Under no nesting, a weighting of the agents and its fibre sums over equal lives have the same
+masses. -/
+theorem leafMass_eq_mass_fiber (hS : S.NoNestedLives) (u : W → O → ℝ) (w : W) (h : List α) :
+    leafMass S.present S.life u w h =
+      S.mass (fun w ℓ => ∑ o ∈ (S.present w).filter (S.life w · = ℓ), u w o) w h := by
+  rw [mass, minLives_eq_image hS, leafMass]
+  rw [← sum_fiberwise_of_maps_to (g := S.life w) (t := (S.present w).image (S.life w))
+    (fun o ho => mem_image_of_mem _ ho)]
+  refine sum_congr rfl fun ℓ _ => ?_
+  split_ifs with hc
+  · exact sum_congr rfl fun o ho => ite_eq_left ((mem_filter.1 ho).2 ▸ hc)
+  · exact sum_eq_zero fun o ho => ite_eq_right ((mem_filter.1 ho).2 ▸ hc)
+
+theorem mass_congr {v₁ v₂ : W → List α → ℝ} {w : W} (h : ∀ ℓ ∈ S.minLives w, v₁ w ℓ = v₂ w ℓ)
+    (k : List α) : S.mass v₁ w k = S.mass v₂ w k :=
+  sum_congr rfl fun ℓ hℓ => by rw [h ℓ hℓ]
+
+/-- **Without nested lives the two characterisations coincide**: a positive weighting of the
+agents balanced over their lives exists iff a positive weighting of the minimal lives balanced
+over the inner histories does. -/
+theorem lifeBalancedSolvable_iff_of_noNestedLives (hS : S.NoNestedLives) :
+    S.LifeBalancedSolvable ↔ S.BalancedSolvable := by
+  constructor
+  · rintro ⟨v, hv, hb⟩
+    refine ⟨fun w ℓ => ∑ o ∈ (S.present w).filter (S.life w · = ℓ), v w o, fun w ℓ hℓ => ?_,
+      fun h hna w w' hw hw' => ?_⟩
+    · rw [minLives_eq_image hS] at hℓ
+      obtain ⟨o, ho, rfl⟩ := mem_image.1 hℓ
+      exact sum_pos (fun o' ho' => hv w o' (mem_filter.1 ho').1) ⟨o, mem_filter.2 ⟨ho, rfl⟩⟩
+    · rw [inner_eq_leafSupport hS] at hw hw'
+      rw [← leafMass_eq_mass_fiber hS, ← leafMass_eq_mass_fiber hS]
+      exact hb h hna w w' hw hw'
+  · rintro ⟨v, hv, hb⟩
+    let m : W → List α → ℕ := fun w ℓ => ((S.present w).filter (S.life w · = ℓ)).card
+    have hm : ∀ w, ∀ o ∈ S.present w, (0 : ℝ) < m w (S.life w o) := fun w o ho => by
+      have : 0 < m w (S.life w o) := card_pos.2 ⟨o, mem_filter.2 ⟨ho, rfl⟩⟩
+      exact_mod_cast this
+    have hmin : ∀ w, ∀ o ∈ S.present w, S.life w o ∈ S.minLives w := fun w o ho => by
+      rw [minLives_eq_image hS]; exact mem_image_of_mem _ ho
+    refine ⟨fun w o => v w (S.life w o) / m w (S.life w o),
+      fun w o ho => div_pos (hv w _ (hmin w o ho)) (hm w o ho), fun h hna w w' hw hw' => ?_⟩
+    have hfib : ∀ w, ∀ ℓ ∈ S.minLives w,
+        ∑ o ∈ (S.present w).filter (S.life w · = ℓ), v w (S.life w o) / m w (S.life w o) =
+          v w ℓ := fun w ℓ hℓ => by
+      rw [minLives_eq_image hS] at hℓ
+      obtain ⟨o₀, ho₀, rfl⟩ := mem_image.1 hℓ
+      rw [sum_congr rfl fun o ho => by rw [(mem_filter.1 ho).2], sum_const, nsmul_eq_mul]
+      have := (hm w o₀ ho₀).ne'
+      field_simp
+      simp only [m]; ring
+    rw [leafMass_eq_mass_fiber hS, leafMass_eq_mass_fiber hS, mass_congr (w := w) (hfib w),
+      mass_congr (w := w') (hfib w')]
+    rw [← inner_eq_leafSupport hS] at hw hw'
+    exact hb h hna w w' hw hw'
+
+/-- **Without nested lives, the faithful and the formal desiderata are equally satisfiable.** -/
+theorem exists_lifeDesiderata_iff_exists_desiderata [DecidableEq W] (hS : S.NoNestedLives) :
+    (∃ a, S.LifeDesiderata a) ↔ ∃ Q : Theory W α, Desiderata S Q ∧ ∀ E h, 0 ≤ Q E h := by
+  rw [exists_lifeDesiderata_iff, exists_desiderata_iff,
+    lifeBalancedSolvable_iff_of_noNestedLives hS]
+
+end Setup
+
 /-! ## Duplicate Sleeping Beauty
 
 The experiment is `Problems.Duplication.dup`: stages `sun`, `mon r`, `tue r`, with both Monday
@@ -527,9 +1295,6 @@ theorem prior_eq (c : Coin) : setup.prior c = 1 / 2 := rfl
 @[simp] theorem occupants_H : occupants .H = {.A} := rfl
 
 @[simp] theorem occupants_T : occupants .T = univ := rfl
-
-theorem hTue_prefix_hTue {r r' : Side} : hTue r <+: hTue r' ↔ r = r' := by
-  cases r <;> cases r' <;> decide
 
 theorem count_hSun (c : Coin) : setup.count c hSun = 1 := by
   cases c <;> decide
@@ -665,6 +1430,60 @@ theorem monday_values {Q : Theory Coin Obs} (hSB : SimpleBayes setup Q)
     norm_num
   · rw [hm, hQ0, (forced hSB ⟨hQ1, hdis, hLTP⟩).1]; simp
 
+/-! ### The impossibility as a certificate -/
+
+theorem minLives_H : setup.minLives .H = {hTue .A} := by decide
+theorem minLives_T : setup.minLives .T = {hTue .A, hTue .B} := by decide
+
+/-- **The duplication imbalance of Duplicate Sleeping Beauty**, as a certificate: Sunday counted
+`+1` in tails and `-1` in heads, room `A` counted the other way round. Every minimal life
+collects `0`, except the tails life in room `B`, which collects `+1`. -/
+noncomputable def imbalance (c : Coin) (h : List Obs) : ℝ :=
+  if h = hSun then (if c = .T then 1 else -1)
+  else if h = hTue .A then (if c = .H then 1 else -1) else 0
+
+theorem certificate_imbalance : setup.Certificate imbalance := by
+  have hne : hTue .A ≠ hSun := by decide
+  refine ⟨fun c h h0 => ?_, fun h => ?_, fun c ℓ hℓ => ?_, .T, hTue .B,
+    by rw [minLives_T]; simp, ?_⟩
+  · by_cases h1 : h = hSun
+    · subst h1; exact ⟨nonAnthropic_hSun, by cases c <;> decide⟩
+    by_cases h2 : h = hTue .A
+    · subst h2; exact ⟨nonAnthropic_hTue .A, by cases c <;> decide⟩
+    · simp [imbalance, h1, h2] at h0
+  · rw [Coin.sum_eq]
+    by_cases h1 : h = hSun
+    · subst h1; simp [imbalance]
+    by_cases h2 : h = hTue .A
+    · subst h2; simp [imbalance, hne]
+    · simp [imbalance, h1, h2]
+  · cases c
+    · rw [minLives_H, mem_singleton] at hℓ; subst hℓ
+      simp [imbalance, hTue, hSun]
+    · rw [minLives_T] at hℓ
+      simp only [mem_insert, mem_singleton] at hℓ
+      rcases hℓ with rfl | rfl <;> simp [imbalance, hTue, hSun]
+  · simp [imbalance, hTue, hSun]
+
+/-- **Armstrong's impossibility theorem, the Farkas way**: no nonnegative theory of Duplicate
+Sleeping Beauty satisfies the three desiderata, because `imbalance` is a certificate
+(`exists_desiderata_iff_not_certificate`). -/
+example : ¬ ∃ Q : Theory Coin Obs, Desiderata setup Q ∧ ∀ E h, 0 ≤ Q E h := fun h =>
+  (Setup.exists_desiderata_iff_not_certificate.1 h).2 ⟨_, certificate_imbalance⟩
+
+/-- **One family's multiplier system does not decide satisfiability.** The Sunday family `{hSun}`
+is exclusive, exhaustive and non-anthropic, and its system `∑_{f occurs in c} x_f = 1` has the
+positive solution `x = 1`; yet no theory satisfies the desiderata. The balance condition of
+`exists_desiderata_iff` has to hold on every non-anthropic history at once (here the room labels
+break it). -/
+theorem single_family_not_sufficient :
+    setup.IsPartitionOn univ {hSun} ∧ setup.NonAnthropic hSun ∧
+      (∀ c, ∑ f ∈ ({hSun} : Finset (List Obs)), setup.occurs c f * 1 = 1) ∧
+      ¬ ∃ Q, Desiderata setup Q :=
+  ⟨isPartitionOn_hSun univ, nonAnthropic_hSun,
+    fun c => by rw [sum_singleton, Setup.occurs_eq_one (by rw [count_hSun]; omega), one_mul],
+    no_desiderata⟩
+
 /-! ### Each pair of desiderata is satisfiable
 
 So the theorem is not vacuous: dropping any one desideratum leaves a satisfiable pair. -/
@@ -738,504 +1557,7 @@ theorem no_theory_with_sia_conditionals :
   rw [hQ0, sia_hSun] at e1
   rw [e1] at e2; norm_num at e2
 
-/-! ### The setup is the temporal experiment
-
-`setup` was built with `Setup.ofSplit`. Its data are those of `Problems.Duplication.dup`. -/
-
-/-- The history of a stage of `dup`. -/
-def hist : Stage → List Obs
-  | .sun => hSun
-  | .mon _ => hMon
-  | .tue r => hTue r
-
-theorem stream_eq (c : Coin) (s : Stage) : stream dup dup.memory c s = hist s := by
-  cases s <;> rfl
-
-theorem recall_eq (c : Coin) (s : Stage) : dup.recall c s = hist s := stream_eq c s
-
-/-- The lives of the setup are the streams of the threads. -/
-theorem life_eq_stream (c : Coin) (r : Side) :
-    setup.life c r = stream dup dup.memory c (.tue r) := rfl
-
-/-- The agents of the setup are the threads of the experiment. -/
-theorem threads_eq (c : Coin) : threads dup dup.memory c = (occupants c).image Stage.tue := by
-  cases c <;> decide
-
-/-- **Armstrong's count is the number of stages that remember the history.** -/
-theorem count_eq_stageCount (c : Coin) {h : List Obs} (hh : h ≠ []) :
-    setup.count c h = stageCount dup c h := by
-  by_cases h1 : h = hSun
-  · subst h1; cases c <;> decide
-  by_cases h2 : h = hMon
-  · subst h2; cases c <;> decide
-  by_cases h3 : h = hTue .A
-  · subst h3; cases c <;> decide
-  by_cases h4 : h = hTue .B
-  · subst h4; cases c <;> decide
-  have hl : ¬ 0 < setup.count c h := fun hc => by
-    rcases count_pos_iff.1 hc with h | h | h | h | ⟨-, h⟩ <;> contradiction
-  have hr : ∀ s, dup.recall c s ≠ h := fun s => by
-    rw [recall_eq]
-    rintro rfl
-    rcases s with _ | r | r
-    · exact h1 rfl
-    · exact h2 rfl
-    · cases r
-      · exact h3 rfl
-      · exact h4 rfl
-  rw [stageCount, Finset.filter_false_of_mem (fun s _ => hr s), card_empty]
-  omega
-
-/-- **The setup's SIA is SIA over stages** (`Problems.sia`), at every nonempty history. -/
-theorem sia_eq (E : Finset Coin) {h : List Obs} (hh : h ≠ []) :
-    setup.sia E h = ((Problems.sia dup E h : ℚ) : ℝ) := by
-  simp only [Setup.sia, Problems.sia, count_eq_stageCount _ hh, prior_eq, Duplication.prior_eq]
-  push_cast
-  rfl
-
-/-! ### Where stream theories sit: bridges that are sure to continue
-
-`sureTheory b` reads the bridge `b` on the threads, as `rho` and `cred` do: the weight of the
-program "follow Sunday's Beauty into room `r` and output her whole life" is `b.sel c (tue r)`. -/
-
-/-- The theory of a bridge read on threads: `Q(E, h) ∝ rho E h`. -/
-noncomputable def sureTheory (b : Bridge Coin Stage) : Theory Coin Obs :=
-  Theory.ofWeights fun c h => ((rho dup dup.memory b {c} h : ℚ) : ℝ)
-
-/-- The stream weight of a single world is the weight through the lives of the setup. -/
-theorem rho_singleton (b : Bridge Coin Stage) (c : Coin) (h : List Obs) :
-    ((rho dup dup.memory b {c} h : ℚ) : ℝ) =
-      setup.through (fun c r => setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ)) c h := by
-  rw [rho, sum_singleton, threads_eq, sum_image (fun _ _ _ _ h => Stage.tue.inj h), through_eq]
-  simp only [stream_eq, hist, Duplication.prior_eq, prior_eq]
-  push_cast
-  rw [mul_sum]
-  exact sum_congr rfl fun r _ => by split_ifs <;> simp
-
-/-- **A sure-to-continue bridge is a stream theory of the setup**, with weight
-`p(c) · b.sel c (tue r)` on the life of the copy in room `r`. -/
-theorem sureTheory_eq_streamTheory (b : Bridge Coin Stage) :
-    sureTheory b = setup.streamTheory fun c r => setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ) := by
-  unfold sureTheory Setup.streamTheory
-  congr 1
-  funext c h
-  exact rho_singleton b c h
-
-theorem sum_rho_singleton (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
-    ∑ c ∈ E, ((rho dup dup.memory b {c} h : ℚ) : ℝ) = ((rho dup dup.memory b E h : ℚ) : ℝ) := by
-  simp only [rho, sum_singleton]
-  push_cast
-  rfl
-
-section Sure
-
-variable {b : Bridge Coin Stage} (hb : b.PosOn dup dup.memory)
-include hb
-
-theorem sureWeight_pos :
-    ∀ c, ∀ r ∈ setup.present c, 0 < setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ) := by
-  intro c r hr
-  refine mul_pos (setup.prior_pos c) ?_
-  have : Stage.tue r ∈ threads dup dup.memory c := by
-    rw [threads_eq]; exact mem_image_of_mem _ hr
-  exact_mod_cast hb c _ this
-
-theorem sum_rho_nil_ne_zero : ∑ c, ((rho dup dup.memory b {c} [] : ℚ) : ℝ) ≠ 0 := by
-  simp only [rho_singleton]
-  exact (Setup.sum_through_nil_pos (sureWeight_pos hb) ⟨.H, by simp⟩).ne'
-
-/-- **A sure-to-continue bridge satisfies total probability**: its weights are on complete
-lives, and a life passes through exactly one member of a partition. -/
-theorem totalProbability_sureTheory : TotalProbability setup (sureTheory b) := by
-  rw [sureTheory_eq_streamTheory]
-  refine Setup.totalProbability_streamTheory _ ?_
-  have := sum_rho_nil_ne_zero hb
-  simpa only [rho_singleton] using this
-
-/-- **A sure-to-continue bridge with positive weights is regular.** -/
-theorem regular_sureTheory : Regular setup (sureTheory b) := by
-  rw [sureTheory_eq_streamTheory]
-  exact Setup.regular_streamTheory (sureWeight_pos hb) ⟨.H, by simp⟩
-
-/-- **Every sure-to-continue bridge violates Simple Bayes** somewhere in Duplicate Sleeping
-Beauty, whatever its (positive) weights; in particular every mixture of such bridges does
-(`posOn_mix`). -/
-theorem not_simpleBayes_sureTheory : ¬ SimpleBayes setup (sureTheory b) := fun h =>
-  no_desiderata ⟨_, h, regular_sureTheory hb, totalProbability_sureTheory hb⟩
-
-/-- The conditionals of `sureTheory` are the credences `cred` of `SOA/Problems`. -/
-theorem sureTheory_div (E : Finset Coin) (h : List Obs) :
-    sureTheory b E h / sureTheory b univ h = ((cred dup dup.memory b E h : ℚ) : ℝ) := by
-  rw [sureTheory, ofWeights_div (sum_rho_nil_ne_zero hb), sum_rho_singleton, sum_rho_singleton,
-    cred]
-  push_cast
-  rfl
-
-end Sure
-
-/-- A mixture of bridges with positive thread weights has positive thread weights. -/
-theorem posOn_mix {b b' : Bridge Coin Stage} (hb : b.PosOn dup dup.memory)
-    (hb' : b'.PosOn dup dup.memory) {x y : ℚ} (hx : 0 ≤ x) (hy : 0 ≤ y) (hxy : 0 < x + y) :
-    (Bridge.mix x y b b').PosOn dup dup.memory := by
-  intro c t ht
-  have h1 := hb c t ht
-  have h2 := hb' c t ht
-  simp only [Bridge.mix]
-  rcases hx.lt_or_eq with hx' | rfl
-  · have := mul_pos hx' h1
-    have := mul_nonneg hy h2.le
-    linarith
-  · have hy' : 0 < y := by linarith
-    have := mul_pos hy' h2
-    linarith
-
-theorem census_posOn : (census dup dup.memory).PosOn dup dup.memory := census_calibrated.1
-
-theorem address_posOn : (address : Bridge Coin Stage).PosOn dup dup.memory :=
-  fun _ _ _ => one_pos
-
-theorem bayes_H_hTue_A : setup.bayes {.H} (hTue .A) = 1 / 2 := by
-  simp [Setup.bayes, evidence_hTue_A, occurs_hTue, prior_eq]
-
-theorem bayes_H_hSun : setup.bayes {.H} hSun = 1 / 2 := by
-  simp only [Setup.bayes, Setup.evidence, Setup.occurs, count_hSun, prior_eq, Coin.sum_eq,
-    sum_singleton]
-  norm_num
-
-/-- **The census (SSA) breaks Simple Bayes on Tuesday**: after seeing room `A` it gives heads
-`2/3`, where Simple Bayes gives `1/2`. (Armstrong: "SSA typically [...] breaks simple Bayes on
-Tuesday (it is fully martingale consistent).") -/
-theorem census_tuesday :
-    sureTheory (census dup dup.memory) {.H} (hTue .A) /
-        sureTheory (census dup dup.memory) univ (hTue .A) = 2 / 3 ∧
-      setup.bayes {.H} (hTue .A) = 1 / 2 := by
-  refine ⟨?_, bayes_H_hTue_A⟩
-  rw [sureTheory_div census_posOn,
-    cred_tue_A_of_calibrated census_calibrated.1 census_calibrated.2.1 census_calibrated.2.2]
-  norm_num
-
-/-- **The census keeps Simple Bayes on Sunday**: `Q(H | h₀) = 1/2`. -/
-theorem census_sunday :
-    sureTheory (census dup dup.memory) {.H} hSun / sureTheory (census dup dup.memory) univ hSun
-      = 1 / 2 := by
-  rw [sureTheory_div census_posOn]
-  have := census_calibrated.2.1
-  rw [Calibrated] at this
-  rw [this]; norm_num
-
-/-- **Regularity + total probability, without Simple Bayes**: the census. -/
-theorem census_pair :
-    Regular setup (sureTheory (census dup dup.memory)) ∧
-      TotalProbability setup (sureTheory (census dup dup.memory)) ∧
-      ¬ SimpleBayes setup (sureTheory (census dup dup.memory)) :=
-  ⟨regular_sureTheory census_posOn, totalProbability_sureTheory census_posOn,
-    not_simpleBayes_sureTheory census_posOn⟩
-
-/-- **The backward slot bridge breaks Simple Bayes on Sunday**: weight one on each complete
-life gives the untossed fair coin `1/3`. (Armstrong: "SIA over full future histories breaks
-simple Bayes on Sunday, giving `1/3` probability to Heads for a fair coin that is not yet
-tossed".) After the label it agrees with Simple Bayes. -/
-theorem address_sunday :
-    sureTheory address {.H} hSun / sureTheory address univ hSun = 1 / 3 ∧
-      setup.bayes {.H} hSun = 1 / 2 ∧
-      sureTheory address {.H} (hTue .A) / sureTheory address univ (hTue .A) = 1 / 2 := by
-  refine ⟨?_, bayes_H_hSun, ?_⟩
-  · rw [sureTheory_div address_posOn, cred_sun_address]; norm_num
-  · rw [sureTheory_div address_posOn, cred_tue_A_address]; norm_num
-
-/-! ### Where stream theories sit: bridges that may stop
-
-`haltTheory b` reads the bridge on every stage, as `rhoAll` and `credAll` do: `b.sel c s` is the
-weight of the program that outputs the stream of stage `s` and then ends. -/
-
-/-- The theory of a bridge that may stop at any stage: `Q(E, h) ∝ rhoAll E h`. -/
-noncomputable def haltTheory (b : Bridge Coin Stage) : Theory Coin Obs :=
-  Theory.ofWeights fun c h => ((rhoAll dup dup.memory b {c} h : ℚ) : ℝ)
-
-theorem sum_rhoAll_singleton (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
-    ∑ c ∈ E, ((rhoAll dup dup.memory b {c} h : ℚ) : ℝ) =
-      ((rhoAll dup dup.memory b E h : ℚ) : ℝ) := by
-  simp only [rhoAll, sum_singleton]
-  push_cast
-  rfl
-
-/-- The value of `haltTheory`. -/
-theorem haltTheory_apply (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
-    haltTheory b E h =
-      ((rhoAll dup dup.memory b E h : ℚ) : ℝ) / ((rhoAll dup dup.memory b univ [] : ℚ) : ℝ) := by
-  rw [haltTheory, Theory.ofWeights, sum_rhoAll_singleton, sum_rhoAll_singleton]
-
-/-- For a bridge that never stops the two readings agree. -/
-theorem haltTheory_eq_sureTheory {b : Bridge Coin Stage} (hb : b.LeafOnly dup dup.memory) :
-    haltTheory b = sureTheory b := by
-  unfold haltTheory sureTheory
-  congr 1
-  funext c h
-  rw [rhoAll_eq_rho dup dup.memory hb]
-
-theorem sum_stages_H (f : Stage → ℚ) :
-    ∑ s ∈ dup.stages .H, f s = f .sun + f (.mon .A) + f (.tue .A) := by
-  change ∑ s ∈ ({.sun, .mon .A, .tue .A} : Finset Stage), f s = _
-  rw [sum_insert (by decide), sum_pair (by decide), add_assoc]
-
-theorem sum_stages_T (f : Stage → ℚ) :
-    ∑ s ∈ dup.stages .T, f s =
-      f .sun + f (.mon .A) + f (.mon .B) + f (.tue .A) + f (.tue .B) := by
-  change ∑ s ∈ ({.sun, .mon .A, .mon .B, .tue .A, .tue .B} : Finset Stage), f s = _
-  rw [sum_insert (by decide), sum_insert (by decide), sum_insert (by decide),
-    sum_pair (by decide)]
-  ring
-
-/-- The total weight of a bridge that may stop. -/
-theorem rhoAll_univ_nil (b : Bridge Coin Stage) :
-    rhoAll dup dup.memory b univ [] =
-      1 / 2 * (b.sel .H .sun + b.sel .H (.mon .A) + b.sel .H (.tue .A)) +
-      1 / 2 * (b.sel .T .sun + b.sel .T (.mon .A) + b.sel .T (.mon .B) + b.sel .T (.tue .A) +
-        b.sel .T (.tue .B)) := by
-  simp only [rhoAll, Coin.sum_eq, sum_stages_H, sum_stages_T, List.nil_prefix, ite_true,
-    Duplication.prior_eq]
-
-/-- The weight that reaches Tuesday. -/
-theorem rhoAll_univ_hTue (b : Bridge Coin Stage) :
-    rhoAll dup dup.memory b univ (hTue .A) + rhoAll dup dup.memory b univ (hTue .B) =
-      1 / 2 * b.sel .H (.tue .A) + 1 / 2 * (b.sel .T (.tue .A) + b.sel .T (.tue .B)) := by
-  have e : ∀ (r : Side) (s : Stage), (hTue r <+: hist s) = (s = .tue r) := by
-    intro r s
-    cases r <;> rcases s with _ | r' | r' <;> (try cases r') <;> simp [hist]
-  simp only [rhoAll, Coin.sum_eq, sum_stages_H, sum_stages_T, stream_eq, e,
-    Duplication.prior_eq, reduceCtorEq, ite_false, ite_true, Stage.tue.injEq]
-  ring
-
-/-- **A bridge satisfies Armstrong's law of total probability iff it never stops.** For a
-nonnegative bridge of Duplicate Sleeping Beauty with nonzero total weight: total probability
-holds exactly when no weight is on a stage that is not the end of a life (Sunday's Beauty, or a
-copy on Monday). The weight on such stages is the semimeasure defect of the stream weight, and
-it is what `h₁`, `h₂` fail to exhaust.
-
-This is the defect statement and close to definitional: weights on the nodes of a tree sum
-over the leaves to the total iff no nonnegative weight sits on an inner node. The forward
-direction uses the partition by the room labels only. It is proved for this experiment, not for
-a general `Experiment`. -/
-theorem totalProbability_haltTheory_iff {b : Bridge Coin Stage} (hn : b.Nonneg)
-    (hZ : rhoAll dup dup.memory b univ [] ≠ 0) :
-    TotalProbability setup (haltTheory b) ↔ b.LeafOnly dup dup.memory := by
-  constructor
-  · rintro ⟨-, -, hLTP⟩
-    have h := hLTP univ _ (isPartitionOn_rooms univ)
-    rw [sum_pair (by decide), haltTheory_apply, haltTheory_apply, haltTheory_apply, ← add_div,
-      div_left_inj₀ (by exact_mod_cast hZ)] at h
-    have h' : rhoAll dup dup.memory b univ (hTue .A) + rhoAll dup dup.memory b univ (hTue .B) =
-        rhoAll dup dup.memory b univ [] := by exact_mod_cast h
-    rw [rhoAll_univ_hTue, rhoAll_univ_nil] at h'
-    have n1 := hn .H .sun
-    have n2 := hn .H (.mon .A)
-    have n3 := hn .T .sun
-    have n4 := hn .T (.mon .A)
-    have n5 := hn .T (.mon .B)
-    intro c s hs hnt
-    cases c
-    · rcases s with _ | r | r
-      · linarith
-      · cases r
-        · linarith
-        · exact absurd hs (by decide)
-      · cases r
-        · exact absurd (show Stage.tue .A ∈ threads dup dup.memory .H by decide) hnt
-        · exact absurd hs (by decide)
-    · rcases s with _ | r | r
-      · linarith
-      · cases r <;> linarith
-      · cases r
-        · exact absurd (show Stage.tue .A ∈ threads dup dup.memory .T by decide) hnt
-        · exact absurd (show Stage.tue .B ∈ threads dup dup.memory .T by decide) hnt
-  · intro hb
-    rw [haltTheory_eq_sureTheory hb, sureTheory_eq_streamTheory]
-    refine Setup.totalProbability_streamTheory _ ?_
-    have hZ' : ∑ c, ((rhoAll dup dup.memory b {c} [] : ℚ) : ℝ) ≠ 0 := by
-      rw [sum_rhoAll_singleton]; exact_mod_cast hZ
-    simpa only [rhoAll_eq_rho dup dup.memory hb, rho_singleton] using hZ'
-
-/-! ### The forward slot bridge -/
-
-/-- The forward slot bridge's weight on each world and history. -/
-theorem rhoAll_forward :
-    (rhoAll dup dup.memory forwardAddress {.H} [] = 1 ∧
-      rhoAll dup dup.memory forwardAddress {.T} [] = 1) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} hSun = 1 ∧
-      rhoAll dup dup.memory forwardAddress {.T} hSun = 1) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} hMon = 1 / 2 ∧
-      rhoAll dup dup.memory forwardAddress {.T} hMon = 1) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} (hTue .A) = 1 / 2 ∧
-      rhoAll dup dup.memory forwardAddress {.T} (hTue .A) = 1 / 2) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} (hTue .B) = 0 ∧
-      rhoAll dup dup.memory forwardAddress {.T} (hTue .B) = 1 / 2) := by
-  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> decide +kernel
-
-theorem rhoAll_nonneg {b : Bridge Coin Stage} (hb : b.Nonneg) (E : Finset Coin)
-    (h : List Obs) : 0 ≤ rhoAll dup dup.memory b E h :=
-  Finset.sum_nonneg fun c _ => mul_nonneg (by norm_num) <| Finset.sum_nonneg fun s _ => by
-    split_ifs
-    exacts [hb c s, le_rfl]
-
-theorem forward_nonneg : (forwardAddress : Bridge Coin Stage).Nonneg := by
-  intro c s
-  cases c <;> rcases s with _ | r | r <;> simp [forwardAddress]
-
-theorem rhoAll_forward_univ_nil : rhoAll dup dup.memory forwardAddress univ [] = 2 := by
-  decide +kernel
-
-/-- The forward slot bridge stops: on heads, the program for room `B` ends after Sunday. -/
-theorem not_leafOnly_forward : ¬ (forwardAddress : Bridge Coin Stage).LeafOnly dup dup.memory :=
-  fun h => absurd (h .H .sun (by decide) (by decide)) (by simp [forwardAddress])
-
-/-- **The forward slot bridge's probability of waking is `3/4`**, and its Tuesday histories
-get `1/2` and `1/4`: a quarter of the weight ends on Sunday. -/
-theorem haltTheory_forward_monday :
-    haltTheory forwardAddress univ hSun = 1 ∧ haltTheory forwardAddress univ hMon = 3 / 4 ∧
-      haltTheory forwardAddress univ (hTue .A) = 1 / 2 ∧
-      haltTheory forwardAddress univ (hTue .B) = 1 / 4 := by
-  obtain ⟨-, ⟨a1, a2⟩, ⟨b1, b2⟩, ⟨c1, c2⟩, ⟨d1, d2⟩⟩ := rhoAll_forward
-  simp only [haltTheory_apply, rhoAll_forward_univ_nil]
-  simp only [rhoAll, Coin.sum_eq, sum_singleton] at a1 a2 b1 b2 c1 c2 d1 d2 ⊢
-  rw [a1, a2, b1, b2, c1, c2, d1, d2]
-  norm_num
-
-/-- **Simple Bayes + regularity, without total probability, as a stream theory**: the forward
-slot bridge (follow Sunday's Beauty to a room; halt if the room is empty). It reproduces Simple
-Bayes at every non-anthropic history and gives every possible event positive probability. It
-is not certain of waking, and that is the failure of total probability.
-
-It is the census theory of Armstrong's inert-duplicate problem
-(`haltTheory_forward_eq_inert_census`), which he describes as "redefining the problem to be a
-different problem": the theory attacks "not [...] the mutual exclusivity of `h₁` and `h₂`, but
-the exhaustiveness". Here the quarter of the weight that ends on Sunday is on a stream no agent
-of Duplicate Sleeping Beauty has. -/
-theorem forward_pair :
-    SimpleBayes setup (haltTheory forwardAddress) ∧ Regular setup (haltTheory forwardAddress) ∧
-      ¬ TotalProbability setup (haltTheory forwardAddress) := by
-  obtain ⟨⟨z1, z2⟩, ⟨a1, a2⟩, ⟨b1, b2⟩, ⟨c1, c2⟩, ⟨d1, d2⟩⟩ := rhoAll_forward
-  refine ⟨simpleBayes_ofWeights fun h hna hp => ?_, regular_ofWeights (fun c h => ?_)
-    (fun c h hc => ?_) ⟨.H, by rw [count_nil]; omega⟩, fun h => not_leafOnly_forward
-      ((totalProbability_haltTheory_iff forward_nonneg
-        (by rw [rhoAll_forward_univ_nil]; norm_num)).1 h)⟩
-  · rcases possible_iff.1 hp with rfl | rfl | rfl | rfl | rfl
-    · refine ⟨2, fun c => ?_⟩
-      rw [Setup.occurs_eq_one (by rw [count_nil]; omega), prior_eq]
-      cases c <;> simp [z1, z2]
-    · refine ⟨2, fun c => ?_⟩
-      rw [Setup.occurs_eq_one (by rw [count_hSun]; omega), prior_eq]
-      cases c <;> simp [a1, a2]
-    · exact absurd hna not_nonAnthropic_hMon
-    · refine ⟨1, fun c => ?_⟩
-      rw [occurs_hTue, prior_eq]
-      cases c <;> simp [c1, c2]
-    · refine ⟨1, fun c => ?_⟩
-      rw [occurs_hTue, prior_eq]
-      cases c <;> simp [d1, d2]
-  · exact_mod_cast rhoAll_nonneg forward_nonneg {c} h
-  · rcases count_pos_iff.1 hc with rfl | rfl | rfl | rfl | ⟨rfl, rfl⟩
-    · cases c <;> simp [z1, z2]
-    · cases c <;> simp [a1, a2]
-    · cases c <;> simp [b1, b2]
-    · cases c <;> simp [c1, c2]
-    · simp [d2]
-
-/-- **The forward slot bridge's conditionals in heads are SIA's at every history of the
-experiment**: Sunday, Monday, and both Tuesday labels (`1/2`, `1/3`, `1/2`, `0`). -/
-theorem haltTheory_forward_div_eq_sia :
-    ∀ h ∈ ([hSun, hMon, hTue .A, hTue .B] : List (List Obs)),
-      haltTheory forwardAddress {.H} h / haltTheory forwardAddress univ h =
-        setup.sia {.H} h := by
-  obtain ⟨⟨z1, z2⟩, ⟨a1, a2⟩, ⟨b1, b2⟩, ⟨c1, c2⟩, ⟨d1, d2⟩⟩ := rhoAll_forward
-  have hZ : ∑ c, ((rhoAll dup dup.memory forwardAddress {c} [] : ℚ) : ℝ) ≠ 0 := by
-    rw [Coin.sum_eq, z1, z2]; norm_num
-  intro h hh
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hh
-  rw [haltTheory, ofWeights_div hZ]
-  rcases hh with rfl | rfl | rfl | rfl
-  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hSun, DSB.prior_eq, a1, a2]; norm_num
-  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hMon_H, count_hMon_T, DSB.prior_eq,
-      b1, b2]
-    norm_num
-  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hTue, DSB.prior_eq, c1, c2]; simp
-  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hTue, DSB.prior_eq, d1, d2]; simp
-
-/-- The backward slot bridge with no weight off the threads: one for each complete life. -/
-def backwardAddress : Bridge Coin Stage :=
-  ⟨fun _ s => match s with
-    | .tue _ => 1
-    | _ => 0⟩
-
-theorem leafOnly_backwardAddress : backwardAddress.LeafOnly dup dup.memory := by
-  intro c s hs hn
-  rcases s with _ | r | r
-  · rfl
-  · rfl
-  · exfalso
-    cases c <;> cases r <;> revert hs hn <;> decide
-
-/-- Non-vacuity of the "never stops" side of `totalProbability_haltTheory_iff`. -/
-example : TotalProbability setup (haltTheory backwardAddress) :=
-  (totalProbability_haltTheory_iff
-    (fun c s => by rcases s with _ | r | r <;> simp [backwardAddress])
-    (by rw [rhoAll_univ_nil]; norm_num [backwardAddress])).2 leafOnly_backwardAddress
-
-/-- Every theory of a bridge of Duplicate Sleeping Beauty, stopping or not, fails one of the
-three desiderata. -/
-theorem not_desiderata_haltTheory (b : Bridge Coin Stage) : ¬ Desiderata setup (haltTheory b) :=
-  fun h => no_desiderata ⟨_, h⟩
-
 end DSB
-
-/-! ## Bridges that may stop are mixtures of stage streams (`SOA/Stream`)
-
-`Problems.ofReal_rho_eq_mixture` writes the stream weight of a sure-to-continue bridge as a
-`Stream.mixture` of the threads' streams. The same holds for a bridge that may stop, with the
-streams of all stages: the stream of a stage that is not a leaf is a hypothesis under which the
-observations end early. -/
-
-section StreamMixture
-
-open scoped ENNReal
-
-variable {W' S' α' : Type*} [DecidableEq S'] [DecidableEq α'] (X : Experiment W' S' α')
-  (L : W' → Lineage S')
-
-/-- The prior weight of the stream of a stage under a bridge that may stop there. -/
-noncomputable def stageWeight (b : Bridge W' S') (i : W' × S') : ℝ≥0∞ :=
-  if i.2 ∈ X.stages i.1 then ENNReal.ofReal (X.prior i.1 * b.sel i.1 i.2 : ℚ) else 0
-
-/-- **The stream weight of a bridge that may stop is a stream mixture** of the streams of the
-stages, in the sense of `SOA/Stream/Mixture.lean`. -/
-theorem ofReal_rhoAll_eq_mixture [Fintype W'] [Fintype S'] (hp : ∀ w, 0 ≤ X.prior w)
-    {b : Bridge W' S'} (hb : b.Nonneg) (h : List α') :
-    ENNReal.ofReal (rhoAll X L b univ h : ℚ) =
-      SOA.Stream.mixture (stageWeight X b) (threadHypothesis X L) h := by
-  rw [SOA.Stream.mixture, tsum_fintype, Fintype.sum_prod_type, rhoAll]
-  push_cast
-  rw [ENNReal.ofReal_sum_of_nonneg fun w _ => mul_nonneg (by exact_mod_cast hp w)
-    (Finset.sum_nonneg fun t _ => by split_ifs <;> [exact_mod_cast hb w t; exact le_rfl])]
-  refine Finset.sum_congr rfl fun w _ => ?_
-  rw [Finset.mul_sum, ENNReal.ofReal_sum_of_nonneg fun t _ => mul_nonneg (by exact_mod_cast hp w)
-    (by split_ifs <;> [exact_mod_cast hb w t; exact le_rfl])]
-  rw [← Finset.sum_filter_add_sum_filter_not univ (fun t => t ∈ X.stages w)]
-  have hz : ∑ t ∈ univ.filter (fun t => ¬ t ∈ X.stages w),
-      stageWeight X b (w, t) * threadHypothesis X L (w, t) h = 0 :=
-    Finset.sum_eq_zero fun t ht => by simp [stageWeight, (Finset.mem_filter.1 ht).2]
-  rw [hz, add_zero, Finset.filter_mem_eq_inter, Finset.univ_inter]
-  refine Finset.sum_congr rfl fun t ht => ?_
-  simp only [stageWeight, ht, ite_true, threadHypothesis]
-  split_ifs <;> simp
-
-end StreamMixture
-
-/-- The forward slot bridge of Duplicate Sleeping Beauty as a stream mixture. -/
-example (h : List Duplication.Obs) :
-    ENNReal.ofReal (rhoAll Duplication.dup Duplication.dup.memory Duplication.forwardAddress
-      univ h : ℚ) =
-      SOA.Stream.mixture (stageWeight Duplication.dup Duplication.forwardAddress)
-        (threadHypothesis Duplication.dup Duplication.dup.memory) h :=
-  ofReal_rhoAll_eq_mixture _ _ (fun _ => by norm_num [Duplication.dup]) DSB.forward_nonneg h
 
 /-! ## Post I: without duplication, Simple Bayes is consistent, and it is SIA -/
 
@@ -1474,46 +1796,6 @@ theorem inert_census_values :
 
 end Inert
 
-/-! ### The forward slot bridge is the inert-duplicate census -/
-
-section ForwardIsInert
-
-open Duplication DSB
-
-/-- The weights of the forward slot bridge of Duplicate Sleeping Beauty are twice the weights of
-the census of the inert-duplicate problem, at every world and history. -/
-theorem forward_weight_eq_inert (c : Coin) (h : List Obs) :
-    ((rhoAll dup dup.memory forwardAddress {c} h : ℚ) : ℝ) =
-      2 * inert.through (fun c _ => inert.prior c / 2) c h := by
-  have hpr : ∀ c, inert.prior c = 1 / 2 := fun _ => rfl
-  cases c
-  · simp only [rhoAll, sum_singleton, sum_stages_H, stream_eq, hist, forwardAddress,
-      Duplication.prior_eq, Setup.through, hpr]
-    simp only [inert, Setup.ofSplit]
-    rw [sum_pair (by decide)]
-    by_cases h1 : h <+: hSun <;> by_cases h2 : h <+: hTue .A <;> simp [h1, h2] <;> norm_num
-  · simp only [rhoAll, sum_singleton, sum_stages_T, stream_eq, hist, forwardAddress,
-      Duplication.prior_eq, Setup.through, hpr]
-    simp only [inert, Setup.ofSplit]
-    rw [sum_pair (by decide)]
-    by_cases h2 : h <+: hTue .A <;> by_cases h3 : h <+: hTue .B <;> simp [h2, h3] <;> norm_num
-
-/-- **The forward slot bridge's theory of Duplicate Sleeping Beauty is the census theory of the
-inert-duplicate problem**, the theory that satisfies all three desiderata there
-(`desiderata_inert`). Armstrong on inert duplicates: "This 'works' (in as much as redefining the
-problem to be a different problem can be considered to work) because they are not attacking the
-mutual exclusivity of `h₁` and `h₂`, but the exhaustiveness. [...] That means that
-`Q(h₁) + Q(h₂) < 1`, with some of the probability going to the dead duplicate." In Duplicate
-Sleeping Beauty there is no dead duplicate: the forward slot bridge puts that weight on a
-stream that ends on Sunday in the heads world, which no agent has. -/
-theorem haltTheory_forward_eq_inert_census :
-    haltTheory forwardAddress = inert.streamTheory (fun c _ => inert.prior c / 2) := by
-  funext E h
-  simp only [haltTheory, Setup.streamTheory, Theory.ofWeights, forward_weight_eq_inert, ← mul_sum]
-  rw [mul_div_mul_left _ _ (by norm_num)]
-
-end ForwardIsInert
-
 /-! ## Post II: SIA lets present choices move the credence in a past coin -/
 
 /-- **Chosen world-size Sleeping Beauty** (post II: "on Sunday, Sleeping Beauty gets to choose
@@ -1554,9 +1836,6 @@ theorem chosen_sia_strictAnti :
   apply one_div_lt_one_div_of_lt (by positivity)
   exact_mod_cast Nat.add_lt_add_right hmn 2
 
-theorem chosen_sia_monday_zero : (chosen 0).sia {.H} [.sunday, .awake] = 1 / 2 := by
-  rw [chosen_sia_monday]; norm_num
-
 /-- **A slip in post II.** "If she chooses a billion, the Monday probability of heads is
 `1,000,000,000/1,000,000,001`, almost `1`." With `10⁹` tails copies, heads gets `1/(10⁹ + 1)`
 and it is tails that gets `10⁹/(10⁹ + 1)`. -/
@@ -1569,5 +1848,303 @@ theorem chosen_sia_billion :
       chosen_count_monday_T]
     have : (chosen (10 ^ 9 - 1)).prior = fun _ => 1 / 2 := rfl
     rw [this]; norm_num
+
+/-! ## Nonnegativity is needed -/
+
+/-- The rooms occupied in each world of the signed example: `{0}`, `{0, 1, 2}`, `{2, 3}`. -/
+def signedRooms : Fin 3 → Finset (Fin 4)
+  | 0 => {0}
+  | 1 => {0, 1, 2}
+  | 2 => {2, 3}
+
+/-- The life of the copy in room `r`. -/
+def signedLife (r : Fin 4) : List (VObs (Fin 4)) := [.sunday, .awake, .room r]
+
+/-- **A setup where only signed theories satisfy the desiderata.** Three equiprobable worlds;
+after Sunday Beauty is duplicated into the rooms `signedRooms w`, and each copy learns her room. -/
+noncomputable def signed : Setup (Fin 3) (Fin 4) (VObs (Fin 4)) :=
+  Setup.ofSplit (fun _ => 1 / 3) (fun _ => by norm_num) (by simp) signedRooms
+    (fun _ => signedLife) 1
+
+/-- The multipliers `1, -2, 2, -1` of the rooms: they sum to `1` in every world. -/
+def signedMult : Fin 4 → ℝ := ![1, -2, 2, -1]
+
+/-- The signed weighting: the multiplier of its room on each life. -/
+def signedWeight (_ : Fin 3) (ℓ : List (VObs (Fin 4))) : ℝ :=
+  match ℓ with
+  | [_, _, .room r] => signedMult r
+  | _ => 0
+
+namespace Signed
+
+theorem signedLife_prefix_iff {r r' : Fin 4} : signedLife r <+: signedLife r' ↔ r = r' := by
+  constructor
+  · intro h
+    have := h.eq_of_length (by simp [signedLife])
+    simpa [signedLife] using this
+  · rintro rfl; exact List.prefix_rfl
+
+theorem signedLife_injective : Function.Injective signedLife := fun r r' e =>
+  signedLife_prefix_iff.1 (by rw [e])
+
+theorem minLives_eq (w : Fin 3) : signed.minLives w = (signedRooms w).image signedLife := by
+  fin_cases w <;> decide
+
+theorem mem_inner_iff {w : Fin 3} {h : List (VObs (Fin 4))} :
+    h ∈ signed.inner w ↔ ∃ r ∈ signedRooms w, h <+: signedLife r := by
+  simp [Setup.mem_inner, minLives_eq]
+
+theorem count_pos_iff {w : Fin 3} {h : List (VObs (Fin 4))} :
+    0 < signed.count w h ↔ h ∈ signed.inner w := by
+  rw [signed.coherent, mem_inner_iff]; rfl
+
+theorem mass_eq (w : Fin 3) (h : List (VObs (Fin 4))) :
+    signed.mass signedWeight w h =
+      ∑ r ∈ signedRooms w, if h <+: signedLife r then signedMult r else 0 := by
+  rw [Setup.mass, minLives_eq, sum_image fun r _ r' _ e => signedLife_injective e]
+  rfl
+
+theorem sum_signedMult (w : Fin 3) : ∑ r ∈ signedRooms w, signedMult r = 1 := by
+  fin_cases w <;> norm_num [signedRooms, signedMult]
+
+/-- The prefixes of a life: the trunk `[sunday, awake]` and its prefixes, or the life itself. -/
+theorem prefix_signedLife {h : List (VObs (Fin 4))} {r : Fin 4} (hpre : h <+: signedLife r) :
+    h <+: [.sunday, .awake] ∨ h = signedLife r := by
+  rw [← List.mem_inits] at hpre
+  simp only [signedLife, List.inits, List.map, List.mem_cons,
+    List.not_mem_nil, or_false] at hpre
+  rcases hpre with rfl | rfl | rfl | rfl <;> simp [signedLife]
+
+theorem mass_trunk {h : List (VObs (Fin 4))} (hh : h <+: [.sunday, .awake]) (w : Fin 3) :
+    signed.mass signedWeight w h = 1 := by
+  rw [mass_eq, ← sum_signedMult w]
+  exact sum_congr rfl fun r _ => ite_eq_left (hh.trans (by simp [signedLife]))
+
+theorem mass_life (r : Fin 4) (w : Fin 3) :
+    signed.mass signedWeight w (signedLife r) = if r ∈ signedRooms w then signedMult r else 0 := by
+  rw [mass_eq]
+  simp only [signedLife_prefix_iff]
+  rw [sum_ite_eq]
+
+theorem balanced : signed.Balanced signedWeight := by
+  intro h hna w w' hw hw'
+  obtain ⟨r, hr, hpre⟩ := mem_inner_iff.1 hw
+  rcases prefix_signedLife hpre with ht | rfl
+  · rw [mass_trunk ht, mass_trunk ht]
+  · obtain ⟨r', hr', hpre'⟩ := mem_inner_iff.1 hw'
+    obtain rfl := signedLife_prefix_iff.1 hpre'
+    rw [mass_life, mass_life, ite_eq_left hr, ite_eq_left hr']
+
+theorem balancedWeight_eq (w : Fin 3) (h : List (VObs (Fin 4))) :
+    signed.balancedWeight signedWeight w h =
+      if h ∈ signed.inner w then 1 / 3 * signed.mass signedWeight w h else 0 := by
+  unfold Setup.balancedWeight
+  split_ifs with hi hc
+  · rfl
+  · exact absurd (count_pos_iff.1 hc) hi
+  · rfl
+
+end Signed
+
+open Signed in
+/-- **Nonnegativity is needed in the characterisation.** In `signed` the theory built from the
+multipliers `1, -2, 2, -1` satisfies Simple Bayes, regularity and total probability, but no
+nonnegative theory does: Sunday's history is non-anthropic and inner in every world, so the
+multipliers of the rooms of each world sum to the same constant, and world `0` against world `1`
+forces the multipliers of rooms `1` and `2` to sum to `0`. So `exists_desiderata_iff` fails
+without `∀ E h, 0 ≤ Q E h`; Armstrong's "probability distribution `Q`" carries weight. -/
+theorem signed_desiderata :
+    Desiderata signed (Theory.ofWeights (signed.balancedWeight signedWeight)) ∧
+      ¬ ∃ Q, Desiderata signed Q ∧ ∀ E h, 0 ≤ Q E h := by
+  have hZ : ∑ w, signed.balancedWeight signedWeight w [] = 1 := by
+    simp only [balancedWeight_eq, mem_inner_iff, List.nil_prefix, and_true,
+      mass_trunk List.nil_prefix, Fin.sum_univ_three]
+    simp [signedRooms]; norm_num
+  refine ⟨⟨simpleBayes_balancedWeight balanced, fun E h ⟨w, hw, hc⟩ => ?_,
+    totalProbability_balancedWeight (by rw [hZ]; norm_num)⟩, ?_⟩
+  · rw [Theory.ofWeights, hZ, div_one]
+    obtain ⟨r, hr, hpre⟩ := mem_inner_iff.1 (count_pos_iff.1 hc)
+    rcases prefix_signedLife hpre with ht | rfl
+    · have : ∀ u, signed.balancedWeight signedWeight u h = 1 / 3 := fun u => by
+        rw [balancedWeight_eq, mass_trunk ht, ite_eq_left]
+        · ring
+        · refine mem_inner_iff.2 ?_
+          fin_cases u
+          · exact ⟨0, by decide, ht.trans (by simp [signedLife])⟩
+          · exact ⟨0, by decide, ht.trans (by simp [signedLife])⟩
+          · exact ⟨2, by decide, ht.trans (by simp [signedLife])⟩
+      rw [sum_congr rfl fun u _ => this u, sum_const, nsmul_eq_mul]
+      have : (0 : ℝ) < E.card := by exact_mod_cast card_pos.2 ⟨w, hw⟩
+      positivity
+    · have : ∀ u, signed.balancedWeight signedWeight u (signedLife r) =
+          signedMult r / 3 * if r ∈ signedRooms u then 1 else 0 := fun u => by
+        rw [balancedWeight_eq, mass_life]
+        by_cases hu : r ∈ signedRooms u
+        · rw [ite_eq_left (mem_inner_iff.2 ⟨r, hu, List.prefix_rfl⟩), ite_eq_left hu,
+            ite_eq_left hu]; ring
+        · rw [ite_eq_right hu, ite_eq_right hu]
+          split_ifs <;> ring
+      rw [sum_congr rfl fun u _ => this u, ← mul_sum, sum_boole]
+      have hm : signedMult r ≠ 0 := by fin_cases r <;> simp [signedMult]
+      have : (0 : ℝ) < (E.filter fun u => r ∈ signedRooms u).card := by
+        exact_mod_cast card_pos.2 ⟨w, mem_filter.2 ⟨hw, hr⟩⟩
+      exact mul_ne_zero (div_ne_zero hm (by norm_num)) this.ne'
+  · rintro ⟨Q, hQ, hnn⟩
+    obtain ⟨v, hv, hb⟩ := balancedSolvable_of_desiderata hQ hnn
+    have hna0 : signed.NonAnthropic [] := fun w => by fin_cases w <;> decide
+    have hnaL : signed.NonAnthropic (signedLife 0) := fun w => by fin_cases w <;> decide
+    have hm : ∀ w h, signed.mass v w h =
+        ∑ r ∈ signedRooms w, if h <+: signedLife r then v w (signedLife r) else 0 := fun w h => by
+      rw [Setup.mass, minLives_eq,
+        sum_image fun r _ r' _ e => signedLife_injective e]
+    have i0 : ∀ w, [] ∈ signed.inner w := fun w => by fin_cases w <;> decide
+    have e1 := hb [] hna0 0 1 (i0 0) (i0 1)
+    have e2 := hb (signedLife 0) hnaL 0 1 (by decide) (by decide)
+    simp only [hm, List.nil_prefix, ite_true, signedLife_prefix_iff] at e1 e2
+    simp [signedRooms] at e1 e2
+    have p1 := hv 1 (signedLife 1) (by rw [minLives_eq]; decide)
+    have p2 := hv 1 (signedLife 2) (by rw [minLives_eq]; decide)
+    linarith
+
+/-! ## The faithful reading: the dead copy and inert duplication -/
+
+/-- The lives of the dead-copy setup. World `true`: a copy that stops after `[0]`, and two copies
+that see `[0, 1]` and then `2` or `3`; world `false`: one life `[0, 1, 2]`. -/
+def deadCopyLife : Bool → Fin 3 → List ℕ
+  | true, 0 => [0]
+  | true, 1 => [0, 1, 2]
+  | true, 2 => [0, 1, 3]
+  | false, _ => [0, 1, 2]
+
+/-- The agents of the dead-copy setup. -/
+def deadCopyPresent : Bool → Finset (Fin 3)
+  | true => univ
+  | false => {1}
+
+/-- **The dead-copy setup** (from the end audit). Every history has at most one agent-stage in
+each world. -/
+noncomputable def deadCopy : Setup Bool (Fin 3) ℕ where
+  prior _ := 1 / 2
+  prior_pos _ := by norm_num
+  sum_prior := by norm_num
+  present := deadCopyPresent
+  life := deadCopyLife
+  count w h := if ∃ o ∈ deadCopyPresent w, h <+: deadCopyLife w o then 1 else 0
+  coherent w h := by split_ifs with hh <;> simp [hh]
+
+namespace DeadCopy
+
+theorem nonAnthropic (h : List ℕ) : deadCopy.NonAnthropic h := fun w => by
+  show (if _ then 1 else 0) ≤ 1; split_ifs <;> omega
+
+theorem minLives_eq (w : Bool) : deadCopy.minLives w = if w then {[0]} else {[0, 1, 2]} := by
+  cases w <;> decide
+
+end DeadCopy
+
+open DeadCopy in
+/-- **The dead copy separates the two readings.** In `deadCopy` a nonnegative theory satisfies the
+three desiderata as formalised (`v = 1` on the minimal lives is balanced), but no probability
+distribution on the agents does: balance at `[0, 1]` and at `[0, 1, 2]` forces weight `0` on the
+copy that goes on to `3`. The setup has nested lives, as it must
+(`exists_lifeDesiderata_iff_exists_desiderata`). -/
+theorem deadCopy_separates :
+    (∃ Q : Theory Bool ℕ, Desiderata deadCopy Q ∧ ∀ E h, 0 ≤ Q E h) ∧
+      ¬ (∃ a, deadCopy.LifeDesiderata a) ∧ ¬ deadCopy.NoNestedLives := by
+  refine ⟨exists_desiderata_iff.2 ⟨⟨false, ⟨1, by simp [deadCopy, deadCopyPresent]⟩⟩,
+    fun _ _ => 1, fun _ _ _ => one_pos, fun h _ w w' hw hw' => ?_⟩, fun ⟨a, ha⟩ => ?_, fun hS => ?_⟩
+  · have key : ∀ u, h ∈ deadCopy.inner u → deadCopy.mass (fun _ _ => (1 : ℝ)) u h = 1 :=
+      fun u hu => by
+        obtain ⟨ℓ, hℓ, hp⟩ := Setup.mem_inner.1 hu
+        rw [minLives_eq] at hℓ
+        rw [Setup.mass, minLives_eq]
+        cases u <;> simp only [Bool.false_eq_true, ite_true, ite_false, mem_singleton] at hℓ ⊢ <;>
+          subst hℓ <;> rw [sum_singleton, ite_eq_left hp]
+    rw [key w hw, key w' hw']
+  · obtain ⟨-, v, hv, hb⟩ := Setup.exists_lifeDesiderata_iff.1 ⟨a, ha⟩
+    have e1 := hb [0, 1] (nonAnthropic _) true false (by decide) (by decide)
+    have e2 := hb [0, 1, 2] (nonAnthropic _) true false (by decide) (by decide)
+    simp [leafMass, deadCopy, deadCopyPresent, deadCopyLife, Fin.sum_univ_three] at e1 e2
+    have := hv true 2 (by simp [deadCopy, deadCopyPresent])
+    linarith
+  · have := hS true 0 (by simp [deadCopy, deadCopyPresent]) 1 (by simp [deadCopy, deadCopyPresent])
+      (by decide)
+    simp [deadCopy, deadCopyLife] at this
+
+
+section InertFaithful
+
+open Duplication
+
+theorem inert_leafMass (v : Coin → Option Side → ℝ) (c : Coin) (h : List Obs) :
+    leafMass inert.present inert.life v c h = match c with
+      | .H => (if h <+: hTue .A then v .H (some .A) else 0) + (if h <+: hSun then v .H none else 0)
+      | .T => (if h <+: hTue .A then v .T (some .A) else 0) +
+          (if h <+: hTue .B then v .T (some .B) else 0) := by
+  cases c <;> simp only [leafMass, inert, Setup.ofSplit] <;> rw [sum_pair (by decide)]
+
+/-- **Inert duplication under the faithful reading.** A probability distribution `a` on the agents
+of the inert-duplicate problem satisfies the three desiderata iff the dead duplicate weighs as
+much as the tails copy in room `B`, and the two room-`A` copies weigh the same. So the heads world
+is *not* exempt from the room labels' constraints (`hTue A` is a history of both worlds), and the
+escape is not that the labels stop being exhaustive in heads: it is that the dead duplicate's
+weight exactly offsets the second tails copy. In every such theory the dead duplicate and room `B`
+get the same probability, and room `A` gets `1 - 2 Q(h₂)`; Armstrong's `3/4, 1/4, 1/4` is not of
+this form (`inert_not_three_quarters`), the census `1/2, 1/4, 1/4` is. -/
+theorem inert_lifeDesiderata_iff {a : Coin → Option Side → ℝ}
+    (ha : ∀ c, ∀ o ∈ inert.present c, 0 < a c o) :
+    inert.LifeDesiderata a ↔ a .H none = a .T (some .B) ∧ a .H (some .A) = a .T (some .A) := by
+  have hpr : ∀ c, inert.prior c = 1 / 2 := fun _ => rfl
+  rw [Setup.lifeDesiderata_iff ha ⟨.H, ⟨some .A, by simp [inert, Setup.ofSplit]⟩⟩]
+  have hsupp : ∀ c h, h ∈ leafSupport inert.present inert.life c ↔
+      (h <+: hTue .A ∨ (c = .H ∧ h <+: hSun) ∨ (c = .T ∧ h <+: hTue .B)) := fun c h => by
+    rw [mem_leafSupport]
+    cases c <;> simp [inert, Setup.ofSplit]
+  have hna0 : inert.NonAnthropic [] := fun c => by cases c <;> decide
+  have hnaA : inert.NonAnthropic (hTue .A) := fun c => by cases c <;> decide
+  constructor
+  · intro hb
+    have e1 := hb [] hna0 .H .T ((hsupp _ _).2 (.inl List.nil_prefix))
+      ((hsupp _ _).2 (.inl List.nil_prefix))
+    have e2 := hb (hTue .A) hnaA .H .T ((hsupp _ _).2 (.inl List.prefix_rfl))
+      ((hsupp _ _).2 (.inl List.prefix_rfl))
+    simp only [inert_leafMass, hpr, List.nil_prefix, ite_true, List.prefix_rfl] at e1 e2
+    have h3 : ¬ hTue .A <+: hSun := by decide
+    have h4 : ¬ hTue .A <+: hTue .B := by decide
+    simp only [h3, h4, ite_false, add_zero] at e2
+    have e2' : a .H (some .A) = a .T (some .A) := by linarith
+    refine ⟨?_, e2'⟩
+    linarith
+  · rintro ⟨e1, e2⟩
+    have toT : ∀ h, inert.NonAnthropic h → ∀ c, h ∈ leafSupport inert.present inert.life c →
+        leafMass inert.present inert.life (fun c o => a c o / inert.prior c) c h =
+          leafMass inert.present inert.life (fun c o => a c o / inert.prior c) .T h := by
+      intro h hna c hc
+      cases c
+      · rw [hsupp] at hc
+        have hmon : h ≠ hMon := by
+          rintro rfl; have := hna .T; revert this; decide
+        rcases hc with hc | ⟨-, hc⟩ | ⟨h0, -⟩
+        · rcases DSB.prefix_hTue_iff.1 hc with rfl | rfl | rfl | rfl
+          · simp [inert_leafMass, hpr, e1, e2]
+          · simp [inert_leafMass, hpr, e1, e2, hTue, hSun]
+          · exact absurd rfl hmon
+          · simp [inert_leafMass, hpr, e2, hTue, hSun]
+        · have : h = [] ∨ h = hSun := by
+            rw [← List.mem_inits] at hc; simpa [hSun, List.inits] using hc
+          rcases this with rfl | rfl
+          · simp [inert_leafMass, hpr, e1, e2]
+          · simp [inert_leafMass, hpr, e1, e2, hTue, hSun]
+        · exact absurd h0 (by decide)
+      · rfl
+    intro h hna w w' hw hw'
+    rw [toT h hna w hw, toT h hna w' hw']
+
+/-- The census theory is a faithful witness under inert duplication. -/
+theorem inert_lifeDesiderata_census :
+    inert.LifeDesiderata fun c _ => inert.prior c / 2 :=
+  ⟨fun c _ _ => div_pos (inert.prior_pos c) two_pos, desiderata_inert⟩
+
+end InertFaithful
 
 end SOA.Papers.Armstrong.Impossibility

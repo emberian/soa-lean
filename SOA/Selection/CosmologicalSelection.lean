@@ -7,7 +7,7 @@ import SOA.Papers.Mariven.MultiplicityPumping
 Smolin's cosmological natural selection (CNS): every black hole bounces into a new universe whose
 parameters are a small random mutation of its parent's; so universes form a branching process,
 and "after many steps the ensemble converges to one in which almost every member is near a local
-extrema of `f(p)`", the expected number of black holes (Smolin 2006, §3). There is no global
+extrema of `f(p)`", the expected number of black holes (Smolin 2006, §2). There is no global
 time: the ensemble is organised by **generation** (the number of bounces since a root), which is
 what the dynamics below iterate.
 
@@ -35,7 +35,8 @@ The type laws.
 * `gen_add_eq_sum_desc`, `ancestorLaw`: the law of the type of the generation-`n` ancestor of a
   random generation-`(n+k)` universe is `tilt (law n) (desc k)`, size-biased by the expected
   number `desc k s` of `k`-th generation descendants (Georgii–Baake's ancestral distribution is
-  the `k → ∞` limit, `πᵢ hᵢ`; that limit is not proved here).
+  the `k → ∞` limit, `πᵢ hᵢ`; that limit is proved in `SOA.Selection.CosmologicalSelectionLimit`,
+  `tendsto_ancestorLawR`).
 * `gen_noMutation`, `tilt_le_of_not_top`, `tendsto_tilt_of_lt`: **without mutation** the
   generation-`n` law is `tilt m₀ (N^n)`, exactly; the mass off the set `Top` of types of maximal
   fitness (in the support of `m₀`) decays like `(N t / N*)^n`, so the law concentrates on the
@@ -80,7 +81,7 @@ Pumping.
 
 ## Fidelity
 
-* **Source claims.** Smolin (2006, §3): "Black hole singularities bounce and evolve to initial
+* **Source claims.** Smolin (2006, §2): "Black hole singularities bounce and evolve to initial
   states of expanding universes. Hence there is a fitness function `f` on `P` where `f(p)` is
   equal to the average number of black holes produced by a universe … At each such creation event
   there is a small change in `x` … Under very mild assumptions for the fitness function one can
@@ -96,9 +97,14 @@ Pumping.
 * **Proved.** The exact type laws of the mean process (all statements are about expected
   numbers, the first-moment matrix `N s * Q s t`); concentration on global maxima without
   mutation; the observer laws; the two pumping theorems and the gate.
-* **Not proved.** Concentration near *local* maxima with small mutation (which needs the
-  Perron–Frobenius eigenvector of `N s * Q s t` and a small-mutation analysis; Perron–Frobenius
-  is not in Mathlib); the Kesten–Stigum theorem (almost-sure convergence of the random
+* **Not proved here.** The small-mutation limit and the convergence of the type law to the
+  Perron–Frobenius left eigenvector of `N s * Q s t` are proved in
+  `SOA.Selection.CosmologicalSelectionLimit` (with Perron–Frobenius in
+  `SOA.LinearAlgebra.PerronFrobenius`); there, as the mutation probability vanishes, the limit
+  law concentrates on the *global* maxima of `N`, and non-global local maxima carry vanishing
+  mass (transients, Smolin's small-step mutation and finite populations are outside that
+  result). Not proved anywhere: the Kesten–Stigum theorem (almost-sure
+  convergence of the random
   proportions to the left eigenvector). Smolin's "very mild assumptions" are not specified in
   the sources read.
 * **The brief's expectation corrected.** "The stationary distribution is the size-biased law by

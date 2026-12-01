@@ -52,8 +52,9 @@ expansion is Martin-Löf random.
   complexity at least `n`. The witness word is chosen with a code larger than the stage, and a
   program is counted as halted at a stage only once its output has a code below the stage,
   which replaces the source's "minimal integer that is not in the list".
-* **Not proved.** The source's version for an arbitrary maximal semimeasure `m`
-  (`IsUniversalSemimeasure`) is not formalised. (The halting probability of an optimal machine
+* **Elsewhere.** The source's version for an arbitrary maximal semimeasure `m`
+  (`IsUniversalSemimeasure`) is `IsUniversalSemimeasure.isMLRandom_of_binVal_eq_tsum` in
+  `SOA.Solomonoff.Randomness.OmegaSemimeasure`. (The halting probability of an optimal machine
   is `∑ₓ m x` for `m x = ∑ {2^{-|q|} | V q = x}`, which is within a constant factor of `2^{-K}`
   by `PrefixMachine.Optimal.tsum_programs_le`.)
 * **Negative test.** Optimality cannot be dropped: the one-program machine has `Ω = 1 = 0.111…`,

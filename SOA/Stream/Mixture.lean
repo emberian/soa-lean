@@ -24,6 +24,8 @@ the weight of a hypothesis is independent of the history: the posterior weight
 * `cond_mixture`: predictions are posterior-weighted averages of the hypotheses' predictions.
 * `posterior_append`, `posterior_div_posterior`: Bayes' rule; posterior odds are prior odds
   times the likelihood ratio.
+* `posterior_div_posterior_of_eq`: frozen odds; hypotheses that agree on the history keep their
+  prior odds (the single statement of this fact in the development).
 * `posterior_le_of_eq`: a hypothesis that has so far predicted exactly like another one has
   posterior weight at most its prior share against that one.
 * `M_eq_tsum_add_residual`: for a universal (or any) machine `U` that simulates machines `T i`
@@ -117,6 +119,17 @@ theorem posterior_div_posterior (i j : ι) {h : List α} (h0 : mixture a ν h �
   calc a i * ν i h * (mixture a ν h)⁻¹ * ((a j * ν j h)⁻¹ * mixture a ν h)
       = a i * ν i h * (a j * ν j h)⁻¹ * (mixture a ν h * (mixture a ν h)⁻¹) := by ring
     _ = a i * ν i h * (a j * ν j h)⁻¹ := by rw [ENNReal.mul_inv_cancel h0 htop, mul_one]
+
+/-- **Frozen odds.** Two hypotheses that give the history `h` the same probability have
+posterior odds equal to their prior odds. This is `posterior_div_posterior` with likelihood
+ratio `1`, and it is the one place the fact is proved: every "frozen odds" statement of the
+anthropic layer (an exception rule against its global rule, the address against the census
+version of single-observer filters, two members of one decomposition of `M U` that agree on the
+history) is an instance, with `ν i h = ν j h` holding by the construction of the hypotheses. -/
+theorem posterior_div_posterior_of_eq (i j : ι) {h : List α} (heq : ν i h = ν j h)
+    (hj0 : ν j h ≠ 0) (hjtop : ν j h ≠ ⊤) (h0 : mixture a ν h ≠ 0) (htop : mixture a ν h ≠ ⊤) :
+    posterior a ν i h / posterior a ν j h = a i / a j := by
+  rw [posterior_div_posterior i j h0 htop, heq, ENNReal.mul_div_mul_right _ _ hj0 hjtop]
 
 /-- A hypothesis `x` whose likelihood on `h` equals that of a rival `g` has posterior weight at
 most its prior share `a x / (a x + a g)` against that rival, whatever else is in the mixture. No

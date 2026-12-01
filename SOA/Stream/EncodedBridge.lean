@@ -1,11 +1,10 @@
 import SOA.Stream.HypothesisWeight
-import SOA.Stream.UniversalBridge
+import SOA.Stream.Experiment
 
 /-!
 # Bridges as data, and what their description costs inside a universal `M`
 
-`SOA.Stream.UniversalBridge` put two chosen bridges inside `M U` under labels `(bit, time)`.
-Here a bridge of a finite experiment is a piece of data (`BridgeCode`, a table of natural-number
+A bridge of a finite experiment is a piece of data (`BridgeCode`, a table of natural-number
 odds), so that the prefix complexity of the bridge itself is defined, and the whole family of
 rational bridges of an experiment sits in `M U` at once.
 
@@ -131,6 +130,82 @@ open scoped ENNReal NNReal
 namespace SOA.Stream
 
 open SOA.Solomonoff
+
+/-! ### Rational experiments and bridges are computable -/
+
+namespace Experiment
+
+variable {W O : Type*} [Fintype W] [Fintype O]
+
+section Rational
+
+variable {α : Type*} {E : Experiment W O α}
+
+/-- An experiment with rational prior probabilities. -/
+def IsRational (E : Experiment W O α) : Prop := ∀ w, IsRat (E.prior w)
+
+/-- A bridge with rational selection weights. As the worlds and observers are finitely many,
+such a bridge is a finite table of rationals: a computable bridge. -/
+def Bridge.IsRational (b : E.Bridge) : Prop := ∀ w o, IsRat (b.sel w o)
+
+theorem Bridge.isRat_emit [DecidableEq α] (hE : E.IsRational) {b : E.Bridge}
+    (hb : b.IsRational) (a : α) : IsRat (b.emit a) :=
+  IsRat.sum fun w _ => (hE w).mul (IsRat.sum fun o _ => by
+    split_ifs
+    exacts [hb w o, IsRat.zero])
+
+/-- The address bridge is rational. -/
+theorem isRational_addressBridge [DecidableEq O] (E : Experiment W O α) :
+    E.addressBridge.IsRational := fun w o => by
+  simp only [addressBridge]
+  split_ifs
+  · have : Nonempty O := ⟨o⟩
+    exact IsRat.inv_natCast Fintype.card_ne_zero
+  · exact IsRat.zero
+
+/-- The census bridge is rational. -/
+theorem isRational_censusBridge [DecidableEq O] (E : Experiment W O α) :
+    E.censusBridge.IsRational := fun w o => by
+  simp only [censusBridge]
+  split_ifs with h
+  · exact IsRat.inv_natCast (Finset.card_pos.2 ⟨o, h⟩).ne'
+  · exact IsRat.zero
+
+end Rational
+
+section InM
+
+variable {α : Type} [Fintype α] [Primcodable α] [DecidableEq α] {E : Experiment W O α}
+
+/-- **The rule of a rational bridge on a rational experiment is a computable kernel.** -/
+theorem Bridge.isComputable_rule (hE : E.IsRational) {b : E.Bridge} (hb : b.IsRational) :
+    b.rule.IsComputable :=
+  Kernel.IsComputableFamily.of_finite fun _ a => by
+    obtain ⟨n, d, h⟩ := (b.isRat_emit hE hb a).exists_natCast_div
+    exact ⟨n, d, fun _ => h⟩
+
+/-- **Problems inside `M`.** The stream rule of a rational bridge on a rational experiment with
+binary outcomes is the semimeasure of a monotone machine; it gives every history `x` of `n`
+outcomes the probability that the `n`-fold world, with the bridge applied at every stage, shows
+`x`. -/
+theorem Bridge.exists_monoMachine_M_ofFn_eq {E : Experiment W O Bool} (hE : E.IsRational)
+    {b : E.Bridge} (hb : b.IsRational) :
+    ∃ T : MonoMachine Bool, ∀ (n : ℕ) (x : Fin n → Bool), M T (List.ofFn x) = (b.pow n).emit x := by
+  obtain ⟨T, hT⟩ := (b.isComputable_rule hE hb).exists_monoMachine_M_eq
+  exact ⟨T, fun n x => by rw [hT, Bridge.pathProb_rule_ofFn]⟩
+
+/-- **Problems inside a universal `M`.** For a universal `U`, the stream rule of a rational
+bridge on a rational experiment with binary outcomes is a component of `M U`, with the weight
+`2^{-k}` of a code: `M U = 2^{-k} * rule + ρ` for a semimeasure `ρ`. -/
+theorem Bridge.exists_M_eq_add {E : Experiment W O Bool} (hE : E.IsRational) {b : E.Bridge}
+    (hb : b.IsRational) {U : MonoMachine Bool} (hU : Universal U) :
+    ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
+      ∀ h, M U h = 2⁻¹ ^ k * b.rule.pathProb h + ρ h :=
+  (b.isComputable_rule hE hb).exists_M_eq_add hU
+
+end InM
+
+end Experiment
 
 /-! ### Computable rational functions of a code -/
 
@@ -703,6 +778,33 @@ theorem infinite_range_encodedEvent [DecidableEq O] {m : ℕ} {x : List Bool}
 end NoCost
 
 end Experiment
+
+/-! ### The survival filter -/
+
+/-- A single-observer existence filter: a fair coin; the one candidate observer exists on heads
+only, and then sees `true` ("I am still here"). -/
+noncomputable def survival : Experiment Bool Unit Bool where
+  prior _ := 2⁻¹
+  sum_prior := by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]
+  alive w := bif w then {()} else ∅
+  reveal _ _ := true
+
+private theorem isRat_inv_two : IsRat 2⁻¹ := by
+  have := IsRat.inv_natCast (n := 2) two_ne_zero
+  rwa [Nat.cast_ofNat] at this
+
+theorem survival_isRational : survival.IsRational := fun _ => isRat_inv_two
+
+theorem incubator_isRational : incubator.IsRational := fun _ => isRat_inv_two
+
+theorem survival_address_emit_true : survival.addressBridge.emit true = 2⁻¹ := by
+  simp [Experiment.Bridge.emit, Experiment.addressBridge, survival]
+
+/-- A history of `m` survivals has probability `2^{-m}` under the filter. -/
+theorem survival_pathProb_replicate (m : ℕ) :
+    survival.addressBridge.rule.pathProb (List.replicate m true) = 2⁻¹ ^ m := by
+  rw [Experiment.Bridge.pathProb_rule, List.map_replicate, List.prod_replicate,
+    survival_address_emit_true]
 
 /-! ### After survival filters: what the remainder does -/
 

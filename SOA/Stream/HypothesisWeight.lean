@@ -1,4 +1,5 @@
 import SOA.Stream.ComponentWeight
+import SOA.Stream.Divergence
 import SOA.Solomonoff.Coding
 
 /-!
@@ -37,6 +38,15 @@ independent weight `componentWeight (M U) (φ i)` by the prefix complexity of th
   `2^{-k} * 2^{-V.KP m} ≤ cond (M U) (replicate m true) [false] ≤ 2^c * 2^{-V.KP m}`.
   This is an instance of the two-sided bound (the hypotheses "`true` except `false` at time
   `m`", with the witnesses `replicate m true ++ [false]`).
+
+* Exception rules with hand-picked weights (Armstrong's reply to Kosoy):
+  `Kernel.posterior_exceptOn_le` (the exception's posterior weight is at most its prior share
+  until an exceptional node is passed), `Kernel.cond_mixture_exceptOn_singleton` (the prediction
+  at the event is the prior-weighted average), `Kernel.validates_of_exceptOn`,
+  `Kernel.validates_exceptAt_iff` (after the event the two are validated together) and
+  `Kernel.ae_exception_posterior` (with a refuted rival, the exception keeps its prior share
+  along almost every stream). `Universal.exists_cond_M_replicate_bounds` is the version with
+  complexity weights.
 
 ## Fidelity
 
@@ -282,6 +292,177 @@ theorem not_exists_componentWeight_le_mul_iSup (V : PrefixMachine ι) {ν : List
   exact not_le.2 hwlt this
 
 end NoUpper
+
+/-! ### Exception rules with hand-picked weights
+
+Armstrong's reply to Kosoy in the SOA thread: the model "everything functions according to these
+priors … *except* for the odds of this one coin flip" is "a hack without evidence, so the hacked
+model will not be validated". With the global rule `κ` and the exception rule
+`κ.exceptOn κ' S` (`SOA.Stream.Semimeasure`) in a mixture with weights chosen by hand, the
+history up to the first exceptional node cannot move their odds
+(`posterior_div_posterior_of_eq` with `Kernel.pathProb_exceptOn`), so everything is decided by
+the prior weights. The next section prices the exception inside a universal `M`: there the
+weight of "`true`, except `false` at time `m`" is `≍ 2^{-K(m)}`
+(`Universal.exists_cond_M_replicate_bounds`). -/
+
+section HandWeights
+
+variable {α : Type*} [Fintype α] {ι : Type*} {κ κ' : Kernel α} {S : Set (List α)}
+
+/-- **A past exception is validated together with the global rule** (§2.2.1: models that differ
+only where the history can no longer go are validated together, or neither is). -/
+theorem Kernel.validates_exceptAt_iff {ν : List α → ℝ≥0∞} {m : ℕ} {x : List α}
+    (hx : m < x.length) (h0 : κ.pathProb x ≠ 0) (h0' : (κ.exceptAt κ' m).pathProb x ≠ 0)
+    {ε : ℝ≥0∞} :
+    Validates ν (κ.exceptAt κ' m).pathProb x ε ↔ Validates ν κ.pathProb x ε :=
+  validates_congr (Kernel.cond_pathProb_exceptAt hx h0 h0')
+
+/-- The odds of an exception rule against its global rule are frozen at the prior odds until an
+exceptional node is passed: an instance of `posterior_div_posterior_of_eq`. -/
+example {a : ι → ℝ≥0∞} {ν : ι → List α → ℝ≥0∞} {e g : ι} (hg : ν g = κ.pathProb)
+    (he : ν e = (κ.exceptOn κ' S).pathProb) {h : List α}
+    (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0)
+    (hmix : mixture a ν h ≠ 0) (hmix' : mixture a ν h ≠ ⊤) :
+    posterior a ν e h / posterior a ν g h = a e / a g :=
+  posterior_div_posterior_of_eq e g (by rw [he, hg, Kernel.pathProb_exceptOn hS]) (hg ▸ h0)
+    (hg ▸ κ.pathProb_ne_top h) hmix hmix'
+
+/-- **The weight of an exception rule is at most its prior share.** In any mixture containing a
+global rule and an exception rule built on it, after a history that has not passed an
+exceptional node the posterior weight of the exception rule is at most `a e / (a e + a g)`. -/
+theorem Kernel.posterior_exceptOn_le {a : ι → ℝ≥0∞} {ν : ι → List α → ℝ≥0∞} {e g : ι}
+    (hne : e ≠ g) (hg : ν g = κ.pathProb)
+    (he : ν e = (κ.exceptOn κ' S).pathProb) {h : List α}
+    (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0) :
+    posterior a ν e h ≤ a e / (a e + a g) :=
+  posterior_le_of_eq hne (by rw [he, hg, Kernel.pathProb_exceptOn hS]) (by rwa [hg])
+    (by rw [hg]; exact κ.pathProb_ne_top h)
+
+/-- **The prediction at the designated event.** In the mixture of a global rule (weight `a₀`)
+and an exception rule built on it (weight `a₁`), the predicted probability of `b` at an
+exceptional node `h` that is the first on its path is the prior-weighted average of the two
+rules. The history plays no part. -/
+theorem Kernel.cond_mixture_exceptOn_singleton (a₀ a₁ : ℝ≥0∞) {h : List α}
+    (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (hh : h ∈ S) (h0 : κ.pathProb h ≠ 0) (b : α) :
+    cond (mixture (fun i : Bool => bif i then a₁ else a₀)
+        (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb)) h [b] =
+      (a₀ * κ h b + a₁ * κ' h b) / (a₀ + a₁) := by
+  have htop := κ.pathProb_ne_top h
+  simp only [cond, mixture, tsum_bool, Bool.cond_false, Bool.cond_true,
+    Kernel.pathProb_append_singleton, Kernel.pathProb_exceptOn hS,
+    Kernel.exceptOn_apply_of_mem hh]
+  have h1 : a₀ * (κ.pathProb h * κ h b) + a₁ * (κ.pathProb h * κ' h b) =
+      κ.pathProb h * (a₀ * κ h b + a₁ * κ' h b) := by ring
+  have h2 : a₀ * κ.pathProb h + a₁ * κ.pathProb h = κ.pathProb h * (a₀ + a₁) := by ring
+  rw [h1, h2, ENNReal.mul_div_mul_left _ _ h0 htop]
+
+/-- **Which of the two is validated is decided by the prior weights.** In the mixture of a
+stochastic global rule (weight `a₀`) and an exception rule built on it (weight `a₁`), a history
+that has not passed an exceptional node validates the global rule at every level
+`ε ≥ a₁ / (a₀ + a₁)`. -/
+theorem Kernel.validates_of_exceptOn (hκ : κ.IsStochastic) {a₀ a₁ : ℝ≥0∞} (ha : a₀ + a₁ ≤ 1)
+    (ha₀ : a₀ ≠ 0) {h : List α} (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0)
+    {ε : ℝ≥0∞} (hε : a₁ / (a₀ + a₁) ≤ ε) (hε1 : ε ≤ 1) :
+    Validates (mixture (fun i : Bool => bif i then a₁ else a₀)
+      (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb)) κ.pathProb h ε := by
+  have htop := κ.pathProb_ne_top h
+  have hsemi : ∀ i : Bool,
+      IsSemimeasure ((fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb) i) := by
+    rintro (_ | _) <;> exact Kernel.isSemimeasure_pathProb _
+  have hsum : ∑' i : Bool, (fun i : Bool => bif i then a₁ else a₀) i ≤ 1 := by
+    rw [tsum_bool]
+    exact ha
+  have hmixeq : mixture (fun i : Bool => bif i then a₁ else a₀)
+      (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb) h =
+      (a₀ + a₁) * κ.pathProb h := by
+    simp only [mixture, tsum_bool, Bool.cond_false, Bool.cond_true, Kernel.pathProb_exceptOn hS]
+    ring
+  have hsum0 : a₀ + a₁ ≠ 0 := fun h => ha₀ (add_eq_zero.1 h).1
+  have hsumtop : a₀ + a₁ ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top ha
+  have hmix0 : mixture (fun i : Bool => bif i then a₁ else a₀)
+      (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb) h ≠ 0 := by
+    rw [hmixeq]
+    exact mul_ne_zero hsum0 h0
+  have hpost : posterior (fun i : Bool => bif i then a₁ else a₀)
+      (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb) false h =
+      a₀ / (a₀ + a₁) := by
+    rw [posterior, hmixeq]
+    exact ENNReal.mul_div_mul_right _ _ h0 htop
+  have hlevel : 1 - a₀ / (a₀ + a₁) = a₁ / (a₀ + a₁) := by
+    have hadd : a₁ / (a₀ + a₁) + a₀ / (a₀ + a₁) = 1 := by
+      rw [ENNReal.div_add_div_same, add_comm, ENNReal.div_self hsum0 hsumtop]
+    exact (ENNReal.eq_sub_of_add_eq
+      (ne_top_of_le_ne_top ENNReal.one_ne_top (hadd ▸ le_add_self)) hadd).symm
+  have hv := validates_posterior hsum hsemi false hmix0
+  rw [hpost, hlevel] at hv
+  exact hv.mono (isSemimeasure_mixture hsum hsemi) (Kernel.isMeasure_pathProb hκ) hmix0 h0 hε hε1
+
+end HandWeights
+
+section HandWeightsAsymptotic
+
+open Filter Topology
+
+variable {κ κ' : Kernel Bool}
+
+/-- The mixture of three hypotheses: the global rule `κ`, a rival global rule `κ'`, and a third
+hypothesis `χ`. -/
+theorem Kernel.mixture_three (a : Fin 3 → ℝ≥0∞) (χ : List Bool → ℝ≥0∞) (x : List Bool) :
+    mixture a ![κ.pathProb, κ'.pathProb, χ] x =
+      a 0 * κ.pathProb x + a 1 * κ'.pathProb x + a 2 * χ x := by
+  rw [mixture, tsum_fintype, Fin.sum_univ_three]
+  rfl
+
+/-- **The exception keeps its prior share.** Let `κ` be the true global rule and `κ'` a rival
+global rule that the history refutes (hypotheses of `Kernel.ae_tendsto_pathProb_div`). Mix `κ`,
+`κ'` and an exception rule `κ.exceptOn κ' S` with weights `a 0`, `a 1`, `a 2`. Along almost every
+stream generated by `κ`, for every `δ > 0` and all large `n`: for *every* set `S` of exceptional
+nodes not yet reached by time `n`, the posterior weight of the exception rule after `n`
+observations lies between `a 2 / (a 0 + a 2 + a 1 * δ)` and `a 2 / (a 2 + a 0)`. For an `S` that
+the path never meets, this is convergence to the prior share `a 2 / (a 2 + a 0)` as `n → ∞`; for
+an `S` on the path it holds only up to the time `S` is reached. -/
+theorem Kernel.ae_exception_posterior (hκ : κ.IsStochastic) {ρ : ℕ → ℝ} (hρ0 : ∀ k, 0 ≤ ρ k)
+    (hgap : ∀ x, Kernel.affinity κ κ' x ≤ ρ x.length)
+    (hρ : Tendsto (fun n => ∏ k ∈ Finset.range n, ρ k) atTop (𝓝 0)) (a : Fin 3 → ℝ≥0∞) :
+    ∀ᵐ z ∂κ.law, ∀ δ : ℝ≥0∞, δ ≠ 0 → ∀ᶠ n in atTop, ∀ S : Set (List Bool),
+      (∀ k < n, z.take k ∉ S) →
+      a 2 / (a 0 + a 2 + a 1 * δ) ≤
+          posterior a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] 2 (z.take n) ∧
+        posterior a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] 2 (z.take n) ≤
+          a 2 / (a 2 + a 0) := by
+  filter_upwards [Kernel.ae_tendsto_pathProb_div hκ hρ0 hgap hρ,
+    Kernel.ae_forall_pathProb_ne_zero hκ] with z hz hne δ hδ
+  filter_upwards [(tendsto_order.1 hz).2 δ (pos_iff_ne_zero.2 hδ)] with n hn S hS
+  have h0 := hne n
+  have htop := κ.pathProb_ne_top (z.take n)
+  have hX : (κ.exceptOn κ' S).pathProb (z.take n) = κ.pathProb (z.take n) :=
+    Kernel.pathProb_exceptOn fun x b hx => by
+      have hlen := hx.length_le
+      rw [List.length_append, List.length_singleton, Tape.length_take] at hlen
+      have hpre : x <+: z.take n := (List.prefix_append x [b]).trans hx
+      rw [← (Tape.prefix_take_iff (by lia)).1 hpre]
+      exact hS _ (by lia)
+  refine ⟨?_, posterior_le_of_eq (ν := ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb])
+    (x := 2) (g := 0) (by decide) hX h0 htop⟩
+  have hrival : κ'.pathProb (z.take n) ≤ δ * κ.pathProb (z.take n) :=
+    (ENNReal.div_le_iff h0 htop).1 hn.le
+  have hden : mixture a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] (z.take n) ≤
+      (a 0 + a 2 + a 1 * δ) * κ.pathProb (z.take n) := by
+    rw [Kernel.mixture_three, hX]
+    calc a 0 * κ.pathProb (z.take n) + a 1 * κ'.pathProb (z.take n) + a 2 * κ.pathProb (z.take n)
+        ≤ a 0 * κ.pathProb (z.take n) + a 1 * (δ * κ.pathProb (z.take n)) +
+            a 2 * κ.pathProb (z.take n) := by gcongr
+      _ = (a 0 + a 2 + a 1 * δ) * κ.pathProb (z.take n) := by ring
+  calc a 2 / (a 0 + a 2 + a 1 * δ)
+      = a 2 * κ.pathProb (z.take n) / ((a 0 + a 2 + a 1 * δ) * κ.pathProb (z.take n)) :=
+        (ENNReal.mul_div_mul_right _ _ h0 htop).symm
+    _ ≤ posterior a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] 2 (z.take n) := by
+        rw [posterior]
+        change _ ≤ a 2 * (κ.exceptOn κ' S).pathProb (z.take n) / _
+        rw [hX]
+        exact ENNReal.div_le_div_left hden _
+
+end HandWeightsAsymptotic
 
 /-! ### Hutter's instantaneous bound for the constant sequence -/
 

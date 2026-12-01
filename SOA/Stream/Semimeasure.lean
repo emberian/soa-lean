@@ -23,6 +23,10 @@ observer type and no worlds: a hypothesis is a *semimeasure* on `List α`.
 * `IsSemimeasure.cond`: conditioning on a history gives a semimeasure on continuations.
 * `Kernel.isSemimeasure_pathProb`, `Kernel.isMeasure_pathProb`, `Kernel.pathProb_ofSemimeasure`:
   semimeasures with `ν [] = 1` and kernels are the same thing.
+* `Kernel.exceptOn`, `Kernel.exceptAt`, `Kernel.pathProb_exceptOn`,
+  `Kernel.pathProb_exceptAt_append_cons`: the rule "`κ`, except `κ'` at the nodes `S`"; before
+  an exceptional node it gives every history the probability `κ` gives, and after the event at
+  time `m` the two likelihoods differ by one factor `κ' x b / κ x b`.
 -/
 
 open scoped ENNReal
@@ -283,6 +287,84 @@ theorem pathProb_ofSemimeasure {ν : List α → ℝ≥0∞} (hν : IsSemimeasur
     by_cases h0 : ν t = 0
     · rw [h0, hν.append_eq_zero h0, zero_mul]
     · rw [ENNReal.mul_div_cancel h0 (hν.ne_top t)]
+
+/-! ### Exception rules
+
+`κ.exceptOn κ' S` follows `κ` at every node of the prefix tree except the nodes in `S`, where it
+follows `κ'`; `κ.exceptAt κ' m` is the exception at the single time `m`. These are the
+hypotheses of Armstrong's reply to Kosoy ("everything functions according to these priors …
+*except* for the odds of this one coin flip"). The mixture-level consequences are in
+`SOA.Stream.HypothesisWeight`. -/
+
+omit [Fintype α] in
+/-- A history of length at most `m` has no proper prefix of length `m`. -/
+theorem notMem_length_eq_of_prefix {m : ℕ} {h : List α} (hm : h.length ≤ m)
+    (x : List α) (a : α) (hx : x ++ [a] <+: h) : x ∉ {y : List α | y.length = m} :=
+  fun hxm : x.length = m => by
+    have := hx.length_le
+    rw [List.length_append, List.length_singleton] at this
+    lia
+
+open Classical in
+/-- The rule that follows `κ` except at the nodes in `S`, where it follows `κ'`. -/
+noncomputable def exceptOn (κ κ' : Kernel α) (S : Set (List α)) : Kernel α where
+  toFun x := if x ∈ S then κ' x else κ x
+  sum_le_one x := by
+    split_ifs
+    exacts [κ'.sum_le_one x, κ.sum_le_one x]
+
+/-- The rule that follows `κ` except at time `m`, where it follows `κ'`. -/
+noncomputable abbrev exceptAt (κ κ' : Kernel α) (m : ℕ) : Kernel α :=
+  κ.exceptOn κ' {y | y.length = m}
+
+section Exception
+
+variable {κ κ' : Kernel α} {S : Set (List α)}
+
+theorem exceptOn_apply_of_mem {x : List α} (hx : x ∈ S) (a : α) :
+    κ.exceptOn κ' S x a = κ' x a :=
+  congrFun (ite_eq_left hx) a
+
+theorem exceptOn_apply_of_notMem {x : List α} (hx : x ∉ S) (a : α) :
+    κ.exceptOn κ' S x a = κ x a :=
+  congrFun (ite_eq_right hx) a
+
+/-- **Before the exception, no difference.** If no proper prefix of `h` is an exceptional node,
+the exception rule gives `h` the same probability as the global rule. -/
+theorem pathProb_exceptOn {h : List α} (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) :
+    (κ.exceptOn κ' S).pathProb h = κ.pathProb h :=
+  pathProb_congr fun s a hs => exceptOn_apply_of_notMem (hS s a hs) a
+
+/-- An exception at time `m` is invisible in histories of length at most `m`. -/
+theorem pathProb_exceptAt {m : ℕ} {h : List α} (hm : h.length ≤ m) :
+    (κ.exceptAt κ' m).pathProb h = κ.pathProb h :=
+  pathProb_exceptOn (notMem_length_eq_of_prefix hm)
+
+/-- **After the exception, one bounded factor.** Once the outcome `b` of the event at time `m`
+has been seen after the history `x`, the likelihoods of the exception rule and of the global rule
+differ by the factor `κ' x b / κ x b`, whatever is observed later. -/
+theorem pathProb_exceptAt_append_cons {m : ℕ} {x : List α} (hx : x.length = m) (b : α)
+    (t : List α) :
+    (κ.exceptAt κ' m).pathProb (x ++ b :: t) * κ x b = κ.pathProb (x ++ b :: t) * κ' x b := by
+  have hfrom : pathProbFrom (κ.exceptAt κ' m) (x ++ [b]) t = pathProbFrom κ (x ++ [b]) t :=
+    pathProbFrom_congr fun s a _ => exceptOn_apply_of_notMem (fun hmem : _ = m => by
+      simp only [List.length_append, List.length_singleton] at hmem
+      lia) a
+  rw [pathProb_append, pathProb_append, pathProbFrom_cons, pathProbFrom_cons, hfrom,
+    pathProb_exceptAt hx.le, exceptOn_apply_of_mem (show x ∈ {y : List α | y.length = m} from hx)]
+  ring
+
+/-- After the designated event, the exception rule and the global rule make the same
+predictions. -/
+theorem cond_pathProb_exceptAt {m : ℕ} {x : List α} (hx : m < x.length)
+    (h0 : κ.pathProb x ≠ 0) (h0' : (κ.exceptAt κ' m).pathProb x ≠ 0) (h' : List α) :
+    cond (κ.exceptAt κ' m).pathProb x h' = cond κ.pathProb x h' := by
+  rw [cond_pathProb _ h0', cond_pathProb _ h0]
+  exact pathProbFrom_congr fun s a _ => exceptOn_apply_of_notMem (fun hmem : _ = m => by
+    simp only [List.length_append] at hmem
+    lia) a
+
+end Exception
 
 end Kernel
 

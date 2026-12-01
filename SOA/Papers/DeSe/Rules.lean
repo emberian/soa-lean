@@ -45,8 +45,9 @@ individual papers on top of it.
   Halpern calls "relatively noncontroversial".** His synchrony is a property of a system (the
   agent knows the time). `Evidence.Sync` has no time coordinate: it also holds of sets such as
   {heads-Monday, tails-Tuesday} and of the coloured-paper sets of `Tagging.lean`, whose centres
-  lie on different days. Both `ht` and `elga` satisfy the strong form, `ht` by construction (the
-  principle says "agree with `ht` on such sets"); Titelbaum argues for it through (PEP).
+  lie on different days. The principle is stated as Bayes on worlds (the prior conditioned on
+  `K.worlds`), with no reference to either approach; both `ht` and `elga` satisfy it
+  (`ht_sync`, `elga_sync`). Titelbaum argues for it through (PEP).
   Restricted to same-day sets it no longer determines Elga's rule:
   `cc_mul_world_of_subset_singleton`.
 * `Rule.Indifferent`: Elga's restricted indifference: equal credence in the centres of one world.
@@ -97,7 +98,7 @@ up `RL` as well.
 
 ## Fidelity
 
-`SOA/Papers/Halpern/Asynchrony.lean` and the other paper files quote the sources against these
+The paper sections of `SOA/Papers/DeSe/Instances.lean` quote the sources against these
 statements and carry the negative tests. Non-vacuity of the principles: `elga_CC`, `elga_sync`,
 `elga_indifferent`, `elga_normalized`; `ht_RL`, `ht_sync`, `ht_indifferent`, `ht_normalized`.
 
@@ -256,12 +257,23 @@ def CC (P : Rule W S) : Prop :=
 same credence about worlds. -/
 def RL (P : Rule W S) : Prop := ∀ K K', K.worlds = K'.worlds → ∀ w, P.world K w = P.world K' w
 
+open Classical in
 /-- **The synchronous case**, in a strong form: with at most one centre per world, the credence
-in worlds is the prior conditioned on the doxastic worlds. The centres of different worlds need
-not be simultaneous (see the module docstring). Equivalently: `P` has the world credence of
-`ht π` on every such set (`ht_world`). -/
+in worlds is Bayes on worlds, the prior conditioned on the doxastic worlds `K.worlds`. The
+centres of different worlds need not be simultaneous (see the module docstring). That the HT
+approach satisfies it is a lemma (`ht_sync`), not part of the definition. -/
 def SyncPrinciple (π : W → ℚ) (P : Rule W S) : Prop :=
-  ∀ K, K.Sync → ∀ w, P.world K w = if (K w).Nonempty then π w / htMass π K else 0
+  ∀ K, K.Sync → ∀ w, P.world K w = if w ∈ K.worlds then π w / ∑ w' ∈ K.worlds, π w' else 0
+
+open Classical in
+/-- `SyncPrinciple` in terms of the normaliser `htMass` (the prior mass of the doxastic
+worlds). -/
+theorem syncPrinciple_iff {π : W → ℚ} {P : Rule W S} :
+    P.SyncPrinciple π ↔
+      ∀ K, K.Sync → ∀ w, P.world K w = if (K w).Nonempty then π w / htMass π K else 0 :=
+  forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => by
+    rw [htMass]
+    exact iff_of_eq (congrArg _ (if_congr Evidence.mem_worlds rfl rfl))
 
 /-- **Elga's restricted indifference**: the centres of one world are equally likely. -/
 def Indifferent (P : Rule W S) : Prop := ∀ K w, ∀ s ∈ K w, ∀ s' ∈ K w, P K w s = P K w s'
@@ -427,7 +439,7 @@ theorem elga_normalized (hπ : ∀ w, 0 < π w) : (elga π : Rule W S).Normalize
 
 /-- The Elga approach agrees with conditioning in the synchronous case. -/
 theorem elga_sync (π : W → ℚ) : (elga π : Rule W S).SyncPrinciple π := by
-  intro K hK w
+  refine Rule.syncPrinciple_iff.2 fun K hK w => ?_
   rw [elga_world, elgaMass_eq_htMass_of_sync hK]
   split_ifs with h
   · rw [hK.card_eq_one (Evidence.mem_worlds.2 h)]; simp
@@ -459,7 +471,10 @@ theorem ht_RL (π : W → ℚ) : (ht π : Rule W S).RL := by
   rw [ht_world, ht_world, htMass, htMass, h]
   exact if_congr hw rfl rfl
 
-theorem ht_sync (π : W → ℚ) : (ht π : Rule W S).SyncPrinciple π := fun K _ w => ht_world π K w
+/-- The HT approach is Bayes on worlds on every synchronous information set (indeed on every
+information set: `ht_world`). -/
+theorem ht_sync (π : W → ℚ) : (ht π : Rule W S).SyncPrinciple π :=
+  Rule.syncPrinciple_iff.2 fun K _ w => ht_world π K w
 
 theorem ht_indifferent (π : W → ℚ) : (ht π : Rule W S).Indifferent :=
   fun _ _ _ hs _ hs' => (ht_apply π hs).trans (ht_apply π hs').symm
@@ -567,8 +582,8 @@ theorem mul_prior_eq_of_CC_of_sync (hπ : ∀ w, 0 < π w) (h0 : P.Nonneg) (hcc 
     rw [a1, a2]; ring
   · have c1 := hcc K K' hle hm w s (by rw [e1]; simp)
     have c2 := hcc K K' hle hm w' s' (by rw [e2]; simp)
-    have s1 := hsync K' (pair_sync w s w' s') w
-    have s2 := hsync K' (pair_sync w s w' s') w'
+    have s1 := Rule.syncPrinciple_iff.1 hsync K' (pair_sync w s w' s') w
+    have s2 := Rule.syncPrinciple_iff.1 hsync K' (pair_sync w s w' s') w'
     rw [Rule.world, e1, Finset.sum_singleton, ite_eq_left (by simp), hV, c1] at s1
     rw [Rule.world, e2, Finset.sum_singleton, ite_eq_left (by simp), hV, c2] at s2
     have hp : π w + π w' ≠ 0 := (add_pos (hπ w) (hπ w')).ne'
@@ -646,7 +661,8 @@ theorem world_eq_ht_of_RL_of_sync (hrl : P.RL) (hsync : P.SyncPrinciple π) (K :
     ext v; rw [Evidence.mem_worlds, Evidence.mem_worlds, hne]
   have hS : K'.Sync := fun v => by
     by_cases h : (K v).Nonempty <;> simp [hK', h]
-  rw [hrl K K' hworlds w, hsync K' hS w, ht_world, htMass, htMass, hworlds]
+  rw [hrl K K' hworlds w, Rule.syncPrinciple_iff.1 hsync K' hS w, ht_world, htMass, htMass,
+    hworlds]
   exact if_congr (hne w) rfl rfl
 
 /-- **The trilemma.** If two doxastic worlds have different numbers of centres, no credence rule
@@ -706,7 +722,7 @@ theorem ssa_not_sync (hπ : ∀ w, 0 < π w) {K₀ : Evidence W S} {w w' : W} (h
   have hn' : (0 : ℚ) < (K₀ w').card := by exact_mod_cast Finset.card_pos.2 ⟨s', hs'⟩
   have a := hπ w
   have b := hπ w'
-  have h1 := hsync K (pair_sync w s w' s') w
+  have h1 := Rule.syncPrinciple_iff.1 hsync K (pair_sync w s w' s') w
   rw [ssa_world π hle, e1, ite_eq_left (by simp), hV,
     Fintype.sum_eq_add w w' hww fun v hv => by rw [e3 v hv]; simp, e1, e2] at h1
   simp only [Finset.card_singleton, Nat.cast_one, mul_one] at h1

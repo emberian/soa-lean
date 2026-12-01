@@ -39,9 +39,12 @@ shape, and its soundness by the truth of those theorems. Nothing else about the 
   (`finite_determined_bits_Omega`). The second is proved for every Martin-Löf random sequence,
   by the measure argument: the sequences agreeing with the first `n` facts the theory proves form
   an effectively open set of measure `2⁻ⁿ`.
-* **Not proved.** The quantitative forms, in which the bound is the complexity `N` of the theory
-  plus a constant independent of the theory. They need the test and the search to be uniform in
-  a program for the theory.
+* **Quantitative forms.** The quantitative form for bits, with bound `K(t) + c` for a program `t`
+  enumerating the theory and `c` independent of `t`, is
+  `PrefixMachine.Optimal.card_determined_bits_Omega_le` (and, for every random sequence,
+  `IsMLRandom.exists_card_determined_le_KP`) in `SOA.Solomonoff.Randomness.QuantIncompleteness`.
+  The quantitative form for complexity (`N + c`) is **not proved**: it needs the search to be
+  uniform in a program for the theory.
 * **Negative tests.** Randomness cannot be dropped from the first result: all bits of the
   constant sequence are determined by an enumerable sound set of facts
   (`infinite_determined_bits_const`). Optimality cannot be dropped from the complexity form: on

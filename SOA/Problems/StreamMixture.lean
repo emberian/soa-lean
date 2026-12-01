@@ -14,12 +14,14 @@ that sense, of its observer-streams.
 * `threadWeight X L b (w, t) = prior w * b.sel w t` on threads, `0` elsewhere.
 * `ofReal_rho_eq_mixture`: for a nonnegative bridge, `rho X L b univ` is
   `Stream.mixture (threadWeight X L b) (threadHypothesis X L)`.
+* `ofReal_cred_eq_sum_posterior`: **`cred` is `Stream.posterior`**: the credence in a world
+  event is the total posterior weight of the observer-streams of its worlds.
 * `IsSemimeasure.toStream`: a rational semimeasure in the sense of `Temporal.lean` is a
   `Stream.IsSemimeasure` after the cast.
 
 Scope: the mixture identity is for the whole world space (`univ`) and for the thread weights
-of a bridge (`rho`, i.e. bridges that are sure to continue; not `rhoAll`). Nothing here links
-`cred` to `Stream.posterior`, and bridges carry no Kraft bound, so `isSemimeasure_rho` applies
+of a bridge (`rho`, i.e. bridges that are sure to continue; not `rhoAll`), and bridges carry no
+Kraft bound, so `isSemimeasure_rho` applies
 only to bridges of total weight at most one (the census, not the address bridge).
 -/
 
@@ -60,12 +62,13 @@ theorem isSemimeasure_threadHypothesis (i : W × S) :
 noncomputable def threadWeight (b : Bridge W S) (i : W × S) : ℝ≥0∞ :=
   if i.2 ∈ threads X L i.1 then ENNReal.ofReal (X.prior i.1 * b.sel i.1 i.2 : ℚ) else 0
 
-/-- **A problem is a stream mixture of its observer-streams.** -/
-theorem ofReal_rho_eq_mixture [Fintype W] [Fintype S] (hp : ∀ w, 0 ≤ X.prior w)
-    {b : Bridge W S} (hb : b.Nonneg) (h : List α) :
-    ENNReal.ofReal (rho X L b univ h : ℚ) =
-      SOA.Stream.mixture (threadWeight X L b) (threadHypothesis X L) h := by
-  rw [SOA.Stream.mixture, tsum_fintype, Fintype.sum_prod_type, rho]
+/-- `rho` on a world event `E`, as the part of the stream mixture carried by the worlds of
+`E`. -/
+theorem ofReal_rho_eq_sum [Fintype S] (hp : ∀ w, 0 ≤ X.prior w) {b : Bridge W S} (hb : b.Nonneg)
+    (E : Finset W) (h : List α) :
+    ENNReal.ofReal (rho X L b E h : ℚ) =
+      ∑ w ∈ E, ∑ t, threadWeight X L b (w, t) * threadHypothesis X L (w, t) h := by
+  rw [rho]
   push_cast
   rw [ENNReal.ofReal_sum_of_nonneg fun w _ => mul_nonneg (by exact_mod_cast hp w)
     (Finset.sum_nonneg fun t _ => by split_ifs <;> [exact_mod_cast hb w t; exact le_rfl])]
@@ -80,6 +83,36 @@ theorem ofReal_rho_eq_mixture [Fintype W] [Fintype S] (hp : ∀ w, 0 ≤ X.prior
   refine Finset.sum_congr rfl fun t ht => ?_
   simp only [threadWeight, ht, ite_true, threadHypothesis]
   split_ifs <;> simp
+
+/-- **A problem is a stream mixture of its observer-streams.** -/
+theorem ofReal_rho_eq_mixture [Fintype W] [Fintype S] (hp : ∀ w, 0 ≤ X.prior w)
+    {b : Bridge W S} (hb : b.Nonneg) (h : List α) :
+    ENNReal.ofReal (rho X L b univ h : ℚ) =
+      SOA.Stream.mixture (threadWeight X L b) (threadHypothesis X L) h := by
+  rw [ofReal_rho_eq_sum X L hp hb, SOA.Stream.mixture, tsum_fintype, Fintype.sum_prod_type]
+
+/-- **The credence of a problem is a stream posterior.** For a nonnegative prior and bridge,
+the credence `cred X L b E h` in the world event `E` is the total `SOA.Stream.posterior` weight,
+after `h`, of the observer-streams of the worlds of `E` in the mixture of
+`ofReal_rho_eq_mixture`. So the Bayesian machinery of `SOA.Stream` (`posterior_append`,
+`posterior_div_posterior_of_eq`, validation) applies to the problem models verbatim. -/
+theorem ofReal_cred_eq_sum_posterior [Fintype W] [Fintype S] (hp : ∀ w, 0 ≤ X.prior w)
+    {b : Bridge W S} (hb : b.Nonneg) (E : Finset W) (h : List α) :
+    ENNReal.ofReal (cred X L b E h : ℚ) =
+      ∑ w ∈ E, ∑ t, SOA.Stream.posterior (threadWeight X L b) (threadHypothesis X L) (w, t) h := by
+  simp only [SOA.Stream.posterior, ← ENNReal.sum_div]
+  rw [← ofReal_rho_eq_sum X L hp hb, ← ofReal_rho_eq_mixture X L hp hb, cred]
+  have hE := rho_nonneg X L hp hb E h
+  rcases (rho_nonneg X L hp hb univ h).lt_or_eq with hU | hU
+  · push_cast
+    rw [ENNReal.ofReal_div_of_pos (by exact_mod_cast hU)]
+  · have hle : rho X L b E h ≤ rho X L b univ h := by
+      simp only [rho]
+      refine Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ E) fun w _ _ =>
+        mul_nonneg (hp w) (Finset.sum_nonneg fun t _ => ?_)
+      split_ifs <;> [exact hb w t; exact le_rfl]
+    have hE0 : rho X L b E h = 0 := le_antisymm (hU ▸ hle) hE
+    simp [← hU, hE0]
 
 omit [DecidableEq S] [DecidableEq α] in
 /-- A rational semimeasure is a semimeasure in the sense of `SOA.Stream`. -/

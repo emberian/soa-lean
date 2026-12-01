@@ -1,4 +1,4 @@
-import SOA.Stream.Exception
+import SOA.Stream.Semimeasure
 import SOA.Solomonoff.Prefix.Semicomputable
 
 /-!
@@ -12,6 +12,7 @@ jointly in the index and the history.
 
 ## Main definitions
 
+* `IsRat x`: `x : ℝ≥0∞` is a nonnegative rational (closed under `+`, `*`, finite sums).
 * `Kernel.IsComputableFamily κ`: the kernels `κ i` take rational values `num / den` given by one
   computable function of the index, the history and the next symbol.
 * `Kernel.IsComputable κ`: the same for one kernel.
@@ -30,7 +31,7 @@ The definitions of lower semicomputability are those of `SOA.Solomonoff.Semicomp
 (Zvonkin–Levin 1970; Li–Vitányi, §4.5 for semimeasures on streams).
 -/
 
-open scoped ENNReal
+open scoped ENNReal NNReal
 open Encodable
 
 namespace SOA.Solomonoff
@@ -174,6 +175,45 @@ end SOA.Solomonoff
 namespace SOA.Stream
 
 open SOA.Solomonoff
+
+/-! ### Rational numbers in `ℝ≥0∞` -/
+
+/-- `x : ℝ≥0∞` is a nonnegative rational number. -/
+def IsRat (x : ℝ≥0∞) : Prop := ∃ r : ℚ≥0, x = ((r : ℝ≥0) : ℝ≥0∞)
+
+namespace IsRat
+
+variable {x y : ℝ≥0∞}
+
+theorem zero : IsRat 0 := ⟨0, by simp⟩
+
+theorem add (hx : IsRat x) (hy : IsRat y) : IsRat (x + y) := by
+  obtain ⟨r, rfl⟩ := hx
+  obtain ⟨s, rfl⟩ := hy
+  exact ⟨r + s, by push_cast; rfl⟩
+
+theorem mul (hx : IsRat x) (hy : IsRat y) : IsRat (x * y) := by
+  obtain ⟨r, rfl⟩ := hx
+  obtain ⟨s, rfl⟩ := hy
+  exact ⟨r * s, by push_cast; rfl⟩
+
+theorem sum {ι : Type*} {s : Finset ι} {f : ι → ℝ≥0∞} (h : ∀ i ∈ s, IsRat (f i)) :
+    IsRat (∑ i ∈ s, f i) :=
+  Finset.sum_induction f IsRat (fun _ _ => add) zero h
+
+theorem inv_natCast {n : ℕ} (hn : n ≠ 0) : IsRat ((n : ℝ≥0∞)⁻¹) :=
+  ⟨(n : ℚ≥0)⁻¹, by
+    rw [NNRat.cast_inv, NNRat.cast_natCast, ENNReal.coe_inv (by exact_mod_cast hn),
+      ENNReal.coe_natCast]⟩
+
+/-- A rational number is a fraction of natural numbers. -/
+theorem exists_natCast_div (hx : IsRat x) : ∃ n d : ℕ, x = (n : ℝ≥0∞) / d := by
+  obtain ⟨r, rfl⟩ := hx
+  refine ⟨r.num, r.den, ?_⟩
+  rw [NNRat.cast_def, ENNReal.coe_div (by exact_mod_cast r.den_ne_zero), ENNReal.coe_natCast,
+    ENNReal.coe_natCast]
+
+end IsRat
 
 /-! ### The path probability of a rational kernel as a fraction -/
 

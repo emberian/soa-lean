@@ -1,4 +1,5 @@
 import SOA.Stream.Experiment
+import SOA.Stream.SizeBias
 
 /-!
 # Populations of observers: SIA and SSA as the address and the census bridge
@@ -478,6 +479,199 @@ theorem posterior_obs_mix (b₀ b₁ : E.Bridge) (a₀ a₁ : ℝ≥0∞) (w : W
 
 end Experiment
 
+/-! ### The world posterior of a bridge as a size-biased law
+
+The world posterior of every bridge is `tilt` of the world prior, and `tilt` is the size-biased
+law `SOA.Stream.sizeBiased` of the prior measure (`Experiment.tilt_eq_sizeBiased`), so every
+anthropic update on a population is an instance of the size-bias identity
+`E_n[f] - E[f] = cov[f, n] / E[n]`: the address bridge (SIA) size-biases by the number of
+observers who share my evidence, the census bridge (SSA) by their share of the population. -/
+
+namespace Experiment
+
+open MeasureTheory ProbabilityTheory
+open scoped NNReal
+
+variable {W O α : Type*} [Fintype W] [Fintype O] [MeasurableSpace W] [MeasurableSingletonClass W]
+
+/-! ### The world prior as a measure -/
+
+section Prior
+
+variable (E : Experiment W O α)
+
+omit [Fintype O] [MeasurableSpace W] [MeasurableSingletonClass W] in
+theorem prior_ne_top (w : W) : E.prior w ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top
+    (E.sum_prior ▸ Finset.single_le_sum (fun _ _ => zero_le) (mem_univ w))
+
+/-- The world prior, as a measure. -/
+noncomputable def priorMeasure : Measure W := ∑ w, E.prior w • Measure.dirac w
+
+omit [Fintype O] in
+@[simp]
+theorem priorMeasure_singleton (w : W) : E.priorMeasure {w} = E.prior w := by
+  simp only [priorMeasure, FunLike.coe_sum, Finset.sum_apply, smul_apply,
+    Measure.dirac_apply' _ (measurableSet_singleton w), smul_eq_mul]
+  rw [Finset.sum_eq_single w (fun w' _ hw' => by simp [hw'])
+    (fun h => absurd (mem_univ w) h)]
+  simp
+
+instance : IsProbabilityMeasure E.priorMeasure :=
+  ⟨by simp [priorMeasure, E.sum_prior]⟩
+
+omit [Fintype O] in
+theorem lintegral_priorMeasure (f : W → ℝ≥0∞) :
+    ∫⁻ w, f w ∂E.priorMeasure = ∑ w, E.prior w * f w := by
+  rw [lintegral_fintype]
+  simp [mul_comm]
+
+omit [Fintype O] in
+theorem integral_priorMeasure (f : W → ℝ) :
+    ∫ w, f w ∂E.priorMeasure = ∑ w, (E.prior w).toReal * f w := by
+  rw [integral_fintype .of_finite]
+  simp [Measure.real]
+
+omit [Fintype O] in
+/-- **Olum's `tilt` is the size-biased law.** -/
+theorem tilt_eq_sizeBiased (n : W → ℝ≥0) (w : W) :
+    tilt E.prior (fun w => n w) w = sizeBiased E.priorMeasure n {w} := by
+  have h : ∑ w', E.prior w' * ({w} : Set W).indicator (fun ω => (n ω : ℝ≥0∞)) w' =
+      E.prior w * n w := by
+    rw [Finset.sum_eq_single w (fun w' _ hw' => by simp [hw'])
+      (fun h => absurd (mem_univ w) h)]
+    simp
+  rw [sizeBiased_apply (measurableSet_singleton w), lintegral_priorMeasure,
+    ← lintegral_indicator (measurableSet_singleton w), lintegral_priorMeasure, tilt, h,
+    div_eq_mul_inv, mul_comm]
+
+end Prior
+
+/-! ### Every bridge size-biases the world prior -/
+
+section Bridge
+
+variable [DecidableEq α] {E : Experiment W O α}
+
+omit [MeasurableSpace W] [MeasurableSingletonClass W] in
+theorem Bridge.emitIn_ne_top (b : E.Bridge) (w : W) (a : α) : b.emitIn w a ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top (by simpa using b.sum_emitIn_le_one w {a})
+
+/-- The size by which the bridge `b` reweights the world `w` on the evidence `a`: the
+probability that the stream it outputs in `w` shows `a`. -/
+noncomputable def Bridge.size (b : E.Bridge) (a : α) (w : W) : ℝ≥0 := (b.emitIn w a).toNNReal
+
+/-- The posterior over worlds of the bridge `b` after the evidence `a`. -/
+noncomputable def Bridge.worldPosterior (b : E.Bridge) (a : α) : Measure W :=
+  sizeBiased E.priorMeasure (b.size a)
+
+/-- **Every bridge size-biases the world prior**: the posterior weight of a world in
+`SOA.Stream.posterior` is its mass under the size-biased law. -/
+theorem Bridge.posterior_obs_eq_worldPosterior (b : E.Bridge) (w : W) (a : α) :
+    posterior E.prior b.obs w [a] = b.worldPosterior a {w} := by
+  rw [b.posterior_obs_singleton, Bridge.worldPosterior, ← tilt_eq_sizeBiased]
+  simp [Bridge.size, ENNReal.coe_toNNReal (b.emitIn_ne_top _ a)]
+
+/-- **The shift of any bridge**: the posterior probability of `X` exceeds the prior by
+`cov[1_X, size] / E[size]`. -/
+theorem Bridge.worldPosterior_real_sub (b : E.Bridge) (a : α) (X : Set W)
+    (hpos : 0 < ∫ w, (b.size a w : ℝ) ∂E.priorMeasure) :
+    (b.worldPosterior a).real X - E.priorMeasure.real X =
+      cov[X.indicator 1, fun w => (b.size a w : ℝ); E.priorMeasure] /
+        ∫ w, (b.size a w : ℝ) ∂E.priorMeasure :=
+  sizeBiased_real_sub_real .of_discrete .of_finite hpos .of_discrete
+
+/-- **A mixture of two bridges** (prior weights `a₀`, `a₁`) gives the mixture of the two world
+posteriors, with weights proportional to `aᵢ` times the probability that bridge `i` shows the
+evidence. -/
+theorem Bridge.worldPosterior_mix (b₀ b₁ : E.Bridge) (a : α) {a₀ a₁ : ℝ≥0} (ha₀ : a₀ ≠ 0)
+    (ha₁ : a₁ ≠ 0) (h₀ : ∫⁻ w, b₀.size a w ∂E.priorMeasure ≠ 0)
+    (h₁ : ∫⁻ w, b₁.size a w ∂E.priorMeasure ≠ 0) :
+    sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) =
+      ((a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure) /
+          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
+          b₀.worldPosterior a +
+        ((a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure) /
+          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
+          b₁.worldPosterior a :=
+  sizeBiased_mix ha₀ ha₁ .of_discrete h₀ (lintegral_size_ne_top .of_finite) h₁
+    (lintegral_size_ne_top .of_finite)
+
+/-- The mixture of the previous theorem is the world posterior of the mixture of the two
+bridges in `SOA.Stream.posterior` (`Experiment.posterior_obs_mix`). -/
+theorem posterior_obs_mix_eq_sizeBiased (b₀ b₁ : E.Bridge) (a₀ a₁ : ℝ≥0) (w : W) (a : α) :
+    ∑ i : Bool, posterior (fun iw : Bool × W => (bif iw.1 then (a₁ : ℝ≥0∞) else a₀) * E.prior iw.2)
+        (fun iw => (bif iw.1 then b₁ else b₀).obs iw.2) (i, w) [a] =
+      sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) {w} := by
+  rw [posterior_obs_mix, ← tilt_eq_sizeBiased]
+  simp [Bridge.size, ENNReal.coe_toNNReal (Bridge.emitIn_ne_top _ _ a)]
+
+end Bridge
+
+/-! ### Address and census: number and share of the observers with my evidence -/
+
+section Count
+
+variable [DecidableEq α] [DecidableEq O] (E : Experiment W O α)
+
+/-- The number of observers in the world `w` whose evidence is `a`: the copies of me. -/
+def count (a : α) (w : W) : ℕ := #{o ∈ E.alive w | E.reveal w o = a}
+
+/-- The number of observers in the world `w`. -/
+def pop (w : W) : ℕ := #(E.alive w)
+
+/-- The event "somebody with the evidence `a` exists". -/
+def evidence (a : α) : Set W := {w | E.count a w ≠ 0}
+
+omit [Fintype O] [MeasurableSpace W] [MeasurableSingletonClass W] [DecidableEq O] in
+theorem count_le_pop (a : α) (w : W) : E.count a w ≤ E.pop w :=
+  Finset.card_le_card (Finset.filter_subset _ _)
+
+omit [MeasurableSpace W] [MeasurableSingletonClass W] in
+private theorem emitIn_aux (a : α) (w : W) (c : ℝ≥0∞) :
+    ∑ o, (if E.reveal w o = a then (if o ∈ E.alive w then c else 0) else 0) =
+      E.count a w * c := by
+  have h : ∀ o, (if E.reveal w o = a then (if o ∈ E.alive w then c else 0) else 0) =
+      if o ∈ ({o ∈ E.alive w | E.reveal w o = a} : Finset O) then c else 0 := fun o => by
+    by_cases h1 : E.reveal w o = a <;> by_cases h2 : o ∈ E.alive w <;> simp [h1, h2]
+  simp only [h]
+  rw [Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul, count]
+
+omit [MeasurableSpace W] [MeasurableSingletonClass W] in
+theorem emitIn_addressBridge (a : α) (w : W) :
+    E.addressBridge.emitIn w a = E.count a w / Fintype.card O := by
+  simp only [Bridge.emitIn, addressBridge, emitIn_aux, div_eq_mul_inv]
+
+omit [MeasurableSpace W] [MeasurableSingletonClass W] in
+theorem emitIn_censusBridge (a : α) (w : W) :
+    E.censusBridge.emitIn w a = E.count a w / E.pop w := by
+  simp only [Bridge.emitIn, censusBridge, emitIn_aux, div_eq_mul_inv, pop]
+
+omit [MeasurableSingletonClass W] in
+/-- **The address bridge (SIA) size-biases by the number of observers with my evidence.** -/
+theorem worldPosterior_address [Nonempty O] (a : α) :
+    E.addressBridge.worldPosterior a =
+      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0)) := by
+  have h : E.addressBridge.size a =
+      fun w => (Fintype.card O : ℝ≥0)⁻¹ * (E.count a w : ℝ≥0) := by
+    funext w
+    simp [Bridge.size, emitIn_addressBridge, div_eq_inv_mul]
+  rw [Bridge.worldPosterior, h, sizeBiased_smul _ _ (by simp)]
+
+omit [MeasurableSingletonClass W] in
+/-- **The census bridge (SSA) size-biases by the share of the observers with my evidence.** -/
+theorem worldPosterior_census (a : α) :
+    E.censusBridge.worldPosterior a =
+      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0) / E.pop w) := by
+  have h : E.censusBridge.size a = fun w => (E.count a w : ℝ≥0) / E.pop w := by
+    funext w
+    simp [Bridge.size, emitIn_censusBridge]
+  rw [Bridge.worldPosterior, h]
+
+end Count
+
+end Experiment
+
 /-! ### Population models -/
 
 /-- A population model: finitely many worlds with a prior, and the number of observers of each
@@ -848,16 +1042,20 @@ def withBystanders (M : PopulationModel W C) (n : W → ℕ) : PopulationModel W
   sum_prior := M.sum_prior
   pop w o := o.elim (n w) (M.pop w)
 
+omit [DecidableEq C] in
 theorem total_withBystanders (M : PopulationModel W C) (n : W → ℕ) (w : W) :
     (M.withBystanders n).total univ w = n w + M.total univ w := by
   simp [total, withBystanders, Fintype.sum_option]
 
+omit [Fintype C] [DecidableEq C] in
 theorem sia_withBystanders (M : PopulationModel W C) (n : W → ℕ) (c : C) :
     (M.withBystanders n).sia (some c) = M.sia c := rfl
 
+omit [Fintype C] [DecidableEq C] in
 @[simp] theorem withBystanders_pop_some (M : PopulationModel W C) (n : W → ℕ) (w : W) (c : C) :
     (M.withBystanders n).pop w (some c) = M.pop w c := rfl
 
+omit [Fintype C] [DecidableEq C] in
 @[simp] theorem withBystanders_prior (M : PopulationModel W C) (n : W → ℕ) :
     (M.withBystanders n).prior = M.prior := rfl
 
@@ -892,6 +1090,7 @@ theorem tendsto_mul_div_add {a : ℕ → ℕ} (ha : Tendsto a atTop atTop) (p m 
   simp only [Function.comp_apply, div_eq_mul_inv]
   ring
 
+omit [DecidableEq C] in
 /-- **SSA → SIA under dilution.** Add `a k + d w` bystanders to world `w` (a common count
 `a k → ∞` and a bounded world-dependent offset `d w`). The census posterior for an observer of
 class `c` tends to the SIA posterior, provided some world with prior weight has such an
@@ -991,5 +1190,303 @@ end PopulationModel
 #print axioms PopulationModel.tendsto_ssa_withBystanders
 #print axioms PopulationModel.tendsto_ssa_headsOnly
 #print axioms PopulationModel.ssa_proportional
+
+/-! ### Galaxy models: an anthropic update on an uncertain Drake equation
+
+Sandberg, Drexler and Ord compute the prior probability that the galaxy contains no (other)
+civilisation when the parameters of the Drake equation are uncertain, and update it on the Fermi
+observation; they do not update on our own existence. Here that update is made with the address
+(SIA) and census (SSA) bridges. A *galaxy model* has finitely many parameter values `θ` with a
+prior and, for each `θ`, a distribution of the number `k` of civilisations; a civilisation is
+*alone* when `k = 1`.
+
+* `GalaxyModel.sia_alone_eq`, `GalaxyModel.ssa_alone_eq`: `P(alone | I exist)` is
+  `E[P_θ(k = 1)] / E[E_θ k]` under SIA and `E[P_θ(k = 1)] / E[P_θ(k ≥ 1)]` under SSA (both are
+  `PopulationModel.normalizedRule_address`/`_census`).
+* `GalaxyModel.sia_alone_le_inv_mean`: under SIA, `P(alone) ≤ 1 / E[N]`; the heavy lower tail
+  of `N`, which dissolves the paradox in the paper, does not enter.
+* `GalaxyModel.sia_alone_le_ssa_alone`, `GalaxyModel.sia_eq_ssa_alone`,
+  `GalaxyModel.sum_sia_alone`: SIA makes being alone at most as likely as SSA; after "I exist
+  and I am alone" they agree, and the parameter posterior is the prior reweighted by
+  `P_θ(k = 1)`.
+* `GalaxyModel.sia_alone_ofSites`, `GalaxyModel.sia_alone_ofSites_le`: for `n + 1` independent
+  sites SIA gives `E[p (1 - p)^n] / E[p] ≤ E[(1 - p)^n]`, the paper's value (Chebyshev's sum
+  inequality, `sum_mul_mul_le_of_antivary`).
+* Negative test: `exampleSites_noUpdate`, `exampleSites_sia` (paper's value `1/2`, SIA `0`).
+
+Fidelity: the paper (Sandberg, Drexler, Ord, *Dissolving the Fermi paradox*, arXiv:1806.02404,
+2018) makes no SIA or SSA update; these are additions and show no error in it. Assumed: one
+galaxy and nothing outside it; "alone" means exactly one civilisation; an observer is a
+civilisation. Not shown: that the census value approaches `E[(1 - p)^n]` in a universe of many
+galaxies (in one galaxy it does not). -/
+
+/-- A galaxy with an uncertain parameter: a prior on the parameter values and, for each value, a
+distribution of the number of civilisations (at most `n + 1`). -/
+structure GalaxyModel (Θ : Type*) [Fintype Θ] (n : ℕ) where
+  /-- The prior probability of each parameter value. -/
+  prior : Θ → ℝ≥0∞
+  /-- The prior is a probability distribution. -/
+  sum_prior : ∑ θ, prior θ = 1
+  /-- The probability of `k` civilisations when the parameter is `θ`. -/
+  count : Θ → Fin (n + 2) → ℝ≥0∞
+  /-- For each parameter value the counts have a probability distribution. -/
+  sum_count : ∀ θ, ∑ k, count θ k = 1
+
+namespace GalaxyModel
+
+variable {Θ : Type*} [Fintype Θ] {n : ℕ} (G : GalaxyModel Θ n)
+
+/-- The population model of a galaxy model. The worlds are the pairs (parameter, number of
+civilisations); the class `true` is "alone" and the class `false` is "not alone". -/
+noncomputable def toPopulation : PopulationModel (Θ × Fin (n + 2)) Bool where
+  prior w := G.prior w.1 * G.count w.1 w.2
+  sum_prior := by
+    rw [Fintype.sum_prod_type]
+    simp only [← Finset.mul_sum, G.sum_count, mul_one, G.sum_prior]
+  pop w c := bif c then (if (w.2 : ℕ) = 1 then 1 else 0) else (if 2 ≤ (w.2 : ℕ) then w.2 else 0)
+
+/-- The expected number of civilisations when the parameter is `θ`. -/
+noncomputable def mean (θ : Θ) : ℝ≥0∞ := ∑ k : Fin (n + 2), G.count θ k * ((k : ℕ) : ℝ≥0∞)
+
+/-- The probability of exactly one civilisation when the parameter is `θ`. -/
+def one (θ : Θ) : ℝ≥0∞ := G.count θ 1
+
+/-- The probability of at least one civilisation when the parameter is `θ`. -/
+noncomputable def occupied (θ : Θ) : ℝ≥0∞ :=
+  ∑ k : Fin (n + 2), if (k : ℕ) = 0 then 0 else G.count θ k
+
+theorem one_le_one (θ : Θ) : G.one θ ≤ 1 :=
+  G.sum_count θ ▸ Finset.single_le_sum (f := G.count θ) (fun _ _ => zero_le) (mem_univ 1)
+
+theorem occupied_le_mean (θ : Θ) : G.occupied θ ≤ G.mean θ :=
+  Finset.sum_le_sum fun k _ => by
+    split_ifs with h
+    · exact zero_le
+    · calc G.count θ k = G.count θ k * 1 := (mul_one _).symm
+        _ ≤ G.count θ k * ((k : ℕ) : ℝ≥0∞) :=
+          mul_le_mul_right (by exact_mod_cast Nat.one_le_iff_ne_zero.2 h) _
+
+theorem total_toPopulation (w : Θ × Fin (n + 2)) : G.toPopulation.total univ w = w.2 := by
+  simp only [PopulationModel.total, toPopulation, Fintype.sum_bool, Bool.cond_true,
+    Bool.cond_false]
+  split_ifs <;> omega
+
+private theorem sum_alone :
+    ∑ w, G.toPopulation.prior w * (G.toPopulation.pop w true : ℝ≥0∞) =
+      ∑ θ, G.prior θ * G.one θ := by
+  rw [Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun θ _ => ?_
+  rw [Finset.sum_eq_single (1 : Fin (n + 2))]
+  · simp [toPopulation, one]
+  · intro k _ hk
+    have : (k : ℕ) ≠ 1 := fun h => hk (Fin.ext (by simpa using h))
+    simp [toPopulation, this]
+  · simp
+
+private theorem sum_alone_div :
+    ∑ w, G.toPopulation.prior w *
+        ((G.toPopulation.pop w true : ℝ≥0∞) / G.toPopulation.total univ w) =
+      ∑ θ, G.prior θ * G.one θ := by
+  rw [← G.sum_alone]
+  refine Finset.sum_congr rfl fun w _ => ?_
+  rw [G.total_toPopulation]
+  by_cases h : (w.2 : ℕ) = 1
+  · simp [toPopulation, h]
+  · simp [toPopulation, h]
+
+private theorem sum_total :
+    ∑ w, G.toPopulation.prior w * (G.toPopulation.total univ w : ℝ≥0∞) =
+      ∑ θ, G.prior θ * G.mean θ := by
+  rw [Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun θ _ => ?_
+  rw [mean, Finset.mul_sum]
+  exact Finset.sum_congr rfl fun k _ => by
+    rw [G.total_toPopulation]
+    exact mul_assoc _ _ _
+
+private theorem sum_occupied :
+    ∑ w, G.toPopulation.prior w * (if G.toPopulation.total univ w = 0 then 0 else 1) =
+      ∑ θ, G.prior θ * G.occupied θ := by
+  rw [Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun θ _ => ?_
+  rw [occupied, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [G.total_toPopulation]
+  split_ifs <;> simp [toPopulation]
+
+/-- **SIA: the probability of being alone, given that I exist**, is the prior probability of
+exactly one civilisation over the prior mean number of civilisations. -/
+theorem sia_alone_eq (h : List Bool) :
+    (G.toPopulation.toExperiment univ).addressBridge.normalizedRule h true =
+      (∑ θ, G.prior θ * G.one θ) / ∑ θ, G.prior θ * G.mean θ := by
+  rw [PopulationModel.normalizedRule_address, G.sum_alone, G.sum_total]
+
+/-- **SSA: the probability of being alone, given that I exist**, is the prior probability of
+exactly one civilisation over the prior probability of at least one. -/
+theorem ssa_alone_eq (h : List Bool) :
+    (G.toPopulation.toExperiment univ).censusBridge.normalizedRule h true =
+      (∑ θ, G.prior θ * G.one θ) / ∑ θ, G.prior θ * G.occupied θ := by
+  rw [PopulationModel.normalizedRule_census, G.sum_alone_div, G.sum_occupied]
+
+/-- **Under SIA the probability of being alone is at most the reciprocal of the prior mean
+number of civilisations.** -/
+theorem sia_alone_le_inv_mean (h : List Bool) :
+    (G.toPopulation.toExperiment univ).addressBridge.normalizedRule h true ≤
+      (∑ θ, G.prior θ * G.mean θ)⁻¹ := by
+  rw [G.sia_alone_eq, ← one_div]
+  refine ENNReal.div_le_div_right ?_ _
+  rw [← G.sum_prior]
+  exact Finset.sum_le_sum fun θ _ => (mul_le_mul_right (G.one_le_one θ) _).trans (mul_one _).le
+
+/-- SIA makes being alone at most as likely as SSA does. -/
+theorem sia_alone_le_ssa_alone (h : List Bool) :
+    (G.toPopulation.toExperiment univ).addressBridge.normalizedRule h true ≤
+      (G.toPopulation.toExperiment univ).censusBridge.normalizedRule h true := by
+  rw [G.sia_alone_eq, G.ssa_alone_eq]
+  exact ENNReal.div_le_div_left
+    (Finset.sum_le_sum fun θ _ => mul_le_mul_right (G.occupied_le_mean θ) _) _
+
+/-- **After the full observation the bridges agree.** Given "I exist and I am alone", SIA and
+SSA give the same posterior over the worlds. -/
+theorem sia_eq_ssa_alone : G.toPopulation.sia true = G.toPopulation.ssa univ true := by
+  rw [PopulationModel.sia, PopulationModel.ssa]
+  congr 1
+  funext w
+  rw [G.total_toPopulation]
+  by_cases h : (w.2 : ℕ) = 1
+  · simp [toPopulation, h]
+  · simp [toPopulation, h]
+
+/-- The posterior of the parameter after "I exist and I am alone": the prior reweighted by the
+probability of exactly one civilisation. -/
+theorem sum_sia_alone (θ : Θ) :
+    ∑ k, G.toPopulation.sia true (θ, k) = tilt G.prior G.one θ := by
+  simp only [PopulationModel.sia, tilt, div_eq_mul_inv]
+  rw [G.sum_alone, ← Finset.sum_mul]
+  congr 1
+  rw [Finset.sum_eq_single (1 : Fin (n + 2))]
+  · simp [toPopulation, one]
+  · intro k _ hk
+    have : (k : ℕ) ≠ 1 := fun h => hk (Fin.ext (by simpa using h))
+    simp [toPopulation, this]
+  · simp
+
+end GalaxyModel
+
+/-! ### Independent sites -/
+
+/-- The binomial probability of `k` inhabited sites out of `n + 1`, each inhabited with
+probability `p`. -/
+noncomputable def binomial (n : ℕ) (p : ℝ≥0∞) (k : Fin (n + 2)) : ℝ≥0∞ :=
+  ((n + 1).choose k : ℝ≥0∞) * p ^ (k : ℕ) * (1 - p) ^ (n + 1 - k)
+
+theorem sum_binomial (n : ℕ) {p : ℝ≥0∞} (hp : p ≤ 1) : ∑ k, binomial n p k = 1 := by
+  have h := add_pow p (1 - p) (n + 1)
+  rw [add_tsub_cancel_of_le hp, one_pow] at h
+  refine (Fin.sum_univ_eq_sum_range (fun k : ℕ => ((n + 1).choose k : ℝ≥0∞) * p ^ k *
+    (1 - p) ^ (n + 1 - k)) (n + 2)).trans (Eq.trans ?_ h.symm)
+  exact Finset.sum_congr rfl fun k _ => by ring
+
+theorem sum_binomial_mul (n : ℕ) {p : ℝ≥0∞} (hp : p ≤ 1) :
+    ∑ k, binomial n p k * ((k : ℕ) : ℝ≥0∞) = (n + 1) * p := by
+  refine (Fin.sum_univ_eq_sum_range (fun k : ℕ => ((n + 1).choose k : ℝ≥0∞) * p ^ k *
+    (1 - p) ^ (n + 1 - k) * (k : ℝ≥0∞)) (n + 2)).trans ?_
+  rw [Finset.sum_range_succ']
+  simp only [Nat.cast_zero, mul_zero, add_zero]
+  have h := add_pow p (1 - p) n
+  rw [add_tsub_cancel_of_le hp, one_pow] at h
+  calc ∑ k ∈ range (n + 1), ((n + 1).choose (k + 1) : ℝ≥0∞) * p ^ (k + 1) *
+        (1 - p) ^ (n + 1 - (k + 1)) * ((k + 1 : ℕ) : ℝ≥0∞)
+      = ∑ k ∈ range (n + 1), (n + 1) * p * (p ^ k * (1 - p) ^ (n - k) * (n.choose k : ℝ≥0∞)) := by
+        refine Finset.sum_congr rfl fun k _ => ?_
+        have hc : ((n + 1 : ℕ) : ℝ≥0∞) * (n.choose k : ℝ≥0∞) =
+            ((n + 1).choose (k + 1) : ℝ≥0∞) * ((k + 1 : ℕ) : ℝ≥0∞) := by
+          exact_mod_cast Nat.add_one_mul_choose_eq n k
+        rw [Nat.add_sub_add_right, pow_succ]
+        calc ((n + 1).choose (k + 1) : ℝ≥0∞) * (p ^ k * p) * (1 - p) ^ (n - k) *
+              ((k + 1 : ℕ) : ℝ≥0∞)
+            = ((n + 1).choose (k + 1) : ℝ≥0∞) * ((k + 1 : ℕ) : ℝ≥0∞) *
+                (p * (p ^ k * (1 - p) ^ (n - k))) := by ring
+          _ = ((n + 1 : ℕ) : ℝ≥0∞) * (n.choose k : ℝ≥0∞) * (p * (p ^ k * (1 - p) ^ (n - k))) := by
+              rw [hc]
+          _ = _ := by push_cast; ring
+    _ = (n + 1) * p := by rw [← Finset.mul_sum, ← h, mul_one]
+
+namespace GalaxyModel
+
+variable {Θ : Type*} [Fintype Θ]
+
+/-- The Drake-like galaxy: `n + 1` sites, each inhabited independently with the uncertain
+probability `p θ`. -/
+noncomputable def ofSites (n : ℕ) (prior : Θ → ℝ≥0∞) (hprior : ∑ θ, prior θ = 1) (p : Θ → ℝ≥0∞)
+    (hp : ∀ θ, p θ ≤ 1) : GalaxyModel Θ n where
+  prior := prior
+  sum_prior := hprior
+  count θ := binomial n (p θ)
+  sum_count θ := sum_binomial n (hp θ)
+
+variable (n : ℕ) (prior : Θ → ℝ≥0∞) (hprior : ∑ θ, prior θ = 1) (p : Θ → ℝ≥0∞)
+  (hp : ∀ θ, p θ ≤ 1)
+
+theorem mean_ofSites (θ : Θ) : (ofSites n prior hprior p hp).mean θ = (n + 1) * p θ :=
+  sum_binomial_mul n (hp θ)
+
+theorem one_ofSites (θ : Θ) :
+    (ofSites n prior hprior p hp).one θ = (n + 1) * (p θ * (1 - p θ) ^ n) := by
+  simp only [one, ofSites, binomial, Fin.val_one, Nat.choose_one_right, pow_one,
+    Nat.add_sub_cancel]
+  push_cast
+  ring
+
+/-- **SIA for independent sites**: the probability of being alone, given that I exist, is
+`E[p (1 - p)^n] / E[p]`. -/
+theorem sia_alone_ofSites (h : List Bool) :
+    ((ofSites n prior hprior p hp).toPopulation.toExperiment univ).addressBridge.normalizedRule h
+        true = (∑ θ, prior θ * (p θ * (1 - p θ) ^ n)) / ∑ θ, prior θ * p θ := by
+  rw [sia_alone_eq]
+  simp only [mean_ofSites, one_ofSites]
+  have e1 : ∑ θ, (ofSites n prior hprior p hp).prior θ * ((n + 1 : ℝ≥0∞) * (p θ * (1 - p θ) ^ n)) =
+      (n + 1 : ℝ≥0∞) * ∑ θ, prior θ * (p θ * (1 - p θ) ^ n) := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun θ _ => by simp only [ofSites]; ring
+  have e2 : ∑ θ, (ofSites n prior hprior p hp).prior θ * ((n + 1 : ℝ≥0∞) * p θ) =
+      (n + 1 : ℝ≥0∞) * ∑ θ, prior θ * p θ := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun θ _ => by simp only [ofSites]; ring
+  rw [e1, e2, ENNReal.mul_div_mul_left _ _ (by positivity) (by finiteness)]
+
+/-- **SIA makes being alone less likely than the prior probability that the other sites are
+empty**: `E[p (1 - p)^n] / E[p] ≤ E[(1 - p)^n]`. -/
+theorem sia_alone_ofSites_le (h : List Bool) :
+    ((ofSites n prior hprior p hp).toPopulation.toExperiment univ).addressBridge.normalizedRule h
+        true ≤ ∑ θ, prior θ * (1 - p θ) ^ n := by
+  rw [sia_alone_ofSites]
+  refine ENNReal.div_le_of_le_mul ?_
+  rw [mul_comm]
+  exact sum_mul_mul_le_of_antivary hprior fun θ θ' hle =>
+    pow_le_pow_left' (tsub_le_tsub_left hle 1) n
+
+end GalaxyModel
+
+/-! ### An example -/
+
+/-- A two-point prior on the site probability: `p = 0` or `p = 1`, with probability `1/2` each,
+for `n + 2` sites. Hand-picked numbers. -/
+noncomputable def exampleSites (n : ℕ) : GalaxyModel Bool (n + 1) :=
+  GalaxyModel.ofSites (n + 1) (fun _ => 2⁻¹)
+    (by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]) (fun b => bif b then 1 else 0)
+    (by rintro (_ | _) <;> simp)
+
+/-- In the example, the prior probability that the other `n + 1` sites are empty (the quantity
+of Sandberg, Drexler and Ord) is `1/2`. -/
+theorem exampleSites_noUpdate (n : ℕ) :
+    ∑ θ : Bool, (2⁻¹ : ℝ≥0∞) * (1 - (bif θ then (1 : ℝ≥0∞) else 0)) ^ (n + 1) = 2⁻¹ := by
+  simp
+
+/-- In the example, the SIA probability of being alone is `0`. -/
+theorem exampleSites_sia (n : ℕ) (h : List Bool) :
+    ((exampleSites n).toPopulation.toExperiment univ).addressBridge.normalizedRule h true = 0 := by
+  rw [exampleSites, GalaxyModel.sia_alone_ofSites]
+  simp
 
 end SOA.Stream

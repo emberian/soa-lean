@@ -1584,6 +1584,531 @@ theorem isGreatest_quantum_chsh :
 ```
 
 
+## `SOA/LinearAlgebra/PerronFrobenius.lean`
+
+```lean
+theorem for primitive matrices
+```
+
+```lean
+theorem for primitive stochastic matrices (`SOA.LinearAlgebra.PerronFrobeniusStochastic`,
+   Doeblin–Dobrushin contraction) gives `P ^ m → 1 πᵀ` geometrically; then `w = π / v`.
+3. *Spectral consequences* follow from the convergence: if `A x = μ x` over `ℂ` with `x ≠ 0`,
+   then `(μ / r) ^ m x → v (wᵀ x)`, so the powers of `μ / r` converge, which forces `|μ| < r` or
+   `μ = r`; for `μ = r` it gives `x = (wᵀ x) v`.
+```
+
+```lean
+theorem nor complex spectral theory, which textbook proofs of the
+convergence statement commonly use (one or another of them).
+```
+
+```lean
+theorem for primitive matrices**,
+  with the geometric convergence `|(A ^ m) i j / r ^ m - v i * w j| ≤ C ρ ^ m`, `ρ < 1`.
+* `Matrix.IsPrimitive.exists_isPerronTriple`, `Matrix.IsPerronTriple.tendsto_pow`: the same,
+  packaged, with `A ^ m / r ^ m → vecMulVec v w`.
+* `Matrix.IsPerronTriple.le_of_mulVec_le`, `Matrix.IsPerronTriple.le_of_le_mulVec` and their
+  left versions: **subinvariance** (Collatz–Wielandt bounds); `eq_of_mulVec_eq`: every
+  nonnegative eigenvector belongs to `r`, so the Perron root is unique.
+* `Matrix.IsPerronTriple.norm_le`: every complex eigenvalue has modulus at most `r`.
+* `Matrix.IsPrimitive.norm_lt`: **strict dominance**: every complex eigenvalue other than `r`
+  has modulus less than `r`.
+* `Matrix.IsPrimitive.eq_smul_of_mulVec_eq`: **geometric simplicity**: every eigenvector for `r`
+  is a multiple of `v`.
+* `Matrix.IsPrimitive.rootMultiplicity_charpoly`: **algebraic simplicity**: `r` is a simple root
+  of the characteristic polynomial.
+* `Matrix.IsPerronTriple.spectralRadius_eq`: `r` is the spectral radius of `A` (over `ℂ`).
+* `Matrix.IsIrreducible.exists_isPerronTriple`: the eigen-part of the theorem for irreducible
+  (possibly periodic) matrices, via the primitivity of `1 + A`.
+```
+
+```lean
+/-- The Collatz–Wielandt function `y ↦ min_i (A y)_i / y_i`. -/
+noncomputable def collatzWielandt [Nonempty n] (A : Matrix n n ℝ) (y : n → ℝ) : ℝ :=
+  univ.inf' univ_nonempty fun i => (A *ᵥ y) i / y i
+```
+
+```lean
+/-- The probability simplex. -/
+def probSimplex (n : Type*) [Fintype n] : Set (n → ℝ) := {x | (∀ i, 0 ≤ x i) ∧ ∑ i, x i = 1}
+```
+
+```lean
+theorem isCompact_probSimplex : IsCompact (probSimplex n)
+```
+
+```lean
+theorem mulVec_pos_of_pos {B : Matrix n n ℝ} (hB : ∀ i j, 0 < B i j) {x : n → ℝ}
+    (hx0 : ∀ i, 0 ≤ x i) (hx : x ≠ 0) (i : n) : 0 < (B *ᵥ x) i
+```
+
+```lean
+theorem mulVec_nonneg {B : Matrix n n ℝ} (hB : ∀ i j, 0 ≤ B i j) {x : n → ℝ}
+    (hx0 : ∀ i, 0 ≤ x i) (i : n) : 0 ≤ (B *ᵥ x) i
+```
+
+```lean
+theorem pow_mulVec_eq_of_mulVec_eq {v : n → ℝ} {r : ℝ} (h : A *ᵥ v = r • v) (m : ℕ) :
+    A ^ m *ᵥ v = r ^ m • v
+```
+
+```lean
+theorem vecMul_pow_eq_of_vecMul_eq {w : n → ℝ} {r : ℝ} (h : w ᵥ* A = r • w) (m : ℕ) :
+    w ᵥ* A ^ m = r ^ m • w
+```
+
+```lean
+/-- **Existence of a Perron eigenvector**, by maximising the Collatz–Wielandt function over the
+image of the simplex under a positive power of `A`. -/
+theorem IsPrimitive.exists_pos_eigenvector [Nonempty n] (hA : A.IsPrimitive) :
+    ∃ r > (0 : ℝ), ∃ v : n → ℝ, (∀ i, 0 < v i) ∧ A *ᵥ v = r • v
+```
+
+```lean
+/-- The stochastic matrix `D⁻¹ A D / r` attached to a positive eigenvector `v`, `D = diag v`. -/
+noncomputable def doob (A : Matrix n n ℝ) (r : ℝ) (v : n → ℝ) : Matrix n n ℝ :=
+  of fun i j => A i j * v j / (r * v i)
+```
+
+```lean
+theorem doob_pow_apply {r : ℝ} {v : n → ℝ} (hr : r ≠ 0) (hv : ∀ i, v i ≠ 0) (m : ℕ) (i j : n) :
+    (doob A r v ^ m) i j = (A ^ m) i j * v j / (r ^ m * v i)
+```
+
+```lean
+theorem doob_mem_rowStochastic (hA : ∀ i j, 0 ≤ A i j) {r : ℝ} {v : n → ℝ} (hr : 0 < r)
+    (hv : ∀ i, 0 < v i) (h : A *ᵥ v = r • v) : doob A r v ∈ rowStochastic ℝ n
+```
+
+```lean
+/-- **The Perron–Frobenius theorem for primitive matrices.** A primitive real matrix has a
+positive eigenvalue `r` with strictly positive right and left eigenvectors `v`, `w`, normalised
+by `wᵀ v = 1`, and `A ^ m / r ^ m` converges to `v wᵀ` geometrically fast. -/
+theorem IsPrimitive.exists_perron [Nonempty n] (hA : A.IsPrimitive) :
+    ∃ r > (0 : ℝ), ∃ v w : n → ℝ, (∀ i, 0 < v i) ∧ (∀ i, 0 < w i) ∧ A *ᵥ v = r • v ∧
+      w ᵥ* A = r • w ∧ w ⬝ᵥ v = 1 ∧
+      ∃ C ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ m i j, |(A ^ m) i j / r ^ m - v i * w j| ≤ C * ρ ^ m
+```
+
+```lean
+/-- A **Perron triple** `(r, v, w)` of a real square matrix: a positive eigenvalue `r` with
+strictly positive right and left eigenvectors `v`, `w`, normalised by `wᵀ v = 1`. -/
+structure IsPerronTriple (A : Matrix n n ℝ) (r : ℝ) (v w : n → ℝ) : Prop where
+  pos : 0 < r
+  right_pos : ∀ i, 0 < v i
+  left_pos : ∀ i, 0 < w i
+  mulVec_eq : A *ᵥ v = r • v
+  vecMul_eq : w ᵥ* A = r • w
+  dotProduct_eq : w ⬝ᵥ v = 1
+```
+
+```lean
+/-- A primitive matrix has a Perron triple, with geometric convergence of `A ^ m / r ^ m`. -/
+theorem IsPrimitive.exists_isPerronTriple [DecidableEq n] [Nonempty n] (hA : A.IsPrimitive) :
+    ∃ r v w, A.IsPerronTriple r v w ∧ ∃ C ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧
+      ∀ m i j, |(A ^ m) i j / r ^ m - v i * w j| ≤ C * ρ ^ m
+```
+
+```lean
+theorem dotProduct_pos_of_pos {w x : n → ℝ} (hw : ∀ i, 0 < w i) (hx0 : ∀ i, 0 ≤ x i)
+    (hx : x ≠ 0) : 0 < w ⬝ᵥ x
+```
+
+```lean
+theorem right_ne_zero (h : A.IsPerronTriple r v w) : v ≠ 0 := fun h0 => by
+  have := h.dotProduct_eq; rw [h0, dotProduct_zero] at this; exact zero_ne_one this
+```
+
+```lean
+theorem left_ne_zero (h : A.IsPerronTriple r v w) : w ≠ 0 := fun h0 => by
+  have := h.dotProduct_eq; rw [h0, zero_dotProduct] at this; exact zero_ne_one this
+```
+
+```lean
+theorem transpose (h : A.IsPerronTriple r v w) : Aᵀ.IsPerronTriple r w v
+```
+
+```lean
+/-- **Subinvariance, lower bound.** If `s x ≤ A x` for a nonnegative `x ≠ 0`, then `s ≤ r`. -/
+theorem le_of_le_mulVec (h : A.IsPerronTriple r v w) {x : n → ℝ} {s : ℝ} (hx0 : ∀ i, 0 ≤ x i)
+    (hx : x ≠ 0) (hs : ∀ i, s * x i ≤ (A *ᵥ x) i) : s ≤ r
+```
+
+```lean
+/-- **Subinvariance, upper bound.** If `A x ≤ s x` for a nonnegative `x ≠ 0`, then `r ≤ s`. -/
+theorem le_of_mulVec_le (h : A.IsPerronTriple r v w) {x : n → ℝ} {s : ℝ} (hx0 : ∀ i, 0 ≤ x i)
+    (hx : x ≠ 0) (hs : ∀ i, (A *ᵥ x) i ≤ s * x i) : r ≤ s
+```
+
+```lean
+/-- Subinvariance for row vectors, lower bound. -/
+theorem le_of_le_vecMul (h : A.IsPerronTriple r v w) {x : n → ℝ} {s : ℝ} (hx0 : ∀ i, 0 ≤ x i)
+    (hx : x ≠ 0) (hs : ∀ i, s * x i ≤ (x ᵥ* A) i) : s ≤ r
+```
+
+```lean
+/-- Subinvariance for row vectors, upper bound. -/
+theorem le_of_vecMul_le (h : A.IsPerronTriple r v w) {x : n → ℝ} {s : ℝ} (hx0 : ∀ i, 0 ≤ x i)
+    (hx : x ≠ 0) (hs : ∀ i, (x ᵥ* A) i ≤ s * x i) : r ≤ s
+```
+
+```lean
+/-- **Every nonnegative eigenvector belongs to the Perron root.** -/
+theorem eq_of_mulVec_eq (h : A.IsPerronTriple r v w) {x : n → ℝ} {μ : ℝ} (hx0 : ∀ i, 0 ≤ x i)
+    (hx : x ≠ 0) (hμ : A *ᵥ x = μ • x) : μ = r
+```
+
+```lean
+/-- **The Perron root is unique**: two Perron triples have the same root. -/
+theorem eq_root {r' : ℝ} {v' w' : n → ℝ} (h : A.IsPerronTriple r v w)
+    (h' : A.IsPerronTriple r' v' w') : r' = r
+```
+
+```lean
+/-- The Perron root dominates every diagonal entry. -/
+theorem diag_le [DecidableEq n] (h : A.IsPerronTriple r v w) (hA : ∀ i j, 0 ≤ A i j) (i : n) : A i i ≤ r
+```
+
+```lean
+/-- The Perron root lies between the smallest and the largest row sum. -/
+theorem le_sum_row (h : A.IsPerronTriple r v w) [Nonempty n] :
+    univ.inf' univ_nonempty (fun i => ∑ j, A i j) ≤ r ∧
+      r ≤ univ.sup' univ_nonempty (fun i => ∑ j, A i j)
+```
+
+```lean
+/-- **Every complex eigenvalue of a nonnegative matrix has modulus at most its Perron root.** -/
+theorem norm_le (h : A.IsPerronTriple r v w) (hA : ∀ i j, 0 ≤ A i j) {μ : ℂ} {x : n → ℂ}
+    (hx : x ≠ 0) (hμ : A.map (↑) *ᵥ x = μ • x) : ‖μ‖ ≤ r
+```
+
+```lean
+theorem pow_mulVec_eq_of_mulVec_eq' {R : Type*} [CommSemiring R] {B : Matrix n n R} {x : n → R}
+    {μ : R} (h : B *ᵥ x = μ • x) (m : ℕ) : B ^ m *ᵥ x = μ ^ m • x
+```
+
+```lean
+/-- If `A ^ m / r ^ m → v wᵀ`, every eigenvector for `r` is `(wᵀ x) v`. -/
+theorem eq_smul_of_tendsto (hr : r ≠ 0)
+    (hlim : Tendsto (fun m : ℕ => (r ^ m)⁻¹ • A ^ m) atTop (𝓝 (vecMulVec v w)))
+    {x : n → ℝ} (hx : A *ᵥ x = r • x) : x = (w ⬝ᵥ x) • v
+```
+
+```lean
+/-- If `A ^ m / r ^ m → v wᵀ`, every left eigenvector for `r` is `(yᵀ v) w`. -/
+theorem eq_smul_of_tendsto_left (hr : r ≠ 0)
+    (hlim : Tendsto (fun m : ℕ => (r ^ m)⁻¹ • A ^ m) atTop (𝓝 (vecMulVec v w)))
+    {y : n → ℝ} (hy : y ᵥ* A = r • y) : y = (y ⬝ᵥ v) • w
+```
+
+```lean
+/-- **The Perron–Frobenius convergence theorem**, for any Perron triple of a primitive matrix:
+`A ^ m / r ^ m → v wᵀ`. -/
+theorem IsPrimitive.tendsto_pow [Nonempty n] (hA : A.IsPrimitive) (h : A.IsPerronTriple r v w) :
+    Tendsto (fun m : ℕ => (r ^ m)⁻¹ • A ^ m) atTop (𝓝 (vecMulVec v w))
+```
+
+```lean
+/-- **Geometric simplicity**: every eigenvector of a primitive matrix for its Perron root is a
+multiple of the Perron vector. -/
+theorem IsPrimitive.eq_smul_of_mulVec_eq [Nonempty n] (hA : A.IsPrimitive)
+    (h : A.IsPerronTriple r v w) {x : n → ℝ} (hx : A *ᵥ x = r • x) : x = (w ⬝ᵥ x) • v
+```
+
+```lean
+/-- Convergent powers of a complex number: `z ^ m` converges only if `‖z‖ < 1` or `z = 1`. -/
+theorem _root_.Complex.norm_lt_one_or_eq_one_of_tendsto_pow {z L : ℂ}
+    (h : Tendsto (fun m : ℕ => z ^ m) atTop (𝓝 L)) : ‖z‖ < 1 ∨ z = 1
+```
+
+```lean
+theorem map_pow_ofReal (A : Matrix n n ℝ) (m : ℕ) :
+    (A ^ m).map ((↑) : ℝ → ℂ) = (A.map (↑)) ^ m
+```
+
+```lean
+/-- **Strict dominance**: every complex eigenvalue of a primitive matrix other than its Perron
+root has modulus strictly smaller than the Perron root. -/
+theorem IsPrimitive.norm_lt [Nonempty n] (hA : A.IsPrimitive) (h : A.IsPerronTriple r v w)
+    {μ : ℂ} {x : n → ℂ} (hx : x ≠ 0) (hμ : A.map (↑) *ᵥ x = μ • x) (hne : μ ≠ r) :
+    ‖μ‖ < r
+```
+
+```lean
+theorem mem_spectrum_iff_exists_mulVec {M : Matrix n n ℂ} {μ : ℂ} :
+    μ ∈ spectrum ℂ M ↔ ∃ x ≠ 0, M *ᵥ x = μ • x
+```
+
+```lean
+theorem IsPerronTriple.mulVec_ofReal (h : A.IsPerronTriple r v w) :
+    A.map (↑) *ᵥ (fun i => (v i : ℂ)) = (r : ℂ) • fun i => (v i : ℂ)
+```
+
+```lean
+/-- **The Perron root is the spectral radius** (over `ℂ`) of a nonnegative matrix. -/
+theorem IsPerronTriple.spectralRadius_eq (h : A.IsPerronTriple r v w) (hA : ∀ i j, 0 ≤ A i j) :
+    spectralRadius ℂ (A.map ((↑) : ℝ → ℂ)) = ENNReal.ofReal r
+```
+
+```lean
+/-- **Algebraic simplicity from geometric simplicity**: if every eigenvector for `r` is a multiple
+of `v`, then `r` is a simple root of the characteristic polynomial. -/
+theorem IsPerronTriple.rootMultiplicity_charpoly_eq_one (h : A.IsPerronTriple r v w)
+    (hsimple : ∀ x : n → ℝ, A *ᵥ x = r • x → x = (w ⬝ᵥ x) • v) :
+    A.charpoly.rootMultiplicity r = 1
+```
+
+```lean
+/-- **Algebraic simplicity**: the Perron root of a primitive matrix is a simple root of its
+characteristic polynomial. -/
+theorem IsPrimitive.rootMultiplicity_charpoly [Nonempty n] (hA : A.IsPrimitive)
+    (h : A.IsPerronTriple r v w) : A.charpoly.rootMultiplicity r = 1
+```
+
+```lean
+theorem one_add_nonneg (hA : ∀ i j, 0 ≤ A i j) (i j : n) : 0 ≤ (1 + A) i j
+```
+
+```lean
+/-- `(1 + A) ^ K` dominates `A ^ m` entrywise for `m ≤ K`, when `A ≥ 0`. -/
+theorem pow_apply_le_one_add_pow (hA : ∀ i j, 0 ≤ A i j) {m K : ℕ} (hmK : m ≤ K) (i j : n) :
+    (A ^ m) i j ≤ ((1 + A) ^ K) i j
+```
+
+```lean
+/-- **An irreducible matrix plus the identity is primitive.** -/
+theorem IsIrreducible.isPrimitive_one_add (hA : A.IsIrreducible) : (1 + A).IsPrimitive
+```
+
+```lean
+theorem IsPerronTriple.one_add (h : A.IsPerronTriple r v w) :
+    (1 + A).IsPerronTriple (1 + r) v w
+```
+
+```lean
+/-- **The Perron–Frobenius theorem for irreducible matrices** (eigen-part): an irreducible
+nonnegative matrix has a Perron triple. (The powers need not converge: the matrix may be
+periodic.) -/
+theorem IsIrreducible.exists_isPerronTriple [Nonempty n] (hA : A.IsIrreducible) :
+    ∃ r v w, A.IsPerronTriple r v w
+```
+
+```lean
+/-- **Geometric simplicity** of the Perron root of an irreducible matrix. -/
+theorem IsIrreducible.eq_smul_of_mulVec_eq [Nonempty n] (hA : A.IsIrreducible)
+    (h : A.IsPerronTriple r v w) {x : n → ℝ} (hx : A *ᵥ x = r • x) : x = (w ⬝ᵥ x) • v
+```
+
+```lean
+/-- **Algebraic simplicity** of the Perron root of an irreducible matrix. -/
+theorem IsIrreducible.rootMultiplicity_charpoly [Nonempty n] (hA : A.IsIrreducible)
+    (h : A.IsPerronTriple r v w) : A.charpoly.rootMultiplicity r = 1
+```
+
+```lean
+/-- **Non-vacuity**: the Fibonacci matrix is primitive (its square is positive). -/
+theorem fib_isPrimitive : (!![1, 1; 1, 0] : Matrix (Fin 2) (Fin 2) ℝ).IsPrimitive
+```
+
+```lean
+/-- The swap matrix: irreducible, periodic. -/
+def swap : Matrix (Fin 2) (Fin 2) ℝ := !![0, 1; 1, 0]
+```
+
+```lean
+theorem swap_sq : swap ^ 2 = 1
+```
+
+```lean
+theorem swap_pow_even (q : ℕ) : swap ^ (2 * q) = 1
+```
+
+```lean
+theorem swap_pow_odd (q : ℕ) : swap ^ (2 * q + 1) = swap
+```
+
+```lean
+theorem swap_isIrreducible : swap.IsIrreducible
+```
+
+```lean
+theorem swap_isPerronTriple : swap.IsPerronTriple 1 ![1, 1] ![1 / 2, 1 / 2]
+```
+
+```lean
+/-- **Negative test for strict dominance**: the irreducible swap matrix has the eigenvalue `-1`,
+of the same modulus as its Perron root `1`. So `IsPrimitive.norm_lt` fails for irreducible
+matrices. -/
+theorem swap_eigenvalue_neg_one :
+    swap.map ((↑) : ℝ → ℂ) *ᵥ ![1, -1] = (-1 : ℂ) • ![1, -1] ∧ ‖(-1 : ℂ)‖ = 1
+```
+
+```lean
+theorem swap_not_isPrimitive : ¬ swap.IsPrimitive
+```
+
+```lean
+/-- **Negative test for convergence**: the powers of the swap matrix do not converge. -/
+theorem swap_not_tendsto (L : Matrix (Fin 2) (Fin 2) ℝ) :
+    ¬ Tendsto (fun m : ℕ => swap ^ m) atTop (𝓝 L)
+```
+
+
+## `SOA/LinearAlgebra/PerronFrobeniusStochastic.lean`
+
+```lean
+theorem for primitive stochastic matrices
+```
+
+```lean
+theorem in
+`SOA.LinearAlgebra.PerronFrobenius`.
+```
+
+```lean
+/-- Geometric decay along a subsequence of step `k` is geometric decay: `γ ^ (m / k) ≤ C ρ ^ m`
+for some `C` and some `ρ < 1`. -/
+theorem exists_pow_div_le_geometric {γ : ℝ} (hγ0 : 0 ≤ γ) (hγ1 : γ < 1) {k : ℕ} (hk : 0 < k) :
+    ∃ C ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ m : ℕ, γ ^ (m / k) ≤ C * ρ ^ m
+```
+
+```lean
+/-- The oscillation `max f - min f` of a vector. -/
+noncomputable def osc (f : n → ℝ) : ℝ := univ.sup' univ_nonempty f - univ.inf' univ_nonempty f
+```
+
+```lean
+theorem osc_nonneg (f : n → ℝ) : 0 ≤ osc f
+```
+
+```lean
+theorem mulVec_apply_eq (f : n → ℝ) (i : n) : (P *ᵥ f) i = ∑ j, P i j * f j := rfl
+```
+
+```lean
+/-- A stochastic matrix does not decrease the minimum. -/
+theorem inf'_le_mulVec (hP : P ∈ rowStochastic ℝ n) (f : n → ℝ) (i : n) :
+    univ.inf' univ_nonempty f ≤ (P *ᵥ f) i
+```
+
+```lean
+/-- A stochastic matrix does not increase the maximum. -/
+theorem mulVec_le_sup' (hP : P ∈ rowStochastic ℝ n) (f : n → ℝ) (i : n) :
+    (P *ᵥ f) i ≤ univ.sup' univ_nonempty f
+```
+
+```lean
+theorem inf'_le_inf'_mulVec (hP : P ∈ rowStochastic ℝ n) (f : n → ℝ) :
+    univ.inf' univ_nonempty f ≤ univ.inf' univ_nonempty (P *ᵥ f)
+```
+
+```lean
+theorem sup'_mulVec_le_sup' (hP : P ∈ rowStochastic ℝ n) (f : n → ℝ) :
+    univ.sup' univ_nonempty (P *ᵥ f) ≤ univ.sup' univ_nonempty f
+```
+
+```lean
+theorem osc_mulVec_le_self (hP : P ∈ rowStochastic ℝ n) (f : n → ℝ) : osc (P *ᵥ f) ≤ osc f
+```
+
+```lean
+theorem card_mul_le_one (hP : P ∈ rowStochastic ℝ n) {δ : ℝ} (hδ : ∀ i j, δ ≤ P i j) :
+    (Fintype.card n : ℝ) * δ ≤ 1
+```
+
+```lean
+/-- **Doeblin's minorisation, upper half.** If every entry of the stochastic matrix `P` is at
+least `δ`, then `(P f) i ≤ δ ∑ f + (1 - card n * δ) max f`. -/
+theorem mulVec_le_of_le (hP : P ∈ rowStochastic ℝ n) {δ : ℝ} (hδ : ∀ i j, δ ≤ P i j)
+    (f : n → ℝ) (i : n) :
+    (P *ᵥ f) i ≤ δ * ∑ j, f j + (1 - Fintype.card n * δ) * univ.sup' univ_nonempty f
+```
+
+```lean
+/-- **Doeblin's minorisation, lower half.** -/
+theorem le_mulVec_of_le (hP : P ∈ rowStochastic ℝ n) {δ : ℝ} (hδ : ∀ i j, δ ≤ P i j)
+    (f : n → ℝ) (i : n) :
+    δ * ∑ j, f j + (1 - Fintype.card n * δ) * univ.inf' univ_nonempty f ≤ (P *ᵥ f) i
+```
+
+```lean
+/-- **Dobrushin's contraction.** If every entry of the stochastic matrix `P` is at least `δ`,
+then `P` contracts oscillations by the factor `1 - card n * δ`. -/
+theorem osc_mulVec_le (hP : P ∈ rowStochastic ℝ n) {δ : ℝ} (hδ : ∀ i j, δ ≤ P i j)
+    (f : n → ℝ) : osc (P *ᵥ f) ≤ (1 - Fintype.card n * δ) * osc f
+```
+
+```lean
+theorem pow_succ_mulVec (P : Matrix n n ℝ) (f : n → ℝ) (m : ℕ) :
+    P ^ (m + 1) *ᵥ f = P *ᵥ (P ^ m *ᵥ f)
+```
+
+```lean
+theorem pow_add_mulVec (P : Matrix n n ℝ) (f : n → ℝ) (a b : ℕ) :
+    P ^ (a + b) *ᵥ f = P ^ b *ᵥ (P ^ a *ᵥ f)
+```
+
+```lean
+/-- Oscillations along the orbit `P ^ m f` decay like `(1 - card n * δ) ^ (m / k)` when every
+entry of `P ^ k` is at least `δ`. -/
+theorem osc_pow_mulVec_le (hP : P ∈ rowStochastic ℝ n) {k : ℕ} {δ : ℝ}
+    (hδ : ∀ i j, δ ≤ (P ^ k) i j) (f : n → ℝ) (m : ℕ) :
+    osc (P ^ m *ᵥ f) ≤ (1 - Fintype.card n * δ) ^ (m / k) * osc f
+```
+
+```lean
+/-- The limit of the orbit `P ^ m f` of a stochastic matrix: the supremum of the minima. -/
+noncomputable def limit (P : Matrix n n ℝ) (f : n → ℝ) : ℝ :=
+  ⨆ m : ℕ, univ.inf' univ_nonempty (P ^ m *ᵥ f)
+```
+
+```lean
+/-- Every coordinate of `P ^ m f` lies within the current oscillation of the limit. -/
+theorem abs_pow_mulVec_sub_limit_le (hP : P ∈ rowStochastic ℝ n) (f : n → ℝ) (m : ℕ) (i : n) :
+    |(P ^ m *ᵥ f) i - limit P f| ≤ osc (P ^ m *ᵥ f)
+```
+
+```lean
+theorem pow_mulVec_single_one_apply (P : Matrix n n ℝ) (m : ℕ) (i j : n) :
+    (P ^ m *ᵥ Pi.single j 1) i = (P ^ m) i j
+```
+
+```lean
+/-- **The ergodic theorem for primitive stochastic matrices.** If `P` is stochastic and some
+power of `P` is entrywise positive, there is a strictly positive probability vector `π`,
+stationary for `P`, such that `(P ^ m) i j → π j` geometrically fast, uniformly in `i, j`. -/
+theorem IsPrimitive.exists_stationary_of_mem_rowStochastic [Nonempty n] (hprim : P.IsPrimitive)
+    (hP : P ∈ rowStochastic ℝ n) :
+    ∃ π : n → ℝ, (∀ j, 0 < π j) ∧ ∑ j, π j = 1 ∧ π ᵥ* P = π ∧
+      ∃ C ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ m i j, |(P ^ m) i j - π j| ≤ C * ρ ^ m
+```
+
+```lean
+/-- Uniform geometric bounds give entrywise convergence of matrix powers. -/
+theorem tendsto_of_abs_sub_le_geometric {A : ℕ → Matrix n n ℝ} {L : Matrix n n ℝ} {C ρ : ℝ}
+    (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) (h : ∀ m i j, |A m i j - L i j| ≤ C * ρ ^ m) :
+    Tendsto A atTop (𝓝 L)
+```
+
+```lean
+/-- **Convergence of the powers of a primitive stochastic matrix** to the rank-one matrix whose
+rows all equal the stationary law. -/
+theorem IsPrimitive.tendsto_pow_of_mem_rowStochastic [Nonempty n] (hprim : P.IsPrimitive)
+    (hP : P ∈ rowStochastic ℝ n) :
+    ∃ π : n → ℝ, (∀ j, 0 < π j) ∧ ∑ j, π j = 1 ∧ π ᵥ* P = π ∧
+      Tendsto (fun m => P ^ m) atTop (𝓝 (vecMulVec 1 π))
+```
+
+```lean
+/-- **Uniqueness of the stationary law.** For a primitive stochastic matrix, any (possibly
+signed) vector of total mass `1` fixed by `P` is the stationary law. -/
+theorem IsPrimitive.stationary_unique_of_mem_rowStochastic [Nonempty n] (hprim : P.IsPrimitive)
+    (hP : P ∈ rowStochastic ℝ n) {μ ν : n → ℝ} (hμ : ∑ i, μ i = 1) (hμP : μ ᵥ* P = μ)
+    (hν : ∑ i, ν i = 1) (hνP : ν ᵥ* P = ν) : μ = ν
+```
+
+
 ## `SOA/Papers/Armstrong/ADT.lean`
 
 ```lean
@@ -1740,16 +2265,371 @@ theorem censusBridge_needs_copies :
 ```
 
 
+## `SOA/Papers/Armstrong/Bridges.lean`
+
+```lean
+/-- The history of a stage of `dup`. -/
+def hist : Stage → List Obs
+  | .sun => hSun
+  | .mon _ => hMon
+  | .tue r => hTue r
+```
+
+```lean
+theorem stream_eq (c : Coin) (s : Stage) : stream dup dup.memory c s = hist s
+```
+
+```lean
+theorem recall_eq (c : Coin) (s : Stage) : dup.recall c s = hist s := stream_eq c s
+```
+
+```lean
+/-- The lives of the setup are the streams of the threads. -/
+theorem life_eq_stream (c : Coin) (r : Side) :
+    setup.life c r = stream dup dup.memory c (.tue r) := rfl
+```
+
+```lean
+/-- The agents of the setup are the threads of the experiment. -/
+theorem threads_eq (c : Coin) : threads dup dup.memory c = (occupants c).image Stage.tue
+```
+
+```lean
+/-- **Armstrong's count is the number of stages that remember the history.** -/
+theorem count_eq_stageCount (c : Coin) {h : List Obs} (hh : h ≠ []) :
+    setup.count c h = stageCount dup c h
+```
+
+```lean
+/-- **The setup's SIA is SIA over stages** (`Problems.sia`), at every nonempty history. -/
+theorem sia_eq (E : Finset Coin) {h : List Obs} (hh : h ≠ []) :
+    setup.sia E h = ((Problems.sia dup E h : ℚ) : ℝ)
+```
+
+```lean
+/-- The theory of a bridge read on threads: `Q(E, h) ∝ rho E h`. -/
+noncomputable def sureTheory (b : Bridge Coin Stage) : Theory Coin Obs :=
+  Theory.ofWeights fun c h => ((rho dup dup.memory b {c} h : ℚ) : ℝ)
+```
+
+```lean
+/-- The stream weight of a single world is the weight through the lives of the setup. -/
+theorem rho_singleton (b : Bridge Coin Stage) (c : Coin) (h : List Obs) :
+    ((rho dup dup.memory b {c} h : ℚ) : ℝ) =
+      setup.through (fun c r => setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ)) c h
+```
+
+```lean
+/-- **A sure-to-continue bridge is a stream theory of the setup**, with weight
+`p(c) · b.sel c (tue r)` on the life of the copy in room `r`. -/
+theorem sureTheory_eq_streamTheory (b : Bridge Coin Stage) :
+    sureTheory b = setup.streamTheory fun c r => setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ)
+```
+
+```lean
+theorem sum_rho_singleton (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
+    ∑ c ∈ E, ((rho dup dup.memory b {c} h : ℚ) : ℝ) = ((rho dup dup.memory b E h : ℚ) : ℝ)
+```
+
+```lean
+theorem sureWeight_pos :
+    ∀ c, ∀ r ∈ setup.present c, 0 < setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ)
+```
+
+```lean
+theorem sum_rho_nil_ne_zero : ∑ c, ((rho dup dup.memory b {c} [] : ℚ) : ℝ) ≠ 0
+```
+
+```lean
+/-- **A sure-to-continue bridge satisfies total probability**: its weights are on complete
+lives, and a life passes through exactly one member of a partition. -/
+theorem totalProbability_sureTheory : TotalProbability setup (sureTheory b)
+```
+
+```lean
+/-- **A sure-to-continue bridge with positive weights is regular.** -/
+theorem regular_sureTheory : Regular setup (sureTheory b)
+```
+
+```lean
+/-- **Every sure-to-continue bridge violates Simple Bayes** somewhere in Duplicate Sleeping
+Beauty, whatever its (positive) weights; in particular every mixture of such bridges does
+(`posOn_mix`). -/
+theorem not_simpleBayes_sureTheory : ¬ SimpleBayes setup (sureTheory b) := fun h =>
+  no_desiderata ⟨_, h, regular_sureTheory hb, totalProbability_sureTheory hb⟩
+```
+
+```lean
+/-- The conditionals of `sureTheory` are the credences `cred` of `SOA/Problems`. -/
+theorem sureTheory_div (E : Finset Coin) (h : List Obs) :
+    sureTheory b E h / sureTheory b univ h = ((cred dup dup.memory b E h : ℚ) : ℝ)
+```
+
+```lean
+/-- A mixture of bridges with positive thread weights has positive thread weights. -/
+theorem posOn_mix {b b' : Bridge Coin Stage} (hb : b.PosOn dup dup.memory)
+    (hb' : b'.PosOn dup dup.memory) {x y : ℚ} (hx : 0 ≤ x) (hy : 0 ≤ y) (hxy : 0 < x + y) :
+    (Bridge.mix x y b b').PosOn dup dup.memory
+```
+
+```lean
+theorem census_posOn : (census dup dup.memory).PosOn dup dup.memory := census_calibrated.1
+```
+
+```lean
+theorem address_posOn : (address : Bridge Coin Stage).PosOn dup dup.memory
+```
+
+```lean
+theorem bayes_H_hTue_A : setup.bayes {.H} (hTue .A) = 1 / 2
+```
+
+```lean
+theorem bayes_H_hSun : setup.bayes {.H} hSun = 1 / 2
+```
+
+```lean
+/-- **The census (SSA) breaks Simple Bayes on Tuesday**: after seeing room `A` it gives heads
+`2/3`, where Simple Bayes gives `1/2`. (Armstrong: "SSA typically [...] breaks simple Bayes on
+Tuesday (it is fully martingale consistent).") -/
+theorem census_tuesday :
+    sureTheory (census dup dup.memory) {.H} (hTue .A) /
+        sureTheory (census dup dup.memory) univ (hTue .A) = 2 / 3 ∧
+      setup.bayes {.H} (hTue .A) = 1 / 2
+```
+
+```lean
+/-- **The census keeps Simple Bayes on Sunday**: `Q(H | h₀) = 1/2`. -/
+theorem census_sunday :
+    sureTheory (census dup dup.memory) {.H} hSun / sureTheory (census dup dup.memory) univ hSun
+      = 1 / 2
+```
+
+```lean
+/-- **Regularity + total probability, without Simple Bayes**: the census. -/
+theorem census_pair :
+    Regular setup (sureTheory (census dup dup.memory)) ∧
+      TotalProbability setup (sureTheory (census dup dup.memory)) ∧
+      ¬ SimpleBayes setup (sureTheory (census dup dup.memory))
+```
+
+```lean
+/-- **The backward slot bridge breaks Simple Bayes on Sunday**: weight one on each complete
+life gives the untossed fair coin `1/3`. (Armstrong: "SIA over full future histories breaks
+simple Bayes on Sunday, giving `1/3` probability to Heads for a fair coin that is not yet
+tossed".) After the label it agrees with Simple Bayes. -/
+theorem address_sunday :
+    sureTheory address {.H} hSun / sureTheory address univ hSun = 1 / 3 ∧
+      setup.bayes {.H} hSun = 1 / 2 ∧
+      sureTheory address {.H} (hTue .A) / sureTheory address univ (hTue .A) = 1 / 2
+```
+
+```lean
+/-- The theory of a bridge that may stop at any stage: `Q(E, h) ∝ rhoAll E h`. -/
+noncomputable def haltTheory (b : Bridge Coin Stage) : Theory Coin Obs :=
+  Theory.ofWeights fun c h => ((rhoAll dup dup.memory b {c} h : ℚ) : ℝ)
+```
+
+```lean
+theorem sum_rhoAll_singleton (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
+    ∑ c ∈ E, ((rhoAll dup dup.memory b {c} h : ℚ) : ℝ) =
+      ((rhoAll dup dup.memory b E h : ℚ) : ℝ)
+```
+
+```lean
+/-- The value of `haltTheory`. -/
+theorem haltTheory_apply (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
+    haltTheory b E h =
+      ((rhoAll dup dup.memory b E h : ℚ) : ℝ) / ((rhoAll dup dup.memory b univ [] : ℚ) : ℝ)
+```
+
+```lean
+/-- For a bridge that never stops the two readings agree. -/
+theorem haltTheory_eq_sureTheory {b : Bridge Coin Stage} (hb : b.LeafOnly dup dup.memory) :
+    haltTheory b = sureTheory b
+```
+
+```lean
+theorem sum_stages_H (f : Stage → ℚ) :
+    ∑ s ∈ dup.stages .H, f s = f .sun + f (.mon .A) + f (.tue .A)
+```
+
+```lean
+theorem sum_stages_T (f : Stage → ℚ) :
+    ∑ s ∈ dup.stages .T, f s =
+      f .sun + f (.mon .A) + f (.mon .B) + f (.tue .A) + f (.tue .B)
+```
+
+```lean
+/-- The total weight of a bridge that may stop. -/
+theorem rhoAll_univ_nil (b : Bridge Coin Stage) :
+    rhoAll dup dup.memory b univ [] =
+      1 / 2 * (b.sel .H .sun + b.sel .H (.mon .A) + b.sel .H (.tue .A)) +
+      1 / 2 * (b.sel .T .sun + b.sel .T (.mon .A) + b.sel .T (.mon .B) + b.sel .T (.tue .A) +
+        b.sel .T (.tue .B))
+```
+
+```lean
+/-- The weight that reaches Tuesday. -/
+theorem rhoAll_univ_hTue (b : Bridge Coin Stage) :
+    rhoAll dup dup.memory b univ (hTue .A) + rhoAll dup dup.memory b univ (hTue .B) =
+      1 / 2 * b.sel .H (.tue .A) + 1 / 2 * (b.sel .T (.tue .A) + b.sel .T (.tue .B))
+```
+
+```lean
+/-- **A bridge satisfies Armstrong's law of total probability iff it never stops.** For a
+nonnegative bridge of Duplicate Sleeping Beauty with nonzero total weight: total probability
+holds exactly when no weight is on a stage that is not the end of a life (Sunday's Beauty, or a
+copy on Monday). The weight on such stages is the semimeasure defect of the stream weight, and
+it is what `h₁`, `h₂` fail to exhaust.
+
+This is the defect statement and close to definitional: weights on the nodes of a tree sum
+over the leaves to the total iff no nonnegative weight sits on an inner node. The forward
+direction uses the partition by the room labels only. It is proved for this experiment, not for
+a general `Experiment`. -/
+theorem totalProbability_haltTheory_iff {b : Bridge Coin Stage} (hn : b.Nonneg)
+    (hZ : rhoAll dup dup.memory b univ [] ≠ 0) :
+    TotalProbability setup (haltTheory b) ↔ b.LeafOnly dup dup.memory
+```
+
+```lean
+/-- The forward slot bridge's weight on each world and history. -/
+theorem rhoAll_forward :
+    (rhoAll dup dup.memory forwardAddress {.H} [] = 1 ∧
+      rhoAll dup dup.memory forwardAddress {.T} [] = 1) ∧
+    (rhoAll dup dup.memory forwardAddress {.H} hSun = 1 ∧
+      rhoAll dup dup.memory forwardAddress {.T} hSun = 1) ∧
+    (rhoAll dup dup.memory forwardAddress {.H} hMon = 1 / 2 ∧
+      rhoAll dup dup.memory forwardAddress {.T} hMon = 1) ∧
+    (rhoAll dup dup.memory forwardAddress {.H} (hTue .A) = 1 / 2 ∧
+      rhoAll dup dup.memory forwardAddress {.T} (hTue .A) = 1 / 2) ∧
+    (rhoAll dup dup.memory forwardAddress {.H} (hTue .B) = 0 ∧
+      rhoAll dup dup.memory forwardAddress {.T} (hTue .B) = 1 / 2)
+```
+
+```lean
+theorem rhoAll_nonneg {b : Bridge Coin Stage} (hb : b.Nonneg) (E : Finset Coin)
+    (h : List Obs) : 0 ≤ rhoAll dup dup.memory b E h
+```
+
+```lean
+theorem forward_nonneg : (forwardAddress : Bridge Coin Stage).Nonneg
+```
+
+```lean
+theorem rhoAll_forward_univ_nil : rhoAll dup dup.memory forwardAddress univ [] = 2
+```
+
+```lean
+/-- The forward slot bridge stops: on heads, the program for room `B` ends after Sunday. -/
+theorem not_leafOnly_forward : ¬ (forwardAddress : Bridge Coin Stage).LeafOnly dup dup.memory
+```
+
+```lean
+/-- **The forward slot bridge's probability of waking is `3/4`**, and its Tuesday histories
+get `1/2` and `1/4`: a quarter of the weight ends on Sunday. -/
+theorem haltTheory_forward_monday :
+    haltTheory forwardAddress univ hSun = 1 ∧ haltTheory forwardAddress univ hMon = 3 / 4 ∧
+      haltTheory forwardAddress univ (hTue .A) = 1 / 2 ∧
+      haltTheory forwardAddress univ (hTue .B) = 1 / 4
+```
+
+```lean
+/-- **Simple Bayes + regularity, without total probability, as a stream theory**: the forward
+slot bridge (follow Sunday's Beauty to a room; halt if the room is empty). It reproduces Simple
+Bayes at every non-anthropic history and gives every possible event positive probability. It
+is not certain of waking, and that is the failure of total probability.
+
+It is the census theory of Armstrong's inert-duplicate problem
+(`haltTheory_forward_eq_inert_census`), which he describes as "redefining the problem to be a
+different problem": the theory attacks "not [...] the mutual exclusivity of `h₁` and `h₂`, but
+the exhaustiveness". Here the quarter of the weight that ends on Sunday is on a stream no agent
+of Duplicate Sleeping Beauty has. -/
+theorem forward_pair :
+    SimpleBayes setup (haltTheory forwardAddress) ∧ Regular setup (haltTheory forwardAddress) ∧
+      ¬ TotalProbability setup (haltTheory forwardAddress)
+```
+
+```lean
+/-- **The forward slot bridge's conditionals in heads are SIA's at every history of the
+experiment**: Sunday, Monday, and both Tuesday labels (`1/2`, `1/3`, `1/2`, `0`). -/
+theorem haltTheory_forward_div_eq_sia :
+    ∀ h ∈ ([hSun, hMon, hTue .A, hTue .B] : List (List Obs)),
+      haltTheory forwardAddress {.H} h / haltTheory forwardAddress univ h =
+        setup.sia {.H} h
+```
+
+```lean
+/-- The backward slot bridge with no weight off the threads: one for each complete life. -/
+def backwardAddress : Bridge Coin Stage :=
+  ⟨fun _ s => match s with
+    | .tue _ => 1
+    | _ => 0⟩
+```
+
+```lean
+theorem leafOnly_backwardAddress : backwardAddress.LeafOnly dup dup.memory
+```
+
+```lean
+/-- Every theory of a bridge of Duplicate Sleeping Beauty, stopping or not, fails one of the
+three desiderata. -/
+theorem not_desiderata_haltTheory (b : Bridge Coin Stage) : ¬ Desiderata setup (haltTheory b)
+```
+
+```lean
+/-- The prior weight of the stream of a stage under a bridge that may stop there. -/
+noncomputable def stageWeight (b : Bridge W' S') (i : W' × S') : ℝ≥0∞ :=
+  if i.2 ∈ X.stages i.1 then ENNReal.ofReal (X.prior i.1 * b.sel i.1 i.2 : ℚ) else 0
+```
+
+```lean
+/-- **The stream weight of a bridge that may stop is a stream mixture** of the streams of the
+stages, in the sense of `SOA/Stream/Mixture.lean`. -/
+theorem ofReal_rhoAll_eq_mixture [Fintype W'] [Fintype S'] (hp : ∀ w, 0 ≤ X.prior w)
+    {b : Bridge W' S'} (hb : b.Nonneg) (h : List α') :
+    ENNReal.ofReal (rhoAll X L b univ h : ℚ) =
+      SOA.Stream.mixture (stageWeight X b) (threadHypothesis X L) h
+```
+
+```lean
+/-- The weights of the forward slot bridge of Duplicate Sleeping Beauty are twice the weights of
+the census of the inert-duplicate problem, at every world and history. -/
+theorem forward_weight_eq_inert (c : Coin) (h : List Obs) :
+    ((rhoAll dup dup.memory forwardAddress {c} h : ℚ) : ℝ) =
+      2 * inert.through (fun c _ => inert.prior c / 2) c h
+```
+
+```lean
+/-- **The forward slot bridge's theory of Duplicate Sleeping Beauty is the census theory of the
+inert-duplicate problem**, the theory that satisfies all three desiderata there
+(`desiderata_inert`). Armstrong on inert duplicates: "This 'works' (in as much as redefining the
+problem to be a different problem can be considered to work) because they are not attacking the
+mutual exclusivity of `h₁` and `h₂`, but the exhaustiveness. [...] That means that
+`Q(h₁) + Q(h₂) < 1`, with some of the probability going to the dead duplicate." In Duplicate
+Sleeping Beauty there is no dead duplicate: the forward slot bridge puts that weight on a
+stream that ends on Sunday in the heads world, which no agent has. -/
+theorem haltTheory_forward_eq_inert_census :
+    haltTheory forwardAddress = inert.streamTheory (fun c _ => inert.prior c / 2)
+```
+
+
 ## `SOA/Papers/Armstrong/Impossibility.lean`
 
 ```lean
 theorem
+  (`exists_pos_orthogonal_iff`, from Mathlib's Farkas lemma). The desiderata are unsatisfiable iff
+  there is a **duplication-imbalance certificate** (`Setup.Certificate`): signed weights on the
+  incidences "the non-anthropic history `h` is inner in world `w`", cancelling across worlds for
+  each `h`, under which every minimal life collects a nonnegative total along its prefixes and
+  some minimal life a positive one.
+```
 
-S. Armstrong, *Simplifying the anthropic impossibility result* (LessWrong, 2026-08-08,
-`source/armstrong/mi5YYtsdbioHEYxiY.md`), with the claims of his series it rests on: *I.
-Anthropic reasoning without duplicates is just standard Bayesian updating*
-(`wYgZnEQicfCGuEEC7.md`) and *II. Anthropic reasoning with duplication is not consistent with the
-usual probability properties* (`GR3TqJebMsiLQBqjv.md`).
+```lean
+theorem about leaf systems, `exists_leafBalanced_iff_not_certificate`.
+* `Setup.exists_lifeDesiderata_iff_exists_desiderata`: without nested lives
+  (`Setup.NoNestedLives`) the two readings are equally satisfiable. `deadCopy_separates`: with
+  nested lives they can differ.
 ```
 
 ```lean
@@ -2083,6 +2963,414 @@ theorem regular_outsider (S : Setup W O α) : Regular S (outsider S)
 ```
 
 ```lean
+/-- The minimal lives of world `w`: complete lives of `w` of which no life of `w` is a proper
+prefix. -/
+def minLives (w : W) : Finset (List α) :=
+  ((S.present w).image (S.life w)).filter fun ℓ =>
+    ∀ o ∈ S.present w, S.life w o <+: ℓ → S.life w o = ℓ
+```
+
+```lean
+/-- The inner histories of `w`: the prefixes of its minimal lives. -/
+def inner (w : W) : Finset (List α) :=
+  (S.minLives w).biUnion fun ℓ => ℓ.inits.toFinset
+```
+
+```lean
+/-- The weight `v` puts on the minimal lives of `w` that pass through `h`. -/
+def mass (v : W → List α → ℝ) (w : W) (h : List α) : ℝ :=
+  ∑ ℓ ∈ S.minLives w, if h <+: ℓ then v w ℓ else 0
+```
+
+```lean
+/-- **The balance condition.** On every non-anthropic history `h`, the weight of the minimal lives
+through `h` is the same in every world in which `h` is inner. -/
+def Balanced (v : W → List α → ℝ) : Prop :=
+  ∀ h, S.NonAnthropic h → ∀ w w', h ∈ S.inner w → h ∈ S.inner w' → S.mass v w h = S.mass v w' h
+```
+
+```lean
+/-- A positive balanced weighting of the minimal lives. -/
+def BalancedSolvable : Prop :=
+  ∃ v : W → List α → ℝ, (∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) ∧ S.Balanced v
+```
+
+```lean
+theorem mem_minLives {w : W} {ℓ : List α} :
+    ℓ ∈ S.minLives w ↔ (∃ o ∈ S.present w, S.life w o = ℓ) ∧
+      ∀ o ∈ S.present w, S.life w o <+: ℓ → S.life w o = ℓ
+```
+
+```lean
+theorem mem_inner {w : W} {h : List α} : h ∈ S.inner w ↔ ∃ ℓ ∈ S.minLives w, h <+: ℓ
+```
+
+```lean
+/-- Distinct minimal lives are incomparable. -/
+theorem eq_of_prefix_of_mem_minLives {w : W} {ℓ ℓ' : List α} (hℓ : ℓ ∈ S.minLives w)
+    (hℓ' : ℓ' ∈ S.minLives w) (h : ℓ <+: ℓ') : ℓ = ℓ'
+```
+
+```lean
+/-- Every life passes through a minimal life. -/
+theorem exists_minLives_prefix {w : W} {o : O} (ho : o ∈ S.present w) :
+    ∃ ℓ ∈ S.minLives w, ℓ <+: S.life w o
+```
+
+```lean
+/-- The minimal lives of `w` are exclusive and exhaustive on `w`. -/
+theorem isPartitionOn_minLives (w : W) : S.IsPartitionOn {w} (S.minLives w)
+```
+
+```lean
+theorem count_pos_of_mem_inner {w : W} {h : List α} (hh : h ∈ S.inner w) : 0 < S.count w h
+```
+
+```lean
+theorem mass_nonneg {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) (w : W)
+    (h : List α) : 0 ≤ S.mass v w h
+```
+
+```lean
+theorem mass_pos {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) {w : W}
+    {h : List α} (hh : h ∈ S.inner w) : 0 < S.mass v w h
+```
+
+```lean
+/-- A history through which some life of `w` passes, and which lies in a partition on `w`, is
+inner: it cannot extend a minimal life. -/
+theorem mem_inner_of_mem_partition {E : Finset W} {F : Finset (List α)} (hF : S.IsPartitionOn E F)
+    {w : W} (hw : w ∈ E) {f : List α} (hf : f ∈ F) (hc : 0 < S.count w f) : f ∈ S.inner w
+```
+
+```lean
+/-- **Total probability is additivity over the minimal lives.** At an inner history `h` of `w`,
+`Q({w}, h)` is the sum of `Q({w}, ℓ)` over the minimal lives `ℓ` of `w` through `h`. -/
+theorem singleton_eq_mass (hTP : TotalProbability S Q) {w : W} {h : List α}
+    (hh : h ∈ S.inner w) : Q {w} h = S.mass (fun w ℓ => Q {w} ℓ) w h
+```
+
+```lean
+/-- **Necessity.** A nonnegative theory satisfying the three desiderata gives a positive balanced
+weighting of the minimal lives: `v w ℓ = Q({w}, ℓ) / p(w)`. -/
+theorem balancedSolvable_of_desiderata (hQ : Desiderata S Q) (hnn : ∀ E h, 0 ≤ Q E h) :
+    S.BalancedSolvable
+```
+
+```lean
+/-- The common mass of `v` at `h`, read in some world where `h` is inner (`1` if there is none). -/
+noncomputable def commonMass (v : W → List α → ℝ) (h : List α) : ℝ :=
+  if hh : ∃ w, h ∈ S.inner w then S.mass v hh.choose h else 1
+```
+
+```lean
+/-- The weights of the theory built from a balanced weighting `v`: `p(w)` times the mass of `v`
+at the inner histories of `w`, `p(w)` times the common mass at the histories of `w` that extend a
+minimal life, `0` elsewhere. -/
+noncomputable def balancedWeight (v : W → List α → ℝ) (w : W) (h : List α) : ℝ :=
+  if h ∈ S.inner w then S.prior w * S.mass v w h
+  else if 0 < S.count w h then S.prior w * S.commonMass v h else 0
+```
+
+```lean
+theorem mass_eq_commonMass {v : W → List α → ℝ} (hb : S.Balanced v) {h : List α}
+    (hna : S.NonAnthropic h) {w : W} (hw : h ∈ S.inner w) : S.mass v w h = S.commonMass v h
+```
+
+```lean
+theorem commonMass_pos {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ)
+    (h : List α) : 0 < S.commonMass v h
+```
+
+```lean
+theorem balancedWeight_nonneg {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ)
+    (w : W) (h : List α) : 0 ≤ S.balancedWeight v w h
+```
+
+```lean
+theorem balancedWeight_pos {v : W → List α → ℝ} (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ)
+    {w : W} {h : List α} (hc : 0 < S.count w h) : 0 < S.balancedWeight v w h
+```
+
+```lean
+/-- On a partition, the weights add up to the weight of the empty history. -/
+theorem sum_balancedWeight_of_isPartitionOn {v : W → List α → ℝ} {E : Finset W}
+    {F : Finset (List α)} (hF : S.IsPartitionOn E F) {w : W} (hw : w ∈ E) :
+    ∑ f ∈ F, S.balancedWeight v w f = S.balancedWeight v w []
+```
+
+```lean
+/-- The theory of any balanced weighting, of any sign, satisfies Simple Bayes. -/
+theorem simpleBayes_balancedWeight {v : W → List α → ℝ} (hb : S.Balanced v) :
+    SimpleBayes S (Theory.ofWeights (S.balancedWeight v))
+```
+
+```lean
+/-- The theory of any weighting of the minimal lives, of any sign and balanced or not, satisfies
+total probability once its total weight is nonzero. -/
+theorem totalProbability_balancedWeight {v : W → List α → ℝ}
+    (hZ : ∑ w, S.balancedWeight v w [] ≠ 0) :
+    TotalProbability S (Theory.ofWeights (S.balancedWeight v))
+```
+
+```lean
+/-- **Sufficiency.** A positive balanced weighting of the minimal lives of a setup with at least
+one agent gives a nonnegative theory satisfying the three desiderata. -/
+theorem desiderata_ofWeights_balancedWeight {v : W → List α → ℝ}
+    (hv : ∀ w, ∀ ℓ ∈ S.minLives w, 0 < v w ℓ) (hb : S.Balanced v)
+    (hne : ∃ w, (S.present w).Nonempty) :
+    Desiderata S (Theory.ofWeights (S.balancedWeight v)) ∧
+      ∀ E h, 0 ≤ Theory.ofWeights (S.balancedWeight v) E h
+```
+
+```lean
+/-- **Armstrong's desiderata, characterised.** A finite deterministic setup admits a
+theory (a nonnegative `Q`) with Simple Bayes, regularity and total probability iff it has an agent
+and its minimal lives carry positive weights `v` that are *balanced*: on every non-anthropic
+history `h`, the weight of the minimal lives through `h` is the same in every world in which `h`
+is inner. -/
+theorem exists_desiderata_iff :
+    (∃ Q : Theory W α, Desiderata S Q ∧ ∀ E h, 0 ≤ Q E h) ↔
+      (∃ w, (S.present w).Nonempty) ∧ S.BalancedSolvable
+```
+
+```lean
+/-- The histories of `w` that some leaf passes through. -/
+def leafSupport (w : W) : Finset (List α) := (Λ w).biUnion fun i => (lab w i).inits.toFinset
+```
+
+```lean
+/-- The weight `v` puts on the leaves of `w` through `h`. -/
+def leafMass (v : W → κ → ℝ) (w : W) (h : List α) : ℝ :=
+  ∑ i ∈ Λ w, if h <+: lab w i then v w i else 0
+```
+
+```lean
+/-- On every constrained history, the mass is the same in every world it is supported in. -/
+def LeafBalanced (v : W → κ → ℝ) : Prop :=
+  ∀ h, P h → ∀ w w', h ∈ leafSupport Λ lab w → h ∈ leafSupport Λ lab w' →
+    leafMass Λ lab v w h = leafMass Λ lab v w' h
+```
+
+```lean
+/-- The Stiemke dual of a positive balanced weighting: signed weights on the incidences
+"constrained `h` is supported in `w`", cancelling across worlds for each `h`, under which every
+leaf collects a nonnegative total along its prefixes and some leaf a positive one. -/
+def LeafCertificate (y : W → List α → ℝ) : Prop :=
+  (∀ w h, y w h ≠ 0 → P h ∧ h ∈ leafSupport Λ lab w) ∧ (∀ h, ∑ w, y w h = 0) ∧
+    (∀ w, ∀ i ∈ Λ w, 0 ≤ ∑ h ∈ (lab w i).inits.toFinset, y w h) ∧
+    ∃ w, ∃ i ∈ Λ w, 0 < ∑ h ∈ (lab w i).inits.toFinset, y w h
+```
+
+```lean
+/-- The leaves, as pairs `(w, i)`. -/
+def leafPairs : Finset (Σ _ : W, κ) := univ.sigma Λ
+```
+
+```lean
+/-- The total `y` gives to the leaf `i` along its prefixes. -/
+def pathSum (y : W → List α → ℝ) (i : leafPairs Λ) : ℝ :=
+  ∑ h ∈ (lab i.1.1 i.1.2).inits.toFinset, y i.1.1 h
+```
+
+```lean
+/-- The path totals of the signed weights that are supported on constrained incidences and cancel
+across worlds. -/
+def pathSpace : Submodule ℝ (leafPairs Λ → ℝ) where
+  carrier := {z | ∃ y : W → List α → ℝ, (∀ w h, y w h ≠ 0 → P h ∧ h ∈ leafSupport Λ lab w) ∧
+    (∀ h, ∑ w, y w h = 0) ∧ z = pathSum Λ lab y}
+  add_mem' := by
+    rintro _ _ ⟨y, hy, hy', rfl⟩ ⟨y', hz, hz', rfl⟩
+    refine ⟨y + y', fun w h hne => ?_, fun h => ?_, ?_⟩
+    · by_cases h1 : y w h = 0
+      · exact hz w h fun h2 => hne (by simp [h1, h2])
+      · exact hy w h h1
+    · simp [sum_add_distrib, hy' h, hz' h]
+    · funext i; simp [pathSum, sum_add_distrib]
+  zero_mem' := ⟨0, by simp, by simp, by funext i; simp [pathSum]⟩
+  smul_mem' := by
+    rintro c _ ⟨y, hy, hy', rfl⟩
+    refine ⟨c • y, fun w h hne => hy w h fun h0 => hne (by simp [h0]), fun h => ?_, ?_⟩
+    · simp [← mul_sum, hy' h]
+    · funext i; simp [pathSum, mul_sum]
+```
+
+```lean
+/-- The common mass at `h`, read in some world supporting `h` (`1` if there is none). -/
+noncomputable def leafCommon (v : W → κ → ℝ) (h : List α) : ℝ :=
+  if hh : ∃ w, h ∈ leafSupport Λ lab w then leafMass Λ lab v hh.choose h else 1
+```
+
+```lean
+theorem mem_leafSupport {w : W} {h : List α} :
+    h ∈ leafSupport Λ lab w ↔ ∃ i ∈ Λ w, h <+: lab w i
+```
+
+```lean
+theorem leafMass_eq_leafCommon {v : W → κ → ℝ} (hb : LeafBalanced Λ lab P v) {h : List α}
+    (hP : P h) {w : W} (hw : h ∈ leafSupport Λ lab w) :
+    leafMass Λ lab v w h = leafCommon Λ lab v h
+```
+
+```lean
+/-- Pairing a weighting with the path totals of `y` sums `y` against the masses. -/
+theorem sum_mul_pathSum (v : W → κ → ℝ) (y : W → List α → ℝ) :
+    ∑ i : leafPairs Λ, v i.1.1 i.1.2 * pathSum Λ lab y i =
+      ∑ w, ∑ h ∈ leafSupport Λ lab w, y w h * leafMass Λ lab v w h
+```
+
+```lean
+/-- Balance is orthogonality to the path space. -/
+theorem leafBalanced_iff_forall_pathSpace (v : W → κ → ℝ) :
+    LeafBalanced Λ lab P v ↔
+      ∀ z ∈ pathSpace Λ lab P, ∑ i : leafPairs Λ, v i.1.1 i.1.2 * z i = 0
+```
+
+```lean
+/-- **Positive balanced weightings and certificates are dual** (Stiemke). -/
+theorem exists_leafBalanced_iff_not_certificate :
+    (∃ v : W → κ → ℝ, (∀ w, ∀ i ∈ Λ w, 0 < v w i) ∧ LeafBalanced Λ lab P v) ↔
+      ¬ ∃ y, LeafCertificate Λ lab P y
+```
+
+```lean
+/-- **A duplication-imbalance certificate** (the Stiemke dual of `BalancedSolvable`). A signed
+weight `y w h` on the incidences "the non-anthropic history `h` is inner in world `w`", which
+cancels across the worlds for each history, under which every minimal life collects a
+nonnegative total along its prefixes, and some minimal life a positive one. -/
+def Certificate (y : W → List α → ℝ) : Prop :=
+  LeafCertificate S.minLives (fun _ ℓ => ℓ) S.NonAnthropic y
+```
+
+```lean
+/-- **Balanced weightings and certificates are dual** (Stiemke). A positive balanced weighting of
+the minimal lives exists iff there is no duplication-imbalance certificate. -/
+theorem balancedSolvable_iff_not_certificate :
+    S.BalancedSolvable ↔ ¬ ∃ y, S.Certificate y
+```
+
+```lean
+/-- **Armstrong's desiderata, dual form.** A setup with an agent admits a nonnegative theory with
+Simple Bayes, regularity and total probability iff it has no duplication-imbalance certificate. -/
+theorem exists_desiderata_iff_not_certificate [DecidableEq W] :
+    (∃ Q : Theory W α, Desiderata S Q ∧ ∀ E h, 0 ≤ Q E h) ↔
+      (∃ w, (S.present w).Nonempty) ∧ ¬ ∃ y, S.Certificate y
+```
+
+```lean
+/-- **The faithful desiderata**: `a` weighs every agent positively, and the theory it induces on
+centred events satisfies Simple Bayes, regularity and total probability. -/
+def LifeDesiderata [DecidableEq W] (a : W → O → ℝ) : Prop :=
+  (∀ w, ∀ o ∈ S.present w, 0 < a w o) ∧ Desiderata S (S.streamTheory a)
+```
+
+```lean
+/-- Balance over the agents' lives: on every non-anthropic history `h`, the weight of the agents
+through `h` is the same in every world containing `h`. -/
+def LifeBalanced (v : W → O → ℝ) : Prop :=
+  LeafBalanced S.present S.life S.NonAnthropic v
+```
+
+```lean
+/-- A positive balanced weighting of the agents. -/
+def LifeBalancedSolvable : Prop :=
+  ∃ v : W → O → ℝ, (∀ w, ∀ o ∈ S.present w, 0 < v w o) ∧ S.LifeBalanced v
+```
+
+```lean
+/-- A duplication-imbalance certificate for the agents' lives. -/
+def LifeCertificate (y : W → List α → ℝ) : Prop :=
+  LeafCertificate S.present S.life S.NonAnthropic y
+```
+
+```lean
+theorem mem_leafSupport_lives {w : W} {h : List α} :
+    h ∈ leafSupport S.present S.life w ↔ 0 < S.count w h
+```
+
+```lean
+theorem through_eq_leafMass (a : W → O → ℝ) (w : W) (h : List α) :
+    S.through a w h = leafMass S.present S.life a w h := rfl
+```
+
+```lean
+theorem through_eq_zero {a : W → O → ℝ} {w : W} {h : List α} (hc : ¬ 0 < S.count w h) :
+    S.through a w h = 0
+```
+
+```lean
+/-- **The faithful desiderata, per weighting.** For positive weights on the agents of a setup with
+an agent, the induced theory satisfies the three desiderata iff the weights divided by the prior
+are balanced over the agents' lives. -/
+theorem lifeDesiderata_iff [DecidableEq W] {a : W → O → ℝ} (ha : ∀ w, ∀ o ∈ S.present w, 0 < a w o)
+    (hne : ∃ w, (S.present w).Nonempty) :
+    S.LifeDesiderata a ↔ S.LifeBalanced fun w o => a w o / S.prior w
+```
+
+```lean
+/-- **The faithful characterisation.** A setup admits a probability distribution on its agents
+whose induced theory satisfies Simple Bayes, regularity and total probability iff it has an agent
+and a positive weighting of the agents that is balanced over their lives. -/
+theorem exists_lifeDesiderata_iff [DecidableEq W] :
+    (∃ a, S.LifeDesiderata a) ↔ (∃ w, (S.present w).Nonempty) ∧ S.LifeBalancedSolvable
+```
+
+```lean
+/-- **The faithful characterisation, dual form.** -/
+theorem exists_lifeDesiderata_iff_not_certificate [DecidableEq W] :
+    (∃ a, S.LifeDesiderata a) ↔ (∃ w, (S.present w).Nonempty) ∧ ¬ ∃ y, S.LifeCertificate y
+```
+
+```lean
+/-- A faithful theory is a nonnegative theory satisfying the desiderata. -/
+theorem desiderata_of_lifeDesiderata [DecidableEq W] {a : W → O → ℝ} (h : S.LifeDesiderata a) :
+    Desiderata S (S.streamTheory a) ∧ ∀ E k, 0 ≤ S.streamTheory a E k
+```
+
+```lean
+/-- No life of a world is a proper prefix of another life of the same world. -/
+def NoNestedLives : Prop :=
+  ∀ w, ∀ o ∈ S.present w, ∀ o' ∈ S.present w, S.life w o <+: S.life w o' → S.life w o = S.life w o'
+```
+
+```lean
+theorem minLives_eq_image (hS : S.NoNestedLives) (w : W) :
+    S.minLives w = (S.present w).image (S.life w)
+```
+
+```lean
+theorem inner_eq_leafSupport (hS : S.NoNestedLives) (w : W) :
+    S.inner w = leafSupport S.present S.life w
+```
+
+```lean
+/-- Under no nesting, a weighting of the agents and its fibre sums over equal lives have the same
+masses. -/
+theorem leafMass_eq_mass_fiber (hS : S.NoNestedLives) (u : W → O → ℝ) (w : W) (h : List α) :
+    leafMass S.present S.life u w h =
+      S.mass (fun w ℓ => ∑ o ∈ (S.present w).filter (S.life w · = ℓ), u w o) w h
+```
+
+```lean
+theorem mass_congr {v₁ v₂ : W → List α → ℝ} {w : W} (h : ∀ ℓ ∈ S.minLives w, v₁ w ℓ = v₂ w ℓ)
+    (k : List α) : S.mass v₁ w k = S.mass v₂ w k
+```
+
+```lean
+/-- **Without nested lives the two characterisations coincide**: a positive weighting of the
+agents balanced over their lives exists iff a positive weighting of the minimal lives balanced
+over the inner histories does. -/
+theorem lifeBalancedSolvable_iff_of_noNestedLives (hS : S.NoNestedLives) :
+    S.LifeBalancedSolvable ↔ S.BalancedSolvable
+```
+
+```lean
+/-- **Without nested lives, the faithful and the formal desiderata are equally satisfiable.** -/
+theorem exists_lifeDesiderata_iff_exists_desiderata [DecidableEq W] (hS : S.NoNestedLives) :
+    (∃ a, S.LifeDesiderata a) ↔ ∃ Q : Theory W α, Desiderata S Q ∧ ∀ E h, 0 ≤ Q E h
+```
+
+```lean
 /-- Heads: room `A` only; tails: both rooms. -/
 def occupants : Coin → Finset Side
   | .H => {.A}
@@ -2117,10 +3405,6 @@ theorem occupants_H : occupants .H = {.A} := rfl
 
 ```lean
 theorem occupants_T : occupants .T = univ := rfl
-```
-
-```lean
-theorem hTue_prefix_hTue {r r' : Side} : hTue r <+: hTue r' ↔ r = r'
 ```
 
 ```lean
@@ -2233,6 +3517,39 @@ theorem monday_values {Q : Theory Coin Obs} (hSB : SimpleBayes setup Q)
 ```
 
 ```lean
+theorem minLives_H : setup.minLives .H = {hTue .A}
+```
+
+```lean
+theorem minLives_T : setup.minLives .T = {hTue .A, hTue .B}
+```
+
+```lean
+/-- **The duplication imbalance of Duplicate Sleeping Beauty**, as a certificate: Sunday counted
+`+1` in tails and `-1` in heads, room `A` counted the other way round. Every minimal life
+collects `0`, except the tails life in room `B`, which collects `+1`. -/
+noncomputable def imbalance (c : Coin) (h : List Obs) : ℝ :=
+  if h = hSun then (if c = .T then 1 else -1)
+  else if h = hTue .A then (if c = .H then 1 else -1) else 0
+```
+
+```lean
+theorem certificate_imbalance : setup.Certificate imbalance
+```
+
+```lean
+/-- **One family's multiplier system does not decide satisfiability.** The Sunday family `{hSun}`
+is exclusive, exhaustive and non-anthropic, and its system `∑_{f occurs in c} x_f = 1` has the
+positive solution `x = 1`; yet no theory satisfies the desiderata. The balance condition of
+`exists_desiderata_iff` has to hold on every non-anthropic history at once (here the room labels
+break it). -/
+theorem single_family_not_sufficient :
+    setup.IsPartitionOn univ {hSun} ∧ setup.NonAnthropic hSun ∧
+      (∀ c, ∑ f ∈ ({hSun} : Finset (List Obs)), setup.occurs c f * 1 = 1) ∧
+      ¬ ∃ Q, Desiderata setup Q
+```
+
+```lean
 theorem is not vacuous: dropping any one desideratum leaves a satisfiable pair. -/
 ```
 
@@ -2278,331 +3595,6 @@ and `1/3`. No regularity is needed. -/
 theorem no_theory_with_sia_conditionals :
     ¬ ∃ Q : Theory Coin Obs, TotalProbability setup Q ∧
       ∀ E, ∀ h ∈ [hSun, hMon], Q E h = setup.sia E h * Q univ h
-```
-
-```lean
-/-- The history of a stage of `dup`. -/
-def hist : Stage → List Obs
-  | .sun => hSun
-  | .mon _ => hMon
-  | .tue r => hTue r
-```
-
-```lean
-theorem stream_eq (c : Coin) (s : Stage) : stream dup dup.memory c s = hist s
-```
-
-```lean
-theorem recall_eq (c : Coin) (s : Stage) : dup.recall c s = hist s := stream_eq c s
-```
-
-```lean
-/-- The lives of the setup are the streams of the threads. -/
-theorem life_eq_stream (c : Coin) (r : Side) :
-    setup.life c r = stream dup dup.memory c (.tue r) := rfl
-```
-
-```lean
-/-- The agents of the setup are the threads of the experiment. -/
-theorem threads_eq (c : Coin) : threads dup dup.memory c = (occupants c).image Stage.tue
-```
-
-```lean
-/-- **Armstrong's count is the number of stages that remember the history.** -/
-theorem count_eq_stageCount (c : Coin) {h : List Obs} (hh : h ≠ []) :
-    setup.count c h = stageCount dup c h
-```
-
-```lean
-/-- **The setup's SIA is SIA over stages** (`Problems.sia`), at every nonempty history. -/
-theorem sia_eq (E : Finset Coin) {h : List Obs} (hh : h ≠ []) :
-    setup.sia E h = ((Problems.sia dup E h : ℚ) : ℝ)
-```
-
-```lean
-/-- The theory of a bridge read on threads: `Q(E, h) ∝ rho E h`. -/
-noncomputable def sureTheory (b : Bridge Coin Stage) : Theory Coin Obs :=
-  Theory.ofWeights fun c h => ((rho dup dup.memory b {c} h : ℚ) : ℝ)
-```
-
-```lean
-/-- The stream weight of a single world is the weight through the lives of the setup. -/
-theorem rho_singleton (b : Bridge Coin Stage) (c : Coin) (h : List Obs) :
-    ((rho dup dup.memory b {c} h : ℚ) : ℝ) =
-      setup.through (fun c r => setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ)) c h
-```
-
-```lean
-/-- **A sure-to-continue bridge is a stream theory of the setup**, with weight
-`p(c) · b.sel c (tue r)` on the life of the copy in room `r`. -/
-theorem sureTheory_eq_streamTheory (b : Bridge Coin Stage) :
-    sureTheory b = setup.streamTheory fun c r => setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ)
-```
-
-```lean
-theorem sum_rho_singleton (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
-    ∑ c ∈ E, ((rho dup dup.memory b {c} h : ℚ) : ℝ) = ((rho dup dup.memory b E h : ℚ) : ℝ)
-```
-
-```lean
-theorem sureWeight_pos :
-    ∀ c, ∀ r ∈ setup.present c, 0 < setup.prior c * ((b.sel c (.tue r) : ℚ) : ℝ)
-```
-
-```lean
-theorem sum_rho_nil_ne_zero : ∑ c, ((rho dup dup.memory b {c} [] : ℚ) : ℝ) ≠ 0
-```
-
-```lean
-/-- **A sure-to-continue bridge satisfies total probability**: its weights are on complete
-lives, and a life passes through exactly one member of a partition. -/
-theorem totalProbability_sureTheory : TotalProbability setup (sureTheory b)
-```
-
-```lean
-/-- **A sure-to-continue bridge with positive weights is regular.** -/
-theorem regular_sureTheory : Regular setup (sureTheory b)
-```
-
-```lean
-/-- **Every sure-to-continue bridge violates Simple Bayes** somewhere in Duplicate Sleeping
-Beauty, whatever its (positive) weights; in particular every mixture of such bridges does
-(`posOn_mix`). -/
-theorem not_simpleBayes_sureTheory : ¬ SimpleBayes setup (sureTheory b) := fun h =>
-  no_desiderata ⟨_, h, regular_sureTheory hb, totalProbability_sureTheory hb⟩
-```
-
-```lean
-/-- The conditionals of `sureTheory` are the credences `cred` of `SOA/Problems`. -/
-theorem sureTheory_div (E : Finset Coin) (h : List Obs) :
-    sureTheory b E h / sureTheory b univ h = ((cred dup dup.memory b E h : ℚ) : ℝ)
-```
-
-```lean
-/-- A mixture of bridges with positive thread weights has positive thread weights. -/
-theorem posOn_mix {b b' : Bridge Coin Stage} (hb : b.PosOn dup dup.memory)
-    (hb' : b'.PosOn dup dup.memory) {x y : ℚ} (hx : 0 ≤ x) (hy : 0 ≤ y) (hxy : 0 < x + y) :
-    (Bridge.mix x y b b').PosOn dup dup.memory
-```
-
-```lean
-theorem census_posOn : (census dup dup.memory).PosOn dup dup.memory := census_calibrated.1
-```
-
-```lean
-theorem address_posOn : (address : Bridge Coin Stage).PosOn dup dup.memory
-```
-
-```lean
-theorem bayes_H_hTue_A : setup.bayes {.H} (hTue .A) = 1 / 2
-```
-
-```lean
-theorem bayes_H_hSun : setup.bayes {.H} hSun = 1 / 2
-```
-
-```lean
-/-- **The census (SSA) breaks Simple Bayes on Tuesday**: after seeing room `A` it gives heads
-`2/3`, where Simple Bayes gives `1/2`. (Armstrong: "SSA typically [...] breaks simple Bayes on
-Tuesday (it is fully martingale consistent).") -/
-theorem census_tuesday :
-    sureTheory (census dup dup.memory) {.H} (hTue .A) /
-        sureTheory (census dup dup.memory) univ (hTue .A) = 2 / 3 ∧
-      setup.bayes {.H} (hTue .A) = 1 / 2
-```
-
-```lean
-/-- **The census keeps Simple Bayes on Sunday**: `Q(H | h₀) = 1/2`. -/
-theorem census_sunday :
-    sureTheory (census dup dup.memory) {.H} hSun / sureTheory (census dup dup.memory) univ hSun
-      = 1 / 2
-```
-
-```lean
-/-- **Regularity + total probability, without Simple Bayes**: the census. -/
-theorem census_pair :
-    Regular setup (sureTheory (census dup dup.memory)) ∧
-      TotalProbability setup (sureTheory (census dup dup.memory)) ∧
-      ¬ SimpleBayes setup (sureTheory (census dup dup.memory))
-```
-
-```lean
-/-- **The backward slot bridge breaks Simple Bayes on Sunday**: weight one on each complete
-life gives the untossed fair coin `1/3`. (Armstrong: "SIA over full future histories breaks
-simple Bayes on Sunday, giving `1/3` probability to Heads for a fair coin that is not yet
-tossed".) After the label it agrees with Simple Bayes. -/
-theorem address_sunday :
-    sureTheory address {.H} hSun / sureTheory address univ hSun = 1 / 3 ∧
-      setup.bayes {.H} hSun = 1 / 2 ∧
-      sureTheory address {.H} (hTue .A) / sureTheory address univ (hTue .A) = 1 / 2
-```
-
-```lean
-/-- The theory of a bridge that may stop at any stage: `Q(E, h) ∝ rhoAll E h`. -/
-noncomputable def haltTheory (b : Bridge Coin Stage) : Theory Coin Obs :=
-  Theory.ofWeights fun c h => ((rhoAll dup dup.memory b {c} h : ℚ) : ℝ)
-```
-
-```lean
-theorem sum_rhoAll_singleton (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
-    ∑ c ∈ E, ((rhoAll dup dup.memory b {c} h : ℚ) : ℝ) =
-      ((rhoAll dup dup.memory b E h : ℚ) : ℝ)
-```
-
-```lean
-/-- The value of `haltTheory`. -/
-theorem haltTheory_apply (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
-    haltTheory b E h =
-      ((rhoAll dup dup.memory b E h : ℚ) : ℝ) / ((rhoAll dup dup.memory b univ [] : ℚ) : ℝ)
-```
-
-```lean
-/-- For a bridge that never stops the two readings agree. -/
-theorem haltTheory_eq_sureTheory {b : Bridge Coin Stage} (hb : b.LeafOnly dup dup.memory) :
-    haltTheory b = sureTheory b
-```
-
-```lean
-theorem sum_stages_H (f : Stage → ℚ) :
-    ∑ s ∈ dup.stages .H, f s = f .sun + f (.mon .A) + f (.tue .A)
-```
-
-```lean
-theorem sum_stages_T (f : Stage → ℚ) :
-    ∑ s ∈ dup.stages .T, f s =
-      f .sun + f (.mon .A) + f (.mon .B) + f (.tue .A) + f (.tue .B)
-```
-
-```lean
-/-- The total weight of a bridge that may stop. -/
-theorem rhoAll_univ_nil (b : Bridge Coin Stage) :
-    rhoAll dup dup.memory b univ [] =
-      1 / 2 * (b.sel .H .sun + b.sel .H (.mon .A) + b.sel .H (.tue .A)) +
-      1 / 2 * (b.sel .T .sun + b.sel .T (.mon .A) + b.sel .T (.mon .B) + b.sel .T (.tue .A) +
-        b.sel .T (.tue .B))
-```
-
-```lean
-/-- The weight that reaches Tuesday. -/
-theorem rhoAll_univ_hTue (b : Bridge Coin Stage) :
-    rhoAll dup dup.memory b univ (hTue .A) + rhoAll dup dup.memory b univ (hTue .B) =
-      1 / 2 * b.sel .H (.tue .A) + 1 / 2 * (b.sel .T (.tue .A) + b.sel .T (.tue .B))
-```
-
-```lean
-/-- **A bridge satisfies Armstrong's law of total probability iff it never stops.** For a
-nonnegative bridge of Duplicate Sleeping Beauty with nonzero total weight: total probability
-holds exactly when no weight is on a stage that is not the end of a life (Sunday's Beauty, or a
-copy on Monday). The weight on such stages is the semimeasure defect of the stream weight, and
-it is what `h₁`, `h₂` fail to exhaust.
-
-This is the defect statement and close to definitional: weights on the nodes of a tree sum
-over the leaves to the total iff no nonnegative weight sits on an inner node. The forward
-direction uses the partition by the room labels only. It is proved for this experiment, not for
-a general `Experiment`. -/
-theorem totalProbability_haltTheory_iff {b : Bridge Coin Stage} (hn : b.Nonneg)
-    (hZ : rhoAll dup dup.memory b univ [] ≠ 0) :
-    TotalProbability setup (haltTheory b) ↔ b.LeafOnly dup dup.memory
-```
-
-```lean
-/-- The forward slot bridge's weight on each world and history. -/
-theorem rhoAll_forward :
-    (rhoAll dup dup.memory forwardAddress {.H} [] = 1 ∧
-      rhoAll dup dup.memory forwardAddress {.T} [] = 1) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} hSun = 1 ∧
-      rhoAll dup dup.memory forwardAddress {.T} hSun = 1) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} hMon = 1 / 2 ∧
-      rhoAll dup dup.memory forwardAddress {.T} hMon = 1) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} (hTue .A) = 1 / 2 ∧
-      rhoAll dup dup.memory forwardAddress {.T} (hTue .A) = 1 / 2) ∧
-    (rhoAll dup dup.memory forwardAddress {.H} (hTue .B) = 0 ∧
-      rhoAll dup dup.memory forwardAddress {.T} (hTue .B) = 1 / 2)
-```
-
-```lean
-theorem rhoAll_nonneg {b : Bridge Coin Stage} (hb : b.Nonneg) (E : Finset Coin)
-    (h : List Obs) : 0 ≤ rhoAll dup dup.memory b E h
-```
-
-```lean
-theorem forward_nonneg : (forwardAddress : Bridge Coin Stage).Nonneg
-```
-
-```lean
-theorem rhoAll_forward_univ_nil : rhoAll dup dup.memory forwardAddress univ [] = 2
-```
-
-```lean
-/-- The forward slot bridge stops: on heads, the program for room `B` ends after Sunday. -/
-theorem not_leafOnly_forward : ¬ (forwardAddress : Bridge Coin Stage).LeafOnly dup dup.memory
-```
-
-```lean
-/-- **The forward slot bridge's probability of waking is `3/4`**, and its Tuesday histories
-get `1/2` and `1/4`: a quarter of the weight ends on Sunday. -/
-theorem haltTheory_forward_monday :
-    haltTheory forwardAddress univ hSun = 1 ∧ haltTheory forwardAddress univ hMon = 3 / 4 ∧
-      haltTheory forwardAddress univ (hTue .A) = 1 / 2 ∧
-      haltTheory forwardAddress univ (hTue .B) = 1 / 4
-```
-
-```lean
-/-- **Simple Bayes + regularity, without total probability, as a stream theory**: the forward
-slot bridge (follow Sunday's Beauty to a room; halt if the room is empty). It reproduces Simple
-Bayes at every non-anthropic history and gives every possible event positive probability. It
-is not certain of waking, and that is the failure of total probability.
-
-It is the census theory of Armstrong's inert-duplicate problem
-(`haltTheory_forward_eq_inert_census`), which he describes as "redefining the problem to be a
-different problem": the theory attacks "not [...] the mutual exclusivity of `h₁` and `h₂`, but
-the exhaustiveness". Here the quarter of the weight that ends on Sunday is on a stream no agent
-of Duplicate Sleeping Beauty has. -/
-theorem forward_pair :
-    SimpleBayes setup (haltTheory forwardAddress) ∧ Regular setup (haltTheory forwardAddress) ∧
-      ¬ TotalProbability setup (haltTheory forwardAddress)
-```
-
-```lean
-/-- **The forward slot bridge's conditionals in heads are SIA's at every history of the
-experiment**: Sunday, Monday, and both Tuesday labels (`1/2`, `1/3`, `1/2`, `0`). -/
-theorem haltTheory_forward_div_eq_sia :
-    ∀ h ∈ ([hSun, hMon, hTue .A, hTue .B] : List (List Obs)),
-      haltTheory forwardAddress {.H} h / haltTheory forwardAddress univ h =
-        setup.sia {.H} h
-```
-
-```lean
-/-- The backward slot bridge with no weight off the threads: one for each complete life. -/
-def backwardAddress : Bridge Coin Stage :=
-  ⟨fun _ s => match s with
-    | .tue _ => 1
-    | _ => 0⟩
-```
-
-```lean
-theorem leafOnly_backwardAddress : backwardAddress.LeafOnly dup dup.memory
-```
-
-```lean
-/-- Every theory of a bridge of Duplicate Sleeping Beauty, stopping or not, fails one of the
-three desiderata. -/
-theorem not_desiderata_haltTheory (b : Bridge Coin Stage) : ¬ Desiderata setup (haltTheory b)
-```
-
-```lean
-/-- The prior weight of the stream of a stage under a bridge that may stop there. -/
-noncomputable def stageWeight (b : Bridge W' S') (i : W' × S') : ℝ≥0∞ :=
-  if i.2 ∈ X.stages i.1 then ENNReal.ofReal (X.prior i.1 * b.sel i.1 i.2 : ℚ) else 0
-```
-
-```lean
-/-- **The stream weight of a bridge that may stop is a stream mixture** of the streams of the
-stages, in the sense of `SOA/Stream/Mixture.lean`. -/
-theorem ofReal_rhoAll_eq_mixture [Fintype W'] [Fintype S'] (hp : ∀ w, 0 ≤ X.prior w)
-    {b : Bridge W' S'} (hb : b.Nonneg) (h : List α') :
-    ENNReal.ofReal (rhoAll X L b univ h : ℚ) =
-      SOA.Stream.mixture (stageWeight X b) (threadHypothesis X L) h
 ```
 
 ```lean
@@ -2755,27 +3747,6 @@ theorem inert_census_values :
 ```
 
 ```lean
-/-- The weights of the forward slot bridge of Duplicate Sleeping Beauty are twice the weights of
-the census of the inert-duplicate problem, at every world and history. -/
-theorem forward_weight_eq_inert (c : Coin) (h : List Obs) :
-    ((rhoAll dup dup.memory forwardAddress {c} h : ℚ) : ℝ) =
-      2 * inert.through (fun c _ => inert.prior c / 2) c h
-```
-
-```lean
-/-- **The forward slot bridge's theory of Duplicate Sleeping Beauty is the census theory of the
-inert-duplicate problem**, the theory that satisfies all three desiderata there
-(`desiderata_inert`). Armstrong on inert duplicates: "This 'works' (in as much as redefining the
-problem to be a different problem can be considered to work) because they are not attacking the
-mutual exclusivity of `h₁` and `h₂`, but the exhaustiveness. [...] That means that
-`Q(h₁) + Q(h₂) < 1`, with some of the probability going to the dead duplicate." In Duplicate
-Sleeping Beauty there is no dead duplicate: the forward slot bridge puts that weight on a
-stream that ends on Sunday in the heads world, which no agent has. -/
-theorem haltTheory_forward_eq_inert_census :
-    haltTheory forwardAddress = inert.streamTheory (fun c _ => inert.prior c / 2)
-```
-
-```lean
 /-- **Chosen world-size Sleeping Beauty** (post II: "on Sunday, Sleeping Beauty gets to choose
 how many total duplicates of her would exist in the tails world, from one to a billion"): on
 tails there are `n + 1` copies, in rooms `0, …, n`; on heads one, in room `0`. -/
@@ -2815,16 +3786,195 @@ theorem chosen_sia_strictAnti :
 ```
 
 ```lean
-theorem chosen_sia_monday_zero : (chosen 0).sia {.H} [.sunday, .awake] = 1 / 2
-```
-
-```lean
 /-- **A slip in post II.** "If she chooses a billion, the Monday probability of heads is
 `1,000,000,000/1,000,000,001`, almost `1`." With `10⁹` tails copies, heads gets `1/(10⁹ + 1)`
 and it is tails that gets `10⁹/(10⁹ + 1)`. -/
 theorem chosen_sia_billion :
     (chosen (10 ^ 9 - 1)).sia {.H} [.sunday, .awake] = 1 / (10 ^ 9 + 1) ∧
       (chosen (10 ^ 9 - 1)).sia {.T} [.sunday, .awake] = 10 ^ 9 / (10 ^ 9 + 1)
+```
+
+```lean
+/-- The rooms occupied in each world of the signed example: `{0}`, `{0, 1, 2}`, `{2, 3}`. -/
+def signedRooms : Fin 3 → Finset (Fin 4)
+  | 0 => {0}
+  | 1 => {0, 1, 2}
+  | 2 => {2, 3}
+```
+
+```lean
+/-- The life of the copy in room `r`. -/
+def signedLife (r : Fin 4) : List (VObs (Fin 4)) := [.sunday, .awake, .room r]
+```
+
+```lean
+/-- **A setup where only signed theories satisfy the desiderata.** Three equiprobable worlds;
+after Sunday Beauty is duplicated into the rooms `signedRooms w`, and each copy learns her room. -/
+noncomputable def signed : Setup (Fin 3) (Fin 4) (VObs (Fin 4)) :=
+  Setup.ofSplit (fun _ => 1 / 3) (fun _ => by norm_num) (by simp) signedRooms
+    (fun _ => signedLife) 1
+```
+
+```lean
+/-- The multipliers `1, -2, 2, -1` of the rooms: they sum to `1` in every world. -/
+def signedMult : Fin 4 → ℝ := ![1, -2, 2, -1]
+```
+
+```lean
+/-- The signed weighting: the multiplier of its room on each life. -/
+def signedWeight (_ : Fin 3) (ℓ : List (VObs (Fin 4))) : ℝ :=
+  match ℓ with
+  | [_, _, .room r] => signedMult r
+  | _ => 0
+```
+
+```lean
+theorem signedLife_prefix_iff {r r' : Fin 4} : signedLife r <+: signedLife r' ↔ r = r'
+```
+
+```lean
+theorem signedLife_injective : Function.Injective signedLife := fun r r' e =>
+  signedLife_prefix_iff.1 (by rw [e])
+```
+
+```lean
+theorem minLives_eq (w : Fin 3) : signed.minLives w = (signedRooms w).image signedLife
+```
+
+```lean
+theorem mem_inner_iff {w : Fin 3} {h : List (VObs (Fin 4))} :
+    h ∈ signed.inner w ↔ ∃ r ∈ signedRooms w, h <+: signedLife r
+```
+
+```lean
+theorem count_pos_iff {w : Fin 3} {h : List (VObs (Fin 4))} :
+    0 < signed.count w h ↔ h ∈ signed.inner w
+```
+
+```lean
+theorem mass_eq (w : Fin 3) (h : List (VObs (Fin 4))) :
+    signed.mass signedWeight w h =
+      ∑ r ∈ signedRooms w, if h <+: signedLife r then signedMult r else 0
+```
+
+```lean
+theorem sum_signedMult (w : Fin 3) : ∑ r ∈ signedRooms w, signedMult r = 1
+```
+
+```lean
+/-- The prefixes of a life: the trunk `[sunday, awake]` and its prefixes, or the life itself. -/
+theorem prefix_signedLife {h : List (VObs (Fin 4))} {r : Fin 4} (hpre : h <+: signedLife r) :
+    h <+: [.sunday, .awake] ∨ h = signedLife r
+```
+
+```lean
+theorem mass_trunk {h : List (VObs (Fin 4))} (hh : h <+: [.sunday, .awake]) (w : Fin 3) :
+    signed.mass signedWeight w h = 1
+```
+
+```lean
+theorem mass_life (r : Fin 4) (w : Fin 3) :
+    signed.mass signedWeight w (signedLife r) = if r ∈ signedRooms w then signedMult r else 0
+```
+
+```lean
+theorem balanced : signed.Balanced signedWeight
+```
+
+```lean
+theorem balancedWeight_eq (w : Fin 3) (h : List (VObs (Fin 4))) :
+    signed.balancedWeight signedWeight w h =
+      if h ∈ signed.inner w then 1 / 3 * signed.mass signedWeight w h else 0
+```
+
+```lean
+/-- **Nonnegativity is needed in the characterisation.** In `signed` the theory built from the
+multipliers `1, -2, 2, -1` satisfies Simple Bayes, regularity and total probability, but no
+nonnegative theory does: Sunday's history is non-anthropic and inner in every world, so the
+multipliers of the rooms of each world sum to the same constant, and world `0` against world `1`
+forces the multipliers of rooms `1` and `2` to sum to `0`. So `exists_desiderata_iff` fails
+without `∀ E h, 0 ≤ Q E h`; Armstrong's "probability distribution `Q`" carries weight. -/
+theorem signed_desiderata :
+    Desiderata signed (Theory.ofWeights (signed.balancedWeight signedWeight)) ∧
+      ¬ ∃ Q, Desiderata signed Q ∧ ∀ E h, 0 ≤ Q E h
+```
+
+```lean
+/-- The lives of the dead-copy setup. World `true`: a copy that stops after `[0]`, and two copies
+that see `[0, 1]` and then `2` or `3`; world `false`: one life `[0, 1, 2]`. -/
+def deadCopyLife : Bool → Fin 3 → List ℕ
+  | true, 0 => [0]
+  | true, 1 => [0, 1, 2]
+  | true, 2 => [0, 1, 3]
+  | false, _ => [0, 1, 2]
+```
+
+```lean
+/-- The agents of the dead-copy setup. -/
+def deadCopyPresent : Bool → Finset (Fin 3)
+  | true => univ
+  | false => {1}
+```
+
+```lean
+/-- **The dead-copy setup** (from the end audit). Every history has at most one agent-stage in
+each world. -/
+noncomputable def deadCopy : Setup Bool (Fin 3) ℕ where
+  prior _ := 1 / 2
+  prior_pos _ := by norm_num
+  sum_prior := by norm_num
+  present := deadCopyPresent
+  life := deadCopyLife
+  count w h := if ∃ o ∈ deadCopyPresent w, h <+: deadCopyLife w o then 1 else 0
+  coherent w h := by split_ifs with hh <;> simp [hh]
+```
+
+```lean
+theorem nonAnthropic (h : List ℕ) : deadCopy.NonAnthropic h := fun w => by
+  show (if _ then 1 else 0) ≤ 1; split_ifs <;> omega
+```
+
+```lean
+theorem minLives_eq (w : Bool) : deadCopy.minLives w = if w then {[0]} else {[0, 1, 2]}
+```
+
+```lean
+/-- **The dead copy separates the two readings.** In `deadCopy` a nonnegative theory satisfies the
+three desiderata as formalised (`v = 1` on the minimal lives is balanced), but no probability
+distribution on the agents does: balance at `[0, 1]` and at `[0, 1, 2]` forces weight `0` on the
+copy that goes on to `3`. The setup has nested lives, as it must
+(`exists_lifeDesiderata_iff_exists_desiderata`). -/
+theorem deadCopy_separates :
+    (∃ Q : Theory Bool ℕ, Desiderata deadCopy Q ∧ ∀ E h, 0 ≤ Q E h) ∧
+      ¬ (∃ a, deadCopy.LifeDesiderata a) ∧ ¬ deadCopy.NoNestedLives
+```
+
+```lean
+theorem inert_leafMass (v : Coin → Option Side → ℝ) (c : Coin) (h : List Obs) :
+    leafMass inert.present inert.life v c h = match c with
+      | .H => (if h <+: hTue .A then v .H (some .A) else 0) + (if h <+: hSun then v .H none else 0)
+      | .T => (if h <+: hTue .A then v .T (some .A) else 0) +
+          (if h <+: hTue .B then v .T (some .B) else 0)
+```
+
+```lean
+/-- **Inert duplication under the faithful reading.** A probability distribution `a` on the agents
+of the inert-duplicate problem satisfies the three desiderata iff the dead duplicate weighs as
+much as the tails copy in room `B`, and the two room-`A` copies weigh the same. So the heads world
+is *not* exempt from the room labels' constraints (`hTue A` is a history of both worlds), and the
+escape is not that the labels stop being exhaustive in heads: it is that the dead duplicate's
+weight exactly offsets the second tails copy. In every such theory the dead duplicate and room `B`
+get the same probability, and room `A` gets `1 - 2 Q(h₂)`; Armstrong's `3/4, 1/4, 1/4` is not of
+this form (`inert_not_three_quarters`), the census `1/2, 1/4, 1/4` is. -/
+theorem inert_lifeDesiderata_iff {a : Coin → Option Side → ℝ}
+    (ha : ∀ c, ∀ o ∈ inert.present c, 0 < a c o) :
+    inert.LifeDesiderata a ↔ a .H none = a .T (some .B) ∧ a .H (some .A) = a .T (some .A)
+```
+
+```lean
+/-- The census theory is a faithful witness under inert duplication. -/
+theorem inert_lifeDesiderata_census :
+    inert.LifeDesiderata fun c _ => inert.prior c / 2
 ```
 
 
@@ -3386,6 +4536,36 @@ theorem sharedAddr_post :
 ```
 
 
+## `SOA/Papers/Armstrong/Stiemke.lean`
+
+```lean
+theorem
+
+For a linear subspace `V` of `ι → ℝ` (`ι` finite), exactly one of the following holds:
+```
+
+```lean
+theorem (1915) in subspace form; with `V` the row space of a matrix `A` it reads
+"either `A x = 0` has a solution `x > 0`, or `yᵀ A ≥ 0, yᵀ A ≠ 0` has a solution". It is derived
+here from Mathlib's geometric Farkas lemma `ProperCone.hyperplane_separation`, applied to `V` and
+the convex hull of the unit vectors.
+```
+
+```lean
+theorem
+  among the variants of Farkas' lemma).
+-/
+```
+
+```lean
+/-- **Stiemke's theorem.** A subspace `V` of `ι → ℝ` has a strictly positive orthogonal vector iff
+it contains no nonzero nonnegative vector. -/
+theorem exists_pos_orthogonal_iff (V : Submodule ℝ (ι → ℝ)) :
+    (∃ x : ι → ℝ, (∀ i, 0 < x i) ∧ ∀ z ∈ V, ∑ i, x i * z i = 0) ↔
+      ∀ z ∈ V, (∀ i, 0 ≤ z i) → z = 0
+```
+
+
 ## `SOA/Papers/Arntzenius/Reflections.lean`
 
 ```lean
@@ -3465,57 +4645,68 @@ theorem monday_ignores_tuesday :
 ```
 
 
-## `SOA/Papers/Autodidactic/CubicLoop.lean`
-
-```lean
-/-- The commutator of antisymmetric matrices is antisymmetric. -/
-theorem transpose_commutator_of_skew {B C : Matrix n n K} (hB : Bᵀ = -B) (hC : Cᵀ = -C) :
-    (B * C - C * B)ᵀ = -(B * C - C * B)
-```
-
-```lean
-/-- The update `Aₙ₊₁ = [Bₙ, Cₙ] + bₙ aₙᵀ` of Eq. (79), outer-product reading. -/
-def loopUpdate (B C : Matrix n n K) (a b : n → K) : Matrix n n K :=
-  B * C - C * B + vecMulVec b a
-```
-
-```lean
-/-- The update `Aₙ₊₁ = [Bₙ, Cₙ] + (bₙ · aₙ) I` of Eq. (79), scalar reading. -/
-def loopUpdateScalar (B C : Matrix n n K) (a b : n → K) : Matrix n n K :=
-  B * C - C * B + (b ⬝ᵥ a) • (1 : Matrix n n K)
-```
-
-```lean
-/-- A rank-one matrix `b aᵀ` is antisymmetric only if it is zero. -/
-theorem vecMulVec_skew_iff (a b : n → K) :
-    (vecMulVec b a)ᵀ = -vecMulVec b a ↔ b = 0 ∨ a = 0
-```
-
-```lean
-/-- **Eq. (79) leaves `so(N)`** (outer-product reading): for antisymmetric `Bₙ, Cₙ`, the update
-`Aₙ₊₁` is antisymmetric if and only if `bₙ = 0` or `aₙ = 0`. -/
-theorem loopUpdate_skew_iff {B C : Matrix n n K} (hB : Bᵀ = -B) (hC : Cᵀ = -C) (a b : n → K) :
-    (loopUpdate B C a b)ᵀ = -loopUpdate B C a b ↔ b = 0 ∨ a = 0
-```
-
-```lean
-/-- **Eq. (79) leaves `so(N)`** (scalar reading): for antisymmetric `Bₙ, Cₙ` and `N ≥ 1`, the
-update `Aₙ₊₁` is antisymmetric if and only if `bₙ · aₙ = 0`. -/
-theorem loopUpdateScalar_skew_iff [Nonempty n] {B C : Matrix n n K} (hB : Bᵀ = -B)
-    (hC : Cᵀ = -C) (a b : n → K) :
-    (loopUpdateScalar B C a b)ᵀ = -loopUpdateScalar B C a b ↔ b ⬝ᵥ a = 0
-```
-
-
 ## `SOA/Papers/Autodidactic/LearningDynamics.lean`
 
 ```lean
-theorem above is about every solution from
-  such a point; existence is exhibited only from the points `(v₀, 0)`, see Fidelity.)
-* `isRBMFlow_decay`: the explicit trajectory `W ≡ 0`, `v t = e^{-t} v₀` (for any `v₀ ≠ 0` in any
-  dimension) solves the paper's equations and converges to the non-orthogonal law `W = 0`.
-* `isRBMFlow_const_of_isometry` (the paper's Eq. (18) is right: orthogonal `W` are fixed
-  points) and `isRBMFlow_const_zero` (but so is every `(0, W)`, orthogonal or not).
+theorem with no assumed trajectories: `exists_isRBMFlow_tendsto_not_isometry`. "Rather than a
+  funnel" is wrong in detail: inside a leaf with `‖C‖ < 1` the flow *is* a funnel (exponential
+  contraction of `v`), onto the single point `(0, C)`, and `C` is not orthogonal.
+* **Assumed**: `β ≥ 0` (the learning rate `α` is positive); finite dimension for existence
+  (the paper's `ℝᴺ`; used to get Lipschitz bounds on balls from smoothness). Existence for
+  `‖C‖ > 1` is not proved (it holds, since `‖v‖` grows at most exponentially, but is not needed).
+* **Index convention**: the paper's indices are not consistent (`h_b = W_ba v_a` in Eq. (8), the
+  update `v_a h_b` in Eq. (17)); we read Eq. (17) literally as `Ẇ = -β d/dt (v hᵀ)`. Under the
+  transposed reading the invariant is `W + β (W v) vᵀ`, whose value at `v` is `(1 + β‖v‖²) W v`,
+  so the decay and the non-orthogonal limit go through; that variant is not formalised.
+* **Negative tests**: `isRBMFlow_const_of_isometry` (Eq. (18) is true, so the failure is in the
+  convergence claim); `loopUpdate_skew_iff` has both directions (`a = 0` does stay in `so(N)`).
+* **Non-vacuity**: `isRBMFlow_decay` meets every hypothesis of `tendsto_of_norm_lt_one` with
+  `C = 0`; `exists_isRBMFlow` applies at every point of the open set.
+```
+
+```lean
+/-- An autonomous ODE with a globally Lipschitz, bounded vector field has a solution through
+every point, defined on all of `ℝ` (Picard–Lindelöf on `[-(n+1), n+1]` for every `n`, glued by
+uniqueness). -/
+theorem exists_forall_hasDerivAt_of_lipschitzWith [CompleteSpace E] {h : E → E} {K M : ℝ≥0}
+    (hl : LipschitzWith K h) (hb : ∀ x, ‖h x‖ ≤ M) (x₀ : E) :
+    ∃ x : ℝ → E, x 0 = x₀ ∧ ∀ t, HasDerivAt x (h (x t)) t
+```
+
+```lean
+/-- The cut-off `1` on `‖x‖ ≤ R`, `0` on `‖x‖ ≥ 2R`, linear in `‖x‖` in between. -/
+noncomputable def cutoff (R : ℝ) (x : E) : ℝ := max 0 (min 1 (2 - ‖x‖ / R))
+```
+
+```lean
+theorem cutoff_nonneg (R : ℝ) (x : E) : 0 ≤ cutoff R x := le_max_left _ _
+```
+
+```lean
+theorem cutoff_le_one (R : ℝ) (x : E) : cutoff R x ≤ 1
+```
+
+```lean
+theorem cutoff_eq_one {R : ℝ} (hR : 0 < R) {x : E} (hx : ‖x‖ ≤ R) : cutoff R x = 1
+```
+
+```lean
+theorem cutoff_eq_zero {R : ℝ} (hR : 0 < R) {x : E} (hx : 2 * R ≤ ‖x‖) : cutoff R x = 0
+```
+
+```lean
+theorem abs_cutoff_sub_le {R : ℝ} (hR : 0 < R) (x y : E) :
+    |cutoff R x - cutoff R y| ≤ ‖x - y‖ / R
+```
+
+```lean
+/-- Cutting a field that is Lipschitz and bounded on `closedBall 0 (2R)` off outside that ball
+gives a globally Lipschitz, bounded field. -/
+theorem lipschitzWith_cutoff_smul {g : E → E} {R : ℝ} (hR : 0 < R) {Kg : ℝ≥0} {M : ℝ}
+    (hM : 0 ≤ M) (hg : LipschitzOnWith Kg g (closedBall 0 (2 * R)))
+    (hgb : ∀ x ∈ closedBall (0 : E) (2 * R), ‖g x‖ ≤ M) :
+    LipschitzWith (Kg + ⟨M / R, by positivity⟩) (fun x => cutoff R x • g x) ∧
+      ∀ x, ‖cutoff R x • g x‖ ≤ M
 ```
 
 ```lean
@@ -3628,8 +4819,160 @@ theorem leafInvariant_decay (β : ℝ) (v₀ : E) :
     leafInvariant β ((fun t => Real.exp (-t) • v₀) 0) ((fun _ => (0 : E →L[ℝ] E)) 0) = 0
 ```
 
+```lean
+/-- `rankOne` as a continuous bilinear map (over `ℝ` the second argument is linear). -/
+noncomputable def rankOneBil : E →L[ℝ] E →L[ℝ] (E →L[ℝ] E) :=
+  LinearMap.mkContinuous₂
+    (LinearMap.mk₂ ℝ (fun u w => rankOne ℝ u w)
+      (fun u u' w => by simp) (fun c u w => by simp) (fun u w w' => by simp)
+      (fun c u w => by ext z; simp [smul_smul]))
+    1 (fun u w => by simp)
+```
+
+```lean
+theorem rankOneBil_apply (u w : E) : rankOneBil u w = rankOne ℝ u w := rfl
+```
+
+```lean
+/-- On the leaf `W + β v (W v)ᵀ = C`, the vector `W v` as a function of `v` (solving
+`F + β ⟪F, v⟫ v = C v`). -/
+noncomputable def leafF (v : E) : E := C v - (β * inner ℝ (C v) v / (1 + β * ‖v‖ ^ 2)) • v
+```
+
+```lean
+/-- On the leaf `W + β v (W v)ᵀ = C`, the weight matrix as a function of `v`. -/
+noncomputable def leafW (v : E) : E →L[ℝ] E := C - β • rankOne ℝ v (leafF β C v)
+```
+
+```lean
+/-- Eq. (16) on the leaf: `v̇ = Wᵀ W v - v` with `W = leafW β C v`. -/
+noncomputable def leafField (v : E) : E :=
+  adjoint C (leafF β C v) - (β * inner ℝ v (leafF β C v)) • leafF β C v - v
+```
+
+```lean
+theorem one_add_mul_norm_sq_pos (hβ : 0 ≤ β) (v : E) : 0 < 1 + β * ‖v‖ ^ 2
+```
+
+```lean
+theorem inner_leafF_self (hβ : 0 ≤ β) (v : E) :
+    inner ℝ (leafF β C v) v = inner ℝ (C v) v / (1 + β * ‖v‖ ^ 2)
+```
+
+```lean
+theorem leafW_apply_self (hβ : 0 ≤ β) (v : E) : leafW β C v v = leafF β C v
+```
+
+```lean
+theorem leafInvariant_leafW (hβ : 0 ≤ β) (v : E) : leafInvariant β v (leafW β C v) = C
+```
+
+```lean
+/-- The leaf through `(v₀, W₀)` passes through `(v₀, W₀)`. -/
+theorem leafW_leafInvariant (hβ : 0 ≤ β) (v₀ : E) (W₀ : E →L[ℝ] E) :
+    leafW β (leafInvariant β v₀ W₀) v₀ = W₀
+```
+
+```lean
+theorem adjoint_leafW_apply (v y : E) :
+    adjoint (leafW β C v) y = adjoint C y - (β * inner ℝ v y) • leafF β C v
+```
+
+```lean
+theorem leafField_eq (hβ : 0 ≤ β) (v : E) :
+    leafField β C v = adjoint (leafW β C v) (leafW β C v v) - v
+```
+
+```lean
+/-- **Dissipation on the leaf**: `⟪v, v̇⟫ = ‖W v‖² - ‖v‖² ≤ (‖C‖² - 1) ‖v‖²`. -/
+theorem inner_leafField_le (hβ : 0 ≤ β) (v : E) :
+    inner ℝ v (leafField β C v) ≤ (‖C‖ ^ 2 - 1) * ‖v‖ ^ 2
+```
+
+```lean
+theorem contDiff_leafF (hβ : 0 ≤ β) {n : WithTop ℕ∞} : ContDiff ℝ n (leafF β C)
+```
+
+```lean
+theorem contDiff_leafField (hβ : 0 ≤ β) {n : WithTop ℕ∞} :
+    ContDiff ℝ n (leafField β C)
+```
+
+```lean
+/-- **Existence of trajectories of the RBM flow (Eqs. (16)–(17)).** In finite dimension, for
+`β ≥ 0` and every initial datum `(v₀, W₀)` whose conserved operator has `‖C‖ ≤ 1`, there is a
+trajectory on `[0, ∞)` starting at `(v₀, W₀)`. On the leaf `W + β v (W v)ᵀ = C` the flow is the
+ODE `v̇ = leafField β C v` in `v` alone; dissipation (`inner_leafField_le`) keeps `‖v‖ ≤ ‖v₀‖`,
+so a cut-off of the field outside a ball changes nothing and Picard–Lindelöf applies globally. -/
+theorem exists_isRBMFlow [FiniteDimensional ℝ E] (hβ : 0 ≤ β) (v₀ : E) (W₀ : E →L[ℝ] E)
+    (hC : ‖leafInvariant β v₀ W₀‖ ≤ 1) :
+    ∃ (v : ℝ → E) (W : ℝ → E →L[ℝ] E) (v' : ℝ → E) (W' : ℝ → E →L[ℝ] E),
+      IsRBMFlow β v W v' W' ∧ v 0 = v₀ ∧ W 0 = W₀
+```
+
+```lean
+/-- **The convergence claim fails on a nonempty open set, unconditionally.** In finite dimension
+`N ≥ 1` with `β ≥ 0`: for every initial datum in the open set `‖W + β v (W v)ᵀ‖ < 1` (which
+contains every `(v, 0)`) a trajectory exists, and it converges to the conserved operator `C`,
+which is not an isometry. (Every trajectory from such a datum converges to `C`, at distance at
+least `1 - ‖C‖` from every isometry: `IsRBMFlow.tendsto_of_norm_lt_one`. Uniqueness of the
+trajectory is not stated. Existence alone needs only `‖C‖ ≤ 1`: `exists_isRBMFlow`.) -/
+theorem exists_isRBMFlow_tendsto_not_isometry [FiniteDimensional ℝ E] [Nontrivial E]
+    (hβ : 0 ≤ β) (v₀ : E) (W₀ : E →L[ℝ] E) (hC : ‖leafInvariant β v₀ W₀‖ < 1) :
+    ∃ (v : ℝ → E) (W : ℝ → E →L[ℝ] E) (v' : ℝ → E) (W' : ℝ → E →L[ℝ] E),
+      IsRBMFlow β v W v' W' ∧ v 0 = v₀ ∧ W 0 = W₀ ∧
+      Tendsto W atTop (𝓝 (leafInvariant β v₀ W₀)) ∧
+      ∀ U : E →L[ℝ] E, (∀ x, ‖U x‖ = ‖x‖) →
+        0 < ‖leafInvariant β v₀ W₀ - U‖
+```
+
+```lean
+/-- The commutator of antisymmetric matrices is antisymmetric. -/
+theorem transpose_commutator_of_skew {B C : Matrix n n K} (hB : Bᵀ = -B) (hC : Cᵀ = -C) :
+    (B * C - C * B)ᵀ = -(B * C - C * B)
+```
+
+```lean
+/-- The update `Aₙ₊₁ = [Bₙ, Cₙ] + bₙ aₙᵀ` of Eq. (79), outer-product reading. -/
+def loopUpdate (B C : Matrix n n K) (a b : n → K) : Matrix n n K :=
+  B * C - C * B + vecMulVec b a
+```
+
+```lean
+/-- The update `Aₙ₊₁ = [Bₙ, Cₙ] + (bₙ · aₙ) I` of Eq. (79), scalar reading. -/
+def loopUpdateScalar (B C : Matrix n n K) (a b : n → K) : Matrix n n K :=
+  B * C - C * B + (b ⬝ᵥ a) • (1 : Matrix n n K)
+```
+
+```lean
+/-- A rank-one matrix `b aᵀ` is antisymmetric only if it is zero. -/
+theorem vecMulVec_skew_iff (a b : n → K) :
+    (vecMulVec b a)ᵀ = -vecMulVec b a ↔ b = 0 ∨ a = 0
+```
+
+```lean
+/-- **Eq. (79) leaves `so(N)`** (outer-product reading): for antisymmetric `Bₙ, Cₙ`, the update
+`Aₙ₊₁` is antisymmetric if and only if `bₙ = 0` or `aₙ = 0`. -/
+theorem loopUpdate_skew_iff {B C : Matrix n n K} (hB : Bᵀ = -B) (hC : Cᵀ = -C) (a b : n → K) :
+    (loopUpdate B C a b)ᵀ = -loopUpdate B C a b ↔ b = 0 ∨ a = 0
+```
+
+```lean
+/-- **Eq. (79) leaves `so(N)`** (scalar reading): for antisymmetric `Bₙ, Cₙ` and `N ≥ 1`, the
+update `Aₙ₊₁` is antisymmetric if and only if `bₙ · aₙ = 0`. -/
+theorem loopUpdateScalar_skew_iff [Nonempty n] {B C : Matrix n n K} (hB : Bᵀ = -B)
+    (hC : Cᵀ = -C) (a b : n → K) :
+    (loopUpdateScalar B C a b)ᵀ = -loopUpdateScalar B C a b ↔ b ⬝ᵥ a = 0
+```
+
 
 ## `SOA/Papers/Autodidactic/Precedence.lean`
+
+```lean
+theorem for the
+  urn). `polyaLimit_not_ae_const` and `variance_polyaLimit` (`Var Z∞ = μ(1-μ)/(T+1)`) are its
+  shadows, proved directly.
+```
 
 ```lean
 /-- The rising factorial `x (x + 1) ⋯ (x + n - 1)`. -/
@@ -3780,26 +5123,43 @@ theorem exploreRule_not_exchangeable {ξ : ℝ} (hξ0 : 0 < ξ) (hξ1 : ξ < 1) 
     exploreProbFrom (fun _ => ξ) u [] [x, x, y] ≠ exploreProbFrom (fun _ => ξ) u [] [y, x, x]
 ```
 
-
-## `SOA/Papers/Autodidactic/PrecedenceLimit.lean`
-
-```lean
-theorem it
-converges almost surely, and so do the empirical frequencies (`tendsto_freq_sub_polyaFreq`). The
-limit is random: it is not almost surely equal to any constant (`polyaLimit_not_ae_const`).
-```
-
 ```lean
 /-- The martingale identity of the precedence urn: the expected next predictive probability is
 the current one. -/
-theorem sum_predictive_append_mul {Ω : Type*} [Fintype Ω] [DecidableEq Ω] {a : Ω → ℝ}
+theorem sum_predictive_append_mul {a : Ω → ℝ}
     (hpos : 0 < ∑ j, a j) (h : List Ω) (k : Ω) :
     ∑ b, predictive a (h ++ [b]) k * predictive a h b = predictive a h k
 ```
 
 ```lean
-theorem predictive_le_one {Ω : Type*} [Fintype Ω] [DecidableEq Ω] {a : Ω → ℝ}
+theorem predictive_le_one {a : Ω → ℝ}
     (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (h : List Ω) (k : Ω) : predictive a h k ≤ 1
+```
+
+```lean
+theorem seqProbFrom_append (a : Ω → ℝ) (h w xs : List Ω) :
+    seqProbFrom a h (w ++ xs) = seqProbFrom a h w * seqProbFrom a (h ++ w) xs
+```
+
+```lean
+theorem seqProb_append (a : Ω → ℝ) (w xs : List Ω) :
+    seqProb a (w ++ xs) = seqProb a w * seqProbFrom a w xs
+```
+
+```lean
+theorem seqProbFrom_le_one {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j)
+    (h xs : List Ω) : seqProbFrom a h xs ≤ 1
+```
+
+```lean
+theorem seqProbFrom_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (h xs : List Ω) :
+    0 ≤ seqProbFrom a h xs
+```
+
+```lean
+/-- Summing the urn over all continuations of length `n` returns the probability of the prefix. -/
+theorem sum_words_seqProb_append (hpos : 0 < ∑ j, a j) (x : List Ω) (n : ℕ) :
+    ∑ w ∈ words Ω n, seqProb a (x ++ w) = seqProb a x
 ```
 
 ```lean
@@ -3955,8 +5315,327 @@ theorem tendsto_freq_sub_polyaFreq (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a 
     Tendsto (fun n : ℕ => ((ω.take n).count true : ℝ) / n - polyaFreq a n ω) atTop (𝓝 0)
 ```
 
+```lean
+/-- The probability that the next `k` outcomes are all `true`, given the first `n`. -/
+noncomputable def runTrue (a : Bool → ℝ) (k n : ℕ) (ω : Tape) : ℝ :=
+  seqProbFrom a (ω.take n) (List.replicate k true)
+```
+
+```lean
+theorem integral_runTrue (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (k n : ℕ) :
+    ∫ ω, runTrue a k n ω ∂(polyaMeasure a) = seqProb a (List.replicate k true)
+```
+
+```lean
+theorem runTrue_eq (hpos : 0 < ∑ j, a j) (k n : ℕ) (ω : Tape) :
+    runTrue a k n ω = ∏ i ∈ Finset.range k,
+      (a true + (ω.take n).count true + i) / (∑ j, a j + n + i)
+```
+
+```lean
+/-- The conditional probability of a run of `k` trues tends to `Z∞ ^ k`. -/
+theorem tendsto_runTrue (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (k : ℕ) {ω : Tape} {z : ℝ}
+    (hz : Tendsto (fun n => polyaFreq a n ω) atTop (𝓝 z)) :
+    Tendsto (fun n => runTrue a k n ω) atTop (𝓝 (z ^ k))
+```
+
+```lean
+theorem seqProb_replicate_true (hpos : 0 < ∑ j, a j) (k : ℕ) :
+    seqProb a (List.replicate k true) = rising (a true) k / rising (∑ j, a j) k
+```
+
+```lean
+theorem stronglyMeasurable_polyaLimit : StronglyMeasurable (polyaLimit a)
+```
+
+```lean
+/-- **The moments of the limit.** `E Z∞ᵏ = a⁽ᵏ⁾ / T⁽ᵏ⁾` (rising factorials), the moments of
+`Beta(a true, a false)`. -/
+theorem integral_polyaLimit_pow (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (k : ℕ) :
+    ∫ ω, polyaLimit a ω ^ k ∂(polyaMeasure a) = rising (a true) k / rising (∑ j, a j) k
+```
+
+```lean
+theorem Gamma_add_nat {x : ℝ} (hx : 0 < x) (k : ℕ) :
+    Real.Gamma (x + k) = rising x k * Real.Gamma x
+```
+
+```lean
+theorem beta_add_nat_div {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) (k : ℕ) :
+    ProbabilityTheory.beta (α + k) β / ProbabilityTheory.beta α β =
+      rising α k / rising (α + β) k
+```
+
+```lean
+theorem ae_mem_Ioo_betaMeasure (α β : ℝ) : ∀ᵐ x ∂(betaMeasure α β), x ∈ Ioo (0 : ℝ) 1
+```
+
+```lean
+theorem measurable_betaPDF (α β : ℝ) : Measurable (betaPDF α β)
+```
+
+```lean
+/-- The moments of `Beta(α, β)`: `∫ xᵏ = α⁽ᵏ⁾ / (α + β)⁽ᵏ⁾`. -/
+theorem integral_pow_betaMeasure {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) (k : ℕ) :
+    ∫ x, x ^ k ∂(betaMeasure α β) = rising α k / rising (α + β) k
+```
+
+```lean
+/-- **Moment determinacy on `[0, 1]`** (Hausdorff): two probability measures on `ℝ` carried by
+`[0, 1]` with the same moments are equal. Weierstrass approximation reduces bounded continuous
+test functions to polynomials. -/
+theorem ext_of_forall_integral_pow_eq {μ ν : Measure ℝ} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (hμ : ∀ᵐ x ∂μ, x ∈ Icc (0 : ℝ) 1)
+    (hν : ∀ᵐ x ∂ν, x ∈ Icc (0 : ℝ) 1) (h : ∀ k : ℕ, ∫ x, x ^ k ∂μ = ∫ x, x ^ k ∂ν) :
+    μ = ν
+```
+
+```lean
+/-- **The limit law of the precedence urn is `Beta(a true, a false)`.** -/
+theorem map_polyaLimit (ht : 0 < a true) (hf : 0 < a false) :
+    (polyaMeasure a).map (polyaLimit a) = ProbabilityTheory.betaMeasure (a true) (a false)
+```
+
+```lean
+/-- The first `n` outcomes of a sequence. -/
+def takeSeq (ω : ℕ → Ω) (n : ℕ) : List Ω := List.ofFn fun i : Fin n => ω i
+```
+
+```lean
+theorem length_takeSeq (ω : ℕ → Ω) (n : ℕ) : (takeSeq ω n).length = n
+```
+
+```lean
+theorem takeSeq_succ (ω : ℕ → Ω) (n : ℕ) : takeSeq ω (n + 1) = takeSeq ω n ++ [ω n]
+```
+
+```lean
+theorem takeSeq_eq_iff {ω : ℕ → Ω} {x : List Ω} :
+    takeSeq ω x.length = x ↔ ∀ i : Fin x.length, ω i = x[i]
+```
+
+```lean
+/-- The sequences that begin with `x`. -/
+def seqCyl (x : List Ω) : Set (ℕ → Ω) := {ω | takeSeq ω x.length = x}
+```
+
+```lean
+theorem measurableSet_seqCyl (x : List Ω) : MeasurableSet (seqCyl x)
+```
+
+```lean
+theorem mem_seqCyl_append_singleton {ω : ℕ → Ω} {x : List Ω} {b : Ω} :
+    ω ∈ seqCyl (x ++ [b]) ↔ ω ∈ seqCyl x ∧ ω x.length = b
+```
+
+```lean
+/-- The law of the next outcome after history `h`, `k ↦ predictive a h k` (a Dirac mass when
+the reservoir is not admissible, to keep the definition total). -/
+noncomputable def urnDist (h : List Ω) : Measure Ω :=
+  if (∀ k, 0 ≤ a k) ∧ 0 < ∑ j, a j then
+    ∑ k, ENNReal.ofReal (predictive a h k) • Measure.dirac k
+  else Measure.dirac (Classical.arbitrary Ω)
+```
+
+```lean
+theorem urnDist_singleton (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (h : List Ω) (k : Ω) :
+    urnDist a h {k} = ENNReal.ofReal (predictive a h k)
+```
+
+```lean
+/-- Independent draws `u z ∼ urnDist a z`, one for every finite history `z`. -/
+noncomputable def urnTree : Measure (List Ω → Ω) := Measure.infinitePi fun z => urnDist a z
+```
+
+```lean
+/-- The first `n` outcomes of the path selected by `u`. -/
+def urnPathPrefix (u : List Ω → Ω) : ℕ → List Ω
+  | 0 => []
+  | n + 1 => urnPathPrefix u n ++ [u (urnPathPrefix u n)]
+```
+
+```lean
+/-- The path selected by `u`: after the history `z`, the next outcome is `u z`. -/
+def urnPath (u : List Ω → Ω) : ℕ → Ω := fun n => u (urnPathPrefix u n)
+```
+
+```lean
+theorem takeSeq_urnPath (u : List Ω → Ω) (n : ℕ) : takeSeq (urnPath u) n = urnPathPrefix u n
+```
+
+```lean
+/-- **The precedence process on a finite outcome set**, as a law on infinite sequences. -/
+noncomputable def urnMeasure : Measure (ℕ → Ω) := (urnTree a).map urnPath
+```
+
+```lean
+theorem mem_urnPath_preimage_append {u : List Ω → Ω} {x : List Ω} {b : Ω} :
+    u ∈ urnPath ⁻¹' seqCyl (x ++ [b]) ↔ u ∈ urnPath ⁻¹' seqCyl x ∧ u x = b
+```
+
+```lean
+theorem measurableSet_urnPath_preimage (x : List Ω) :
+    MeasurableSet (urnPath ⁻¹' seqCyl x : Set (List Ω → Ω))
+```
+
+```lean
+theorem measurable_urnPath : Measurable (urnPath : (List Ω → Ω) → ℕ → Ω)
+```
+
+```lean
+theorem exists_box_urn (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (x : List Ω) :
+    ∃ (s : Finset (List Ω)) (t : List Ω → Set Ω),
+      (∀ z ∈ s, z.length < x.length) ∧ urnPath ⁻¹' seqCyl x = (s : Set (List Ω)).pi t ∧
+        ∏ z ∈ s, urnDist a z (t z) = ENNReal.ofReal (seqProb a x)
+```
+
+```lean
+/-- **The cylinder probabilities of the finite-outcome precedence process are the urn's.** -/
+theorem urnMeasure_seqCyl (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (x : List Ω) :
+    urnMeasure a (seqCyl x) = ENNReal.ofReal (seqProb a x)
+```
+
+```lean
+/-- The indicator sequence of outcome `k`. -/
+def coarse (k : Ω) (ω : ℕ → Ω) : Tape := fun i => decide (ω i = k)
+```
+
+```lean
+theorem measurable_coarse (k : Ω) : Measurable (coarse k : (ℕ → Ω) → Tape)
+```
+
+```lean
+theorem take_coarse (k : Ω) (ω : ℕ → Ω) (n : ℕ) :
+    (coarse k ω).take n = (takeSeq ω n).map (fun j => decide (j = k))
+```
+
+```lean
+/-- The two-outcome reservoir of "`k` or not `k`". -/
+noncomputable def lump (k : Ω) : Bool → ℝ := fun b => if b then a k else ∑ j, a j - a k
+```
+
+```lean
+theorem sum_lump (k : Ω) : ∑ b, lump a k b = ∑ j, a j
+```
+
+```lean
+theorem lump_nonneg (ha : ∀ k, 0 ≤ a k) (k : Ω) : ∀ b, 0 ≤ lump a k b
+```
+
+```lean
+theorem count_map_decide (k : Ω) (w : List Ω) :
+    (w.map fun j => decide (j = k)).count true = w.count k
+```
+
+```lean
+theorem predictive_lump_true (k : Ω) (w : List Ω) :
+    predictive (lump a k) (w.map fun j => decide (j = k)) true = predictive a w k
+```
+
+```lean
+theorem predictive_lump_false (hpos : 0 < ∑ j, a j) (k : Ω) (w : List Ω) :
+    predictive (lump a k) (w.map fun j => decide (j = k)) false = 1 - predictive a w k
+```
+
+```lean
+/-- **Lumping.** Coarse-graining the precedence process to "`k` or not `k`" gives the
+two-outcome precedence process with reservoir `(a k, ∑ a - a k)`. -/
+theorem sum_words_seqProb_map (hpos : 0 < ∑ j, a j) (k : Ω) (x : List Bool) :
+    ∑ w ∈ words Ω x.length,
+        (if w.map (fun j => decide (j = k)) = x then seqProb a w else 0) =
+      seqProb (lump a k) x
+```
+
+```lean
+/-- The coarse-grained process is the two-outcome urn. -/
+theorem map_coarse_urnMeasure (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (k : Ω) :
+    (urnMeasure a).map (coarse k) = polyaMeasure (lump a k)
+```
+
+```lean
+/-- The limiting frequency of outcome `k`. -/
+noncomputable def urnLimit (k : Ω) (ω : ℕ → Ω) : ℝ := polyaLimit (lump a k) (coarse k ω)
+```
+
+```lean
+theorem predictive_takeSeq_eq (k : Ω) (ω : ℕ → Ω) (n : ℕ) :
+    predictive a (takeSeq ω n) k = polyaFreq (lump a k) n (coarse k ω)
+```
+
+```lean
+/-- **Almost-sure convergence for finitely many outcomes.** Every predictive probability (and
+so, by `tendsto_freq_sub_polyaFreq`, every empirical frequency) converges almost surely; the
+limits lie in `[0, 1]` and sum to `1`. -/
+theorem ae_tendsto_urnLimit (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) :
+    ∀ᵐ ω ∂(urnMeasure a), (∀ k, Tendsto (fun n => predictive a (takeSeq ω n) k) atTop
+      (𝓝 (urnLimit a k ω)) ∧ urnLimit a k ω ∈ Icc (0 : ℝ) 1) ∧ ∑ k, urnLimit a k ω = 1
+```
+
+```lean
+/-- **The marginal limit laws are Beta** (the marginals of `Dirichlet(a)`):
+the limiting frequency of outcome `k` has law `Beta(a k, ∑ a - a k)`. -/
+theorem map_urnLimit (ha : ∀ k, 0 ≤ a k) (k : Ω) (hk : 0 < a k) (hk' : a k < ∑ j, a j) :
+    (urnMeasure a).map (urnLimit a k) =
+      ProbabilityTheory.betaMeasure (a k) (∑ j, a j - a k)
+```
+
+```lean
+/-- `Beta(α, 0)` is not a probability law (Mathlib's normaliser `Γ(α)Γ(0)/Γ(α)` vanishes, so the
+density is `0`). -/
+theorem betaMeasure_zero_right (α : ℝ) : ProbabilityTheory.betaMeasure α 0 = 0
+```
+
+```lean
+/-- **Negative test for `map_urnLimit`**: the hypothesis `a k < ∑ a` cannot be dropped. If `k`
+carries the whole reservoir the statement is false (the limit law is a probability measure,
+`Beta(a k, 0)` is not). -/
+theorem map_urnLimit_ne_of_eq_sum (k : Ω) (hk : a k = ∑ j, a j) :
+    (urnMeasure a).map (urnLimit a k) ≠
+      ProbabilityTheory.betaMeasure (a k) (∑ j, a j - a k)
+```
+
+```lean
+theorem comp_takeSeq_eq_sum (G : List Ω → ℝ) (n : ℕ) (ω : ℕ → Ω) :
+    G (takeSeq ω n) = ∑ w ∈ words Ω n, (seqCyl w).indicator (fun _ => G w) ω
+```
+
+```lean
+theorem measurable_comp_takeSeq (G : List Ω → ℝ) (n : ℕ) :
+    Measurable fun ω : ℕ → Ω => G (takeSeq ω n)
+```
+
+```lean
+theorem integral_comp_takeSeq (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (G : List Ω → ℝ)
+    (n : ℕ) : ∫ ω, G (takeSeq ω n) ∂(urnMeasure a) = ∑ w ∈ words Ω n, G w * seqProb a w
+```
+
+```lean
+/-- The conditional probability of the continuation `xs`, rewritten in terms of the predictive
+probabilities. -/
+theorem seqProbFrom_takeSeq_eq (hpos : 0 < ∑ j, a j) (xs : List Ω) (ω : ℕ → Ω) (n : ℕ) :
+    seqProbFrom a (takeSeq ω n) xs =
+      (∏ k, ∏ i ∈ Finset.range (xs.count k),
+          (predictive a (takeSeq ω n) k + i / (∑ j, a j + n))) /
+        ∏ i ∈ Finset.range xs.length, (1 + i / (∑ j, a j + n))
+```
+
+```lean
+/-- **The joint law of the limiting frequencies has the Dirichlet moments.** For every finite
+word `xs`, `E ∏ₖ Lₖ^{#k in xs} = ∏ₖ (a k)⁽ᵐᵏ⁾ / (∑ a)⁽ᵐ⁾`, `mₖ = #k in xs`, `m = |xs|`: the
+moments of `Dirichlet(a)`. -/
+theorem integral_prod_urnLimit_pow (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j) (xs : List Ω) :
+    ∫ ω, ∏ k, urnLimit a k ω ^ xs.count k ∂(urnMeasure a) =
+      (∏ k, rising (a k) (xs.count k)) / rising (∑ j, a j) xs.length
+```
+
 
 ## `SOA/Papers/Autodidactic/Variety.lean`
+
+```lean
+lemma for the induced permutation of pairs and Chernoff
+bounds for neighbourhood sizes, both over the counting measure on labelled graphs) are the
+engineering obligation left by this lane.
+```
 
 ```lean
 /-- The `m`-th neighbourhood ball of `i`: the nodes at most `m` hops from `i`. -/
@@ -4074,6 +5753,38 @@ theorem isAsymmetric_of_variety_eq_max {N : ℕ} {G : SimpleGraph (Fin N)}
 /-- **Negative test**: no graph on two nodes has maximal variety (swapping the nodes is an
 automorphism). -/
 theorem variety_lt_max_two (G : SimpleGraph (Fin 2)) : variety G < (2 : ℕ).choose 2
+```
+
+```lean
+/-- Labelled simple graphs on `V` are the subsets of the non-diagonal unordered pairs. -/
+def simpleGraphEquivSet (V : Type*) :
+    SimpleGraph V ≃ Set {e : Sym2 V // ¬ e.IsDiag} where
+  toFun G := {e | e.1 ∈ G.edgeSet}
+  invFun s := SimpleGraph.fromEdgeSet {e | ∃ h : ¬ e.IsDiag, (⟨e, h⟩ : {e : Sym2 V // ¬ e.IsDiag}) ∈ s}
+  left_inv G := by
+    ext a b
+    simp only [SimpleGraph.fromEdgeSet_adj, Set.mem_ofPred_eq, SimpleGraph.mem_edgeSet]
+    constructor
+    · rintro ⟨⟨_, h⟩, _⟩; exact h
+    · intro h; exact ⟨⟨by simpa using h.ne, h⟩, h.ne⟩
+  right_inv s := by
+    ext ⟨e, he⟩
+    simp only [Set.mem_ofPred_eq, SimpleGraph.edgeSet_fromEdgeSet, Set.mem_sdiff]
+    constructor
+    · rintro ⟨⟨_, h⟩, _⟩; exact h
+    · intro h; exact ⟨⟨he, h⟩, he⟩
+```
+
+```lean
+/-- There are `2 ^ (N choose 2)` labelled simple graphs on `N` vertices. -/
+theorem card_simpleGraph_fin (N : ℕ) : Fintype.card (SimpleGraph (Fin N)) = 2 ^ N.choose 2
+```
+
+```lean
+/-- The fraction of labelled graphs on `N` vertices whose variety is maximal. -/
+noncomputable def maxVarietyFraction (N : ℕ) : ℝ :=
+  ((univ.filter fun G : SimpleGraph (Fin N) => variety G = N.choose 2).card : ℝ) /
+    Fintype.card (SimpleGraph (Fin N))
 ```
 
 ```lean
@@ -4717,294 +6428,6 @@ theorem tendsto_unpp_census (n : ℕ) {N₀ : ℕ} (hN₀ : N₀ ≠ 0) :
 ```
 
 
-## `SOA/Papers/Bostrom/Hybrid.lean`
-
-```lean
-class is the present information set
-(`DeSe.ht_eq_ssa_self`). Its two constraints:
-```
-
-```lean
-/-- **Constraint P**, for a coin of chance `θ`: on waking `P(H1) = θ`,
-`P(T1) = P(T2) = (1 - θ) / 2`, and `P(HEADS | H1 ∨ T1) = 2θ / (1 + θ)`. -/
-theorem constraint_P (h0 : 0 < θ) :
-    ht (coin θ) awake .H false = θ ∧ ht (coin θ) awake .T false = (1 - θ) / 2 ∧
-      ht (coin θ) awake .T true = (1 - θ) / 2 ∧
-      ht (coin θ) awake .H false / (ht (coin θ) awake .H false + ht (coin θ) awake .T false) =
-        2 * θ / (1 + θ)
-```
-
-```lean
-/-- **Constraint P+, corrected**: among the agent-parts that know it is Monday the credence in
-heads is its chance. -/
-theorem constraint_Pplus (θ : ℚ) : htCred (lewisExp θ) {.H} hTold = θ := (htCred_lewis θ).2.2
-```
-
-```lean
-/-- **Different remembered histories have disjoint information sets**, so a rule supported on
-its information set gives a later one credence zero: there is nothing to conditionalize on. -/
-theorem mass_centres_eq_zero {P : Rule W S} (hP : ∀ K w s, s ∉ K w → P K w s = 0)
-    {h h' : List α} (hne : h ≠ h') : P.mass (centres X h) (centres X h') = 0
-```
-
-```lean
-/-- "`P(H1M ∨ T1M) = 0`": on waking the hybrid model gives no credence to the agent-parts that
-know it is Monday. -/
-theorem mass_told_eq_zero (θ : ℚ) :
-    (ht (lewisExp θ).prior).mass (centres (lewisExp θ) hWake) (centres (lewisExp θ) hTold) = 0
-```
-
-```lean
-/-- **Extreme Sleeping Beauty on Lewis's view**: `N` awakenings on tails, then "it is Monday":
-the credence in heads is `N θ / (N θ + 1 - θ)`. (`strange (1 - θ)` puts the tails world at
-`true`.) -/
-theorem extreme_lewis (h0 : 0 < θ) (N : ℕ) (hN : 0 < N) :
-    1 - (ssa (strange (1 - θ)) (alts N)).world (alts 1) true = N * θ / (N * θ + 1 - θ)
-```
-
-```lean
-/-- **Extreme Sleeping Beauty on Elga's view**: on waking the credence in heads is
-`θ / (θ + N (1 - θ))`. -/
-theorem extreme_elga (N : ℕ) (hN : 0 < N) (h0 : 0 < θ) (h1 : θ < 1) :
-    1 - (elga (strange (1 - θ))).world (alts N) true = θ / (θ + N * (1 - θ))
-```
-
-```lean
-/-- **Extreme Sleeping Beauty on the hybrid model**: the chance of tails, whatever `N`. -/
-theorem extreme_hybrid (N : ℕ) (hN : 0 < N) :
-    (ht (strange (1 - θ))).world (alts N) true = 1 - θ ∧
-      (ht (strange (1 - θ))).world (alts 1) true = 1 - θ
-```
-
-```lean
-/-- "`P+(HEADS) = 1,000,001/1,000,002`." -/
-theorem extreme_lewis_million :
-    1 - (ssa (strange (1 - 1 / 2 : ℚ)) (alts 1000001)).world (alts 1) true =
-      1000001 / 1000002
-```
-
-```lean
-/-- "`P(HEADS) = 1/1,000,002`." -/
-theorem extreme_elga_million :
-    1 - (elga (strange (1 - 1 / 2 : ℚ))).world (alts 1000001) true = 1 / 1000002
-```
-
-```lean
-/-- **Beauty the High Roller.** `H*` (ten heads) has chance `2⁻¹⁰`; if it fails there are a
-million awakenings. On Lewis's view, told that it is the first awakening, the credence in `H*`
-is `1000000/1001023`, and the bet (win `1000` on `H*`, lose `100000` otherwise) has positive
-expectation. -/
-theorem highRoller :
-    1 - (ssa (strange (1 - 1 / 1024 : ℚ)) (alts 1000000)).world (alts 1) true =
-        1000000 / 1001023 ∧
-      (0 : ℚ) < 1000000 / 1001023 * 1000 + (1 - 1000000 / 1001023) * (-100000)
-```
-
-```lean
-/-- The other reading of the story, a million awakenings after Monday's: `1000001/1001024`. -/
-theorem highRoller_subsequent :
-    1 - (ssa (strange (1 - 1 / 1024 : ℚ)) (alts 1000001)).world (alts 1) true =
-      1000001 / 1001024
-```
-
-```lean
-/-- The figures of the source's note 13: with `P(M | ¬H*) = 2/1,000,002` the posterior is
-`500001/501024 ≈ 0.998`. -/
-theorem highRoller_source :
-    (1 / 1024 : ℚ) / (1 / 1024 + 2 / 1000002 * (1 - 1 / 1024)) = 500001 / 501024 ∧
-      (997 / 1000 : ℚ) < 500001 / 501024 ∧ (500001 / 501024 : ℚ) < 999 / 1000
-```
-
-```lean
-/-- The 2-fold problem. A world is the pair of coins of week 1 and week 2 (`true` is heads); an
-agent-part is a week (`false` is week 1) and a day (`false` is Monday). She is awake on Monday,
-and on Tuesday when the coin of that week fell tails. -/
-def twoFold : Evidence (Bool × Bool) (Bool × Bool) :=
-  fun c => univ.filter fun s => s.2 = false ∨ (if s.1 then c.2 else c.1) = false
-```
-
-```lean
-/-- The agent-parts that know it is Monday: one per week, in every world. -/
-def twoFoldTold : Evidence (Bool × Bool) (Bool × Bool) :=
-  fun _ => univ.filter fun s => s.2 = false
-```
-
-```lean
-/-- The hybrid credence of a centred proposition `A` at the information set `K`. -/
-def centred (K : Evidence (Bool × Bool) (Bool × Bool))
-    (A : Bool × Bool → Bool × Bool → Bool) : ℚ :=
-  ∑ c, ∑ s ∈ K c, if A c s then ht (fun _ => (1 / 4 : ℚ)) K c s else 0
-```
-
-```lean
-/-- "My current awakening is in a trial where the coin fell heads." -/
-def inHeads : Bool × Bool → Bool × Bool → Bool := fun c s => if s.1 then c.2 else c.1
-```
-
-```lean
-/-- **`P(HEADS) = 5/12`.** -/
-theorem twoFold_heads : centred twoFold inHeads = 5 / 12
-```
-
-```lean
-/-- **`P(HEADS | MONDAY) = (5/12) / (17/24) = 10/17`.** -/
-theorem twoFold_monday :
-    centred twoFold (fun _ s => !s.2) = 17 / 24 ∧
-      centred twoFold (fun c s => inHeads c s && !s.2) / centred twoFold (fun _ s => !s.2) =
-        10 / 17
-```
-
-```lean
-/-- **Told that it is Monday, `1/2`.** -/
-theorem twoFold_told : centred twoFoldTold inHeads = 1 / 2
-```
-
-```lean
-/-- The weight of a bridge, in world `c`, on the streams beginning with `h`; it does not depend
-on the chance. -/
-def inner (b : Bridge Coin Stage) (c : Coin) (h : List Obs) : ℚ :=
-  ∑ s ∈ ElgaLewis.stages c,
-    if h <+: stream (lewisExp 0) (lewisExp 0).memory c s then b.sel c s else 0
-```
-
-```lean
-theorem rhoAll_eq (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
-    rhoAll (lewisExp θ) (lewisExp θ).memory b E h =
-      ∑ c ∈ E, (lewisExp θ).prior c * inner b c h := rfl
-```
-
-```lean
-/-- The six weights. -/
-theorem inner_values (b : Bridge Coin Stage) :
-    (inner b .H hSun = b.sel .H .sun + b.sel .H .monWake + b.sel .H .monTold ∧
-      inner b .T hSun = b.sel .T .sun + b.sel .T .monWake + b.sel .T .monTold +
-        b.sel .T .tueWake) ∧
-    (inner b .H hWake = b.sel .H .monWake + b.sel .H .monTold ∧
-      inner b .T hWake = b.sel .T .monWake + b.sel .T .monTold + b.sel .T .tueWake) ∧
-    (inner b .H hTold = b.sel .H .monTold ∧ inner b .T hTold = b.sel .T .monTold)
-```
-
-```lean
-/-- The credence in heads of a bridge at a history, by its heads and tails weights. -/
-theorem credAll_heads (b : Bridge Coin Stage) (h : List Obs) :
-    credAll (lewisExp θ) (lewisExp θ).memory b {.H} h =
-      θ * inner b .H h / (θ * inner b .H h + (1 - θ) * inner b .T h)
-```
-
-```lean
-/-- A bridge has the chance of heads as its credence at `h` iff its heads and tails weights on
-the streams through `h` are equal. -/
-theorem credAll_heads_eq_iff (h0 : 0 < θ) (h1 : θ < 1) (b : Bridge Coin Stage) {h : List Obs}
-    (hH : 0 < inner b .H h) (hT : 0 ≤ inner b .T h) :
-    credAll (lewisExp θ) (lewisExp θ).memory b {.H} h = θ ↔ inner b .H h = inner b .T h
-```
-
-```lean
-/-- **The double halfers among the bridges.** A nonnegative bridge with weight on the heads
-stream through "Monday" has credence `θ` in heads on Sunday, on waking and after "it is Monday"
-iff its heads and tails weights balance at each of the three histories. -/
-theorem doubleHalfer_iff (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
-    (hpos : 0 < b.sel .H .monTold) :
-    (credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
-        credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
-        credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ) ↔
-      b.sel .H .sun = b.sel .T .sun ∧
-        b.sel .H .monWake = b.sel .T .monWake + b.sel .T .tueWake ∧
-        b.sel .H .monTold = b.sel .T .monTold
-```
-
-```lean
-/-- **What a double-halfer bridge gives up.** It stops, at the heads-Monday awakening and before
-"it is Monday", at least the weight it gives to Tuesday's awakening. -/
-theorem halting_ge_tuesday (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
-    (hpos : 0 < b.sel .H .monTold)
-    (hd : credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ) :
-    b.sel .T .tueWake ≤ b.sel .H .monWake
-```
-
-```lean
-/-- **A double halfer that never stops early is sure that it is Monday.** For a leaf-only
-bridge the three credences are `θ` only if Tuesday's awakening has weight zero: Arntzenius's
-option of updating to "it is now Monday". -/
-theorem leafOnly_doubleHalfer (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
-    (hpos : 0 < b.sel .H .monTold) (hl : b.LeafOnly (lewisExp θ) (lewisExp θ).memory)
-    (hd : credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ) :
-    b.sel .T .tueWake = 0
-```
-
-```lean
-/-- **The hybrid bridge.** Two programs. One follows Beauty from Sunday through Monday's
-awakening until she is told that it is Monday. The other outputs the awakening at which she
-has not been told the day: Tuesday's on tails, and on heads Monday's, where it stops. -/
-def hybridBridge : Bridge Coin Stage :=
-  ⟨fun c s =>
-    match c, s with
-    | .H, .monWake => 1
-    | .H, .monTold => 1
-    | .T, .monTold => 1
-    | .T, .tueWake => 1
-    | _, _ => 0⟩
-```
-
-```lean
-theorem hybridBridge_nonneg : hybridBridge.Nonneg
-```
-
-```lean
-/-- **The hybrid model is a stream theory**: `hybridBridge` has credence `θ` in heads on
-Sunday, on waking and after "it is Monday". -/
-theorem hybrid_values (h0 : 0 < θ) (h1 : θ < 1) :
-    credAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hSun = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hWake = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hTold = θ
-```
-
-```lean
-/-- **Constraint P for the hybrid bridge**: of the weight through an awakening, the share of
-the heads world is `θ` and the share of Tuesday's awakening is `(1 - θ) / 2`. -/
-theorem hybrid_centred :
-    rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hWake /
-        rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hWake = θ ∧
-      (lewisExp θ).prior .T * hybridBridge.sel .T .tueWake /
-        rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hWake = (1 - θ) / 2
-```
-
-```lean
-/-- **The price.** On waking, the hybrid bridge gives probability `1/2` to being told next that
-it is Monday: half of the weight at an awakening ends there. A sure-to-continue bridge gives
-`1 - (1 - θ) tT / (θ hM + (1 - θ)(tM + tT))`, and `1` only by ignoring Tuesday. -/
-theorem hybrid_told_prob :
-    rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hTold /
-      rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hWake = 1 / 2
-```
-
-```lean
-/-- **`1/2` is the most any such bridge can give.** A double-halfer bridge that gives Tuesday's
-awakening the share `(1 - θ) / 2` of Constraint P expects "it is Monday" to follow an awakening
-with probability at most `1/2`. So the price paid by `hybridBridge` does not come from the
-choice of that bridge. -/
-theorem told_prob_le_half (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
-    (hpos : 0 < b.sel .H .monTold)
-    (hd : credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
-      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ)
-    (hP : (lewisExp θ).prior .T * b.sel .T .tueWake /
-        rhoAll (lewisExp θ) (lewisExp θ).memory b univ hWake = (1 - θ) / 2) :
-    rhoAll (lewisExp θ) (lewisExp θ).memory b univ hTold /
-      rhoAll (lewisExp θ) (lewisExp θ).memory b univ hWake ≤ 1 / 2
-```
-
-```lean
-/-- The hybrid bridge is certain on Sunday of waking (unlike `ElgaLewis.forwardAddress`). -/
-theorem hybrid_certain_wake :
-    CertainFor (lewisExp θ) (lewisExp θ).memory hybridBridge hSun .wake
-```
-
-
 ## `SOA/Papers/Bostrom/Simulation.lean`
 
 ```lean
@@ -5322,6 +6745,1360 @@ theorem thirderRule_sunday_third : thirderRule sundayThird sbN1 () true = 1 / 5
 ```
 
 
+## `SOA/Papers/DeSe/Instances.lean`
+
+```lean
+/-- The information set of a remembered history: in each world, the stages that remember
+exactly `h`. -/
+def centres (h : List α) : Evidence W S :=
+  fun w => (X.stages w).filter fun s => X.recall w s = h
+```
+
+```lean
+theorem card_centres (h : List α) (w : W) : (centres X h w).card = stageCount X w h := rfl
+```
+
+```lean
+/-- Stages are closed under memory: the stage whose memories a stage continues is a stage of
+the same world. -/
+def MemClosed : Prop :=
+  ∀ w s p, s ∈ X.stages w → (X.memory w).parent s = some p → p ∈ X.stages w
+```
+
+```lean
+/-- The HT credence in the run-based event `E` at the history `h`. -/
+def htCred (E : Finset W) (h : List α) : ℚ := ∑ w ∈ E, (ht X.prior).world (centres X h) w
+```
+
+```lean
+/-- The Elga credence in the run-based event `E` at the history `h`. -/
+def elgaCred (E : Finset W) (h : List α) : ℚ := ∑ w ∈ E, (elga X.prior).world (centres X h) w
+```
+
+```lean
+/-- **The Elga approach is SIA over stages.** -/
+theorem elgaCred_eq_sia (E : Finset W) (h : List α) : elgaCred X E h = sia X E h
+```
+
+```lean
+/-- **In the synchronous case there is one answer**, whatever has been forgotten. -/
+theorem elgaCred_eq_htCred_of_sync (hπ : ∀ w, 0 < X.prior w) {h : List α}
+    (hs : (centres X h).Sync) (E : Finset W) : elgaCred X E h = htCred X E h
+```
+
+```lean
+/-- Under `MemClosed` a stage that remembers `h ++ [a]` continues a stage that remembers `h`. -/
+theorem exists_recall_of_recall_append {h : List α} {a : α} (hc : MemClosed X) (hh : h ≠ [])
+    {w : W} {s : S} (hs : s ∈ X.stages w) (hr : X.recall w s = h ++ [a]) :
+    ∃ p ∈ X.stages w, X.recall w p = h
+```
+
+```lean
+/-- Under `MemClosed` one more observation opens no new world. -/
+theorem worlds_centres_append_subset {h : List α} {a : α} (hc : MemClosed X) (hh : h ≠ []) :
+    (centres X (h ++ [a])).worlds ⊆ (centres X h).worlds
+```
+
+```lean
+/-- **Theorem 4.2.** With stages closed under memory and a positive prior, the HT credence in a
+run-based event after one more observation is the earlier HT credence conditioned on the worlds
+still open: updating proceeds by conditioning. -/
+theorem htCred_append_singleton [DecidableEq W] (hπ : ∀ w, 0 < X.prior w) (hc : MemClosed X)
+    {h : List α} (hh : h ≠ []) (a : α) (E : Finset W) :
+    htCred X E (h ++ [a]) =
+      htCred X (E ∩ (centres X (h ++ [a])).worlds) h /
+        htCred X (centres X (h ++ [a])).worlds h
+```
+
+```lean
+/-- **Theorem 4.3 / Corollary 4.4 for histories.** If every world through `h` continues, and
+continues with one observation only, the HT credence at `h` is the mixture of the HT credences
+at the continuations `h ++ [a]`, weighted by the present credence of their worlds. -/
+theorem htCred_reflection [Fintype α] (hπ : ∀ w, 0 < X.prior w) (hc : MemClosed X) {h : List α}
+    (hh : h ≠ [])
+    (hpart : ∀ w ∈ (centres X h).worlds, ∃! a, w ∈ (centres X (h ++ [a])).worlds)
+    (E : Finset W) :
+    htCred X E h = ∑ a, htCred X (centres X (h ++ [a])).worlds h * htCred X E (h ++ [a])
+```
+
+```lean
+/-- The information sets of Lewis's experiment: Sunday, waking, told. -/
+theorem centres_lewis (c : Coin) :
+    centres (lewisExp θ) hSun c = {.sun} ∧
+      centres (lewisExp θ) hWake c =
+        (match c with
+          | .H => {.monWake}
+          | .T => {.monWake, .tueWake}) ∧
+      centres (lewisExp θ) hTold c = {.monTold}
+```
+
+```lean
+/-- Sunday and "told" are synchronous; waking is not. -/
+theorem sync_lewis :
+    (centres (lewisExp θ) hSun).Sync ∧ (centres (lewisExp θ) hTold).Sync ∧
+      ¬ (centres (lewisExp θ) hWake).Sync
+```
+
+```lean
+theorem memClosed_lewis : MemClosed (lewisExp θ)
+```
+
+```lean
+theorem worlds_lewis (h : List Obs)
+    (hh : ∀ c, (centres (lewisExp θ) h c).Nonempty) : (centres (lewisExp θ) h).worlds = univ
+```
+
+```lean
+/-- **The HT approach in Sleeping Beauty**: the chance of heads on Sunday, on waking, and after
+"it is Monday". -/
+theorem htCred_lewis :
+    htCred (lewisExp θ) {.H} hSun = θ ∧ htCred (lewisExp θ) {.H} hWake = θ ∧
+      htCred (lewisExp θ) {.H} hTold = θ
+```
+
+```lean
+/-- **The Elga approach in Sleeping Beauty**: `θ`, then `θ / (2 - θ)` on waking ("this forces the
+probability of `(r₁, 1)` to be `β / (2 - β)`"), then `θ` again. -/
+theorem elgaCred_lewis :
+    elgaCred (lewisExp θ) {.H} hSun = θ ∧ elgaCred (lewisExp θ) {.H} hWake = θ / (2 - θ) ∧
+      elgaCred (lewisExp θ) {.H} hTold = θ
+```
+
+```lean
+/-- **The Elga approach violates the Sure-Thing Principle and Reflection.** Waking is the only
+continuation of Sunday in both worlds, yet the credence in heads at waking is not the Sunday
+credence. ("Using the Elga approach, the probability of heads changes from 1/2 to 1/3 between
+time 0 and time 1, no matter what.") -/
+theorem elga_sureThing_fails (h0 : 0 < θ) (h1 : θ < 1) :
+    (centres (lewisExp θ) (hSun ++ [.wake])).worlds = (centres (lewisExp θ) hSun).worlds ∧
+      elgaCred (lewisExp θ) {.H} (hSun ++ [.wake]) ≠ elgaCred (lewisExp θ) {.H} hSun
+```
+
+```lean
+/-- The HT approach obeys Theorem 4.2 there: nothing is learned about the runs, and the
+credence stays. -/
+theorem htCred_lewis_wake (h0 : 0 < θ) (h1 : θ < 1) (E : Finset Coin) :
+    htCred (lewisExp θ) E (hSun ++ [.wake]) =
+      htCred (lewisExp θ) (E ∩ (centres (lewisExp θ) (hSun ++ [.wake])).worlds) hSun /
+        htCred (lewisExp θ) (centres (lewisExp θ) (hSun ++ [.wake])).worlds hSun
+```
+
+```lean
+/-- **Theorem 4.3 in Sleeping Beauty** (the hypotheses hold): waking is the one continuation of
+Sunday, so the HT credence on Sunday is the mixture, with weight one, of the HT credence on
+waking. -/
+theorem htCred_reflection_lewis (h0 : 0 < θ) (h1 : θ < 1) (E : Finset Coin) :
+    htCred (lewisExp θ) E hSun =
+      ∑ a, htCred (lewisExp θ) (centres (lewisExp θ) (hSun ++ [a])).worlds hSun *
+        htCred (lewisExp θ) E (hSun ++ [a])
+```
+
+```lean
+/-- A two-world experiment whose stages are not closed under memory: in world `true` the stage
+`1` continues the memories of stage `0`, which is not a stage of that world. -/
+def gapExp : Experiment Bool (Fin 2) Unit where
+  prior _ := 1 / 2
+  stages b := if b then {1} else {0}
+  body _ := ⟨fun s => if s = 1 then some 0 else none, fun s => s, by
+    intro s p h; split_ifs at h with hs; · cases h; subst hs; decide⟩
+  memory _ := ⟨fun s => if s = 1 then some 0 else none, fun s => s, by
+    intro s p h; split_ifs at h with hs; · cases h; subst hs; decide⟩
+  obs _ _ := ()
+```
+
+```lean
+/-- **Without `MemClosed` the conclusion of Theorem 4.2 fails**: a world is open after
+`[(), ()]` that was not open after `[()]`, so the later credence is not a conditioning of the
+earlier one. -/
+theorem not_memClosed_counterexample :
+    ¬ MemClosed gapExp ∧
+      htCred gapExp {true} ([()] ++ [()]) = 1 ∧ htCred gapExp {true} [()] = 0
+```
+
+```lean
+/-- The prior of `R₂`: the coin has chance `θ` of heads, and independently Beauty is told on
+Monday that it is Monday with chance `τ` (the second coordinate). The source's `α` is `τ`, with
+`θ = 1/2`: "`r₁` and `r₂` both get probability `(1 − α)/2`, while `r₁*` and `r₂*` both get
+probability `α/2`". -/
+def r2Prior (θ τ : ℚ) : Coin × Bool → ℚ
+  | (.H, false) => θ * (1 - τ)
+  | (.T, false) => (1 - θ) * (1 - τ)
+  | (.H, true) => θ * τ
+  | (.T, true) => (1 - θ) * τ
+```
+
+```lean
+/-- The information set "awake, not told the day" (`false` is Monday, `true` is Tuesday). It
+contains Tuesday of the run `r₂*` in which Beauty was told on Monday and has forgotten. -/
+def r2Awake : Evidence (Coin × Bool) Bool
+  | (.H, false) => {false}
+  | (.T, false) => {false, true}
+  | (.H, true) => ∅
+  | (.T, true) => {true}
+```
+
+```lean
+/-- The information set "told that it is Monday". -/
+def r2Told : Evidence (Coin × Bool) Bool
+  | (_, true) => {false}
+  | (_, false) => ∅
+```
+
+```lean
+theorem sum_r2 (f : Coin × Bool → ℚ) :
+    ∑ w, f w = f (.H, false) + f (.H, true) + (f (.T, false) + f (.T, true))
+```
+
+```lean
+/-- **Learning that it is Monday** gives heads its chance under the HT approach. -/
+theorem r2_learn (h0 : 0 < θ) (h1 : θ < 1) (t0 : 0 < τ) :
+    (ht (r2Prior θ τ)).world r2Told (.H, true) = θ
+```
+
+```lean
+/-- **Given that it is Monday**, in the untold state and with the uniform split, heads has
+`2θ / (1 + θ)`: `2/3` for a fair coin. The probability of heads given Monday is not the
+probability of heads on learning Monday. -/
+theorem r2_given (h0 : 0 < θ) (h1 : θ < 1) (t1 : τ < 1) :
+    ht (r2Prior θ τ) r2Awake (.H, false) false /
+        (ht (r2Prior θ τ) r2Awake (.H, false) false + ht (r2Prior θ τ) r2Awake (.T, false) false) =
+      2 * θ / (1 + θ)
+```
+
+```lean
+/-- **The untold waking state under the HT approach**: the credence in heads is
+`θ (1 - τ) / (1 - θ τ)`. -/
+theorem r2_untold :
+    (ht (r2Prior θ τ)).world r2Awake (.H, false) + (ht (r2Prior θ τ)).world r2Awake (.H, true) =
+      θ * (1 - τ) / (1 - θ * τ)
+```
+
+```lean
+/-- It is below the chance of heads as soon as being told has positive chance: the source's
+"you also ascribe probability 1/2 to heads when you are woken up" holds only for `τ = 0`. -/
+theorem r2_untold_lt (h0 : 0 < θ) (h1 : θ < 1) (t0 : 0 < τ) (t1 : τ < 1) :
+    θ * (1 - τ) / (1 - θ * τ) < θ
+```
+
+```lean
+/-- A fair book: both bets have zero expectation at the agent's credences in heads (`p` on
+Sunday, `q` at an awakening), and the wallet loses whatever the coin. -/
+def FairBook (m : Wallet) (p q : ℚ) (u₀ u₁ : Bet) : Prop :=
+  p * u₀ .H + (1 - p) * u₀ .T = 0 ∧ q * u₁ .H + (1 - q) * u₁ .T = 0 ∧
+    utility m u₀ u₁ .H < 0 ∧ utility m u₀ u₁ .T < 0
+```
+
+```lean
+/-- **Hitchcock's book as Halpern states it**: Sunday, pay `15` for `30` on tails; at each
+awakening, pay `10` for `20` on heads. Paid at every awakening, it takes `5` from the waking
+halfer whatever the coin. -/
+theorem hitchcock_fairBook :
+    FairBook Wallet.oneBody (1 / 2) (1 / 2)
+      (fun c => match c with | .H => -15 | .T => 15)
+      (fun c => match c with | .H => 10 | .T => -10)
+```
+
+```lean
+/-- **Halpern's book**: Sunday, pay `15` for `30` on heads; at each awakening, pay `20` for `30`
+on tails, "with the understanding that the bet pays off only once in each trial". The second
+bet is fair to an agent who gives tails `2/3` on waking, and she loses `5` whatever the coin. -/
+theorem halpern_book :
+    FairBook Wallet.selfish (1 / 2) (1 / 3)
+      (fun c => match c with | .H => 15 | .T => -15)
+      (fun c => match c with | .H => -20 | .T => 10)
+```
+
+```lean
+/-- Neither book works in the other accounting: paid once per trial, Hitchcock's bets leave the
+halfer even on tails; paid at every awakening, Halpern's leave the thirder ahead on tails. -/
+theorem books_do_not_transfer :
+    ¬ FairBook Wallet.selfish (1 / 2) (1 / 2)
+        (fun c => match c with | .H => -15 | .T => 15)
+        (fun c => match c with | .H => 10 | .T => -10) ∧
+      ¬ FairBook Wallet.oneBody (1 / 2) (1 / 3)
+        (fun c => match c with | .H => 15 | .T => -15)
+        (fun c => match c with | .H => -20 | .T => 10)
+```
+
+```lean
+theorem and is not proved. `lewis_not_supervenient` states exactly
+  what accepting it rules out. The sorites over weaker and weaker drugs is not formalised.
+```
+
+```lean
+/-- **Dorr's pentad.** For a regular credence over `H1, T1, T2`, the credence in heads is below
+the credence in heads given Monday. So (1) and (2) cannot both be `1/2`, or both be any other
+number, given (3), (4) and (5). -/
+theorem pentad {P : ElgaLewis.Centre → ℚ} (hpos : ∀ c, 0 < P c)
+    (hsum : P .H1 + P .T1 + P .T2 = 1) : P .H1 < P .H1 / (P .H1 + P .T1)
+```
+
+```lean
+/-- No regular credence satisfies (1)–(3) with a common value. -/
+theorem not_pentad (x : ℚ) :
+    ¬ ∃ P : ElgaLewis.Centre → ℚ, (∀ c, 0 < P c) ∧ P .H1 + P .T1 + P .T2 = 1 ∧ P .H1 = x ∧
+      P .H1 / (P .H1 + P .T1) = x
+```
+
+```lean
+/-- The stages of the variant. -/
+inductive Stage
+  /-- Sunday. -/
+  | sun
+  /-- Monday, the first minute after waking. -/
+  | mon0
+  /-- Monday, a minute later. -/
+  | mon1
+  /-- Tuesday, the first minute after waking. -/
+  | tue0
+  /-- Tuesday, a minute later. -/
+  | tue1
+  deriving DecidableEq
+```
+
+```lean
+/-- What a stage can observe. -/
+inductive Obs
+  /-- Sunday: the briefing. -/
+  | sunday
+  /-- An awakening. -/
+  | wake
+  /-- A minute has passed and no memories of an earlier awakening have returned. -/
+  | quiet
+  /-- The memories of Monday come flooding back. -/
+  | flood
+  deriving DecidableEq
+```
+
+```lean
+/-- Physical continuity. -/
+def bodyLineage : Lineage Stage where
+  parent
+    | .sun => none
+    | .mon0 => some .sun
+    | .mon1 => some .mon0
+    | .tue0 => some .mon1
+    | .tue1 => some .tue0
+  rank
+    | .sun => 0
+    | .mon0 => 1
+    | .mon1 => 2
+    | .tue0 => 3
+    | .tue1 => 4
+  rank_lt := by
+    rintro (_ | _ | _ | _ | _) p h <;> simp only [reduceCtorEq, Option.some.injEq] at h <;>
+      subst h <;> simp
+```
+
+```lean
+/-- Psychological continuity: on Tuesday she starts from Sunday's memories under either drug. -/
+def memLineage : Lineage Stage where
+  parent
+    | .sun => none
+    | .mon0 => some .sun
+    | .mon1 => some .mon0
+    | .tue0 => some .sun
+    | .tue1 => some .tue0
+  rank
+    | .sun => 0
+    | .mon0 => 1
+    | .mon1 => 2
+    | .tue0 => 3
+    | .tue1 => 4
+  rank_lt := by
+    rintro (_ | _ | _ | _ | _) p h <;> simp only [reduceCtorEq, Option.some.injEq] at h <;>
+      subst h <;> simp
+```
+
+```lean
+/-- What each stage observes: after a minute on Tuesday the weak drug (heads) lets Monday's
+memories return. -/
+def obs : Coin → Stage → Obs
+  | _, .sun => .sunday
+  | _, .mon0 => .wake
+  | _, .mon1 => .quiet
+  | _, .tue0 => .wake
+  | .H, .tue1 => .flood
+  | .T, .tue1 => .quiet
+```
+
+```lean
+/-- Dorr's variant with a coin of chance `θ` for heads. -/
+def dorrExp (θ : ℚ) : Experiment Coin Stage Obs where
+  prior
+    | .H => θ
+    | .T => 1 - θ
+  stages _ := univ
+  body _ := bodyLineage
+  memory _ := memLineage
+  obs := obs
+```
+
+```lean
+/-- Sunday. -/
+abbrev hSun : List Obs := [.sunday]
+```
+
+```lean
+/-- Just awakened: the time of `Q₋`. -/
+abbrev hWake : List Obs := [.sunday, .wake]
+```
+
+```lean
+/-- A minute later, no memories of Monday: the time of `Q`. -/
+abbrev hQuiet : List Obs := [.sunday, .wake, .quiet]
+```
+
+```lean
+/-- The information sets of the variant. -/
+theorem centres_dorr (c : Coin) :
+    centres (dorrExp θ) hSun c = {.sun} ∧ centres (dorrExp θ) hWake c = {.mon0, .tue0} ∧
+      centres (dorrExp θ) hQuiet c =
+        (match c with
+          | .H => {.mon1}
+          | .T => {.mon1, .tue1})
+```
+
+```lean
+/-- **At `Q₋` every world has two awakenings.** -/
+theorem uniform_Qminus : (centres (dorrExp θ) hWake).Uniform
+```
+
+```lean
+/-- **The Elga approach in the variant**: `θ` at `Q₋`, `θ / (2 - θ)` at `Q`. -/
+theorem elgaCred_dorr :
+    elgaCred (dorrExp θ) {.H} hWake = θ ∧ elgaCred (dorrExp θ) {.H} hQuiet = θ / (2 - θ)
+```
+
+```lean
+/-- **The HT approach in the variant**: `θ` at `Q₋` and still `θ` at `Q`. -/
+theorem htCred_dorr :
+    htCred (dorrExp θ) {.H} hWake = θ ∧ htCred (dorrExp θ) {.H} hQuiet = θ
+```
+
+```lean
+theorem threads_memory (c : Coin) :
+    threads (dorrExp θ) (dorrExp θ).memory c = {.mon1, .tue1}
+```
+
+```lean
+theorem stream_memory :
+    (∀ c, stream (dorrExp θ) (dorrExp θ).memory c .mon1 = hQuiet) ∧
+      stream (dorrExp θ) (dorrExp θ).memory .H .tue1 = [.sunday, .wake, .flood] ∧
+      stream (dorrExp θ) (dorrExp θ).memory .T .tue1 = hQuiet
+```
+
+```lean
+/-- The weights of a bridge on the four hypotheses `H1, H2, T1, T2`. -/
+abbrev wH1 (b : Bridge Coin Stage) : ℚ := b.sel .H .mon1
+```
+
+```lean
+/-- The weight of `H2`. -/
+abbrev wH2 (b : Bridge Coin Stage) : ℚ := b.sel .H .tue1
+```
+
+```lean
+/-- The weight of `T1`. -/
+abbrev wT1 (b : Bridge Coin Stage) : ℚ := b.sel .T .mon1
+```
+
+```lean
+/-- The weight of `T2`. -/
+abbrev wT2 (b : Bridge Coin Stage) : ℚ := b.sel .T .tue1
+```
+
+```lean
+theorem cred_wake (b : Bridge Coin Stage) :
+    cred (dorrExp θ) (dorrExp θ).memory b {.H} hWake =
+      θ * (wH1 b + wH2 b) / (θ * (wH1 b + wH2 b) + (1 - θ) * (wT1 b + wT2 b))
+```
+
+```lean
+theorem cred_quiet (b : Bridge Coin Stage) :
+    cred (dorrExp θ) (dorrExp θ).memory b {.H} hQuiet =
+      θ * wH1 b / (θ * wH1 b + (1 - θ) * (wT1 b + wT2 b))
+```
+
+```lean
+/-- **Dorr's argument.** A bridge on the variant that gives positive weight to the four
+hypotheses, is indifferent between the days in each world, and gives heads its chance at `Q₋`,
+gives heads `θ / (2 - θ)` at `Q`: `1/3` for a fair coin. -/
+theorem dorr_argument (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage}
+    (hb : b.PosOn (dorrExp θ) (dorrExp θ).memory) (indH : wH1 b = wH2 b) (indT : wT1 b = wT2 b)
+    (cal : cred (dorrExp θ) (dorrExp θ).memory b {.H} hWake = θ) :
+    cred (dorrExp θ) (dorrExp θ).memory b {.H} hQuiet = θ / (2 - θ)
+```
+
+```lean
+/-- **In the variant Lewis's rule is a thirder.** The census bridge satisfies the hypotheses of
+`dorr_argument`: heads has its chance on Sunday and at `Q₋`, and `θ / (2 - θ)` at `Q`. -/
+theorem dorr_census (h0 : 0 < θ) (h1 : θ < 1) :
+    cred (dorrExp θ) (dorrExp θ).memory (census (dorrExp θ) (dorrExp θ).memory) {.H} hWake = θ ∧
+      cred (dorrExp θ) (dorrExp θ).memory (census (dorrExp θ) (dorrExp θ).memory) {.H} hQuiet =
+        θ / (2 - θ)
+```
+
+```lean
+/-- **Indifference between the days is needed**: a bridge calibrated at `Q₋` that weighs `H2`
+three times `H1` gives heads `θ / (4 - 3θ)` at `Q`, not `θ / (2 - θ)`. -/
+theorem dorr_argument_needs_indifference (h0 : 0 < θ) (h1 : θ < 1) :
+    let b : Bridge Coin Stage := ⟨fun c s =>
+      match c, s with
+      | .H, .mon1 => 1 / 2
+      | .H, .tue1 => 3 / 2
+      | _, _ => 1⟩
+    cred (dorrExp θ) (dorrExp θ).memory b {.H} hWake = θ ∧
+      cred (dorrExp θ) (dorrExp θ).memory b {.H} hQuiet = θ / (4 - 3 * θ) ∧
+      θ / (4 - 3 * θ) ≠ θ / (2 - θ)
+```
+
+```lean
+/-- The state `Q` of the variant and the waking state of the original have the same number of
+awakenings in each world, and the same prior. -/
+theorem stageCount_eq (c : Coin) :
+    stageCount (dorrExp θ) c hQuiet = stageCount (lewisExp θ) c ElgaLewis.hWake ∧
+      (dorrExp θ).prior c = (lewisExp θ).prior c
+```
+
+```lean
+/-- The Elga approach gives the two states the same credence. -/
+theorem elga_supervenient :
+    elgaCred (dorrExp θ) {.H} hQuiet = elgaCred (lewisExp θ) {.H} ElgaLewis.hWake
+```
+
+```lean
+/-- The HT approach gives the two states the same credence. -/
+theorem ht_supervenient :
+    htCred (dorrExp θ) {.H} hQuiet = htCred (lewisExp θ) {.H} ElgaLewis.hWake
+```
+
+```lean
+/-- **Lewis's rule does not depend on the present evidence only.** The census bridge gives the
+state `Q` of the variant `θ / (2 - θ)` and the waking state of the original `θ`, although the
+two have the same prior and the same awakenings (`stageCount_eq`). Dorr's premise that the
+difference is immaterial is what the rule denies. -/
+theorem lewis_not_supervenient (h0 : 0 < θ) (h1 : θ < 1) :
+    cred (dorrExp θ) (dorrExp θ).memory (census (dorrExp θ) (dorrExp θ).memory) {.H} hQuiet ≠
+      credRule θ (census (lewisExp θ) (lewisExp θ).memory) {.H} ElgaLewis.hWake
+```
+
+```lean
+theorem applies: `technicolor_of_sync` (every rule right in the synchronous case gives
+  `θ / (2 - θ)` after either colour).
+* `ht_technicolor`: **§2.7**: "The HT approach also yields a different answer for the Sleeping
+  Beauty Problem than it does for Technicolor Beauty": `θ` before the paper is seen and
+  `θ / (2 - θ)` after, whatever its colour (`ht_sureThing_fails`).
+* `t05_of_CC_of_sync`: **§2.6**, the argument at `t₀.₅`: a rule that conditionalizes when the
+  paper is seen, and is right once it is seen, has the Elga credence before.
+* `relevanceLimiting_false`: **the Relevance-Limiting Thesis fails** for every rule on Lewis's
+  experiment that conditionalizes and is right in the synchronous case: between Sunday and
+  waking no world is eliminated and the credence in heads moves from `θ` to `θ / (2 - θ)`.
+  (`DeSe.elga` is such a rule: `DeSe.elga_CC`, `DeSe.elga_sync`.)
+```
+
+```lean
+/-- The credence of the sentence `x` (a set of valuations). -/
+def pr (P : Ω → ℚ) (x : Finset Ω) : ℚ := ∑ ω ∈ x, P ω
+```
+
+```lean
+/-- The valuations with positive credence. -/
+def supp (P : Ω → ℚ) : Finset Ω := univ.filter fun ω => P ω ≠ 0
+```
+
+```lean
+/-- The sentence `x` is certain: it contains every valuation of positive credence. -/
+def Certain (P : Ω → ℚ) (x : Finset Ω) : Prop := supp P ⊆ x
+```
+
+```lean
+/-- `C_j ⊆ C_k`: no certainty is lost, iff the later support is inside the earlier one. -/
+theorem certain_imp_iff (P Q : Ω → ℚ) :
+    (∀ x, Certain P x → Certain Q x) ↔ supp Q ⊆ supp P
+```
+
+```lean
+/-- **Limited Conditionalization** between an earlier credence `P` and a later one `Q`: if no
+certainty is lost, `Q` is `P` conditioned on the certainties gained. -/
+def LC (P Q : Ω → ℚ) : Prop :=
+  (∀ x, Certain P x → Certain Q x) → ∀ x, pr Q x = pr P (x ∩ supp Q) / pr P (supp Q)
+```
+
+```lean
+/-- *Sleeping In*: a sentence that is certain at the earlier time and certainly false at the
+later one. The antecedent of (LC) fails, and (LC) is silent. -/
+theorem not_certain_imp_sleepingIn :
+    let P : Bool → ℚ := fun b => if b then 0 else 1
+    let Q : Bool → ℚ := fun b => if b then 1 else 0
+    ¬ (∀ x, Certain P x → Certain Q x) ∧ LC P Q
+```
+
+```lean
+/-- The gained certainty set of `TB⁻` (Table 11): `UpRed & (Heads ⊃ MonRed)`. A valuation is a
+coin and the truth value of `MonRed`; Beauty awakens on the red paper day unless the coin is
+heads and Monday is the blue paper day. -/
+def gcs : Finset (Coin × Bool) := {(.H, true), (.T, true), (.T, false)}
+```
+
+```lean
+/-- The sentence `Heads`. -/
+def heads : Finset (Coin × Bool) := {(.H, true), (.H, false)}
+```
+
+```lean
+/-- **Equation (14).** If `P₁` is `P₀` conditioned on the gained certainty set, then
+`P₁(Heads) = P₀(MonRed | Heads) P₀(Heads) / (P₀(MonRed | Heads) P₀(Heads) + 1 − P₀(Heads))`. -/
+theorem titelbaum_14 (hsum : ∑ ω, P₀ ω = 1) (hH : pr P₀ heads ≠ 0)
+    (lc : ∀ x, pr P₁ x = pr P₀ (x ∩ gcs) / pr P₀ gcs) :
+    pr P₁ heads =
+      P₀ (.H, true) / pr P₀ heads * pr P₀ heads /
+        (P₀ (.H, true) / pr P₀ heads * pr P₀ heads + 1 - pr P₀ heads)
+```
+
+```lean
+/-- **Equation (15).** With `Heads ∧ ∼MonRed` and `∼Heads` both of positive credence on Sunday,
+`P₁(Heads) < P₀(Heads)`. -/
+theorem titelbaum_15 (hsum : ∑ ω, P₀ ω = 1) (hb : 0 < P₀ (.H, false))
+    (hr : 0 < P₀ (.H, true)) (hT : pr P₀ heads < 1)
+    (lc : ∀ x, pr P₁ x = pr P₀ (x ∩ gcs) / pr P₀ gcs) : pr P₁ heads < pr P₀ heads
+```
+
+```lean
+/-- **Equation (16).** A fair coin and an independent fair die: `P₁(Heads) = 1/3`. -/
+theorem titelbaum_16 (h : ∀ ω, P₀ ω = 1 / 4)
+    (lc : ∀ x, pr P₁ x = pr P₀ (x ∩ gcs) / pr P₀ gcs) : pr P₁ heads = 1 / 3
+```
+
+```lean
+/-- The colour of the paper (`true` is red): `t` says that Monday is the red paper day, and
+Tuesday gets the other colour. The awakenings are `DeSe.awake` (`false` is Monday). -/
+def paperCol : Coin → Bool → Bool → Bool := fun _ t s => xor t s
+```
+
+```lean
+theorem card_paper (c : Coin) (t col : Bool) :
+    ((awake c).filter fun s => paperCol c t s = col).card =
+      match c with
+      | .H => if t = col then 1 else 0
+      | .T => 1
+```
+
+```lean
+/-- The coloured papers are a tagging of the awakenings at rate `1/2`. -/
+theorem paper_tagging : Tagging (fun _ : Bool => (1 / 2 : ℚ)) awake paperCol (1 / 2) where
+  pos _
+```
+
+```lean
+/-- The prior of Technicolor Beauty: a coin of chance `θ` and an independent fair die. -/
+abbrev tbPrior (θ : ℚ) : Coin × Bool → ℚ := tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ)
+```
+
+```lean
+theorem tbPrior_pos (h0 : 0 < θ) (h1 : θ < 1) (x : Coin × Bool) : 0 < tbPrior θ x
+```
+
+```lean
+/-- **Technicolor Beauty, for every rule that is right in the synchronous case**: after either
+colour the credence in heads is `θ / (2 - θ)`; `1/3` for a fair coin. -/
+theorem technicolor_of_sync {P : Rule (Coin × Bool) Bool} (hP : P.SyncPrinciple (tbPrior θ))
+    (c : Bool) : ∑ t, P.world (tagged awake paperCol c) (.H, t) = θ / (2 - θ)
+```
+
+```lean
+/-- **The HT approach on Technicolor Beauty**: `θ` at `t₀.₅`, before the paper is seen, and
+`θ / (2 - θ)` after, whichever colour it is. -/
+theorem ht_technicolor (c : Bool) :
+    ∑ t, (ht (tbPrior θ)).world (untagged awake) (.H, t) = θ ∧
+      ∑ t, (ht (tbPrior θ)).world (tagged awake paperCol c) (.H, t) = θ / (2 - θ)
+```
+
+```lean
+/-- **The HT approach violates the Sure-Thing Principle in Technicolor Beauty.** The two colours
+partition what Beauty can see next, and after each the credence in heads is the same number,
+which is not her credence before. The run sets of the two colours overlap (the tails runs lie
+in both), which is why Halpern's Theorem 4.3 does not apply. -/
+theorem ht_sureThing_fails (h0 : 0 < θ) (h1 : θ < 1) :
+    (∀ c, ∑ t, (ht (tbPrior θ)).world (tagged awake paperCol c) (.H, t) = θ / (2 - θ)) ∧
+      ∑ t, (ht (tbPrior θ)).world (untagged awake) (.H, t) ≠ θ / (2 - θ) ∧
+      ∀ t, (Coin.T, t) ∈
+        (tagged awake paperCol true).worlds ∩ (tagged awake paperCol false).worlds
+```
+
+```lean
+/-- **§2.6, the argument at `t₀.₅`.** A rule on Technicolor Beauty that conditionalizes on what
+it sees and is right in the synchronous case has credence `θ / (2 - θ)` in heads before the
+paper is seen. -/
+theorem t05_of_CC_of_sync (h0 : 0 < θ) (h1 : θ < 1) {P : Rule (Coin × Bool) Bool}
+    (hn : P.Nonneg) (h1' : P.Normalized) (hcc : P.CC) (hP : P.SyncPrinciple (tbPrior θ)) :
+    ∑ t, P.world (untagged awake) (.H, t) = θ / (2 - θ)
+```
+
+```lean
+/-- **The Relevance-Limiting Thesis is false** for every rule on Lewis's experiment that
+conditionalizes on centred evidence and is right in the synchronous case. Between Sunday and
+waking Beauty "learns only self-locating information": the same worlds are open. Her credence
+in heads goes from `θ` to `θ / (2 - θ)`. -/
+theorem relevanceLimiting_false (h0 : 0 < θ) (h1 : θ < 1) {P : Rule Coin Stage} (hn : P.Nonneg)
+    (h1' : P.Normalized) (hcc : P.CC) (hP : P.SyncPrinciple (lewisExp θ).prior) :
+    (centres (lewisExp θ) hWake).worlds = (centres (lewisExp θ) hSun).worlds ∧
+      P.world (centres (lewisExp θ) hSun) .H = θ ∧
+      P.world (centres (lewisExp θ) hWake) .H = θ / (2 - θ) ∧ ¬ P.RL
+```
+
+```lean
+/-- The hypothetical prior of a world: the sum of the priors of its centres. -/
+def worldPrior (hp : W → S → ℚ) (A : Evidence W S) (w : W) : ℚ := ∑ s ∈ A w, hp w s
+```
+
+```lean
+/-- Compartmentalized conditionalization on the hypothetical prior `hp` over the centres `A`. -/
+def compHP (hp : W → S → ℚ) (A : Evidence W S) : Rule W S := comp (worldPrior hp A) hp
+```
+
+```lean
+/-- **With no evidence, compartmentalized conditionalization returns the hypothetical priors**
+(footnote 11). -/
+theorem compHP_top {hp : W → S → ℚ} {A : Evidence W S} (hpos : ∀ w, ∀ s ∈ A w, 0 < hp w s)
+    (hsum : ∑ w, worldPrior hp A w = 1) {w : W} {s : S} (hs : s ∈ A w) :
+    compHP hp A A w s = hp w s
+```
+
+```lean
+/-- **The equal-split rule does not return the priors**: one world, two centres with priors
+`1/3` and `2/3`; splitting the world equally gives `1/2`. -/
+theorem ht_top_ne :
+    let hp : Unit → Bool → ℚ := fun _ b => if b then 2 / 3 else 1 / 3
+    let A : Evidence Unit Bool := fun _ => {false, true}
+    ht (worldPrior hp A) A () false = 1 / 2 ∧ hp () false = 1 / 3
+```
+
+```lean
+/-- **The credence of compartmentalized conditionalization in worlds obeys the Relevance-Limiting
+Thesis**, for every positive centred prior: "a subject's credence in worlds … only changes when
+she gains or loses doxastic worlds". -/
+theorem comp_RL (π : W → ℚ) {hp : W → S → ℚ} (hpos : ∀ w s, 0 < hp w s) : (comp π hp).RL
+```
+
+```lean
+/-- "A subject with just two doxastic worlds, `A` and `B`, with two doxastic alternatives at
+each world." -/
+def two : Evidence Bool Bool := fun _ => {false, true}
+```
+
+```lean
+/-- "One of her alternatives at `A` is eliminated." (`A` is `true`.) -/
+def twoMinus : Evidence Bool Bool := fun w => if w then {false} else {false, true}
+```
+
+```lean
+/-- **Meacham's example.** After an alternative at `A` is eliminated, conditionalization on
+worlds keeps `1/2` for `A`, and centered conditionalization moves it to `1/3`. -/
+theorem meacham_example :
+    (ht fun _ : Bool => (1 / 2 : ℚ)).world twoMinus true = 1 / 2 ∧
+      (elga fun _ : Bool => (1 / 2 : ℚ)).world twoMinus true = 1 / 3 ∧
+      (elga fun _ : Bool => (1 / 2 : ℚ)).world two true = 1 / 2
+```
+
+```lean
+/-- A dogmatic rule on two worlds: all credence on the first open world, and in it on the first
+compatible centre. -/
+def dogmatic : Rule Bool Bool := fun K w s =>
+  if w = (if (K false).Nonempty then false else true) ∧
+      s = (if false ∈ K (if (K false).Nonempty then false else true) then false else true) ∧
+      s ∈ K w then 1 else 0
+```
+
+```lean
+/-- **Regularity is needed for the incompatibility**: the dogmatic rule satisfies centered
+conditionalization and the Relevance-Limiting Thesis on every information set, `two` included.
+It gives three of the four alternatives of `two` credence zero. -/
+theorem dogmatic_CC_RL : dogmatic.CC ∧ dogmatic.RL ∧ dogmatic two false true = 0
+```
+
+```lean
+/-- The clock: at 9:00 the alternatives are the centres `false`, at 9:01 the centres `true`. -/
+def clock (t : Bool) : Evidence Bool Bool := fun _ => {t}
+```
+
+```lean
+/-- **Centered conditionalization without a Continuity Principle**: with equal priors in the
+9:00 alternatives, the credence in world `A` at 9:01 can be any `x` in `(0, 1)`. -/
+theorem cc_clock {x : ℚ} :
+    ∃ hp : Bool → Bool → ℚ, hp true false = hp false false ∧
+      (cc hp).world (clock false) true = 1 / 2 ∧ (cc hp).world (clock true) true = x
+```
+
+```lean
+/-- **The Continuity Principle for centered conditionalization**: if the priors of the new
+alternatives are a common multiple of the priors of the old ones, the credences in worlds are
+carried over. -/
+theorem cc_continuity {W S : Type*} [Fintype W] [DecidableEq S] {hp : W → S → ℚ}
+    {K K' : Evidence W S} {c : ℚ} (hc : c ≠ 0)
+    (h : ∀ w, ∑ s ∈ K' w, hp w s = c * ∑ s ∈ K w, hp w s) (w : W) :
+    (cc hp).world K' w = (cc hp).world K w
+```
+
+```lean
+theorem cc_lewis (hp : Coin → Stage → ℚ) (θ : ℚ) :
+    (cc hp).world (centres (lewisExp θ) hSun) .H = hp .H .sun / (hp .H .sun + hp .T .sun) ∧
+      (cc hp).world (centres (lewisExp θ) hWake) .H =
+        hp .H .monWake / (hp .H .monWake + (hp .T .monWake + hp .T .tueWake)) ∧
+      (cc hp).world (centres (lewisExp θ) hTold) .H =
+        hp .H .monTold / (hp .H .monTold + hp .T .monTold)
+```
+
+```lean
+/-- **Elga's account** (§5): centered conditionalization, the Principal Principle on Sunday,
+Elga's Indifference Principle (`ind`) and Elga's Continuity Principle (`c₁`: Monday's
+alternatives continue Sunday's; `c₂`: the told alternatives continue Monday's). On waking the
+credence in heads is `θ / (2 - θ)`, and after "it is Monday" it is `θ`. -/
+theorem elga_account (h0 : 0 < θ) (h1 : θ < 1) (hpos : ∀ c s, 0 < hp c s)
+    (pp : (cc hp).world (centres (lewisExp θ) hSun) .H = θ)
+    (c₁ : hp .H .monWake * hp .T .sun = hp .T .monWake * hp .H .sun)
+    (c₂ : hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake)
+    (ind : hp .T .monWake = hp .T .tueWake) :
+    (cc hp).world (centres (lewisExp θ) hWake) .H = θ / (2 - θ) ∧
+      (cc hp).world (centres (lewisExp θ) hTold) .H = θ
+```
+
+```lean
+/-- **Lewis's account** (§6): centered conditionalization, the Principal Principle on Sunday,
+Elga's Indifference Principle, the No-Increase Principle (`noInc`: the new alternative at the
+tails world leaves the credence in tails unchanged) and continuity from waking to being told
+(`c₂`). On waking the credence in heads is `θ`, and after "it is Monday" it is `2θ / (1 + θ)`. -/
+theorem lewis_account (h0 : 0 < θ) (h1 : θ < 1) (hpos : ∀ c s, 0 < hp c s)
+    (pp : (cc hp).world (centres (lewisExp θ) hSun) .H = θ)
+    (noInc : (cc hp).world (centres (lewisExp θ) hWake) .H =
+      (cc hp).world (centres (lewisExp θ) hSun) .H)
+    (c₂ : hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake)
+    (ind : hp .T .monWake = hp .T .tueWake) :
+    (cc hp).world (centres (lewisExp θ) hWake) .H = θ ∧
+      (cc hp).world (centres (lewisExp θ) hTold) .H = 2 * θ / (1 + θ)
+```
+
+```lean
+/-- **Meacham's account** (§4): compartmentalized conditionalization and the Principal Principle.
+The credence in heads is `θ` on Sunday, on waking and after "it is Monday", for every positive
+centred prior; on waking the credence in tails is divided between Monday and Tuesday in
+proportion to their priors. -/
+theorem meacham_account {π : Coin → ℚ} (hH : π .H = θ) (hT : π .T = 1 - θ)
+    (hpos : ∀ c s, 0 < hp c s) :
+    (comp π hp).world (centres (lewisExp θ) hSun) .H = θ ∧
+      (comp π hp).world (centres (lewisExp θ) hWake) .H = θ ∧
+      (comp π hp).world (centres (lewisExp θ) hTold) .H = θ ∧
+      comp π hp (centres (lewisExp θ) hWake) .T .monWake =
+        (1 - θ) * (hp .T .monWake / (hp .T .monWake + hp .T .tueWake))
+```
+
+```lean
+/-- **Lewis's account as self-sampling with a fixed reference class.** With the awakenings as
+reference class, `DeSe.ssa` gives heads `θ` on waking and `2θ / (1 + θ)` on the centred evidence
+"it is Monday" (the Monday awakening of each world): the values of `lewis_account` and of
+`ElgaLewis.lewis_argument`. -/
+theorem lewis_ssa (h0 : 0 < θ) :
+    (ssa (lewisExp θ).prior (centres (lewisExp θ) hWake)).world (centres (lewisExp θ) hWake) .H =
+        θ ∧
+      (ssa (lewisExp θ).prior (centres (lewisExp θ) hWake)).world (fun _ => {.monWake}) .H =
+        2 * θ / (1 + θ)
+```
+
+```lean
+/-- Hypothetical priors satisfying the premises of Elga's account: every centre of a world gets
+the chance of the world. -/
+theorem elga_account_inst (h0 : 0 < θ) (h1 : θ < 1) :
+    let hp : Coin → Stage → ℚ := fun c _ => (lewisExp θ).prior c
+    (∀ c s, 0 < hp c s) ∧ (cc hp).world (centres (lewisExp θ) hSun) .H = θ ∧
+      hp .H .monWake * hp .T .sun = hp .T .monWake * hp .H .sun ∧
+      hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake ∧
+      hp .T .monWake = hp .T .tueWake
+```
+
+```lean
+/-- Hypothetical priors satisfying the premises of Lewis's account: the chance of the world on
+Sunday, and afterwards the chance of the world divided among its awakenings. -/
+theorem lewis_account_inst (h0 : 0 < θ) (h1 : θ < 1) :
+    let hp : Coin → Stage → ℚ := fun c s =>
+      match c, s with
+      | .T, .monWake => (1 - θ) / 2
+      | .T, .monTold => (1 - θ) / 2
+      | .T, .tueWake => (1 - θ) / 2
+      | .T, .sun => 1 - θ
+      | .H, _ => θ
+    (∀ c s, 0 < hp c s) ∧ (cc hp).world (centres (lewisExp θ) hSun) .H = θ ∧
+      (cc hp).world (centres (lewisExp θ) hWake) .H =
+        (cc hp).world (centres (lewisExp θ) hSun) .H ∧
+      hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake ∧
+      hp .T .monWake = hp .T .tueWake
+```
+
+```lean
+/-- Two worlds: the strange world `true`, with `m` subjectively indistinguishable alternatives
+(you and `m - 1` brains in vats), and the normal world `false`, with one. -/
+def alts (m : ℕ) : Evidence Bool ℕ := fun w => if w then Finset.range m else Finset.range 1
+```
+
+```lean
+/-- The prior: `p` for the strange world. -/
+def strange (p : ℚ) : Bool → ℚ := fun w => if w then p else 1 - p
+```
+
+```lean
+theorem alts_le {m M : ℕ} (h : m ≤ M) : alts m ≤ alts M
+```
+
+```lean
+/-- **Elga's account**: the credence in a world goes up and down with its number of
+alternatives. -/
+theorem alts_elga (p : ℚ) (m : ℕ) :
+    (elga (strange p)).world (alts m) true = p * m / (p * m + (1 - p))
+```
+
+```lean
+/-- **Lewis's account**: with the reference class fixed when there were `M` alternatives, the
+credence in the world is weighed by the fraction `m / M` that remains. -/
+theorem alts_ssa (p : ℚ) {m M : ℕ} (h : m ≤ M) :
+    (ssa (strange p) (alts M)).world (alts m) true =
+      p * m / M / (p * m / M + (1 - p))
+```
+
+```lean
+/-- No-Increase: on the reference class itself the credence is the prior. -/
+theorem alts_ssa_self {M : ℕ} (hM : 0 < M) :
+    (ssa (strange p) (alts M)).world (alts M) true = p
+```
+
+```lean
+/-- **Meacham's account**: the credence does not depend on the number of alternatives. -/
+theorem alts_ht (p : ℚ) {m : ℕ} (hm : 0 < m) : (ht (strange p)).world (alts m) true = p
+```
+
+```lean
+/-- **Appendix A, the Many Brains Argument.** On Elga's account, with `t + 1` alternatives at the
+duplicating world at time `t`, `cr_t(D) = p (t+1) / (p (t+1) + (1 - p))`. -/
+theorem manyBrains (p : ℚ) (t : ℕ) :
+    (elga (strange p)).world (alts (t + 1)) true = p * (t + 1) / (p * (t + 1) + (1 - p))
+```
+
+```lean
+/-- "Your credence in this hypothesis should be constantly increasing and will converge to 1." -/
+theorem manyBrains_tendsto (h0 : 0 < p) (h1 : p < 1) {ε : ℚ} (hε : 0 < ε) :
+    ∃ T : ℕ, ∀ t ≥ T, 1 - ε < (elga (strange p)).world (alts (t + 1)) true
+```
+
+```lean
+/-- **Appendix B, the Sadistic Scientists Argument.** On Lewis's account, after `n` brains are
+created (No-Increase) and destroyed again (conditionalization), the credence in the world where
+this happens is `p / (p + (1 - p) (n + 1))`. -/
+theorem sadisticScientists (p : ℚ) (n : ℕ) :
+    (ssa (strange p) (alts (n + 1))).world (alts 1) true = p / (p + (1 - p) * (n + 1))
+```
+
+```lean
+/-- "As each second passes, your credence that you are in such a world will decrease and
+converge to 0": in the number `n` of brains. -/
+theorem sadisticScientists_tendsto (h0 : 0 < p) (h1 : p < 1) {ε : ℚ} (hε : 0 < ε) :
+    ∃ N : ℕ, ∀ n ≥ N, (ssa (strange p) (alts (n + 1))).world (alts 1) true < ε
+```
+
+```lean
+/-- **Up-and-Down on Elga's account**: after `d` days the credence in tails is the Elga credence
+with `1 + d a` alternatives. -/
+theorem upDown_elga (p : ℚ) (a d : ℕ) :
+    (elga (strange p)).world (alts (1 + d * a)) true =
+      p * (1 + d * a) / (p * (1 + d * a) + (1 - p))
+```
+
+```lean
+/-- "Your credence that the coin came up tails will converge to 1." -/
+theorem upDown_elga_tendsto (h0 : 0 < p) (h1 : p < 1) {a : ℕ} (ha : 0 < a) {ε : ℚ} (hε : 0 < ε) :
+    ∃ D : ℕ, ∀ d ≥ D, 1 - ε < (elga (strange p)).world (alts (1 + d * a)) true
+```
+
+```lean
+/-- **Up-and-Down on Meacham's account**: the credence in tails stays `p`. -/
+theorem upDown_ht (p : ℚ) (a d : ℕ) : (ht (strange p)).world (alts (1 + d * a)) true = p
+```
+
+```lean
+/-- One day on Lewis's account, in odds. At noon the reference class becomes the `M`
+alternatives then present and the credence `q` is kept (No-Increase); at midnight `m` remain and
+the credence is conditionalized: the odds of the world are multiplied by `m / M`. -/
+theorem odds_alts_ssa {q : ℚ} (q0 : 0 < q) (q1 : q < 1) {m M : ℕ} (hm : 0 < m) (h : m ≤ M) :
+    (ssa (strange q) (alts M)).world (alts m) true /
+        (1 - (ssa (strange q) (alts M)).world (alts m) true) =
+      q / (1 - q) * (m / M)
+```
+
+```lean
+/-- The odds of tails on Lewis's account at the start of day `d`, from prior odds `k`: each day
+they are multiplied by the fraction `(1 + (d+1) a) / (1 + d a + 2a)` of the noon alternatives
+that survive midnight (`odds_alts_ssa`). -/
+def lewisOdds (a : ℕ) (k : ℚ) : ℕ → ℚ
+  | 0 => k
+  | d + 1 => lewisOdds a k d * ((1 + (d + 1) * a) / (1 + d * a + 2 * a))
+```
+
+```lean
+/-- The daily factor of `lewisOdds` is the one of `odds_alts_ssa`, with `m = 1 + (d+1) a` and
+`M = 1 + d a + 2a`. -/
+theorem lewisOdds_step {q : ℚ} (q0 : 0 < q) (q1 : q < 1) (a d : ℕ) :
+    (ssa (strange q) (alts (1 + d * a + 2 * a))).world (alts (1 + (d + 1) * a)) true /
+        (1 - (ssa (strange q) (alts (1 + d * a + 2 * a))).world (alts (1 + (d + 1) * a)) true) =
+      q / (1 - q) * ((1 + (d + 1) * a) / (1 + d * a + 2 * a))
+```
+
+```lean
+/-- **Up-and-Down on Lewis's account**: the daily factors telescope. After `d` days the odds of
+tails are `k (1 + a) / (1 + (d + 1) a)`. -/
+theorem upDown_lewis (a : ℕ) (k : ℚ) (d : ℕ) :
+    lewisOdds a k d = k * (1 + a) / (1 + (d + 1) * a)
+```
+
+```lean
+/-- "Your credence that the coin came up heads will converge to 1": the odds of tails tend to
+zero. -/
+theorem upDown_lewis_tendsto {a : ℕ} (ha : 0 < a) (k : ℚ) {ε : ℚ} (hε : 0 < ε) :
+    ∃ D : ℕ, ∀ d ≥ D, lewisOdds a k d < ε
+```
+
+```lean
+/-- The colour of the room (`false` is black): on tails Monday is black and Tuesday white; on
+heads a second fair coin `t` decides. -/
+def roomCol : Coin → Bool → Bool → Bool := fun c t s =>
+  match c with
+  | .H => t
+  | .T => s
+```
+
+```lean
+theorem card_room (c : Coin) (t col : Bool) :
+    ((awake c).filter fun s => roomCol c t s = col).card =
+      match c with
+      | .H => if t = col then 1 else 0
+      | .T => 1
+```
+
+```lean
+/-- The rooms are a tagging of the awakenings at rate `1/2`. -/
+theorem room_tagging : Tagging (fun _ : Bool => (1 / 2 : ℚ)) awake roomCol (1 / 2) where
+  pos _
+```
+
+```lean
+/-- **Compartmentalized conditionalization in the rooms**: with eyes closed the credence in
+heads is `θ`; after seeing either colour it is `θ / (2 - θ)`: "your credence in heads/tails
+will become 1/3 / 2/3". -/
+theorem room_comp (c : Bool) :
+    ∑ t, (ht (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world (untagged awake) (.H, t) = θ ∧
+      ∑ t, (ht (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world
+        (tagged awake roomCol c) (.H, t) = θ / (2 - θ)
+```
+
+```lean
+/-- **Elga's account in the rooms**: `θ / (2 - θ)` before and after. -/
+theorem room_elga (c : Bool) :
+    ∑ t, (elga (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world (untagged awake) (.H, t) =
+        θ / (2 - θ) ∧
+      ∑ t, (elga (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world
+        (tagged awake roomCol c) (.H, t) = θ / (2 - θ)
+```
+
+```lean
+/-- **Lewis's account in the rooms**: with the awakenings as reference class the credence in
+heads is `θ` before and after the room is seen. -/
+theorem room_lewis (h0 : 0 < θ) (h1 : θ < 1) (c : Bool) :
+    ∑ t, (ssa (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ)) (untagged awake)).world
+      (tagged awake roomCol c) (.H, t) = θ
+```
+
+```lean
+class is the present information set
+(`DeSe.ht_eq_ssa_self`). Its two constraints:
+```
+
+```lean
+/-- **Constraint P**, for a coin of chance `θ`: on waking `P(H1) = θ`,
+`P(T1) = P(T2) = (1 - θ) / 2`, and `P(HEADS | H1 ∨ T1) = 2θ / (1 + θ)`. -/
+theorem constraint_P (h0 : 0 < θ) :
+    ht (coin θ) awake .H false = θ ∧ ht (coin θ) awake .T false = (1 - θ) / 2 ∧
+      ht (coin θ) awake .T true = (1 - θ) / 2 ∧
+      ht (coin θ) awake .H false / (ht (coin θ) awake .H false + ht (coin θ) awake .T false) =
+        2 * θ / (1 + θ)
+```
+
+```lean
+/-- **Constraint P+, corrected**: among the agent-parts that know it is Monday the credence in
+heads is its chance. -/
+theorem constraint_Pplus (θ : ℚ) : htCred (lewisExp θ) {.H} hTold = θ := (htCred_lewis θ).2.2
+```
+
+```lean
+/-- **Different remembered histories have disjoint information sets**, so a rule supported on
+its information set gives a later one credence zero: there is nothing to conditionalize on. -/
+theorem mass_centres_eq_zero {P : Rule W S} (hP : ∀ K w s, s ∉ K w → P K w s = 0)
+    {h h' : List α} (hne : h ≠ h') : P.mass (centres X h) (centres X h') = 0
+```
+
+```lean
+/-- "`P(H1M ∨ T1M) = 0`": on waking the hybrid model gives no credence to the agent-parts that
+know it is Monday. -/
+theorem mass_told_eq_zero (θ : ℚ) :
+    (ht (lewisExp θ).prior).mass (centres (lewisExp θ) hWake) (centres (lewisExp θ) hTold) = 0
+```
+
+```lean
+/-- **Extreme Sleeping Beauty on Lewis's view**: `N` awakenings on tails, then "it is Monday":
+the credence in heads is `N θ / (N θ + 1 - θ)`. (`strange (1 - θ)` puts the tails world at
+`true`.) -/
+theorem extreme_lewis (h0 : 0 < θ) (N : ℕ) (hN : 0 < N) :
+    1 - (ssa (strange (1 - θ)) (alts N)).world (alts 1) true = N * θ / (N * θ + 1 - θ)
+```
+
+```lean
+/-- **Extreme Sleeping Beauty on Elga's view**: on waking the credence in heads is
+`θ / (θ + N (1 - θ))`. -/
+theorem extreme_elga (N : ℕ) (hN : 0 < N) (h0 : 0 < θ) (h1 : θ < 1) :
+    1 - (elga (strange (1 - θ))).world (alts N) true = θ / (θ + N * (1 - θ))
+```
+
+```lean
+/-- **Extreme Sleeping Beauty on the hybrid model**: the chance of tails, whatever `N`. -/
+theorem extreme_hybrid (N : ℕ) (hN : 0 < N) :
+    (ht (strange (1 - θ))).world (alts N) true = 1 - θ ∧
+      (ht (strange (1 - θ))).world (alts 1) true = 1 - θ
+```
+
+```lean
+/-- "`P+(HEADS) = 1,000,001/1,000,002`." -/
+theorem extreme_lewis_million :
+    1 - (ssa (strange (1 - 1 / 2 : ℚ)) (alts 1000001)).world (alts 1) true =
+      1000001 / 1000002
+```
+
+```lean
+/-- "`P(HEADS) = 1/1,000,002`." -/
+theorem extreme_elga_million :
+    1 - (elga (strange (1 - 1 / 2 : ℚ))).world (alts 1000001) true = 1 / 1000002
+```
+
+```lean
+/-- **Beauty the High Roller.** `H*` (ten heads) has chance `2⁻¹⁰`; if it fails there are a
+million awakenings. On Lewis's view, told that it is the first awakening, the credence in `H*`
+is `1000000/1001023`, and the bet (win `1000` on `H*`, lose `100000` otherwise) has positive
+expectation. -/
+theorem highRoller :
+    1 - (ssa (strange (1 - 1 / 1024 : ℚ)) (alts 1000000)).world (alts 1) true =
+        1000000 / 1001023 ∧
+      (0 : ℚ) < 1000000 / 1001023 * 1000 + (1 - 1000000 / 1001023) * (-100000)
+```
+
+```lean
+/-- The other reading of the story, a million awakenings after Monday's: `1000001/1001024`. -/
+theorem highRoller_subsequent :
+    1 - (ssa (strange (1 - 1 / 1024 : ℚ)) (alts 1000001)).world (alts 1) true =
+      1000001 / 1001024
+```
+
+```lean
+/-- The figures of the source's note 13: with `P(M | ¬H*) = 2/1,000,002` the posterior is
+`500001/501024 ≈ 0.998`. -/
+theorem highRoller_source :
+    (1 / 1024 : ℚ) / (1 / 1024 + 2 / 1000002 * (1 - 1 / 1024)) = 500001 / 501024 ∧
+      (997 / 1000 : ℚ) < 500001 / 501024 ∧ (500001 / 501024 : ℚ) < 999 / 1000
+```
+
+```lean
+/-- The 2-fold problem. A world is the pair of coins of week 1 and week 2 (`true` is heads); an
+agent-part is a week (`false` is week 1) and a day (`false` is Monday). She is awake on Monday,
+and on Tuesday when the coin of that week fell tails. -/
+def twoFold : Evidence (Bool × Bool) (Bool × Bool) :=
+  fun c => univ.filter fun s => s.2 = false ∨ (if s.1 then c.2 else c.1) = false
+```
+
+```lean
+/-- The agent-parts that know it is Monday: one per week, in every world. -/
+def twoFoldTold : Evidence (Bool × Bool) (Bool × Bool) :=
+  fun _ => univ.filter fun s => s.2 = false
+```
+
+```lean
+/-- The hybrid credence of a centred proposition `A` at the information set `K`. -/
+def centred (K : Evidence (Bool × Bool) (Bool × Bool))
+    (A : Bool × Bool → Bool × Bool → Bool) : ℚ :=
+  ∑ c, ∑ s ∈ K c, if A c s then ht (fun _ => (1 / 4 : ℚ)) K c s else 0
+```
+
+```lean
+/-- "My current awakening is in a trial where the coin fell heads." -/
+def inHeads : Bool × Bool → Bool × Bool → Bool := fun c s => if s.1 then c.2 else c.1
+```
+
+```lean
+/-- **`P(HEADS) = 5/12`.** -/
+theorem twoFold_heads : centred twoFold inHeads = 5 / 12
+```
+
+```lean
+/-- **`P(HEADS | MONDAY) = (5/12) / (17/24) = 10/17`.** -/
+theorem twoFold_monday :
+    centred twoFold (fun _ s => !s.2) = 17 / 24 ∧
+      centred twoFold (fun c s => inHeads c s && !s.2) / centred twoFold (fun _ s => !s.2) =
+        10 / 17
+```
+
+```lean
+/-- **Told that it is Monday, `1/2`.** -/
+theorem twoFold_told : centred twoFoldTold inHeads = 1 / 2
+```
+
+```lean
+/-- The weight of a bridge, in world `c`, on the streams beginning with `h`; it does not depend
+on the chance. -/
+def inner (b : Bridge Coin Stage) (c : Coin) (h : List Obs) : ℚ :=
+  ∑ s ∈ ElgaLewis.stages c,
+    if h <+: stream (lewisExp 0) (lewisExp 0).memory c s then b.sel c s else 0
+```
+
+```lean
+theorem rhoAll_eq (b : Bridge Coin Stage) (E : Finset Coin) (h : List Obs) :
+    rhoAll (lewisExp θ) (lewisExp θ).memory b E h =
+      ∑ c ∈ E, (lewisExp θ).prior c * inner b c h := rfl
+```
+
+```lean
+/-- The six weights. -/
+theorem inner_values (b : Bridge Coin Stage) :
+    (inner b .H hSun = b.sel .H .sun + b.sel .H .monWake + b.sel .H .monTold ∧
+      inner b .T hSun = b.sel .T .sun + b.sel .T .monWake + b.sel .T .monTold +
+        b.sel .T .tueWake) ∧
+    (inner b .H hWake = b.sel .H .monWake + b.sel .H .monTold ∧
+      inner b .T hWake = b.sel .T .monWake + b.sel .T .monTold + b.sel .T .tueWake) ∧
+    (inner b .H hTold = b.sel .H .monTold ∧ inner b .T hTold = b.sel .T .monTold)
+```
+
+```lean
+/-- The credence in heads of a bridge at a history, by its heads and tails weights. -/
+theorem credAll_heads (b : Bridge Coin Stage) (h : List Obs) :
+    credAll (lewisExp θ) (lewisExp θ).memory b {.H} h =
+      θ * inner b .H h / (θ * inner b .H h + (1 - θ) * inner b .T h)
+```
+
+```lean
+/-- A bridge has the chance of heads as its credence at `h` iff its heads and tails weights on
+the streams through `h` are equal. -/
+theorem credAll_heads_eq_iff (h0 : 0 < θ) (h1 : θ < 1) (b : Bridge Coin Stage) {h : List Obs}
+    (hH : 0 < inner b .H h) (hT : 0 ≤ inner b .T h) :
+    credAll (lewisExp θ) (lewisExp θ).memory b {.H} h = θ ↔ inner b .H h = inner b .T h
+```
+
+```lean
+/-- **The double halfers among the bridges.** A nonnegative bridge with weight on the heads
+stream through "Monday" has credence `θ` in heads on Sunday, on waking and after "it is Monday"
+iff its heads and tails weights balance at each of the three histories. -/
+theorem doubleHalfer_iff (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
+    (hpos : 0 < b.sel .H .monTold) :
+    (credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
+        credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
+        credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ) ↔
+      b.sel .H .sun = b.sel .T .sun ∧
+        b.sel .H .monWake = b.sel .T .monWake + b.sel .T .tueWake ∧
+        b.sel .H .monTold = b.sel .T .monTold
+```
+
+```lean
+/-- **What a double-halfer bridge gives up.** It stops, at the heads-Monday awakening and before
+"it is Monday", at least the weight it gives to Tuesday's awakening. -/
+theorem halting_ge_tuesday (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
+    (hpos : 0 < b.sel .H .monTold)
+    (hd : credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ) :
+    b.sel .T .tueWake ≤ b.sel .H .monWake
+```
+
+```lean
+/-- **A double halfer that never stops early is sure that it is Monday.** For a leaf-only
+bridge the three credences are `θ` only if Tuesday's awakening has weight zero: Arntzenius's
+option of updating to "it is now Monday". -/
+theorem leafOnly_doubleHalfer (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
+    (hpos : 0 < b.sel .H .monTold) (hl : b.LeafOnly (lewisExp θ) (lewisExp θ).memory)
+    (hd : credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ) :
+    b.sel .T .tueWake = 0
+```
+
+```lean
+/-- **The hybrid bridge.** Two programs. One follows Beauty from Sunday through Monday's
+awakening until she is told that it is Monday. The other outputs the awakening at which she
+has not been told the day: Tuesday's on tails, and on heads Monday's, where it stops. -/
+def hybridBridge : Bridge Coin Stage :=
+  ⟨fun c s =>
+    match c, s with
+    | .H, .monWake => 1
+    | .H, .monTold => 1
+    | .T, .monTold => 1
+    | .T, .tueWake => 1
+    | _, _ => 0⟩
+```
+
+```lean
+theorem hybridBridge_nonneg : hybridBridge.Nonneg
+```
+
+```lean
+/-- **The hybrid model is a stream theory**: `hybridBridge` has credence `θ` in heads on
+Sunday, on waking and after "it is Monday". -/
+theorem hybrid_values (h0 : 0 < θ) (h1 : θ < 1) :
+    credAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hSun = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hWake = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hTold = θ
+```
+
+```lean
+/-- **Constraint P for the hybrid bridge**: of the weight through an awakening, the share of
+the heads world is `θ` and the share of Tuesday's awakening is `(1 - θ) / 2`. -/
+theorem hybrid_centred :
+    rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge {.H} hWake /
+        rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hWake = θ ∧
+      (lewisExp θ).prior .T * hybridBridge.sel .T .tueWake /
+        rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hWake = (1 - θ) / 2
+```
+
+```lean
+/-- **The price.** On waking, the hybrid bridge gives probability `1/2` to being told next that
+it is Monday: half of the weight at an awakening ends there. A sure-to-continue bridge gives
+`1 - (1 - θ) tT / (θ hM + (1 - θ)(tM + tT))`, and `1` only by ignoring Tuesday. -/
+theorem hybrid_told_prob :
+    rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hTold /
+      rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hWake = 1 / 2
+```
+
+```lean
+/-- **`1/2` is the most any such bridge can give.** A double-halfer bridge that gives Tuesday's
+awakening the share `(1 - θ) / 2` of Constraint P expects "it is Monday" to follow an awakening
+with probability at most `1/2`. So the price paid by `hybridBridge` does not come from the
+choice of that bridge. -/
+theorem told_prob_le_half (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
+    (hpos : 0 < b.sel .H .monTold)
+    (hd : credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ)
+    (hP : (lewisExp θ).prior .T * b.sel .T .tueWake /
+        rhoAll (lewisExp θ) (lewisExp θ).memory b univ hWake = (1 - θ) / 2) :
+    rhoAll (lewisExp θ) (lewisExp θ).memory b univ hTold /
+      rhoAll (lewisExp θ) (lewisExp θ).memory b univ hWake ≤ 1 / 2
+```
+
+```lean
+/-- The hybrid bridge is certain on Sunday of waking (unlike `ElgaLewis.forwardAddress`). -/
+theorem hybrid_certain_wake :
+    CertainFor (lewisExp θ) (lewisExp θ).memory hybridBridge hSun .wake
+```
+
+
 ## `SOA/Papers/DeSe/Rules.lean`
 
 ```lean
@@ -5474,11 +8251,19 @@ def RL (P : Rule W S) : Prop := ∀ K K', K.worlds = K'.worlds → ∀ w, P.worl
 
 ```lean
 /-- **The synchronous case**, in a strong form: with at most one centre per world, the credence
-in worlds is the prior conditioned on the doxastic worlds. The centres of different worlds need
-not be simultaneous (see the module docstring). Equivalently: `P` has the world credence of
-`ht π` on every such set (`ht_world`). -/
+in worlds is Bayes on worlds, the prior conditioned on the doxastic worlds `K.worlds`. The
+centres of different worlds need not be simultaneous (see the module docstring). That the HT
+approach satisfies it is a lemma (`ht_sync`), not part of the definition. -/
 def SyncPrinciple (π : W → ℚ) (P : Rule W S) : Prop :=
-  ∀ K, K.Sync → ∀ w, P.world K w = if (K w).Nonempty then π w / htMass π K else 0
+  ∀ K, K.Sync → ∀ w, P.world K w = if w ∈ K.worlds then π w / ∑ w' ∈ K.worlds, π w' else 0
+```
+
+```lean
+/-- `SyncPrinciple` in terms of the normaliser `htMass` (the prior mass of the doxastic
+worlds). -/
+theorem syncPrinciple_iff {π : W → ℚ} {P : Rule W S} :
+    P.SyncPrinciple π ↔
+      ∀ K, K.Sync → ∀ w, P.world K w = if (K w).Nonempty then π w / htMass π K else 0
 ```
 
 ```lean
@@ -5612,7 +8397,9 @@ theorem ht_RL (π : W → ℚ) : (ht π : Rule W S).RL
 ```
 
 ```lean
-theorem ht_sync (π : W → ℚ) : (ht π : Rule W S).SyncPrinciple π := fun K _ w => ht_world π K w
+/-- The HT approach is Bayes on worlds on every synchronous information set (indeed on every
+information set: `ht_world`). -/
+theorem ht_sync (π : W → ℚ) : (ht π : Rule W S).SyncPrinciple π
 ```
 
 ```lean
@@ -5916,272 +8703,6 @@ theorem discounted_awake (θ ε : ℚ) :
 ```lean
 /-- The awakenings are not uniform. -/
 theorem not_uniform_awake : ¬ (awake : Evidence Coin Bool).Uniform
-```
-
-
-## `SOA/Papers/Dorr/Variant.lean`
-
-```lean
-theorem and is not proved. `lewis_not_supervenient` states exactly
-  what accepting it rules out. The sorites over weaker and weaker drugs is not formalised.
-```
-
-```lean
-/-- **Dorr's pentad.** For a regular credence over `H1, T1, T2`, the credence in heads is below
-the credence in heads given Monday. So (1) and (2) cannot both be `1/2`, or both be any other
-number, given (3), (4) and (5). -/
-theorem pentad {P : ElgaLewis.Centre → ℚ} (hpos : ∀ c, 0 < P c)
-    (hsum : P .H1 + P .T1 + P .T2 = 1) : P .H1 < P .H1 / (P .H1 + P .T1)
-```
-
-```lean
-/-- No regular credence satisfies (1)–(3) with a common value. -/
-theorem not_pentad (x : ℚ) :
-    ¬ ∃ P : ElgaLewis.Centre → ℚ, (∀ c, 0 < P c) ∧ P .H1 + P .T1 + P .T2 = 1 ∧ P .H1 = x ∧
-      P .H1 / (P .H1 + P .T1) = x
-```
-
-```lean
-/-- The stages of the variant. -/
-inductive Stage
-  /-- Sunday. -/
-  | sun
-  /-- Monday, the first minute after waking. -/
-  | mon0
-  /-- Monday, a minute later. -/
-  | mon1
-  /-- Tuesday, the first minute after waking. -/
-  | tue0
-  /-- Tuesday, a minute later. -/
-  | tue1
-  deriving DecidableEq
-```
-
-```lean
-/-- What a stage can observe. -/
-inductive Obs
-  /-- Sunday: the briefing. -/
-  | sunday
-  /-- An awakening. -/
-  | wake
-  /-- A minute has passed and no memories of an earlier awakening have returned. -/
-  | quiet
-  /-- The memories of Monday come flooding back. -/
-  | flood
-  deriving DecidableEq
-```
-
-```lean
-/-- Physical continuity. -/
-def bodyLineage : Lineage Stage where
-  parent
-    | .sun => none
-    | .mon0 => some .sun
-    | .mon1 => some .mon0
-    | .tue0 => some .mon1
-    | .tue1 => some .tue0
-  rank
-    | .sun => 0
-    | .mon0 => 1
-    | .mon1 => 2
-    | .tue0 => 3
-    | .tue1 => 4
-  rank_lt := by
-    rintro (_ | _ | _ | _ | _) p h <;> simp only [reduceCtorEq, Option.some.injEq] at h <;>
-      subst h <;> simp
-```
-
-```lean
-/-- Psychological continuity: on Tuesday she starts from Sunday's memories under either drug. -/
-def memLineage : Lineage Stage where
-  parent
-    | .sun => none
-    | .mon0 => some .sun
-    | .mon1 => some .mon0
-    | .tue0 => some .sun
-    | .tue1 => some .tue0
-  rank
-    | .sun => 0
-    | .mon0 => 1
-    | .mon1 => 2
-    | .tue0 => 3
-    | .tue1 => 4
-  rank_lt := by
-    rintro (_ | _ | _ | _ | _) p h <;> simp only [reduceCtorEq, Option.some.injEq] at h <;>
-      subst h <;> simp
-```
-
-```lean
-/-- What each stage observes: after a minute on Tuesday the weak drug (heads) lets Monday's
-memories return. -/
-def obs : Coin → Stage → Obs
-  | _, .sun => .sunday
-  | _, .mon0 => .wake
-  | _, .mon1 => .quiet
-  | _, .tue0 => .wake
-  | .H, .tue1 => .flood
-  | .T, .tue1 => .quiet
-```
-
-```lean
-/-- Dorr's variant with a coin of chance `θ` for heads. -/
-def dorrExp (θ : ℚ) : Experiment Coin Stage Obs where
-  prior
-    | .H => θ
-    | .T => 1 - θ
-  stages _ := univ
-  body _ := bodyLineage
-  memory _ := memLineage
-  obs := obs
-```
-
-```lean
-/-- Sunday. -/
-abbrev hSun : List Obs := [.sunday]
-```
-
-```lean
-/-- Just awakened: the time of `Q₋`. -/
-abbrev hWake : List Obs := [.sunday, .wake]
-```
-
-```lean
-/-- A minute later, no memories of Monday: the time of `Q`. -/
-abbrev hQuiet : List Obs := [.sunday, .wake, .quiet]
-```
-
-```lean
-/-- The information sets of the variant. -/
-theorem centres_dorr (c : Coin) :
-    centres (dorrExp θ) hSun c = {.sun} ∧ centres (dorrExp θ) hWake c = {.mon0, .tue0} ∧
-      centres (dorrExp θ) hQuiet c =
-        (match c with
-          | .H => {.mon1}
-          | .T => {.mon1, .tue1})
-```
-
-```lean
-/-- **At `Q₋` every world has two awakenings.** -/
-theorem uniform_Qminus : (centres (dorrExp θ) hWake).Uniform
-```
-
-```lean
-/-- **The Elga approach in the variant**: `θ` at `Q₋`, `θ / (2 - θ)` at `Q`. -/
-theorem elgaCred_dorr :
-    elgaCred (dorrExp θ) {.H} hWake = θ ∧ elgaCred (dorrExp θ) {.H} hQuiet = θ / (2 - θ)
-```
-
-```lean
-/-- **The HT approach in the variant**: `θ` at `Q₋` and still `θ` at `Q`. -/
-theorem htCred_dorr :
-    htCred (dorrExp θ) {.H} hWake = θ ∧ htCred (dorrExp θ) {.H} hQuiet = θ
-```
-
-```lean
-theorem threads_memory (c : Coin) :
-    threads (dorrExp θ) (dorrExp θ).memory c = {.mon1, .tue1}
-```
-
-```lean
-theorem stream_memory :
-    (∀ c, stream (dorrExp θ) (dorrExp θ).memory c .mon1 = hQuiet) ∧
-      stream (dorrExp θ) (dorrExp θ).memory .H .tue1 = [.sunday, .wake, .flood] ∧
-      stream (dorrExp θ) (dorrExp θ).memory .T .tue1 = hQuiet
-```
-
-```lean
-/-- The weights of a bridge on the four hypotheses `H1, H2, T1, T2`. -/
-abbrev wH1 (b : Bridge Coin Stage) : ℚ := b.sel .H .mon1
-```
-
-```lean
-/-- The weight of `H2`. -/
-abbrev wH2 (b : Bridge Coin Stage) : ℚ := b.sel .H .tue1
-```
-
-```lean
-/-- The weight of `T1`. -/
-abbrev wT1 (b : Bridge Coin Stage) : ℚ := b.sel .T .mon1
-```
-
-```lean
-/-- The weight of `T2`. -/
-abbrev wT2 (b : Bridge Coin Stage) : ℚ := b.sel .T .tue1
-```
-
-```lean
-theorem cred_wake (b : Bridge Coin Stage) :
-    cred (dorrExp θ) (dorrExp θ).memory b {.H} hWake =
-      θ * (wH1 b + wH2 b) / (θ * (wH1 b + wH2 b) + (1 - θ) * (wT1 b + wT2 b))
-```
-
-```lean
-theorem cred_quiet (b : Bridge Coin Stage) :
-    cred (dorrExp θ) (dorrExp θ).memory b {.H} hQuiet =
-      θ * wH1 b / (θ * wH1 b + (1 - θ) * (wT1 b + wT2 b))
-```
-
-```lean
-/-- **Dorr's argument.** A bridge on the variant that gives positive weight to the four
-hypotheses, is indifferent between the days in each world, and gives heads its chance at `Q₋`,
-gives heads `θ / (2 - θ)` at `Q`: `1/3` for a fair coin. -/
-theorem dorr_argument (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage}
-    (hb : b.PosOn (dorrExp θ) (dorrExp θ).memory) (indH : wH1 b = wH2 b) (indT : wT1 b = wT2 b)
-    (cal : cred (dorrExp θ) (dorrExp θ).memory b {.H} hWake = θ) :
-    cred (dorrExp θ) (dorrExp θ).memory b {.H} hQuiet = θ / (2 - θ)
-```
-
-```lean
-/-- **In the variant Lewis's rule is a thirder.** The census bridge satisfies the hypotheses of
-`dorr_argument`: heads has its chance on Sunday and at `Q₋`, and `θ / (2 - θ)` at `Q`. -/
-theorem dorr_census (h0 : 0 < θ) (h1 : θ < 1) :
-    cred (dorrExp θ) (dorrExp θ).memory (census (dorrExp θ) (dorrExp θ).memory) {.H} hWake = θ ∧
-      cred (dorrExp θ) (dorrExp θ).memory (census (dorrExp θ) (dorrExp θ).memory) {.H} hQuiet =
-        θ / (2 - θ)
-```
-
-```lean
-/-- **Indifference between the days is needed**: a bridge calibrated at `Q₋` that weighs `H2`
-three times `H1` gives heads `θ / (4 - 3θ)` at `Q`, not `θ / (2 - θ)`. -/
-theorem dorr_argument_needs_indifference (h0 : 0 < θ) (h1 : θ < 1) :
-    let b : Bridge Coin Stage := ⟨fun c s =>
-      match c, s with
-      | .H, .mon1 => 1 / 2
-      | .H, .tue1 => 3 / 2
-      | _, _ => 1⟩
-    cred (dorrExp θ) (dorrExp θ).memory b {.H} hWake = θ ∧
-      cred (dorrExp θ) (dorrExp θ).memory b {.H} hQuiet = θ / (4 - 3 * θ) ∧
-      θ / (4 - 3 * θ) ≠ θ / (2 - θ)
-```
-
-```lean
-/-- The state `Q` of the variant and the waking state of the original have the same number of
-awakenings in each world, and the same prior. -/
-theorem stageCount_eq (c : Coin) :
-    stageCount (dorrExp θ) c hQuiet = stageCount (lewisExp θ) c ElgaLewis.hWake ∧
-      (dorrExp θ).prior c = (lewisExp θ).prior c
-```
-
-```lean
-/-- The Elga approach gives the two states the same credence. -/
-theorem elga_supervenient :
-    elgaCred (dorrExp θ) {.H} hQuiet = elgaCred (lewisExp θ) {.H} ElgaLewis.hWake
-```
-
-```lean
-/-- The HT approach gives the two states the same credence. -/
-theorem ht_supervenient :
-    htCred (dorrExp θ) {.H} hQuiet = htCred (lewisExp θ) {.H} ElgaLewis.hWake
-```
-
-```lean
-/-- **Lewis's rule does not depend on the present evidence only.** The census bridge gives the
-state `Q` of the variant `θ / (2 - θ)` and the waking state of the original `θ`, although the
-two have the same prior and the same awakenings (`stageCount_eq`). Dorr's premise that the
-difference is immaterial is what the rule denies. -/
-theorem lewis_not_supervenient (h0 : 0 < θ) (h1 : θ < 1) :
-    cred (dorrExp θ) (dorrExp θ).memory (census (dorrExp θ) (dorrExp θ).memory) {.H} hQuiet ≠
-      credRule θ (census (lewisExp θ) (lewisExp θ).memory) {.H} ElgaLewis.hWake
 ```
 
 
@@ -6677,290 +9198,6 @@ theorem indepModel_ssa_shift :
 ```
 
 
-## `SOA/Papers/Halpern/Asynchrony.lean`
-
-```lean
-/-- The information set of a remembered history: in each world, the stages that remember
-exactly `h`. -/
-def centres (h : List α) : Evidence W S :=
-  fun w => (X.stages w).filter fun s => X.recall w s = h
-```
-
-```lean
-theorem card_centres (h : List α) (w : W) : (centres X h w).card = stageCount X w h := rfl
-```
-
-```lean
-/-- Stages are closed under memory: the stage whose memories a stage continues is a stage of
-the same world. -/
-def MemClosed : Prop :=
-  ∀ w s p, s ∈ X.stages w → (X.memory w).parent s = some p → p ∈ X.stages w
-```
-
-```lean
-/-- The HT credence in the run-based event `E` at the history `h`. -/
-def htCred (E : Finset W) (h : List α) : ℚ := ∑ w ∈ E, (ht X.prior).world (centres X h) w
-```
-
-```lean
-/-- The Elga credence in the run-based event `E` at the history `h`. -/
-def elgaCred (E : Finset W) (h : List α) : ℚ := ∑ w ∈ E, (elga X.prior).world (centres X h) w
-```
-
-```lean
-/-- **The Elga approach is SIA over stages.** -/
-theorem elgaCred_eq_sia (E : Finset W) (h : List α) : elgaCred X E h = sia X E h
-```
-
-```lean
-/-- **Lemma 3.1 for histories.** For a positive prior the two approaches give the same credence
-to every run-based event iff the worlds through `h` all have the same number of stages
-remembering `h`. -/
-theorem elgaCred_eq_htCred_iff (hπ : ∀ w, 0 < X.prior w) (h : List α) :
-    (∀ E, elgaCred X E h = htCred X E h) ↔ (centres X h).Uniform
-```
-
-```lean
-/-- **In the synchronous case there is one answer**, whatever has been forgotten. -/
-theorem elgaCred_eq_htCred_of_sync (hπ : ∀ w, 0 < X.prior w) {h : List α}
-    (hs : (centres X h).Sync) (E : Finset W) : elgaCred X E h = htCred X E h
-```
-
-```lean
-/-- Under `MemClosed` a stage that remembers `h ++ [a]` continues a stage that remembers `h`. -/
-theorem exists_recall_of_recall_append {h : List α} {a : α} (hc : MemClosed X) (hh : h ≠ [])
-    {w : W} {s : S} (hs : s ∈ X.stages w) (hr : X.recall w s = h ++ [a]) :
-    ∃ p ∈ X.stages w, X.recall w p = h
-```
-
-```lean
-/-- Under `MemClosed` one more observation opens no new world. -/
-theorem worlds_centres_append_subset {h : List α} {a : α} (hc : MemClosed X) (hh : h ≠ []) :
-    (centres X (h ++ [a])).worlds ⊆ (centres X h).worlds
-```
-
-```lean
-/-- **Theorem 4.2.** With stages closed under memory and a positive prior, the HT credence in a
-run-based event after one more observation is the earlier HT credence conditioned on the worlds
-still open: updating proceeds by conditioning. -/
-theorem htCred_append_singleton [DecidableEq W] (hπ : ∀ w, 0 < X.prior w) (hc : MemClosed X)
-    {h : List α} (hh : h ≠ []) (a : α) (E : Finset W) :
-    htCred X E (h ++ [a]) =
-      htCred X (E ∩ (centres X (h ++ [a])).worlds) h /
-        htCred X (centres X (h ++ [a])).worlds h
-```
-
-```lean
-/-- **Theorem 4.3 / Corollary 4.4 for histories.** If every world through `h` continues, and
-continues with one observation only, the HT credence at `h` is the mixture of the HT credences
-at the continuations `h ++ [a]`, weighted by the present credence of their worlds. -/
-theorem htCred_reflection [Fintype α] (hπ : ∀ w, 0 < X.prior w) (hc : MemClosed X) {h : List α}
-    (hh : h ≠ [])
-    (hpart : ∀ w ∈ (centres X h).worlds, ∃! a, w ∈ (centres X (h ++ [a])).worlds)
-    (E : Finset W) :
-    htCred X E h = ∑ a, htCred X (centres X (h ++ [a])).worlds h * htCred X E (h ++ [a])
-```
-
-```lean
-/-- The information sets of Lewis's experiment: Sunday, waking, told. -/
-theorem centres_lewis (c : Coin) :
-    centres (lewisExp θ) hSun c = {.sun} ∧
-      centres (lewisExp θ) hWake c =
-        (match c with
-          | .H => {.monWake}
-          | .T => {.monWake, .tueWake}) ∧
-      centres (lewisExp θ) hTold c = {.monTold}
-```
-
-```lean
-/-- Sunday and "told" are synchronous; waking is not. -/
-theorem sync_lewis :
-    (centres (lewisExp θ) hSun).Sync ∧ (centres (lewisExp θ) hTold).Sync ∧
-      ¬ (centres (lewisExp θ) hWake).Sync
-```
-
-```lean
-theorem memClosed_lewis : MemClosed (lewisExp θ)
-```
-
-```lean
-theorem worlds_lewis (h : List Obs)
-    (hh : ∀ c, (centres (lewisExp θ) h c).Nonempty) : (centres (lewisExp θ) h).worlds = univ
-```
-
-```lean
-/-- **The HT approach in Sleeping Beauty**: the chance of heads on Sunday, on waking, and after
-"it is Monday". -/
-theorem htCred_lewis :
-    htCred (lewisExp θ) {.H} hSun = θ ∧ htCred (lewisExp θ) {.H} hWake = θ ∧
-      htCred (lewisExp θ) {.H} hTold = θ
-```
-
-```lean
-/-- **The Elga approach in Sleeping Beauty**: `θ`, then `θ / (2 - θ)` on waking ("this forces the
-probability of `(r₁, 1)` to be `β / (2 - β)`"), then `θ` again. -/
-theorem elgaCred_lewis :
-    elgaCred (lewisExp θ) {.H} hSun = θ ∧ elgaCred (lewisExp θ) {.H} hWake = θ / (2 - θ) ∧
-      elgaCred (lewisExp θ) {.H} hTold = θ
-```
-
-```lean
-/-- **The Elga approach violates the Sure-Thing Principle and Reflection.** Waking is the only
-continuation of Sunday in both worlds, yet the credence in heads at waking is not the Sunday
-credence. ("Using the Elga approach, the probability of heads changes from 1/2 to 1/3 between
-time 0 and time 1, no matter what.") -/
-theorem elga_sureThing_fails (h0 : 0 < θ) (h1 : θ < 1) :
-    (centres (lewisExp θ) (hSun ++ [.wake])).worlds = (centres (lewisExp θ) hSun).worlds ∧
-      elgaCred (lewisExp θ) {.H} (hSun ++ [.wake]) ≠ elgaCred (lewisExp θ) {.H} hSun
-```
-
-```lean
-/-- The HT approach obeys Theorem 4.2 there: nothing is learned about the runs, and the
-credence stays. -/
-theorem htCred_lewis_wake (h0 : 0 < θ) (h1 : θ < 1) (E : Finset Coin) :
-    htCred (lewisExp θ) E (hSun ++ [.wake]) =
-      htCred (lewisExp θ) (E ∩ (centres (lewisExp θ) (hSun ++ [.wake])).worlds) hSun /
-        htCred (lewisExp θ) (centres (lewisExp θ) (hSun ++ [.wake])).worlds hSun
-```
-
-```lean
-/-- **Theorem 4.3 in Sleeping Beauty** (the hypotheses hold): waking is the one continuation of
-Sunday, so the HT credence on Sunday is the mixture, with weight one, of the HT credence on
-waking. -/
-theorem htCred_reflection_lewis (h0 : 0 < θ) (h1 : θ < 1) (E : Finset Coin) :
-    htCred (lewisExp θ) E hSun =
-      ∑ a, htCred (lewisExp θ) (centres (lewisExp θ) (hSun ++ [a])).worlds hSun *
-        htCred (lewisExp θ) E (hSun ++ [a])
-```
-
-```lean
-/-- A two-world experiment whose stages are not closed under memory: in world `true` the stage
-`1` continues the memories of stage `0`, which is not a stage of that world. -/
-def gapExp : Experiment Bool (Fin 2) Unit where
-  prior _ := 1 / 2
-  stages b := if b then {1} else {0}
-  body _ := ⟨fun s => if s = 1 then some 0 else none, fun s => s, by
-    intro s p h; split_ifs at h with hs; · cases h; subst hs; decide⟩
-  memory _ := ⟨fun s => if s = 1 then some 0 else none, fun s => s, by
-    intro s p h; split_ifs at h with hs; · cases h; subst hs; decide⟩
-  obs _ _ := ()
-```
-
-```lean
-/-- **Without `MemClosed` the conclusion of Theorem 4.2 fails**: a world is open after
-`[(), ()]` that was not open after `[()]`, so the later credence is not a conditioning of the
-earlier one. -/
-theorem not_memClosed_counterexample :
-    ¬ MemClosed gapExp ∧
-      htCred gapExp {true} ([()] ++ [()]) = 1 ∧ htCred gapExp {true} [()] = 0
-```
-
-```lean
-/-- The prior of `R₂`: the coin has chance `θ` of heads, and independently Beauty is told on
-Monday that it is Monday with chance `τ` (the second coordinate). The source's `α` is `τ`, with
-`θ = 1/2`: "`r₁` and `r₂` both get probability `(1 − α)/2`, while `r₁*` and `r₂*` both get
-probability `α/2`". -/
-def r2Prior (θ τ : ℚ) : Coin × Bool → ℚ
-  | (.H, false) => θ * (1 - τ)
-  | (.T, false) => (1 - θ) * (1 - τ)
-  | (.H, true) => θ * τ
-  | (.T, true) => (1 - θ) * τ
-```
-
-```lean
-/-- The information set "awake, not told the day" (`false` is Monday, `true` is Tuesday). It
-contains Tuesday of the run `r₂*` in which Beauty was told on Monday and has forgotten. -/
-def r2Awake : Evidence (Coin × Bool) Bool
-  | (.H, false) => {false}
-  | (.T, false) => {false, true}
-  | (.H, true) => ∅
-  | (.T, true) => {true}
-```
-
-```lean
-/-- The information set "told that it is Monday". -/
-def r2Told : Evidence (Coin × Bool) Bool
-  | (_, true) => {false}
-  | (_, false) => ∅
-```
-
-```lean
-theorem sum_r2 (f : Coin × Bool → ℚ) :
-    ∑ w, f w = f (.H, false) + f (.H, true) + (f (.T, false) + f (.T, true))
-```
-
-```lean
-/-- **Learning that it is Monday** gives heads its chance under the HT approach. -/
-theorem r2_learn (h0 : 0 < θ) (h1 : θ < 1) (t0 : 0 < τ) :
-    (ht (r2Prior θ τ)).world r2Told (.H, true) = θ
-```
-
-```lean
-/-- **Given that it is Monday**, in the untold state and with the uniform split, heads has
-`2θ / (1 + θ)`: `2/3` for a fair coin. The probability of heads given Monday is not the
-probability of heads on learning Monday. -/
-theorem r2_given (h0 : 0 < θ) (h1 : θ < 1) (t1 : τ < 1) :
-    ht (r2Prior θ τ) r2Awake (.H, false) false /
-        (ht (r2Prior θ τ) r2Awake (.H, false) false + ht (r2Prior θ τ) r2Awake (.T, false) false) =
-      2 * θ / (1 + θ)
-```
-
-```lean
-/-- **The untold waking state under the HT approach**: the credence in heads is
-`θ (1 - τ) / (1 - θ τ)`. -/
-theorem r2_untold :
-    (ht (r2Prior θ τ)).world r2Awake (.H, false) + (ht (r2Prior θ τ)).world r2Awake (.H, true) =
-      θ * (1 - τ) / (1 - θ * τ)
-```
-
-```lean
-/-- It is below the chance of heads as soon as being told has positive chance: the source's
-"you also ascribe probability 1/2 to heads when you are woken up" holds only for `τ = 0`. -/
-theorem r2_untold_lt (h0 : 0 < θ) (h1 : θ < 1) (t0 : 0 < τ) (t1 : τ < 1) :
-    θ * (1 - τ) / (1 - θ * τ) < θ
-```
-
-```lean
-/-- A fair book: both bets have zero expectation at the agent's credences in heads (`p` on
-Sunday, `q` at an awakening), and the wallet loses whatever the coin. -/
-def FairBook (m : Wallet) (p q : ℚ) (u₀ u₁ : Bet) : Prop :=
-  p * u₀ .H + (1 - p) * u₀ .T = 0 ∧ q * u₁ .H + (1 - q) * u₁ .T = 0 ∧
-    utility m u₀ u₁ .H < 0 ∧ utility m u₀ u₁ .T < 0
-```
-
-```lean
-/-- **Hitchcock's book as Halpern states it**: Sunday, pay `15` for `30` on tails; at each
-awakening, pay `10` for `20` on heads. Paid at every awakening, it takes `5` from the waking
-halfer whatever the coin. -/
-theorem hitchcock_fairBook :
-    FairBook Wallet.oneBody (1 / 2) (1 / 2)
-      (fun c => match c with | .H => -15 | .T => 15)
-      (fun c => match c with | .H => 10 | .T => -10)
-```
-
-```lean
-/-- **Halpern's book**: Sunday, pay `15` for `30` on heads; at each awakening, pay `20` for `30`
-on tails, "with the understanding that the bet pays off only once in each trial". The second
-bet is fair to an agent who gives tails `2/3` on waking, and she loses `5` whatever the coin. -/
-theorem halpern_book :
-    FairBook Wallet.selfish (1 / 2) (1 / 3)
-      (fun c => match c with | .H => 15 | .T => -15)
-      (fun c => match c with | .H => -20 | .T => 10)
-```
-
-```lean
-/-- Neither book works in the other accounting: paid once per trial, Hitchcock's bets leave the
-halfer even on tails; paid at every awakening, Halpern's leave the thirder ahead on tails. -/
-theorem books_do_not_transfer :
-    ¬ FairBook Wallet.selfish (1 / 2) (1 / 2)
-        (fun c => match c with | .H => -15 | .T => 15)
-        (fun c => match c with | .H => 10 | .T => -10) ∧
-      ¬ FairBook Wallet.oneBody (1 / 2) (1 / 3)
-        (fun c => match c with | .H => 15 | .T => -15)
-        (fun c => match c with | .H => -20 | .T => 10)
-```
-
-
 ## `SOA/Papers/Incubator/Machine.lean`
 
 ```lean
@@ -7408,142 +9645,6 @@ class made only of my copies the conclusion is false (`census_eq_cond`); under S
 ```
 
 ```lean
-theorem prior_ne_top (w : W) : E.prior w ≠ ⊤
-```
-
-```lean
-/-- The world prior, as a measure. -/
-noncomputable def priorMeasure : Measure W := ∑ w, E.prior w • Measure.dirac w
-```
-
-```lean
-theorem priorMeasure_singleton (w : W) : E.priorMeasure {w} = E.prior w
-```
-
-```lean
-theorem lintegral_priorMeasure (f : W → ℝ≥0∞) :
-    ∫⁻ w, f w ∂E.priorMeasure = ∑ w, E.prior w * f w
-```
-
-```lean
-theorem integral_priorMeasure (f : W → ℝ) :
-    ∫ w, f w ∂E.priorMeasure = ∑ w, (E.prior w).toReal * f w
-```
-
-```lean
-/-- **Olum's `tilt` is the size-biased law.** -/
-theorem tilt_eq_sizeBiased (n : W → ℝ≥0) (w : W) :
-    tilt E.prior (fun w => n w) w = sizeBiased E.priorMeasure n {w}
-```
-
-```lean
-theorem Bridge.emitIn_ne_top (b : E.Bridge) (w : W) (a : α) : b.emitIn w a ≠ ⊤
-```
-
-```lean
-/-- The size by which the bridge `b` reweights the world `w` on the evidence `a`: the
-probability that the stream it outputs in `w` shows `a`. -/
-noncomputable def Bridge.size (b : E.Bridge) (a : α) (w : W) : ℝ≥0 := (b.emitIn w a).toNNReal
-```
-
-```lean
-/-- The posterior over worlds of the bridge `b` after the evidence `a`. -/
-noncomputable def Bridge.worldPosterior (b : E.Bridge) (a : α) : Measure W :=
-  sizeBiased E.priorMeasure (b.size a)
-```
-
-```lean
-/-- **Every bridge size-biases the world prior**: the posterior weight of a world in
-`SOA.Stream.posterior` is its mass under the size-biased law. -/
-theorem Bridge.posterior_obs_eq_worldPosterior (b : E.Bridge) (w : W) (a : α) :
-    posterior E.prior b.obs w [a] = b.worldPosterior a {w}
-```
-
-```lean
-/-- **The shift of any bridge**: the posterior probability of `X` exceeds the prior by
-`cov[1_X, size] / E[size]`. -/
-theorem Bridge.worldPosterior_real_sub (b : E.Bridge) (a : α) (X : Set W)
-    (hpos : 0 < ∫ w, (b.size a w : ℝ) ∂E.priorMeasure) :
-    (b.worldPosterior a).real X - E.priorMeasure.real X =
-      cov[X.indicator 1, fun w => (b.size a w : ℝ); E.priorMeasure] /
-        ∫ w, (b.size a w : ℝ) ∂E.priorMeasure
-```
-
-```lean
-/-- **A mixture of two bridges** (prior weights `a₀`, `a₁`) gives the mixture of the two world
-posteriors, with weights proportional to `aᵢ` times the probability that bridge `i` shows the
-evidence. -/
-theorem Bridge.worldPosterior_mix (b₀ b₁ : E.Bridge) (a : α) {a₀ a₁ : ℝ≥0} (ha₀ : a₀ ≠ 0)
-    (ha₁ : a₁ ≠ 0) (h₀ : ∫⁻ w, b₀.size a w ∂E.priorMeasure ≠ 0)
-    (h₁ : ∫⁻ w, b₁.size a w ∂E.priorMeasure ≠ 0) :
-    sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) =
-      ((a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure) /
-          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
-          b₀.worldPosterior a +
-        ((a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure) /
-          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
-          b₁.worldPosterior a
-```
-
-```lean
-/-- The mixture of the previous theorem is the world posterior of the mixture of the two
-bridges in `SOA.Stream.posterior` (`Experiment.posterior_obs_mix`). -/
-theorem posterior_obs_mix_eq_sizeBiased (b₀ b₁ : E.Bridge) (a₀ a₁ : ℝ≥0) (w : W) (a : α) :
-    ∑ i : Bool, posterior (fun iw : Bool × W => (bif iw.1 then (a₁ : ℝ≥0∞) else a₀) * E.prior iw.2)
-        (fun iw => (bif iw.1 then b₁ else b₀).obs iw.2) (i, w) [a] =
-      sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) {w}
-```
-
-```lean
-/-- The number of observers in the world `w` whose evidence is `a`: the copies of me. -/
-def count (a : α) (w : W) : ℕ := #{o ∈ E.alive w | E.reveal w o = a}
-```
-
-```lean
-/-- The number of observers in the world `w`. -/
-def pop (w : W) : ℕ := #(E.alive w)
-```
-
-```lean
-/-- The event "somebody with the evidence `a` exists". -/
-def evidence (a : α) : Set W := {w | E.count a w ≠ 0}
-```
-
-```lean
-theorem count_le_pop (a : α) (w : W) : E.count a w ≤ E.pop w
-```
-
-```lean
-theorem emitIn_aux (a : α) (w : W) (c : ℝ≥0∞) :
-    ∑ o, (if E.reveal w o = a then (if o ∈ E.alive w then c else 0) else 0) =
-      E.count a w * c
-```
-
-```lean
-theorem emitIn_addressBridge (a : α) (w : W) :
-    E.addressBridge.emitIn w a = E.count a w / Fintype.card O
-```
-
-```lean
-theorem emitIn_censusBridge (a : α) (w : W) :
-    E.censusBridge.emitIn w a = E.count a w / E.pop w
-```
-
-```lean
-/-- **The address bridge (SIA) size-biases by the number of observers with my evidence.** -/
-theorem worldPosterior_address [Nonempty O] (a : α) :
-    E.addressBridge.worldPosterior a =
-      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0))
-```
-
-```lean
-/-- **The census bridge (SSA) size-biases by the share of the observers with my evidence.** -/
-theorem worldPosterior_census (a : α) :
-    E.censusBridge.worldPosterior a =
-      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0) / E.pop w)
-```
-
-```lean
 theorem indicator_evidence_count (a : α) :
     (E.evidence a).indicator (fun w => (E.count a w : ℝ≥0)) = fun w => (E.count a w : ℝ≥0)
 ```
@@ -7572,15 +9673,6 @@ theorem address_shift (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) �
 ```
 
 ```lean
-/-- The shift is zero iff the property and my multiplicity are uncorrelated given the
-evidence. -/
-theorem address_shift_eq_zero_iff (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
-    (E.addressBridge.worldPosterior a).real X = (E.priorMeasure[|E.evidence a]).real X ↔
-      cov[X.indicator 1, fun w => ((E.count a w : ℝ≥0) : ℝ);
-        E.priorMeasure[|E.evidence a]] = 0
-```
-
-```lean
 /-- **Mariven's step 1 is an iff.** For `0 < P(X | e) < 1`, the address bridge raises the
 credence in `X` iff my expected multiplicity is larger given `X` than given not-`X` (both given
 the evidence). -/
@@ -7590,16 +9682,6 @@ theorem address_shift_pos_iff (a : α) (X : Set W) (he : E.priorMeasure (E.evide
     (E.priorMeasure[|E.evidence a]).real X < (E.addressBridge.worldPosterior a).real X ↔
       ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|Xᶜ] <
         ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|X]
-```
-
-```lean
-/-- **The odds form.** The address bridge multiplies the odds of `X` given the evidence by the
-ratio of my expected multiplicities given `X` and given not-`X`. -/
-theorem address_odds (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
-    (E.addressBridge.worldPosterior a).real X / (E.addressBridge.worldPosterior a).real Xᶜ =
-      (E.priorMeasure[|E.evidence a]).real X / (E.priorMeasure[|E.evidence a]).real Xᶜ *
-        ((∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|X]) /
-          ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|Xᶜ])
 ```
 
 ```lean
@@ -7798,375 +9880,6 @@ theorem directional_sign_of_main_effect (hs : MeasurableSet s) (h0 : 0 < μ.real
     (hw : |withinCov μ s X Y| < |betweenCov μ s X Y|) :
     SignType.sign cov[X, Y; μ] =
       SignType.sign cov[s.indicator 1, X; μ] * SignType.sign cov[s.indicator 1, Y; μ]
-```
-
-
-## `SOA/Papers/Meacham/Compartmentalized.lean`
-
-```lean
-/-- The hypothetical prior of a world: the sum of the priors of its centres. -/
-def worldPrior (hp : W → S → ℚ) (A : Evidence W S) (w : W) : ℚ := ∑ s ∈ A w, hp w s
-```
-
-```lean
-/-- Compartmentalized conditionalization on the hypothetical prior `hp` over the centres `A`. -/
-def compHP (hp : W → S → ℚ) (A : Evidence W S) : Rule W S := comp (worldPrior hp A) hp
-```
-
-```lean
-/-- **With no evidence, compartmentalized conditionalization returns the hypothetical priors**
-(footnote 11). -/
-theorem compHP_top {hp : W → S → ℚ} {A : Evidence W S} (hpos : ∀ w, ∀ s ∈ A w, 0 < hp w s)
-    (hsum : ∑ w, worldPrior hp A w = 1) {w : W} {s : S} (hs : s ∈ A w) :
-    compHP hp A A w s = hp w s
-```
-
-```lean
-/-- **The equal-split rule does not return the priors**: one world, two centres with priors
-`1/3` and `2/3`; splitting the world equally gives `1/2`. -/
-theorem ht_top_ne :
-    let hp : Unit → Bool → ℚ := fun _ b => if b then 2 / 3 else 1 / 3
-    let A : Evidence Unit Bool := fun _ => {false, true}
-    ht (worldPrior hp A) A () false = 1 / 2 ∧ hp () false = 1 / 3
-```
-
-```lean
-/-- **The credence of compartmentalized conditionalization in worlds obeys the Relevance-Limiting
-Thesis**, for every positive centred prior: "a subject's credence in worlds … only changes when
-she gains or loses doxastic worlds". -/
-theorem comp_RL (π : W → ℚ) {hp : W → S → ℚ} (hpos : ∀ w s, 0 < hp w s) : (comp π hp).RL
-```
-
-```lean
-/-- "A subject with just two doxastic worlds, `A` and `B`, with two doxastic alternatives at
-each world." -/
-def two : Evidence Bool Bool := fun _ => {false, true}
-```
-
-```lean
-/-- "One of her alternatives at `A` is eliminated." (`A` is `true`.) -/
-def twoMinus : Evidence Bool Bool := fun w => if w then {false} else {false, true}
-```
-
-```lean
-/-- **Meacham's example.** After an alternative at `A` is eliminated, conditionalization on
-worlds keeps `1/2` for `A`, and centered conditionalization moves it to `1/3`. -/
-theorem meacham_example :
-    (ht fun _ : Bool => (1 / 2 : ℚ)).world twoMinus true = 1 / 2 ∧
-      (elga fun _ : Bool => (1 / 2 : ℚ)).world twoMinus true = 1 / 3 ∧
-      (elga fun _ : Bool => (1 / 2 : ℚ)).world two true = 1 / 2
-```
-
-```lean
-/-- A dogmatic rule on two worlds: all credence on the first open world, and in it on the first
-compatible centre. -/
-def dogmatic : Rule Bool Bool := fun K w s =>
-  if w = (if (K false).Nonempty then false else true) ∧
-      s = (if false ∈ K (if (K false).Nonempty then false else true) then false else true) ∧
-      s ∈ K w then 1 else 0
-```
-
-```lean
-/-- **Regularity is needed for the incompatibility**: the dogmatic rule satisfies centered
-conditionalization and the Relevance-Limiting Thesis on every information set, `two` included.
-It gives three of the four alternatives of `two` credence zero. -/
-theorem dogmatic_CC_RL : dogmatic.CC ∧ dogmatic.RL ∧ dogmatic two false true = 0
-```
-
-```lean
-/-- The clock: at 9:00 the alternatives are the centres `false`, at 9:01 the centres `true`. -/
-def clock (t : Bool) : Evidence Bool Bool := fun _ => {t}
-```
-
-```lean
-/-- **Centered conditionalization without a Continuity Principle**: with equal priors in the
-9:00 alternatives, the credence in world `A` at 9:01 can be any `x` in `(0, 1)`. -/
-theorem cc_clock {x : ℚ} :
-    ∃ hp : Bool → Bool → ℚ, hp true false = hp false false ∧
-      (cc hp).world (clock false) true = 1 / 2 ∧ (cc hp).world (clock true) true = x
-```
-
-```lean
-/-- **The Continuity Principle for centered conditionalization**: if the priors of the new
-alternatives are a common multiple of the priors of the old ones, the credences in worlds are
-carried over. -/
-theorem cc_continuity {W S : Type*} [Fintype W] [DecidableEq S] {hp : W → S → ℚ}
-    {K K' : Evidence W S} {c : ℚ} (hc : c ≠ 0)
-    (h : ∀ w, ∑ s ∈ K' w, hp w s = c * ∑ s ∈ K w, hp w s) (w : W) :
-    (cc hp).world K' w = (cc hp).world K w
-```
-
-```lean
-theorem cc_lewis (hp : Coin → Stage → ℚ) (θ : ℚ) :
-    (cc hp).world (centres (lewisExp θ) hSun) .H = hp .H .sun / (hp .H .sun + hp .T .sun) ∧
-      (cc hp).world (centres (lewisExp θ) hWake) .H =
-        hp .H .monWake / (hp .H .monWake + (hp .T .monWake + hp .T .tueWake)) ∧
-      (cc hp).world (centres (lewisExp θ) hTold) .H =
-        hp .H .monTold / (hp .H .monTold + hp .T .monTold)
-```
-
-```lean
-/-- **Elga's account** (§5): centered conditionalization, the Principal Principle on Sunday,
-Elga's Indifference Principle (`ind`) and Elga's Continuity Principle (`c₁`: Monday's
-alternatives continue Sunday's; `c₂`: the told alternatives continue Monday's). On waking the
-credence in heads is `θ / (2 - θ)`, and after "it is Monday" it is `θ`. -/
-theorem elga_account (h0 : 0 < θ) (h1 : θ < 1) (hpos : ∀ c s, 0 < hp c s)
-    (pp : (cc hp).world (centres (lewisExp θ) hSun) .H = θ)
-    (c₁ : hp .H .monWake * hp .T .sun = hp .T .monWake * hp .H .sun)
-    (c₂ : hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake)
-    (ind : hp .T .monWake = hp .T .tueWake) :
-    (cc hp).world (centres (lewisExp θ) hWake) .H = θ / (2 - θ) ∧
-      (cc hp).world (centres (lewisExp θ) hTold) .H = θ
-```
-
-```lean
-/-- **Lewis's account** (§6): centered conditionalization, the Principal Principle on Sunday,
-Elga's Indifference Principle, the No-Increase Principle (`noInc`: the new alternative at the
-tails world leaves the credence in tails unchanged) and continuity from waking to being told
-(`c₂`). On waking the credence in heads is `θ`, and after "it is Monday" it is `2θ / (1 + θ)`. -/
-theorem lewis_account (h0 : 0 < θ) (h1 : θ < 1) (hpos : ∀ c s, 0 < hp c s)
-    (pp : (cc hp).world (centres (lewisExp θ) hSun) .H = θ)
-    (noInc : (cc hp).world (centres (lewisExp θ) hWake) .H =
-      (cc hp).world (centres (lewisExp θ) hSun) .H)
-    (c₂ : hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake)
-    (ind : hp .T .monWake = hp .T .tueWake) :
-    (cc hp).world (centres (lewisExp θ) hWake) .H = θ ∧
-      (cc hp).world (centres (lewisExp θ) hTold) .H = 2 * θ / (1 + θ)
-```
-
-```lean
-/-- **Meacham's account** (§4): compartmentalized conditionalization and the Principal Principle.
-The credence in heads is `θ` on Sunday, on waking and after "it is Monday", for every positive
-centred prior; on waking the credence in tails is divided between Monday and Tuesday in
-proportion to their priors. -/
-theorem meacham_account {π : Coin → ℚ} (hH : π .H = θ) (hT : π .T = 1 - θ)
-    (hpos : ∀ c s, 0 < hp c s) :
-    (comp π hp).world (centres (lewisExp θ) hSun) .H = θ ∧
-      (comp π hp).world (centres (lewisExp θ) hWake) .H = θ ∧
-      (comp π hp).world (centres (lewisExp θ) hTold) .H = θ ∧
-      comp π hp (centres (lewisExp θ) hWake) .T .monWake =
-        (1 - θ) * (hp .T .monWake / (hp .T .monWake + hp .T .tueWake))
-```
-
-```lean
-/-- **Lewis's account as self-sampling with a fixed reference class.** With the awakenings as
-reference class, `DeSe.ssa` gives heads `θ` on waking and `2θ / (1 + θ)` on the centred evidence
-"it is Monday" (the Monday awakening of each world): the values of `lewis_account` and of
-`ElgaLewis.lewis_argument`. -/
-theorem lewis_ssa (h0 : 0 < θ) :
-    (ssa (lewisExp θ).prior (centres (lewisExp θ) hWake)).world (centres (lewisExp θ) hWake) .H =
-        θ ∧
-      (ssa (lewisExp θ).prior (centres (lewisExp θ) hWake)).world (fun _ => {.monWake}) .H =
-        2 * θ / (1 + θ)
-```
-
-```lean
-/-- Hypothetical priors satisfying the premises of Elga's account: every centre of a world gets
-the chance of the world. -/
-theorem elga_account_inst (h0 : 0 < θ) (h1 : θ < 1) :
-    let hp : Coin → Stage → ℚ := fun c _ => (lewisExp θ).prior c
-    (∀ c s, 0 < hp c s) ∧ (cc hp).world (centres (lewisExp θ) hSun) .H = θ ∧
-      hp .H .monWake * hp .T .sun = hp .T .monWake * hp .H .sun ∧
-      hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake ∧
-      hp .T .monWake = hp .T .tueWake
-```
-
-```lean
-/-- Hypothetical priors satisfying the premises of Lewis's account: the chance of the world on
-Sunday, and afterwards the chance of the world divided among its awakenings. -/
-theorem lewis_account_inst (h0 : 0 < θ) (h1 : θ < 1) :
-    let hp : Coin → Stage → ℚ := fun c s =>
-      match c, s with
-      | .T, .monWake => (1 - θ) / 2
-      | .T, .monTold => (1 - θ) / 2
-      | .T, .tueWake => (1 - θ) / 2
-      | .T, .sun => 1 - θ
-      | .H, _ => θ
-    (∀ c s, 0 < hp c s) ∧ (cc hp).world (centres (lewisExp θ) hSun) .H = θ ∧
-      (cc hp).world (centres (lewisExp θ) hWake) .H =
-        (cc hp).world (centres (lewisExp θ) hSun) .H ∧
-      hp .H .monTold * hp .T .monWake = hp .T .monTold * hp .H .monWake ∧
-      hp .T .monWake = hp .T .tueWake
-```
-
-```lean
-/-- Two worlds: the strange world `true`, with `m` subjectively indistinguishable alternatives
-(you and `m - 1` brains in vats), and the normal world `false`, with one. -/
-def alts (m : ℕ) : Evidence Bool ℕ := fun w => if w then Finset.range m else Finset.range 1
-```
-
-```lean
-/-- The prior: `p` for the strange world. -/
-def strange (p : ℚ) : Bool → ℚ := fun w => if w then p else 1 - p
-```
-
-```lean
-theorem alts_le {m M : ℕ} (h : m ≤ M) : alts m ≤ alts M
-```
-
-```lean
-/-- **Elga's account**: the credence in a world goes up and down with its number of
-alternatives. -/
-theorem alts_elga (p : ℚ) (m : ℕ) :
-    (elga (strange p)).world (alts m) true = p * m / (p * m + (1 - p))
-```
-
-```lean
-/-- **Lewis's account**: with the reference class fixed when there were `M` alternatives, the
-credence in the world is weighed by the fraction `m / M` that remains. -/
-theorem alts_ssa (p : ℚ) {m M : ℕ} (h : m ≤ M) :
-    (ssa (strange p) (alts M)).world (alts m) true =
-      p * m / M / (p * m / M + (1 - p))
-```
-
-```lean
-/-- No-Increase: on the reference class itself the credence is the prior. -/
-theorem alts_ssa_self {M : ℕ} (hM : 0 < M) :
-    (ssa (strange p) (alts M)).world (alts M) true = p
-```
-
-```lean
-/-- **Meacham's account**: the credence does not depend on the number of alternatives. -/
-theorem alts_ht (p : ℚ) {m : ℕ} (hm : 0 < m) : (ht (strange p)).world (alts m) true = p
-```
-
-```lean
-/-- **Appendix A, the Many Brains Argument.** On Elga's account, with `t + 1` alternatives at the
-duplicating world at time `t`, `cr_t(D) = p (t+1) / (p (t+1) + (1 - p))`. -/
-theorem manyBrains (p : ℚ) (t : ℕ) :
-    (elga (strange p)).world (alts (t + 1)) true = p * (t + 1) / (p * (t + 1) + (1 - p))
-```
-
-```lean
-/-- "Your credence in this hypothesis should be constantly increasing and will converge to 1." -/
-theorem manyBrains_tendsto (h0 : 0 < p) (h1 : p < 1) {ε : ℚ} (hε : 0 < ε) :
-    ∃ T : ℕ, ∀ t ≥ T, 1 - ε < (elga (strange p)).world (alts (t + 1)) true
-```
-
-```lean
-/-- **Appendix B, the Sadistic Scientists Argument.** On Lewis's account, after `n` brains are
-created (No-Increase) and destroyed again (conditionalization), the credence in the world where
-this happens is `p / (p + (1 - p) (n + 1))`. -/
-theorem sadisticScientists (p : ℚ) (n : ℕ) :
-    (ssa (strange p) (alts (n + 1))).world (alts 1) true = p / (p + (1 - p) * (n + 1))
-```
-
-```lean
-/-- "As each second passes, your credence that you are in such a world will decrease and
-converge to 0": in the number `n` of brains. -/
-theorem sadisticScientists_tendsto (h0 : 0 < p) (h1 : p < 1) {ε : ℚ} (hε : 0 < ε) :
-    ∃ N : ℕ, ∀ n ≥ N, (ssa (strange p) (alts (n + 1))).world (alts 1) true < ε
-```
-
-```lean
-/-- **Up-and-Down on Elga's account**: after `d` days the credence in tails is the Elga credence
-with `1 + d a` alternatives. -/
-theorem upDown_elga (p : ℚ) (a d : ℕ) :
-    (elga (strange p)).world (alts (1 + d * a)) true =
-      p * (1 + d * a) / (p * (1 + d * a) + (1 - p))
-```
-
-```lean
-/-- "Your credence that the coin came up tails will converge to 1." -/
-theorem upDown_elga_tendsto (h0 : 0 < p) (h1 : p < 1) {a : ℕ} (ha : 0 < a) {ε : ℚ} (hε : 0 < ε) :
-    ∃ D : ℕ, ∀ d ≥ D, 1 - ε < (elga (strange p)).world (alts (1 + d * a)) true
-```
-
-```lean
-/-- **Up-and-Down on Meacham's account**: the credence in tails stays `p`. -/
-theorem upDown_ht (p : ℚ) (a d : ℕ) : (ht (strange p)).world (alts (1 + d * a)) true = p
-```
-
-```lean
-/-- One day on Lewis's account, in odds. At noon the reference class becomes the `M`
-alternatives then present and the credence `q` is kept (No-Increase); at midnight `m` remain and
-the credence is conditionalized: the odds of the world are multiplied by `m / M`. -/
-theorem odds_alts_ssa {q : ℚ} (q0 : 0 < q) (q1 : q < 1) {m M : ℕ} (hm : 0 < m) (h : m ≤ M) :
-    (ssa (strange q) (alts M)).world (alts m) true /
-        (1 - (ssa (strange q) (alts M)).world (alts m) true) =
-      q / (1 - q) * (m / M)
-```
-
-```lean
-/-- The odds of tails on Lewis's account at the start of day `d`, from prior odds `k`: each day
-they are multiplied by the fraction `(1 + (d+1) a) / (1 + d a + 2a)` of the noon alternatives
-that survive midnight (`odds_alts_ssa`). -/
-def lewisOdds (a : ℕ) (k : ℚ) : ℕ → ℚ
-  | 0 => k
-  | d + 1 => lewisOdds a k d * ((1 + (d + 1) * a) / (1 + d * a + 2 * a))
-```
-
-```lean
-/-- The daily factor of `lewisOdds` is the one of `odds_alts_ssa`, with `m = 1 + (d+1) a` and
-`M = 1 + d a + 2a`. -/
-theorem lewisOdds_step {q : ℚ} (q0 : 0 < q) (q1 : q < 1) (a d : ℕ) :
-    (ssa (strange q) (alts (1 + d * a + 2 * a))).world (alts (1 + (d + 1) * a)) true /
-        (1 - (ssa (strange q) (alts (1 + d * a + 2 * a))).world (alts (1 + (d + 1) * a)) true) =
-      q / (1 - q) * ((1 + (d + 1) * a) / (1 + d * a + 2 * a))
-```
-
-```lean
-/-- **Up-and-Down on Lewis's account**: the daily factors telescope. After `d` days the odds of
-tails are `k (1 + a) / (1 + (d + 1) a)`. -/
-theorem upDown_lewis (a : ℕ) (k : ℚ) (d : ℕ) :
-    lewisOdds a k d = k * (1 + a) / (1 + (d + 1) * a)
-```
-
-```lean
-/-- "Your credence that the coin came up heads will converge to 1": the odds of tails tend to
-zero. -/
-theorem upDown_lewis_tendsto {a : ℕ} (ha : 0 < a) (k : ℚ) {ε : ℚ} (hε : 0 < ε) :
-    ∃ D : ℕ, ∀ d ≥ D, lewisOdds a k d < ε
-```
-
-```lean
-/-- The colour of the room (`false` is black): on tails Monday is black and Tuesday white; on
-heads a second fair coin `t` decides. -/
-def roomCol : Coin → Bool → Bool → Bool := fun c t s =>
-  match c with
-  | .H => t
-  | .T => s
-```
-
-```lean
-theorem card_room (c : Coin) (t col : Bool) :
-    ((awake c).filter fun s => roomCol c t s = col).card =
-      match c with
-      | .H => if t = col then 1 else 0
-      | .T => 1
-```
-
-```lean
-/-- The rooms are a tagging of the awakenings at rate `1/2`. -/
-theorem room_tagging : Tagging (fun _ : Bool => (1 / 2 : ℚ)) awake roomCol (1 / 2) where
-  pos _
-```
-
-```lean
-/-- **Compartmentalized conditionalization in the rooms**: with eyes closed the credence in
-heads is `θ`; after seeing either colour it is `θ / (2 - θ)`: "your credence in heads/tails
-will become 1/3 / 2/3". -/
-theorem room_comp (c : Bool) :
-    ∑ t, (ht (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world (untagged awake) (.H, t) = θ ∧
-      ∑ t, (ht (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world
-        (tagged awake roomCol c) (.H, t) = θ / (2 - θ)
-```
-
-```lean
-/-- **Elga's account in the rooms**: `θ / (2 - θ)` before and after. -/
-theorem room_elga (c : Bool) :
-    ∑ t, (elga (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world (untagged awake) (.H, t) =
-        θ / (2 - θ) ∧
-      ∑ t, (elga (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ))).world
-        (tagged awake roomCol c) (.H, t) = θ / (2 - θ)
-```
-
-```lean
-/-- **Lewis's account in the rooms**: with the awakenings as reference class the credence in
-heads is `θ` before and after the room is seen. -/
-theorem room_lewis (h0 : 0 < θ) (h1 : θ < 1) (c : Bool) :
-    ∑ t, (ssa (tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ)) (untagged awake)).world
-      (tagged awake roomCol c) (.H, t) = θ
 ```
 
 
@@ -9396,6 +11109,142 @@ theorem posterior_obs_mix (b₀ b₁ : E.Bridge) (a₀ a₁ : ℝ≥0∞) (w : W
 ```
 
 ```lean
+theorem prior_ne_top (w : W) : E.prior w ≠ ⊤
+```
+
+```lean
+/-- The world prior, as a measure. -/
+noncomputable def priorMeasure : Measure W := ∑ w, E.prior w • Measure.dirac w
+```
+
+```lean
+theorem priorMeasure_singleton (w : W) : E.priorMeasure {w} = E.prior w
+```
+
+```lean
+theorem lintegral_priorMeasure (f : W → ℝ≥0∞) :
+    ∫⁻ w, f w ∂E.priorMeasure = ∑ w, E.prior w * f w
+```
+
+```lean
+theorem integral_priorMeasure (f : W → ℝ) :
+    ∫ w, f w ∂E.priorMeasure = ∑ w, (E.prior w).toReal * f w
+```
+
+```lean
+/-- **Olum's `tilt` is the size-biased law.** -/
+theorem tilt_eq_sizeBiased (n : W → ℝ≥0) (w : W) :
+    tilt E.prior (fun w => n w) w = sizeBiased E.priorMeasure n {w}
+```
+
+```lean
+theorem Bridge.emitIn_ne_top (b : E.Bridge) (w : W) (a : α) : b.emitIn w a ≠ ⊤
+```
+
+```lean
+/-- The size by which the bridge `b` reweights the world `w` on the evidence `a`: the
+probability that the stream it outputs in `w` shows `a`. -/
+noncomputable def Bridge.size (b : E.Bridge) (a : α) (w : W) : ℝ≥0 := (b.emitIn w a).toNNReal
+```
+
+```lean
+/-- The posterior over worlds of the bridge `b` after the evidence `a`. -/
+noncomputable def Bridge.worldPosterior (b : E.Bridge) (a : α) : Measure W :=
+  sizeBiased E.priorMeasure (b.size a)
+```
+
+```lean
+/-- **Every bridge size-biases the world prior**: the posterior weight of a world in
+`SOA.Stream.posterior` is its mass under the size-biased law. -/
+theorem Bridge.posterior_obs_eq_worldPosterior (b : E.Bridge) (w : W) (a : α) :
+    posterior E.prior b.obs w [a] = b.worldPosterior a {w}
+```
+
+```lean
+/-- **The shift of any bridge**: the posterior probability of `X` exceeds the prior by
+`cov[1_X, size] / E[size]`. -/
+theorem Bridge.worldPosterior_real_sub (b : E.Bridge) (a : α) (X : Set W)
+    (hpos : 0 < ∫ w, (b.size a w : ℝ) ∂E.priorMeasure) :
+    (b.worldPosterior a).real X - E.priorMeasure.real X =
+      cov[X.indicator 1, fun w => (b.size a w : ℝ); E.priorMeasure] /
+        ∫ w, (b.size a w : ℝ) ∂E.priorMeasure
+```
+
+```lean
+/-- **A mixture of two bridges** (prior weights `a₀`, `a₁`) gives the mixture of the two world
+posteriors, with weights proportional to `aᵢ` times the probability that bridge `i` shows the
+evidence. -/
+theorem Bridge.worldPosterior_mix (b₀ b₁ : E.Bridge) (a : α) {a₀ a₁ : ℝ≥0} (ha₀ : a₀ ≠ 0)
+    (ha₁ : a₁ ≠ 0) (h₀ : ∫⁻ w, b₀.size a w ∂E.priorMeasure ≠ 0)
+    (h₁ : ∫⁻ w, b₁.size a w ∂E.priorMeasure ≠ 0) :
+    sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) =
+      ((a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure) /
+          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
+          b₀.worldPosterior a +
+        ((a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure) /
+          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
+          b₁.worldPosterior a
+```
+
+```lean
+/-- The mixture of the previous theorem is the world posterior of the mixture of the two
+bridges in `SOA.Stream.posterior` (`Experiment.posterior_obs_mix`). -/
+theorem posterior_obs_mix_eq_sizeBiased (b₀ b₁ : E.Bridge) (a₀ a₁ : ℝ≥0) (w : W) (a : α) :
+    ∑ i : Bool, posterior (fun iw : Bool × W => (bif iw.1 then (a₁ : ℝ≥0∞) else a₀) * E.prior iw.2)
+        (fun iw => (bif iw.1 then b₁ else b₀).obs iw.2) (i, w) [a] =
+      sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) {w}
+```
+
+```lean
+/-- The number of observers in the world `w` whose evidence is `a`: the copies of me. -/
+def count (a : α) (w : W) : ℕ := #{o ∈ E.alive w | E.reveal w o = a}
+```
+
+```lean
+/-- The number of observers in the world `w`. -/
+def pop (w : W) : ℕ := #(E.alive w)
+```
+
+```lean
+/-- The event "somebody with the evidence `a` exists". -/
+def evidence (a : α) : Set W := {w | E.count a w ≠ 0}
+```
+
+```lean
+theorem count_le_pop (a : α) (w : W) : E.count a w ≤ E.pop w
+```
+
+```lean
+theorem emitIn_aux (a : α) (w : W) (c : ℝ≥0∞) :
+    ∑ o, (if E.reveal w o = a then (if o ∈ E.alive w then c else 0) else 0) =
+      E.count a w * c
+```
+
+```lean
+theorem emitIn_addressBridge (a : α) (w : W) :
+    E.addressBridge.emitIn w a = E.count a w / Fintype.card O
+```
+
+```lean
+theorem emitIn_censusBridge (a : α) (w : W) :
+    E.censusBridge.emitIn w a = E.count a w / E.pop w
+```
+
+```lean
+/-- **The address bridge (SIA) size-biases by the number of observers with my evidence.** -/
+theorem worldPosterior_address [Nonempty O] (a : α) :
+    E.addressBridge.worldPosterior a =
+      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0))
+```
+
+```lean
+/-- **The census bridge (SSA) size-biases by the share of the observers with my evidence.** -/
+theorem worldPosterior_census (a : α) :
+    E.censusBridge.worldPosterior a =
+      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0) / E.pop w)
+```
+
+```lean
 /-- A population model: finitely many worlds with a prior, and the number of observers of each
 class in each world. An observer's class is all that it knows about itself. -/
 structure PopulationModel (W C : Type*) [Fintype W] where
@@ -9731,9 +11580,6 @@ theorem ssa_proportional (k : ℕ) :
     (oneSubject.withBystanders fun w => bif w then k else 2 * k + 1).ssa univ (some ()) true =
       (1 + 2⁻¹)⁻¹ ∧ (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ oneSubject.sia () true
 ```
-
-
-## `SOA/Papers/Sandberg/Anthropic.lean`
 
 ```lean
 /-- A galaxy with an uncertain parameter: a prior on the parameter values and, for each value, a
@@ -10110,184 +11956,6 @@ theorem le_fallibleWeight {p Z : ℝ≥0∞} (hp : p ≤ 1) (hZ : Z ≤ 1) : p �
 unless the observation is unlikely a priori. -/
 theorem fallibleWeight_le_div {p Z : ℝ≥0∞} (hp : p ≤ 1) (hZ : Z ≤ 1) :
     p / (p + (1 - p) * Z) ≤ p / Z
-```
-
-
-## `SOA/Papers/Titelbaum/Technicolor.lean`
-
-```lean
-theorem applies: `technicolor_of_sync` (every rule right in the synchronous case gives
-  `θ / (2 - θ)` after either colour).
-* `ht_technicolor`: **§2.7**: "The HT approach also yields a different answer for the Sleeping
-  Beauty Problem than it does for Technicolor Beauty": `θ` before the paper is seen and
-  `θ / (2 - θ)` after, whatever its colour (`ht_sureThing_fails`).
-* `t05_of_CC_of_sync`: **§2.6**, the argument at `t₀.₅`: a rule that conditionalizes when the
-  paper is seen, and is right once it is seen, has the Elga credence before.
-* `relevanceLimiting_false`: **the Relevance-Limiting Thesis fails** for every rule on Lewis's
-  experiment that conditionalizes and is right in the synchronous case: between Sunday and
-  waking no world is eliminated and the credence in heads moves from `θ` to `θ / (2 - θ)`.
-  (`DeSe.elga` is such a rule: `DeSe.elga_CC`, `DeSe.elga_sync`.)
-```
-
-```lean
-/-- The credence of the sentence `x` (a set of valuations). -/
-def pr (P : Ω → ℚ) (x : Finset Ω) : ℚ := ∑ ω ∈ x, P ω
-```
-
-```lean
-/-- The valuations with positive credence. -/
-def supp (P : Ω → ℚ) : Finset Ω := univ.filter fun ω => P ω ≠ 0
-```
-
-```lean
-/-- The sentence `x` is certain: it contains every valuation of positive credence. -/
-def Certain (P : Ω → ℚ) (x : Finset Ω) : Prop := supp P ⊆ x
-```
-
-```lean
-/-- `C_j ⊆ C_k`: no certainty is lost, iff the later support is inside the earlier one. -/
-theorem certain_imp_iff (P Q : Ω → ℚ) :
-    (∀ x, Certain P x → Certain Q x) ↔ supp Q ⊆ supp P
-```
-
-```lean
-/-- **Limited Conditionalization** between an earlier credence `P` and a later one `Q`: if no
-certainty is lost, `Q` is `P` conditioned on the certainties gained. -/
-def LC (P Q : Ω → ℚ) : Prop :=
-  (∀ x, Certain P x → Certain Q x) → ∀ x, pr Q x = pr P (x ∩ supp Q) / pr P (supp Q)
-```
-
-```lean
-/-- *Sleeping In*: a sentence that is certain at the earlier time and certainly false at the
-later one. The antecedent of (LC) fails, and (LC) is silent. -/
-theorem not_certain_imp_sleepingIn :
-    let P : Bool → ℚ := fun b => if b then 0 else 1
-    let Q : Bool → ℚ := fun b => if b then 1 else 0
-    ¬ (∀ x, Certain P x → Certain Q x) ∧ LC P Q
-```
-
-```lean
-/-- **Titelbaum's first solution.** `p₀` is the Sunday night credence in heads, `P` the Monday
-morning credence over `H1, T1, T2`, `p₂` the Monday night credence in heads. (LC) on `SB1` gives
-`p₂ = P(H1 | H1 ∨ T1)`; (LC) on `SB0⁻` and (PEP) give `p₂ = p₀`. If Monday morning's credence
-is regular, `P(Heads) < p₀`. No indifference and no Principal Principle. The two (LC) verdicts
-are hypotheses here (`sb1`, `sb0`); what is proved from them is the inequality of `Dorr.pentad`. -/
-theorem lt_of_LC {P : ElgaLewis.Centre → ℚ} {p₀ p₂ : ℚ} (hpos : ∀ c, 0 < P c)
-    (hsum : P .H1 + P .T1 + P .T2 = 1) (sb1 : p₂ = P .H1 / (P .H1 + P .T1)) (sb0 : p₂ = p₀) :
-    P .H1 < p₀
-```
-
-```lean
-/-- The gained certainty set of `TB⁻` (Table 11): `UpRed & (Heads ⊃ MonRed)`. A valuation is a
-coin and the truth value of `MonRed`; Beauty awakens on the red paper day unless the coin is
-heads and Monday is the blue paper day. -/
-def gcs : Finset (Coin × Bool) := {(.H, true), (.T, true), (.T, false)}
-```
-
-```lean
-/-- The sentence `Heads`. -/
-def heads : Finset (Coin × Bool) := {(.H, true), (.H, false)}
-```
-
-```lean
-/-- **Equation (14).** If `P₁` is `P₀` conditioned on the gained certainty set, then
-`P₁(Heads) = P₀(MonRed | Heads) P₀(Heads) / (P₀(MonRed | Heads) P₀(Heads) + 1 − P₀(Heads))`. -/
-theorem titelbaum_14 (hsum : ∑ ω, P₀ ω = 1) (hH : pr P₀ heads ≠ 0)
-    (lc : ∀ x, pr P₁ x = pr P₀ (x ∩ gcs) / pr P₀ gcs) :
-    pr P₁ heads =
-      P₀ (.H, true) / pr P₀ heads * pr P₀ heads /
-        (P₀ (.H, true) / pr P₀ heads * pr P₀ heads + 1 - pr P₀ heads)
-```
-
-```lean
-/-- **Equation (15).** With `Heads ∧ ∼MonRed` and `∼Heads` both of positive credence on Sunday,
-`P₁(Heads) < P₀(Heads)`. -/
-theorem titelbaum_15 (hsum : ∑ ω, P₀ ω = 1) (hb : 0 < P₀ (.H, false))
-    (hr : 0 < P₀ (.H, true)) (hT : pr P₀ heads < 1)
-    (lc : ∀ x, pr P₁ x = pr P₀ (x ∩ gcs) / pr P₀ gcs) : pr P₁ heads < pr P₀ heads
-```
-
-```lean
-/-- **Equation (16).** A fair coin and an independent fair die: `P₁(Heads) = 1/3`. -/
-theorem titelbaum_16 (h : ∀ ω, P₀ ω = 1 / 4)
-    (lc : ∀ x, pr P₁ x = pr P₀ (x ∩ gcs) / pr P₀ gcs) : pr P₁ heads = 1 / 3
-```
-
-```lean
-/-- The colour of the paper (`true` is red): `t` says that Monday is the red paper day, and
-Tuesday gets the other colour. The awakenings are `DeSe.awake` (`false` is Monday). -/
-def paperCol : Coin → Bool → Bool → Bool := fun _ t s => xor t s
-```
-
-```lean
-theorem card_paper (c : Coin) (t col : Bool) :
-    ((awake c).filter fun s => paperCol c t s = col).card =
-      match c with
-      | .H => if t = col then 1 else 0
-      | .T => 1
-```
-
-```lean
-/-- The coloured papers are a tagging of the awakenings at rate `1/2`. -/
-theorem paper_tagging : Tagging (fun _ : Bool => (1 / 2 : ℚ)) awake paperCol (1 / 2) where
-  pos _
-```
-
-```lean
-/-- The prior of Technicolor Beauty: a coin of chance `θ` and an independent fair die. -/
-abbrev tbPrior (θ : ℚ) : Coin × Bool → ℚ := tagPrior (coin θ) fun _ : Bool => (1 / 2 : ℚ)
-```
-
-```lean
-theorem tbPrior_pos (h0 : 0 < θ) (h1 : θ < 1) (x : Coin × Bool) : 0 < tbPrior θ x
-```
-
-```lean
-/-- **Technicolor Beauty, for every rule that is right in the synchronous case**: after either
-colour the credence in heads is `θ / (2 - θ)`; `1/3` for a fair coin. -/
-theorem technicolor_of_sync {P : Rule (Coin × Bool) Bool} (hP : P.SyncPrinciple (tbPrior θ))
-    (c : Bool) : ∑ t, P.world (tagged awake paperCol c) (.H, t) = θ / (2 - θ)
-```
-
-```lean
-/-- **The HT approach on Technicolor Beauty**: `θ` at `t₀.₅`, before the paper is seen, and
-`θ / (2 - θ)` after, whichever colour it is. -/
-theorem ht_technicolor (c : Bool) :
-    ∑ t, (ht (tbPrior θ)).world (untagged awake) (.H, t) = θ ∧
-      ∑ t, (ht (tbPrior θ)).world (tagged awake paperCol c) (.H, t) = θ / (2 - θ)
-```
-
-```lean
-/-- **The HT approach violates the Sure-Thing Principle in Technicolor Beauty.** The two colours
-partition what Beauty can see next, and after each the credence in heads is the same number,
-which is not her credence before. The run sets of the two colours overlap (the tails runs lie
-in both), which is why Halpern's Theorem 4.3 does not apply. -/
-theorem ht_sureThing_fails (h0 : 0 < θ) (h1 : θ < 1) :
-    (∀ c, ∑ t, (ht (tbPrior θ)).world (tagged awake paperCol c) (.H, t) = θ / (2 - θ)) ∧
-      ∑ t, (ht (tbPrior θ)).world (untagged awake) (.H, t) ≠ θ / (2 - θ) ∧
-      ∀ t, (Coin.T, t) ∈
-        (tagged awake paperCol true).worlds ∩ (tagged awake paperCol false).worlds
-```
-
-```lean
-/-- **§2.6, the argument at `t₀.₅`.** A rule on Technicolor Beauty that conditionalizes on what
-it sees and is right in the synchronous case has credence `θ / (2 - θ)` in heads before the
-paper is seen. -/
-theorem t05_of_CC_of_sync (h0 : 0 < θ) (h1 : θ < 1) {P : Rule (Coin × Bool) Bool}
-    (hn : P.Nonneg) (h1' : P.Normalized) (hcc : P.CC) (hP : P.SyncPrinciple (tbPrior θ)) :
-    ∑ t, P.world (untagged awake) (.H, t) = θ / (2 - θ)
-```
-
-```lean
-/-- **The Relevance-Limiting Thesis is false** for every rule on Lewis's experiment that
-conditionalizes on centred evidence and is right in the synchronous case. Between Sunday and
-waking Beauty "learns only self-locating information": the same worlds are open. Her credence
-in heads goes from `θ` to `θ / (2 - θ)`. -/
-theorem relevanceLimiting_false (h0 : 0 < θ) (h1 : θ < 1) {P : Rule Coin Stage} (hn : P.Nonneg)
-    (h1' : P.Normalized) (hcc : P.CC) (hP : P.SyncPrinciple (lewisExp θ).prior) :
-    (centres (lewisExp θ) hWake).worlds = (centres (lewisExp θ) hSun).worlds ∧
-      P.world (centres (lewisExp θ) hSun) .H = θ ∧
-      P.world (centres (lewisExp θ) hWake) .H = θ / (2 - θ) ∧ ¬ P.RL
 ```
 
 
@@ -11108,27 +12776,26 @@ class that contains the lives of both
   `cred ≥ 1/(3 - 2^{-c})` in every such scenario, whatever the history, the law of the lives and
   the number of bystanders. `exists_inv_le_cred_of_class`: a computable class containing `B`'s
   lives gives `cred ≥ 1/(3 - 2·2^{-c}/((m+1)(m+2)))` with `m` bystanders, by transforming every
-  test (`gate`, `Universal.KU_map_le`). In particular nobody is exactly a thirder
-  (`third_lt_cred`; the margin is `2·2^{-c}/((m+1)(m+2))` from the accept-everything test, which
-  with no bystanders is the census over the subjects). `exists_cred_le_of_label`: a computable
-  class containing `A`'s lives and none of `B`'s gives `cred ≤ 1/(2 + 2^{-c})`.
-* **Early-label Beauty** (`earlyBeauty_cred`): the room label gives both classes at constant
-  cost, so her credence is strictly between `1/3` and `1/2` for every universal machine on
-  tests. The margins `2^{-c₁}`, `2^{-c₂}` are machine constants with no bound proved, so this
-  refutes "exactly `1/2`", not "`1/2` up to a small error".
-* **Late-label Beauty** (`lateBeauty_cred_after`, `lateBeauty_cred_before_eq_third`): after the
-  label the …
+  test. In particular nobody is exactly a thirder (`third_lt_cred`); universality is needed for
+  that (`exists_earlyBeauty_cred_eq_third`). `exists_cred_le_of_label`: a computable class
+  containing `A`'s lives and none of `B`'s gives `cred ≤ 1/(2 + 2^{-c})`.
+* **Counting in a crowd** (`sum_pairMass_crowd_le`, `exists_crowd_cred_le`): if subject `B` is
+  one of a pool of `m + 1` observers, the pair masses of the `m + 1` candidates add up to at most
+  one tails mass, so some candidate has `cred ≤ 1/(3 - 2/(m+1))` (no content for `m ≤ 1`). The
+  candidate is the one of least pair mass, chosen after the fact and depending on the weights.
 ```
 
 ```lean
-class containing exactly
-the pair of subjects bounds `s` below, at any history length; in a crowd some member has small
-`s`. The comparison is between a *marked pair* and an *unmarked crowd member*. It is not a
-comparison between Sleeping Beauty and the Sailor's Child:
-```
-
-```lean
-theorem is a fact about content tests, not about bridges.
+class contains
+exactly the two subjects, which bounds `s` below at any history length) and an *unmarked crowd
+member* (small `s` for some member). It is **not** a comparison between Sleeping Beauty and the
+Sailor's Child, and the counting theorem is a fact about content tests, not about bridges:
+`unmarkedCrowd_sCred_eq_earlyBeauty`, `unmarkedCrowd_sCred_census`: with the stream-blind
+address bridge and the stream-blind census over the two subjects in the mixture, at any
+weights, every member of every crowd has exactly early-label Beauty's credence, and the census
+alone gives `1/2`. (Earlier versions of this file also proved the marked-pair/crowd comparison
+for named instances and its mirror image with the roles exchanged; they are instances of the
+results above and were removed.)
 ```
 
 ```lean
@@ -11673,14 +13340,6 @@ theorem third_lt_cred (hU : Universal U) (S : Scenario α) {h : List α} (hex : 
 ```
 
 ```lean
-/-- **The thirder limit is exactly the vanishing of the pair mass.** -/
-theorem cred_le_iff_pairMass_le (S : Scenario α) {h : List α} (hex : S.Exclusive h)
-    {ε : ℝ≥0∞} (hε : ε ≤ 2) :
-    S.cred (testWeight U) h ≤ (3 - ε)⁻¹ ↔
-      S.pairMass (testWeight U) h ≤ ε * S.headsMass (testWeight U) h
-```
-
-```lean
 theorem inv_sub_lt_inv_sub {x y : ℝ≥0∞} (hxy : x < y) (hy : y ≤ 2) :
     (3 - x)⁻¹ < (3 - y)⁻¹
 ```
@@ -11739,22 +13398,6 @@ sibling is `j` a credence of at most `1/(3 - 2/(m+1))` in heads. -/
 theorem exists_crowd_cred_le (U : MonoMachine Code) (hex : ∀ ω i, ¬h <+: pool ω i) :
     ∃ j, (crowdScenario μ hμ a pool j).cred (testWeight U) h ≤
       (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
-```
-
-```lean
-/-- **A marked pair against an unmarked crowd member.** Fix a computable class `b` of lives, of test complexity
-`c`. Let `B` be any scenario in which `b` contains the lives of both subjects and of no
-bystander (for instance "the stream starts with a room label"). In any crowd scenario whose pool has
-more than `2 · 2^c` members, some member `j` is such that the subject whose possible sibling is
-`j` gives heads strictly less credence than `B`'s subject does. -/
-theorem exists_crowd_cred_lt_cred {U : MonoMachine Code} (hU : Universal U) {b : List α → Bool}
-    (hb : Computable b) :
-    ∃ c : ℕ, ∀ (B : Scenario α) (hB : List α), B.Exclusive hB → B.Possible hB →
-      (∀ ω s, b (B.subject ω s) = true) → (∀ ω i, b (B.other ω i) = false) →
-      ∀ {Ω : Type} [Fintype Ω] (μ : Ω → ℝ≥0∞) (hμ : ∑ ω, μ ω = 1) (m : ℕ) (a : Ω → List α)
-        (pool : Ω → Fin (m + 1) → List α) (h : List α), (∀ ω i, ¬h <+: pool ω i) →
-        2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
-        ∃ j, (crowdScenario μ hμ a pool j).cred (testWeight U) h < B.cred (testWeight U) hB
 ```
 
 ```lean
@@ -11834,23 +13477,6 @@ theorem earlyBeauty_possible : earlyBeauty.Possible [0, 2]
 ```
 
 ```lean
-/-- **Early-label Beauty is strictly between the thirder and the halfer**, for every universal
-machine: the cheap pair test ("starts with a room label") and the cheap solo test ("starts with
-label `A`") both carry weight. The constants are machine constants; no bound on them is
-proved. -/
-theorem earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
-    ∃ c₁ c₂ : ℕ, (3 - 2⁻¹ ^ c₁)⁻¹ ≤ earlyBeauty.cred (testWeight U) [0, 2] ∧
-      earlyBeauty.cred (testWeight U) [0, 2] ≤ (2 + 2⁻¹ ^ c₂)⁻¹
-```
-
-```lean
-/-- Early-label Beauty is neither a thirder nor a halfer under any universal machine. -/
-theorem earlyBeauty_third_lt_cred_and_cred_lt_half {U : MonoMachine Code} (hU : Universal U) :
-    3⁻¹ < earlyBeauty.cred (testWeight U) [0, 2] ∧
-      earlyBeauty.cred (testWeight U) [0, 2] < 2⁻¹
-```
-
-```lean
 /-- **Negative test: universality is needed for the strict thirder bound.** A weighting
 concentrated on one address test ("starts with label `A`") makes early-label Beauty exactly a
 thirder, against `third_lt_cred`. -/
@@ -11863,7 +13489,7 @@ theorem exists_earlyBeauty_cred_eq_third :
 branching); subject `B` is one of a pool of `m + 1` observers with lives `[i % 2, 6 + i]`: the
 even ones share the prefix `[0]` with `A`, the odd ones do not. Nothing marks the pair `{A, j}`
 among the pool. This is not a model of the Sailor's children, who share a father and a story
-(compare `markedSailor`). -/
+(the father and the story would be a cheap shared mark). -/
 noncomputable abbrev unmarkedCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
   crowdScenario (Ω := Bool) (fun _ => 2⁻¹) sum_bool_inv_two
     (fun ω => [0, 5, if ω then 7 else 8]) (fun _ i => [(i : ℕ) % 2, 6 + i]) j
@@ -11876,132 +13502,6 @@ theorem unmarkedCrowd_exclusive (m : ℕ) (i : Fin (m + 1)) :
 
 ```lean
 theorem unmarkedCrowd_possible (m : ℕ) (j : Fin (m + 1)) : (unmarkedCrowd m j).Possible [0, 5]
-```
-
-```lean
-/-- In the unmarked crowd, for some candidate `j` (the one of least pair mass) the credence is
-at most `1/(3 - 2/(m+1))`, and nobody is a thirder exactly. -/
-theorem unmarkedCrowd_cred {U : MonoMachine Code} (hU : Universal U) (m : ℕ) :
-    ∃ j, 3⁻¹ < (unmarkedCrowd m j).cred (testWeight U) [0, 5] ∧
-      (unmarkedCrowd m j).cred (testWeight U) [0, 5] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
-```
-
-```lean
-/-- For every universal machine there is a crowd size beyond which some candidate `j` of the
-unmarked crowd has strictly less credence in heads than early-label Beauty has. The roles can be
-exchanged (`beautyCrowd_cred_lt_markedSailor_cred`). -/
-theorem unmarkedCrowd_cred_lt_earlyBeauty_cred {U : MonoMachine Code} (hU : Universal U) :
-    ∃ c : ℕ, ∀ m : ℕ, 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
-      ∃ j, (unmarkedCrowd m j).cred (testWeight U) [0, 5] <
-        earlyBeauty.cred (testWeight U) [0, 2]
-```
-
-```lean
-/-- The crowd-size hypothesis of `unmarkedCrowd_cred_lt_earlyBeauty_cred` is met by
-`m + 1 = 2 ^ (c + 2)`. -/
-theorem two_mul_inv_lt (c : ℕ) :
-    2 * (((2 ^ (c + 2) - 1 + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c
-```
-
-```lean
-/-- **A marked Sailor's child.** The Amsterdam child lives `[0, 5, 7]` or `[0, 5, 8]`, the
-Boston child `[1, 60, 61, 62]` (other symbols, another length, independent of `ω`); both lives
-start with a symbol below `2` ("child of this sailor"). The bystander `[9, 5, 7|8]` shares the
-Amsterdam child's experiences and not the mark. -/
-noncomputable def markedSailor : Scenario ℕ where
-  Ω := Bool
-  μ _ := 2⁻¹
-  sum_μ := sum_bool_inv_two
-  ι := Unit
-  subject ω s := match s with
-    | .A => [0, 5, if ω then 7 else 8]
-    | .B => [1, 60, 61, 62]
-  other ω _ := [9, 5, if ω then 7 else 8]
-```
-
-```lean
-theorem markedSailor_exclusive : markedSailor.Exclusive [0, 5]
-```
-
-```lean
-theorem markedSailor_possible : markedSailor.Possible [0, 5]
-```
-
-```lean
-/-- **The marked Sailor's child has early-label Beauty's interval, with the same constants.** -/
-theorem markedSailor_same_interval {U : MonoMachine Code} (hU : Universal U) :
-    ∃ c₁ c₂ : ℕ,
-      ((3 - 2⁻¹ ^ c₁)⁻¹ ≤ earlyBeauty.cred (testWeight U) [0, 2] ∧
-        earlyBeauty.cred (testWeight U) [0, 2] ≤ (2 + 2⁻¹ ^ c₂)⁻¹) ∧
-      ((3 - 2⁻¹ ^ c₁)⁻¹ ≤ markedSailor.cred (testWeight U) [0, 5] ∧
-        markedSailor.cred (testWeight U) [0, 5] ≤ (2 + 2⁻¹ ^ c₂)⁻¹)
-```
-
-```lean
-/-- **Early-label Beauty in a crowd.** Copy `A` lives `[0, 2, 3|4]`; the possible copy is one of
-the `m + 1` occupants of rooms `1, …, m + 1`, all with the same experiences. Every candidate's
-life is `A`'s with the first symbol replaced. -/
-noncomputable abbrev beautyCrowd (m : ℕ) (j : Fin (m + 1)) : Scenario ℕ :=
-  crowdScenario (Ω := Bool) (fun _ => 2⁻¹) sum_bool_inv_two
-    (fun ω => [0, 2, if ω then 3 else 4]) (fun ω i => [(i : ℕ) + 1, 2, if ω then 3 else 4]) j
-```
-
-```lean
-theorem beautyCrowd_exclusive (m : ℕ) (ω : Bool) (i : Fin (m + 1)) :
-    ¬[0, 2] <+: [(i : ℕ) + 1, 2, if ω then 3 else 4]
-```
-
-```lean
-/-- The crowd bound holds verbatim for Beauty in a crowd. -/
-theorem beautyCrowd_cred (U : MonoMachine Code) (m : ℕ) :
-    ∃ j, (beautyCrowd m j).cred (testWeight U) [0, 2] ≤ (3 - 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹)⁻¹
-```
-
-```lean
-/-- **Negative test: the comparison reverses.** With the roles exchanged in
-`exists_crowd_cred_lt_cred`, some crowd Beauty has strictly less credence in heads than the
-marked Sailor's child. -/
-theorem beautyCrowd_cred_lt_markedSailor_cred {U : MonoMachine Code} (hU : Universal U) :
-    ∃ c : ℕ, ∀ m : ℕ, 2 * (((m + 1 : ℕ) : ℝ≥0∞))⁻¹ < 2⁻¹ ^ c →
-      ∃ j, (beautyCrowd m j).cred (testWeight U) [0, 2] <
-        markedSailor.cred (testWeight U) [0, 5]
-```
-
-```lean
-/-- **Late-label Beauty** (§1.6): both copies see `2`, then `3` or `4`, then their label. No
-bystander. -/
-noncomputable def lateBeauty : Scenario ℕ where
-  Ω := Bool
-  μ _ := 2⁻¹
-  sum_μ := sum_bool_inv_two
-  ι := Empty
-  subject ω s := [2, if ω then 3 else 4, match s with | .A => 0 | .B => 1]
-  other _ i := i.elim
-```
-
-```lean
-/-- The class "the third letter is below `n`" is computable. -/
-theorem computable_getD_two_lt (n : ℕ) : Computable fun x : List ℕ => decide (x.getD 2 7 < n)
-```
-
-```lean
-theorem lateBeauty_exclusive : lateBeauty.Exclusive [2, 3, 0]
-```
-
-```lean
-/-- After the label, late-label Beauty has the two-sided bound of `earlyBeauty_cred`. -/
-theorem lateBeauty_cred_after {U : MonoMachine Code} (hU : Universal U) :
-    ∃ c₁ c₂ : ℕ, (3 - 2⁻¹ ^ c₁)⁻¹ ≤ lateBeauty.cred (testWeight U) [2, 3, 0] ∧
-      lateBeauty.cred (testWeight U) [2, 3, 0] ≤ (2 + 2⁻¹ ^ c₂)⁻¹
-```
-
-```lean
-/-- **Negative test: before the label, a content test can still be a thirder.** The evidence
-`[2]` is shared by both copies. The test "my label will be `0`" reads the complete life, so its
-bridge is silent in the heads world where only `B` exists; a weighting concentrated on it gives
-heads the credence `1/3`. -/
-theorem lateBeauty_cred_before_eq_third :
-    ∃ wt : Code → ℝ≥0∞, ∑' e, wt e ≤ 1 ∧ lateBeauty.cred wt [2] = 3⁻¹
 ```
 
 ```lean
@@ -13435,11 +14935,32 @@ noncomputable def threadWeight (b : Bridge W S) (i : W × S) : ℝ≥0∞ :=
 ```
 
 ```lean
+/-- `rho` on a world event `E`, as the part of the stream mixture carried by the worlds of
+`E`. -/
+theorem ofReal_rho_eq_sum [Fintype S] (hp : ∀ w, 0 ≤ X.prior w) {b : Bridge W S} (hb : b.Nonneg)
+    (E : Finset W) (h : List α) :
+    ENNReal.ofReal (rho X L b E h : ℚ) =
+      ∑ w ∈ E, ∑ t, threadWeight X L b (w, t) * threadHypothesis X L (w, t) h
+```
+
+```lean
 /-- **A problem is a stream mixture of its observer-streams.** -/
 theorem ofReal_rho_eq_mixture [Fintype W] [Fintype S] (hp : ∀ w, 0 ≤ X.prior w)
     {b : Bridge W S} (hb : b.Nonneg) (h : List α) :
     ENNReal.ofReal (rho X L b univ h : ℚ) =
       SOA.Stream.mixture (threadWeight X L b) (threadHypothesis X L) h
+```
+
+```lean
+/-- **The credence of a problem is a stream posterior.** For a nonnegative prior and bridge,
+the credence `cred X L b E h` in the world event `E` is the total `SOA.Stream.posterior` weight,
+after `h`, of the observer-streams of the worlds of `E` in the mixture of
+`ofReal_rho_eq_mixture`. So the Bayesian machinery of `SOA.Stream` (`posterior_append`,
+`posterior_div_posterior_of_eq`, validation) applies to the problem models verbatim. -/
+theorem ofReal_cred_eq_sum_posterior [Fintype W] [Fintype S] (hp : ∀ w, 0 ≤ X.prior w)
+    {b : Bridge W S} (hb : b.Nonneg) (E : Finset W) (h : List α) :
+    ENNReal.ofReal (cred X L b E h : ℚ) =
+      ∑ w ∈ E, ∑ t, SOA.Stream.posterior (threadWeight X L b) (threadHypothesis X L) (w, t) h
 ```
 
 ```lean
@@ -13852,21 +15373,6 @@ def sia [DecidableEq S] [Fintype W] (E : Finset W) (h : List α) : ℚ :=
 ## `SOA/Problems/WorldReadingBridge.lean`
 
 ```lean
-theorem has content in this model:
-  `CondPrefixMachine.Optimal.exists_K_zero_le` gives both conclusions for any two worlds
-  whatever, with no `f`, because position `0` costs `O(1)` everywhere.
-* `SiblingIncompressible`, `exists_scenario_siblingIncompressible`,
-  `sailor_not_separated`: the Sailor's incompressibility hypothesis (the sibling's life has
-  conditional complexity at least `n` given the world without the sibling) is satisfiable for
-  every `n`, and scenarios satisfying it have the same credences `1/3` and `1/2` under the two
-  machines above as every Beauty scenario. The hypothesis is not used in that proof (the two
-  machine theorems hold for every scenario), and the same scenarios also satisfy
-  `lifeB = f ∘ lifeA` for a computable (constant) `f`
-  (`exists_scenario_siblingIncompressible_map`): "Beauty" and "Sailor" are not disjoint classes
-  in the Lean; they differ only in the size of the constant `c_f`, which is not tracked.
-```
-
-```lean
 structure is what
   produced a difference there.
 * *Negative test.* The two machine theorems are each other's negative test: no statement
@@ -13876,7 +15382,7 @@ structure is what
   extend to subject `B` (`cred_B_halfMachine`, `le_cred_B_thirdMachine`). An optimal machine
   that gives both subjects `1/2`, or both `1/3`, is expected to exist (price positions `0` and
   `1` alike) and is not constructed.
-* *Non-vacuity.* `exists_scenario_siblingIncompressible` constructs the scenarios; `Possible`
+* *Non-vacuity.* `exists_scenario_siblingIncompressible_map` constructs the scenarios; `Possible`
   holds for them. They have one outcome (`Ω = Unit`), so the lives are not random. No scenario
   with `lifeB = f ∘ lifeA` for a *simple* `f` is singled out, because simplicity of `f` is not
   expressed.
@@ -14310,23 +15816,6 @@ theorem _root_.SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_worldT_le
 ```
 
 ```lean
-/-- **Armstrong's condition 4, as a comparison of selection costs.** Let `f` be a computable
-map between lives. For an optimal `W` there is a constant `c` (depending on `f`) such that in
-every scenario with `lifeB = f ∘ lifeA`, selecting `A` in the heads world costs at most `c`
-more than in the tails world: insert the sibling with life `f (lifeA)` and run the tails
-program. In this model the conclusion holds with a constant that does not depend on `f`, and
-without the hypothesis on the scenario (`Optimal.exists_K_zero_le`); the proof by inserting the
-sibling is the one that would matter in a model where `A` has no fixed position. The
-hypothesis asks only that `f` be computable, which every one-outcome scenario satisfies
-(`exists_scenario_siblingIncompressible_map`). -/
-theorem _root_.SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_worldHA_le_of_map
-    {W : CondPrefixMachine (WorldData α) ℕ} (hW : W.Optimal) {f : List α → List α}
-    (hf : Computable f) :
-    ∃ c : ℕ, ∀ S : Scenario α, (∀ ω, S.lifeB ω = f (S.lifeA ω)) → ∀ ω : S.Ω,
-      W.K (S.worldHA ω) 0 ≤ W.K (S.worldT ω) 0 + c
-```
-
-```lean
 /-- **The sibling is `n`-incompressible**: in every outcome, the life of subject `B` has
 conditional prefix complexity above `n` given the heads world of subject `A` (the world
 without the sibling), for the conditional machine `W'` on lives. `W'` is arbitrary; the
@@ -14338,17 +15827,10 @@ def SiblingIncompressible (W' : CondPrefixMachine (WorldData α) (List α)) (S :
 ```
 
 ```lean
-/-- **Incompressible siblings exist.** For every `n` and two different symbols `a`, `b` there
-is a scenario without bystanders in which `A` lives `[a]`, the sibling's life begins with `b`
-and is `n`-incompressible, and the evidence `[a]` is exclusive to `A` and possible. -/
-theorem exists_scenario_siblingIncompressible (W' : CondPrefixMachine (WorldData α) (List α))
-    (n : ℕ) {a b : α} (hab : a ≠ b) :
-    ∃ S : Scenario α, SiblingIncompressible W' S n ∧ S.Exclusive [a] ∧ S.Possible [a]
-```
-
-```lean
-/-- **The same scenarios satisfy the hypothesis of condition 4** (audit check). The scenario of
-`exists_scenario_siblingIncompressible` has `lifeB = f ∘ lifeA` for a computable `f` (a
+/-- **Incompressible siblings exist, and the same scenarios satisfy the hypothesis of
+condition 4** (audit check). For every `n` and two different symbols `a`, `b` there is a scenario
+without bystanders in which `A` lives `[a]`, the sibling's life begins with `b` and is
+`n`-incompressible, and the evidence `[a]` is exclusive to `A` and possible. It has `lifeB = f ∘ lifeA` for a computable `f` (a
 constant map). So the hypothesis `∀ ω, S.lifeB ω = f (S.lifeA ω)` with `f` computable does not
 single out Sleeping Beauty; only a bound on the complexity of `f` would, and none is stated in
 this file. -/
@@ -14356,24 +15838,6 @@ theorem exists_scenario_siblingIncompressible_map
     (W' : CondPrefixMachine (WorldData α) (List α)) (n : ℕ) {a b : α} (hab : a ≠ b) :
     ∃ S : Scenario α, SiblingIncompressible W' S n ∧ S.Exclusive [a] ∧ S.Possible [a] ∧
       ∃ f : List α → List α, Computable f ∧ ∀ ω, S.lifeB ω = f (S.lifeA ω)
-```
-
-```lean
-/-- **Incompressibility of the sibling does not separate the Sailor's Child from Sleeping
-Beauty, in this model.** For every `n` there is a scenario whose sibling is `n`-incompressible
-given the world without the sibling (for an optimal `W'`: no short program produces the
-sibling's life), in which subject `A`'s credence in heads is `1/3` for one optimal machine and
-`1/2` for another. The two machines are those of `exists_optimal_cred_eq_third` and
-`exists_optimal_cred_eq_half`: they give the same values in every scenario, the ones with
-`lifeB = f ∘ lifeA` included. The incompressibility hypothesis is not used in the proof: this
-is the conjunction of `exists_scenario_siblingIncompressible` with the two machine theorems.
-The reason is the encoding (`A` at position `0`) and shortest-program weights; see the module
-doc, *Refuted* and *Assumed*. -/
-theorem sailor_not_separated (W' : CondPrefixMachine (WorldData α) (List α)) (n : ℕ) {a b : α}
-    (hab : a ≠ b) :
-    ∃ S : Scenario α, SiblingIncompressible W' S n ∧ S.Exclusive [a] ∧ S.Possible [a] ∧
-      (∃ W : CondPrefixMachine (WorldData α) ℕ, W.Optimal ∧ S.cred W [a] = 3⁻¹) ∧
-      ∃ W : CondPrefixMachine (WorldData α) ℕ, W.Optimal ∧ S.cred W [a] = 2⁻¹
 ```
 
 
@@ -14391,7 +15855,8 @@ class of
 ```
 
 ```lean
-theorem (almost-sure convergence of the random
+theorem (almost-sure
+  convergence of the random
   proportions to the left eigenvector). Smolin's "very mild assumptions" are not specified in
   the sources read.
 * **The brief's expectation corrected.** "The stationary distribution is the size-biased law by
@@ -14741,6 +16206,218 @@ theorem spammer_hyp :
       (fun s t => bif s then (bif t then 9 / 10 else 1 / 10) else (bif t then 0 else 1))
       (fun _ => 1) true {false} 2 where
   N_nonneg s
+```
+
+
+## `SOA/Selection/CosmologicalSelectionLimit.lean`
+
+```lean
+theorem (`SOA.LinearAlgebra.PerronFrobenius`) this file proves them.
+```
+
+```lean
+structure "in some given finite
+  time" — is of this kind); (b) *his mutation model*: in Smolin every child's parameters move
+  by a small step, so the probability of leaving a fine-grained type is not small, whereas
+  `tendsto_left_div_sum_zero` needs `1 - ε ≤ Q s s` with `ε → 0`; the small-step-size limit
+  on a continuum is not treated here; (c) *finite, random populations* (extinction, drift),
+  which the mean process does not see.
+* **Assumed.** Finitely many types; deterministic expected counts (the mean process: these are
+  statements about `E Z_n`, not about the random proportions; the almost-sure versions are the
+  Kesten–Stigum theorem, not proved here); primitivity of `M` for the convergence statements.
+  The mutation–selection bounds need only a Perron triple and `1 - ε ≤ Q s s`.
+* **Negative tests.** `Example.localMax_mass_tendsto_zero` (above). In
+  `SOA.LinearAlgebra.PerronFrobenius`, the swap matrix shows that primitivity cannot be
+  weakened to irreducibility in the convergence theorem.
+* **Non-vacuity.** `Example.isPrimitive_meanMatrix_line`: the line example satisfies the
+  primitivity hypothesis for every `ε ∈ (0, 1)`, so Perron triples exist and all theorems
+   …
+```
+
+```lean
+/-- The mean matrix of the branching process: `M s t = N s * Q s t` is the expected number of
+type-`t` children of a type-`s` universe. -/
+def meanMatrix (N : T → ℝ) (Q : T → T → ℝ) : Matrix T T ℝ := of fun s t => N s * Q s t
+```
+
+```lean
+theorem meanMatrix_nonneg (hN : ∀ s, 0 ≤ N s) (hQ : ∀ s t, 0 ≤ Q s t) (s t : T) :
+    0 ≤ meanMatrix N Q s t
+```
+
+```lean
+/-- Generation `n` of the mean process is the row vector `m₀ M ^ n`. -/
+theorem genR_eq_vecMul (N : T → ℝ) (Q : T → T → ℝ) (m₀ : T → ℝ) (n : ℕ) :
+    genR N Q m₀ n = m₀ ᵥ* meanMatrix N Q ^ n
+```
+
+```lean
+/-- **Primitivity of the mean matrix**: if every type reproduces (`N > 0`) and the mutation
+kernel is primitive, the mean matrix is primitive. -/
+theorem isPrimitive_meanMatrix (hN : ∀ s, 0 < N s) (hQ : (of Q).IsPrimitive) :
+    (meanMatrix N Q).IsPrimitive
+```
+
+```lean
+/-- **Growth of the mean process**: `genR n / r ^ n → (m₀ ⬝ v) w`. -/
+theorem tendsto_smul_genR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
+    (h : (meanMatrix N Q).IsPerronTriple r v w) (m₀ : T → ℝ) :
+    Tendsto (fun n => (r ^ n)⁻¹ • genR N Q m₀ n) atTop (𝓝 ((m₀ ⬝ᵥ v) • w))
+```
+
+```lean
+/-- **The type law of the mean process converges to the left Perron vector.** -/
+theorem tendsto_law_genR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
+    (h : (meanMatrix N Q).IsPerronTriple r v w) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0) (t : T) :
+    Tendsto (fun n => genR N Q m₀ n t / ∑ s, genR N Q m₀ n s) atTop
+      (𝓝 (w t / ∑ s, w s))
+```
+
+```lean
+theorem gen_toReal {N : T → ℝ≥0∞} {Q : T → T → ℝ≥0∞} {m₀ : T → ℝ≥0∞} (hN : ∀ s, N s ≠ ⊤)
+    (hQ : ∀ s t, Q s t ≠ ⊤) (hm : ∀ s, m₀ s ≠ ⊤) (n : ℕ) :
+    (∀ t, gen N Q m₀ n t ≠ ⊤) ∧
+      ∀ t, (gen N Q m₀ n t).toReal =
+        genR (fun s => (N s).toReal) (fun s t => (Q s t).toReal) (fun s => (m₀ s).toReal) n t
+```
+
+```lean
+/-- **The law of the type of a random universe of generation `n` converges to the left Perron
+vector**, for the `ℝ≥0∞`-valued mean process `gen` of `SOA.Selection.CosmologicalSelection`
+with finite data. -/
+theorem tendsto_law_gen [Nonempty T] {N : T → ℝ≥0∞} {Q : T → T → ℝ≥0∞} {m₀ : T → ℝ≥0∞}
+    (hN : ∀ s, N s ≠ ⊤) (hQ : ∀ s t, Q s t ≠ ⊤) (hm : ∀ s, m₀ s ≠ ⊤) (hm0 : m₀ ≠ 0)
+    (hM : (meanMatrix (fun s => (N s).toReal) (fun s t => (Q s t).toReal)).IsPrimitive)
+    (h : (meanMatrix (fun s => (N s).toReal) (fun s t => (Q s t).toReal)).IsPerronTriple r v w)
+    (t : T) :
+    Tendsto (fun n => law (gen N Q m₀ n) t) atTop (𝓝 (ENNReal.ofReal (w t / ∑ s, w s)))
+```
+
+```lean
+/-- Expected numbers of `k`-th generation descendants, `M ^ k 1` (the real analogue of
+`desc`). -/
+def descR (N : T → ℝ) (Q : T → T → ℝ) (k : ℕ) : T → ℝ := meanMatrix N Q ^ k *ᵥ 1
+```
+
+```lean
+/-- `descR` satisfies the recursion of `desc`. -/
+theorem descR_succ (k : ℕ) (s : T) : descR N Q (k + 1) s = N s * ∑ t, Q s t * descR N Q k t
+```
+
+```lean
+theorem sum_genR_add (n k : ℕ) :
+    ∑ t, genR N Q m₀ (n + k) t = ∑ s, genR N Q m₀ n s * descR N Q k s
+```
+
+```lean
+/-- The law of the type of the generation-`n` ancestor of a random generation-`(n + k)`
+universe (the real analogue of `ancestorLaw`). -/
+noncomputable def ancestorLawR (N : T → ℝ) (Q : T → T → ℝ) (m₀ : T → ℝ) (n k : ℕ) (s : T) : ℝ :=
+  genR N Q m₀ n s * descR N Q k s / ∑ t, genR N Q m₀ (n + k) t
+```
+
+```lean
+/-- **The ancestral distribution** (Georgii–Baake's `α = π h`, for the mean process): the law
+of the type of the generation-`n` ancestor of a random generation-`(n + k)` universe tends to
+`w s * v s` as `n, k → ∞` jointly. -/
+theorem tendsto_ancestorLawR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
+    (h : (meanMatrix N Q).IsPerronTriple r v w) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0) (s : T) :
+    Tendsto (fun p : ℕ × ℕ => ancestorLawR N Q m₀ p.1 p.2 s) (atTop ×ˢ atTop)
+      (𝓝 (w s * v s))
+```
+
+```lean
+/-- **Bounds on the Perron root**: with mutation rate at most `ε`, the growth rate lies between
+`(1 - ε) N s` (for every type `s`) and `max N`. -/
+theorem perronRoot_bounds [Nonempty T] (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
+    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+    (h : (meanMatrix N Q).IsPerronTriple r v w) :
+    (∀ s, (1 - ε) * N s ≤ r) ∧ r ≤ univ.sup' univ_nonempty N
+```
+
+```lean
+/-- **Mutation–selection balance.** If every universe keeps its parent's type with probability
+at least `1 - ε`, then the stationary law `w / ∑ w` puts mass at most `ε r / (r - N t)` on every
+type `t` less fit than the growth rate `r`. -/
+theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
+    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+    (h : (meanMatrix N Q).IsPerronTriple r v w) {t : T} (ht : N t < r) :
+    w t / ∑ s, w s ≤ ε * r / (r - N t)
+```
+
+```lean
+/-- **Mutation–selection balance, in terms of fitness only.** If `N t < (1 - ε) N t'` for some
+type `t'`, the stationary mass of `t` is at most `ε (1 - ε) N t' / ((1 - ε) N t' - N t)`. -/
+theorem left_div_sum_le_of_lt (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
+    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+    (h : (meanMatrix N Q).IsPerronTriple r v w) {t t' : T} (htt' : N t < (1 - ε) * N t') :
+    w t / ∑ s, w s ≤ ε * ((1 - ε) * N t') / ((1 - ε) * N t' - N t)
+```
+
+```lean
+/-- **As mutation vanishes, the stationary law concentrates on the global maxima of fitness.**
+Let `Q ε` be mutation kernels with `1 - ε ≤ Q ε s s`, with Perron triples `(r ε, v ε, w ε)` of
+the mean matrices, for all small `ε > 0`. Every type `t` less fit than some other type `t'` has
+stationary mass tending to `0` as `ε → 0⁺`. Nothing is assumed about the shape of the mutation
+kernel beyond `1 - ε ≤ Q ε s s` (the probability of mutating at all vanishes): concentration is
+on the global maxima of `N` even for nearest-neighbour mutation. -/
+theorem tendsto_left_div_sum_zero (hN : ∀ s, 0 ≤ N s) {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ}
+    {v w : ℝ → T → ℝ}
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
+      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
+    {t t' : T} (htt' : N t < N t') :
+    Tendsto (fun ε => w ε t / ∑ s, w ε s) (𝓝[>] 0) (𝓝 0)
+```
+
+```lean
+/-- Three universe types on a line, fitness `2, 1, 3`: type `0` is a strict local maximum,
+type `2` the global maximum. -/
+def Nline : Fin 3 → ℝ := ![2, 1, 3]
+```
+
+```lean
+/-- Nearest-neighbour mutation at rate `ε` on the line `0 — 1 — 2`. -/
+noncomputable def Qline (ε : ℝ) : Fin 3 → Fin 3 → ℝ :=
+  ![![1 - ε, ε, 0], ![ε / 2, 1 - ε, ε / 2], ![0, ε, 1 - ε]]
+```
+
+```lean
+/-- Type `0` is a strict local maximum of fitness for the mutation graph: every type it mutates
+into with positive probability is less fit. -/
+theorem localMax (ε : ℝ) (s : Fin 3) (hs : s ≠ 0) (hQ : 0 < Qline ε 0 s) : Nline s < Nline 0
+```
+
+```lean
+theorem Qline_nonneg {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) (s t : Fin 3) : 0 ≤ Qline ε s t
+```
+
+```lean
+theorem Qline_sum (ε : ℝ) (s : Fin 3) : ∑ t, Qline ε s t = 1
+```
+
+```lean
+theorem Qline_diag (ε : ℝ) (s : Fin 3) : 1 - ε ≤ Qline ε s s
+```
+
+```lean
+/-- **Non-vacuity**: the mean matrix of the line example is primitive for every `ε ∈ (0, 1)`,
+so it has a Perron triple and the theorems above apply. -/
+theorem isPrimitive_meanMatrix_line {ε : ℝ} (h0 : 0 < ε) (h1 : ε < 1) :
+    (meanMatrix Nline (Qline ε)).IsPrimitive
+```
+
+```lean
+theorem exists_isPerronTriple_line {ε : ℝ} (h0 : 0 < ε) (h1 : ε < 1) :
+    ∃ r v w, (meanMatrix Nline (Qline ε)).IsPerronTriple r v w
+```
+
+```lean
+/-- **Negative test: a non-global local maximum carries no limit mass.** In the line example the
+strict local maximum `0` loses all its stationary mass as the mutation rate vanishes, for any
+choice of Perron triples. (The mass goes to the global maximum `2`, itself a local maximum.) -/
+theorem localMax_mass_tendsto_zero {r : ℝ → ℝ} {v w : ℝ → Fin 3 → ℝ}
+    (h : ∀ ε, 0 < ε → ε < 1 → (meanMatrix Nline (Qline ε)).IsPerronTriple (r ε) (v ε) (w ε)) :
+    Tendsto (fun ε => w ε 0 / ∑ s, w ε s) (𝓝[>] 0) (𝓝 0)
 ```
 
 
@@ -20639,6 +22316,261 @@ theorem returns `K(z | z) = O(1)`. -/
 ```
 
 
+## `SOA/Solomonoff/Prefix/DescriptionCount.lean`
+
+```lean
+/-- A prefix machine *universal by simulation*: for every prefix machine `G` there is a word `g`
+with `V(g p) = G(p)` for all `p`. -/
+def PrefixMachine.SimUniversal (V : PrefixMachine α) : Prop :=
+  ∀ G : PrefixMachine α, ∃ g : List Bool, ∀ p, V.run (g ++ p) = G.run p
+```
+
+```lean
+/-- Trimming never invents outputs. -/
+theorem CondPrefixMachine.Trim.mem_of_mem_run {W : CondPrefixMachine γ α} {c : Code}
+    (hc : ∀ a : γ × List Bool, Code.eval c (encode a) = (W.run a.1 a.2).map encode) {z : γ}
+    {q : List Bool} {y : α} (h : y ∈ Trim.run c z q) : y ∈ W.run z q
+```
+
+```lean
+/-- The universal conditional prefix machine with the trivial condition: programs `0ⁿ1q` run the
+`n`-th partial recursive function on `q`, trimmed to a prefix-free domain. -/
+def univPrefix : PrefixMachine α := (CondPrefixMachine.universal Unit α).fix ()
+```
+
+```lean
+theorem drop_replicate_false_append (n : ℕ) (q : List Bool) :
+    (List.replicate n false ++ true :: q).drop (n + 1) = q
+```
+
+```lean
+/-- **A prefix machine universal by simulation exists.** -/
+theorem simUniversal_univPrefix : (univPrefix α).SimUniversal
+```
+
+```lean
+/-- A machine universal by simulation is optimal. -/
+theorem PrefixMachine.SimUniversal.optimal {V : PrefixMachine α} (hV : V.SimUniversal) :
+    V.Optimal := fun W => by
+  obtain ⟨g, hg⟩ := hV W
+  refine ⟨g.length, fun x => ?_⟩
+  by_cases hK : W.KP x = ⊤
+  · simp [hK]
+  obtain ⟨q, hq, hql⟩ := W.exists_eq_KP hK
+  refine (V.KP_le (show x ∈ V.run (g ++ q) by rw [hg]; exact hq)).trans ?_
+  rw [← hql, List.length_append, Nat.cast_add, add_comm]
+```
+
+```lean
+/-- The number of `V`-programs of length `n` for `x` (Gács's `f(x, n)`). -/
+noncomputable def PrefixMachine.progCount (V : PrefixMachine α) (x : α) (n : ℕ) : ℝ≥0∞ :=
+  ∑' p : List Bool, if p.length = n ∧ x ∈ V.run p then 1 else 0
+```
+
+```lean
+/-- The machine `p ↦ (V(p), |p|)` (Gács's `F`). -/
+def PrefixMachine.withLength (V : PrefixMachine α) : PrefixMachine (α × ℕ) where
+  run p := (V.run p).map fun x => (x, p.length)
+  prefixFree := by simpa only [Part.map_Dom] using V.prefixFree
+  comp := V.comp.map (Computable.snd.pair (Computable.list_length.comp Computable.fst)).to₂
+```
+
+```lean
+theorem PrefixMachine.mem_withLength_run {V : PrefixMachine α} {p : List Bool} {x : α} {n : ℕ} :
+    (x, n) ∈ V.withLength.run p ↔ p.length = n ∧ x ∈ V.run p
+```
+
+```lean
+/-- **Upper half of Gács's Theorem 1.7.1**, for every prefix machine `V`:
+`2^{-n} f(x, n) ≤ 2^c 2^{-K(x, n)}`, with `K` the complexity of pairs on an optimal `P`. -/
+theorem PrefixMachine.Optimal.progCount_mul_le {P : PrefixMachine (α × ℕ)} (hP : P.Optimal)
+    (V : PrefixMachine α) :
+    ∃ c : ℕ, ∀ x n, V.progCount x n * 2⁻¹ ^ n ≤ 2 ^ c * twoPowNeg (P.KP (x, n))
+```
+
+```lean
+/-- **Gács (1.7.2)**, the direction `K(x, K(x)) ≤ K(x) + c`: the pair `(x, K(x))` is not much
+more complex than `x`. -/
+theorem PrefixMachine.KP_pair_KP_le {P : PrefixMachine (α × ℕ)} (hP : P.Optimal)
+    (V : PrefixMachine α) : ∃ c : ℕ, ∀ x (k : ℕ), V.KP x = k → P.KP (x, k) ≤ k + c
+```
+
+```lean
+/-- The self-delimiting header `0ʳ1`. -/
+def hdr (r : ℕ) : List Bool := List.replicate r false ++ [true]
+```
+
+```lean
+theorem hdr_append (r : ℕ) (q : List Bool) : hdr r ++ q = List.replicate r false ++ true :: q
+```
+
+```lean
+theorem findIdx_hdr_append (r : ℕ) (q : List Bool) : (hdr r ++ q).findIdx id = r
+```
+
+```lean
+theorem drop_hdr_append (r : ℕ) (q : List Bool) : (hdr r ++ q).drop (r + 1) = q
+```
+
+```lean
+theorem length_hdr (r : ℕ) : (hdr r).length = r + 1
+```
+
+```lean
+/-- A word in which `true` occurs is a header followed by the rest. -/
+theorem eq_hdr_append_of_findIdx_lt {p : List Bool} (h : p.findIdx id < p.length) :
+    p = hdr (p.findIdx id) ++ p.drop (p.findIdx id + 1)
+```
+
+```lean
+/-- Stage `k = ⟨s, i⟩` of Gács's machine `G` on `p = 0ʳ1 v w`: run `P` for `s` steps on the
+prefix `v` of length `i` of the rest, and output `x` if it gives `(x, |p| + r)`. -/
+noncomputable def padStage (p : List Bool) (k : ℕ) : Option α :=
+  bif decide (p.findIdx id < p.length) && decide (k.unpair.2 ≤ (p.drop (p.findIdx id + 1)).length)
+  then (stageEval P.comp k.unpair.1 ((p.drop (p.findIdx id + 1)).take k.unpair.2)).bind
+    fun xm => bif decide (xm.2 = p.length + p.findIdx id) then some xm.1 else none
+  else none
+```
+
+```lean
+theorem padStage_eq_some {p : List Bool} {k : ℕ} {x : α} :
+    padStage P p k = some x ↔ p.findIdx id < p.length ∧
+      k.unpair.2 ≤ (p.drop (p.findIdx id + 1)).length ∧
+      stageEval P.comp k.unpair.1 ((p.drop (p.findIdx id + 1)).take k.unpair.2) =
+        some (x, p.length + p.findIdx id)
+```
+
+```lean
+theorem padStage_unique {p : List Bool} {k k' : ℕ} {x x' : α} (h : padStage P p k = some x)
+    (h' : padStage P p k' = some x') : x = x'
+```
+
+```lean
+/-- **Gács's machine `G`**: on `p = 0ʳ1 v w`, if `P(v) = (x, |p| + r)` then output `x`. -/
+noncomputable def padRun (p : List Bool) : Part α := Nat.rfindOpt (padStage P p)
+```
+
+```lean
+theorem mem_padRun {p : List Bool} {x : α} :
+    x ∈ padRun P p ↔ ∃ s, padStage P p s = some x
+```
+
+```lean
+theorem mem_padRun_iff {p : List Bool} {x : α} :
+    x ∈ padRun P p ↔ ∃ r v w, p = hdr r ++ (v ++ w) ∧ (x, p.length + r) ∈ P.run v
+```
+
+```lean
+theorem hdr_append_prefix {r r' : ℕ} {a b : List Bool} (h : hdr r ++ a <+: hdr r' ++ b) :
+    r = r' ∧ a <+: b
+```
+
+```lean
+theorem isPrefixFree_dom_padRun : IsPrefixFree {p | (padRun P p).Dom}
+```
+
+```lean
+theorem computable₂_padStage : Computable₂ (padStage P)
+```
+
+```lean
+/-- Gács's machine `G` as a prefix machine. -/
+noncomputable def padMachine : PrefixMachine α where
+  run := padRun P
+  prefixFree := isPrefixFree_dom_padRun
+  comp := Partrec.rfindOpt computable₂_padStage
+```
+
+```lean
+/-- `2 ^ l` distinct programs of length `n` give `f(x, n) ≥ 2 ^ l`. -/
+theorem PrefixMachine.le_progCount_of_forall {V : PrefixMachine α} {x : α} {n l : ℕ}
+    (pre : List Bool) (hlen : pre.length + l = n) (h : ∀ w : List Bool, w.length = l →
+      x ∈ V.run (pre ++ w)) : (2 : ℝ≥0∞) ^ l ≤ V.progCount x n
+```
+
+```lean
+/-- **Lower half of Gács's Theorem 1.7.1**: on a machine universal by simulation, `x` has at least
+`2^{n - K(x, n) - c}` programs of length `n`, whenever `n ≥ K(x, n) + c`. -/
+theorem PrefixMachine.SimUniversal.le_progCount {V : PrefixMachine α} (hV : V.SimUniversal)
+    (P : PrefixMachine (α × ℕ)) : ∃ c : ℕ, ∀ x n (k : ℕ), P.KP (x, n) = k → k + c ≤ n →
+      (2 : ℝ≥0∞) ^ (n - (k + c)) ≤ V.progCount x n
+```
+
+```lean
+/-- **Gács, Theorem 1.7.1**, in the form (1.7.3) `2^{-n} f(x, n) =* m(x, n)`. For a prefix machine
+`V` universal by simulation and an optimal machine `P` for pairs there is `c` such that, with
+`k = K(x, n)`,
+
+  `2^{-(k + c)} ≤ 2^{-n} f(x, n) ≤ 2^c 2^{-k}`,
+
+the left inequality whenever `n ≥ k + c`. That is, `log f(x, n) = n - K(x, n) ± c`. -/
+theorem PrefixMachine.SimUniversal.progCount_statistics {V : PrefixMachine α}
+    (hV : V.SimUniversal) {P : PrefixMachine (α × ℕ)} (hP : P.Optimal) :
+    ∃ c : ℕ, ∀ x n (k : ℕ), P.KP (x, n) = k →
+      V.progCount x n * 2⁻¹ ^ n ≤ 2 ^ c * 2⁻¹ ^ k ∧
+      (k + c ≤ n → 2⁻¹ ^ (k + c) ≤ V.progCount x n * 2⁻¹ ^ n)
+```
+
+```lean
+/-- **Non-vacuity**: the theorem holds for `univPrefix α` and some optimal machine for pairs. -/
+theorem progCount_statistics_univPrefix : ∃ P : PrefixMachine (α × ℕ), P.Optimal ∧
+    ∃ c : ℕ, ∀ x n (k : ℕ), P.KP (x, n) = k →
+      (univPrefix α).progCount x n * 2⁻¹ ^ n ≤ 2 ^ c * 2⁻¹ ^ k ∧
+      (k + c ≤ n → 2⁻¹ ^ (k + c) ≤ (univPrefix α).progCount x n * 2⁻¹ ^ n)
+```
+
+```lean
+/-- The domain `{0ʲ1w : |w| = j}`, decidably. -/
+def evenPad (p : List Bool) : Bool :=
+  decide (p.findIdx id < p.length) && decide (p.length = 2 * p.findIdx id + 1)
+```
+
+```lean
+theorem evenPad_hdr_append (j : ℕ) (w : List Bool) (hw : w.length = j) :
+    evenPad (hdr j ++ w) = true
+```
+
+```lean
+/-- A prefix machine that outputs `x₀` on every word `0ʲ1w` with `|w| = j`. -/
+def padConst (x₀ : α) : PrefixMachine α where
+  run p := (bif evenPad p then some x₀ else none : Option α)
+  prefixFree := by
+    intro p hp p' hp' hpre
+    have hb : ∀ {q : List Bool}, ((bif evenPad q then some x₀ else none : Option α) : Part α).Dom →
+        evenPad q = true := fun {q} h => by
+      cases hq : evenPad q
+      · simp [hq] at h
+      · rfl
+    have h1 := hb hp
+    have h2 := hb hp'
+    simp only [evenPad, Bool.and_eq_true, decide_eq_true_eq] at h1 h2
+    obtain ⟨t, rfl⟩ := hpre
+    rw [List.findIdx_append, ite_eq_left h1.1] at h2
+    exact (List.prefix_append p t).eq_of_length (by rw [h1.2, h2.2])
+  comp := by
+    have hb : Primrec evenPad :=
+      Primrec.and.comp
+        (Primrec.nat_lt.decide.comp (Primrec.list_findIdx Primrec.id Primrec.snd.to₂)
+          Primrec.list_length)
+        (Primrec.eq.decide.comp Primrec.list_length (Primrec.succ.comp (Primrec.nat_double.comp
+          (Primrec.list_findIdx Primrec.id Primrec.snd.to₂))))
+    exact (Computable.cond hb.to_comp (Computable.const (some x₀))
+      (Computable.const none)).ofOption
+```
+
+```lean
+/-- **Minimality cannot be dropped from `PrefixMachine.Optimal.K_length_le_K_program`.** On a
+prefix machine `V` universal by simulation, for every conditional machine `W` (conditions
+`(x, k)`) and every optimal conditional machine `W'` (conditions `(x, p)`), the bound
+`K(y | x, |p|) ≤ K(y | x, p) + c` fails for some program `p` of some `x` and some `y`. -/
+theorem PrefixMachine.SimUniversal.not_K_length_le_K_program [Inhabited α] {V : PrefixMachine α}
+    (hV : V.SimUniversal) (W : CondPrefixMachine (α × ℕ) (List Bool))
+    {W' : CondPrefixMachine (α × List Bool) (List Bool)} (hW' : W'.Optimal) :
+    ¬∃ c : ℕ, ∀ (x : α) (p y : List Bool), x ∈ V.run p →
+      W.K (x, p.length) y ≤ W'.K (x, p) y + c
+```
+
+
 ## `SOA/Solomonoff/Prefix/MutualInformation.lean`
 
 ```lean
@@ -21943,8 +23875,9 @@ theorem for Chaitin's own definition: the halting probability of a prefix
   complexity at least `n`. The witness word is chosen with a code larger than the stage, and a
   program is counted as halted at a stage only once its output has a code below the stage,
   which replaces the source's "minimal integer that is not in the list".
-* **Not proved.** The source's version for an arbitrary maximal semimeasure `m`
-  (`IsUniversalSemimeasure`) is not formalised. (The halting probability of an optimal machine
+* **Elsewhere.** The source's version for an arbitrary maximal semimeasure `m`
+  (`IsUniversalSemimeasure`) is `IsUniversalSemimeasure.isMLRandom_of_binVal_eq_tsum` in
+  `SOA.Solomonoff.Randomness.OmegaSemimeasure`. (The halting probability of an optimal machine
   is `∑ₓ m x` for `m x = ∑ {2^{-|q|} | V q = x}`, which is within a constant factor of `2^{-K}`
   by `PrefixMachine.Optimal.tsum_programs_le`.)
 * **Negative test.** Optimality cannot be dropped: the one-program machine has `Ω = 1 = 0.111…`,
@@ -22199,6 +24132,427 @@ halting probability `1 = 0.111…`, and that binary expansion is not random. -/
 theorem not_isMLRandom_Omega_pure (a : List Bool) :
     binVal (fun _ => true) = (PrefixMachine.pure a).Omega ∧
       ¬IsMLRandom tapeMeasure fun _ => true
+```
+
+
+## `SOA/Solomonoff/Randomness/OmegaSemimeasure.lean`
+
+```lean
+/-- One step of the exact rational sum: `n/d + a/b = (n b + a d) / (d b)`. -/
+def omegaStep (s : ℕ) (acc : ℕ × ℕ) (x : ℕ) : ℕ × ℕ :=
+  (acc.1 * (q x s).2 + (q x s).1 * acc.2, acc.2 * (q x s).2)
+```
+
+```lean
+/-- The first `k` terms of the stage-`s` sum, as a pair `(numerator, denominator)`. -/
+def omegaAux (s : ℕ) : ℕ → ℕ × ℕ
+  | 0 => (0, 1)
+  | k + 1 => omegaStep q s (omegaAux s k) k
+```
+
+```lean
+/-- The stage-`s` sum `∑_{x < s} q(x, s)` as a pair `(numerator, denominator)`. -/
+def omegaPair (s : ℕ) : ℕ × ℕ := omegaAux q s s
+```
+
+```lean
+theorem omegaAux_eq_rec (s k : ℕ) :
+    omegaAux q s k = Nat.rec (motive := fun _ => ℕ × ℕ) (0, 1) (fun y IH => omegaStep q s IH y) k
+```
+
+```lean
+theorem omegaAux_eq_foldl (s k : ℕ) : omegaAux q s k = (List.range k).foldl (omegaStep q s) (0, 1)
+```
+
+```lean
+/-- The stage-`s` sum. -/
+noncomputable def omegaStage (s : ℕ) : ℝ≥0∞ :=
+  ∑ x ∈ Finset.range s, ((q x s).1 : ℝ≥0∞) / (q x s).2
+```
+
+```lean
+theorem div_add_div_nat {n d a b : ℕ} (hd : d ≠ 0) (hb : b ≠ 0) :
+    (((n * b + a * d : ℕ) : ℝ≥0∞) / ((d * b : ℕ) : ℝ≥0∞)) =
+      (n : ℝ≥0∞) / d + (a : ℝ≥0∞) / b
+```
+
+```lean
+theorem foldl_omegaStep (hpos : ∀ x s, (q x s).2 ≠ 0) (s : ℕ) (L : List ℕ) (acc : ℕ × ℕ)
+    (hacc : acc.2 ≠ 0) :
+    (L.foldl (omegaStep q s) acc).2 ≠ 0 ∧
+      ((L.foldl (omegaStep q s) acc).1 : ℝ≥0∞) / (L.foldl (omegaStep q s) acc).2 =
+        (acc.1 : ℝ≥0∞) / acc.2 + (L.map fun x => ((q x s).1 : ℝ≥0∞) / (q x s).2).sum
+```
+
+```lean
+theorem omegaPair_snd_ne_zero (hpos : ∀ x s, (q x s).2 ≠ 0) (s : ℕ) : (omegaPair q s).2 ≠ 0
+```
+
+```lean
+theorem omegaPair_div (hpos : ∀ x s, (q x s).2 ≠ 0) (s : ℕ) :
+    ((omegaPair q s).1 : ℝ≥0∞) / (omegaPair q s).2 = omegaStage q s
+```
+
+```lean
+theorem primrec_omegaPair (hq : Computable₂ q) : Computable (omegaPair q)
+```
+
+```lean
+/-- `0.σ < Ω_s + 2^{-|σ|}`, as a decidable comparison of integers. -/
+def closeAt (σ : List Bool) (s : ℕ) : Bool :=
+  decide (wordNum σ * (omegaPair q s).2 < (omegaPair q s).1 * 2 ^ σ.length + (omegaPair q s).2)
+```
+
+```lean
+theorem closeAt_iff (hpos : ∀ x s, (q x s).2 ≠ 0) {σ : List Bool} {s : ℕ} :
+    closeAt q σ s = true ↔
+      (wordNum σ : ℝ≥0∞) * 2⁻¹ ^ σ.length < omegaStage q s + 2⁻¹ ^ σ.length
+```
+
+```lean
+theorem computable_closeAt (hq : Computable₂ q) : Computable₂ (closeAt q)
+```
+
+```lean
+theorem le_of_le_iSup {f : ℕ → ℝ≥0∞} {g : ℝ≥0∞} (h : g = ⨆ s, f s) (s : ℕ) : f s ≤ g
+```
+
+```lean
+theorem omegaStage_le_sum (s : ℕ) : omegaStage q s ≤ ∑ x ∈ Finset.range s, m x
+```
+
+```lean
+theorem omegaStage_add_le {s x : ℕ} (hx : s ≤ x) : omegaStage q s + m x ≤ ∑' y, m y
+```
+
+```lean
+theorem exists_lt_omegaStage {r : ℝ≥0∞} (hr : r < ∑' y, m y) : ∃ s, r < omegaStage q s
+```
+
+```lean
+theorem exists_closeAt (hpos : ∀ x s, (q x s).2 ≠ 0) (hsum : ∑' y, m y ≤ 1) {ω : Tape}
+    (hω : binVal ω = ∑' y, m y) (n : ℕ) : ∃ s, closeAt q (ω.take n) s = true
+```
+
+```lean
+/-- If stage `s` is within `2⁻ⁿ` of the first `n` digits of `Ω`, then `m(s) < 2 · 2⁻ⁿ`. -/
+theorem lt_of_closeAt (hpos : ∀ x s, (q x s).2 ≠ 0) (hsum : ∑' y, m y ≤ 1) {ω : Tape}
+    (hω : binVal ω = ∑' y, m y) {n s : ℕ} (hs : closeAt q (ω.take n) s = true) :
+    m s < 2⁻¹ ^ n + 2⁻¹ ^ n
+```
+
+```lean
+/-- **The initial segments of `Ω = ∑ₙ m(n)` are incompressible**, for every maximal lower
+semicomputable semimeasure `m` on `ℕ`: `K(Ω₁…ₙ) ≥ n - c`, with `K` on any prefix machine. -/
+theorem IsUniversalSemimeasure.exists_le_KP_take {m : ℕ → ℝ≥0∞} (hm : IsUniversalSemimeasure m)
+    (V : PrefixMachine (List Bool)) {ω : Tape} (hω : binVal ω = ∑' y, m y) :
+    ∃ c : ℕ, ∀ n : ℕ, (n : ℕ∞) ≤ V.KP (ω.take n) + c
+```
+
+```lean
+/-- **Shen–Uspensky–Vereshchagin, Theorem 100, for every maximal semimeasure.** If `m` is a
+universal (maximal) lower semicomputable discrete semimeasure on `ℕ`, every binary expansion of
+`Ω = ∑ₙ m(n)` is Martin-Löf random for the fair coin. -/
+theorem IsUniversalSemimeasure.isMLRandom_of_binVal_eq_tsum {m : ℕ → ℝ≥0∞}
+    (hm : IsUniversalSemimeasure m) {ω : Tape} (hω : binVal ω = ∑' y, m y) :
+    IsMLRandom tapeMeasure ω
+```
+
+```lean
+/-- **Non-vacuity**: a maximal semimeasure on `ℕ` whose sum has a random binary expansion. -/
+theorem exists_isMLRandom_binVal_eq_tsum : ∃ (m : ℕ → ℝ≥0∞) (ω : Tape),
+    IsUniversalSemimeasure m ∧ binVal ω = ∑' y, m y ∧ IsMLRandom tapeMeasure ω
+```
+
+```lean
+/-- **Maximality cannot be dropped.** The point mass at `0` is a lower semicomputable
+semimeasure with sum `1 = 0.111…`, and that binary expansion is not random. -/
+theorem not_isMLRandom_tsum_pure :
+    LowerSemicomputable (fun y : ℕ => if y = 0 then (1 : ℝ≥0∞) else 0) ∧
+      binVal (fun _ => true) = ∑' y : ℕ, (if y = 0 then (1 : ℝ≥0∞) else 0) ∧
+      ¬IsMLRandom tapeMeasure fun _ => true
+```
+
+
+## `SOA/Solomonoff/Randomness/OnSequence.lean`
+
+```lean
+theorem gives a machine `V` with `M V = ν` off the empty word.
+* `leftMass_take_append_true`, `le_leftMass_take_succ`: at a `0` of `α` followed by a `1`, `ν`
+  gives the continuation `1` mass `0` while keeping mass at least `2^{-(n+2)}` on `α₁…αₙ₊₁`.
+* `Universal.exists_universal_frequently_le_cond`: for every universal `U` there is a universal
+  `U'` with `M U' ≥ M U / 8` such that `M U' (αₙ | α₍<n₎) ≥ 7/11` for infinitely many `n`, along
+  the Hutter–Muchnik sequence `α` of `U`.
+* `Universal.exists_universal_isMLRandom_not_tendsto_cond`: **Hutter–Muchnik, Theorem 6**, with
+  the uniform measure: there is a universal `U'` and a Martin-Löf random `α` such that
+  `M U' (αₙ | α₍<n₎) ↛ 1/2`.
+```
+
+```lean
+theorem with `μ = λ` (`tapeMeasure`), for a universal semimeasure that is the
+  semimeasure `M U'` of a universal *monotone machine* (`Universal U'`), built from an arbitrary
+  universal `U`. The mixture weight is `γ = 1/8` (realised by the prefix `000`), giving the bound
+  `(1-γ)/(1+3γ) = 7/11` (the source's computation, with its `γ`). The semimeasure `ν` is defined
+  directly as the mass to the left of the real `0.α` (`leftMass`), which is the limit of the
+  source's `νᵗ`; the source's `αᵗ` appear in the proof of lower semicomputability.
+* **Not proved.** The "non-vanishing fraction" (positive lower density) refinement: the result is
+  for infinitely many `n`. Lattimore–Hutter's Theorem 4 (the same failure for *every* universal
+  mixture, not only for a suitable one) is not formalised: its proof goes through normality of
+  random sequences and the bound `Km(χ₁…ₙ) + K(ψ₁…ₙ) ≥ n - O(1)` for an encoding of `α`.
+* **Negative test.** The same universal `U'` *does* converge on almost every sequence, and almost
+  every sequence is random (`exists_universal_isMLRandom_not_tendsto_cond_and_ae`): the failure is
+  on a nonempty null set of random sequences, not a defect of `U'` everywhere. Also, `ν` alone
+  is far from universal: it vanishes to the right of `α` (`leftMass_take_append_true`).
+* **Non-vacuity.** `exists_universal_isMLRandom_not_tendsto_cond_and_ae` instantiates `U` with
+  `universalMachine Bool`.
+-/
+```
+
+```lean
+/-- The switch machine simulates `D` after every other prefix of length `k`. -/
+theorem switch_simulates_of_ne (k : ℕ) (U D : MonoMachine α) {c : List Bool}
+    (hc : c.length = k) (hne : c ≠ List.replicate k false) : Simulates (switch k U D) D c
+```
+
+```lean
+/-- If `U` simulates `T` after `c`, the tapes beginning with `c` contribute `2^{-|c|} * M T` to
+`M U`. -/
+theorem Simulates.measure_produces_inter_cyl {c : List Bool} (hs : Simulates U T c)
+    (h : List Bool) : tapeMeasure (Produces U h ∩ cyl c) = 2⁻¹ ^ c.length * M T h
+```
+
+```lean
+/-- The one-bit switch is the half-half mixture: `M (switch 1 X Y) = M X / 2 + M Y / 2`. -/
+theorem M_switch_one (X Y : MonoMachine Bool) (h : List Bool) :
+    M (switch 1 X Y) h = 2⁻¹ * M X h + 2⁻¹ * M Y h
+```
+
+```lean
+/-- `U` with weight `1/8` (after the prefix `000`), `V` with weight `7/8`. -/
+def mixEighth (U V : MonoMachine Bool) : MonoMachine Bool :=
+  switch 1 (switch 1 (switch 1 U V) V) V
+```
+
+```lean
+theorem M_mixEighth (U V : MonoMachine Bool) (h : List Bool) :
+    M (mixEighth U V) h =
+      2⁻¹ * (2⁻¹ * (2⁻¹ * M U h + 2⁻¹ * M V h) + 2⁻¹ * M V h) + 2⁻¹ * M V h
+```
+
+```lean
+theorem universal_mixEighth (hU : Universal U) (V : MonoMachine Bool) :
+    Universal (mixEighth U V)
+```
+
+```lean
+theorem le_M_mixEighth (U V : MonoMachine Bool) (h : List Bool) :
+    2⁻¹ ^ 3 * M U h ≤ M (mixEighth U V) h
+```
+
+```lean
+/-- The word of length `n` built by the rule: the next bit is `P (w ++ [false])`. -/
+def ruleWord (P : List Bool → Bool) : ℕ → List Bool
+  | 0 => []
+  | n + 1 => ruleWord P n ++ [P (ruleWord P n ++ [false])]
+```
+
+```lean
+theorem ruleWord_succ (P : List Bool → Bool) (n : ℕ) :
+    ruleWord P (n + 1) = ruleWord P n ++ [P (ruleWord P n ++ [false])] := rfl
+```
+
+```lean
+theorem length_ruleWord (P : List Bool → Bool) (n : ℕ) : (ruleWord P n).length = n
+```
+
+```lean
+/-- **A weaker rule gives a lexicographically smaller word**: if `P` implies `Q`, the rule words
+of `P` and `Q` agree or that of `P` has the smaller binary value. -/
+theorem ruleWord_eq_or_wordNum_lt {P Q : List Bool → Bool} (hPQ : ∀ z, P z = true → Q z = true)
+    (n : ℕ) :
+    ruleWord P n = ruleWord Q n ∨ wordNum (ruleWord P n) < wordNum (ruleWord Q n)
+```
+
+```lean
+theorem wordNum_ruleWord_le {P Q : List Bool → Bool} (hPQ : ∀ z, P z = true → Q z = true)
+    (n : ℕ) : wordNum (ruleWord P n) ≤ wordNum (ruleWord Q n)
+```
+
+```lean
+theorem two_mul_inv_two_pow_succ (n : ℕ) : (2 : ℝ≥0∞) * 2⁻¹ ^ (n + 1) = 2⁻¹ ^ n
+```
+
+```lean
+/-- Appending a bit does not decrease the binary value `0.w`. -/
+theorem wordNum_mul_le_append (w : List Bool) (b : Bool) (n : ℕ) :
+    (wordNum w : ℝ≥0∞) * 2⁻¹ ^ n ≤ wordNum (w ++ [b]) * 2⁻¹ ^ (n + 1)
+```
+
+```lean
+theorem monotone_wordNum_ruleWord (P : List Bool → Bool) :
+    Monotone fun n => (wordNum (ruleWord P n) : ℝ≥0∞) * 2⁻¹ ^ n
+```
+
+```lean
+theorem computable_ruleWord {P : ℕ → List Bool → Bool} (hP : Computable₂ P) :
+    Computable₂ fun s n => ruleWord (P s) n
+```
+
+```lean
+/-- The part of the dyadic interval of `x` to the left of the real `0.α₀α₁…`:
+`min (2^{-|x|}) (0.α - 0.x)`, truncated at `0`. -/
+noncomputable def leftMass (α : Tape) (x : List Bool) : ℝ≥0∞ :=
+  min (2⁻¹ ^ x.length) (binVal α - wordNum x * 2⁻¹ ^ x.length)
+```
+
+```lean
+theorem leftMass_le (α : Tape) (x : List Bool) : leftMass α x ≤ 2⁻¹ ^ x.length := min_le_left _ _
+```
+
+```lean
+theorem min_add_min_tsub {h : ℝ≥0∞} (hh : h ≠ ⊤) (y : ℝ≥0∞) :
+    min h y + min h (y - h) = min (2 * h) y
+```
+
+```lean
+/-- **`leftMass α` is a measure on words**: the two continuations of `x` share its mass. -/
+theorem leftMass_append_false_add_true (α : Tape) (x : List Bool) :
+    leftMass α (x ++ [false]) + leftMass α (x ++ [true]) = leftMass α x
+```
+
+```lean
+theorem leftMass_nil_le_one (α : Tape) : leftMass α [] ≤ 1
+```
+
+```lean
+/-- At a `0` of `α`, the continuation `1` of `α₁…αₙ` has no mass. -/
+theorem leftMass_take_append_true {α : Tape} {n : ℕ} (hn : α n = false) :
+    leftMass α (α.take n ++ [true]) = 0
+```
+
+```lean
+/-- If `αₙ₊₁ = 1`, the word `α₁…αₙ₊₁` keeps mass at least `2^{-(n+2)}`. -/
+theorem le_leftMass_take_succ {α : Tape} {n : ℕ} (hn : α (n + 1) = true) :
+    2⁻¹ ^ (n + 2) ≤ leftMass α (α.take (n + 1))
+```
+
+```lean
+/-- `leftMass α` is lower semicomputable as soon as the real `0.α` is left-c.e. -/
+theorem lowerSemicomputable_leftMass {α : Tape} {A : ℕ → ℕ} (hA : Computable A)
+    (hmono : Monotone fun t => (A t : ℝ≥0∞) * 2⁻¹ ^ t)
+    (hsup : ⨆ t, (A t : ℝ≥0∞) * 2⁻¹ ^ t = binVal α) : LowerSemicomputable (leftMass α)
+```
+
+```lean
+/-- The rule of the Hutter–Muchnik sequence: `M U z > 2^{-|z|}`. -/
+noncomputable def hmRule (z : List Bool) : Bool :=
+  open Classical in decide (2⁻¹ ^ z.length < M U z)
+```
+
+```lean
+theorem hmRule_eq_true {z : List Bool} : hmRule U z = true ↔ 2⁻¹ ^ z.length < M U z
+```
+
+```lean
+theorem hmWord_eq_ruleWord (n : ℕ) : hmWord U n = ruleWord (hmRule U) n
+```
+
+```lean
+theorem hmRule_of_stageBig {s : ℕ} {z : List Bool} (h : stageBig U s z = true) :
+    hmRule U z = true
+```
+
+```lean
+/-- The stage words reach every initial segment of the Hutter–Muchnik sequence (Hutter–Muchnik,
+Lemma 9: `αᵗ₁:ₙ = α₁:ₙ` for all large `t`). -/
+theorem exists_forall_ruleWord_stageBig_eq (n : ℕ) :
+    ∃ t₀, ∀ t, t₀ ≤ t → ruleWord (stageBig U t) n = hmWord U n
+```
+
+```lean
+/-- Numerators of the dyadic approximations `hmNum U t / 2^t` of the real `0.α`. -/
+noncomputable def hmNum (t : ℕ) : ℕ := wordNum (ruleWord (stageBig U t) t)
+```
+
+```lean
+theorem computable_hmNum : Computable (hmNum U)
+```
+
+```lean
+theorem monotone_hmNum : Monotone fun t => (hmNum U t : ℝ≥0∞) * 2⁻¹ ^ t
+```
+
+```lean
+/-- **The binary real of the Hutter–Muchnik sequence is left-c.e.** -/
+theorem iSup_hmNum : ⨆ t, (hmNum U t : ℝ≥0∞) * 2⁻¹ ^ t = binVal (hmSeq U)
+```
+
+```lean
+theorem lowerSemicomputable_leftMass_hmSeq : LowerSemicomputable (leftMass (hmSeq U))
+```
+
+```lean
+/-- **Levin's theorem applied to `ν`**: a monotone machine whose semimeasure is the mass to the
+left of the Hutter–Muchnik sequence (off the empty word). -/
+theorem exists_monoMachine_M_eq_leftMass (U : MonoMachine Bool) :
+    ∃ V : MonoMachine Bool, ∀ x, x ≠ [] → M V x = leftMass (hmSeq U) x
+```
+
+```lean
+/-- A sequence that is eventually constant is not random. -/
+theorem not_isMLRandom_of_eventually_eq {ω : Tape} {N : ℕ} (b : Bool) (h : ∀ n, N ≤ n → ω n = b) :
+    ¬IsMLRandom tapeMeasure ω
+```
+
+```lean
+theorem IsMLRandom.frequently_eq {ω : Tape} (hω : IsMLRandom tapeMeasure ω) (b : Bool) :
+    ∃ᶠ n in atTop, ω n = b
+```
+
+```lean
+/-- A random sequence has infinitely many `0`s followed by a `1`. -/
+theorem IsMLRandom.frequently_false_true {ω : Tape} (hω : IsMLRandom tapeMeasure ω) :
+    ∃ᶠ n in atTop, ω n = false ∧ ω (n + 1) = true
+```
+
+```lean
+/-- **The key estimate.** At a `0` of the Hutter–Muchnik sequence `α` followed by a `1`, the
+mixture `M U / 8 + 7ν / 8` predicts the bit `αₙ = 0` with probability at least `7/11`. -/
+theorem cond_mixEighth_ge (hV : ∀ x, x ≠ [] → M V x = leftMass (hmSeq U) x) {n : ℕ}
+    (hpos : 0 < n) (h0 : hmSeq U n = false) (h1 : hmSeq U (n + 1) = true) :
+    (7 / 11 : ℝ) ≤ (cond (mixEighth U V) ((hmSeq U).take n) [hmSeq U n]).toReal
+```
+
+```lean
+/-- **Quantitative form of Hutter–Muchnik's Theorem 6.** For every universal monotone machine `U`
+there is a universal monotone machine `U'`, with `M U' ≥ M U / 8`, whose prediction of the next
+bit of the Hutter–Muchnik sequence `α` of `U` is at least `7/11` for infinitely many `n`. -/
+theorem Universal.exists_universal_frequently_le_cond (hU : Universal U) :
+    ∃ U' : MonoMachine Bool, Universal U' ∧ (∀ h, 2⁻¹ ^ 3 * M U h ≤ M U' h) ∧
+      ∃ᶠ n in atTop, (7 / 11 : ℝ) ≤ (cond U' ((hmSeq U).take n) [hmSeq U n]).toReal
+```
+
+```lean
+/-- **Hutter–Muchnik, Theorem 6** (universal semimeasure non-convergence), for the uniform
+measure: there is a universal monotone machine `U'` and a Martin-Löf random sequence `α` such that
+`M U' (αₙ | α₍<n₎) ↛ λ(αₙ | α₍<n₎) = 1/2`. Here `U'` can be taken to dominate any given universal
+machine `U` up to the factor `8`. -/
+theorem Universal.exists_universal_isMLRandom_not_tendsto_cond (hU : Universal U) :
+    ∃ U' : MonoMachine Bool, Universal U' ∧ (∀ h, 2⁻¹ ^ 3 * M U h ≤ M U' h) ∧
+      ∃ α : Tape, IsMLRandom tapeMeasure α ∧
+        ¬Tendsto (fun n => (cond U' (α.take n) [α n]).toReal) atTop (𝓝 2⁻¹)
+```
+
+```lean
+/-- **Non-vacuity and negative test**: a universal machine `U'` that fails to converge on-sequence
+along some Martin-Löf random sequence, while converging (in all horizons) on almost every
+sequence, almost all of which are random. So the failure set is a nonempty null set. -/
+theorem exists_universal_isMLRandom_not_tendsto_cond_and_ae :
+    ∃ U' : MonoMachine Bool, Universal U' ∧
+      (∃ α : Tape, IsMLRandom tapeMeasure α ∧
+        ¬Tendsto (fun n => (cond U' (α.take n) [α n]).toReal) atTop (𝓝 2⁻¹)) ∧
+      ∀ᵐ ω ∂tapeMeasure, IsMLRandom tapeMeasure ω ∧ ∀ y : List Bool,
+        Tendsto (fun n => (cond U' (ω.take n) y).toReal) atTop (𝓝 (2⁻¹ ^ y.length))
 ```
 
 
@@ -22525,6 +24879,175 @@ theorem exists_universal_isMLRandom_not_tendsto :
         Tendsto (fun n => (cond U (α.take n) y).toReal) atTop (𝓝 (2⁻¹ ^ y.length))) ∧
       ∀ᵐ ω ∂tapeMeasure, IsMLRandom tapeMeasure ω ∧ ∀ y : List Bool,
         Tendsto (fun n => (cond U (ω.take n) y).toReal) atTop (𝓝 (2⁻¹ ^ y.length))
+```
+
+
+## `SOA/Solomonoff/Randomness/QuantIncompleteness.lean`
+
+```lean
+theorem for Ω, quantitative form
+```
+
+```lean
+theorem is
+quantitative: a theory of complexity `k` determines at most `k + O(1)` bits of Ω, with a constant
+that does not depend on the theory. This file proves that form, for every random sequence.
+```
+
+```lean
+/-- By stage `s`, theory `e` has said something about bit `i`. -/
+def factAt (e : β) (s i : ℕ) : Bool := st e s (i, false) || st e s (i, true)
+```
+
+```lean
+/-- The number of positions below `s` about which theory `e` has spoken by stage `s`. -/
+def factCount (e : β) (s : ℕ) : ℕ :=
+  ((List.range s).map fun i => bif factAt st e s i then 1 else 0).sum
+```
+
+```lean
+/-- `τ` agrees with every statement of theory `e` about a position below `s` by stage `s`. -/
+def factSat (e : β) (s : ℕ) (τ : List Bool) : Bool :=
+  (List.range s).all fun i =>
+    (!st e s (i, false) || !τ.getI i) && (!st e s (i, true) || τ.getI i)
+```
+
+```lean
+/-- Level `n` for theory `e`: `|τ|` is the first stage at which `e` has spoken about at least `n`
+positions, and `τ` agrees with what it has said. -/
+def factLevel (e : β) (n : ℕ) (τ : List Bool) : Bool :=
+  decide (n ≤ factCount st e τ.length) &&
+    ((List.range τ.length).all fun j => decide (factCount st e j < n)) &&
+      factSat st e τ.length τ
+```
+
+```lean
+theorem factCount_eq (e : β) (s : ℕ) :
+    factCount st e s = ((Finset.range s).filter fun i => factAt st e s i = true).card
+```
+
+```lean
+theorem factLevel_iff {e : β} {n : ℕ} {τ : List Bool} :
+    factLevel st e n τ = true ↔ n ≤ factCount st e τ.length ∧
+      (∀ j < τ.length, factCount st e j < n) ∧ factSat st e τ.length τ = true
+```
+
+```lean
+theorem factSat_iff {e : β} {s : ℕ} {τ : List Bool} :
+    factSat st e s τ = true ↔ ∀ i < s, ∀ b, st e s (i, b) = true → τ.getI i = b
+```
+
+```lean
+/-- The open set of level `n` of theory `e` has measure at most `2⁻ⁿ`. -/
+theorem tapeMeasure_cover_factLevel_le (e : β) (n : ℕ) :
+    tapeMeasure (cover {τ | factLevel st e n τ = true}) ≤ 2⁻¹ ^ n
+```
+
+```lean
+/-- A sequence of which theory `e` truthfully determines at least `n` bits is in the open set of
+level `n`. -/
+theorem mem_cover_factLevel {e : β} {ω : Tape}
+    (hmono : ∀ {s s' f}, s ≤ s' → st e s f = true → st e s' f = true)
+    (hsound : ∀ s i b, st e s (i, b) = true → ω i = b) {F : Finset ℕ}
+    (hF : ∀ i ∈ F, ∃ s b, st e s (i, b) = true) {n : ℕ} (hn : n ≤ F.card) :
+    ω ∈ cover {τ | factLevel st e n τ = true}
+```
+
+```lean
+theorem primrec_factLevel (hst : Primrec fun a : β × ℕ × (ℕ × Bool) => st a.1 a.2.1 a.2.2) :
+    Primrec fun a : β × ℕ × List Bool => factLevel st a.1 a.2.1 a.2.2
+```
+
+```lean
+/-- The uniform stages of the family of theories. -/
+noncomputable def theoryStage (e : β) (s : ℕ) (f : ℕ × Bool) : Bool := reStage hR s (e, f)
+```
+
+```lean
+/-- Candidate `k = ⟨q, s⟩` for level `d` of the uniform test: if `V` has output `e` on `q`
+within `s` steps, test `τ` at level `|q| + d` of theory `e`. -/
+noncomputable def chaitinCand (a : ℕ × List Bool) (k : ℕ) : Bool :=
+  (decode (α := List Bool) k.unpair.1).elim false fun q =>
+    (stageEval V.comp k.unpair.2 q).elim false fun e =>
+      UniformFacts.factLevel (theoryStage hR) e (q.length + a.1) a.2
+```
+
+```lean
+/-- Level `d` of the uniform test: the words at level `|q| + d` of the theory `V(q)`, over all
+programs `q` of `V`. -/
+def chaitinSet (d : ℕ) : Set (List Bool) :=
+  {τ | ∃ q e, e ∈ V.run q ∧ UniformFacts.factLevel (theoryStage hR) e (q.length + d) τ = true}
+```
+
+```lean
+theorem chaitinCand_iff {a : ℕ × List Bool} :
+    (∃ k, chaitinCand hR V a k = true) ↔ a.2 ∈ chaitinSet hR V a.1
+```
+
+```lean
+theorem primrec_chaitinCand : Primrec₂ (chaitinCand hR V)
+```
+
+```lean
+theorem tapeMeasure_cover_chaitinSet_le (d : ℕ) :
+    tapeMeasure (cover (chaitinSet hR V d)) ≤ 2⁻¹ ^ d
+```
+
+```lean
+/-- **The uniform Chaitin test**: level `d` collects, over all programs `q` of `V`, the sequences
+agreeing with the first `|q| + d` bits determined by the theory `V(q)`. -/
+noncomputable def chaitinTest : MLTest tapeMeasure where
+  S := chaitinSet hR V
+  re := by
+    have hf : Computable₂ fun (a : ℕ × List Bool) (k : ℕ) => chaitinCand hR V a k :=
+      (primrec_chaitinCand hR V).to_comp
+    exact (rePred_exists_nat hf).of_eq fun a => chaitinCand_iff hR V
+  measure_le := tapeMeasure_cover_chaitinSet_le hR V
+```
+
+```lean
+/-- **Quantitative incompleteness for random sequences.** Let `ω` be Martin-Löf random, `R` a
+uniformly enumerable family of theories about the bits of sequences (`R (e, (i, b))`: "theory
+`e` proves that bit `i` is `b`") and `V` a prefix machine. There is `c` such that every theory `e`
+all of whose statements are true of `ω` determines at most `K_V(e) + c` bits of `ω`. -/
+theorem IsMLRandom.exists_card_determined_le_KP {ω : Tape} (hω : IsMLRandom tapeMeasure ω) :
+    ∃ c : ℕ, ∀ e : β, (∀ i b, R (e, (i, b)) → ω i = b) →
+      ∀ F : Finset ℕ, (∀ i ∈ F, ∃ b, R (e, (i, b))) → (F.card : ℕ∞) ≤ V.KP e + c
+```
+
+```lean
+theorem for Ω -/
+```
+
+```lean
+/-- Theories as programs: `t` proves "bit `i` is `b`" when the partial recursive function with
+code `t` halts on `(i, b)`. -/
+def CodeProves (a : Code × (ℕ × Bool)) : Prop := (Code.eval a.1 (encode a.2)).Dom
+```
+
+```lean
+theorem rePred_codeProves : REPred CodeProves
+```
+
+```lean
+/-- **Chaitin's incompleteness theorem for Ω, quantitative form.** Let `V` be an optimal prefix
+machine, `ω` a binary expansion of its halting probability, and `W` an optimal prefix machine for
+programs. There is `c` such that every program `t` enumerating only true statements "bit `i` of
+Ω is `b`" determines at most `K(t) + c` bits of Ω. -/
+theorem PrefixMachine.Optimal.card_determined_bits_Omega_le {V : PrefixMachine (List Bool)}
+    (hV : V.Optimal) {ω : Tape} (hω : binVal ω = V.Omega) (W : PrefixMachine Code) :
+    ∃ c : ℕ, ∀ t : Code, (∀ (i : ℕ) (b : Bool), (Code.eval t (encode (i, b))).Dom → ω i = b) →
+      ∀ F : Finset ℕ, (∀ i ∈ F, ∃ b : Bool, (Code.eval t (encode (i, b))).Dom) →
+        (F.card : ℕ∞) ≤ W.KP t + c
+```
+
+```lean
+/-- **Randomness cannot be dropped.** For the constant sequence `0 0 0 …` and the family in which
+every theory proves "bit `i` is `0`" for all `i`, every theory is sound and determines every bit,
+so no bound `K(e) + c` holds on an optimal machine. -/
+theorem not_exists_card_determined_le_KP_const {V : PrefixMachine ℕ} (hV : V.Optimal) :
+    ¬∃ c : ℕ, ∀ e : ℕ, (∀ i b, b = false → (fun _ : ℕ => false) i = b) →
+      ∀ F : Finset ℕ, (∀ i ∈ F, ∃ b : Bool, b = false) → (F.card : ℕ∞) ≤ V.KP e + c
 ```
 
 
@@ -24803,6 +27326,426 @@ theorem signal_three_predictions :
 ```
 
 
+## `SOA/Stream/Dichotomy.lean`
+
+```lean
+theorem in merging form). Under the coin
+   `1/2` (the one-step law of the census rule `halfer`) the limit is `1/2`; under the coin `1/3`
+   (the one-step law of `thirder`) it is `1/3`. The two coins concentrate on disjoint sets of
+   streams, with heads frequency `1/2` and `1/3` (`ae_tendsto_freq_ratCoin`). So the limiting
+   answer is definite and `U`-free, and it is *the frequency in the observer's own record*;
+   `M U` does not decide between halfer and thirder, it reports back the record's frequency.
+   Caveat on the anthropic reading: in the repeated incubator as modelled
+   (`SOA.Stream.Experiment`), all lineages see the same coins, so every observer's actual record
+   is a fair-coin stream and the limit along it is `1/2`. The address bridge yields the defective
+   rule `leaky`; `thirder` is its normalisation (`Experiment.incubator_address_normalizedRule`;
+   on each horizon `leaky = (3/4)ⁿ · thirder`, `Experiment.pathProb_leaky`), entered as a direct
+   stream model. Sampling streams from the coin `1/3` therefore means weighting *possible
+   histories* by their number of lineages, which is the thirder's (SIA) credence about which
+   history is actual, not a process that produces records in the modelled world.
+3. **What survives of `U`-dependence is non-convergence, and that is `U`-invariant too.**
+   Whether the predictive distribution of `M U` stops leaking along `z` does not depend on `U`
+   (`Universal.tendsto_leak_iff`, from `Universal.exists_mul_leak_le`). Hence the
+   Hutter–Muchnik sequence of any one universal machine, which is Martin-Löf random, defeats
+   *every* universal machine at once (`Universal.hmSeq_defeats_all`): along it no universal
+   `V` has both one-bit predictions convergent (`Universal.not_tendsto_both_hmSeq`), and a
+   prediction that converges converges to `1/2` while the other one diverges
+   (`Universal.hmSeq_tendsto_cond`).
+```
+
+```lean
+theorem and
+is not restated here.
+```
+
+```lean
+theorem would be": "Either (i) there is an interval `I`, depending on the world model and not
+  on `U`, such that for every universal `U`, `liminf/limsup p_U(m) ∈ I` almost surely; or (ii)
+  for every `q` in the address–census hull `[1/3, 1/2]` there is a universal `U` with
+  `p_U(m) → q` almost surely." Answer: (i) holds with the degenerate interval `{θ}` under each
+  coin sampling `θ` (`Universal.ae_tendsto_cond_ratCoin`), so (ii) fails; frequency forcing
+  sharpens this from "almost surely" to "on every history on which the predictions converge".
+* **Scope.** The stream is the binary stream of witnessed outcomes, one symbol per event. A
+  stream that interleaves other observations between the events is not treated: the coin
+  comparison needs computable experts for the in-between symbols. Samplings are i.i.d. coins;
+  for an arbitrary computable sampling measure the almost-sure statement is
+  `Universal.ae_seqMeasure_mergesAlong` (the limit is the measure's own conditional).
+* **Known versus new.** Almost-sure convergence is Solomonoff's theorem (here through
+  Blackwell–Dubins merging, `SOA.Solomonoff.Merging`). That Martin-Löf random sequences obey
+  the law of large numbers is classical. The domination `M ≥ 2^{-K(ξ)} ξ` of a computable coin
+  mixture and its use for incomputable coins is Hutter (2007), §5 ("Universal is better than
+  continuous M"); the argument used here is the individual-sequence form of that log-loss
+  comparison. Frequency forcing as stated was not found in the literature searched (Hutter 2007,
+  Hutter–Muchnik 2007, Lattimore–Hutter 2013, Leike–Hutter 2015, Sterkenburg's survey
+  arXiv:2603.20274, web search). It is, however, a short consequence of known facts: domination
+  of every rational coin gives `M` bounded log-loss regret against each of them on every
+  individual sequence, and any predictor with sublinear regret against the constant experts
+  whose forecasts converge must converge to the empirical frequency. The machine invariance of
+  the leak and the exchange of quantifiers in Lattimore–Hutter's Theorem 3 (one random sequence
+  for all universal machines) were also not found stated; both are short (Lattimore–Hutter's
+  own proof already bounds the leak from below through the weight of one mixture component).
+* **What is not proved.** Lattimore–Hutter's on-sequence Theorem 4 (`M(αₙ|α₍<n₎) ↛ 1/2`).
+  Whether the *convergence* set of `M U`'s predictions (not just the set where the leak
+  vanishes) is the same for all universal `U` is open here: `M V` is a convex combination of
+  `M U` and a residual with weights bounded below, and the residual's predictions are not
+  controlled.
+* **Negative test.** `not_tendsto_freq_ratCoin_one_three`: the hypothesis `DominatesCoins`
+  cannot be dropped; the single coin `1/3` predicts `1/3` forever along the all-heads stream.
+  The two halves of item 3 also test each other: frequency forcing would contradict
+  `Universal.hmSeq_defeats_all` if a universal machine could converge in both bits along the
+  Hutter–Muchnik sequence.
+* **Non-vacuity.** The examples at the end: a universal machine exists, its predictions
+  converge almost surely under each rational coin (so the hypothesis of frequency forcing holds
+  on a set of measure one), with limits `1/2` and `1/3` under the coins with the one-step laws
+  of `halfer` and `thirder`.
+```
+
+```lean
+theorem holds and a bad prior's bias
+  persists forever; for passive prediction, frequency forcing shows the bias cannot persist in
+  any limit.)
+-/
+```
+
+```lean
+/-- **Gibbs' inequality, strict, for two coins.** -/
+theorem binaryKL_pos {θ v : ℝ} (hθ0 : 0 < θ) (hθ1 : θ < 1) (hv0 : 0 < v) (hv1 : v < 1)
+    (hne : θ ≠ v) :
+    0 < θ * (log θ - log v) + (1 - θ) * (log (1 - θ) - log (1 - v))
+```
+
+```lean
+/-- If, for every `n`, the log-likelihood of the first `n` bits under the coin `θ` is at most
+`S n * a + (n - S n) * b + D`, where `S n` counts the ones, and the coin `θ` beats the pair
+`(a, b)` at frequency `θ` (`κ > 0`), then eventually fewer than a fraction `θ` of the bits are
+ones. -/
+theorem eventually_lt_of_logBound {S : ℕ → ℕ} {θ a b D : ℝ}
+    (hcoef : log (1 - θ) - b ≤ log θ - a)
+    (hκ : 0 < θ * (log θ - a) + (1 - θ) * (log (1 - θ) - b))
+    (hbound : ∀ n, (S n : ℝ) * log θ + ((n : ℝ) - S n) * log (1 - θ) ≤
+      S n * a + ((n : ℝ) - S n) * b + D) :
+    ∀ᶠ n in atTop, (S n : ℝ) < θ * n
+```
+
+```lean
+theorem pos_of_step {m g : ℕ → ℝ} (hm : ∀ n, 0 < m n) (hstep : ∀ k, m (k + 1) ≤ m k * g k)
+    (k : ℕ) : 0 < g k
+```
+
+```lean
+/-- The log-likelihood of a history is at most the sum of the logarithms of the per-step
+factors that bound it. -/
+theorem log_le_sum_log_of_step {m g : ℕ → ℝ} (hm : ∀ n, 0 < m n) (hm0 : m 0 ≤ 1)
+    (hstep : ∀ k, m (k + 1) ≤ m k * g k) (n : ℕ) :
+    log (m n) ≤ ∑ k ∈ Finset.range n, log (g k)
+```
+
+```lean
+theorem count_take_succ (z : Tape) (b : Bool) (n : ℕ) :
+    (z.take (n + 1)).count b = (z.take n).count b + if z n = b then 1 else 0
+```
+
+```lean
+theorem count_add_count_not (z : Tape) (b : Bool) (n : ℕ) :
+    (z.take n).count b + (z.take n).count (!b) = n
+```
+
+```lean
+theorem count_not_eq (z : Tape) (b : Bool) (n : ℕ) :
+    ((z.take n).count (!b) : ℝ) = n - (z.take n).count b
+```
+
+```lean
+theorem sum_range_ite_eq (z : Tape) (b : Bool) (x y : ℝ) (n : ℕ) :
+    ∑ k ∈ Finset.range n, (if z k = b then x else y) =
+      (z.take n).count b * x + (z.take n).count (!b) * y
+```
+
+```lean
+/-- Below `θ`, a window around the limit `v` of the predictions in which the coin `θ` beats every
+prediction of the window at frequency `θ`. -/
+theorem exists_window {p : ℕ → ℝ} {v θ : ℝ} (hv0 : 0 ≤ v) (hvθ : v < θ) (hθ1 : θ < 1)
+    (hp0 : ∀ k, 0 ≤ p k) (hp : Tendsto p atTop (𝓝 v)) :
+    ∃ w₀ w₁ : ℝ, 0 < w₁ ∧ w₁ < θ ∧ w₀ < θ ∧ (∀ᶠ k in atTop, w₀ ≤ p k ∧ p k ≤ w₁) ∧
+      0 < θ * (log θ - log w₁) + (1 - θ) * (log (1 - θ) - log (1 - w₀))
+```
+
+```lean
+/-- One half of frequency forcing: if the predictions `p k` of the bit `b` tend to `v`, then
+eventually the frequency of `b` is below `v + δ`. The hypotheses: `m n` is the probability of the
+first `n` bits, it drops at each step at least by the predicted probability of the bit that
+occurs (`hstep`), and it is at least a constant times the probability under every rational coin
+(`hlow`). -/
+theorem eventually_count_lt (hp0 : ∀ k, 0 ≤ p k) (hp1 : ∀ k, p k ≤ 1)
+    (hp : Tendsto p atTop (𝓝 v)) (hm : ∀ n, 0 < m n) (hm0 : m 0 ≤ 1)
+    (hstep : ∀ k, m (k + 1) ≤ m k * (if z k = b then p k else 1 - p k))
+    (hlow : ∀ θ : ℚ, 0 < θ → θ < 1 → ∃ C : ℝ, 0 < C ∧ ∀ n,
+      C * (θ : ℝ) ^ (z.take n).count b * (1 - (θ : ℝ)) ^ (z.take n).count (!b) ≤ m n)
+    {δ : ℝ} (hδ : 0 < δ) : ∀ᶠ n in atTop, ((z.take n).count b : ℝ) < (v + δ) * n
+```
+
+```lean
+/-- **Frequency forcing, abstract form.** If the predictions `p k` of the bit `b` converge to
+`v`, under the hypotheses of `eventually_count_lt`, then the frequency of `b` converges to `v`. -/
+theorem tendsto_freq (hp0 : ∀ k, 0 ≤ p k) (hp1 : ∀ k, p k ≤ 1)
+    (hp : Tendsto p atTop (𝓝 v)) (hm : ∀ n, 0 < m n) (hm0 : m 0 ≤ 1)
+    (hstep : ∀ k, m (k + 1) ≤ m k * (if z k = b then p k else 1 - p k))
+    (hlow : ∀ θ : ℚ, 0 < θ → θ < 1 → ∃ C : ℝ, 0 < C ∧ ∀ n,
+      C * (θ : ℝ) ^ (z.take n).count b * (1 - (θ : ℝ)) ^ (z.take n).count (!b) ≤ m n) :
+    Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 v)
+```
+
+```lean
+/-- The rational coin `a / b` on words: a word with `i` ones and `j` zeros has probability
+`aⁱ (b - a)ʲ / b^{i + j}`. -/
+noncomputable def ratCoin (a b : ℕ) (x : List Bool) : ℝ≥0∞ :=
+  ((a ^ x.count true * (b - a) ^ x.count false : ℕ) : ℝ≥0∞) / ((b ^ x.length : ℕ) : ℝ≥0∞)
+```
+
+```lean
+theorem lowerSemicomputable_ratCoin (a b : ℕ) : LowerSemicomputable (ratCoin a b)
+```
+
+```lean
+theorem ratCoin_nil (a b : ℕ) : ratCoin a b [] = 1
+```
+
+```lean
+theorem ratCoin_add {a b : ℕ} (hab : a ≤ b) (hb : 0 < b) (x : List Bool) :
+    ratCoin a b (x ++ [false]) + ratCoin a b (x ++ [true]) = ratCoin a b x
+```
+
+```lean
+theorem toReal_ratCoin {a b : ℕ} (hab : a ≤ b) (hb : 0 < b) (x : List Bool) :
+    (ratCoin a b x).toReal = ((a : ℝ) / b) ^ x.count true * (1 - (a : ℝ) / b) ^ x.count false
+```
+
+```lean
+theorem exists_nat_div_eq (θ : ℚ) (h0 : 0 < θ) (h1 : θ < 1) :
+    ∃ a b : ℕ, 0 < a ∧ a < b ∧ (θ : ℝ) = a / b
+```
+
+```lean
+/-- **Every universal semimeasure dominates every rational coin.** -/
+theorem _root_.SOA.Solomonoff.Universal.exists_coin_le_M {U : MonoMachine Bool} (hU : Universal U)
+    (θ : ℚ) (h0 : 0 < θ) (h1 : θ < 1) :
+    ∃ C : ℝ, 0 < C ∧ ∀ x : List Bool,
+      C * (θ : ℝ) ^ x.count true * (1 - (θ : ℝ)) ^ x.count false ≤ (M U x).toReal
+```
+
+```lean
+/-- A semimeasure *dominates the rational coins* if for every rational `θ ∈ (0, 1)` some positive
+multiple of the coin `θ` lies below it. Every universal `M U` does
+(`Universal.exists_coin_le_M`), as does every Bayes mixture of coins whose prior charges every
+rational. -/
+def DominatesCoins (ν : List Bool → ℝ≥0∞) : Prop :=
+  ∀ θ : ℚ, 0 < θ → θ < 1 → ∃ C : ℝ, 0 < C ∧ ∀ x : List Bool,
+    C * (θ : ℝ) ^ x.count true * (1 - (θ : ℝ)) ^ x.count false ≤ (ν x).toReal
+```
+
+```lean
+theorem _root_.SOA.Solomonoff.Universal.dominatesCoins {U : MonoMachine Bool}
+    (hU : Universal U) : DominatesCoins (M U) := hU.exists_coin_le_M
+```
+
+```lean
+/-- The coin bounds along a sequence, for the bit `b`. -/
+theorem DominatesCoins.take (hcoin : DominatesCoins ν) (z : Tape) (b : Bool) :
+    ∀ θ : ℚ, 0 < θ → θ < 1 → ∃ C : ℝ, 0 < C ∧ ∀ n,
+      C * (θ : ℝ) ^ (z.take n).count b * (1 - (θ : ℝ)) ^ (z.take n).count (!b) ≤
+        (ν (z.take n)).toReal
+```
+
+```lean
+/-- **Frequency forcing.** Let `ν` be a semimeasure on binary words that dominates the rational
+coins. Along *every* infinite sequence `z`, if the predicted probability `ν(b | z₁…zₙ)` of the bit
+`b` converges, then the frequency of `b` among `z₁…zₙ` converges, to the same limit. -/
+theorem tendsto_freq_of_tendsto_cond (hnil : ν [] ≤ 1)
+    (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) (hcoin : DominatesCoins ν)
+    (z : Tape) (b : Bool) {v : ℝ}
+    (hv : Tendsto (fun n => (ν (z.take n ++ [b]) / ν (z.take n)).toReal) atTop (𝓝 v)) :
+    Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 v)
+```
+
+```lean
+/-- **Frequency forcing survives Solomonoff normalisation.** The same conclusion for the
+normalised predictions `ν(x b) / (ν(x 0) + ν(x 1))` (`normCondBit`). -/
+theorem tendsto_freq_of_tendsto_normCondBit (hnil : ν [] ≤ 1)
+    (hsemi : ∀ x, ν (x ++ [false]) + ν (x ++ [true]) ≤ ν x) (hcoin : DominatesCoins ν)
+    (z : Tape) (b : Bool) {v : ℝ}
+    (hv : Tendsto (fun n => normCondBit (fun x => (ν x).toReal) (z.take n) b) atTop (𝓝 v)) :
+    Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 v)
+```
+
+```lean
+/-- **Frequency forcing for Solomonoff prediction.** For every universal monotone machine `U`,
+every infinite binary sequence `z` and every bit `b`: if the predictions `M U (b | z₁…zₙ)`
+converge, their limit is the limiting frequency of `b` in `z` (which then exists). No randomness
+or computability of `z` is assumed. -/
+theorem _root_.SOA.Solomonoff.Universal.tendsto_freq_of_tendsto_cond (hU : Universal U)
+    (z : Tape) (b : Bool) {v : ℝ}
+    (hv : Tendsto (fun n => (cond U (z.take n) [b]).toReal) atTop (𝓝 v)) :
+    Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 v)
+```
+
+```lean
+/-- Frequency forcing for the normalised predictions of a universal machine. -/
+theorem _root_.SOA.Solomonoff.Universal.tendsto_freq_of_tendsto_normCondBit (hU : Universal U)
+    (z : Tape) (b : Bool) {v : ℝ}
+    (hv : Tendsto (fun n => normCondBit (fun x => (M U x).toReal) (z.take n) b) atTop (𝓝 v)) :
+    Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 v)
+```
+
+```lean
+/-- **No machine dependence of limits.** If the predictions of two universal machines both
+converge along the same sequence, they converge to the same value. -/
+theorem _root_.SOA.Solomonoff.Universal.limit_unique (hU : Universal U) (hV : Universal V)
+    (z : Tape) (b : Bool) {v w : ℝ}
+    (hv : Tendsto (fun n => (cond U (z.take n) [b]).toReal) atTop (𝓝 v))
+    (hw : Tendsto (fun n => (cond V (z.take n) [b]).toReal) atTop (𝓝 w)) : v = w
+```
+
+```lean
+theorem _root_.SOA.Solomonoff.Universal.toReal_M_pos (hU : Universal U) (x : List Bool) :
+    0 < (M U x).toReal
+```
+
+```lean
+/-- The predictive mass that `M U` loses after `x`: `1 - M U (0 | x) - M U (1 | x)`. -/
+noncomputable def leak (U : MonoMachine Bool) (x : List Bool) : ℝ :=
+  1 - (cond U x [false]).toReal - (cond U x [true]).toReal
+```
+
+```lean
+theorem leak_eq (hU : Universal U) (x : List Bool) :
+    leak U x = ((M U x).toReal - (M U (x ++ [false])).toReal - (M U (x ++ [true])).toReal) /
+      (M U x).toReal
+```
+
+```lean
+theorem toReal_M_add_le (U : MonoMachine Bool) (x : List Bool) :
+    (M U (x ++ [false])).toReal + (M U (x ++ [true])).toReal ≤ (M U x).toReal
+```
+
+```lean
+theorem leak_nonneg (hU : Universal U) (x : List Bool) : 0 ≤ leak U x
+```
+
+```lean
+/-- **The leaks of two universal machines are comparable.** If `V` simulates `U` after `c` and
+`U` simulates `V` after `c'`, then `2^{-|c|-|c'|} · leak U ≤ leak V` everywhere: `M V` is
+`2^{-|c|} M U` plus a semimeasure, which can only add leak, and `M V ≤ 2^{|c'|} M U`. -/
+theorem _root_.SOA.Solomonoff.Universal.exists_mul_leak_le (hU : Universal U)
+    (hV : Universal V) : ∃ κ : ℝ, 0 < κ ∧ ∀ x, κ * leak U x ≤ leak V x
+```
+
+```lean
+/-- **Whether the predictive distribution stops leaking along a sequence does not depend on the
+universal machine.** -/
+theorem _root_.SOA.Solomonoff.Universal.tendsto_leak_iff (hU : Universal U) (hV : Universal V)
+    (z : Tape) :
+    Tendsto (fun n => leak U (z.take n)) atTop (𝓝 0) ↔
+      Tendsto (fun n => leak V (z.take n)) atTop (𝓝 0)
+```
+
+```lean
+/-- Along the Hutter–Muchnik sequence of `U` the predictive distribution of `U` keeps leaking at
+least `2^{-k}` infinitely often. -/
+theorem _root_.SOA.Solomonoff.Universal.not_tendsto_leak_hmSeq (hU : Universal U) :
+    ¬ Tendsto (fun n => leak U ((hmSeq U).take n)) atTop (𝓝 0)
+```
+
+```lean
+/-- **One random sequence defeats every universal machine.** The Hutter–Muchnik sequence of any
+universal `U` is Martin-Löf random for the fair coin, and along it the predictive distribution of
+*every* universal machine `V` fails to stop leaking. This is Lattimore–Hutter's Theorem 3 ("for
+every universal mixture there is a random sequence..."), stated for the semimeasures `M V` of
+universal monotone machines rather than for universal mixtures, with the quantifiers exchanged.
+The first conjunct is `Universal.isMLRandom_hmSeq`. -/
+theorem _root_.SOA.Solomonoff.Universal.hmSeq_defeats_all (hU : Universal U) :
+    IsMLRandom tapeMeasure (hmSeq U) ∧ ∀ V : MonoMachine Bool, Universal V →
+      ¬ Tendsto (fun n => leak V ((hmSeq U).take n)) atTop (𝓝 0)
+```
+
+```lean
+/-- **Along the Hutter–Muchnik sequence no universal machine's predictions converge.** For every
+universal `V`, the predictions `M V (0 | α₁…αₙ)` and `M V (1 | α₁…αₙ)` do not both converge:
+if they did, by frequency forcing their limits would be the two limiting frequencies, which sum
+to `1`, and the leak would tend to `0`. -/
+theorem _root_.SOA.Solomonoff.Universal.not_tendsto_both_hmSeq (hU : Universal U)
+    (hV : Universal V) {v w : ℝ}
+    (hv : Tendsto (fun n => (cond V ((hmSeq U).take n) [false]).toReal) atTop (𝓝 v))
+    (hw : Tendsto (fun n => (cond V ((hmSeq U).take n) [true]).toReal) atTop (𝓝 w)) : False
+```
+
+```lean
+theorem eventually_count_lt_of_le_two_pow (hcoin : DominatesCoins ν) {z : Tape} {K : ℝ}
+    (hK : ∀ n, (ν (z.take n)).toReal ≤ K * 2⁻¹ ^ n) (b : Bool) {δ : ℝ} (hδ : 0 < δ) :
+    ∀ᶠ n in atTop, ((z.take n).count b : ℝ) < (2⁻¹ + δ) * n
+```
+
+```lean
+/-- **A sequence to which `ν` gives at most a constant times its fair-coin probability has
+limiting frequency `1/2`.** -/
+theorem tendsto_freq_half_of_le_two_pow (hcoin : DominatesCoins ν) {z : Tape} {K : ℝ}
+    (hK : ∀ n, (ν (z.take n)).toReal ≤ K * 2⁻¹ ^ n) (b : Bool) :
+    Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 2⁻¹)
+```
+
+```lean
+/-- **Martin-Löf random sequences obey the law of large numbers** (a classical fact), here as a
+consequence of the Levin–Schnorr theorem and the coin bounds of a universal machine. -/
+theorem _root_.SOA.Solomonoff.IsMLRandom.tendsto_freq {z : Tape}
+    (hz : IsMLRandom tapeMeasure z) (b : Bool) :
+    Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 2⁻¹)
+```
+
+```lean
+/-- **Along the Hutter–Muchnik sequence a converging prediction converges to `1/2`, and then the
+prediction of the other bit diverges.** For universal `U` and `V`: if `M V (b | α₁…αₙ)`
+converges, its limit is `1/2` and `M V (!b | α₁…αₙ)` has no limit. -/
+theorem _root_.SOA.Solomonoff.Universal.hmSeq_tendsto_cond {U V : MonoMachine Bool}
+    (hU : Universal U) (hV : Universal V) (b : Bool) {v : ℝ}
+    (hv : Tendsto (fun n => (cond V ((hmSeq U).take n) [b]).toReal) atTop (𝓝 v)) :
+    v = 2⁻¹ ∧ ∀ w, ¬ Tendsto (fun n => (cond V ((hmSeq U).take n) [!b]).toReal) atTop (𝓝 w)
+```
+
+```lean
+theorem condWord_ratCoin_true {a b : ℕ} (ha : 0 < a) (hab : a < b) (x : List Bool) :
+    condWord (fun x => (ratCoin a b x).toReal) x [true] = (a : ℝ) / b
+```
+
+```lean
+/-- **Along almost every stream of a rational coin, every universal machine predicts the coin.**
+For the coin `θ = a / b` with `0 < a < b`, and every universal `U`, along almost every stream
+of the coin `M U (1 | z₁…zₙ) → θ`. (Solomonoff's theorem in the merging form of
+`Universal.ae_seqMeasure_mergesAlong`.) -/
+theorem _root_.SOA.Solomonoff.Universal.ae_tendsto_cond_ratCoin (hU : Universal U) {a b : ℕ}
+    (ha : 0 < a) (hab : a < b) :
+    ∀ᵐ z ∂seqMeasure (ratCoin a b),
+      Tendsto (fun n => (cond U (z.take n) [true]).toReal) atTop (𝓝 ((a : ℝ) / b))
+```
+
+```lean
+/-- The strong law for a rational coin, recovered from Solomonoff's theorem and frequency
+forcing: almost every stream of the coin `a / b` has heads frequency `a / b`. In particular the
+coins `1/2` and `1/3` live on disjoint sets of streams. -/
+theorem ae_tendsto_freq_ratCoin {a b : ℕ} (ha : 0 < a) (hab : a < b) :
+    ∀ᵐ z ∂seqMeasure (ratCoin a b),
+      Tendsto (fun n : ℕ => ((z.take n).count true : ℝ) / n) atTop (𝓝 ((a : ℝ) / b))
+```
+
+```lean
+/-- **Negative test: the coin bounds cannot be dropped.** The single coin `1/3` is a measure
+whose predictions converge (to `1/3`) along the all-heads sequence, whose frequency of heads is
+`1`. It dominates only one coin. -/
+theorem not_tendsto_freq_ratCoin_one_three :
+    Tendsto (fun n => (ratCoin 1 3 (Tape.take (fun _ => true) n ++ [true]) /
+        ratCoin 1 3 (Tape.take (fun _ => true) n)).toReal) atTop (𝓝 (1 / 3)) ∧
+    Tendsto (fun n => ((Tape.take (fun _ => true) n).count true : ℝ) / n) atTop (𝓝 1)
+```
+
+
 ## `SOA/Stream/Divergence.lean`
 
 ```lean
@@ -24986,6 +27929,69 @@ theorem about `M U`: bridges that agree on the history keep their prior
 * *Non-vacuity.* Section "Instances": the survival filter and the incubator satisfy all
   hypotheses, the address and census bridges have codes, and the incubator has infinitely many
   different versions.
+```
+
+```lean
+/-- An experiment with rational prior probabilities. -/
+def IsRational (E : Experiment W O α) : Prop := ∀ w, IsRat (E.prior w)
+```
+
+```lean
+/-- A bridge with rational selection weights. As the worlds and observers are finitely many,
+such a bridge is a finite table of rationals: a computable bridge. -/
+def Bridge.IsRational (b : E.Bridge) : Prop := ∀ w o, IsRat (b.sel w o)
+```
+
+```lean
+theorem Bridge.isRat_emit [DecidableEq α] (hE : E.IsRational) {b : E.Bridge}
+    (hb : b.IsRational) (a : α) : IsRat (b.emit a)
+```
+
+```lean
+/-- The address bridge is rational. -/
+theorem isRational_addressBridge [DecidableEq O] (E : Experiment W O α) :
+    E.addressBridge.IsRational := fun w o => by
+  simp only [addressBridge]
+  split_ifs
+  · have : Nonempty O := ⟨o⟩
+    exact IsRat.inv_natCast Fintype.card_ne_zero
+  · exact IsRat.zero
+```
+
+```lean
+/-- The census bridge is rational. -/
+theorem isRational_censusBridge [DecidableEq O] (E : Experiment W O α) :
+    E.censusBridge.IsRational := fun w o => by
+  simp only [censusBridge]
+  split_ifs with h
+  · exact IsRat.inv_natCast (Finset.card_pos.2 ⟨o, h⟩).ne'
+  · exact IsRat.zero
+```
+
+```lean
+/-- **The rule of a rational bridge on a rational experiment is a computable kernel.** -/
+theorem Bridge.isComputable_rule (hE : E.IsRational) {b : E.Bridge} (hb : b.IsRational) :
+    b.rule.IsComputable
+```
+
+```lean
+/-- **Problems inside `M`.** The stream rule of a rational bridge on a rational experiment with
+binary outcomes is the semimeasure of a monotone machine; it gives every history `x` of `n`
+outcomes the probability that the `n`-fold world, with the bridge applied at every stage, shows
+`x`. -/
+theorem Bridge.exists_monoMachine_M_ofFn_eq {E : Experiment W O Bool} (hE : E.IsRational)
+    {b : E.Bridge} (hb : b.IsRational) :
+    ∃ T : MonoMachine Bool, ∀ (n : ℕ) (x : Fin n → Bool), M T (List.ofFn x) = (b.pow n).emit x
+```
+
+```lean
+/-- **Problems inside a universal `M`.** For a universal `U`, the stream rule of a rational
+bridge on a rational experiment with binary outcomes is a component of `M U`, with the weight
+`2^{-k}` of a code: `M U = 2^{-k} * rule + ρ` for a semimeasure `ρ`. -/
+theorem Bridge.exists_M_eq_add {E : Experiment W O Bool} (hE : E.IsRational) {b : E.Bridge}
+    (hb : b.IsRational) {U : MonoMachine Bool} (hU : Universal U) :
+    ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
+      ∀ h, M U h = 2⁻¹ ^ k * b.rule.pathProb h + ρ h
 ```
 
 ```lean
@@ -25295,6 +28301,38 @@ theorem infinite_range_encodedEvent [DecidableEq O] {m : ℕ} {x : List Bool}
 ```
 
 ```lean
+/-- A single-observer existence filter: a fair coin; the one candidate observer exists on heads
+only, and then sees `true` ("I am still here"). -/
+noncomputable def survival : Experiment Bool Unit Bool where
+  prior _ := 2⁻¹
+  sum_prior := by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]
+  alive w := bif w then {()} else ∅
+  reveal _ _ := true
+```
+
+```lean
+theorem isRat_inv_two : IsRat 2⁻¹
+```
+
+```lean
+theorem survival_isRational : survival.IsRational := fun _ => isRat_inv_two
+```
+
+```lean
+theorem incubator_isRational : incubator.IsRational := fun _ => isRat_inv_two
+```
+
+```lean
+theorem survival_address_emit_true : survival.addressBridge.emit true = 2⁻¹
+```
+
+```lean
+/-- A history of `m` survivals has probability `2^{-m}` under the filter. -/
+theorem survival_pathProb_replicate (m : ℕ) :
+    survival.addressBridge.rule.pathProb (List.replicate m true) = 2⁻¹ ^ m
+```
+
+```lean
 /-- A universal `M` gives every all-`true` history a probability bounded below. -/
 theorem _root_.SOA.Solomonoff.Universal.exists_le_M_replicate_true {U : MonoMachine Bool}
     (hU : Universal U) : ∃ k : ℕ, ∀ m : ℕ, 2⁻¹ ^ k ≤ M U (List.replicate m true)
@@ -25329,150 +28367,6 @@ time, so `Experiment.not_exists_componentWeight_le_bridge_complexity` applies to
 theorem infinite_range_encodedEvent_survival_incubator (m : ℕ) :
     (Set.range fun c : BridgeCode =>
       (filterThenEvent survival (incubator.encodedBridge c) m).pathProb).Infinite
-```
-
-
-## `SOA/Stream/Exception.lean`
-
-```lean
-/-- A history of length at most `m` has no proper prefix of length `m`. -/
-theorem notMem_length_eq_of_prefix {α : Type*} {m : ℕ} {h : List α} (hm : h.length ≤ m)
-    (x : List α) (a : α) (hx : x ++ [a] <+: h) : x ∉ {y : List α | y.length = m}
-```
-
-```lean
-/-- The rule that follows `κ` except at the nodes in `S`, where it follows `κ'`. -/
-noncomputable def exceptOn (κ κ' : Kernel α) (S : Set (List α)) : Kernel α where
-  toFun x := if x ∈ S then κ' x else κ x
-  sum_le_one x := by
-    split_ifs
-    exacts [κ'.sum_le_one x, κ.sum_le_one x]
-```
-
-```lean
-/-- The rule that follows `κ` except at time `m`, where it follows `κ'`. -/
-noncomputable abbrev exceptAt (κ κ' : Kernel α) (m : ℕ) : Kernel α :=
-  κ.exceptOn κ' {y | y.length = m}
-```
-
-```lean
-theorem exceptOn_apply_of_mem {x : List α} (hx : x ∈ S) (a : α) :
-    κ.exceptOn κ' S x a = κ' x a
-```
-
-```lean
-theorem exceptOn_apply_of_notMem {x : List α} (hx : x ∉ S) (a : α) :
-    κ.exceptOn κ' S x a = κ x a
-```
-
-```lean
-/-- **Before the exception, no difference.** If no proper prefix of `h` is an exceptional node,
-the exception rule gives `h` the same probability as the global rule. -/
-theorem pathProb_exceptOn {h : List α} (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) :
-    (κ.exceptOn κ' S).pathProb h = κ.pathProb h
-```
-
-```lean
-/-- An exception at time `m` is invisible in histories of length at most `m`. -/
-theorem pathProb_exceptAt {m : ℕ} {h : List α} (hm : h.length ≤ m) :
-    (κ.exceptAt κ' m).pathProb h = κ.pathProb h
-```
-
-```lean
-/-- **After the exception, one bounded factor.** Once the outcome `b` of the event at time `m`
-has been seen after the history `x`, the likelihoods of the exception rule and of the global rule
-differ by the factor `κ' x b / κ x b`, whatever is observed later. -/
-theorem pathProb_exceptAt_append_cons {m : ℕ} {x : List α} (hx : x.length = m) (b : α)
-    (t : List α) :
-    (κ.exceptAt κ' m).pathProb (x ++ b :: t) * κ x b = κ.pathProb (x ++ b :: t) * κ' x b
-```
-
-```lean
-/-- After the designated event, the exception rule and the global rule make the same
-predictions. -/
-theorem cond_pathProb_exceptAt {m : ℕ} {x : List α} (hx : m < x.length)
-    (h0 : κ.pathProb x ≠ 0) (h0' : (κ.exceptAt κ' m).pathProb x ≠ 0) (h' : List α) :
-    cond (κ.exceptAt κ' m).pathProb x h' = cond κ.pathProb x h'
-```
-
-```lean
-/-- **A past exception is validated together with the global rule** (§2.2.1: models that differ
-only where the history can no longer go are validated together, or neither is). -/
-theorem validates_exceptAt_iff {ν : List α → ℝ≥0∞} {m : ℕ} {x : List α} (hx : m < x.length)
-    (h0 : κ.pathProb x ≠ 0) (h0' : (κ.exceptAt κ' m).pathProb x ≠ 0) {ε : ℝ≥0∞} :
-    Validates ν (κ.exceptAt κ' m).pathProb x ε ↔ Validates ν κ.pathProb x ε
-```
-
-```lean
-/-- **The odds of an exception rule do not move.** In any mixture containing a global rule
-(index `g`) and an exception rule built on it (index `e`), after a history that has not passed
-an exceptional node the posterior odds of the two are the prior odds. -/
-theorem posterior_exceptOn_div (hg : ν g = κ.pathProb) (he : ν e = (κ.exceptOn κ' S).pathProb)
-    {h : List α} (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0)
-    (hmix : mixture a ν h ≠ 0) (hmix' : mixture a ν h ≠ ⊤) :
-    posterior a ν e h / posterior a ν g h = a e / a g
-```
-
-```lean
-/-- **The weight of an exception rule is at most its prior share.** In any mixture containing a
-global rule and an exception rule built on it, after a history that has not passed an
-exceptional node the posterior weight of the exception rule is at most `a e / (a e + a g)`. -/
-theorem posterior_exceptOn_le (hne : e ≠ g) (hg : ν g = κ.pathProb)
-    (he : ν e = (κ.exceptOn κ' S).pathProb) {h : List α}
-    (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0) :
-    posterior a ν e h ≤ a e / (a e + a g)
-```
-
-```lean
-/-- **The prediction at the designated event.** In the mixture of a global rule (weight `a₀`)
-and an exception rule built on it (weight `a₁`), the predicted probability of `b` at an
-exceptional node `h` that is the first on its path is the prior-weighted average of the two
-rules. The history plays no part. -/
-theorem cond_mixture_exceptOn_singleton (a₀ a₁ : ℝ≥0∞) {h : List α}
-    (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (hh : h ∈ S) (h0 : κ.pathProb h ≠ 0) (b : α) :
-    cond (mixture (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb)) h [b] =
-      (a₀ * κ h b + a₁ * κ' h b) / (a₀ + a₁)
-```
-
-```lean
-/-- **Which of the two is validated is decided by the prior weights.** In the mixture of a
-stochastic global rule (weight `a₀`) and an exception rule built on it (weight `a₁`), a history
-that has not passed an exceptional node validates the global rule at every level
-`ε ≥ a₁ / (a₀ + a₁)`. -/
-theorem validates_of_exceptOn (hκ : κ.IsStochastic) {a₀ a₁ : ℝ≥0∞} (ha : a₀ + a₁ ≤ 1)
-    (ha₀ : a₀ ≠ 0) {h : List α} (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0)
-    {ε : ℝ≥0∞} (hε : a₁ / (a₀ + a₁) ≤ ε) (hε1 : ε ≤ 1) :
-    Validates (mixture (fun i : Bool => bif i then a₁ else a₀)
-      (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb)) κ.pathProb h ε
-```
-
-```lean
-/-- The mixture of three hypotheses: the global rule `κ`, a rival global rule `κ'`, and a third
-hypothesis `χ`. -/
-theorem mixture_three (a : Fin 3 → ℝ≥0∞) (χ : List Bool → ℝ≥0∞) (x : List Bool) :
-    mixture a ![κ.pathProb, κ'.pathProb, χ] x =
-      a 0 * κ.pathProb x + a 1 * κ'.pathProb x + a 2 * χ x
-```
-
-```lean
-/-- **The exception keeps its prior share.** Let `κ` be the true global rule and `κ'` a rival
-global rule that the history refutes (hypotheses of `ae_tendsto_pathProb_div`). Mix `κ`, `κ'` and
-an exception rule `κ.exceptOn κ' S` with weights `a 0`, `a 1`, `a 2`. Along almost every stream
-generated by `κ`, for every `δ > 0` and all large `n`: for *every* set `S` of exceptional nodes
-not yet reached by time `n`, the posterior weight of the exception rule after `n` observations
-lies between `a 2 / (a 0 + a 2 + a 1 * δ)` and `a 2 / (a 2 + a 0)`. For an `S` that the path
-never meets, this is convergence to the prior share `a 2 / (a 2 + a 0)` as `n → ∞`; for an `S`
-on the path it holds only up to the time `S` is reached. -/
-theorem ae_exception_posterior (hκ : κ.IsStochastic) {ρ : ℕ → ℝ} (hρ0 : ∀ k, 0 ≤ ρ k)
-    (hgap : ∀ x, affinity κ κ' x ≤ ρ x.length)
-    (hρ : Tendsto (fun n => ∏ k ∈ Finset.range n, ρ k) atTop (𝓝 0)) (a : Fin 3 → ℝ≥0∞) :
-    ∀ᵐ z ∂κ.law, ∀ δ : ℝ≥0∞, δ ≠ 0 → ∀ᶠ n in atTop, ∀ S : Set (List Bool),
-      (∀ k < n, z.take k ∉ S) →
-      a 2 / (a 0 + a 2 + a 1 * δ) ≤
-          posterior a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] 2 (z.take n) ∧
-        posterior a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] 2 (z.take n) ≤
-          a 2 / (a 2 + a 0)
 ```
 
 
@@ -25687,47 +28581,32 @@ noncomputable def filterThenEvent (F : Experiment W Unit α) {G : Experiment W' 
 ```
 
 ```lean
+/-- Up to the event, the rule gives a history the probability of the filters. -/
+theorem pathProb_filterThenEvent (b : G.Bridge) {x : List α} (hx : x.length ≤ m) :
+    (filterThenEvent F b m).pathProb x = F.addressBridge.rule.pathProb x
+```
+
+```lean
+/-- At the event, the outcome `o` has the probability that the bridge gives it. -/
+theorem pathProb_filterThenEvent_append_singleton (b : G.Bridge) {x : List α}
+    (hx : x.length = m) (o : α) :
+    (filterThenEvent F b m).pathProb (x ++ [o]) = F.addressBridge.rule.pathProb x * b.emit o
+```
+
+```lean
+/-- The prediction of the rule at the event is the bridge's. -/
+theorem cond_filterThenEvent (b : G.Bridge) {x : List α} (hx : x.length = m)
+    (h0 : F.addressBridge.rule.pathProb x ≠ 0) (o : α) :
+    cond (filterThenEvent F b m).pathProb x [o] = b.emit o
+```
+
+```lean
 /-- **No history of existence filters separates address from census.** Up to the multi-observer
 event, the address version and the census version of the rule give every history the same
 probability. -/
 theorem pathProb_filterThenEvent_eq {x : List α} (hx : x.length ≤ m) :
     (filterThenEvent F G.addressBridge m).pathProb x =
       (filterThenEvent F G.censusBridge m).pathProb x
-```
-
-```lean
-theorem mixture_filterThenEvent (a₀ a₁ : ℝ≥0∞) {x : List α} (hx : x.length ≤ m) :
-    mixture (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
-          else (filterThenEvent F G.addressBridge m).pathProb) x =
-      (a₀ + a₁) * F.addressBridge.rule.pathProb x
-```
-
-```lean
-/-- **Frozen odds.** In the prior that mixes the address version (weight `a₀`) and the census
-version (weight `a₁`), after any history of at most `m` existence filters the posterior odds of
-address against census are the prior odds. -/
-theorem posterior_address_div_census {a₀ a₁ : ℝ≥0∞} (ha : a₀ + a₁ ≠ 0) (ha' : a₀ + a₁ ≠ ⊤)
-    {x : List α} (hx : x.length ≤ m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) :
-    posterior (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
-          else (filterThenEvent F G.addressBridge m).pathProb) false x /
-      posterior (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
-          else (filterThenEvent F G.addressBridge m).pathProb) true x = a₀ / a₁
-```
-
-```lean
-/-- **The multi-observer event is predicted by the prior mixture.** After `m` existence filters,
-the predicted probability of the outcome `b` of the event is the average of the address and the
-census probabilities of `b`, with the *prior* weights. The filters have taught nothing about
-which bridge to use. -/
-theorem cond_mixture_filterThenEvent (a₀ a₁ : ℝ≥0∞) {x : List α} (hx : x.length = m)
-    (h0 : F.addressBridge.rule.pathProb x ≠ 0) (b : α) :
-    cond (mixture (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then (filterThenEvent F G.censusBridge m).pathProb
-          else (filterThenEvent F G.addressBridge m).pathProb)) x [b] =
-      (a₀ * G.addressBridge.emit b + a₁ * G.censusBridge.emit b) / (a₀ + a₁)
 ```
 
 ```lean
@@ -25884,47 +28763,6 @@ theorem tendsto_prod_const :
 ```
 
 ```lean
-/-- **Streams sampled from the thirder model refute the halfer rule.** (The sampling measure is
-a choice of bridge: no world is "a thirder world".) Along almost every stream of witnessed coins
-generated by the thirder rule, the likelihood ratio of the halfer rule to the thirder rule tends
-to `0`. -/
-theorem ae_tendsto_halfer_div_thirder : ∀ᵐ z ∂thirder.law,
-    Tendsto (fun n => halfer.pathProb (z.take n) / thirder.pathProb (z.take n)) atTop (𝓝 0)
-```
-
-```lean
-/-- **Streams sampled from the halfer rule refute the thirder model.** -/
-theorem ae_tendsto_thirder_div_halfer : ∀ᵐ z ∂halfer.law,
-    Tendsto (fun n => thirder.pathProb (z.take n) / halfer.pathProb (z.take n)) atTop (𝓝 0)
-```
-
-```lean
-/-- **Validation of the thirder rule by its own streams** (§1.4): with the thirder and the
-halfer rule in the prior, almost every thirder stream eventually validates the thirder rule at
-every level. -/
-theorem ae_eventually_validates_thirder {a₀ a₁ : ℝ≥0∞} (ha₀ : a₀ ≠ 0) (ha : a₀ + a₁ ≤ 1) :
-    ∀ᵐ z ∂thirder.law, ∀ ε : ℝ≥0∞, ε ≠ 0 → ε ≤ 1 → ∀ᶠ n in atTop,
-      Validates (mixture (fun i : Bool => bif i then a₁ else a₀)
-        (fun i => bif i then halfer.pathProb else thirder.pathProb)) thirder.pathProb
-        (z.take n) ε
-```
-
-```lean
-/-- **The exception keeps its prior share**, for the incubator rules: along streams sampled from the `thirder` model, with
-the thirder rule, the halfer rule and any rule "thirder, except halfer on `S`" in the prior, the
-posterior weight of the exception rule before any node of `S` is reached is eventually between
-`a 2 / (a 0 + a 2 + a 1 * δ)` and `a 2 / (a 2 + a 0)`. -/
-theorem ae_exception_posterior_thirder (a : Fin 3 → ℝ≥0∞) :
-    ∀ᵐ z ∂thirder.law, ∀ δ : ℝ≥0∞, δ ≠ 0 → ∀ᶠ n in atTop, ∀ S : Set (List Bool),
-      (∀ k < n, z.take k ∉ S) →
-      a 2 / (a 0 + a 2 + a 1 * δ) ≤ posterior a
-          ![thirder.pathProb, halfer.pathProb, (thirder.exceptOn halfer S).pathProb] 2
-          (z.take n) ∧
-        posterior a ![thirder.pathProb, halfer.pathProb, (thirder.exceptOn halfer S).pathProb] 2
-          (z.take n) ≤ a 2 / (a 2 + a 0)
-```
-
-```lean
 /-- The mixture of the thirder rule (weight `a`) and the halfer rule (weight `c`). -/
 noncomputable def ruleMixture (a c : ℝ≥0∞) : List Bool → ℝ≥0∞ :=
   mixture (fun i : Bool => bif i then c else a)
@@ -25959,24 +28797,6 @@ weights `a = -1`, `c = 2`. Here the weights are in `ℝ≥0∞` and no mixture o
 predicts heads with probability `3/5` after any history. -/
 theorem cond_mixture_ne_three_fifths (a c : ℝ≥0∞) (x : List Bool) :
     cond (ruleMixture a c) x [true] ≠ 3 / 5
-```
-
-```lean
-theorem ruleMixture_half (x : List Bool) :
-    ruleMixture 2⁻¹ 2⁻¹ x = ((2⁻¹ * (3⁻¹ ^ x.count true * (2 / 3) ^ x.count false) +
-      2⁻¹ * (2⁻¹ ^ x.count true * 2⁻¹ ^ x.count false) : ℝ≥0) : ℝ≥0∞)
-```
-
-```lean
-/-- **The history moves the weights of the rules.** After one witnessed head, the equal mixture
-of the direct model `thirder` and the census rule `halfer` predicts heads with probability
-`13/30`. -/
-theorem cond_mixture_heads_after_heads : cond (ruleMixture 2⁻¹ 2⁻¹) [true] [true] = 13 / 30
-```
-
-```lean
-/-- After one witnessed tail, the same mixture predicts heads with probability `17/42`. -/
-theorem cond_mixture_heads_after_tails : cond (ruleMixture 2⁻¹ 2⁻¹) [false] [true] = 17 / 42
 ```
 
 ```lean
@@ -26181,6 +29001,78 @@ theorem not_exists_componentWeight_le_mul_iSup (V : PrefixMachine ι) {ν : List
 ```
 
 ```lean
+/-- **A past exception is validated together with the global rule** (§2.2.1: models that differ
+only where the history can no longer go are validated together, or neither is). -/
+theorem Kernel.validates_exceptAt_iff {ν : List α → ℝ≥0∞} {m : ℕ} {x : List α}
+    (hx : m < x.length) (h0 : κ.pathProb x ≠ 0) (h0' : (κ.exceptAt κ' m).pathProb x ≠ 0)
+    {ε : ℝ≥0∞} :
+    Validates ν (κ.exceptAt κ' m).pathProb x ε ↔ Validates ν κ.pathProb x ε
+```
+
+```lean
+/-- **The weight of an exception rule is at most its prior share.** In any mixture containing a
+global rule and an exception rule built on it, after a history that has not passed an
+exceptional node the posterior weight of the exception rule is at most `a e / (a e + a g)`. -/
+theorem Kernel.posterior_exceptOn_le {a : ι → ℝ≥0∞} {ν : ι → List α → ℝ≥0∞} {e g : ι}
+    (hne : e ≠ g) (hg : ν g = κ.pathProb)
+    (he : ν e = (κ.exceptOn κ' S).pathProb) {h : List α}
+    (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0) :
+    posterior a ν e h ≤ a e / (a e + a g)
+```
+
+```lean
+/-- **The prediction at the designated event.** In the mixture of a global rule (weight `a₀`)
+and an exception rule built on it (weight `a₁`), the predicted probability of `b` at an
+exceptional node `h` that is the first on its path is the prior-weighted average of the two
+rules. The history plays no part. -/
+theorem Kernel.cond_mixture_exceptOn_singleton (a₀ a₁ : ℝ≥0∞) {h : List α}
+    (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (hh : h ∈ S) (h0 : κ.pathProb h ≠ 0) (b : α) :
+    cond (mixture (fun i : Bool => bif i then a₁ else a₀)
+        (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb)) h [b] =
+      (a₀ * κ h b + a₁ * κ' h b) / (a₀ + a₁)
+```
+
+```lean
+/-- **Which of the two is validated is decided by the prior weights.** In the mixture of a
+stochastic global rule (weight `a₀`) and an exception rule built on it (weight `a₁`), a history
+that has not passed an exceptional node validates the global rule at every level
+`ε ≥ a₁ / (a₀ + a₁)`. -/
+theorem Kernel.validates_of_exceptOn (hκ : κ.IsStochastic) {a₀ a₁ : ℝ≥0∞} (ha : a₀ + a₁ ≤ 1)
+    (ha₀ : a₀ ≠ 0) {h : List α} (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) (h0 : κ.pathProb h ≠ 0)
+    {ε : ℝ≥0∞} (hε : a₁ / (a₀ + a₁) ≤ ε) (hε1 : ε ≤ 1) :
+    Validates (mixture (fun i : Bool => bif i then a₁ else a₀)
+      (fun i => bif i then (κ.exceptOn κ' S).pathProb else κ.pathProb)) κ.pathProb h ε
+```
+
+```lean
+/-- The mixture of three hypotheses: the global rule `κ`, a rival global rule `κ'`, and a third
+hypothesis `χ`. -/
+theorem Kernel.mixture_three (a : Fin 3 → ℝ≥0∞) (χ : List Bool → ℝ≥0∞) (x : List Bool) :
+    mixture a ![κ.pathProb, κ'.pathProb, χ] x =
+      a 0 * κ.pathProb x + a 1 * κ'.pathProb x + a 2 * χ x
+```
+
+```lean
+/-- **The exception keeps its prior share.** Let `κ` be the true global rule and `κ'` a rival
+global rule that the history refutes (hypotheses of `Kernel.ae_tendsto_pathProb_div`). Mix `κ`,
+`κ'` and an exception rule `κ.exceptOn κ' S` with weights `a 0`, `a 1`, `a 2`. Along almost every
+stream generated by `κ`, for every `δ > 0` and all large `n`: for *every* set `S` of exceptional
+nodes not yet reached by time `n`, the posterior weight of the exception rule after `n`
+observations lies between `a 2 / (a 0 + a 2 + a 1 * δ)` and `a 2 / (a 2 + a 0)`. For an `S` that
+the path never meets, this is convergence to the prior share `a 2 / (a 2 + a 0)` as `n → ∞`; for
+an `S` on the path it holds only up to the time `S` is reached. -/
+theorem Kernel.ae_exception_posterior (hκ : κ.IsStochastic) {ρ : ℕ → ℝ} (hρ0 : ∀ k, 0 ≤ ρ k)
+    (hgap : ∀ x, Kernel.affinity κ κ' x ≤ ρ x.length)
+    (hρ : Tendsto (fun n => ∏ k ∈ Finset.range n, ρ k) atTop (𝓝 0)) (a : Fin 3 → ℝ≥0∞) :
+    ∀ᵐ z ∂κ.law, ∀ δ : ℝ≥0∞, δ ≠ 0 → ∀ᶠ n in atTop, ∀ S : Set (List Bool),
+      (∀ k < n, z.take k ∉ S) →
+      a 2 / (a 0 + a 2 + a 1 * δ) ≤
+          posterior a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] 2 (z.take n) ∧
+        posterior a ![κ.pathProb, κ'.pathProb, (κ.exceptOn κ' S).pathProb] 2 (z.take n) ≤
+          a 2 / (a 2 + a 0)
+```
+
+```lean
 /-- The rule that emits the symbol `b` with probability `1`. -/
 noncomputable def Kernel.point {α : Type*} [Fintype α] [DecidableEq α] (b : α) : Kernel α where
   toFun _ a := if a = b then 1 else 0
@@ -26303,6 +29195,18 @@ theorem posterior_append (hν : ∀ i, IsSemimeasure (ν i)) (i : ι) (h h' : Li
 theorem posterior_div_posterior (i j : ι) {h : List α} (h0 : mixture a ν h ≠ 0)
     (htop : mixture a ν h ≠ ⊤) :
     posterior a ν i h / posterior a ν j h = a i * ν i h / (a j * ν j h)
+```
+
+```lean
+/-- **Frozen odds.** Two hypotheses that give the history `h` the same probability have
+posterior odds equal to their prior odds. This is `posterior_div_posterior` with likelihood
+ratio `1`, and it is the one place the fact is proved: every "frozen odds" statement of the
+anthropic layer (an exception rule against its global rule, the address against the census
+version of single-observer filters, two members of one decomposition of `M U` that agree on the
+history) is an instance, with `ν i h = ν j h` holding by the construction of the hypotheses. -/
+theorem posterior_div_posterior_of_eq (i j : ι) {h : List α} (heq : ν i h = ν j h)
+    (hj0 : ν j h ≠ 0) (hjtop : ν j h ≠ ⊤) (h0 : mixture a ν h ≠ 0) (htop : mixture a ν h ≠ ⊤) :
+    posterior a ν i h / posterior a ν j h = a i / a j
 ```
 
 ```lean
@@ -26642,6 +29546,67 @@ theorem pathProb_ofSemimeasure {ν : List α → ℝ≥0∞} (hν : IsSemimeasur
     (h : List α) : (ofSemimeasure ν hν).pathProb h = ν h
 ```
 
+```lean
+/-- A history of length at most `m` has no proper prefix of length `m`. -/
+theorem notMem_length_eq_of_prefix {m : ℕ} {h : List α} (hm : h.length ≤ m)
+    (x : List α) (a : α) (hx : x ++ [a] <+: h) : x ∉ {y : List α | y.length = m}
+```
+
+```lean
+/-- The rule that follows `κ` except at the nodes in `S`, where it follows `κ'`. -/
+noncomputable def exceptOn (κ κ' : Kernel α) (S : Set (List α)) : Kernel α where
+  toFun x := if x ∈ S then κ' x else κ x
+  sum_le_one x := by
+    split_ifs
+    exacts [κ'.sum_le_one x, κ.sum_le_one x]
+```
+
+```lean
+/-- The rule that follows `κ` except at time `m`, where it follows `κ'`. -/
+noncomputable abbrev exceptAt (κ κ' : Kernel α) (m : ℕ) : Kernel α :=
+  κ.exceptOn κ' {y | y.length = m}
+```
+
+```lean
+theorem exceptOn_apply_of_mem {x : List α} (hx : x ∈ S) (a : α) :
+    κ.exceptOn κ' S x a = κ' x a
+```
+
+```lean
+theorem exceptOn_apply_of_notMem {x : List α} (hx : x ∉ S) (a : α) :
+    κ.exceptOn κ' S x a = κ x a
+```
+
+```lean
+/-- **Before the exception, no difference.** If no proper prefix of `h` is an exceptional node,
+the exception rule gives `h` the same probability as the global rule. -/
+theorem pathProb_exceptOn {h : List α} (hS : ∀ x a, x ++ [a] <+: h → x ∉ S) :
+    (κ.exceptOn κ' S).pathProb h = κ.pathProb h
+```
+
+```lean
+/-- An exception at time `m` is invisible in histories of length at most `m`. -/
+theorem pathProb_exceptAt {m : ℕ} {h : List α} (hm : h.length ≤ m) :
+    (κ.exceptAt κ' m).pathProb h = κ.pathProb h
+```
+
+```lean
+/-- **After the exception, one bounded factor.** Once the outcome `b` of the event at time `m`
+has been seen after the history `x`, the likelihoods of the exception rule and of the global rule
+differ by the factor `κ' x b / κ x b`, whatever is observed later. -/
+theorem pathProb_exceptAt_append_cons {m : ℕ} {x : List α} (hx : x.length = m) (b : α)
+    (t : List α) :
+    (κ.exceptAt κ' m).pathProb (x ++ b :: t) * κ x b = κ.pathProb (x ++ b :: t) * κ' x b
+```
+
+```lean
+/-- After the designated event, the exception rule and the global rule make the same
+predictions. -/
+theorem cond_pathProb_exceptAt {m : ℕ} {x : List α} (hx : m < x.length)
+    (h0 : κ.pathProb x ≠ 0) (h0' : (κ.exceptAt κ' m).pathProb x ≠ 0) (h' : List α) :
+    cond (κ.exceptAt κ' m).pathProb x h' = cond κ.pathProb x h'
+```
+
 
 ## `SOA/Stream/SizeBias.lean`
 
@@ -26777,63 +29742,12 @@ theorem sizeBiased_real_sub_real (hs : MeasurableSet s) :
 ```
 
 ```lean
-/-- The size-biased probability of `s` is larger iff `s` is positively correlated with the
-size. -/
-theorem real_lt_sizeBiased_real_iff (hs : MeasurableSet s) :
-    μ.real s < (sizeBiased μ n).real s ↔ 0 < cov[s.indicator 1, fun ω => (n ω : ℝ); μ]
-```
-
-```lean
-/-- The size-biased probability of `s` is smaller iff `s` is negatively correlated with the
-size. -/
-theorem sizeBiased_real_lt_real_iff (hs : MeasurableSet s) :
-    (sizeBiased μ n).real s < μ.real s ↔ cov[s.indicator 1, fun ω => (n ω : ℝ); μ] < 0
-```
-
-```lean
-/-- **No shift iff no correlation.** -/
-theorem sizeBiased_real_eq_real_iff (hs : MeasurableSet s) :
-    (sizeBiased μ n).real s = μ.real s ↔ cov[s.indicator 1, fun ω => (n ω : ℝ); μ] = 0
-```
-
-```lean
-/-- An event that is independent of the size keeps its probability. -/
-theorem sizeBiased_real_eq_real_of_indepFun (hs : MeasurableSet s)
-    (h : IndepFun (s.indicator (1 : Ω → ℝ)) (fun ω => (n ω : ℝ)) μ) :
-    (sizeBiased μ n).real s = μ.real s
-```
-
-```lean
-/-- **The shift as a difference of conditional mean sizes**:
-`P_n(s) - P(s) = P(s) (1 - P(s)) (E[n | s] - E[n | sᶜ]) / E[n]`. -/
-theorem sizeBiased_real_sub_real_eq_cond (hs : MeasurableSet s) :
-    (sizeBiased μ n).real s - μ.real s =
-      μ.real s * μ.real sᶜ * (∫ ω, (n ω : ℝ) ∂μ[|s] - ∫ ω, (n ω : ℝ) ∂μ[|sᶜ]) /
-        ∫ ω, (n ω : ℝ) ∂μ
-```
-
-```lean
 /-- For an event with `0 < P(s) < 1`: the size-biased probability is larger iff the size is
 larger on average on `s` than off it. -/
 theorem real_lt_sizeBiased_real_iff_cond (hs : MeasurableSet s) (h0 : 0 < μ.real s)
     (h1 : μ.real s < 1) :
     μ.real s < (sizeBiased μ n).real s ↔
       ∫ ω, (n ω : ℝ) ∂μ[|sᶜ] < ∫ ω, (n ω : ℝ) ∂μ[|s]
-```
-
-```lean
-/-- **Bayes-factor form**: `P_n(s) = P(s) E[n | s] / E[n]`. -/
-theorem sizeBiased_real_eq_real_mul (hs : MeasurableSet s) :
-    (sizeBiased μ n).real s =
-      μ.real s * (∫ ω, (n ω : ℝ) ∂μ[|s]) / ∫ ω, (n ω : ℝ) ∂μ
-```
-
-```lean
-/-- **Odds form**: size-biasing multiplies the odds of `s` by the ratio of the conditional mean
-sizes, `E[n | s] / E[n | sᶜ]`. -/
-theorem sizeBiased_real_div (hs : MeasurableSet s) :
-    (sizeBiased μ n).real s / (sizeBiased μ n).real sᶜ =
-      μ.real s / μ.real sᶜ * ((∫ ω, (n ω : ℝ) ∂μ[|s]) / ∫ ω, (n ω : ℝ) ∂μ[|sᶜ])
 ```
 
 ```lean
@@ -26852,14 +29766,6 @@ theorem abs_sizeBiased_real_sub_real_le_half (hn2 : MemLp (fun ω => (n ω : ℝ
     (hs : MeasurableSet s) :
     |(sizeBiased μ n).real s - μ.real s| ≤
       √Var[fun ω => (n ω : ℝ); μ] / (∫ ω, (n ω : ℝ) ∂μ) / 2
-```
-
-```lean
-/-- If the size is at least `c₁` on `s` and at most `c₀ < c₁` off it, size-biasing raises the
-probability of `s`. -/
-theorem real_lt_sizeBiased_real_of_bounds (hs : MeasurableSet s) (h0 : 0 < μ.real s)
-    (h1 : μ.real s < 1) {c₀ c₁ : ℝ} (hc : c₀ < c₁) (hin : ∀ ω ∈ s, c₁ ≤ n ω)
-    (hout : ∀ ω ∈ sᶜ, (n ω : ℝ) ≤ c₀) : μ.real s < (sizeBiased μ n).real s
 ```
 
 ```lean
@@ -26903,27 +29809,6 @@ theorem integral_le_integral_sizeBiased_of_monovary (h : Monovary f fun ω => (n
 theorem real_lt_le_sizeBiased_real_lt (t : ℝ≥0) :
     μ.real {ω | t < n ω} ≤ (sizeBiased μ n).real {ω | t < n ω}
 ```
-
-```lean
-/-- **The exact shift given evidence `e`**:
-`P_n(s | e) - P(s | e) = cov[1_s, n | e] / E[n | e]`. -/
-theorem cond_sizeBiased_real_sub_real (he : MeasurableSet e) (hs : MeasurableSet s)
-    (hpos : 0 < ∫ ω in e, (n ω : ℝ) ∂μ) :
-    ((sizeBiased μ n)[|e]).real s - (μ[|e]).real s =
-      cov[s.indicator 1, fun ω => (n ω : ℝ); μ[|e]] / ∫ ω, (n ω : ℝ) ∂μ[|e]
-```
-
-```lean
-/-- **The magnitude bound given evidence `e`**: the shift is at most half the coefficient of
-variation of the size given `e`. -/
-theorem abs_cond_sizeBiased_real_sub_real_le_half (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ)
-    (he : MeasurableSet e) (hs : MeasurableSet s) (hpos : 0 < ∫ ω in e, (n ω : ℝ) ∂μ) :
-    |((sizeBiased μ n)[|e]).real s - (μ[|e]).real s| ≤
-      √Var[fun ω => (n ω : ℝ); μ[|e]] / (∫ ω, (n ω : ℝ) ∂μ[|e]) / 2
-```
-
-
-## `SOA/Stream/SizeBiasParadoxes.lean`
 
 ```lean
 /-- The number of elements in the group `i`, as a size. -/
@@ -26981,27 +29866,6 @@ theorem inspection_mean :
 ```
 
 ```lean
-/-- **The inspection inequality**: the covering interval is longer on average than an
-interval. -/
-theorem inspection_mean_ge :
-    ∫ i, (ℓ i : ℝ) ∂unif ι ≤ (∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ)
-```
-
-```lean
-/-- The covering interval has the mean length exactly when the lengths have no variance. -/
-theorem inspection_mean_eq_iff :
-    (∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ) = ∫ i, (ℓ i : ℝ) ∂unif ι ↔
-      Var[fun i => (ℓ i : ℝ); unif ι] = 0
-```
-
-```lean
-/-- The covering interval has expected length `∑ ℓ² / ∑ ℓ`. -/
-theorem inspection_mean_eq_sum_sq :
-    (∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ) =
-      (∑ i, (ℓ i : ℝ) ^ 2) / ∑ i, (ℓ i : ℝ)
-```
-
-```lean
 /-- **The waiting-time paradox.** From a uniformly random time slot, the expected wait to the
 end of the current interval (counting the current slot) is half the expected length of the
 covering interval plus half a slot, so it exceeds `(E[ℓ] + 1) / 2` by `Var[ℓ] / (2 E[ℓ])`. -/
@@ -27035,13 +29899,6 @@ theorem feld_mean :
     (∑ d : G.Dart, (G.degree d.snd : ℝ)) / Fintype.card G.Dart =
       ∫ v, (G.degree v : ℝ) ∂unif V +
         Var[fun v => (G.degree v : ℝ); unif V] / ∫ v, (G.degree v : ℝ) ∂unif V
-```
-
-```lean
-/-- **Your friends have at least as many friends as you do, on average.** -/
-theorem feld_mean_ge :
-    ∫ v, (G.degree v : ℝ) ∂unif V ≤
-      (∑ d : G.Dart, (G.degree d.snd : ℝ)) / Fintype.card G.Dart
 ```
 
 ```lean
@@ -27109,521 +29966,6 @@ theorem berkson_neg_iff (hA : MeasurableSet A) (hB : MeasurableSet B)
 ```
 
 
-## `SOA/Stream/UniversalBridge.lean`
-
-```lean
-theorem (`SOA.Solomonoff.Levin`) is proved
-for bits only.
-```
-
-```lean
-theorem about `M U`. This file has a
-two-bridge family indexed by `(bridge bit, event time)` and, for each prefix machine `V` on
-those indices, one decomposition of `M U`. The weights and odds below belong to that
-decomposition: they change with `V`, from `⊤` to `0`
-(`exists_prefixMachine_odds_eq_top`, `exists_prefixMachine_odds_eq_zero`; these two examples
-are degenerate, one component having weight `0`, and no example with two different finite odds
-is formalised). The label
-`(false, m)` or `(true, m)` is not a description of a bridge, so `V.KP` of it is not a bridge
-complexity. What item 1 needs: a family over encoded bridge tables (a `Primcodable` type of
-rational bridges of `G`, so that `KP` is the complexity of the bridge itself), and a weight
-that does not depend on the decomposition (`componentWeight`) with bounds on both sides.
-```
-
-```lean
-/-- `x : ℝ≥0∞` is a nonnegative rational number. -/
-def IsRat (x : ℝ≥0∞) : Prop := ∃ r : ℚ≥0, x = ((r : ℝ≥0) : ℝ≥0∞)
-```
-
-```lean
-theorem zero : IsRat 0 := ⟨0, by simp⟩
-```
-
-```lean
-theorem add (hx : IsRat x) (hy : IsRat y) : IsRat (x + y)
-```
-
-```lean
-theorem mul (hx : IsRat x) (hy : IsRat y) : IsRat (x * y)
-```
-
-```lean
-theorem sum {ι : Type*} {s : Finset ι} {f : ι → ℝ≥0∞} (h : ∀ i ∈ s, IsRat (f i)) :
-    IsRat (∑ i ∈ s, f i)
-```
-
-```lean
-theorem inv_natCast {n : ℕ} (hn : n ≠ 0) : IsRat ((n : ℝ≥0∞)⁻¹)
-```
-
-```lean
-/-- A rational number is a fraction of natural numbers. -/
-theorem exists_natCast_div (hx : IsRat x) : ∃ n d : ℕ, x = (n : ℝ≥0∞) / d
-```
-
-```lean
-/-- **A computable rational stream rule is the semimeasure of a monotone machine** (Levin's
-theorem; binary alphabet). -/
-theorem Kernel.IsComputable.exists_monoMachine_M_eq {κ : Kernel Bool} (hκ : κ.IsComputable) :
-    ∃ T : MonoMachine Bool, M T = κ.pathProb
-```
-
-```lean
-/-- **A computable rational stream rule sits inside every universal `M`** with the weight
-`2^{-k}` of a code, the rest being a semimeasure (binary alphabet). -/
-theorem Kernel.IsComputable.exists_M_eq_add {κ : Kernel Bool} (hκ : κ.IsComputable)
-    {U : MonoMachine Bool} (hU : Universal U) :
-    ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
-      ∀ h, M U h = 2⁻¹ ^ k * κ.pathProb h + ρ h
-```
-
-```lean
-/-- **Two computable rules inside a universal `M`, with frozen odds.** For a universal `U` and
-computable rational kernels `κ₀`, `κ₁` on bits there are code lengths `k₀`, `k₁` and a
-semimeasure `ρ` with `M U = 2^{-k₀} * κ₀ + 2^{-k₁} * κ₁ + ρ`; and on every history to which the
-two rules give the same nonzero probability, their posterior shares of `M U` are in the ratio
-`2^{-k₀} / 2^{-k₁}` of the code weights, and the share of `κ₀` is at most
-`2^{-k₀} / (2^{-k₀} + 2^{-k₁})`. The codes are the ones the universal machine provides; other
-programs for the same rules are part of `ρ`. -/
-theorem Kernel.IsComputable.exists_frozen_odds {κ₀ κ₁ : Kernel Bool} (h₀ : κ₀.IsComputable)
-    (h₁ : κ₁.IsComputable) {U : MonoMachine Bool} (hU : Universal U) :
-    ∃ (k₀ k₁ : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
-      (∀ h, M U h = 2⁻¹ ^ k₀ * κ₀.pathProb h + 2⁻¹ ^ k₁ * κ₁.pathProb h + ρ h) ∧
-      ∀ h, κ₀.pathProb h = κ₁.pathProb h → κ₁.pathProb h ≠ 0 →
-        share (M U) κ₀.pathProb (2⁻¹ ^ k₀) h / share (M U) κ₁.pathProb (2⁻¹ ^ k₁) h =
-            2⁻¹ ^ k₀ / 2⁻¹ ^ k₁ ∧
-          share (M U) κ₀.pathProb (2⁻¹ ^ k₀) h ≤ 2⁻¹ ^ k₀ / (2⁻¹ ^ k₀ + 2⁻¹ ^ k₁)
-```
-
-```lean
-/-- **Every computable kernel is validated by some universal machine**, after any history it
-allows and at a level at most any given `ε ≠ 0` (`exists_universal_validates`, the switch
-construction). No experiment and no bridge is involved. -/
-theorem Kernel.IsComputable.exists_universal_validates {κ : Kernel Bool} (hκ : κ.IsComputable)
-    {x : List Bool} (hx : κ.pathProb x ≠ 0) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
-    ∃ U : MonoMachine Bool, Universal U ∧ ∃ ε₀ ≤ ε, Validates (M U) κ.pathProb x ε₀
-```
-
-```lean
-/-- An experiment with rational prior probabilities. -/
-def IsRational (E : Experiment W O α) : Prop := ∀ w, IsRat (E.prior w)
-```
-
-```lean
-/-- A bridge with rational selection weights. As the worlds and observers are finitely many,
-such a bridge is a finite table of rationals: a computable bridge. -/
-def Bridge.IsRational (b : E.Bridge) : Prop := ∀ w o, IsRat (b.sel w o)
-```
-
-```lean
-theorem Bridge.isRat_emit [DecidableEq α] (hE : E.IsRational) {b : E.Bridge}
-    (hb : b.IsRational) (a : α) : IsRat (b.emit a)
-```
-
-```lean
-/-- The address bridge is rational. -/
-theorem isRational_addressBridge [DecidableEq O] (E : Experiment W O α) :
-    E.addressBridge.IsRational := fun w o => by
-  simp only [addressBridge]
-  split_ifs
-  · have : Nonempty O := ⟨o⟩
-    exact IsRat.inv_natCast Fintype.card_ne_zero
-  · exact IsRat.zero
-```
-
-```lean
-/-- The census bridge is rational. -/
-theorem isRational_censusBridge [DecidableEq O] (E : Experiment W O α) :
-    E.censusBridge.IsRational := fun w o => by
-  simp only [censusBridge]
-  split_ifs with h
-  · exact IsRat.inv_natCast (Finset.card_pos.2 ⟨o, h⟩).ne'
-  · exact IsRat.zero
-```
-
-```lean
-/-- **The rule of a rational bridge on a rational experiment is a computable kernel.** -/
-theorem Bridge.isComputable_rule (hE : E.IsRational) {b : E.Bridge} (hb : b.IsRational) :
-    b.rule.IsComputable
-```
-
-```lean
-/-- **Problems inside `M`.** The stream rule of a rational bridge on a rational experiment with
-binary outcomes is the semimeasure of a monotone machine. -/
-theorem Bridge.exists_monoMachine_M_eq {E : Experiment W O Bool} (hE : E.IsRational)
-    {b : E.Bridge} (hb : b.IsRational) : ∃ T : MonoMachine Bool, M T = b.rule.pathProb
-```
-
-```lean
-/-- The same machine gives every history `x` of `n` outcomes the probability that the `n`-fold
-world, with the bridge applied at every stage, shows `x`. -/
-theorem Bridge.exists_monoMachine_M_ofFn_eq {E : Experiment W O Bool} (hE : E.IsRational)
-    {b : E.Bridge} (hb : b.IsRational) :
-    ∃ T : MonoMachine Bool, ∀ (n : ℕ) (x : Fin n → Bool), M T (List.ofFn x) = (b.pow n).emit x
-```
-
-```lean
-/-- **Problems inside a universal `M`.** For a universal `U`, the stream rule of a rational
-bridge on a rational experiment with binary outcomes is a component of `M U`, with the weight
-`2^{-k}` of a code: `M U = 2^{-k} * rule + ρ` for a semimeasure `ρ`. -/
-theorem Bridge.exists_M_eq_add {E : Experiment W O Bool} (hE : E.IsRational) {b : E.Bridge}
-    (hb : b.IsRational) {U : MonoMachine Bool} (hU : Universal U) :
-    ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
-      ∀ h, M U h = 2⁻¹ ^ k * b.rule.pathProb h + ρ h
-```
-
-```lean
-/-- Up to the event, the rule gives a history the probability of the filters. -/
-theorem pathProb_filterThenEvent (b : G.Bridge) (hx : x.length ≤ m) :
-    (filterThenEvent F b m).pathProb x = F.addressBridge.rule.pathProb x
-```
-
-```lean
-/-- At the event, the outcome `o` has the probability that the bridge gives it. -/
-theorem pathProb_filterThenEvent_append_singleton (b : G.Bridge) (hx : x.length = m) (o : α) :
-    (filterThenEvent F b m).pathProb (x ++ [o]) = F.addressBridge.rule.pathProb x * b.emit o
-```
-
-```lean
-/-- The prediction of the rule at the event is the bridge's. -/
-theorem cond_filterThenEvent (b : G.Bridge) (hx : x.length = m)
-    (h0 : F.addressBridge.rule.pathProb x ≠ 0) (o : α) :
-    cond (filterThenEvent F b m).pathProb x [o] = b.emit o
-```
-
-```lean
-/-- **Frozen odds.** In a semimeasure that contains the `b₀`-version with weight `a₀` and the
-`b₁`-version with weight `a₁`, after any history of at most `m` filters the posterior shares of
-the two are in the ratio `a₀ / a₁`. -/
-theorem share_filterThenEvent_div
-    (hν : ∀ h, ν h = a₀ * (filterThenEvent F b₀ m).pathProb h +
-      a₁ * (filterThenEvent F b₁ m).pathProb h + ρ h)
-    (hx : x.length ≤ m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) (htop : ν x ≠ ⊤) :
-    share ν (filterThenEvent F b₀ m).pathProb a₀ x /
-      share ν (filterThenEvent F b₁ m).pathProb a₁ x = a₀ / a₁
-```
-
-```lean
-/-- **Neither version gains on the other.** After any history of at most `m` filters, the
-posterior share of the `b₀`-version is at most its prior share `a₀ / (a₀ + a₁)` of the two. -/
-theorem share_filterThenEvent_le
-    (hν : ∀ h, ν h = a₀ * (filterThenEvent F b₀ m).pathProb h +
-      a₁ * (filterThenEvent F b₁ m).pathProb h + ρ h)
-    (hx : x.length ≤ m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) :
-    share ν (filterThenEvent F b₀ m).pathProb a₀ x ≤ a₀ / (a₀ + a₁)
-```
-
-```lean
-/-- **The level certified by one version is at least the prior share of the other.** The
-validation level `1 - share` that the `b₀`-component certifies (`validates_share`) is at least
-`a₁ / (a₀ + a₁)` on every history of at most `m` filters. -/
-theorem le_one_sub_share_filterThenEvent
-    (hν : ∀ h, ν h = a₀ * (filterThenEvent F b₀ m).pathProb h +
-      a₁ * (filterThenEvent F b₁ m).pathProb h + ρ h)
-    (hx : x.length ≤ m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) :
-    a₁ / (a₀ + a₁) ≤ 1 - share ν (filterThenEvent F b₀ m).pathProb a₀ x
-```
-
-```lean
-/-- **The prediction at the event.** In a semimeasure that contains the two versions, the
-predicted probability of the outcome `o` of the event is the share-weighted sum of the two
-bridges' probabilities of `o`, plus the part of the remainder. The remainder term
-`ρ (x ++ [o]) / ν x` is not controlled: the two shares can be arbitrarily small, and then it
-carries almost all of the prediction. -/
-theorem cond_filterThenEvent_eq
-    (hν : ∀ h, ν h = a₀ * (filterThenEvent F b₀ m).pathProb h +
-      a₁ * (filterThenEvent F b₁ m).pathProb h + ρ h)
-    (hx : x.length = m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) (o : α) :
-    cond ν x [o] = share ν (filterThenEvent F b₀ m).pathProb a₀ x * b₀.emit o +
-      share ν (filterThenEvent F b₁ m).pathProb a₁ x * b₁.emit o + ρ (x ++ [o]) / ν x
-```
-
-```lean
-/-- **After the event the odds have moved.** Once the outcome `o` of the event has been seen,
-the posterior shares of the two versions are in the ratio `a₀ * b₀.emit o / (a₁ * b₁.emit o)`. -/
-theorem share_filterThenEvent_div_append
-    (hx : x.length = m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) (o : α)
-    (hν0 : ν (x ++ [o]) ≠ 0) (htop : ν (x ++ [o]) ≠ ⊤) :
-    share ν (filterThenEvent F b₀ m).pathProb a₀ (x ++ [o]) /
-      share ν (filterThenEvent F b₁ m).pathProb a₁ (x ++ [o]) =
-        a₀ * b₀.emit o / (a₁ * b₁.emit o)
-```
-
-```lean
-/-- The hypotheses of Armstrong's situation for all event times: existence filters `F`, and at
-time `p.2` the bridge `b₀` (`p.1 = false`) or `b₁` (`p.1 = true`) on the experiment `G`. -/
-noncomputable def eventFamily (b₀ b₁ : G.Bridge) (p : Bool × ℕ) : Kernel Bool :=
-  filterThenEvent F (bif p.1 then b₁ else b₀) p.2
-```
-
-```lean
-/-- For rational experiments and bridges the hypotheses are a uniformly computable family. -/
-theorem isComputableFamily_eventFamily (hF : F.IsRational) (hG : G.IsRational) {b₀ b₁ : G.Bridge}
-    (h₀ : b₀.IsRational) (h₁ : b₁.IsRational) :
-    Kernel.IsComputableFamily (eventFamily F b₀ b₁)
-```
-
-```lean
-/-- **Armstrong's situation inside a universal `M`: one decomposition.** The weights are those
-of the decomposition that `V` produces, not weights of the hypotheses in `M U`. Let `U` be a
-universal monotone machine on
-bits, `F` a rational single-observer filter, `b₀`, `b₁` rational bridges on a rational
-experiment `G`, and `V` any prefix machine on the indices `(bridge, event time)`. There is one
-constant `k` such that for every event time `m`
-
-  `M U = 2^{-k} 2^{-V.KP (false, m)} * φ₀ + 2^{-k} 2^{-V.KP (true, m)} * φ₁ + ρ`,
-
-where `φ₀`, `φ₁` are the `b₀`- and the `b₁`-version of "filters, then the event at time `m`"
-and `ρ` is a semimeasure. -/
-theorem exists_M_eq_filterThenEvent_add {U : MonoMachine Bool} (hU : Universal U)
-    (V : PrefixMachine (Bool × ℕ)) (hF : F.IsRational) (hG : G.IsRational) {b₀ b₁ : G.Bridge}
-    (h₀ : b₀.IsRational) (h₁ : b₁.IsRational) :
-    ∃ k : ℕ, ∀ m : ℕ, ∃ ρ : List Bool → ℝ≥0∞, IsSemimeasure ρ ∧
-      ∀ h, M U h =
-        2⁻¹ ^ k * twoPowNeg (V.KP (false, m)) * (filterThenEvent F b₀ m).pathProb h +
-        2⁻¹ ^ k * twoPowNeg (V.KP (true, m)) * (filterThenEvent F b₁ m).pathProb h + ρ h
-```
-
-```lean
-/-- **The weights of the decomposition are lower bounds for the component weights.** With the
-hypotheses of `exists_M_eq_filterThenEvent_add`, for every event time `m` the weights
-`2^{-k} 2^{-V.KP (false, m)}` and `2^{-k} 2^{-V.KP (true, m)}` are at most
-`componentWeight (M U)` of the `b₀`- and of the `b₁`-version (`le_componentWeight`, with the
-other version added to the remainder). No upper bound on the component weights is proved. -/
-theorem exists_weight_le_componentWeight {U : MonoMachine Bool} (hU : Universal U)
-    (V : PrefixMachine (Bool × ℕ)) (hF : F.IsRational) (hG : G.IsRational) {b₀ b₁ : G.Bridge}
-    (h₀ : b₀.IsRational) (h₁ : b₁.IsRational) :
-    ∃ k : ℕ, ∀ m : ℕ,
-      2⁻¹ ^ k * twoPowNeg (V.KP (false, m)) ≤
-        componentWeight (M U) (filterThenEvent F b₀ m).pathProb ∧
-      2⁻¹ ^ k * twoPowNeg (V.KP (true, m)) ≤
-        componentWeight (M U) (filterThenEvent F b₁ m).pathProb
-```
-
-```lean
-/-- **Frozen odds and the prediction at the event, for one decomposition of `M U`.** The weights
-and the odds are those of the decomposition that `V` produces; `V` is any prefix machine, and
-another `V` gives other odds for the same `U`, hypotheses and history
-(`exists_prefixMachine_odds_eq_top`, `exists_prefixMachine_odds_eq_zero`). With the hypotheses of
-`exists_M_eq_filterThenEvent_add` there is one constant `k` such that for every event time `m`
-the `b₀`-version `φ₀` and the `b₁`-version `φ₁` are components of `M U` with the weights
-`a₀ = 2^{-k} 2^{-V.KP (false, m)}` and `a₁ = 2^{-k} 2^{-V.KP (true, m)}`, the rest `ρ` being a
-semimeasure, and
-
-* after every history `x` of at most `m` filters that the filters allow, the shares of these
-  two components are in the ratio `2^{-V.KP (false, m)} / 2^{-V.KP (true, m)}`, whatever `x` is;
-* at the event (`x` of length `m`), `M U` predicts the outcome `o` with probability
-  `share₀ * b₀.emit o + share₁ * b₁.emit o + ρ (x ++ [o]) / M U x`, where the last term is not
-  controlled. -/
-theorem exists_filterThenEvent_frozen_odds {U : MonoMachine Bool} (hU : Universal U)
-    (V : PrefixMachine (Bool × ℕ)) (hF : F.IsRational) (hG : G.IsRational) {b₀ b₁ : G.Bridge}
-    (h₀ : b₀.IsRational) (h₁ : b₁.IsRational) :
-    ∃ k : ℕ, ∀ m : ℕ, ∃ ρ : List Bool → ℝ≥0∞, IsSemimeasure ρ ∧
-      (∀ h, M U h =
-        2⁻¹ ^ k * twoPowNeg (V.KP (false, m)) * (filterThenEvent F b₀ m).pathProb h +
-        2⁻¹ ^ k * twoPowNeg (V.KP (true, m)) * (filterThenEvent F b₁ m).pathProb h + ρ h) ∧
-      (∀ x : List Bool, x.length ≤ m → F.addressBridge.rule.pathProb x ≠ 0 →
-        share (M U) (filterThenEvent F b₀ m).pathProb
-            (2⁻¹ ^ k * twoPowNeg (V.KP (false, m))) x /
-          share (M U) (filterThenEvent F b₁ m).pathProb
-            (2⁻¹ ^ k * twoPowNeg (V.KP (true, m))) x =
-          twoPowNeg (V.KP (false, m)) / twoPowNeg (V.KP (true, m))) ∧
-      ∀ x : List Bool, x.length = m → F.addressBridge.rule.pathProb x ≠ 0 → ∀ o : Bool,
-        cond (M U) x [o] =
-          share (M U) (filterThenEvent F b₀ m).pathProb
-              (2⁻¹ ^ k * twoPowNeg (V.KP (false, m))) x * b₀.emit o +
-            share (M U) (filterThenEvent F b₁ m).pathProb
-              (2⁻¹ ^ k * twoPowNeg (V.KP (true, m))) x * b₁.emit o +
-            ρ (x ++ [o]) / M U x
-```
-
-```lean
-/-- **Prefix complexity is invariant under flipping a Boolean label.** For an optimal prefix
-machine `V` on `Bool × ℕ`, the computable bijection `(s, m) ↦ (!s, m)` changes `2^{-V.KP}` by at
-most a constant factor `2 ^ c` (coding theorem, `PrefixMachine.Optimal.le_twoPowNeg_KP`). The
-constant depends on `V` only. This is a fact about labels: `V.KP (s, m)` is the complexity of
-the pair `(s, m)`, not of a bridge. -/
-theorem _root_.SOA.Solomonoff.PrefixMachine.Optimal.twoPowNeg_KP_flip_le
-    {V : PrefixMachine (Bool × ℕ)} (hV : V.Optimal) :
-    ∃ c : ℕ, ∀ (s : Bool) (m : ℕ),
-      twoPowNeg (V.KP (!s, m)) ≤ 2 ^ c * twoPowNeg (V.KP (s, m))
-```
-
-```lean
-/-- **A bound on the certificate of one decomposition.** Let `V` be optimal and let `c` be a
-constant of label-flip invariance for `V` (`PrefixMachine.Optimal.twoPowNeg_KP_flip_le`; it is
-a function of `V` only, fixed before `U`). In the decomposition of
-`exists_M_eq_filterThenEvent_add`, after every history `x` of at most `m` filters that the
-filters allow, the level `1 - share` that either component certifies through `validates_share`
-is at least `1 / (1 + 2 ^ c)`.
-
-This bounds that certificate and nothing else. It does not bound the level at which `M U`
-validates a version: for every `ε ≠ 0` some universal `U` validates the census version at a
-level at most `ε` while this bound holds for the same `U` and history
-(`exists_universal_validates_filterThenEvent`). -/
-theorem exists_filterThenEvent_one_sub_share_ge {U : MonoMachine Bool} (hU : Universal U)
-    {V : PrefixMachine (Bool × ℕ)} (hV : V.Optimal) {c : ℕ}
-    (hc : ∀ (s : Bool) (m : ℕ), twoPowNeg (V.KP (!s, m)) ≤ 2 ^ c * twoPowNeg (V.KP (s, m)))
-    (hF : F.IsRational) (hG : G.IsRational)
-    {b₀ b₁ : G.Bridge} (h₀ : b₀.IsRational) (h₁ : b₁.IsRational) :
-    ∃ k : ℕ, ∀ m : ℕ, ∃ ρ : List Bool → ℝ≥0∞, IsSemimeasure ρ ∧
-      (∀ h, M U h =
-        2⁻¹ ^ k * twoPowNeg (V.KP (false, m)) * (filterThenEvent F b₀ m).pathProb h +
-        2⁻¹ ^ k * twoPowNeg (V.KP (true, m)) * (filterThenEvent F b₁ m).pathProb h + ρ h) ∧
-      ∀ x : List Bool, x.length ≤ m → F.addressBridge.rule.pathProb x ≠ 0 →
-        (1 + 2 ^ c : ℝ≥0∞)⁻¹ ≤ 1 - share (M U) (filterThenEvent F b₀ m).pathProb
-          (2⁻¹ ^ k * twoPowNeg (V.KP (false, m))) x ∧
-        (1 + 2 ^ c : ℝ≥0∞)⁻¹ ≤ 1 - share (M U) (filterThenEvent F b₁ m).pathProb
-          (2⁻¹ ^ k * twoPowNeg (V.KP (true, m))) x
-```
-
-```lean
-/-- **The generic switch result, applied at the event.** This is
-`Kernel.IsComputable.exists_universal_validates` for the `b`-version, together with
-`Validates.one_sub_mul_le_add`, which holds for every `ν`; nothing specific to experiments or
-bridges enters, and the machine depends on `b`, `m`, `x` and `ε`. Let `b` be a rational bridge
-and `x` a history of `m` filters that the filters allow. For every `ε ≠ 0` some universal
-machine validates the `b`-version after `x` at a level `ε₀ ≤ ε`; and then, if `x` validates the
-`b'`-version of any other bridge at a level `ε'`, the two bridges' probabilities of every
-outcome `o` of the event satisfy both
-`(1 - ε₀) * b.emit o ≤ (1 - ε') * b'.emit o + ε'` and
-`(1 - ε') * b'.emit o ≤ (1 - ε₀) * b.emit o + ε₀`. -/
-theorem exists_universal_validates_filterThenEvent (hF : F.IsRational) (hG : G.IsRational)
-    {b : G.Bridge} (hb : b.IsRational) (b' : G.Bridge) {m : ℕ} {x : List Bool}
-    (hx : x.length = m) (h0 : F.addressBridge.rule.pathProb x ≠ 0) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
-    ∃ U : MonoMachine Bool, Universal U ∧ ∃ ε₀ ≤ ε,
-      Validates (M U) (filterThenEvent F b m).pathProb x ε₀ ∧
-      ∀ (ε' : ℝ≥0∞) (o : Bool), Validates (M U) (filterThenEvent F b' m).pathProb x ε' →
-        (1 - ε₀) * b.emit o ≤ (1 - ε') * b'.emit o + ε' ∧
-        (1 - ε') * b'.emit o ≤ (1 - ε₀) * b.emit o + ε₀
-```
-
-```lean
-/-- A single-observer existence filter: a fair coin; the one candidate observer exists on heads
-only, and then sees `true` ("I am still here"). -/
-noncomputable def survival : Experiment Bool Unit Bool where
-  prior _ := 2⁻¹
-  sum_prior := by rw [Fintype.sum_bool, ENNReal.inv_two_add_inv_two]
-  alive w := bif w then {()} else ∅
-  reveal _ _ := true
-```
-
-```lean
-theorem isRat_inv_two : IsRat 2⁻¹
-```
-
-```lean
-theorem survival_isRational : survival.IsRational := fun _ => isRat_inv_two
-```
-
-```lean
-theorem incubator_isRational : incubator.IsRational := fun _ => isRat_inv_two
-```
-
-```lean
-theorem survival_address_emit_true : survival.addressBridge.emit true = 2⁻¹
-```
-
-```lean
-/-- A history of `m` survivals has probability `2^{-m}` under the filter. -/
-theorem survival_pathProb_replicate (m : ℕ) :
-    survival.addressBridge.rule.pathProb (List.replicate m true) = 2⁻¹ ^ m
-```
-
-```lean
-theorem not_seven_sixteenths_le :
-    ¬ ((1 - 8⁻¹ : ℝ≥0∞) * 2⁻¹ ≤ 4⁻¹ + 8⁻¹)
-```
-
-```lean
-/-- **No prior validates two models with predictions `1/2` and `1/4`, both at levels up to
-`1/8`.** This holds for every `ν`: nothing about universal machines, observers or bridges is
-used. It is the machine-independent half of the two instances below. -/
-theorem not_validates_half_and_quarter {ν φ φ' : List Bool → ℝ≥0∞} {x h' : List Bool}
-    (hφ : cond φ x h' = 2⁻¹) (hφ' : cond φ' x h' = 4⁻¹) {ε ε' : ℝ≥0∞} (hε : ε ≤ 8⁻¹)
-    (hε' : ε' ≤ 8⁻¹) : ¬ (Validates ν φ x ε ∧ Validates ν φ' x ε')
-```
-
-```lean
-/-- **An instance of two generic facts** (`Kernel.IsComputable.exists_universal_validates` and
-`not_validates_half_and_quarter`); the same statement holds for any two computable kernels with
-predictions `1/2` and `1/4`. For each `m` there is a universal machine, depending on `m`, for
-which the census version is validated and the address version is not: after `m` survival
-filters, at the incubator, it validates the census (halfer) version at a level at most `1/8`
-and does not validate the address version at any level up to `1/8`. -/
-theorem exists_universal_validates_census_not_address (m : ℕ) :
-    ∃ U : MonoMachine Bool, Universal U ∧
-      (∃ ε₀ ≤ 8⁻¹, Validates (M U)
-        (Experiment.filterThenEvent survival incubator.censusBridge m).pathProb
-        (List.replicate m true) ε₀) ∧
-      ∀ ε' ≤ 8⁻¹, ¬ Validates (M U)
-        (Experiment.filterThenEvent survival incubator.addressBridge m).pathProb
-        (List.replicate m true) ε'
-```
-
-```lean
-/-- **The same generic instance with the roles exchanged.** For each `m` there is a universal
-machine, depending on `m`, for which the address version is validated and the census version is
-not: after `m` survival filters, at the incubator, it validates the
-address version at a level at most `1/8` and does not validate the census (halfer) version at
-any level up to `1/8`. -/
-theorem exists_universal_validates_address_not_census (m : ℕ) :
-    ∃ U : MonoMachine Bool, Universal U ∧
-      (∃ ε₀ ≤ 8⁻¹, Validates (M U)
-        (Experiment.filterThenEvent survival incubator.addressBridge m).pathProb
-        (List.replicate m true) ε₀) ∧
-      ∀ ε' ≤ 8⁻¹, ¬ Validates (M U)
-        (Experiment.filterThenEvent survival incubator.censusBridge m).pathProb
-        (List.replicate m true) ε'
-```
-
-```lean
-theorem KP_pure_ne {a b : Bool × ℕ} (h : b ≠ a) : (PrefixMachine.pure a).KP b = ⊤
-```
-
-```lean
-/-- **The odds of `Experiment.exists_filterThenEvent_frozen_odds` are not odds "in `M U`".** For
-every universal `U`, a prefix machine `V` exists for which the decomposition of `M U` that `V`
-produces gives the address version against the census version the odds `⊤`, at the event time
-`0` and the empty history. The example is degenerate: `V = pure (false, 0)` gives the census
-component the weight `0`. -/
-theorem exists_prefixMachine_odds_eq_top {U : MonoMachine Bool} (hU : Universal U) :
-    ∃ V : PrefixMachine (Bool × ℕ), ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
-      (∀ h, M U h =
-        2⁻¹ ^ k * twoPowNeg (V.KP (false, 0)) *
-          (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb h +
-        2⁻¹ ^ k * twoPowNeg (V.KP (true, 0)) *
-          (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb h + ρ h) ∧
-      share (M U) (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb
-          (2⁻¹ ^ k * twoPowNeg (V.KP (false, 0))) [] /
-        share (M U) (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb
-          (2⁻¹ ^ k * twoPowNeg (V.KP (true, 0))) [] = ⊤
-```
-
-```lean
-/-- For the same `U`, the same two hypotheses and the same history, another prefix machine gives
-a decomposition of `M U` with the odds `0`. Degenerate in the same way: `V = pure (true, 0)`
-gives the address component the weight `0`. -/
-theorem exists_prefixMachine_odds_eq_zero {U : MonoMachine Bool} (hU : Universal U) :
-    ∃ V : PrefixMachine (Bool × ℕ), ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
-      (∀ h, M U h =
-        2⁻¹ ^ k * twoPowNeg (V.KP (false, 0)) *
-          (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb h +
-        2⁻¹ ^ k * twoPowNeg (V.KP (true, 0)) *
-          (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb h + ρ h) ∧
-      share (M U) (Experiment.filterThenEvent survival incubator.addressBridge 0).pathProb
-          (2⁻¹ ^ k * twoPowNeg (V.KP (false, 0))) [] /
-        share (M U) (Experiment.filterThenEvent survival incubator.censusBridge 0).pathProb
-          (2⁻¹ ^ k * twoPowNeg (V.KP (true, 0))) [] = 0
-```
-
-```lean
-theorem is needed.** Once the incubator's coin
-has been seen to be heads, the odds of the address version against the census version are half
-the prior odds: `a₀ * (1/4) / (a₁ * (1/2))`. -/
-```
-
-
 ## `SOA/Stream/UniversalMixture.lean`
 
 ```lean
@@ -27665,48 +30007,6 @@ theorem share_le_one (hle : c * φ h ≤ ν h) : share ν φ c h ≤ 1
 ```
 
 ```lean
-/-- **Frozen odds of two chosen weights.** Two components of `ν` that give the history `h` the
-same probability have shares in the ratio of their weights. This is arithmetic: it holds for any
-`c`, `c'` with `c * φ h ≤ ν h` and `c' * φ' h ≤ ν h`, and says nothing about which weights a
-hypothesis has in `ν`. -/
-theorem share_div_share_of_eq (hle : c * φ h ≤ ν h) (hle' : c' * φ' h ≤ ν h)
-    (heq : φ h = φ' h) (h0 : φ' h ≠ 0) (htop : φ' h ≠ ⊤) (hν : ν h ≠ ⊤) :
-    share ν φ c h / share ν φ' c' h = c / c'
-```
-
-```lean
-/-- A component of `ν` whose likelihood on `h` equals that of another component has posterior
-share at most its prior share `c / (c + c')` against that one. -/
-theorem share_le_of_eq (hle : c * φ h + c' * φ' h ≤ ν h) (heq : φ h = φ' h) (h0 : φ' h ≠ 0)
-    (htop : φ' h ≠ ⊤) : share ν φ c h ≤ c / (c + c')
-```
-
-```lean
-/-- A component `c * φ` of `ν` is validated by `h` at the level one minus its share. -/
-theorem validates_share (hφ : IsSemimeasure φ) (hρ : IsSemimeasure ρ)
-    (hν : ∀ x, ν x = c * φ x + ρ x) (h0 : ν h ≠ 0) (htop : ν h ≠ ⊤) :
-    Validates ν φ h (1 - share ν φ c h)
-```
-
-```lean
-/-- **Predictions of a semimeasure with two named components.** If `ν = c₀ φ₀ + c₁ φ₁ + ρ`, its
-prediction after `h` is the share-weighted sum of the predictions of `φ₀` and `φ₁`, plus the
-part of the remainder. -/
-theorem cond_eq_share_add_share_add {φ₀ φ₁ : List α → ℝ≥0∞} {c₀ c₁ : ℝ≥0∞}
-    (h₀ : IsSemimeasure φ₀) (h₁ : IsSemimeasure φ₁)
-    (hν : ∀ x, ν x = c₀ * φ₀ x + c₁ * φ₁ x + ρ x) (h h' : List α) :
-    cond ν h h' = share ν φ₀ c₀ h * cond φ₀ h h' + share ν φ₁ c₁ h * cond φ₁ h h' +
-      ρ (h ++ h') / ν h
-```
-
-```lean
-/-- Two validations at different levels bound the difference of the validated predictions. -/
-theorem Validates.one_sub_mul_le_add {ε ε' : ℝ≥0∞} (hv : Validates ν φ h ε)
-    (hv' : Validates ν φ' h ε') (h' : List α) :
-    (1 - ε) * cond φ h h' ≤ (1 - ε') * cond φ' h h' + ε'
-```
-
-```lean
 /-- The sum of two semimeasures is a semimeasure when its value at the empty history is at most
 `1`. -/
 theorem IsSemimeasure.add_of_nil_le {μ : List α → ℝ≥0∞} (hμ : IsSemimeasure μ)
@@ -27722,16 +30022,6 @@ theorem IsSemimeasure.add_le_bool {ν : List Bool → ℝ≥0∞} (hν : IsSemim
 ```
 
 ```lean
-/-- **Two members of a mixture with a remainder.** If `ν = mixture a φ + ρ`, then for distinct
-indices `i`, `j` the rest is again a semimeasure: `ν = a i * φ i + a j * φ j + ρ'`. -/
-theorem exists_eq_add_add_of_mixture {ι : Type*} {a : ι → ℝ≥0∞} {φ : ι → List α → ℝ≥0∞}
-    (ha : ∑' i, a i ≤ 1) (hφ : ∀ i, IsSemimeasure (φ i)) (hρ : IsSemimeasure ρ)
-    (hν1 : ν [] ≤ 1) (hν : ∀ h, ν h = mixture a φ h + ρ h) {i j : ι} (hij : i ≠ j) :
-    ∃ ρ' : List α → ℝ≥0∞, IsSemimeasure ρ' ∧
-      ∀ h, ν h = a i * φ i h + a j * φ j h + ρ' h
-```
-
-```lean
 /-- **A hypothesis family inside a universal `M`, weighted by `2^{-V.KP}`.** Let `U` be a universal
 monotone machine on bits, `V` a prefix machine on the index type `ι`, and `φ i` semimeasures on
 bit strings, lower semicomputable jointly in `i` and the history. Then there are a constant `k`
@@ -27741,8 +30031,8 @@ and a semimeasure `ρ` with
 
 The constant `k` does not depend on `i` or `h`. `V` is arbitrary; for an optimal `V`, `V.KP` is
 prefix complexity (`PrefixMachine.exists_optimal`). This is one decomposition of `M U`. Its
-weights are lower bounds for `componentWeight (M U) (φ i)`; that is proved in Lean only for the
-event family (`Experiment.exists_weight_le_componentWeight` in `SOA.Stream.UniversalBridge`). -/
+weights are lower bounds for `componentWeight (M U) (φ i)`
+(`Universal.exists_isComponent_twoPowNeg_KP` in `SOA.Stream.HypothesisWeight`). -/
 theorem _root_.SOA.Solomonoff.Universal.exists_M_eq_mixture_twoPowNeg_KP_add
     {U : MonoMachine Bool} (hU : Universal U) (V : PrefixMachine ι)
     {φ : ι → List Bool → ℝ≥0∞}
@@ -27753,52 +30043,19 @@ theorem _root_.SOA.Solomonoff.Universal.exists_M_eq_mixture_twoPowNeg_KP_add
 ```
 
 ```lean
-/-- **Frozen odds of the components of one decomposition.** In the decomposition of
-`Universal.exists_M_eq_mixture_twoPowNeg_KP_add`, two members `i`, `j` of the family that give a
-history `h` the same nonzero probability have shares in the ratio `2^{-V.KP i} / 2^{-V.KP j}`.
-The ratio does not depend on `h`, and the constant `2^{-k}` of the embedding cancels.
+/-- **A computable rational stream rule is the semimeasure of a monotone machine** (Levin's
+theorem; binary alphabet). -/
+theorem Kernel.IsComputable.exists_monoMachine_M_eq {κ : Kernel Bool} (hκ : κ.IsComputable) :
+    ∃ T : MonoMachine Bool, M T = κ.pathProb
+```
 
-These are the odds of the two components of this decomposition, not of the hypotheses in `M U`:
-`V` is any prefix machine, and other choices of `V` decompose the same `M U` with other odds,
-`⊤` and `0` included (`exists_prefixMachine_odds_eq_top`, `exists_prefixMachine_odds_eq_zero` in
-`SOA.Stream.UniversalBridge`). -/
-theorem _root_.SOA.Solomonoff.Universal.exists_share_div_share_eq
-    {U : MonoMachine Bool} (hU : Universal U) (V : PrefixMachine ι)
-    {φ : ι → List Bool → ℝ≥0∞}
-    (hφ : LowerSemicomputable fun p : ι × List Bool => φ p.1 p.2)
-    (hsemi : ∀ i, IsSemimeasure (φ i)) :
+```lean
+/-- **A computable rational stream rule sits inside every universal `M`** with the weight
+`2^{-k}` of a code, the rest being a semimeasure (binary alphabet). -/
+theorem Kernel.IsComputable.exists_M_eq_add {κ : Kernel Bool} (hκ : κ.IsComputable)
+    {U : MonoMachine Bool} (hU : Universal U) :
     ∃ (k : ℕ) (ρ : List Bool → ℝ≥0∞), IsSemimeasure ρ ∧
-      (∀ h, M U h = mixture (fun i => 2⁻¹ ^ k * twoPowNeg (V.KP i)) φ h + ρ h) ∧
-      ∀ (i j : ι) (h : List Bool), φ i h = φ j h → φ j h ≠ 0 →
-        share (M U) (φ i) (2⁻¹ ^ k * twoPowNeg (V.KP i)) h /
-            share (M U) (φ j) (2⁻¹ ^ k * twoPowNeg (V.KP j)) h =
-          twoPowNeg (V.KP i) / twoPowNeg (V.KP j)
-```
-
-```lean
-/-- The switch machine simulates its second machine after every `k`-bit word other than
-`k` zeros. -/
-theorem switch_simulates_of_ne (k : ℕ) (U D : MonoMachine β) {c : List Bool} (hc : c.length = k)
-    (hne : c ≠ List.replicate k false) : Simulates (switch k U D) D c
-```
-
-```lean
-/-- **The switch machine as a mixture.** `M (switch k U D) = C * M D + ρ` with a semimeasure `ρ`
-of total mass `1 - C ≤ 2^{-k}`: all but one of the `k`-bit words lead to `D`. -/
-theorem exists_M_switch_eq (k : ℕ) (U D : MonoMachine β) :
-    ∃ (C : ℝ≥0∞) (ρ : List β → ℝ≥0∞), IsSemimeasure ρ ∧
-      (∀ h, M (switch k U D) h = C * M D h + ρ h) ∧ C + ρ [] = 1 ∧ ρ [] ≤ 2⁻¹ ^ k
-```
-
-```lean
-/-- **The switch result of `SOA.Solomonoff.LDependence`, in `Validates` form.** For every
-monotone machine `D`, every history `x` that `D` can produce and every `ε ≠ 0`, some universal
-machine validates `M D` after `x` at a level at most `ε`. The machine is `switch k U₀ D` for a
-universal `U₀` and large `k`: all but `2^{-k}` of its prior mass runs `D`. The machine depends
-on `D`, `x` and `ε`. -/
-theorem exists_universal_validates {U₀ : MonoMachine β} (hU₀ : Universal U₀) (D : MonoMachine β)
-    {x : List β} (hx : M D x ≠ 0) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
-    ∃ U : MonoMachine β, Universal U ∧ ∃ ε' ≤ ε, Validates (M U) (M D) x ε'
+      ∀ h, M U h = 2⁻¹ ^ k * κ.pathProb h + ρ h
 ```
 
 
@@ -27865,6 +30122,37 @@ def sumTerm {ι β : Type} [Encodable ι] (q : ι × β → ℕ → ℕ × ℕ) 
 theorem LowerSemicomputable.tsum_fst {ι β : Type} [Primcodable ι] [Primcodable β]
     {f : ι × β → ℝ≥0∞} (hf : LowerSemicomputable f) :
     LowerSemicomputable fun b => ∑' i, f (i, b)
+```
+
+```lean
+/-- `x : ℝ≥0∞` is a nonnegative rational number. -/
+def IsRat (x : ℝ≥0∞) : Prop := ∃ r : ℚ≥0, x = ((r : ℝ≥0) : ℝ≥0∞)
+```
+
+```lean
+theorem zero : IsRat 0 := ⟨0, by simp⟩
+```
+
+```lean
+theorem add (hx : IsRat x) (hy : IsRat y) : IsRat (x + y)
+```
+
+```lean
+theorem mul (hx : IsRat x) (hy : IsRat y) : IsRat (x * y)
+```
+
+```lean
+theorem sum {ι : Type*} {s : Finset ι} {f : ι → ℝ≥0∞} (h : ∀ i ∈ s, IsRat (f i)) :
+    IsRat (∑ i ∈ s, f i)
+```
+
+```lean
+theorem inv_natCast {n : ℕ} (hn : n ≠ 0) : IsRat ((n : ℝ≥0∞)⁻¹)
+```
+
+```lean
+/-- A rational number is a fraction of natural numbers. -/
+theorem exists_natCast_div (hx : IsRat x) : ∃ n d : ℕ, x = (n : ℝ≥0∞) / d
 ```
 
 ```lean

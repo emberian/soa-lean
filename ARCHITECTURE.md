@@ -96,6 +96,53 @@ Infinite; the decision-theory correspondences (re-founded on per-person wallets)
 5. Core gaps, closed: Levin's theorem holds for every `Primcodable` alphabet (`Solomonoff/Levin`),
    and `Solomonoff/Convergence` gives the k-step rate.
 
+## Consolidation of the anthropic layer (wave 3, lane A, after `lanes/depth/stream.md` and `papers.md`)
+
+One statement of each fact, with the special cases as instances:
+
+- **Frozen odds** is one lemma, `Stream.posterior_div_posterior_of_eq` (`Mixture.lean`):
+  hypotheses that give the history the same probability keep their prior odds. Its copies are
+  gone (`Exception.posterior_exceptOn_div`, `UniversalMixture.share_div_share_of_eq`,
+  `Universal.exists_share_div_share_eq`, `UniversalBridge.share_filterThenEvent_div`,
+  `Kernel.IsComputable.exists_frozen_odds`, `exists_filterThenEvent_frozen_odds`,
+  `Experiment.posterior_address_div_census`); the two that carry modelling content remain as
+  `example`s (exception rules in `HypothesisWeight`, address/census in `Experiment`).
+  `Selection/SpeedPrior.posteriorM_div_frozen` belongs to another lane.
+- `Stream/Exception.lean` is gone: the exception rules `Kernel.exceptOn`/`exceptAt` and their
+  path-probability lemmas are in `Semimeasure.lean`; the hand-weight mixture results
+  (`posterior_exceptOn_le`, `cond_mixture_exceptOn_singleton`, `validates_of_exceptOn`,
+  `validates_exceptAt_iff`, `ae_exception_posterior`) are a section of `HypothesisWeight.lean`,
+  next to their complexity-weight version (`exists_cond_M_replicate_bounds`).
+- `Stream/UniversalBridge.lean` is gone (self-declared "Not met", superseded by
+  `EncodedBridge`). `IsRat` moved to `UniversalSemicomputable`; `Kernel.IsComputable.exists_*`
+  to `UniversalMixture`; rational experiments/bridges (`Experiment.IsRational`,
+  `Bridge.isComputable_rule`, `Bridge.exists_M_eq_add`) and the survival filter to
+  `EncodedBridge`; `filterThenEvent`'s path lemmas to `Experiment`. Dropped as restatements:
+  the switch construction in `Validates` form (it is `Solomonoff/LDependence`), the
+  degenerate `⊤`/`0` odds examples, `not_validates_half_and_quarter` (a numeric twin of
+  `Validation.not_validates_both`), and the one-decomposition share lemmas.
+- `Stream/Experiment.lean` keeps its content (address = census on single-observer experiments,
+  repetition, the incubator rules, the `[1/3, 1/2]` bounds, the hack); the `13/30`, `17/42`
+  numerics and the thirder-instance copies of `Divergence` are gone (one stays as an `example`).
+- `Stream/SizeBias.lean` is the identity plus its genuine consequences; the sign/iff/odds/
+  given-evidence restatements are gone, and `SizeBiasParadoxes.lean` is its Examples section.
+- `Papers/Olum/Population.lean` is the single home of SIA/SSA on populations: Mariven's world
+  posteriors (`Experiment.priorMeasure`, `tilt_eq_sizeBiased`, `Bridge.worldPosterior`,
+  `worldPosterior_address`/`_census`) and `Papers/Sandberg/Anthropic.lean` (galaxy models) moved
+  in; `Mariven` keeps its two claims. Olum's `tilt` is the size-biased law of the prior measure
+  (`tilt_eq_sizeBiased`), proved once, here.
+- `Papers/DeSe/Instances.lean` holds Halpern, Dorr, Titelbaum, Meacham and Bostrom's hybrid model
+  as sections (namespaces unchanged); the twins `Titelbaum.lt_of_LC` (= `Dorr.pentad`) and
+  `Halpern.elgaCred_eq_htCred_iff` (= `DeSe.elga_world_eq_ht_world_iff`) are gone.
+  `DeSe.Rule.SyncPrinciple` is stated as Bayes on worlds (the prior conditioned on `K.worlds`),
+  with `ht_sync` a lemma.
+- `Problems/StreamMixture.lean` proves `cred = Stream.posterior`
+  (`ofReal_cred_eq_sum_posterior`). The ℚ-valued `Problems.Experiment`/`Bridge`/`IsSemimeasure`
+  stay: `Papers/Armstrong/Impossibility` (another lane) and all problem models are built on them,
+  and the cast plus this theorem make the ℚ layer an exact image of the stream layer.
+- `Problems/ContentTestMixture.lean` is cut to its audited survivors; the vacuous
+  `exists_K_worldHA_le_of_map` and `sailor_not_separated` of `WorldReadingBridge` are gone.
+
 ## Consolidation of `SOA/Solomonoff/` (lane C1, after `lanes/depth/solomonoff.md`)
 
 One copy of each construction, with the special cases as corollaries:

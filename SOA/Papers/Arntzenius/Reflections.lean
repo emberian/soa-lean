@@ -1,4 +1,4 @@
-import SOA.Papers.Bostrom.Hybrid
+import SOA.Papers.DeSe.Instances
 
 /-!
 # Arntzenius (2002): reflections on Sleeping Beauty

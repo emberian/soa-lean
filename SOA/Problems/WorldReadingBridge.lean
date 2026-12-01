@@ -42,22 +42,18 @@ not look at content (address, subject census). This file is the re-model the aud
   not "the thirder rule" and "the halfer rule". On evidence exclusive to subject `B` the second
   machine gives `1/3` and the first gives at least `1/2` (`cred_B_halfMachine`,
   `le_cred_B_thirdMachine`).
-* `CondPrefixMachine.Optimal.exists_K_worldHA_le_of_map`: Armstrong's §1.8 condition 4. If
-  `lifeB = f (lifeA)` for a computable `f`, selecting `A` in the heads world costs at most a
-  constant `c_f` more than in the tails world (insert the sibling `f (lifeA)` and run the
-  tails program). `CondPrefixMachine.Optimal.exists_K_worldT_le`: the converse direction
-  (delete the sibling) holds in every scenario. Neither theorem has content in this model:
-  `CondPrefixMachine.Optimal.exists_K_zero_le` gives both conclusions for any two worlds
-  whatever, with no `f`, because position `0` costs `O(1)` everywhere.
-* `SiblingIncompressible`, `exists_scenario_siblingIncompressible`,
-  `sailor_not_separated`: the Sailor's incompressibility hypothesis (the sibling's life has
-  conditional complexity at least `n` given the world without the sibling) is satisfiable for
-  every `n`, and scenarios satisfying it have the same credences `1/3` and `1/2` under the two
-  machines above as every Beauty scenario. The hypothesis is not used in that proof (the two
-  machine theorems hold for every scenario), and the same scenarios also satisfy
-  `lifeB = f ∘ lifeA` for a computable (constant) `f`
-  (`exists_scenario_siblingIncompressible_map`): "Beauty" and "Sailor" are not disjoint classes
-  in the Lean; they differ only in the size of the constant `c_f`, which is not tracked.
+* `CondPrefixMachine.Optimal.exists_K_zero_le`: Armstrong's §1.8 condition 4 ("a function
+  `f` of low complexity maps `h_A` to `h_B`") has no content in this model: position `0` costs
+  `O(1)` in every world, so selecting `A` costs the same up to a constant in the heads and the
+  tails world, with no `f`. (`CondPrefixMachine.Optimal.exists_K_worldT_le` is the direction
+  "delete the sibling", proved by a program transformation.)
+* `SiblingIncompressible`, `exists_scenario_siblingIncompressible_map`: the Sailor's
+  incompressibility hypothesis (the sibling's life has conditional complexity at least `n` given
+  the world without the sibling) is satisfiable for every `n`, by scenarios that also satisfy
+  `lifeB = f ∘ lifeA` for a computable (constant) `f`: "Beauty" and "Sailor" are not disjoint
+  classes in the Lean. Since `exists_optimal_cred_eq_third` and `exists_optimal_cred_eq_half`
+  hold for *every* scenario, these scenarios too get `1/3` under one optimal machine and `1/2`
+  under another.
 
 ## Fidelity
 
@@ -66,16 +62,17 @@ not look at content (address, subject census). This file is the re-model the aud
   the room name before validation: "Halfer probabilities", Sailor's child: "Thirder
   probabilities".
 * *Proved.* With bridges that read the world and are priced conditionally on it, condition 4
-  yields a comparison of selection costs between the heads and the tails world
-  (`exists_K_worldHA_le_of_map`), but the same comparison holds without it, with the constant
-  of the address bridge (`exists_K_selector_le` with the selector `0`), because the role tags
-  are part of the world. Hence no inequality between the credences of the two problems follows:
+  would yield a comparison of selection costs between the heads and the tails world (insert
+  the sibling `f (lifeA)` and run the tails program), but the same comparison holds without it,
+  with the constant of the address bridge (`exists_K_zero_le`), because the role tags are part
+  of the world. Hence no inequality between the credences of the two problems follows:
   each of the values `1/3` and `1/2` is attained for subject `A` in *all* scenarios by some
   optimal machine.
 * *Refuted (in this model).* "Beauty is a halfer and the Sailor's Child a thirder, because the
-  sibling's life is incompressible." `sailor_not_separated` gives, for every `n`, a scenario
-  with `n`-incompressible sibling that has credence `1/2` under one optimal machine and `1/3`
-  under another, exactly as Beauty has. No principled reason was found for pricing the subject
+  sibling's life is incompressible." For every `n` there is a scenario with `n`-incompressible
+  sibling (`exists_scenario_siblingIncompressible_map`), and it has credence `1/2` under one
+  optimal machine and `1/3` under another, exactly as Beauty has, because the two machine
+  theorems hold in every scenario. No principled reason was found for pricing the subject
   census differently for the Sailor: it reads role tags only. (The last sentence is the lane's
   judgement, not a theorem.) What the refutation rests on is the encoding: `A` is at position
   `0` of every world in which `A` exists, so the selector "position `0`" finds `A` at cost
@@ -107,7 +104,7 @@ not look at content (address, subject census). This file is the re-model the aud
   extend to subject `B` (`cred_B_halfMachine`, `le_cred_B_thirdMachine`). An optimal machine
   that gives both subjects `1/2`, or both `1/3`, is expected to exist (price positions `0` and
   `1` alike) and is not constructed.
-* *Non-vacuity.* `exists_scenario_siblingIncompressible` constructs the scenarios; `Possible`
+* *Non-vacuity.* `exists_scenario_siblingIncompressible_map` constructs the scenarios; `Possible`
   holds for them. They have one outcome (`Ω = Unit`), so the lives are not random. No scenario
   with `lifeB = f ∘ lifeA` for a *simple* `f` is singled out, because simplicity of `f` is not
   expressed.
@@ -781,32 +778,6 @@ theorem _root_.SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_worldT_le
   obtain ⟨c, hc⟩ := hW.exists_K_le_comap W hg
   exact ⟨c, fun S ω => hc (S.worldT ω) 0⟩
 
-/-- **Armstrong's condition 4, as a comparison of selection costs.** Let `f` be a computable
-map between lives. For an optimal `W` there is a constant `c` (depending on `f`) such that in
-every scenario with `lifeB = f ∘ lifeA`, selecting `A` in the heads world costs at most `c`
-more than in the tails world: insert the sibling with life `f (lifeA)` and run the tails
-program. In this model the conclusion holds with a constant that does not depend on `f`, and
-without the hypothesis on the scenario (`Optimal.exists_K_zero_le`); the proof by inserting the
-sibling is the one that would matter in a model where `A` has no fixed position. The
-hypothesis asks only that `f` be computable, which every one-outcome scenario satisfies
-(`exists_scenario_siblingIncompressible_map`). -/
-theorem _root_.SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_worldHA_le_of_map
-    {W : CondPrefixMachine (WorldData α) ℕ} (hW : W.Optimal) {f : List α → List α}
-    (hf : Computable f) :
-    ∃ c : ℕ, ∀ S : Scenario α, (∀ ω, S.lifeB ω = f (S.lifeA ω)) → ∀ ω : S.Ω,
-      W.K (S.worldHA ω) 0 ≤ W.K (S.worldT ω) 0 + c := by
-  have hg : Computable fun z : WorldData α => z.take 1 ++ (1, f z.headI.2) :: z.drop 1 :=
-    Primrec.list_append.to_comp.comp
-      (Primrec.list_take.to_comp.comp (Computable.const 1) Computable.id)
-      (Computable.list_cons.comp
-        (Computable.pair (Computable.const 1)
-          (hf.comp (Computable.snd.comp Primrec.list_headI.to_comp)))
-        (Primrec.list_drop.to_comp.comp (Computable.const 1) Computable.id))
-  obtain ⟨c, hc⟩ := hW.exists_K_le_comap W hg
-  refine ⟨c, fun S hS ω => ?_⟩
-  have := hc (S.worldHA ω) 0
-  simpa [Scenario.worldHA, Scenario.worldT, hS ω] using this
-
 /-! ### The Sailor's incompressibility hypothesis -/
 
 /-- **The sibling is `n`-incompressible**: in every outcome, the life of subject `B` has
@@ -818,34 +789,10 @@ def SiblingIncompressible (W' : CondPrefixMachine (WorldData α) (List α)) (S :
     (n : ℕ) : Prop :=
   ∀ ω, (n : ℕ∞) < W'.K (S.worldHA ω) (S.lifeB ω)
 
-/-- **Incompressible siblings exist.** For every `n` and two different symbols `a`, `b` there
-is a scenario without bystanders in which `A` lives `[a]`, the sibling's life begins with `b`
-and is `n`-incompressible, and the evidence `[a]` is exclusive to `A` and possible. -/
-theorem exists_scenario_siblingIncompressible (W' : CondPrefixMachine (WorldData α) (List α))
-    (n : ℕ) {a b : α} (hab : a ≠ b) :
-    ∃ S : Scenario α, SiblingIncompressible W' S n ∧ S.Exclusive [a] ∧ S.Possible [a] := by
-  have hfin : {y : List α | (2⁻¹ : ℝ≥0∞) ^ n ≤
-      twoPowNeg ((W'.fix [(0, [a])]).KP y)}.Finite :=
-    ENNReal.finite_const_le_of_tsum_ne_top
-      (ne_top_of_le_ne_top ENNReal.one_ne_top (W'.fix _).tsum_twoPowNeg_KP_le_one) (by simp)
-  have : Nonempty α := ⟨a⟩
-  obtain ⟨y, ⟨l, rfl⟩, hy⟩ :=
-    (Set.infinite_range_of_injective (List.cons_injective (a := b))).exists_notMem_finite hfin
-  refine ⟨
-    { Ω := Unit
-      μ := fun _ => 1
-      sum_μ := by simp
-      lifeA := fun _ => [a]
-      lifeB := fun _ => b :: l
-      crowd := fun _ => []
-      crowd_role := by simp },
-    fun _ => ?_, fun _ => ⟨by simp [hab], by simp⟩, ⟨(), by simp, List.prefix_refl _⟩⟩
-  refine not_le.1 fun hle => hy ?_
-  rw [Set.mem_ofPred_eq, ← twoPowNeg_coe]
-  exact twoPowNeg_antitone hle
-
-/-- **The same scenarios satisfy the hypothesis of condition 4** (audit check). The scenario of
-`exists_scenario_siblingIncompressible` has `lifeB = f ∘ lifeA` for a computable `f` (a
+/-- **Incompressible siblings exist, and the same scenarios satisfy the hypothesis of
+condition 4** (audit check). For every `n` and two different symbols `a`, `b` there is a scenario
+without bystanders in which `A` lives `[a]`, the sibling's life begins with `b` and is
+`n`-incompressible, and the evidence `[a]` is exclusive to `A` and possible. It has `lifeB = f ∘ lifeA` for a computable `f` (a
 constant map). So the hypothesis `∀ ω, S.lifeB ω = f (S.lifeA ω)` with `f` computable does not
 single out Sleeping Beauty; only a bound on the complexity of `f` would, and none is stated in
 this file. -/
@@ -874,26 +821,6 @@ theorem exists_scenario_siblingIncompressible_map
   rw [Set.mem_ofPred_eq, ← twoPowNeg_coe]
   exact twoPowNeg_antitone hle
 
-/-- **Incompressibility of the sibling does not separate the Sailor's Child from Sleeping
-Beauty, in this model.** For every `n` there is a scenario whose sibling is `n`-incompressible
-given the world without the sibling (for an optimal `W'`: no short program produces the
-sibling's life), in which subject `A`'s credence in heads is `1/3` for one optimal machine and
-`1/2` for another. The two machines are those of `exists_optimal_cred_eq_third` and
-`exists_optimal_cred_eq_half`: they give the same values in every scenario, the ones with
-`lifeB = f ∘ lifeA` included. The incompressibility hypothesis is not used in the proof: this
-is the conjunction of `exists_scenario_siblingIncompressible` with the two machine theorems.
-The reason is the encoding (`A` at position `0`) and shortest-program weights; see the module
-doc, *Refuted* and *Assumed*. -/
-theorem sailor_not_separated (W' : CondPrefixMachine (WorldData α) (List α)) (n : ℕ) {a b : α}
-    (hab : a ≠ b) :
-    ∃ S : Scenario α, SiblingIncompressible W' S n ∧ S.Exclusive [a] ∧ S.Possible [a] ∧
-      (∃ W : CondPrefixMachine (WorldData α) ℕ, W.Optimal ∧ S.cred W [a] = 3⁻¹) ∧
-      ∃ W : CondPrefixMachine (WorldData α) ℕ, W.Optimal ∧ S.cred W [a] = 2⁻¹ := by
-  obtain ⟨S, hS, hex, hpos⟩ := exists_scenario_siblingIncompressible W' n hab
-  obtain ⟨W₁, hW₁, h₁⟩ := exists_optimal_cred_eq_third α
-  obtain ⟨W₂, hW₂, h₂⟩ := exists_optimal_cred_eq_half α
-  exact ⟨S, hS, hex, hpos, ⟨W₁, hW₁, h₁ S _ hex hpos⟩, W₂, hW₂, h₂ S _ hex hpos⟩
-
 end SOA.Problems.WorldReading
 
 #print axioms SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_selector_le
@@ -902,9 +829,6 @@ end SOA.Problems.WorldReading
 #print axioms SOA.Problems.WorldReading.exists_optimal_cred_eq_third
 #print axioms SOA.Problems.WorldReading.exists_optimal_cred_eq_half
 #print axioms SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_worldT_le
-#print axioms SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_worldHA_le_of_map
-#print axioms SOA.Problems.WorldReading.exists_scenario_siblingIncompressible
-#print axioms SOA.Problems.WorldReading.sailor_not_separated
 #print axioms SOA.Problems.WorldReading.cred_B_halfMachine
 #print axioms SOA.Problems.WorldReading.le_cred_B_thirdMachine
 #print axioms SOA.Solomonoff.CondPrefixMachine.Optimal.exists_K_zero_le

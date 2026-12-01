@@ -19,8 +19,9 @@ many shortest programs was chosen.
 
 * `PrefixMachine.Optimal.tsum_programs_length_mul_le`: for an optimal `V` and any prefix machine
   `W`, the number of `W`-programs of length `k` for `x` is at most `2 ^ (c + k) * 2^{-K(x)}`.
-  (Gács, Theorem 1.7.1, has the sharper exponent `k - K(x, k)`, with a matching lower bound;
-  the form here is what Corollary 1.7.1 needs.)
+  (Gács, Theorem 1.7.1, has the sharper exponent `k - K(x, k)`, with a matching lower bound,
+  proved in `SOA.Solomonoff.Prefix.DescriptionCount`; the form here is what Corollary 1.7.1
+  needs.)
 * `PrefixMachine.Optimal.card_shortest_programs_le`: **the number of shortest programs of any
   object is bounded by a constant** (Gács, Corollary 1.7.1).
 * `CondPrefixMachine.Optimal.K_program_le_K_length`: `K(y | x, p) ≤ K(y | x, |p|) + c`, for all
@@ -39,16 +40,16 @@ many shortest programs was chosen.
   `p` this is the same information; keeping `x` in the condition avoids a second universal
   machine and matches `PrefixMachine.Optimal.KP_pair_le` in
   `SOA.Solomonoff.SymmetryOfInformation`.
-* The hard direction uses minimality of `p`, and no negative test for that hypothesis is
-  formalised. Whether it is needed depends on the machine. `Optimal` here means optimal for `K`
-  only, and such a machine can have at most one program of each length for each object (keep the
-  first one enumerated); on it `p` is computable from `(x, |p|)` and the conclusion holds for all
-  programs. On Gács's particular universal interpreter (his Theorem 1.6.1) minimality is needed:
-  without it `K_shortest_program_le` would give `K(p | x, |p|) = O(1)` for all programs `p` of
-  `x`, so boundedly many programs of each length, while his Theorem 1.7.1 says `x` has
-  `2^{k - K(x, k) ± O(1)}` programs of length `k ≥ K(x)` on that interpreter. Neither that
-  theorem's lower bound nor the one-program machine is formalised here; only the upper bound
-  `tsum_programs_length_mul_le`, which degrades with `k - K(x)`, is.
+* The hard direction uses minimality of `p`. Whether it is needed depends on the machine.
+  `Optimal` here means optimal for `K` only, and such a machine can have at most one program of
+  each length for each object (keep the first one enumerated); on it `p` is computable from
+  `(x, |p|)` and the conclusion holds for all programs. On a machine universal by simulation
+  (Gács's interpreter of his Theorem 1.6.1) minimality is needed:
+  `PrefixMachine.SimUniversal.not_K_length_le_K_program` in
+  `SOA.Solomonoff.Prefix.DescriptionCount` refutes the bound for non-shortest programs, and the
+  same module proves Gács's Theorem 1.7.1 (`PrefixMachine.SimUniversal.progCount_statistics`:
+  `x` has at most `2^{k - K(x, k) + O(1)}` programs of length `k`, and at least
+  `2^{k - K(x, k) - O(1)}` once `k ≥ K(x, k) + O(1)`). The one-program machine is not formalised.
 * Non-vacuity: every object has a shortest program on an optimal machine
   (`PrefixMachine.Optimal.KP_lt_top`, `PrefixMachine.exists_eq_KP`); the closing `example`
   instantiates `K_program_eq_K_length`.

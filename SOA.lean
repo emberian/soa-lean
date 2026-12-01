@@ -39,15 +39,14 @@ import SOA.Solomonoff.Semicomputable
 import SOA.Solomonoff.SymmetryOfInformation
 import SOA.Solomonoff.Universal
 import SOA.Stream.Divergence
-import SOA.Stream.Exception
 import SOA.Stream.Experiment
 import SOA.Stream.Mixture
 import SOA.Stream.Semimeasure
 import SOA.Stream.Validation
 import SOA.Stream.UniversalSemicomputable
 import SOA.Stream.UniversalMixture
-import SOA.Stream.UniversalBridge
 import SOA.Papers.Armstrong.Impossibility
+import SOA.Papers.Armstrong.Bridges
 import SOA.Papers.Neal.FNC
 import SOA.Papers.Bostrom.Canon
 import SOA.Problems.ContentTestMixture
@@ -69,27 +68,19 @@ import SOA.Solomonoff.Randomness.Prediction
 import SOA.Solomonoff.Randomness.Test
 import SOA.Papers.DeSe.Rules
 import SOA.Papers.DeSe.Tagging
-import SOA.Papers.Halpern.Asynchrony
-import SOA.Papers.Meacham.Compartmentalized
-import SOA.Papers.Titelbaum.Technicolor
-import SOA.Papers.Bostrom.Hybrid
-import SOA.Papers.Dorr.Variant
+import SOA.Papers.DeSe.Instances
 import SOA.Papers.DraperPust.DutchBook
 import SOA.Papers.Arntzenius.Reflections
 import SOA.Papers.Olum.Population
 import SOA.Papers.Grace.GreatFilter
 import SOA.Papers.Sandberg.Drake
-import SOA.Papers.Sandberg.Anthropic
 import SOA.Papers.Muller.Exotic
 import SOA.Stream.Covariance
 import SOA.Stream.SizeBias
-import SOA.Stream.SizeBiasParadoxes
 import SOA.Stream.Association
 import SOA.Papers.Mariven.MultiplicityPumping
-import SOA.Papers.Autodidactic.CubicLoop
 import SOA.Papers.Autodidactic.LearningDynamics
 import SOA.Papers.Autodidactic.Precedence
-import SOA.Papers.Autodidactic.PrecedenceLimit
 import SOA.Papers.Autodidactic.Variety
 import SOA.Solomonoff.Search.Levin
 import SOA.Selection.CosmologicalSelection
@@ -106,6 +97,15 @@ import SOA.Bell.MeasurementDependence
 import SOA.Bell.Tsirelson
 import SOA.Bell.SettingInformation
 import SOA.Bell.Algorithmic
+import SOA.LinearAlgebra.PerronFrobenius
+import SOA.LinearAlgebra.PerronFrobeniusStochastic
+import SOA.Papers.Armstrong.Stiemke
+import SOA.Selection.CosmologicalSelectionLimit
+import SOA.Solomonoff.Prefix.DescriptionCount
+import SOA.Solomonoff.Randomness.OmegaSemimeasure
+import SOA.Solomonoff.Randomness.OnSequence
+import SOA.Solomonoff.Randomness.QuantIncompleteness
+import SOA.Stream.Dichotomy
 
 /-!
 # SOA: umbrella

@@ -26,34 +26,55 @@ can be achieved with this definition." For the GraphWave variety (114) it says t
 
 ## Main results
 
-* `not_distinguishable_zero`: `N⁰(i) ≅ N⁰(j)` always, so `m(i, j) ≥ 1` and `0 ≤ D ≤ 1`.
-* `distinguishability_eq_one_iff`: `D(i, j) = 1` iff the first neighbourhoods are not isomorphic.
-* `variety_le`: `V(G) ≤ N(N-1)/2`; `variety_eq_max_iff`: equality iff all first neighbourhoods
-  are pairwise non-isomorphic. This is the paper's own statement of the maximum, proved.
+* `not_distinguishable_zero`: `N⁰(i) ≅ N⁰(j)` always, so `m(i, j) ≥ 1` and `0 ≤ D ≤ 1`;
+  `distinguishability_eq_one_iff`: `D(i, j) = 1` iff the first neighbourhoods are not isomorphic.
+* `variety_le`: `V(G) ≤ N(N-1)/2`, with equality iff all first neighbourhoods are pairwise
+  non-isomorphic (`variety_eq_max_iff`; short, since `D ≤ 1` with equality iff distinguishable
+  at radius `1`).
 * `distinguishability_eq_zero_of_iso`: nodes exchanged by an automorphism are never
   distinguishable; hence `isAsymmetric_of_variety_eq_max`: **a maximal-variety graph has only
   the trivial automorphism.** `variety_lt_max_two`: no graph on two nodes is maximal.
+* `card_simpleGraph_fin`: there are `2 ^ (N choose 2)` labelled graphs on `N` nodes, so
+  `maxVarietyFraction N` is the probability that `G(N, 1/2)` has maximal variety.
 * `variety_example6_eq_max`: **non-vacuity**, an explicit graph on 6 nodes attains the maximum.
+
+## Open target: typical graphs have maximal variety
+
+The paper's numerical claim, made precise, is `Tendsto maxVarietyFraction atTop (𝓝 1)`. It is
+not proved here. The expected proof is an Erdős–Rényi style union bound over pairs `i ≠ j`, the
+closed neighbourhoods `A = N[i]`, `B = N[j]` and bijections `σ : A ≃ B`: if `σ` is an isomorphism,
+the edges on the pairs inside `A` that meet `A \ B` are determined by the edges on their images
+inside `B`, and on `A ∩ B` the pairs moved by `σ` contain a third that are disjoint from their
+images, so each `σ` costs a factor `2^{-Ω(N · #moved points)}`; together with binomial tail bounds
+on `|A \ B|` and `|A|` this beats the `N^{2t}` bijections moving `t` points. The two missing
+ingredients (the one-third selection lemma for the induced permutation of pairs and Chernoff
+bounds for neighbourhood sizes, both over the counting measure on labelled graphs) are the
+engineering obligation left by this lane.
 
 ## Fidelity
 
 * **The claim relayed to us**, "variety is maximised by random graphs": for the neighbourhood
   variety (109) this is close to the paper, which says that for large `N` a typical
-  `G(N, 1/2)` graph is likely to attain the maximum `N(N-1)/2` (a statement about asymptotically
-  almost all graphs, offered as numerical "evidence", not as a characterisation of the
-  maximisers). For the GraphWave variety (114) it is the opposite of the paper, which says typical
-  Erdős–Rényi graphs do *not* maximise it. We prove the characterisation of the maximum and the
-  necessary condition (asymmetry) it imposes; we do not prove the asymptotic statement about
-  `G(N, 1/2)` or its Kolmogorov-random analogue (see `lanes/x2.md`).
+  `G(N, 1/2)` graph is likely to attain the maximum `N(N-1)/2` (numerical "evidence" about
+  asymptotically almost all graphs, not a characterisation of the maximisers). For the GraphWave
+  variety (114) it is the opposite of the paper, which says typical Erdős–Rényi graphs do *not*
+  maximise it.
+* **Barbour–Smolin** (hep-th/9203041, §4, read for this lane) is not the source of the "typical
+  graphs are maximal" claim: the preliminary numerics they report (an earlier study, their [3],
+  for the adjacency-row variety, not the neighbourhood one) found the opposite, "Extremal variety graphs are very special; they have much higher variety than the
+  average value of the ensemble of randomly generated graphs", and "Graphs which are invariant
+  under a symmetry operation cannot be extremal" (our `isAsymmetric_of_variety_eq_max`, for
+  Eq. (109)). Their neighbourhood variety compares neighbourhoods "with one marked point" (rooted
+  isomorphism) and sums `1/Rᵢ` with `Rᵢ = maxⱼ Kᵢⱼ`; Eq. (108)–(109) of the Autodidactic paper uses
+  unrooted isomorphism and sums over pairs. We formalise the Autodidactic definition.
 * **Negative test**: `variety_lt_max_two` shows the maximum is not attained for every `N`.
 * **Non-vacuity**: `variety_example6_eq_max`.
 
 ## Bibliography
 
 * S. Alexander et al., *The Autodidactic Universe*, arXiv:2104.03902 (v2, 2021), §4.4.
-* (The paper's [59], J. Barbour, L. Smolin, *Extremal variety as the foundation of a cosmological
-  quantum theory*, arXiv:hep-th/9203041 (1992), originates the notion; not read for this lane, so
-  the definition formalised is the one printed in Eqs. (108)–(109).)
+* J. Barbour, L. Smolin, *Extremal variety as the foundation of a cosmological quantum theory*,
+  arXiv:hep-th/9203041 (1992), §4 ("Extremal variety graphs"); the paper's [59].
 -/
 
 open Finset
@@ -240,6 +261,38 @@ theorem variety_lt_max_two (G : SimpleGraph (Fin 2)) : variety G < (2 : ℕ).cho
         fin_cases a <;> fin_cases b <;> simp [G.adj_comm] }
   have := congrArg (fun f : G ≃g G => f 0) (isAsymmetric_of_variety_eq_max h σ)
   simp [σ] at this
+
+/-! ### Counting labelled graphs -/
+
+/-- Labelled simple graphs on `V` are the subsets of the non-diagonal unordered pairs. -/
+def simpleGraphEquivSet (V : Type*) :
+    SimpleGraph V ≃ Set {e : Sym2 V // ¬ e.IsDiag} where
+  toFun G := {e | e.1 ∈ G.edgeSet}
+  invFun s := SimpleGraph.fromEdgeSet {e | ∃ h : ¬ e.IsDiag, (⟨e, h⟩ : {e : Sym2 V // ¬ e.IsDiag}) ∈ s}
+  left_inv G := by
+    ext a b
+    simp only [SimpleGraph.fromEdgeSet_adj, Set.mem_ofPred_eq, SimpleGraph.mem_edgeSet]
+    constructor
+    · rintro ⟨⟨_, h⟩, _⟩; exact h
+    · intro h; exact ⟨⟨by simpa using h.ne, h⟩, h.ne⟩
+  right_inv s := by
+    ext ⟨e, he⟩
+    simp only [Set.mem_ofPred_eq, SimpleGraph.edgeSet_fromEdgeSet, Set.mem_sdiff]
+    constructor
+    · rintro ⟨⟨_, h⟩, _⟩; exact h
+    · intro h; exact ⟨⟨he, h⟩, he⟩
+
+/-- There are `2 ^ (N choose 2)` labelled simple graphs on `N` vertices. -/
+theorem card_simpleGraph_fin (N : ℕ) : Fintype.card (SimpleGraph (Fin N)) = 2 ^ N.choose 2 := by
+  classical
+  rw [Fintype.card_congr (simpleGraphEquivSet (Fin N)), Fintype.card_set,
+    Sym2.card_subtype_not_diag, Fintype.card_fin]
+
+open Classical in
+/-- The fraction of labelled graphs on `N` vertices whose variety is maximal. -/
+noncomputable def maxVarietyFraction (N : ℕ) : ℝ :=
+  ((univ.filter fun G : SimpleGraph (Fin N) => variety G = N.choose 2).card : ℝ) /
+    Fintype.card (SimpleGraph (Fin N))
 
 /-! ### Non-vacuity: a graph on six nodes with maximal variety -/
 
