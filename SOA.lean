@@ -73,6 +73,14 @@ import SOA.Stream.ComponentWeight
 import SOA.Stream.HypothesisWeight
 import SOA.Stream.EncodedBridge
 import SOA.Problems.WorldReadingBridge
+import SOA.Solomonoff.LevinAlphabet
+import SOA.Solomonoff.Pinsker
+import SOA.Solomonoff.BlockConvergence
+import SOA.Solomonoff.Prefix.Semicomputable
+import SOA.Solomonoff.Prefix.ConditionalCoding
+import SOA.Solomonoff.Prefix.Bounds
+import SOA.Solomonoff.Prefix.ShortestProgram
+import SOA.Solomonoff.Prefix.MutualInformation
 
 /-!
 # SOA: umbrella

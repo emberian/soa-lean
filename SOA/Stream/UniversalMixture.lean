@@ -227,7 +227,7 @@ theorem _root_.SOA.Solomonoff.Universal.exists_M_eq_mixture_twoPowNeg_KP_add
   set ξ : List Bool → ℝ≥0∞ := mixture (fun i => twoPowNeg (V.KP i)) φ with hξdef
   have hξs : IsSemimeasure ξ := isSemimeasure_mixture V.tsum_twoPowNeg_KP_le_one hsemi
   have hξl : LowerSemicomputable ξ :=
-    ((V.lowerSemicomputable_twoPowNeg_KP.comp Computable.fst).mul hφ).tsum
+    ((V.lowerSemicomputable_twoPowNeg_KP.comp Computable.fst).mul hφ).tsum_fst
   obtain ⟨T, hT⟩ := exists_monoMachine_M_eq_of_ne_nil hξl hξs.nil_le hξs.add_le_bool
   obtain ⟨w, hw⟩ := hU T
   have hle : ∀ h, ξ h ≤ M T h := fun h => by

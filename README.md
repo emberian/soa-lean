@@ -35,7 +35,7 @@ just whether proofs check. Their check files are in `lanes/audit-fable/`.
   equivalent to standard; special cases are named. Two follow-up items are closed and
   re-audited: `Km` (cylinder programs) equals textbook monotone complexity up to O(1)
   (`Universal.Km_le_and_le`, `KmStandard.lean`), and `LowerSemicomputable` is exactly the standard
-  notion (`lowerSemicomputable_iff_standard`). Still open: Levin's theorem is binary only.
+  notion (`lowerSemicomputable_iff_standard`). Levin's theorem now holds for any alphabet (`LevinAlphabet.lean`).
 - **Bridge framework and applications: faithful as algebra, misleading as stated.** Nothing is
   formally false, but several headline readings below are artefacts of modelling collapses:
   - the factorisation world × bridge × life is a *restriction* of `P_L`, with no direct stream
@@ -136,6 +136,9 @@ headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 | `ProgramLDependence.lean` | the L-dependence result inside Stuart's prefix-free program class: switch languages stay program-universal and their one-shot predictions converge to any target (generic: it is a fact about universality, not about anthropics) |
 | `DiscreteSemimeasure.lean`, `ConditionalComplexity.lean`, `SymmetryOfInformation.lean` | `2^{-K}` is a universal lower semicomputable discrete semimeasure; conditional prefix complexity with an optimal conditional machine; **symmetry of information** `K(x,y) = K(x) + K(y \| x, K(x)) + O(1)` in both directions (`symmetry_of_information`) |
 | `KmStandard.lean`, `SemicomputableStandard.lean` | textbook monotone machines as r.e. input/output relations; `Km` agrees with textbook monotone complexity up to O(1) (compactness via Cantor space); `LowerSemicomputable` ⇔ the standard nonzero-denominator definition |
+| `LevinAlphabet.lean` | **Levin's theorem for any `Primcodable` alphabet** (countable included): a semimeasure is `M T` iff lower semicomputable (`exists_monoMachine_M_eq_iff_tsum_le`) |
+| `Pinsker.lean`, `BlockConvergence.lean` | finite-alphabet Pinsker inequality; block KL chain rule; **k-step convergence rate** Σₙ E[blockDist²] ≤ 2·k·log(1/c), sharp in KL, with no k-free bound possible |
+| `Prefix/*` | conditional coding theorem (Gács 1.6.13); K(x) ≤ \|x\| + K(\|x\|) + O(1), attained; incompressibility; subadditivity; K(y \| x*) = K(y \| x, K(x)) + O(1) for every shortest program; mutual information and its symmetry |
 | `Semicomputable.lean` | `lowerSemicomputable_M`: `M U` is approximable from below by a computable monotone sequence |
 | `Convergence.lean` | Solomonoff's convergence theorem: `Σ_t E[(error)²] ≤ ln(1/c)/2` for a `c`-dominated measure (binary Pinsker proved here); `≤ \|w\|·ln 2/2` when `U` simulates `T` after `w`; instantiated on the universal machine |
 | `Levin.lean` | **Levin's theorem**: a semimeasure is `M T` for some monotone machine `T` iff it is lower semicomputable (`exists_monoMachine_M_eq_iff`), with an explicit machine construction |

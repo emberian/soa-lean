@@ -1,5 +1,6 @@
 import SOA.Stream.Exception
 import SOA.Solomonoff.SemicomputableStandard
+import SOA.Solomonoff.Prefix.Semicomputable
 
 /-!
 # Computable stream rules are lower semicomputable semimeasures
@@ -18,7 +19,7 @@ jointly in the index and the history.
 
 ## Main results
 
-* `LowerSemicomputable.mul`, `LowerSemicomputable.tsum`: products and countable sums of lower
+* `LowerSemicomputable.tsum_fst` (and `LowerSemicomputable.mul`, imported from the core): products and countable sums of lower
   semicomputable functions are lower semicomputable.
 * `Kernel.IsComputableFamily.lowerSemicomputable_pathProb`: `(i, h) ↦ (κ i).pathProb h` is lower
   semicomputable.
@@ -81,24 +82,7 @@ theorem iSup_sum_range_eq_tsum {F : ℕ → ℕ → ℝ≥0∞} (hF : ∀ k, Mon
 
 /-! ### Products -/
 
-/-- **Products of lower semicomputable functions are lower semicomputable.** -/
-theorem LowerSemicomputable.mul {β : Type} [Primcodable β] {f g : β → ℝ≥0∞}
-    (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
-    LowerSemicomputable fun b => f b * g b := by
-  obtain ⟨p, hp, hpm, hps⟩ := hf
-  obtain ⟨q, hq, hqm, hqs⟩ := hg
-  have hP : Computable fun a : β × ℕ => p a.1 a.2 := hp
-  have hQ : Computable fun a : β × ℕ => q a.1 a.2 := hq
-  refine ⟨fun b n => ((p b n).1 * (q b n).1, (p b n).2 * (q b n).2), ?_, fun b => ?_, fun b => ?_⟩
-  · exact Computable.pair
-      (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hP) (Computable.fst.comp hQ))
-      (Primrec.nat_mul.to_comp.comp (Computable.snd.comp hP) (Computable.snd.comp hQ))
-  · simp only [← natCast_div_mul_div]
-    exact fun n m h => mul_le_mul' (hpm b h) (hqm b h)
-  · simp only [← natCast_div_mul_div]
-    rw [hps, hqs, iSup_mul_iSup_of_monotone (hpm b) (hqm b)]
-
-/-! ### Countable sums -/
+-- `LowerSemicomputable.mul` is `SOA.Solomonoff.Prefix.Semicomputable`'s (imported).
 
 /-- The sum `num / den` of two fractions. -/
 def addFrac (x y : ℕ × ℕ) : ℕ × ℕ := (x.1 * y.2 + y.1 * x.2, x.2 * y.2)
@@ -129,7 +113,7 @@ def sumTerm {ι β : Type} [Encodable ι] (q : ι × β → ℕ → ℕ × ℕ) 
 
 /-- **Countable sums of lower semicomputable functions are lower semicomputable.** If
 `(i, b) ↦ f (i, b)` is lower semicomputable, so is `b ↦ ∑' i, f (i, b)`. -/
-theorem LowerSemicomputable.tsum {ι β : Type} [Primcodable ι] [Primcodable β]
+theorem LowerSemicomputable.tsum_fst {ι β : Type} [Primcodable ι] [Primcodable β]
     {f : ι × β → ℝ≥0∞} (hf : LowerSemicomputable f) :
     LowerSemicomputable fun b => ∑' i, f (i, b) := by
   obtain ⟨q, hq, hpos, hmono, hsup⟩ := hf.standard

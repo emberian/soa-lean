@@ -10112,8 +10112,8 @@ theorem bayes_fallible (hℓ : Measurable ℓ) (s : Set Θ) {p : ℝ≥0∞}
 ```
 
 ```lean
-/-- The weight of the prior in `bayes_fallible` is at least `p`, with equality only when the
-observation was certain a priori: it is `p / (p + (1 - p) Z)` with `Z ≤ 1`. -/
+/-- The weight of the prior in `bayes_fallible`, `p / (p + (1 - p) Z)` with `Z ≤ 1`, is at least
+`p`. -/
 theorem le_fallibleWeight {p Z : ℝ≥0∞} (hp : p ≤ 1) (hZ : Z ≤ 1) : p ≤ p / (p + (1 - p) * Z)
 ```
 
@@ -15562,7 +15562,7 @@ noncomputable def blockKL (μ ν : List α → ℝ) (x : List α) (k : ℕ) : �
 ```lean
 /-- The `ℓ¹` distance between the predictions of `μ` and `ν` for the next `k` symbols after the
 history `x`. -/
-noncomputable def blockDist (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
+noncomputable def blockL1Dist (μ ν : List α → ℝ) (x : List α) (k : ℕ) : ℝ :=
   ∑ z ∈ words α k, |condProb μ x z - condProb ν x z|
 ```
 
@@ -15575,7 +15575,7 @@ noncomputable def expectedBlockKL (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
 ```lean
 /-- The `μ`-expected squared `k`-step `ℓ¹` distance after `n` symbols. -/
 noncomputable def expectedSqBlockDist (μ ν : List α → ℝ) (n k : ℕ) : ℝ :=
-  ∑ x ∈ words α n, μ x * blockDist μ ν x k ^ 2
+  ∑ x ∈ words α n, μ x * blockL1Dist μ ν x k ^ 2
 ```
 
 ```lean
@@ -15633,7 +15633,7 @@ theorem sum_expectedBlockKL_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure �
 `μ`-probability. -/
 theorem sq_blockDist_le (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
     (hac : ∀ x, 0 < μ x → 0 < ν x) {x : List α} (hx : 0 < μ x) (k : ℕ) :
-    blockDist μ ν x k ^ 2 ≤ 2 * blockKL μ ν x k
+    blockL1Dist μ ν x k ^ 2 ≤ 2 * blockKL μ ν x k
 ```
 
 ```lean
@@ -27162,13 +27162,6 @@ theorem iSup_sum_range_eq_tsum {F : ℕ → ℕ → ℝ≥0∞} (hF : ∀ k, Mon
 ```
 
 ```lean
-/-- **Products of lower semicomputable functions are lower semicomputable.** -/
-theorem LowerSemicomputable.mul {β : Type} [Primcodable β] {f g : β → ℝ≥0∞}
-    (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
-    LowerSemicomputable fun b => f b * g b
-```
-
-```lean
 /-- The sum `num / den` of two fractions. -/
 def addFrac (x y : ℕ × ℕ) : ℕ × ℕ := (x.1 * y.2 + y.1 * x.2, x.2 * y.2)
 ```
@@ -27200,7 +27193,7 @@ def sumTerm {ι β : Type} [Encodable ι] (q : ι × β → ℕ → ℕ × ℕ) 
 ```lean
 /-- **Countable sums of lower semicomputable functions are lower semicomputable.** If
 `(i, b) ↦ f (i, b)` is lower semicomputable, so is `b ↦ ∑' i, f (i, b)`. -/
-theorem LowerSemicomputable.tsum {ι β : Type} [Primcodable ι] [Primcodable β]
+theorem LowerSemicomputable.tsum_fst {ι β : Type} [Primcodable ι] [Primcodable β]
     {f : ι × β → ℝ≥0∞} (hf : LowerSemicomputable f) :
     LowerSemicomputable fun b => ∑' i, f (i, b)
 ```
