@@ -6,6 +6,223 @@ Auto-extracted from the Lean sources (proofs omitted) for review of the *stateme
 ## `SOA.lean`
 
 
+## `SOA/Bell/Algorithmic.lean`
+
+```lean
+theorem (`CondPrefixMachine.Optimal.le_twoPowNeg_K`) applies.
+```
+
+```lean
+theorem is stated for each `(u, v)`.
+* Negative test (where locality enters): `card_wins_le_three` is false for the PR box, which wins
+  all four settings (`prBox_wins_all`). With it the row sums of `μ` would be `4u/(3u+v) > 1` and the
+  coding theorem would not apply; indeed no bound of this form can hold for nonlocal rounds,
+  since a fixed PR box wins every round with a constant hidden sequence.
+* Non-vacuity: `copycat_wins` (every round won, so the bound reads
+  `K(s | λ, k) ≤ n log₂((3u+v)/u) + c`, which tends to `n log₂ 3` as `u/v → ∞`: given a winning
+  strategy, one of three settings remains).
+```
+
+```lean
+/-- A deterministic local strategy `(a₀, a₁, b₀, b₁)`. -/
+abbrev Strategy := Bool × Bool × Bool × Bool
+```
+
+```lean
+/-- A pair of settings `(x, y)`. -/
+abbrev Setting := Bool × Bool
+```
+
+```lean
+/-- Whether strategy `l` wins the CHSH game at settings `s`: `a ⊕ b = x ∧ y`. -/
+def wins (l : Strategy) (s : Setting) : Bool :=
+  (pick s.1 l.1 l.2.1 ^^ pick s.2 l.2.2.1 l.2.2.2) == (s.1 && s.2)
+```
+
+```lean
+/-- **A local deterministic strategy wins at most three of the four settings.** -/
+theorem card_wins_le_three (l : Strategy) :
+    (Finset.univ.filter fun s => wins l s = true).card ≤ 3
+```
+
+```lean
+/-- Negative test: the PR box (`a ⊕ b = x ∧ y` by fiat) wins all four settings, so the
+three-of-four bound is exactly locality. -/
+theorem prBox_wins_all (x y : Bool) :
+    ∑ a, ∑ b, (if (a ^^ b) = (x && y) then prBox x y a b else 0) = 1
+```
+
+```lean
+/-- The per-round tilt numerator: `u` if the round is won, `v` if lost. -/
+def roundWt (u v : ℕ) (l : Strategy) (s : Setting) : ℕ := if wins l s then u else v
+```
+
+```lean
+lemma sum_roundWt_le {u v : ℕ} (huv : v ≤ u) (l : Strategy) : ∑ s, roundWt u v l s ≤ 3 * u + v
+```
+
+```lean
+/-- The tilted conditional semimeasure `μ(s | λ) = ∏ᵢ roundWt(λᵢ, sᵢ) / (3u + v)`, zero unless
+the lengths agree. -/
+noncomputable def tilt (u v : ℕ) : List Strategy → List Setting → ℝ≥0∞
+  | [], [] => 1
+  | [], _ :: _ => 0
+  | _ :: _, [] => 0
+  | l :: L, s :: S => (roundWt u v l s : ℝ≥0∞) / (3 * u + v : ℕ) * tilt u v L S
+```
+
+```lean
+/-- **The tilt is a conditional semimeasure** (here locality enters, through
+`card_wins_le_three`). -/
+theorem tsum_tilt_le_one {u v : ℕ} (hv : 1 ≤ v) (huv : v ≤ u) (L : List Strategy) :
+    ∑' S, tilt u v L S ≤ 1
+```
+
+```lean
+/-- The weight of a round given an optional setting (`0` when the settings run out). -/
+def roundWtOpt (u v : ℕ) (p : Strategy × Option Setting) : ℕ :=
+  match p.2 with
+  | none => 0
+  | some s => roundWt u v p.1 s
+```
+
+```lean
+/-- One step of the left fold computing `(numerator, denominator, remaining settings)`. -/
+def tiltStep (u v : ℕ) (st : ℕ × ℕ × List Setting) (l : Strategy) : ℕ × ℕ × List Setting :=
+  (st.1 * roundWtOpt u v (l, st.2.2.head?), st.2.1 * (3 * u + v), st.2.2.tail)
+```
+
+```lean
+/-- Numerator of the tilt along a hidden sequence (`0` if the settings run out). -/
+def tiltNum (u v : ℕ) : List Strategy → List Setting → ℕ
+  | [], _ => 1
+  | _ :: _, [] => 0
+  | l :: L, s :: S => roundWt u v l s * tiltNum u v L S
+```
+
+```lean
+/-- The settings left over after the hidden sequence is used up. -/
+def tiltRest : List Strategy → List Setting → List Setting
+  | [], S => S
+  | _ :: _, [] => []
+  | _ :: L, _ :: S => tiltRest L S
+```
+
+```lean
+lemma tiltRest_nil (L : List Strategy) : tiltRest L [] = []
+```
+
+```lean
+lemma foldl_tiltStep (u v : ℕ) (L : List Strategy) (a d : ℕ) (S : List Setting) :
+    L.foldl (tiltStep u v) (a, d, S) =
+      (a * tiltNum u v L S, d * (3 * u + v) ^ L.length, tiltRest L S)
+```
+
+```lean
+/-- The computable rational form `(numerator, denominator)` of the tilt. -/
+def tiltPair (u v : ℕ) (p : List Strategy × List Setting) : ℕ × ℕ :=
+  let r := p.1.foldl (tiltStep u v) (1, 1, p.2)
+  (r.1 * (1 - r.2.2.length), r.2.1)
+```
+
+```lean
+lemma tilt_eq_tiltPair {u v : ℕ} (hv : 1 ≤ v) (L : List Strategy) (S : List Setting) :
+    tilt u v L S = ((tiltPair u v (L, S)).1 : ℝ≥0∞) / (tiltPair u v (L, S)).2
+```
+
+```lean
+theorem primrec_tiltPair (u v : ℕ) : Primrec (tiltPair u v)
+```
+
+```lean
+/-- The tilt, as a conditional semimeasure with conditions `(λ, k)`, is lower semicomputable. -/
+theorem lowerSemicomputable_tilt {u v : ℕ} (hv : 1 ≤ v) :
+    LowerSemicomputable fun p : (List Strategy × ℕ) × List Setting => tilt u v p.1.1 p.2
+```
+
+```lean
+/-- The number of rounds won. -/
+def winCount : List Strategy → List Setting → ℕ
+  | l :: L, s :: S => (if wins l s then 1 else 0) + winCount L S
+  | _, _ => 0
+```
+
+```lean
+/-- The number of rounds lost. -/
+def lossCount : List Strategy → List Setting → ℕ
+  | l :: L, s :: S => (if wins l s then 0 else 1) + lossCount L S
+  | _, _ => 0
+```
+
+```lean
+lemma winCount_add_lossCount {L : List Strategy} {S : List Setting} (h : S.length = L.length) :
+    winCount L S + lossCount L S = L.length
+```
+
+```lean
+/-- Closed form: `μ(s | λ) = u^W v^{Lo} / (3u + v)^n`. -/
+lemma tilt_toReal {u v : ℕ} {L : List Strategy} {S : List Setting} (h : S.length = L.length) :
+    (tilt u v L S).toReal =
+      (u : ℝ) ^ winCount L S * (v : ℝ) ^ lossCount L S / ((3 * u + v : ℕ) : ℝ) ^ L.length
+```
+
+```lean
+/-- **The conditional complexity bound.** For an optimal conditional prefix machine and integers
+`u ≥ v ≥ 1` there is `c` with
+`K(s | λ, k) ≤ n log₂(3u+v) - W log₂ u - Lo log₂ v + c` for all `λ`, `k` and `s` of length `n`. -/
+theorem condK_le {W : CondPrefixMachine (List Strategy × ℕ) (List Setting)} (hW : W.Optimal)
+    {u v : ℕ} (hv : 1 ≤ v) (huv : v ≤ u) :
+    ∃ c : ℕ, ∀ (L : List Strategy) (k : ℕ) (S : List Setting), S.length = L.length →
+      ((W.K (L, k) S).toNat : ℝ) ≤ L.length * Real.logb 2 ((3 * u + v : ℕ) : ℝ) -
+        winCount L S * Real.logb 2 u - lossCount L S * Real.logb 2 v + c
+```
+
+```lean
+/-- **Measurement dependence as algorithmic information.** In a local deterministic account of an
+`n`-round CHSH run with settings `s` and hidden sequence `λ`, winning `W` rounds and losing `Lo`,
+
+  `I(λ* : s) = K(s) - K(s | λ, K(λ)) ≥ K(s) - (n log₂(3u+v) - W log₂ u - Lo log₂ v) - c`
+
+for every `u ≥ v ≥ 1` (with `c` depending on `u, v` and the machines). -/
+theorem infoAbout_ge {V : PrefixMachine (List Strategy)} {V' : PrefixMachine (List Setting)}
+    {W : CondPrefixMachine (List Strategy × ℕ) (List Setting)} (hW : W.Optimal)
+    {u v : ℕ} (hv : 1 ≤ v) (huv : v ≤ u) :
+    ∃ c : ℕ, ∀ (L : List Strategy) (S : List Setting), S.length = L.length →
+      ((V'.KP S).toNat : ℝ) - (L.length * Real.logb 2 ((3 * u + v : ℕ) : ℝ) -
+        winCount L S * Real.logb 2 u - lossCount L S * Real.logb 2 v) - c ≤
+          (infoAbout V V' W L S : ℝ)
+```
+
+```lean
+/-- For algorithmically random settings, `K(s) ≥ 2n - d`, the information is linear in `n` once
+`W/n` exceeds `3/4`: `I(λ* : s) ≥ n (2 - log₂(3u+v)) + W log₂ u + Lo log₂ v - c - d`. -/
+theorem infoAbout_ge_of_random {V : PrefixMachine (List Strategy)}
+    {V' : PrefixMachine (List Setting)} {W : CondPrefixMachine (List Strategy × ℕ) (List Setting)}
+    (hW : W.Optimal) {u v : ℕ} (hv : 1 ≤ v) (huv : v ≤ u) :
+    ∃ c : ℕ, ∀ (d : ℝ) (L : List Strategy) (S : List Setting), S.length = L.length →
+      2 * L.length - d ≤ ((V'.KP S).toNat : ℝ) →
+      L.length * (2 - Real.logb 2 ((3 * u + v : ℕ) : ℝ)) + winCount L S * Real.logb 2 u +
+        lossCount L S * Real.logb 2 v - c - d ≤ (infoAbout V V' W L S : ℝ)
+```
+
+```lean
+/-- A strategy winning at a given setting: the all-`false` strategy wins except at `(1, 1)`,
+where `(a₀, a₁, b₀, b₁) = (0, 1, 0, 0)` wins. -/
+def winner (s : Setting) : Strategy :=
+  if s = (true, true) then (false, true, false, false) else (false, false, false, false)
+```
+
+```lean
+lemma wins_winner (s : Setting) : wins (winner s) s = true
+```
+
+```lean
+/-- **Non-vacuity**: for every settings sequence the copycat hidden sequence wins every round. -/
+theorem copycat_wins (S : List Setting) :
+    winCount (S.map winner) S = S.length ∧ lossCount (S.map winner) S = 0
+```
+
+
 ## `SOA/Bell/Behaviour.lean`
 
 ```lean
@@ -1069,6 +1286,24 @@ theorem infoModel_winProb : (infoModel hq0 hq1).winProb = q
 ```lean
 theorem infoModel_settingInfo (hq0' : 0 < q) (hq1' : q < 1) :
     (infoModel hq0 hq1).settingInfo = binKL q
+```
+
+```lean
+/-- **The exact information cost of CHSH winning probability `q`**: for `3/4 ≤ q < 1`,
+`D(q ‖ 3/4)` is the least setting information of a factorisable model with winning probability
+`q` (the lower bound `HVModel.binKL_le_settingInfo` holds on every finite `Λ`). -/
+theorem isLeast_settingInfo {q : ℝ} (hq : 3 / 4 ≤ q) (hq1 : q < 1) :
+    IsLeast {I | ∃ M : HVModel (Fin 4) Measure.count, M.Factorisable ∧ M.winProb = q ∧
+      I = M.settingInfo} (binKL q)
+```
+
+```lean
+/-- At the Tsirelson value: a factorisable model reproducing `chsh = 2√2` with uniform settings
+carries at least `D((2+√2)/4 ‖ 3/4)` nats `= 2 - H(q/3, q/3, q/3, 1-q)` bits `≈ 0.0463` bits of
+information about the settings (Hall 2011, eq. (37)), and this is attained. -/
+theorem HVModel.tsirelson_settingInfo (M : HVModel Λ Measure.count) (hf : M.Factorisable)
+    (h : chsh M.prob true true = 2 * Real.sqrt 2) :
+    binKL ((2 + Real.sqrt 2) / 4) ≤ M.settingInfo
 ```
 
 
@@ -17069,7 +17304,8 @@ class of
   `SOA.Papers.Olum.Population` (`PopulationModel.posterior_address`, `posterior_census`), which
   are size-biased laws (`sia_observerModel_eq_sizeBiased`, via
   `SOA.Stream.Experiment.tilt_eq_sizeBiased`). Without mutation both are
-  `tilt m₀ (N^n * w)`, `w = o` or `w = [o ≠ 0]` (`sia_observerModel_noMutation`).
+  `tilt m₀ (N^n * w)`, `w = o` or `w = [o ≠ 0]` (`sia_observerModel_noMutation`,
+  `ssa_observerModel_noMutation`).
 ```
 
 ```lean
@@ -17188,9 +17424,10 @@ noncomputable def top (m₀ : T → ℝ≥0∞) (N : T → ℝ≥0∞) (Nmax : �
 ```
 
 ```lean
-/-- **The mass off the fittest types decays geometrically.** If every present type has fitness at
-most `Nmax`, then under `tilt m₀ (N^n)` the probability of the type `t ∉ top` is at most
-`m₀ t / m₀(top) * (N t / Nmax)^n`. -/
+/-- **The mass off the fittest types decays geometrically.** Under `tilt m₀ (N^n)` the
+probability of any type `t` is at most `m₀ t / m₀(top) * (N t / Nmax)^n`, where `top` is the set
+of present types of fitness exactly `Nmax`. No bound `N ≤ Nmax` is needed; the estimate is useful
+for `N t < Nmax`, and says the law concentrates on the global maxima when `Nmax = max N`. -/
 theorem tilt_le_of_not_top {Nmax : ℝ≥0∞} (hN0 : Nmax ≠ 0) (hNt : Nmax ≠ ⊤)
     (htop0 : ∑ s ∈ top m₀ N Nmax, m₀ s ≠ 0) (n : ℕ) (t : T) :
     tilt m₀ (fun t => N t ^ n) t ≤
@@ -17198,9 +17435,9 @@ theorem tilt_le_of_not_top {Nmax : ℝ≥0∞} (hN0 : Nmax ≠ 0) (hNt : Nmax �
 ```
 
 ```lean
-/-- **Concentration on the global maxima of fitness.** Without mutation, if every present type
-has fitness at most `Nmax < ⊤`, attained by some present type, then the law of generation `n`
-puts mass tending to `0` on every present type of smaller fitness. -/
+/-- **Concentration on the global maxima of fitness.** Without mutation, if some present type
+has fitness `Nmax < ⊤`, then the law of generation `n` puts mass tending to `0` on every type of
+smaller fitness (with `Nmax = max N`, on every type off the global maxima). -/
 theorem tendsto_tilt_of_lt {Nmax : ℝ≥0∞} (hN0 : Nmax ≠ 0) (hNt : Nmax ≠ ⊤)
     (htop0 : ∑ s ∈ top m₀ N Nmax, m₀ s ≠ 0) {t : T} (hm : m₀ t ≠ ⊤) (ht : N t < Nmax) :
     Tendsto (fun n => tilt m₀ (fun t => N t ^ n) t) atTop (𝓝 0)
@@ -17246,6 +17483,14 @@ theorem sia_observerModel_noMutation [DecidableEq T] (hm : ∀ t, m₀ t ≠ ⊤
     (n : ℕ) (h0 : ∑ t, m₀ t * N t ^ n ≠ 0) (o : T → ℕ) (hp) :
     (observerModel (law (gen N (fun s t => if s = t then 1 else 0) m₀ n)) hp o).sia () =
       tilt m₀ fun t => N t ^ n * o t
+```
+
+```lean
+/-- **Without mutation, the census bridge is size-biased by `N^n * [o ≠ 0]`.** -/
+theorem ssa_observerModel_noMutation [DecidableEq T] (hm : ∀ t, m₀ t ≠ ⊤) (hN : ∀ t, N t ≠ ⊤)
+    (n : ℕ) (h0 : ∑ t, m₀ t * N t ^ n ≠ 0) (o : T → ℕ) (hp) :
+    (observerModel (law (gen N (fun s t => if s = t then 1 else 0) m₀ n)) hp o).ssa {()} () =
+      tilt m₀ fun t => N t ^ n * (if o t = 0 then 0 else 1)
 ```
 
 ```lean
@@ -17418,6 +17663,11 @@ theorem spammer_hyp :
 
 
 ## `SOA/Selection/SpeedPrior.lean`
+
+```lean
+theorem links the modules.
+-/
+```
 
 ```lean
 /-- A deterministic explanation of streams: a program of length `len` whose output after `k`
@@ -27144,10 +27394,14 @@ theorem le_costBefore (hS : Full S) {j : ℕ} (hj : 2 ≤ j) : 2 ^ (j - 2) ≤ c
 /-- **Conditioning on `W` pays when both stages are cheap.** Let `Θ` be the task of finding `θ`
 and `ΘW` the task of finding `θ` from `W` (programs that read `W`). If
 `max (Kt W) (Kt (θ | W)) + 5 ≤ Kt θ`, the two-stage search (find `W`, then search for `θ` given
-`W`) spends strictly less than the phases the direct search for `θ` must complete. -/
+`W`) spends strictly less than the phases the direct search for `θ` must complete.
+
+The margin `4` is what the argument needs: the two stages cost `< 2^{m+1}` each
+(`m = max (Kt W) (Kt (θ | W))`), and a full space spends `≥ 2^{Kt θ - 2}` before phase `Kt θ`.
+The tasks are arbitrary; the link between `ΘW` and `W` is not modelled. -/
 theorem twoStage_lt_direct (hS : Full S) {W Θ ΘW : Task P} (hW : kt S W ≠ ⊤)
-    (hΘW : kt S ΘW ≠ ⊤) (hΘ : kt S Θ ≠ ⊤) (h₁ : kt S W + 5 ≤ kt S Θ)
-    (h₂ : kt S ΘW + 5 ≤ kt S Θ) :
+    (hΘW : kt S ΘW ≠ ⊤) (hΘ : kt S Θ ≠ ⊤) (h₁ : kt S W + 4 ≤ kt S Θ)
+    (h₂ : kt S ΘW + 4 ≤ kt S Θ) :
     searchCost S W + searchCost S ΘW < searchCostLB S Θ
 ```
 
@@ -27182,7 +27436,7 @@ theorem twoStage_lt_sum {W ΘW : Task P} {p q : P} {Tgen Tver : ℕ} (hW : W.ok 
 ```lean
 /-- **The direct search pays a product.** If every program for `θ` has length at least `k` and
 needs fuel at least `T_evolve`, the direct search spends at least
-`2^k · T_evolve / 8` (in the form `2^k · T_evolve ≤ 8 · cost`). -/
+`2^k · T_evolve / 4` (in the form `2^k · T_evolve ≤ 4 · cost`). -/
 theorem direct_ge_product (hS : Full S) {Θ : Task P} {k Tev : ℕ}
     (hlen : ∀ q b, Θ.ok q b → k ≤ S.len q) (htime : ∀ q b, Θ.ok q b → Tev ≤ b)
     (hΘ : kt S Θ ≠ ⊤) (h2 : 2 ≤ k + Nat.clog 2 Tev) :
@@ -27206,8 +27460,8 @@ theorem twoStage_lt_direct_of_cheap (hS : Full S) {W Θ ΘW : Task P} {p q : P}
 /-- **Case (b): verification as dear as evolution.** If every program that finds `θ` given `W`
 must still spend fuel at least `T_evolve` (compatibility with `W` can only be checked by
 re-running the history), and has length at least `k_W`, the second stage alone costs at least
-`2^{k_W} · T_evolve / 4`. Against the direct search, which costs less than
-`4 · 2^{len r} · T_evolve` for any program `r` that finds `θ` within `T_evolve`, the gain is at
+`2^{k_W} · T_evolve / 4`. Combined with `levin` (the direct search costs less than
+`4 · 2^{len r} · T_evolve` for any program `r` that finds `θ` within `T_evolve`), the gain is at
 most the factor `16 · 2^{len r - k_W}`: only the description length term `K(θ | W)` against
 `K(θ)` can shrink. -/
 theorem twoStage_ge_of_dear (hS : Full S) {ΘW : Task P} {kW Tev : ℕ}
@@ -27397,6 +27651,29 @@ def fast : Task ℕ where
 every program for `fast`, and yet `fast` is found in a strictly earlier phase. -/
 theorem short_but_slow :
     (∀ q b, fast.ok q b → gammaLen 0 < gammaLen q) ∧ kt gamma fast < kt gamma slow
+```
+
+```lean
+theorem gammaLen_zero : gammaLen 0 = 1
+```
+
+```lean
+theorem gammaLen_one : gammaLen 1 = 3
+```
+
+```lean
+theorem kt_fast : kt gamma fast = 3
+```
+
+```lean
+theorem kt_slow : kt gamma slow = 11
+```
+
+```lean
+/-- **Non-vacuity of `twoStage_lt_direct`**: `Kt fast + 4 = 7 ≤ 11 = Kt slow`, so two searches
+for `fast` together cost less than the phases a search for `slow` must complete. -/
+theorem twoStage_instance :
+    searchCost gamma fast + searchCost gamma fast < searchCostLB gamma slow
 ```
 
 ```lean

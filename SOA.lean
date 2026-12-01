@@ -112,6 +112,9 @@ import SOA.Papers.Autodidactic.LearningDynamics
 import SOA.Papers.Autodidactic.Precedence
 import SOA.Papers.Autodidactic.PrecedenceLimit
 import SOA.Papers.Autodidactic.Variety
+import SOA.Solomonoff.Search.Levin
+import SOA.Selection.CosmologicalSelection
+import SOA.Selection.SpeedPrior
 
 /-!
 # SOA: umbrella
