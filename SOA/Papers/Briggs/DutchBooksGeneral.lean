@@ -39,6 +39,14 @@ file's addition.
   `cr w · n w s / Σ` is immune; `not_isDutchBook_edt_halferRule`: an evidential agent with
   Halfer-Rule credences (prior conditioned on the worlds containing state `s`), whose decision
   counts the `n w s` linked acceptances, is immune (Briggs §3.5).
+* `forall_pos_imp_nonneg_iff`: **homogeneous Farkas halfspace lemma** over any linearly ordered
+  field (`{u | d · u > 0} ⊆ {u | e · u ≥ 0}` with `d ≠ 0` iff `e = c • d` for some `c ≥ 0`).
+* `no_dutchBook_linear_iff_thirder`: **exact causal converse** for any finite world space `W` and
+  state space `S`: a normalised linear causal acceptance rule is Dutch-book immune iff it equals
+  Briggs's Thirder Rule on every reachable state (`0 < ∑ w, cr w * n w s`).
+* `no_dutchBook_evidential_iff_halfer`: **exact evidential converse**: a normalised evidential
+  acceptance rule concentrated on compatible worlds (`n w s = 0 → q s w = 0`) is Dutch-book
+  immune iff it equals Briggs's Halfer Rule on every reachable state.
 * `lewis_told_monday_bookable`: an instance with two states. After being told "Monday" there is
   one centre per world, thirder odds are the prior's, and Lewis's `P+(HEADS) = 2/3` is bookable
   (the result Briggs §2.1 attributes to Draper and Pust 2008).
@@ -47,13 +55,15 @@ The proof needs no separate diachronic theorem: the prior expectation of the net
 sum of the Sunday expectations and the thirder values of the awakening bets
 (`sum_cr_mul_net`), which is the content of Teller's argument in this setting.
 
-## Where this stops
+## Scope and boundaries
 
-The characterisation is in terms of the accepted bets and is exact. Translating it into "the
-credence must be the Thirder Rule's" (causal) or "the Halfer Rule's" (evidential) needs a
-Farkas-type lemma (a linear acceptance rule `d · u > 0` lies inside `{e · u ≥ 0}` only if `d` is
-a nonnegative multiple of `e`); that converse is proved only for two worlds and one state
-(`SOA.Problems.Betting.exists_book_iff`). Bets whose acceptance is evidence about the
+The characterisation is exact both at the level of accepted bets (`exists_dutchBook_iff`) and at
+the level of normalised credences (`no_dutchBook_linear_iff_thirder`,
+`no_dutchBook_evidential_iff_halfer`, generalising the two-world, one-state converse of
+`SOA.Problems.Betting.exists_book_iff`). In the evidential case, conditioning out impossible
+worlds (`n w s = 0 → q s w = 0`) is sharp: an evidential agent who places all credence on a world
+with `n w s = 0` evaluates every awakening bet at `0`, accepts nothing, and is vacuously immune
+(`edt_impossible_world_immune_ne_halfer`). Bets whose acceptance is evidence about the
 world, and bets that differ between indistinguishable awakenings, are outside the setting, as
 in Briggs.
 -/
@@ -226,7 +236,7 @@ theorem lewis_told_monday_bookable :
 
 /-! ### `cr` is the Sunday credence
 
-Examples from the Fable audit (2026-11-30): the theorems take the Sunday credence as the
+Examples on Sunday-credence dependence: the theorems take the Sunday credence as the
 parameter `cr`, so a theory whose Sunday credence is not the fair prior is judged against its own
 Sunday credence. -/
 
@@ -250,4 +260,274 @@ theorem bookable_of_sunday_third :
 theorem thirderRule_sunday_third : thirderRule sundayThird sbN1 () true = 1 / 5 := by
   norm_num [thirderRule, sbN1, sundayThird]
 
+/-! ### Farkas halfspace converse and exact credence characterisations -/
+
+section FarkasConverse
+
+/-- **Homogeneous Farkas halfspace lemma** over any linearly ordered field (compare
+`SOA.Papers.Armstrong.exists_pos_orthogonal_iff` for Stiemke's theorem over `ℝ`): when `d ≠ 0`,
+the open halfspace `{u | 0 < ∑ w, d w * u w}` is contained in the closed halfspace
+`{u | 0 ≤ ∑ w, e w * u w}` iff `e` is a nonnegative scalar multiple of `d`. -/
+theorem forall_pos_imp_nonneg_iff {F : Type*} [Field F] [LinearOrder F] [IsStrictOrderedRing F]
+    {d e : W → F} (hd : ∃ w, d w ≠ 0) :
+    (∀ u : W → F, 0 < ∑ w, d w * u w → 0 ≤ ∑ w, e w * u w) ↔
+      ∃ c : F, 0 ≤ c ∧ e = c • d := by
+  classical
+  constructor
+  · intro h
+    obtain ⟨w₀, hw₀⟩ := hd
+    let u₀ : W → F := fun w => if w = w₀ then (if 0 < d w₀ then 1 else -1) else 0
+    have hδ : ∑ w, d w * u₀ w = |d w₀| := by
+      have : ∑ w, d w * u₀ w = d w₀ * (if 0 < d w₀ then 1 else -1) := by
+        simp [u₀]
+      rw [this]
+      rcases lt_or_gt_of_ne hw₀ with hneg | hpos
+      · simp [hneg.not_gt, abs_of_neg hneg]
+      · simp [hpos, abs_of_pos hpos]
+    set δ := ∑ w, d w * u₀ w
+    set η := ∑ w, e w * u₀ w
+    have hδ_pos : 0 < δ := hδ ▸ abs_pos.2 hw₀
+    have hη_nonneg : 0 ≤ η := h u₀ hδ_pos
+    -- First show `ker (d · -) ⊆ ker (e · -)`.
+    have hker : ∀ v : W → F, ∑ w, d w * v w = 0 → ∑ w, e w * v w = 0 := by
+      intro v hv
+      by_contra hβ
+      set β := ∑ w, e w * v w
+      set t : F := -(η + 1) / β
+      let u : W → F := fun w => t * v w + u₀ w
+      have hdu : ∑ w, d w * u w = δ := by
+        calc ∑ w, d w * (t * v w + u₀ w)
+            = t * (∑ w, d w * v w) + ∑ w, d w * u₀ w := by
+                simp only [mul_add, Finset.sum_add_distrib, Finset.mul_sum]
+                congr 1; exact Finset.sum_congr rfl fun _ _ => by ring
+          _ = δ := by rw [hv, mul_zero, zero_add]
+      have heu : ∑ w, e w * u w = -1 := by
+        calc ∑ w, e w * (t * v w + u₀ w)
+            = t * β + η := by
+                simp only [mul_add, Finset.sum_add_distrib, Finset.mul_sum, β, η]
+                congr 1; exact Finset.sum_congr rfl fun _ _ => by ring
+          _ = -(η + 1) + η := by rw [div_mul_cancel₀ _ hβ]
+          _ = -1 := by ring
+      have h0le := h u (hdu ▸ hδ_pos)
+      rw [heu] at h0le
+      linarith
+    -- Project every standard basis vector into `ker (d · -)` along `u₀`.
+    refine ⟨η / δ, div_nonneg hη_nonneg hδ_pos.le, funext fun w₁ => ?_⟩
+    let v : W → F := fun w => (if w = w₁ then 1 else 0) - (d w₁ / δ) * u₀ w
+    have hdv : ∑ w, d w * v w = 0 := by
+      calc ∑ w, d w * v w
+          = (∑ w, if w = w₁ then d w else 0) - (d w₁ / δ) * δ := by
+              simp only [v, mul_sub, Finset.sum_sub_distrib, Finset.mul_sum, δ]
+              congr 1
+              · exact Finset.sum_congr rfl fun w _ => by split_ifs <;> ring
+              · exact Finset.sum_congr rfl fun w _ => by ring
+        _ = d w₁ - d w₁ := by simp [div_mul_cancel₀ _ hδ_pos.ne']
+        _ = 0 := sub_self _
+    have hev := hker v hdv
+    have hev_eq : ∑ w, e w * v w = e w₁ - (d w₁ / δ) * η := by
+      calc ∑ w, e w * v w
+          = (∑ w, if w = w₁ then e w else 0) - (d w₁ / δ) * η := by
+              simp only [v, mul_sub, Finset.sum_sub_distrib, Finset.mul_sum, η]
+              congr 1
+              · exact Finset.sum_congr rfl fun w _ => by split_ifs <;> ring
+              · exact Finset.sum_congr rfl fun w _ => by ring
+        _ = e w₁ - (d w₁ / δ) * η := by simp
+    rw [hev_eq, sub_eq_zero] at hev
+    simp only [Pi.smul_apply, smul_eq_mul]
+    rw [hev]
+    ring
+  · rintro ⟨c, hc, rfl⟩ u hu
+    have : ∑ w, (c • d) w * u w = c * ∑ w, d w * u w := by
+      simp only [Pi.smul_apply, smul_eq_mul, Finset.mul_sum]
+      exact Finset.sum_congr rfl fun _ _ => by ring
+    rw [this]
+    exact mul_nonneg hc hu.le
+
+/-- Symmetric positive-multiple form when both `d ≠ 0` and `e ≠ 0`:
+`(∀ u, 0 < d · u → 0 ≤ e · u) ↔ ∃ c > 0, d = c • e`. -/
+theorem forall_pos_imp_nonneg_iff_pos_smul {F : Type*} [Field F] [LinearOrder F]
+    [IsStrictOrderedRing F] {d e : W → F} (hd : ∃ w, d w ≠ 0) (he : ∃ w, e w ≠ 0) :
+    (∀ u : W → F, 0 < ∑ w, d w * u w → 0 ≤ ∑ w, e w * u w) ↔
+      ∃ c : F, 0 < c ∧ d = c • e := by
+  rw [forall_pos_imp_nonneg_iff hd]
+  constructor
+  · rintro ⟨c, hc, rfl⟩
+    obtain ⟨w₀, hw₀⟩ := he
+    have hc0 : c ≠ 0 := fun h0 => hw₀ (by simp [h0])
+    have hc_pos : 0 < c := lt_of_le_of_ne hc hc0.symm
+    exact ⟨c⁻¹, inv_pos.2 hc_pos, by rw [smul_smul, inv_mul_cancel₀ hc0, one_smul]⟩
+  · rintro ⟨c, hc, rfl⟩
+    exact ⟨c⁻¹, inv_nonneg.2 hc.le, by rw [smul_smul, inv_mul_cancel₀ hc.ne', one_smul]⟩
+
+/-- **Exact general causal Dutch-book converse (`[Fintype W]`, arbitrary `S`).** For any
+normalised credence function `q : S → W → ℚ` (`∀ s, ∑ w, q s w = 1`), the causal agent
+`CdtAccepts q` is Dutch-book immune iff on every reachable state `s`
+(`0 < ∑ w, cr w * n w s`), `q s` equals Briggs's Thirder Rule `thirderRule cr n s`. -/
+theorem no_dutchBook_linear_iff_thirder (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w)
+    (hpos : 0 < ∑ w, cr w) (n : W → S → ℕ) (q : S → W → ℚ)
+    (hq : ∀ s, ∑ w, q s w = 1) :
+    (¬ ∃ a b, ∃ B : Book W S a b, IsDutchBook cr n (CdtAccepts q) B) ↔
+      ∀ s, 0 < ∑ w, cr w * n w s → q s = thirderRule cr n s := by
+  rw [exists_dutchBook_iff cr hcr hpos n (CdtAccepts q)]
+  push Not
+  constructor
+  · intro himm s hs
+    have hqs_ne : ∃ w, q s w ≠ 0 := by
+      by_contra hall
+      push Not at hall
+      have := hq s
+      simp [hall] at this
+    have hstep : ∀ u : W → ℚ, 0 < ∑ w, q s w * u w → 0 ≤ ∑ w, (cr w * n w s) * u w :=
+      fun u hu => himm s u hu
+    obtain ⟨c, -, hc_eq⟩ := (forall_pos_imp_nonneg_iff hqs_ne).1 hstep
+    have hsum_c : ∑ w, cr w * (n w s : ℚ) = c := by
+      have := congrArg (fun f : W → ℚ => ∑ w, f w) hc_eq
+      simpa [Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum, hq s] using this
+    rw [← hsum_c] at hc_eq
+    funext w
+    have hw := congrFun hc_eq w
+    simp only [Pi.smul_apply, smul_eq_mul] at hw
+    rw [thirderRule, hw, mul_comm, mul_div_cancel_right₀ _ hs.ne']
+  · intro hth s u hu
+    have hZ_nonneg : 0 ≤ ∑ w, cr w * (n w s : ℚ) :=
+      Finset.sum_nonneg fun w _ => mul_nonneg (hcr w) (Nat.cast_nonneg _)
+    rcases hZ_nonneg.eq_or_lt with hZ0 | hZpos
+    · have hall0 : ∀ w ∈ Finset.univ, cr w * (n w s : ℚ) = 0 :=
+        (Finset.sum_eq_zero_iff_of_nonneg fun w _ =>
+          mul_nonneg (hcr w) (Nat.cast_nonneg _)).1 hZ0.symm
+      have htv0 : thirderValue cr n s u = 0 := by
+        unfold thirderValue
+        exact Finset.sum_eq_zero fun w hw => by rw [hall0 w hw, zero_mul]
+      rw [htv0]
+    · rw [CdtAccepts, hth s hZpos] at hu
+      have e : ∑ w, thirderRule cr n s w * u w =
+          thirderValue cr n s u / ∑ w', cr w' * n w' s := by
+        simp only [thirderRule, thirderValue, Finset.sum_div]
+        exact Finset.sum_congr rfl fun _ _ => by ring
+      rw [e] at hu
+      exact ((div_pos_iff_of_pos_right hZpos).1 hu).le
+
+/-- Reachability of state `s` in terms of awakening counts vs indicator mass. -/
+theorem sum_cr_mul_nat_pos_iff (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w) (n : W → S → ℕ) (s : S) :
+    (0 < ∑ w, cr w * (n w s : ℚ)) ↔ 0 < ∑ w, (if n w s = 0 then (0 : ℚ) else cr w) := by
+  have h1 : ∀ w, 0 ≤ cr w * (n w s : ℚ) := fun w => mul_nonneg (hcr w) (Nat.cast_nonneg _)
+  have h2 : ∀ w, 0 ≤ (if n w s = 0 then (0 : ℚ) else cr w) := fun w => by
+    split_ifs <;> simp [hcr w]
+  constructor
+  · intro hp
+    obtain ⟨w, -, hw⟩ := Finset.exists_lt_of_sum_lt (by simpa using hp : ∑ _w : W, (0 : ℚ) < _)
+    have hnw : n w s ≠ 0 := fun h0 => by simp [h0] at hw
+    have hcrw : 0 < cr w := by
+      by_contra hc
+      have : cr w * (n w s : ℚ) ≤ 0 :=
+        mul_nonpos_of_nonpos_of_nonneg (not_lt.1 hc) (Nat.cast_nonneg _)
+      linarith
+    exact Finset.sum_pos' (fun w' _ => h2 w') ⟨w, Finset.mem_univ w, by simp [hnw, hcrw]⟩
+  · intro hp
+    obtain ⟨w, -, hw⟩ := Finset.exists_lt_of_sum_lt (by simpa using hp : ∑ _w : W, (0 : ℚ) < _)
+    have hnw : n w s ≠ 0 := fun h0 => by simp [h0] at hw
+    simp only [hnw, ite_false] at hw
+    have hnw_pos : (0 : ℚ) < n w s := by exact_mod_cast Nat.pos_of_ne_zero hnw
+    exact Finset.sum_pos' (fun w' _ => h1 w')
+      ⟨w, Finset.mem_univ w, mul_pos hw hnw_pos⟩
+
+/-- **Exact general evidential Dutch-book converse (`[Fintype W]`, arbitrary `S`).** For any
+normalised credence function `q : S → W → ℚ` (`∀ s, ∑ w, q s w = 1`) supported on worlds
+compatible with the awakening (`∀ s w, n w s = 0 → q s w = 0`), the evidential agent
+`EdtAccepts q n` is Dutch-book immune iff on every reachable state `s`
+(`0 < ∑ w, cr w * n w s`), `q s` equals Briggs's Halfer Rule `halferRule cr n s`. -/
+theorem no_dutchBook_evidential_iff_halfer (cr : W → ℚ) (hcr : ∀ w, 0 ≤ cr w)
+    (hpos : 0 < ∑ w, cr w) (n : W → S → ℕ) (q : S → W → ℚ)
+    (hq : ∀ s, ∑ w, q s w = 1) (hsupp : ∀ s w, n w s = 0 → q s w = 0) :
+    (¬ ∃ a b, ∃ B : Book W S a b, IsDutchBook cr n (EdtAccepts q n) B) ↔
+      ∀ s, 0 < ∑ w, cr w * n w s → q s = halferRule cr n s := by
+  rw [exists_dutchBook_iff cr hcr hpos n (EdtAccepts q n)]
+  push Not
+  constructor
+  · intro himm s hs
+    have hd_ne : ∃ w, q s w * (n w s : ℚ) ≠ 0 := by
+      by_contra hall
+      push Not at hall
+      have hq0 : ∀ w, q s w = 0 := fun w => by
+        by_cases hnw : n w s = 0
+        · exact hsupp s w hnw
+        · have hcast : (n w s : ℚ) ≠ 0 := Nat.cast_ne_zero.2 hnw
+          exact (mul_eq_zero.1 (hall w)).resolve_right hcast
+      have := hq s
+      simp [hq0] at this
+    have hstep : ∀ u : W → ℚ, 0 < ∑ w, (q s w * n w s) * u w →
+        0 ≤ ∑ w, (cr w * n w s) * u w := fun u hu => himm s u hu
+    obtain ⟨c, -, hc_eq⟩ := (forall_pos_imp_nonneg_iff hd_ne).1 hstep
+    have hrel : ∀ w, (if n w s = 0 then (0 : ℚ) else cr w) = c * q s w := fun w => by
+      by_cases hnw : n w s = 0
+      · simp [hnw, hsupp s w hnw]
+      · simp only [hnw, ite_false]
+        have hw := congrFun hc_eq w
+        simp only [Pi.smul_apply, smul_eq_mul] at hw
+        have hcast : (n w s : ℚ) ≠ 0 := Nat.cast_ne_zero.2 hnw
+        apply mul_right_cancel₀ hcast
+        calc cr w * (n w s : ℚ) = c * (q s w * (n w s : ℚ)) := hw
+          _ = c * q s w * (n w s : ℚ) := by ring
+    have hZ_eq : ∑ w, (if n w s = 0 then (0 : ℚ) else cr w) = c := by
+      calc ∑ w, (if n w s = 0 then (0 : ℚ) else cr w)
+          = ∑ w, c * q s w := Finset.sum_congr rfl fun w _ => hrel w
+        _ = c := by rw [← Finset.mul_sum, hq s, mul_one]
+    have hZ_pos : 0 < ∑ w, (if n w s = 0 then (0 : ℚ) else cr w) :=
+      (sum_cr_mul_nat_pos_iff cr hcr n s).1 hs
+    have hc_ne : c ≠ 0 := hZ_eq ▸ hZ_pos.ne'
+    funext w
+    rw [halferRule, hrel w, hZ_eq, mul_comm]
+    exact (mul_div_cancel_right₀ _ hc_ne).symm
+  · intro hha s u hu
+    have hZ_nonneg : 0 ≤ ∑ w, cr w * (n w s : ℚ) :=
+      Finset.sum_nonneg fun w _ => mul_nonneg (hcr w) (Nat.cast_nonneg _)
+    rcases hZ_nonneg.eq_or_lt with hZ0 | hZpos
+    · have hall0 : ∀ w ∈ Finset.univ, cr w * (n w s : ℚ) = 0 :=
+        (Finset.sum_eq_zero_iff_of_nonneg fun w _ =>
+          mul_nonneg (hcr w) (Nat.cast_nonneg _)).1 hZ0.symm
+      have htv0 : thirderValue cr n s u = 0 := by
+        unfold thirderValue
+        exact Finset.sum_eq_zero fun w hw => by rw [hall0 w hw, zero_mul]
+      rw [htv0]
+    · rw [EdtAccepts, hha s hZpos] at hu
+      set Z := ∑ w', (if n w' s = 0 then (0 : ℚ) else cr w')
+      have hZ_pos' : 0 < Z := (sum_cr_mul_nat_pos_iff cr hcr n s).1 hZpos
+      have e : ∑ w, halferRule cr n s w * n w s * u w = thirderValue cr n s u / Z := by
+        simp only [halferRule, thirderValue, Finset.sum_div, Z]
+        refine Finset.sum_congr rfl fun w _ => ?_
+        by_cases hw : n w s = 0
+        · simp [hw]
+        · simp only [hw, ite_false]; ring
+      rw [e] at hu
+      exact ((div_pos_iff_of_pos_right hZ_pos').1 hu).le
+
+/-- **Sharpness / negative test for `hsupp` in `no_dutchBook_evidential_iff_halfer`**: if state
+`()` occurs once in `true` and zero times in `false`, an evidential agent who places credence `1`
+on the impossible world `false` (`q () false = 1`, violating `hsupp`) accepts no awakening bets at
+all and is vacuously Dutch-book immune even though `q () ≠ halferRule`. -/
+theorem edt_impossible_world_immune_ne_halfer :
+    let cr : Bool → ℚ := fun _ => 1 / 2
+    let n : Bool → Unit → ℕ := fun w _ => if w then 1 else 0
+    let q : Unit → Bool → ℚ := fun _ w => if w then 0 else 1
+    (∑ w, q () w = 1) ∧
+      (0 < ∑ w, cr w * n w ()) ∧
+      (¬ ∃ a b, ∃ B : Book Bool Unit a b, IsDutchBook cr n (EdtAccepts q n) B) ∧
+      q () ≠ halferRule cr n () := by
+  dsimp only
+  refine ⟨by norm_num [Fintype.sum_bool], by norm_num [Fintype.sum_bool], ?_, ?_⟩
+  · rw [exists_dutchBook_iff _ (fun _ => by norm_num) (by norm_num) _ _]
+    rintro ⟨⟨⟩, u, hu, -⟩
+    simp [EdtAccepts] at hu
+  · intro heq
+    have := congrFun heq true
+    norm_num [halferRule] at this
+
+end FarkasConverse
+
 end SOA.DutchBooksGeneral
+
+#print axioms SOA.DutchBooksGeneral.exists_dutchBook_iff
+#print axioms SOA.DutchBooksGeneral.forall_pos_imp_nonneg_iff
+#print axioms SOA.DutchBooksGeneral.no_dutchBook_linear_iff_thirder
+#print axioms SOA.DutchBooksGeneral.no_dutchBook_evidential_iff_halfer
+#print axioms SOA.DutchBooksGeneral.edt_impossible_world_immune_ne_halfer

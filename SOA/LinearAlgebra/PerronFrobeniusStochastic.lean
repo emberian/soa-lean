@@ -47,7 +47,7 @@ variable {n : Type*} [Fintype n] [DecidableEq n]
 for some `C` and some `ρ < 1`. -/
 theorem exists_pow_div_le_geometric {γ : ℝ} (hγ0 : 0 ≤ γ) (hγ1 : γ < 1) {k : ℕ} (hk : 0 < k) :
     ∃ C ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ m : ℕ, γ ^ (m / k) ≤ C * ρ ^ m := by
-  set γ' := max γ (1 / 2) with hγ'
+  set γ' := max γ (1 / 2)
   have hγ'0 : 0 < γ' := lt_max_of_lt_right (by norm_num)
   have hγ'1 : γ' < 1 := max_lt hγ1 (by norm_num)
   set ρ := γ' ^ ((k : ℝ)⁻¹)
@@ -67,17 +67,19 @@ theorem exists_pow_div_le_geometric {γ : ℝ} (hγ0 : 0 ≤ γ) (hγ1 : γ < 1)
 namespace Dobrushin
 
 variable [Nonempty n]
-set_option linter.unusedSectionVars false
 
+omit [DecidableEq n] in
 /-- The oscillation `max f - min f` of a vector. -/
 noncomputable def osc (f : n → ℝ) : ℝ := univ.sup' univ_nonempty f - univ.inf' univ_nonempty f
 
+omit [DecidableEq n] in
 theorem osc_nonneg (f : n → ℝ) : 0 ≤ osc f := by
   obtain ⟨i⟩ := ‹Nonempty n›
   exact sub_nonneg.2 ((inf'_le _ (mem_univ i)).trans (le_sup' _ (mem_univ i)))
 
 variable {P : Matrix n n ℝ}
 
+omit [DecidableEq n] [Nonempty n] in
 theorem mulVec_apply_eq (f : n → ℝ) (i : n) : (P *ᵥ f) i = ∑ j, P i j * f j := rfl
 
 /-- A stochastic matrix does not decrease the minimum. -/
@@ -157,10 +159,14 @@ theorem osc_mulVec_le (hP : P ∈ rowStochastic ℝ n) {δ : ℝ} (hδ : ∀ i j
   rw [mul_sub]
   linarith
 
+section Powers
+
+omit [Nonempty n] in
 theorem pow_succ_mulVec (P : Matrix n n ℝ) (f : n → ℝ) (m : ℕ) :
     P ^ (m + 1) *ᵥ f = P *ᵥ (P ^ m *ᵥ f) := by
   rw [pow_succ', mulVec_mulVec]
 
+omit [Nonempty n] in
 theorem pow_add_mulVec (P : Matrix n n ℝ) (f : n → ℝ) (a b : ℕ) :
     P ^ (a + b) *ᵥ f = P ^ b *ᵥ (P ^ a *ᵥ f) := by
   rw [add_comm, pow_add, mulVec_mulVec]
@@ -214,6 +220,8 @@ theorem abs_pow_mulVec_sub_limit_le (hP : P ∈ rowStochastic ℝ n) (f : n → 
   rw [abs_sub_le_iff]
   unfold osc
   constructor <;> linarith
+
+end Powers
 
 end Dobrushin
 
@@ -343,3 +351,8 @@ theorem IsPrimitive.stationary_unique_of_mem_rowStochastic [Nonempty n] (hprim :
   rw [key μ hμ hμP, key ν hν hνP]
 
 end Matrix
+
+#print axioms Matrix.Dobrushin.osc_mulVec_le
+#print axioms Matrix.IsPrimitive.exists_stationary_of_mem_rowStochastic
+#print axioms Matrix.IsPrimitive.tendsto_pow_of_mem_rowStochastic
+#print axioms Matrix.IsPrimitive.stationary_unique_of_mem_rowStochastic

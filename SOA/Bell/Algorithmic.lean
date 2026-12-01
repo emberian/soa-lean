@@ -383,4 +383,326 @@ theorem copycat_wins (S : List Setting) :
   | nil => simp [winCount, lossCount]
   | cons s S ih => simp [winCount, lossCount, wins_winner, ih, add_comm]
 
+/-! ### Environment bits and bounded-loss extractors
+
+Closing the environment-bits step noted in the module header: suppose the `n`-round settings
+sequence `S = f E` is extracted from an environment object `E : γ` (for instance cosmic-photon
+arrival bits `E : List Bool`) by a computable apparatus readout `f : γ → List Setting` that loses
+at most `r` bits on a computable domain `supp : γ → Bool` (`{E | supp E ∧ f E = S}` has at most
+`2 ^ r` elements for every `S`).
+
+By Kraft's inequality along the fibers of `f`, `μ(E) = [supp E] · 2^{-r} · 2^{-K(f E)}` is a lower
+semicomputable discrete semimeasure on `γ`, so the coding theorem gives
+`K(E) ≤ K(f E) + r + O(1)` (`KP_le_KP_map_add_of_bounded_fiber`). Combining this lower bound on
+`K(f E)` with `infoAbout_ge` proves `infoAbout_ge_of_extractor`: whenever `E` has complexity at
+least `2n + r - d`, any local deterministic hidden-variable sequence `L` winning `W` rounds must
+carry linear algorithmic mutual information with the extracted settings `f E` (both in Gács's
+direction `I(L* : f E)` and, via symmetry of information, `I((f E)* : L)`). -/
+
+section Extractor
+
+/-- Bounded preimage multiplicity of `f` on the support `supp`: every fiber `{E | supp E ∧ f E = y}`
+contains at most `2 ^ r` elements. -/
+def BoundedFiber {γ δ : Type*} (supp : γ → Bool) (f : γ → δ) (r : ℕ) : Prop :=
+  ∀ y : δ, ∃ F : Finset γ, F.card ≤ 2 ^ r ∧ ∀ x : γ, supp x = true → f x = y → x ∈ F
+
+/-- **Bounded-loss computable maps preserve prefix complexity up to `r + O(1)` bits.** If `f` and
+`supp` are computable and every fiber of `f` on `supp` has size at most `2 ^ r`, then for an
+optimal prefix machine `V_E` on `γ` and *any* prefix machine `V_S` on `δ`,
+`K(E) ≤ K(f E) + r + c` for all `E` with `supp E = true`. -/
+theorem KP_le_KP_map_add_of_bounded_fiber {γ δ : Type} [Primcodable γ] [Primcodable δ]
+    {V_E : PrefixMachine γ} (hVE : V_E.Optimal) (V_S : PrefixMachine δ)
+    {supp : γ → Bool} (hsupp : Computable supp) {f : γ → δ} (hf : Computable f) {r : ℕ}
+    (hfib : BoundedFiber supp f r) :
+    ∃ c : ℕ, ∀ E : γ, supp E = true → V_E.KP E ≤ V_S.KP (f E) + r + c := by
+  classical
+  let μ : γ → ℝ≥0∞ := fun E =>
+    if supp E = true then (2⁻¹ : ℝ≥0∞) ^ r * twoPowNeg (V_S.KP (f E)) else 0
+  have hμ : LowerSemicomputable μ :=
+    .ite hsupp
+      ((LowerSemicomputable.inv_two_pow (Computable.const r)).mul
+        (V_S.lowerSemicomputable_twoPowNeg_KP.comp hf))
+      .const_zero
+  have hsum : ∑' E, μ E ≤ 1 := by
+    rw [← tsum_fiberwise μ f]
+    refine (tsum_le_tsum fun S => ?_).trans V_S.tsum_twoPowNeg_KP_le_one
+    obtain ⟨F, hFcard, hFmem⟩ := hfib S
+    let subF : Finset (f ⁻¹' {S}) := F.subtype (· ∈ f ⁻¹' {S})
+    have hvanish : ∀ x : f ⁻¹' {S}, x ∉ subF → μ x.1 = 0 := by
+      intro x hx
+      have hxF : x.1 ∉ F := fun h => hx (Finset.mem_subtype.2 h)
+      have hns : supp x.1 ≠ true := fun hs => hxF (hFmem x.1 hs x.2)
+      simp [μ, hns]
+    have hsub_card : subF.card ≤ F.card := by
+      rw [← Finset.card_map ⟨Subtype.val, Subtype.val_injective⟩]
+      refine Finset.card_le_card fun E hE => ?_
+      rcases Finset.mem_map.1 hE with ⟨x, hx, rfl⟩
+      exact Finset.mem_subtype.1 hx
+    rw [tsum_eq_sum hvanish]
+    calc ∑ x ∈ subF, μ x.1
+        ≤ ∑ _x ∈ subF, (2⁻¹ : ℝ≥0∞) ^ r * twoPowNeg (V_S.KP S) := by
+          refine Finset.sum_le_sum fun x _ => ?_
+          have hxS : f x.1 = S := x.2
+          dsimp only [μ]
+          split_ifs
+          · rw [hxS]
+          · exact zero_le
+      _ = (subF.card : ℝ≥0∞) * (2⁻¹ : ℝ≥0∞) ^ r * twoPowNeg (V_S.KP S) := by
+          rw [Finset.sum_const, nsmul_eq_mul, mul_assoc]
+      _ ≤ ((2 ^ r : ℕ) : ℝ≥0∞) * (2⁻¹ : ℝ≥0∞) ^ r * twoPowNeg (V_S.KP S) := by
+          gcongr
+          exact_mod_cast hsub_card.trans hFcard
+      _ = twoPowNeg (V_S.KP S) := by
+          rw [Nat.cast_pow, Nat.cast_ofNat, ← mul_pow,
+            ENNReal.mul_inv_cancel (by simp) (by simp), one_pow, one_mul]
+  obtain ⟨c, hc⟩ := hVE.KP_le_of_le hμ hsum
+  refine ⟨c, fun E hE => hc E (V_S.KP (f E) + r) ?_⟩
+  simp only [μ, hE, ↓reduceIte, twoPowNeg_add, twoPowNeg_coe, mul_comm]
+  exact le_rfl
+
+/-- **Extractor measurement-dependence bound (`I(L* : f E)`).** If settings `S = f E` are computed
+from environment data `E : γ` by an `r`-bit-lossy computable apparatus `f` on `supp`, then for
+every `E` with `supp E = true` and `K(E) ≥ 2n + r - d`, any local deterministic hidden-variable
+sequence `L` of length `n = |f E|` satisfies
+`I(L* : f E) ≥ n (2 - log₂(3u+v)) + W log₂ u + Lo log₂ v - c - d`. -/
+theorem infoAbout_ge_of_extractor {γ : Type} [Primcodable γ]
+    {V : PrefixMachine (List Strategy)} {V_S : PrefixMachine (List Setting)} (hVS : V_S.Optimal)
+    {V_E : PrefixMachine γ} (hVE : V_E.Optimal)
+    {W : CondPrefixMachine (List Strategy × ℕ) (List Setting)} (hW : W.Optimal)
+    {supp : γ → Bool} (hsupp : Computable supp) {f : γ → List Setting} (hf : Computable f)
+    {r : ℕ} (hfib : BoundedFiber supp f r) {u v : ℕ} (hv : 1 ≤ v) (huv : v ≤ u) :
+    ∃ c : ℕ, ∀ (d : ℝ) (L : List Strategy) (E : γ),
+      supp E = true → (f E).length = L.length →
+      2 * (L.length : ℝ) + r - d ≤ ((V_E.KP E).toNat : ℝ) →
+      L.length * (2 - Real.logb 2 ((3 * u + v : ℕ) : ℝ)) + winCount L (f E) * Real.logb 2 u +
+        lossCount L (f E) * Real.logb 2 v - c - d ≤ (infoAbout V V_S W L (f E) : ℝ) := by
+  obtain ⟨c₁, hc₁⟩ := KP_le_KP_map_add_of_bounded_fiber hVE V_S hsupp hf hfib
+  obtain ⟨c₂, hc₂⟩ := infoAbout_ge_of_random (V := V) (V' := V_S) hW hv huv
+  refine ⟨c₁ + c₂, fun d L E hE hlen hKE => ?_⟩
+  have hle := hc₁ E hE
+  have hEfin : V_E.KP E ≠ ⊤ := (hVE.KP_lt_top E).ne
+  have hSfin : V_S.KP (f E) ≠ ⊤ := (hVS.KP_lt_top (f E)).ne
+  lift V_E.KP E to ℕ using hEfin with kE
+  lift V_S.KP (f E) to ℕ using hSfin with kS hkS
+  have hnat : kE ≤ kS + r + c₁ := by exact_mod_cast hle
+  simp only [ENat.toNat_natCast] at hKE
+  have hKS : 2 * (L.length : ℝ) - (d + c₁) ≤ ((V_S.KP (f E)).toNat : ℝ) := by
+    rw [← hkS, ENat.toNat_natCast]
+    have hnatR : (kE : ℝ) ≤ (kS : ℝ) + r + c₁ := by exact_mod_cast hnat
+    linarith
+  have hinfo := hc₂ (d + c₁) L (f E) hlen hKS
+  rw [Nat.cast_add c₁ c₂]
+  linarith
+
+/-- **Symmetric extractor bound (`I((f E)* : L)`).** By symmetry of algorithmic information
+(`abs_infoAbout_sub_swap_le`), the extracted settings `f E` carry at least the same linear
+algorithmic information about the hidden-variable sequence `L` up to an additive constant. -/
+theorem infoAbout_symm_ge_of_extractor {γ : Type} [Primcodable γ]
+    {V : PrefixMachine (List Strategy)} (hV : V.Optimal)
+    {V_S : PrefixMachine (List Setting)} (hVS : V_S.Optimal)
+    {V_E : PrefixMachine γ} (hVE : V_E.Optimal)
+    {W : CondPrefixMachine (List Setting × ℕ) (List Strategy)} (hW : W.Optimal)
+    {supp : γ → Bool} (hsupp : Computable supp) {f : γ → List Setting} (hf : Computable f)
+    {r : ℕ} (hfib : BoundedFiber supp f r) {u v : ℕ} (hv : 1 ≤ v) (huv : v ≤ u) :
+    ∃ c : ℕ, ∀ (d : ℝ) (L : List Strategy) (E : γ),
+      supp E = true → (f E).length = L.length →
+      2 * (L.length : ℝ) + r - d ≤ ((V_E.KP E).toNat : ℝ) →
+      L.length * (2 - Real.logb 2 ((3 * u + v : ℕ) : ℝ)) + winCount L (f E) * Real.logb 2 u +
+        lossCount L (f E) * Real.logb 2 v - c - d ≤ (infoAbout V_S V W (f E) L : ℝ) := by
+  obtain ⟨W₀, hW₀⟩ := CondPrefixMachine.exists_optimal (List Strategy × ℕ) (List Setting)
+  obtain ⟨c₁, hc₁⟩ := infoAbout_ge_of_extractor (V := V) hVS hVE hW₀ hsupp hf hfib hv huv
+  obtain ⟨c₂, hc₂⟩ := abs_infoAbout_sub_swap_le hV hVS hW₀ hW
+  refine ⟨c₁ + c₂, fun d L E hE hlen hKE => ?_⟩
+  have h1 := hc₁ d L E hE hlen hKE
+  have h2 := (abs_le.1 (hc₂ L (f E))).2
+  have h2R : (infoAbout V V_S W₀ L (f E) : ℝ) - (infoAbout V_S V W (f E) L : ℝ) ≤ c₂ := by
+    exact_mod_cast h2
+  rw [Nat.cast_add c₁ c₂]
+  linarith
+
+/-! #### Concrete `r`-bit-lossy environment readout and sharpness -/
+
+/-- Group consecutive bit pairs `(a, b)` into CHSH settings. -/
+def pairsOfBits : List Bool → List Setting
+  | a :: b :: l => (a, b) :: pairsOfBits l
+  | _ => []
+
+/-- Unpack CHSH settings back into consecutive bit pairs. -/
+def bitsOfPairs : List Setting → List Bool
+  | [] => []
+  | (a, b) :: S => a :: b :: bitsOfPairs S
+
+lemma length_bitsOfPairs (S : List Setting) : (bitsOfPairs S).length = 2 * S.length := by
+  induction S with
+  | nil => rfl
+  | cons s S ih => simp [bitsOfPairs, ih]; omega
+
+lemma pairsOfBits_bitsOfPairs (S : List Setting) : pairsOfBits (bitsOfPairs S) = S := by
+  induction S with
+  | nil => rfl
+  | cons s S ih => rcases s with ⟨a, b⟩; simp [bitsOfPairs, pairsOfBits, ih]
+
+lemma bitsOfPairs_pairsOfBits : ∀ l : List Bool,
+    l.length = 2 * (pairsOfBits l).length → bitsOfPairs (pairsOfBits l) = l
+  | [], _ => rfl
+  | [_], h => by simp [pairsOfBits] at h
+  | a :: b :: l, h => by
+    simp only [pairsOfBits, List.length_cons] at h
+    simp only [pairsOfBits, bitsOfPairs, List.cons.injEq, true_and]
+    exact bitsOfPairs_pairsOfBits l (by omega)
+
+/-- Step of the left fold computing `pairsOfBits`. -/
+def pairsStep (st : List Setting × Option Bool) (b : Bool) : List Setting × Option Bool :=
+  (bif st.2.isSome then (st.2.getD false, b) :: st.1 else st.1,
+   bif st.2.isSome then none else some b)
+
+private lemma foldl_pairsStep : ∀ (l : List Bool) (acc : List Setting),
+    (l.foldl pairsStep (acc, none)).1.reverse = acc.reverse ++ pairsOfBits l
+  | [], acc => by simp [pairsOfBits]
+  | [a], acc => by simp [pairsStep, pairsOfBits]
+  | a :: b :: l, acc => by
+    simp only [List.foldl_cons, pairsStep, Option.isSome_none, Bool.cond_false,
+      Option.isSome_some, Bool.cond_true, Option.getD_some, pairsOfBits]
+    rw [foldl_pairsStep l ((a, b) :: acc)]
+    simp [List.reverse_cons, List.append_assoc]
+
+theorem primrec_pairsOfBits : Primrec pairsOfBits := by
+  have hstep : Primrec₂ fun (_ : List Bool) (q : (List Setting × Option Bool) × Bool) =>
+      pairsStep q.1 q.2 := by
+    show Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+      pairsStep z.2.1 z.2.2
+    have hst : Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+        z.2.1 := Primrec.fst.comp Primrec.snd
+    have hb : Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+        z.2.2 := Primrec.snd.comp Primrec.snd
+    have hacc : Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+        z.2.1.1 := Primrec.fst.comp hst
+    have hcar : Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+        z.2.1.2 := Primrec.snd.comp hst
+    have hisSome : Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+        z.2.1.2.isSome := (Primrec.dom_finite Option.isSome).comp hcar
+    have hpair : Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+        (z.2.1.2.getD false, z.2.2) :=
+      (Primrec.dom_finite fun p : Option Bool × Bool => (p.1.getD false, p.2)).comp
+        (Primrec.pair hcar hb)
+    have hnextCar : Primrec fun z : List Bool × (List Setting × Option Bool) × Bool =>
+        bif z.2.1.2.isSome then (none : Option Bool) else some z.2.2 :=
+      (Primrec.dom_finite fun p : Option Bool × Bool =>
+        bif p.1.isSome then none else some p.2).comp (Primrec.pair hcar hb)
+    exact (Primrec.pair
+      (Primrec.cond hisSome (Primrec.list_cons.comp hpair hacc) hacc)
+      hnextCar).of_eq fun _ => rfl
+  have hfold : Primrec fun l : List Bool =>
+      (l.foldl (fun st b => pairsStep st b) ([], none)).1.reverse :=
+    Primrec.list_reverse.comp (Primrec.fst.comp
+      (Primrec.list_foldl Primrec.id (Primrec.const ([], none)) hstep))
+  exact hfold.of_eq fun l => by simpa using foldl_pairsStep l []
+
+private lemma tail_drop_eq (l : List Bool) (r : ℕ) : (l.drop r).tail = l.drop (r + 1) := by
+  induction r generalizing l with
+  | zero => cases l <;> rfl
+  | succ r ih =>
+    cases l with
+    | nil => rfl
+    | cons _ l => exact ih l
+
+theorem primrec_drop_bool (r : ℕ) : Primrec fun l : List Bool => l.drop r := by
+  induction r with
+  | zero => exact Primrec.id
+  | succ r ih => exact (Primrec.list_tail.comp ih).of_eq fun l => tail_drop_eq l r
+
+/-- An `r`-bit-lossy cosmic/environment apparatus readout: discard `r` noisy/seed header bits and
+group the remaining `2n` bits into `n` CHSH settings. -/
+def dropPrefixPairs (r : ℕ) (E : List Bool) : List Setting :=
+  pairsOfBits (E.drop r)
+
+/-- Computable domain of `r`-header + `2n`-signal bitstreams: `|E| = r + 2 · |dropPrefixPairs r E|`. -/
+def isEnvStream (r : ℕ) (E : List Bool) : Bool :=
+  E.length == r + 2 * (dropPrefixPairs r E).length
+
+theorem computable_dropPrefixPairs (r : ℕ) : Computable (dropPrefixPairs r) :=
+  (primrec_pairsOfBits.comp (primrec_drop_bool r)).to_comp
+
+theorem computable_isEnvStream (r : ℕ) : Computable (isEnvStream r) :=
+  (Primrec.beq.comp Primrec.list_length
+    (Primrec.nat_add.comp (Primrec.const r)
+      (Primrec.nat_mul.comp (Primrec.const 2)
+        (Primrec.list_length.comp (primrec_pairsOfBits.comp (primrec_drop_bool r)))))).to_comp
+
+theorem boundedFiber_dropPrefixPairs (r : ℕ) :
+    BoundedFiber (isEnvStream r) (dropPrefixPairs r) r := by
+  intro S
+  refine ⟨(words Bool r).map ⟨fun p => p ++ bitsOfPairs S, fun p q h => List.append_cancel_right h⟩,
+    ?_, fun E hsupp hEq => ?_⟩
+  · simp [card_words]
+  · simp only [isEnvStream, beq_iff_eq, hEq] at hsupp
+    have hdrop_len : (E.drop r).length = 2 * (pairsOfBits (E.drop r)).length := by
+      rw [dropPrefixPairs] at hEq
+      rw [List.length_drop, hsupp, hEq]
+      omega
+    have hdrop : E.drop r = bitsOfPairs S := by
+      rw [← hEq, dropPrefixPairs, bitsOfPairs_pairsOfBits _ hdrop_len]
+    have htake : E.take r ∈ words Bool r := by
+      rw [mem_words, List.length_take]
+      omega
+    rw [Finset.mem_map]
+    refine ⟨E.take r, htake, ?_⟩
+    show E.take r ++ bitsOfPairs S = E
+    rw [← hdrop, List.take_append_drop]
+
+/-- **Non-vacuity of `infoAbout_ge_of_extractor`**: on an optimal prefix machine `V_E`, at every
+run length `n` and apparatus loss `r` there exists an incompressible environment bitstream
+`E : List Bool` of length `2n + r` (`K(E) ≥ 2n + r`, defect `d = 0`) in `isEnvStream r` producing
+`n` CHSH settings. -/
+theorem exists_optimal_envStream {V_E : PrefixMachine (List Bool)} (hVE : V_E.Optimal) (r n : ℕ) :
+    ∃ E : List Bool, isEnvStream r E = true ∧ (dropPrefixPairs r E).length = n ∧
+      2 * (n : ℝ) + r ≤ ((V_E.KP E).toNat : ℝ) := by
+  obtain ⟨E, hlen, hKP⟩ := V_E.exists_length_eq_le_KP (2 * n + r)
+  have htop : V_E.KP E ≠ ⊤ := (hVE.KP_lt_top E).ne
+  have hpair_len : ∀ k (l : List Bool), l.length = 2 * k → (pairsOfBits l).length = k := by
+    intro k
+    induction k with
+    | zero => intro l hl; cases l <;> simp at hl ⊢; rfl
+    | succ k ih =>
+      intro l hl
+      rcases l with _ | ⟨a, _ | ⟨b, l⟩⟩
+      · simp at hl
+      · simp at hl; omega
+      · simp only [List.length_cons] at hl
+        simp [pairsOfBits, ih l (by omega)]
+  have hdr : (dropPrefixPairs r E).length = n :=
+    hpair_len n (E.drop r) (by rw [List.length_drop, hlen]; omega)
+  refine ⟨E, by simp [isEnvStream, hdr, hlen, add_comm], hdr, ?_⟩
+  lift V_E.KP E to ℕ using htop with kE
+  have hk : 2 * n + r ≤ kE := by exact_mod_cast hKP
+  simp only [ENat.toNat_natCast]
+  exact_mod_cast hk
+
+/-- **Negative test (bounded preimage multiplicity cannot be dropped)**: for the constant apparatus
+`f _ = []` (infinite fiber), no additive bound `K(E) ≤ K(f E) + r + c` can hold across `List Bool`. -/
+theorem not_exists_KP_le_KP_map_const {V_E : PrefixMachine (List Bool)} (hVE : V_E.Optimal)
+    {V_S : PrefixMachine (List Setting)} (hVS : V_S.Optimal) (r : ℕ) :
+    ¬ ∃ c : ℕ, ∀ E : List Bool, V_E.KP E ≤ V_S.KP ([] : List Setting) + r + c := by
+  rintro ⟨c, hc⟩
+  have hSfin : V_S.KP ([] : List Setting) ≠ ⊤ := (hVS.KP_lt_top []).ne
+  lift V_S.KP ([] : List Setting) to ℕ using hSfin with k₀
+  obtain ⟨E, -, hKP⟩ := V_E.exists_length_eq_le_KP (k₀ + r + c + 1)
+  have hle := hc E
+  have hEfin : V_E.KP E ≠ ⊤ := (hVE.KP_lt_top E).ne
+  lift V_E.KP E to ℕ using hEfin with kE
+  have h1 : k₀ + r + c + 1 ≤ kE := by exact_mod_cast hKP
+  have h2 : kE ≤ k₀ + r + c := by exact_mod_cast hle
+  omega
+
+end Extractor
+
 end SOA.Bell
+
+#print axioms SOA.Bell.condK_le
+#print axioms SOA.Bell.infoAbout_ge
+#print axioms SOA.Bell.infoAbout_ge_of_random
+#print axioms SOA.Bell.KP_le_KP_map_add_of_bounded_fiber
+#print axioms SOA.Bell.infoAbout_ge_of_extractor
+#print axioms SOA.Bell.infoAbout_symm_ge_of_extractor
+#print axioms SOA.Bell.exists_optimal_envStream
+#print axioms SOA.Bell.not_exists_KP_le_KP_map_const

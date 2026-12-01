@@ -1,6 +1,7 @@
 import SOA.LinearAlgebra.PerronFrobeniusStochastic
 import Mathlib.Analysis.Normed.Algebra.Spectrum
 import Mathlib.Analysis.Complex.Basic
+import Mathlib.Geometry.Convex.ConvexSpace.CompactSpaceStdSimplex
 import Mathlib.LinearAlgebra.Eigenspace.Zero
 import Mathlib.LinearAlgebra.Charpoly.ToMatrix
 import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv
@@ -84,22 +85,6 @@ section Existence
 noncomputable def collatzWielandt [Nonempty n] (A : Matrix n n ℝ) (y : n → ℝ) : ℝ :=
   univ.inf' univ_nonempty fun i => (A *ᵥ y) i / y i
 
-/-- The probability simplex. -/
-def probSimplex (n : Type*) [Fintype n] : Set (n → ℝ) := {x | (∀ i, 0 ≤ x i) ∧ ∑ i, x i = 1}
-
-omit [DecidableEq n] in
-theorem isCompact_probSimplex : IsCompact (probSimplex n) := by
-  refine isCompact_Icc.of_isClosed_subset ?_ (fun x hx => ?_ : probSimplex n ⊆ Set.Icc 0 1)
-  · have : probSimplex n = (⋂ i, {x : n → ℝ | 0 ≤ x i}) ∩ {x | ∑ i, x i = 1} := by
-      ext x; simp [probSimplex]
-    rw [this]
-    exact (isClosed_iInter fun i => isClosed_le continuous_const (continuous_apply i)).inter
-      (isClosed_eq (by fun_prop) continuous_const)
-  · refine ⟨fun i => hx.1 i, fun i => ?_⟩
-    show x i ≤ 1
-    rw [← hx.2]
-    exact single_le_sum (fun j _ => hx.1 j) (mem_univ i)
-
 omit [DecidableEq n] in
 theorem mulVec_pos_of_pos {B : Matrix n n ℝ} (hB : ∀ i j, 0 < B i j) {x : n → ℝ}
     (hx0 : ∀ i, 0 ≤ x i) (hx : x ≠ 0) (i : n) : 0 < (B *ᵥ x) i := by
@@ -113,44 +98,46 @@ theorem mulVec_nonneg {B : Matrix n n ℝ} (hB : ∀ i j, 0 ≤ B i j) {x : n �
     (hx0 : ∀ i, 0 ≤ x i) (i : n) : 0 ≤ (B *ᵥ x) i :=
   sum_nonneg fun l _ => mul_nonneg (hB i l) (hx0 l)
 
-theorem pow_mulVec_eq_of_mulVec_eq {v : n → ℝ} {r : ℝ} (h : A *ᵥ v = r • v) (m : ℕ) :
-    A ^ m *ᵥ v = r ^ m • v := by
+theorem pow_mulVec_eq_of_mulVec_eq {R : Type*} [CommSemiring R] {B : Matrix n n R} {v : n → R}
+    {r : R} (h : B *ᵥ v = r • v) (m : ℕ) :
+    B ^ m *ᵥ v = r ^ m • v := by
   induction m with
   | zero => simp
   | succ m ih => rw [pow_succ', ← mulVec_mulVec, ih, mulVec_smul, h, smul_smul, pow_succ]
 
-theorem vecMul_pow_eq_of_vecMul_eq {w : n → ℝ} {r : ℝ} (h : w ᵥ* A = r • w) (m : ℕ) :
-    w ᵥ* A ^ m = r ^ m • w := by
+theorem vecMul_pow_eq_of_vecMul_eq {R : Type*} [CommSemiring R] {B : Matrix n n R} {w : n → R}
+    {r : R} (h : w ᵥ* B = r • w) (m : ℕ) :
+    w ᵥ* B ^ m = r ^ m • w := by
   induction m with
   | zero => simp
   | succ m ih => rw [pow_succ, ← vecMul_vecMul, ih, smul_vecMul, h, smul_smul, pow_succ]
 
+open Convexity in
 /-- **Existence of a Perron eigenvector**, by maximising the Collatz–Wielandt function over the
-image of the simplex under a positive power of `A`. -/
+image of the standard simplex `StdSimplex ℝ n` under a positive power of `A`. -/
 theorem IsPrimitive.exists_pos_eigenvector [Nonempty n] (hA : A.IsPrimitive) :
     ∃ r > (0 : ℝ), ∃ v : n → ℝ, (∀ i, 0 < v i) ∧ A *ᵥ v = r • v := by
   obtain ⟨k, hk, hpos⟩ := hA.exists_pos_pow
   set B := A ^ k
   have hAB : A * B = B * A := (Commute.self_pow A k).eq
-  set S := probSimplex n
-  have hBS : ∀ x ∈ S, ∀ i, 0 < (B *ᵥ x) i := fun x hx i =>
-    mulVec_pos_of_pos hpos hx.1 (fun h => by simpa [h] using hx.2) i
-  set g : (n → ℝ) → ℝ := fun x => collatzWielandt A (B *ᵥ x)
-  have hg : ContinuousOn g S := by
-    refine ContinuousOn.finset_inf'_apply _ fun i _ => ?_
-    refine ContinuousOn.div ?_ ?_ fun x hx => (hBS x hx i).ne'
-    · exact ((continuous_apply i).comp
-        (continuous_const.matrix_mulVec (continuous_const.matrix_mulVec continuous_id)))
-        |>.continuousOn
-    · exact ((continuous_apply i).comp (continuous_const.matrix_mulVec continuous_id))
-        |>.continuousOn
+  have hBS : ∀ (x : StdSimplex ℝ n) (i : n), 0 < (B *ᵥ x.weights) i := fun x i =>
+    mulVec_pos_of_pos hpos x.weights_nonneg
+      (fun h => by simpa [h] using x.total_of_fintype) i
+  set g : StdSimplex ℝ n → ℝ := fun x => collatzWielandt A (B *ᵥ x.weights)
+  have hw_cont : Continuous (fun x : StdSimplex ℝ n => (x.weights : n → ℝ)) :=
+    continuous_pi fun i => StdSimplex.continuous_weights_apply ℝ i
+  have hg : Continuous g := by
+    refine Continuous.finset_inf'_apply _ fun i _ => ?_
+    refine Continuous.div ?_ ?_ fun x => (hBS x i).ne'
+    · exact (continuous_apply i).comp
+        (continuous_const.matrix_mulVec (continuous_const.matrix_mulVec hw_cont))
+    · exact (continuous_apply i).comp (continuous_const.matrix_mulVec hw_cont)
   obtain ⟨i₀⟩ := ‹Nonempty n›
-  have hSne : S.Nonempty := ⟨Pi.single i₀ 1, fun i => by
-      by_cases h : i = i₀ <;> simp [h], by simp⟩
-  obtain ⟨x, hxS, hmax⟩ := isCompact_probSimplex.exists_isMaxOn hSne hg
-  set v := B *ᵥ x
+  have : Nonempty (StdSimplex ℝ n) := ⟨StdSimplex.single i₀⟩
+  obtain ⟨x, -, hmax⟩ := isCompact_univ.exists_isMaxOn Set.univ_nonempty hg.continuousOn
+  set v := B *ᵥ (x.weights : n → ℝ)
   set R := collatzWielandt A v
-  have hv : ∀ i, 0 < v i := hBS x hxS
+  have hv : ∀ i, 0 < v i := hBS x
   -- `R v ≤ A v`
   have hRv : ∀ i, R * v i ≤ (A *ᵥ v) i := fun i =>
     (le_div_iff₀ (hv i)).1 (inf'_le (fun i => (A *ᵥ v) i / v i) (mem_univ i))
@@ -165,13 +152,18 @@ theorem IsPrimitive.exists_pos_eigenvector [Nonempty n] (hA : A.IsPrimitive) :
   -- maximality, transported to all positive vectors
   have hle : ∀ y : n → ℝ, (∀ i, 0 < y i) → collatzWielandt A (B *ᵥ y) ≤ R := fun y hy => by
     have hs : 0 < ∑ i, y i := sum_pos (fun i _ => hy i) univ_nonempty
-    have hyS : (∑ i, y i)⁻¹ • y ∈ S :=
-      ⟨fun i => by simpa using mul_nonneg (inv_nonneg.2 hs.le) (hy i).le, by
-        simp [← mul_sum, inv_mul_cancel₀ hs.ne']⟩
-    have : B *ᵥ y = (∑ i, y i) • (B *ᵥ ((∑ i, y i)⁻¹ • y)) := by
-      rw [mulVec_smul, smul_smul, mul_inv_cancel₀ hs.ne', one_smul]
+    let yS : StdSimplex ℝ n :=
+      { weights := Finsupp.equivFunOnFinite.symm ((∑ i, y i)⁻¹ • y)
+        nonneg := fun i => by
+          simpa using mul_nonneg (inv_nonneg.2 hs.le) (hy i).le
+        total := by
+          rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]
+          simp [← mul_sum, inv_mul_cancel₀ hs.ne'] }
+    have hyS_coe : (yS.weights : n → ℝ) = (∑ i, y i)⁻¹ • y := by ext i; simp [yS]
+    have : B *ᵥ y = (∑ i, y i) • (B *ᵥ (yS.weights : n → ℝ)) := by
+      rw [hyS_coe, mulVec_smul, smul_smul, mul_inv_cancel₀ hs.ne', one_smul]
     rw [this, hhom _ _ hs]
-    exact hmax hyS
+    exact hmax (Set.mem_univ yS)
   have hR0 : 0 ≤ R := le_inf' _ _ fun i _ =>
     div_nonneg (mulVec_nonneg hA.nonneg (fun j => (hv j).le) i) (hv i).le
   -- `A v = R v`
@@ -181,7 +173,7 @@ theorem IsPrimitive.exists_pos_eigenvector [Nonempty n] (hA : A.IsPrimitive) :
     have hz0 : ∀ i, 0 ≤ z i := fun i => by simp [z, hRv i]
     have hz : z ≠ 0 := fun h => hne (sub_eq_zero.1 h)
     have hBz : ∀ i, 0 < (B *ᵥ z) i := mulVec_pos_of_pos hpos hz0 hz
-    have hBv : ∀ i, 0 < (B *ᵥ v) i := fun i => hBS _ hxS i |> fun _ =>
+    have hBv : ∀ i, 0 < (B *ᵥ v) i := fun i =>
       mulVec_pos_of_pos hpos (fun j => (hv j).le) (fun h => by simpa [h] using hv i₀) i
     have hcomm : A *ᵥ (B *ᵥ v) - R • (B *ᵥ v) = B *ᵥ z := by
       simp only [z, mulVec_sub, mulVec_smul, mulVec_mulVec, hAB]
@@ -395,6 +387,24 @@ theorem le_sum_row (h : A.IsPerronTriple r v w) [Nonempty n] :
   · simp only [mulVec, dotProduct, mul_one]
     exact le_sup' (fun i => ∑ j, A i j) (mem_univ i)
 
+/-- The right Perron vector is an eigenvector of `Matrix.toLin' A` in Mathlib's `Module.End`
+sense. -/
+theorem hasEigenvector_right [DecidableEq n] (h : A.IsPerronTriple r v w) :
+    Module.End.HasEigenvector (toLin' A) r v := by
+  rw [Module.End.hasEigenvector_iff, Module.End.mem_eigenspace_iff, toLin'_apply]
+  exact ⟨h.mulVec_eq, h.right_ne_zero⟩
+
+/-- The left Perron vector is an eigenvector of `Matrix.toLin' Aᵀ` in Mathlib's `Module.End`
+sense. -/
+theorem hasEigenvector_left [DecidableEq n] (h : A.IsPerronTriple r v w) :
+    Module.End.HasEigenvector (toLin' Aᵀ) r w :=
+  h.transpose.hasEigenvector_right
+
+/-- The Perron root is an eigenvalue of `Matrix.toLin' A` (`Module.End.HasEigenvalue`). -/
+theorem hasEigenvalue [DecidableEq n] (h : A.IsPerronTriple r v w) :
+    Module.End.HasEigenvalue (toLin' A) r :=
+  Module.End.hasEigenvalue_of_hasEigenvector h.hasEigenvector_right
+
 /-- **Every complex eigenvalue of a nonnegative matrix has modulus at most its Perron root.** -/
 theorem norm_le (h : A.IsPerronTriple r v w) (hA : ∀ i j, 0 ≤ A i j) {μ : ℂ} {x : n → ℂ}
     (hx : x ≠ 0) (hμ : A.map (↑) *ᵥ x = μ • x) : ‖μ‖ ≤ r := by
@@ -409,6 +419,94 @@ theorem norm_le (h : A.IsPerronTriple r v w) (hA : ∀ i j, 0 ≤ A i j) {μ : �
         simp only [mulVec, dotProduct, norm_mul, Complex.norm_real, Real.norm_eq_abs,
           abs_of_nonneg (hA _ _)]
 
+/-- Every real eigenvalue (`Module.End.HasEigenvalue (toLin' A)`) of a nonnegative matrix has
+absolute value at most its Perron root. -/
+theorem abs_le_of_hasEigenvalue [DecidableEq n] (h : A.IsPerronTriple r v w)
+    (hA : ∀ i j, 0 ≤ A i j) {μ : ℝ} (hμ : Module.End.HasEigenvalue (toLin' A) μ) : |μ| ≤ r := by
+  obtain ⟨x, hx⟩ := hμ.exists_hasEigenvector
+  have heig : A *ᵥ x = μ • x := by simpa [toLin'_apply] using hx.apply_eq_smul
+  refine h.le_of_le_mulVec (x := fun i => |x i|) (fun i => abs_nonneg _) (fun h0 => hx.2 ?_)
+    fun i => ?_
+  · funext i; simpa using congrFun h0 i
+  · have := congrFun heig i
+    simp only [mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at this
+    calc |μ| * |x i| = |∑ j, A i j * x j| := by rw [this, abs_mul]
+      _ ≤ ∑ j, |A i j * x j| := abs_sum_le_sum_abs _ _
+      _ = (A *ᵥ fun i => |x i|) i := by
+        simp only [mulVec, dotProduct, abs_mul, abs_of_nonneg (hA _ _)]
+
+/-- Every complex eigenvalue (`Module.End.HasEigenvalue`) of a nonnegative matrix has modulus at
+most its Perron root. -/
+theorem norm_le_of_hasEigenvalue [DecidableEq n] (h : A.IsPerronTriple r v w)
+    (hA : ∀ i j, 0 ≤ A i j) {μ : ℂ}
+    (hμ : Module.End.HasEigenvalue (toLin' (A.map ((↑) : ℝ → ℂ))) μ) : ‖μ‖ ≤ r := by
+  obtain ⟨x, hx⟩ := hμ.exists_hasEigenvector
+  exact h.norm_le hA hx.2 (by simpa [toLin'_apply] using hx.apply_eq_smul)
+
+/-- The rank-one Perron projector `vecMulVec v w` is idempotent when `w ⬝ᵥ v = 1`. -/
+theorem vecMulVec_mul_self (h : A.IsPerronTriple r v w) :
+    vecMulVec v w * vecMulVec v w = vecMulVec v w := by
+  ext i j
+  have hvw : ∑ k, w k * v k = 1 := h.dotProduct_eq
+  calc (vecMulVec v w * vecMulVec v w) i j
+      = ∑ k, v i * w k * (v k * w j) := by simp [Matrix.mul_apply, vecMulVec_apply]
+    _ = v i * (∑ k, w k * v k) * w j := by
+        rw [mul_sum, sum_mul]
+        exact sum_congr rfl fun k _ => by ring
+    _ = (vecMulVec v w) i j := by rw [hvw, mul_one, vecMulVec_apply]
+
+theorem mul_vecMulVec (h : A.IsPerronTriple r v w) :
+    A * vecMulVec v w = r • vecMulVec v w := by
+  ext i j
+  have hi := congrFun h.mulVec_eq i
+  simp only [mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at hi
+  calc (A * vecMulVec v w) i j = ∑ k, A i k * (v k * w j) := by
+        simp [Matrix.mul_apply, vecMulVec_apply]
+    _ = (∑ k, A i k * v k) * w j := by rw [sum_mul]; exact sum_congr rfl fun k _ => by ring
+    _ = (r • vecMulVec v w) i j := by rw [hi]; simp [vecMulVec_apply, mul_assoc]
+
+theorem vecMulVec_mul (h : A.IsPerronTriple r v w) :
+    vecMulVec v w * A = r • vecMulVec v w := by
+  ext i j
+  have hj := congrFun h.vecMul_eq j
+  simp only [vecMul, dotProduct, Pi.smul_apply, smul_eq_mul] at hj
+  calc (vecMulVec v w * A) i j = ∑ k, v i * w k * A k j := by
+        simp [Matrix.mul_apply, vecMulVec_apply]
+    _ = v i * ∑ k, w k * A k j := by rw [mul_sum]; exact sum_congr rfl fun k _ => by ring
+    _ = (r • vecMulVec v w) i j := by rw [hj]; simp [vecMulVec_apply]; ring
+
+/-- **Exact Perron spectral deflation**: for `m ≥ 1`, `(A - r • v wᵀ) ^ m = A ^ m - r ^ m • v wᵀ`.
+-/
+theorem sub_vecMulVec_pow [DecidableEq n] (h : A.IsPerronTriple r v w) {m : ℕ} (hm : 0 < m) :
+    (A - r • vecMulVec v w) ^ m = A ^ m - r ^ m • vecMulVec v w := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm.ne'
+  clear hm
+  have hAP : ∀ m : ℕ, A ^ m * vecMulVec v w = r ^ m • vecMulVec v w := fun m => by
+    induction m with
+    | zero => simp
+    | succ l ihl =>
+      rw [pow_succ', Matrix.mul_assoc, ihl, Matrix.mul_smul, h.mul_vecMulVec, smul_smul,
+        ← pow_succ]
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [pow_succ, ih]
+    have ht1 : A ^ (k + 1) * A = A ^ (k + 2) := by rw [← pow_succ]
+    have ht2 : A ^ (k + 1) * (r • vecMulVec v w) = r ^ (k + 2) • vecMulVec v w := by
+      rw [Matrix.mul_smul, hAP (k + 1), smul_smul]; congr 1; ring
+    have ht3 : (r ^ (k + 1) • vecMulVec v w) * A = r ^ (k + 2) • vecMulVec v w := by
+      rw [Matrix.smul_mul, h.vecMulVec_mul, smul_smul, ← pow_succ]
+    have ht4 : (r ^ (k + 1) • vecMulVec v w) * (r • vecMulVec v w) =
+        r ^ (k + 2) • vecMulVec v w := by
+      rw [Matrix.smul_mul, Matrix.mul_smul, h.vecMulVec_mul_self, smul_smul, ← pow_succ]
+    calc (A ^ (k + 1) - r ^ (k + 1) • vecMulVec v w) * (A - r • vecMulVec v w)
+        = A ^ (k + 1) * A - (r ^ (k + 1) • vecMulVec v w) * A -
+            (A ^ (k + 1) * (r • vecMulVec v w) -
+              (r ^ (k + 1) • vecMulVec v w) * (r • vecMulVec v w)) := by
+          rw [mul_sub, sub_mul, sub_mul]
+      _ = A ^ (k + 2) - r ^ (k + 2) • vecMulVec v w := by
+          rw [ht1, ht2, ht3, ht4, sub_self, sub_zero]
+
 end IsPerronTriple
 
 end Triple
@@ -418,12 +516,6 @@ end Triple
 section Primitive
 
 variable {r : ℝ} {v w : n → ℝ}
-
-theorem pow_mulVec_eq_of_mulVec_eq' {R : Type*} [CommSemiring R] {B : Matrix n n R} {x : n → R}
-    {μ : R} (h : B *ᵥ x = μ • x) (m : ℕ) : B ^ m *ᵥ x = μ ^ m • x := by
-  induction m with
-  | zero => simp
-  | succ m ih => rw [pow_succ', ← mulVec_mulVec, ih, mulVec_smul, h, smul_smul, pow_succ]
 
 /-- If `A ^ m / r ^ m → v wᵀ`, every eigenvector for `r` is `(wᵀ x) v`. -/
 theorem eq_smul_of_tendsto (hr : r ≠ 0)
@@ -524,7 +616,7 @@ theorem IsPrimitive.norm_lt [Nonempty n] (hA : A.IsPrimitive) (h : A.IsPerronTri
     have : ((r ^ m)⁻¹ • A ^ m).map ((↑) : ℝ → ℂ) = ((r : ℂ) ^ m)⁻¹ • (A.map (↑)) ^ m := by
       rw [← map_pow_ofReal]; ext i j; simp
     simp only [Φ, this, smul_mulVec]
-    rw [pow_mulVec_eq_of_mulVec_eq' hμ, smul_smul, div_pow, div_eq_inv_mul]
+    rw [pow_mulVec_eq_of_mulVec_eq hμ, smul_smul, div_pow, div_eq_inv_mul]
   have hc := (hΦ.tendsto _).comp hlim
   simp only [Function.comp_def, hval] at hc
   obtain ⟨i, hi⟩ : ∃ i, x i ≠ 0 := by
@@ -536,6 +628,71 @@ theorem IsPrimitive.norm_lt [Nonempty n] (hA : A.IsPrimitive) (h : A.IsPerronTri
   rcases Complex.norm_lt_one_or_eq_one_of_tendsto_pow hci with h1 | h1
   · rwa [norm_div, Complex.norm_real, Real.norm_of_nonneg h.pos.le, div_lt_one h.pos] at h1
   · exact absurd ((div_eq_one_iff_eq hr0).1 h1) hne
+
+/-- **Strict dominance via `Module.End.HasEigenvalue`**: every complex eigenvalue of a primitive
+matrix other than `r` has modulus strictly less than `r`. -/
+theorem IsPrimitive.norm_lt_of_hasEigenvalue [Nonempty n] (hA : A.IsPrimitive)
+    (h : A.IsPerronTriple r v w) {μ : ℂ}
+    (hμ : Module.End.HasEigenvalue (toLin' (A.map ((↑) : ℝ → ℂ))) μ) (hne : μ ≠ r) :
+    ‖μ‖ < r := by
+  obtain ⟨x, hx⟩ := hμ.exists_hasEigenvector
+  exact hA.norm_lt h hx.2 (by simpa [toLin'_apply] using hx.apply_eq_smul) hne
+
+/-- **Geometric simplicity as an eigenspace equality**: the `r`-eigenspace of `toLin' A` is
+one-dimensional, spanned by `v`. -/
+theorem IsPrimitive.eigenspace_eq_span [Nonempty n] (hA : A.IsPrimitive)
+    (h : A.IsPerronTriple r v w) :
+    Module.End.eigenspace (toLin' A) r = Submodule.span ℝ {v} := by
+  ext x
+  rw [Module.End.mem_eigenspace_iff, Submodule.mem_span_singleton, toLin'_apply]
+  refine ⟨fun hx => ⟨w ⬝ᵥ x, (hA.eq_smul_of_mulVec_eq h hx).symm⟩, ?_⟩
+  rintro ⟨c, rfl⟩
+  rw [mulVec_smul, h.mulVec_eq, smul_comm]
+
+/-- **Spectral contraction of the deflated matrix `A - r • v wᵀ`**: for a primitive matrix `A`,
+the powers of `A - r • vecMulVec v w` grow strictly slower than `r ^ m`, bounded entrywise by
+`C * θ ^ m` with `0 ≤ θ < r`. -/
+theorem IsPrimitive.exists_sub_vecMulVec_pow_le [Nonempty n] (hA : A.IsPrimitive)
+    (h : A.IsPerronTriple r v w) :
+    ∃ C θ : ℝ, 0 ≤ θ ∧ θ < r ∧
+      ∀ m i j, |((A - r • vecMulVec v w) ^ m) i j| ≤ C * θ ^ m := by
+  obtain ⟨r₀, v₀, w₀, h₀, C₀, ρ, hρ0, hρ1, hest⟩ := hA.exists_isPerronTriple
+  have hr : r = r₀ := h₀.eq_root h
+  subst hr
+  have hlim₀ : Tendsto (fun m : ℕ => (r ^ m)⁻¹ • A ^ m) atTop (𝓝 (vecMulVec v₀ w₀)) :=
+    tendsto_of_abs_sub_le_geometric hρ0 hρ1 fun m i j => by
+      simpa [vecMulVec_apply, inv_mul_eq_div] using hest m i j
+  have hv := eq_smul_of_tendsto h₀.pos.ne' hlim₀ h.mulVec_eq
+  have hw := eq_smul_of_tendsto_left h₀.pos.ne' hlim₀ h.vecMul_eq
+  have h1 : (w ⬝ᵥ v₀) * (w₀ ⬝ᵥ v) = 1 := by
+    have := h.dotProduct_eq
+    rw [hv, hw, smul_dotProduct, dotProduct_smul, h₀.dotProduct_eq] at this
+    simpa [mul_comm] using this
+  have hP : vecMulVec v w = vecMulVec v₀ w₀ := by
+    rw [hv, hw, smul_vecMulVec, vecMulVec_smul, smul_smul, mul_comm, h1, one_smul]
+  refine ⟨max 1 C₀, ρ * r, mul_nonneg hρ0 h.pos.le, ?_, fun m i j => ?_⟩
+  · calc ρ * r < 1 * r := mul_lt_mul_of_pos_right hρ1 h.pos
+      _ = r := one_mul r
+  · rcases eq_or_ne m 0 with rfl | hm
+    · simp only [pow_zero, mul_one, Matrix.one_apply]
+      split_ifs <;> simp
+    · rw [h.sub_vecMulVec_pow (Nat.pos_of_ne_zero hm), hP, Matrix.sub_apply, Matrix.smul_apply,
+        smul_eq_mul, vecMulVec_apply]
+      have hrm : 0 < r ^ m := pow_pos h.pos m
+      have hest' := mul_le_mul_of_nonneg_right (hest m i j) hrm.le
+      have hlhs : |(A ^ m) i j / r ^ m - v₀ i * w₀ j| * r ^ m =
+          |(A ^ m) i j - r ^ m * (v₀ i * w₀ j)| := by
+        calc |(A ^ m) i j / r ^ m - v₀ i * w₀ j| * r ^ m
+            = |(A ^ m) i j / r ^ m - v₀ i * w₀ j| * |r ^ m| := by rw [abs_of_pos hrm]
+          _ = |((A ^ m) i j / r ^ m - v₀ i * w₀ j) * r ^ m| := (abs_mul _ _).symm
+          _ = |(A ^ m) i j - r ^ m * (v₀ i * w₀ j)| := by
+              congr 1; rw [sub_mul, div_mul_cancel₀ _ hrm.ne']; ring
+      rw [hlhs] at hest'
+      calc |(A ^ m) i j - r ^ m * (v₀ i * w₀ j)|
+          ≤ C₀ * ρ ^ m * r ^ m := hest'
+        _ = C₀ * (ρ * r) ^ m := by rw [mul_pow, mul_assoc]
+        _ ≤ max 1 C₀ * (ρ * r) ^ m :=
+          mul_le_mul_of_nonneg_right (le_max_right _ _) (pow_nonneg (mul_nonneg hρ0 h.pos.le) _)
 
 theorem mem_spectrum_iff_exists_mulVec {M : Matrix n n ℂ} {μ : ℂ} :
     μ ∈ spectrum ℂ M ↔ ∃ x ≠ 0, M *ᵥ x = μ • x := by
@@ -770,3 +927,12 @@ theorem swap_not_tendsto (L : Matrix (Fin 2) (Fin 2) ℝ) :
 end PerronFrobeniusExample
 
 end Matrix
+
+#print axioms Matrix.IsPrimitive.exists_perron
+#print axioms Matrix.IsPrimitive.tendsto_pow
+#print axioms Matrix.IsPerronTriple.hasEigenvalue
+#print axioms Matrix.IsPrimitive.norm_lt_of_hasEigenvalue
+#print axioms Matrix.IsPrimitive.eigenspace_eq_span
+#print axioms Matrix.IsPrimitive.rootMultiplicity_charpoly
+#print axioms Matrix.IsPrimitive.exists_sub_vecMulVec_pow_le
+#print axioms Matrix.IsIrreducible.exists_isPerronTriple
