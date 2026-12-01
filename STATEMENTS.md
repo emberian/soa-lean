@@ -1912,160 +1912,6 @@ theorem early_both_mix (n : ℕ) (c : List Signal) (W W' : ℝ≥0∞) :
 ```
 
 
-## `SOA/DSIA.lean`
-
-```lean
-/-- The Simpson index `q² = ∑ₐ q(a)²`, the expected probability of the agent type. -/
-def simpson {A : Type*} [Fintype A] (q : A → ℝ) : ℝ :=
-  ∑ a, q a ^ 2
-```
-
-```lean
-/-- D-SIA's posterior over worlds: `p(w)` reweighted to `p(w)/q_w²` and normalised. -/
-noncomputable def dsiaPost {W A : Type*} [Fintype W] [Fintype A] (p : W → ℝ) (q : W → A → ℝ)
-    (E : Finset W) : ℝ :=
-  (∑ w ∈ E, p w / simpson (q w)) / ∑ w, p w / simpson (q w)
-```
-
-```lean
-/-- The uniform distribution on a nonempty finite set of types `S`. -/
-noncomputable def unif {A : Type*} (S : Finset A) [DecidableEq A] : A → ℝ :=
-  fun a => if a ∈ S then 1 / S.card else 0
-```
-
-```lean
-theorem simpson_uniform {A : Type*} [Fintype A] [DecidableEq A] {S : Finset A}
-    (hS : S.Nonempty) : simpson (unif S) = 1 / S.card
-```
-
-```lean
-/-- **Uniform `q_w` gives C-SIA**: D-SIA weighs world `w` by `p(w) · n_w`. -/
-theorem dsiaPost_uniform {W A : Type*} [Fintype W] [Fintype A] [DecidableEq A] (p : W → ℝ)
-    (S : W → Finset A) (hS : ∀ w, (S w).Nonempty) (E : Finset W) :
-    dsiaPost p (fun w => unif (S w)) E =
-      (∑ w ∈ E, p w * (S w).card) / ∑ w, p w * (S w).card
-```
-
-```lean
-/-- `(q × r)² = q² r²`. -/
-theorem simpson_prod {A B : Type*} [Fintype A] [Fintype B] (q : A → ℝ) (r : B → ℝ) :
-    simpson (fun x : A × B => q x.1 * r x.2) = simpson q * simpson r
-```
-
-```lean
-/-- **Even refinements change nothing**: splitting every agent type of every world by the same
-distribution `r` leaves D-SIA's posterior unchanged. -/
-theorem dsiaPost_refine {W A B : Type*} [Fintype W] [Fintype A] [Fintype B] (p : W → ℝ)
-    (q : W → A → ℝ) (r : B → ℝ) (hr : simpson r ≠ 0) (E : Finset W) :
-    dsiaPost p (fun w (x : A × B) => q w x.1 * r x.2) E = dsiaPost p q E
-```
-
-```lean
-/-- `q(O)`: the probability of the types that observe `O`. -/
-def qObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a else 0
-```
-
-```lean
-/-- `q²_O = ∑_{a observes O} q(a)²`. -/
-def simpsonObs (o : Ω) : ℝ := ∑ a, if obs a = o then q a ^ 2 else 0
-```
-
-```lean
-/-- The conditional distribution `q | O`. -/
-noncomputable def condObs (o : Ω) : A → ℝ := fun a => if obs a = o then q a / qObs q obs o else 0
-```
-
-```lean
-/-- Armstrong's ratio of early-anchor to late-anchor weight,
-`D(O) = q(O) (q|O)² / q²`. -/
-noncomputable def anchorRatio (o : Ω) : ℝ :=
-  qObs q obs o * simpson (condObs q obs o) / simpson q
-```
-
-```lean
-theorem simpson_condObs (o : Ω) :
-    simpson (condObs q obs o) = simpsonObs q obs o / qObs q obs o ^ 2
-```
-
-```lean
-theorem sum_simpsonObs : ∑ o, simpsonObs q obs o = simpson q
-```
-
-```lean
-theorem simpsonObs_eq_zero_of_qObs {o : Ω} (hq : ∀ a, 0 ≤ q a) (h0 : qObs q obs o = 0) :
-    simpsonObs q obs o = 0
-```
-
-```lean
-/-- **D-SIA's anchor shift is a martingale** (Armstrong's footnote): delaying the anchor past
-observation `O` multiplies `w`'s weight by `D(O)`, and `E[D] = ∑_O q(O) D(O) = 1`. -/
-theorem sum_qObs_mul_anchorRatio (hq : ∀ a, 0 ≤ q a) (hs : simpson q ≠ 0) :
-    ∑ o, qObs q obs o * anchorRatio q obs o = 1
-```
-
-```lean
-/-- **For uniform `q` (C-SIA) the anchor ratio is identically `1`** on every observation some
-type makes. -/
-theorem anchorRatio_uniform [DecidableEq A] {S : Finset A} (hS : S.Nonempty) (o : Ω)
-    (ho : qObs (unif S) obs o ≠ 0) : anchorRatio (unif S) obs o = 1
-```
-
-```lean
-/-- **The anchor ratio is not identically `1`**: `q = (1/2, 1/4, 1/4)` with the first type
-observing `O₁` and the others `O₂` gives `D(O₁) = 4/3`. So D-SIA's answer depends on the anchor
-(only its expectation does not). -/
-theorem anchorRatio_example :
-    anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] false = 4 / 3
-```
-
-```lean
-/-- **`λ`-modal control**: if some type has probability at least `λ ≥ 0`, then `q² ≥ λ²`, so the
-reweighting `1/q²` is at most `1/λ²`. -/
-theorem sq_le_simpson_of_le {A : Type*} [Fintype A] (q : A → ℝ) {lam : ℝ} (hl : 0 ≤ lam)
-    {a : A} (ha : lam ≤ q a) : lam ^ 2 ≤ simpson q
-```
-
-```lean
-/-- **`1/q²` is finite with infinitely many agent types**: for any probability distribution over
-a countable set of types, `q² = ∑' q(a)²` is summable, positive, and at most `1`. -/
-theorem simpson_tsum_pos {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
-    (h1 : ∑' a, q a = 1) : Summable (fun a => q a ^ 2) ∧ 0 < ∑' a, q a ^ 2
-```
-
-```lean
-theorem simpson_tsum_le_one {A : Type*} (q : A → ℝ) (hq : ∀ a, 0 ≤ q a) (hs : Summable q)
-    (h1 : ∑' a, q a = 1) : ∑' a, q a ^ 2 ≤ 1
-```
-
-```lean
-/-- **C-SIA's divergent reweighting** (post III, problem 1): world `n ≥ 1` with prior `2⁻ⁿ`
-and `4ⁿ` copies gets SIA weight `2⁻ⁿ · 4ⁿ = 2ⁿ`, which is not summable, though the prior is. -/
-theorem not_summable_csia_divergent :
-    Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n) ∧ ¬ Summable (fun n : ℕ => (2 : ℝ)⁻¹ ^ n * 4 ^ n)
-```
-
-```lean
-/-- Galaxy-density type distributions in Infinite Sleeping Beauty with errors. World `true` is
-tails: room 1 with `1/2 + ε/2` (a fraction `ε` of galaxies are erroneous and have only room 1),
-room 2 with `1/2 - ε/2`. World `false` is heads: everyone in room 1. -/
-noncomputable def errorsQ (ε : ℝ) (w : Bool) : Fin 2 → ℝ :=
-  if w then ![1 / 2 + ε / 2, 1 / 2 - ε / 2] else ![1, 0]
-```
-
-```lean
-/-- **Infinite Sleeping Beauty with errors**: with a fair coin, D-SIA gives tails exactly
-`2/(3 + ε²)`; `ε = 0` is the error-free `2/3`. -/
-theorem dsiaPost_errors (ε : ℝ) :
-    dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} = 2 / (3 + ε ^ 2)
-```
-
-```lean
-/-- Armstrong's numbers for `ε = 10⁻¹²`: tails is within `10⁻²⁷` of `2/3 - 2.222 × 10⁻²⁵`. -/
-theorem dsiaPost_errors_trillion :
-    |dsiaPost (fun _ => 1 / 2) (errorsQ (1 / 10 ^ 12)) {true} - (2 / 3 - 2.222e-25)| < 1e-27
-```
-
-
 ## `SOA/Decision.lean`
 
 ```lean
@@ -3851,7 +3697,7 @@ S. Armstrong, *Simplifying the anthropic impossibility result* (LessWrong, 2026-
 Anthropic reasoning without duplicates is just standard Bayesian updating*
 (`wYgZnEQicfCGuEEC7.md`), *II. Anthropic reasoning with duplication is not consistent with the
 usual probability properties* (`GR3TqJebMsiLQBqjv.md`), and the SOA post's §2.2.1
-(`source/post.md`). D-SIA (post III) is in `SOA/DSIA.lean`.
+(`source/post.md`). Post III (infinite worlds, D-SIA) is not covered here.
 ```
 
 ```lean
@@ -3864,7 +3710,9 @@ Sleeping Beauty there are two complete lives, but only one agent on Sunday. -/
 structure Setup (W O α : Type*) [Fintype W] where
   /-- The prior over worlds. -/
   prior : W → ℝ
+  /-- Every world is possible (Armstrong: otherwise remove it). -/
   prior_pos : ∀ w, 0 < prior w
+  /-- The prior is a probability. -/
   sum_prior : ∑ w, prior w = 1
   /-- The agents whose lives make up world `w`. -/
   present : W → Finset O
@@ -9134,6 +8982,14 @@ theorem M_firstBit_true : M firstBit [true] = 2⁻¹
 
 ## `SOA/Solomonoff/Muller.lean`
 
+```lean
+theorem
+  (`SOA.Solomonoff.Levin`), so this loses no generality.
+* His postulates use the *algorithmic prior* `P`, the Solomonoff normalisation of `M`. Here it is
+  `algPrior U` as a function on strings, with its transition probabilities `normCond`, and as a
+  measure on infinite sequences, `algPriorMeasure U` (`SOA.Solomonoff.Muller.PriorMeasure`).
+```
+
 
 ## `SOA/Solomonoff/PrefixUniversal.lean`
 
@@ -9562,6 +9418,36 @@ theorem mul_inv_two_pow_eq_div (c n : ℕ) :
 /-- **Lower semicomputability of `M`** (Zvonkin–Levin): for every monotone machine `U`, the
 function `h ↦ M U h` is lower semicomputable. -/
 theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U)
+```
+
+
+## `SOA/Solomonoff/TwoPowNeg.lean`
+
+```lean
+theorem twoPowNeg_zero : twoPowNeg 0 = 1
+```
+
+```lean
+/-- `2^{-(a+b)} = 2^{-a} * 2^{-b}`. -/
+theorem twoPowNeg_add (a b : ℕ∞) : twoPowNeg (a + b) = twoPowNeg a * twoPowNeg b
+```
+
+```lean
+theorem twoPowNeg_le_one (k : ℕ∞) : twoPowNeg k ≤ 1
+```
+
+```lean
+theorem twoPowNeg_ne_top (k : ℕ∞) : twoPowNeg k ≠ ⊤
+```
+
+```lean
+theorem twoPowNeg_eq_zero_iff {k : ℕ∞} : twoPowNeg k = 0 ↔ k = ⊤
+```
+
+```lean
+/-- Multiplying by `2 ^ c` undoes adding `c` to the exponent. -/
+theorem two_pow_mul_twoPowNeg_add (k : ℕ∞) (c : ℕ) :
+    2 ^ c * twoPowNeg (k + c) = twoPowNeg k
 ```
 
 

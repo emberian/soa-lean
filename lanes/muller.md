@@ -47,3 +47,28 @@ No existing file was edited.
 - Non-vacuity: `isSustainableTest_allTrue` (test), `Reencoding.bitFlip` (reencoding),
   `isBitMeasure_M_copy` with `Universal.ae_tendsto_cond_copy` and the closing `example` of
   `Emergence.lean` (measure-computing machine), `universalMachine_universal` (universal `U`).
+
+## Second quest: closing the gaps (new files only)
+
+- `SOA/Solomonoff/Levin.lean`: Levin's theorem. `levinMachine`,
+  `exists_monoMachine_M_eq_of_ne_nil`, `exists_monoMachine_M_eq`, `exists_monoMachine_M_eq_iff`.
+  Construction: per-level table of (input word, owned output); each stage inherits, then tops up
+  one requested string from its parent's free words. Computability: iterate a computable step;
+  only `q` is not primitive recursive.
+- `SOA/Solomonoff/Muller/SeqMeasure.lean`: `seqMeasure μ` (measure on sequences with cylinder
+  function `μ`), built from `Measure.infinitePi` over the index type `List Bool` (one independent
+  bit per history), not from Ionescu-Tulcea directly. `measure_ext_of_cyl`, `smul_le_of_cyl_le`.
+- `SOA/Solomonoff/Muller/PriorMeasure.lean`: `algPriorMeasure U`; Thm 4.4 under `P`
+  (`Simulates.algPriorMeasure_predictsAlong_ge`); Thm 4.4 / 5.2 for every lower semicomputable
+  measure; `ComputableApprox.lowerSemicomputable`, `ComputableApprox.exists_monoMachine`.
+
+Not done: multi-bit continuations (needs a block version of the KL chain rule or a merging
+theorem; the one-step a.s. result does not control off-path conditionals). §6.1/§6.2 contain no
+numbered formal statements; they apply Thm 4.4/5.2 and Obs 5.3 informally.
+
+`SOA/Solomonoff/Muller.lean` was not edited (new files only), so its module doc still lists
+Thm 4.4 as partial and the converse of Thm 2.4 as not attempted; it also does not import the
+three new modules (the lakefile glob builds them anyway).
+
+Logs: `lanes/muller-logs/build2.log`, `axioms2.log` (15 results, all
+`[propext, Classical.choice, Quot.sound]`), `lint2.log`.

@@ -3,6 +3,8 @@ import SOA.Solomonoff.Muller.Encoding
 import SOA.Solomonoff.Muller.Persistence
 import SOA.Solomonoff.Muller.AlmostSure
 import SOA.Solomonoff.Muller.Emergence
+import SOA.Solomonoff.Muller.PriorMeasure
+import SOA.Solomonoff.Levin
 
 /-!
 # Müller's *Law without law*: the core theorems
@@ -17,12 +19,12 @@ Two differences of setting run through everything.
 
 * Müller's computable measures `μ` appear here as *machine-computed* measures: `M T` for a
   monotone machine `T` with `IsBitMeasure fun x => (M T x).toReal`. His constant `2^{-K(μ)}` is
-  `2⁻¹ ^ w.length` for a program `w` with `Simulates U T w`. That every computable measure is
-  `M T` for some `T` (part of his Theorem 2.4) is not proved here.
+  `2⁻¹ ^ w.length` for a program `w` with `Simulates U T w`. Every lower semicomputable (in
+  particular every computable) measure is `M T` for some `T` by Levin's theorem
+  (`SOA.Solomonoff.Levin`), so this loses no generality.
 * His postulates use the *algorithmic prior* `P`, the Solomonoff normalisation of `M`. Here it is
-  `algPrior U` as a function on strings, with its transition probabilities `normCond`. It is not
-  constructed as a measure on infinite sequences, so events of infinite sequences are measured
-  on the fair-coin tape, the probability space on which `M U` is defined.
+  `algPrior U` as a function on strings, with its transition probabilities `normCond`, and as a
+  measure on infinite sequences, `algPriorMeasure U` (`SOA.Solomonoff.Muller.PriorMeasure`).
 
 ## Müller's numbered statements
 
@@ -30,8 +32,8 @@ Two differences of setting run through everything.
   `IsBitSemimeasure`, `cond`.
 * **Thm 2.3** (universal monotone machine). Earlier file: `universalMachine_universal`.
 * **Thm 2.4** (`M_T` enumerable; `M_U ≥ 2^{-K} m`). Earlier files, for `m = M T` only:
-  `lowerSemicomputable_M`, `Simulates.dominates`. That every enumerable semimeasure is some `M_T`
-  is not attempted.
+  `lowerSemicomputable_M`, `Simulates.dominates`. Conversely, every enumerable semimeasure is some
+  `M_T` (Levin): `exists_monoMachine_M_eq_iff`.
 * **Def. 2.5, Lemma 2.6** (universal mixtures). Not attempted.
 * **Solomonoff normalisation**, `P ≥ M`, `P(y | x) ≥ M(y | x)`. Proved, for one-letter `y`:
   `algPrior`, `M_le_algPrior`, `cond_singleton_le_normCond`,
@@ -52,10 +54,9 @@ Two differences of setting run through everything.
   `sum_expectedSqError_le`: `ae_tendsto_condBit_sub`, `ae_tendsto_sum_condBit`,
   `ae_tendsto_normCondBit_sub`, `Universal.ae_law_predictsAlong_M`,
   `Universal.ae_law_predictsAlong_algPrior`, `Universal.ae_law_tendsto_sum_condBit_M`.
-* **Thm 4.4** (asymptotic computability of statistics). Partial:
-  `Simulates.exists_measurableSet_predictsAlong`, `Universal.exists_measure_predictsAlong_ge`.
-  The convergence event, for the conditionals of `M` and of `P`, has probability at least
-  `2^{-K}` under the fair-coin input measure of `U`, not under `P` as a measure on sequences.
+* **Thm 4.4** (asymptotic computability of statistics). Proved under `P` as a measure on
+  sequences, for every lower semicomputable measure: `Universal.algPriorMeasure_predictsAlong_ge`
+  (and the tape-measure version `Simulates.exists_measurableSet_predictsAlong`).
 * **Def. 4.5, Obs. 4.6** (computational ontological models). Only the machine model that he
   gives as his example: a `MonoMachine` with `IsBitMeasure`, and `MonoMachine.law`. General
   countable Markov processes are not formalised.
@@ -67,9 +68,8 @@ Two differences of setting run through everything.
 
 Not available, and what each would need:
 
-* Theorem 4.4 under `P`: a `Measure Tape` with cylinder function `algPrior U` (a Kolmogorov or
-  Ionescu-Tulcea extension), and the transfer of `M ≤ P` from cylinders to the convergence
-  event, which Müller calls "elementary measure theory".
+* Continuations longer than one bit in Lemma 4.3 and Thm 5.2 (needs a block KL chain rule or a
+  merging-of-opinions theorem).
 * Theorem 5.2 for an arbitrary computational ontological model: that every computable Markov
   process on a countable state space with a computable read-out is the output law of a
   coin-driven monotone machine.
