@@ -1314,7 +1314,7 @@ theorem lateC_single_determines (d : List Signal) (t : Test)
 
 ```lean
 /-- **Late label: single-copy tests are as light as the content is complex.** For `ε > 0`, only
-finitely many contents `d` admit a test of weight `≥ ε` that matches exactly one late copy. -/
+finitely many contents `d` have a test of weight `≥ ε` that matches exactly one late copy. -/
 theorem lateC_single_finite (U : SOA.Solomonoff.MonoMachine Test) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
     {d : List Signal | ∃ t : Test, t.eval (lateC d true) = true ∧
       t.eval (lateC d false) = false ∧ ε ≤ testWeight U t}.Finite
@@ -1390,6 +1390,801 @@ theorem early_both_mix (n : ℕ) (c : List Signal) (W W' : ℝ≥0∞) :
       (censusMix ![W, W'] ![select (population n (earlyC c)) (Test.start [Signal.room true]).eval,
         select (population n (earlyC c)) (Test.both [Signal.room true] [Signal.room false]).eval])
       (earlyC c true) headsEv = (W + W') / (3 * W + 2 * W')
+```
+
+
+## `SOA/Decision.lean`
+
+```lean
+class `R`):
+```
+
+```lean
+/-- The egoistic expected payoff: the expectation of a world-dependent payoff `f` (what this
+copy receives in world `w`) under the posterior of bridge `b` given the history `h`. -/
+noncomputable def postExpect (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (f : W → ℝ≥0∞) : ℝ≥0∞ :=
+  (∫⁻ w, (∑ o, b.sel w o * K o h) * f w ∂μ) / joint μ b K h Set.univ
+```
+
+```lean
+/-- `postExpect` is the expectation for `post`: on an indicator it is the posterior probability. -/
+theorem postExpect_indicator_one (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    {E : Set W} (hE : MeasurableSet E) :
+    postExpect μ b K h (E.indicator 1) = post μ b K h E
+```
+
+```lean
+/-- World-prior value of the payoff `f` summed over copies, copy `o` in world `w` weighted by
+the bridge weight `b.sel w o`. -/
+noncomputable def careValue (μ : Measure W) (b : Bridge W O) (f : W → ℝ≥0∞) : ℝ≥0∞ :=
+  ∫⁻ w, (∑ o, b.sel w o) * f w ∂μ
+```
+
+```lean
+/-- **Total utility**: the world-prior expectation of the payoff summed over the existing
+copies `R w`. -/
+noncomputable def totalValue (μ : Measure W) (R : W → Finset O) (f : W → ℝ≥0∞) : ℝ≥0∞ :=
+  ∫⁻ w, ∑ _o ∈ R w, f w ∂μ
+```
+
+```lean
+/-- **Average utility**: the world-prior expectation of the mean payoff over the existing
+copies `R w` (worlds with no copy contribute `0`). -/
+noncomputable def averageValue (μ : Measure W) (R : W → Finset O) (f : W → ℝ≥0∞) : ℝ≥0∞ :=
+  ∫⁻ w, ((R w).card : ℝ≥0∞)⁻¹ * ∑ _o ∈ R w, f w ∂μ
+```
+
+```lean
+/-- **The bridge is a weighting of copies.** For a history `h` that every candidate observer
+shares (each copy is in the same situation, so their decisions are linked), the egoistic
+expected payoff under any bridge is the world-prior value of the payoff summed over copies
+with the bridge weights, normalised. -/
+theorem postExpect_of_shared (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞) (f : W → ℝ≥0∞) :
+    postExpect μ b K h f = careValue μ b f / careValue μ b 1
+```
+
+```lean
+/-- The fixed-address bridge weights every existing copy by `c`: its copy-weighted value is `c`
+times the total value. -/
+theorem careValue_addressBridge [DecidableEq O] (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞} (hc : c ≠ ∞)
+    (f : W → ℝ≥0∞) :
+    careValue μ (addressBridge (fun w o => o ∈ R w) c) f = c * totalValue μ R f
+```
+
+```lean
+/-- The census bridge weights each existing copy by `1/|R w|`: its copy-weighted value is the
+average value. -/
+theorem careValue_censusBridge [DecidableEq O] (μ : Measure W) (R : W → Finset O)
+    (f : W → ℝ≥0∞) :
+    careValue μ (censusBridge R) f = averageValue μ R f
+```
+
+```lean
+/-- **SIA egoist = total utilitarian (expectations).** -/
+theorem postExpect_addressBridge_of_shared [DecidableEq O] (μ : Measure W) (R : W → Finset O) {c : ℝ≥0∞}
+    (hc0 : c ≠ 0) (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k)
+    (hk0 : k ≠ 0) (hkt : k ≠ ∞) (f : W → ℝ≥0∞) :
+    postExpect μ (addressBridge (fun w o => o ∈ R w) c) K h f =
+      totalValue μ R f / totalValue μ R 1
+```
+
+```lean
+/-- **SSA egoist = average utilitarian (expectations).** -/
+theorem postExpect_censusBridge_of_shared [DecidableEq O] (μ : Measure W) (R : W → Finset O)
+    (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞)
+    (f : W → ℝ≥0∞) :
+    postExpect μ (censusBridge R) K h f = averageValue μ R f / averageValue μ R 1
+```
+
+```lean
+/-- A bet offered to every existing copy: if it accepts, a copy in world `w` receives `gain w`
+and pays `loss w`. Every copy is offered the same bet. -/
+structure Bet (W : Type*) where
+  /-- What an accepting copy receives in world `w`. -/
+  gain : W → ℝ≥0∞
+  /-- What an accepting copy pays in world `w`. -/
+  loss : W → ℝ≥0∞
+```
+
+```lean
+/-- The egoistic agent with bridge `b` and history `h` accepts: its expected gain exceeds its
+expected loss under its own posterior. -/
+def Bet.EgoAccepts (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    (β : Bet W) : Prop :=
+  postExpect μ b K h β.loss < postExpect μ b K h β.gain
+```
+
+```lean
+/-- The world-prior agent that weights copies by `b` accepts. -/
+def Bet.CareAccepts (μ : Measure W) (b : Bridge W O) (β : Bet W) : Prop :=
+  careValue μ b β.loss < careValue μ b β.gain
+```
+
+```lean
+/-- The total utilitarian accepts: accepting raises the expected total payoff of all copies. -/
+def Bet.TotalAccepts (μ : Measure W) (R : W → Finset O) (β : Bet W) : Prop :=
+  totalValue μ R β.loss < totalValue μ R β.gain
+```
+
+```lean
+/-- The average utilitarian accepts: accepting raises the expected mean payoff of the copies. -/
+def Bet.AverageAccepts (μ : Measure W) (R : W → Finset O) (β : Bet W) : Prop :=
+  averageValue μ R β.loss < averageValue μ R β.gain
+```
+
+```lean
+/-- **Every bridge egoist is a world-prior agent with a utility over copies**, the weights
+being the bridge weights (shared history, linked decisions). -/
+theorem egoAccepts_iff_of_shared (μ : Measure W) (b : Bridge W O) (K : O → H → ℝ≥0∞) (h : H)
+    {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞)
+    (hZ0 : careValue μ b 1 ≠ 0) (hZt : careValue μ b 1 ≠ ∞) (β : Bet W) :
+    β.EgoAccepts μ b K h ↔ β.CareAccepts μ b
+```
+
+```lean
+/-- **SIA egoist ≡ total utilitarian.** With a history every candidate shares, the
+fixed-address agent accepts exactly the bets that raise the expected total payoff. The side
+condition: the expected number of copies `totalValue μ R 1` is positive and finite. -/
+theorem egoAccepts_addressBridge_iff_of_shared [DecidableEq O] (μ : Measure W)
+    (R : W → Finset O) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (h : H)
+    {k : ℝ≥0∞} (hK : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞)
+    (hN0 : totalValue μ R 1 ≠ 0) (hNt : totalValue μ R 1 ≠ ∞) (β : Bet W) :
+    β.EgoAccepts μ (addressBridge (fun w o => o ∈ R w) c) K h ↔ β.TotalAccepts μ R
+```
+
+```lean
+/-- **SSA egoist ≡ average utilitarian.** With a history every candidate shares, the census
+agent accepts exactly the bets that raise the expected average payoff. The side condition:
+`averageValue μ R 1`, the probability that some copy exists, is positive and finite. -/
+theorem egoAccepts_censusBridge_iff_of_shared [DecidableEq O] (μ : Measure W)
+    (R : W → Finset O) (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hK : ∀ o, K o h = k)
+    (hk0 : k ≠ 0) (hkt : k ≠ ∞) (hN0 : averageValue μ R 1 ≠ 0) (hNt : averageValue μ R 1 ≠ ∞)
+    (β : Bet W) :
+    β.EgoAccepts μ (censusBridge R) K h ↔ β.AverageAccepts μ R
+```
+
+```lean
+/-- The egoistic expected payoff of the observer `o` from the bare fact "I am `o`". -/
+noncomputable def labelExpect (μ : Measure W) (b : Bridge W O) (o : O) (f : W → ℝ≥0∞) :
+    ℝ≥0∞ :=
+  (∫⁻ w, b.sel w o * f w ∂μ) / ∫⁻ w, b.sel w o ∂μ
+```
+
+```lean
+/-- For a history only `o` can have, the life history cancels from the expected payoff, as it
+does from the posterior (`post_eq_labelPost_of_exclusive`). -/
+theorem postExpect_eq_labelExpect_of_exclusive (μ : Measure W) (b : Bridge W O)
+    (K : O → H → ℝ≥0∞) (o : O) (h : H) (hx : Exclusive K o h) (f : W → ℝ≥0∞) :
+    postExpect μ b K h f = labelExpect μ b o f
+```
+
+```lean
+/-- Summed over all candidate observers, the egoistic numerators are the copy-weighted value. -/
+theorem sum_lintegral_sel_mul (μ : Measure W) (b : Bridge W O)
+    (hb : ∀ o, Measurable fun w => b.sel w o) {f : W → ℝ≥0∞} (hf : Measurable f) :
+    ∑ o, ∫⁻ w, b.sel w o * f w ∂μ = careValue μ b f
+```
+
+```lean
+/-- **Labelled egoist ≡ copy-weighted world-prior agent, for symmetric positions.** If the
+bet looks the same from every candidate observer's position (`hsg`, `hsl`), the egoist who
+knows it is `o` accepts exactly the bets the bridge-weighted world-prior agent accepts. -/
+theorem egoAccepts_iff_of_exclusive_of_symmetric (μ : Measure W) (b : Bridge W O)
+    (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (o : O) (h : H)
+    (hx : Exclusive K o h) (hZ0 : ∫⁻ w, b.sel w o ∂μ ≠ 0) (hZt : ∫⁻ w, b.sel w o ∂μ ≠ ∞)
+    (β : Bet W) (hg : Measurable β.gain) (hl : Measurable β.loss)
+    (hsg : ∀ o', ∫⁻ w, b.sel w o' * β.gain w ∂μ = ∫⁻ w, b.sel w o * β.gain w ∂μ)
+    (hsl : ∀ o', ∫⁻ w, b.sel w o' * β.loss w ∂μ = ∫⁻ w, b.sel w o * β.loss w ∂μ) :
+    β.EgoAccepts μ b K h ↔ β.CareAccepts μ b
+```
+
+```lean
+/-- The census bridge on a measurable reference class is measurable in the world. -/
+theorem measurable_censusBridge_sel [DecidableEq O] (R : W → Finset O)
+    (hR : ∀ o, MeasurableSet {w | o ∈ R w}) (o : O) :
+    Measurable fun w => (censusBridge R).sel w o
+```
+
+```lean
+/-- The fixed-address bridge on a measurable reference class is measurable in the world. -/
+theorem measurable_addressBridge_sel [DecidableEq O] (R : W → Finset O) (hR : ∀ o, MeasurableSet {w | o ∈ R w})
+    (c : ℝ≥0∞) (o : O) :
+    Measurable fun w => (addressBridge (fun w o => o ∈ R w) c).sel w o
+```
+
+```lean
+/-- **SIA egoist ≡ total utilitarian, after the label.** -/
+theorem egoAccepts_addressBridge_iff_of_exclusive [DecidableEq O] (μ : Measure W)
+    (R : W → Finset O) (hR : ∀ o, MeasurableSet {w | o ∈ R w}) {c : ℝ≥0∞} (hc0 : c ≠ 0)
+    (hc : c ≠ ∞) (K : O → H → ℝ≥0∞) (o : O) (h : H) (hx : Exclusive K o h)
+    (hZ0 : μ {w | o ∈ R w} ≠ 0) (hZt : μ {w | o ∈ R w} ≠ ∞)
+    (β : Bet W) (hg : Measurable β.gain) (hl : Measurable β.loss)
+    (hsg : ∀ o', ∫⁻ w in {w | o' ∈ R w}, β.gain w ∂μ = ∫⁻ w in {w | o ∈ R w}, β.gain w ∂μ)
+    (hsl : ∀ o', ∫⁻ w in {w | o' ∈ R w}, β.loss w ∂μ = ∫⁻ w in {w | o ∈ R w}, β.loss w ∂μ) :
+    β.EgoAccepts μ (addressBridge (fun w o => o ∈ R w) c) K h ↔ β.TotalAccepts μ R
+```
+
+```lean
+/-- **SSA egoist ≡ average utilitarian, after the label.** -/
+theorem egoAccepts_censusBridge_iff_of_exclusive [DecidableEq O] (μ : Measure W)
+    (R : W → Finset O) (hR : ∀ o, MeasurableSet {w | o ∈ R w}) (K : O → H → ℝ≥0∞) (o : O)
+    (h : H) (hx : Exclusive K o h) (hZ0 : ∫⁻ w, (censusBridge R).sel w o ∂μ ≠ 0)
+    (hZt : ∫⁻ w, (censusBridge R).sel w o ∂μ ≠ ∞)
+    (β : Bet W) (hg : Measurable β.gain) (hl : Measurable β.loss)
+    (hsg : ∀ o', ∫⁻ w, (censusBridge R).sel w o' * β.gain w ∂μ =
+      ∫⁻ w, (censusBridge R).sel w o * β.gain w ∂μ)
+    (hsl : ∀ o', ∫⁻ w, (censusBridge R).sel w o' * β.loss w ∂μ =
+      ∫⁻ w, (censusBridge R).sel w o * β.loss w ∂μ) :
+    β.EgoAccepts μ (censusBridge R) K h ↔ β.AverageAccepts μ R
+```
+
+```lean
+/-- The egoistic expected payoff of the coin bet `u` to an observer with history `h`, under
+the posterior of bridge `b`. -/
+def postEV (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) (u : Coin → ℚ) : ℚ :=
+  (∑ w, weight b K h w * u w.coin) / likelihood b K h
+```
+
+```lean
+/-- `postEV` is the expectation for `post`: the ticket paying `1` on heads is worth `post`. -/
+theorem postEV_heads (b : Bridge) (K : Side → Hist → ℚ) (h : Hist) :
+    postEV b K h (fun c => if c = .H then 1 else 0) = post b K h
+```
+
+```lean
+/-- World-prior expectation of the **total** payoff of the bet, summed over the existing
+copies (`1/4` per world). -/
+def totalEV (u : Coin → ℚ) : ℚ :=
+  ∑ w : World, (1 / 4) * ∑ _r ∈ occupants w, u w.coin
+```
+
+```lean
+/-- World-prior expectation of the **average** payoff of the bet over the existing copies. -/
+def averageEV (u : Coin → ℚ) : ℚ :=
+  ∑ w : World, (1 / 4) * (((occupants w).card : ℚ)⁻¹ * ∑ _r ∈ occupants w, u w.coin)
+```
+
+```lean
+theorem totalEV_eq (u : Coin → ℚ) : totalEV u = u .H / 2 + u .T
+```
+
+```lean
+theorem averageEV_eq (u : Coin → ℚ) : averageEV u = (u .H + u .T) / 2
+```
+
+```lean
+/-- **An egoist bets at its bridge's probability.** For any bridge and any history only the
+`A`-observer can have (after the room label, or a whole Amsterdam childhood), the expected
+payoff of every coin bet is `p · u H + (1 - p) · u T` with `p = labelPost b`. -/
+theorem postEV_eq_of_A_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
+    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0) (u : Coin → ℚ) :
+    postEV b K h u = labelPost b * u .H + (1 - labelPost b) * u .T
+```
+
+```lean
+/-- **The same before the label**, for symmetric bridges: the observers share the history. -/
+theorem postEV_eq_of_shared (b : Bridge) (hs : b.Symmetric) (K : Side → Hist → ℚ) (h : Hist)
+    (hAB : K .A h = K .B h) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0)
+    (u : Coin → ℚ) :
+    postEV b K h u = labelPost b * u .H + (1 - labelPost b) * u .T
+```
+
+```lean
+/-- World-prior expectation of the payoff summed over existing copies, copy `r` in world `w`
+weighted by the bridge weight `b.sel w r`. -/
+def careEV (b : Bridge) (u : Coin → ℚ) : ℚ :=
+  ∑ w : World, (1 / 4) * ∑ r ∈ occupants w, b.sel w r * u w.coin
+```
+
+```lean
+/-- For a symmetric bridge, the copy-weighted world-prior agent bets at the bridge's
+probability. -/
+theorem careEV_div_careEV_one (b : Bridge) (hs : b.Symmetric)
+    (hpos : sHA b + sTA b + sTB b ≠ 0) (u : Coin → ℚ) :
+    careEV b u / careEV b 1 = labelPost b * u .H + (1 - labelPost b) * u .T
+```
+
+```lean
+/-- **The utility that makes a symmetric bridge's probabilities the right betting odds** is the
+bridge-weighted sum of payoffs over copies: the egoist with an `A`-only history decides
+exactly as the world-prior agent maximising `careEV b`. -/
+theorem postEV_eq_careEV_div_of_A_history (b : Bridge) (hs : b.Symmetric) (K : Side → Hist → ℚ)
+    (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0)
+    (u : Coin → ℚ) :
+    postEV b K h u = careEV b u / careEV b 1
+```
+
+```lean
+/-- The slot bridge weights every copy by `1/2`: its copy-weighted utility is half the total. -/
+theorem careEV_slot (u : Coin → ℚ) : careEV slot u = totalEV u / 2
+```
+
+```lean
+/-- The census bridge weights each copy by `1/(number of copies)`: its copy-weighted utility is
+the average. -/
+theorem careEV_census (u : Coin → ℚ) : careEV census u = averageEV u
+```
+
+```lean
+theorem slot_sum_ne_zero : sHA slot + sTA slot + sTB slot ≠ 0
+```
+
+```lean
+theorem census_sum_ne_zero : sHA census + sTA census + sTB census ≠ 0
+```
+
+```lean
+/-- **Slot (SIA) egoist = total utilitarian**, after the label: the egoistic expected payoff
+is `2/3` of the expected total payoff, for every coin bet. -/
+theorem postEV_slot_of_A_history (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
+    postEV slot K h u = 2 / 3 * totalEV u
+```
+
+```lean
+/-- **Census (SSA) egoist = average utilitarian**, after the label: the egoistic expected
+payoff is the expected average payoff, for every coin bet. -/
+theorem postEV_census_of_A_history (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
+    postEV census K h u = averageEV u
+```
+
+```lean
+/-- Slot egoist = total utilitarian before the label. -/
+theorem postEV_slot_of_shared (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h)
+    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
+    postEV slot K h u = 2 / 3 * totalEV u
+```
+
+```lean
+/-- Census egoist = average utilitarian before the label. -/
+theorem postEV_census_of_shared (K : Side → Hist → ℚ) (h : Hist) (hAB : K .A h = K .B h)
+    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
+    postEV census K h u = averageEV u
+```
+
+```lean
+/-- **Same preferences over bets**: the slot egoist prefers `v` to `u` exactly when `v` has the
+larger expected total payoff. -/
+theorem postEV_slot_lt_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0)
+    (u v : Coin → ℚ) :
+    postEV slot K h u < postEV slot K h v ↔ totalEV u < totalEV v
+```
+
+```lean
+/-- The census egoist prefers `v` to `u` exactly when `v` has the larger expected average
+payoff. -/
+theorem postEV_census_lt_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (u v : Coin → ℚ) :
+    postEV census K h u < postEV census K h v ↔ averageEV u < averageEV v
+```
+
+```lean
+/-- **Accepted bets coincide (slot / total).** Refusing pays `0`. -/
+theorem zero_lt_postEV_slot_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
+    0 < postEV slot K h u ↔ 0 < totalEV u
+```
+
+```lean
+/-- **Accepted bets coincide (census / average).** -/
+theorem zero_lt_postEV_census_iff (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (u : Coin → ℚ) :
+    0 < postEV census K h u ↔ 0 < averageEV u
+```
+
+```lean
+/-- **`P_L` mixes the utilities.** Under the mixture of slot code (weight `a`) and census code
+(weight `c`), the egoistic expected payoff is a positive multiple of `a·Total + 2c·Average`: the
+mixture agent is a world-prior agent with that mixed utility. -/
+theorem postEV_mix_slot_census_of_A_history (a c : ℚ) (hc : 0 ≤ c) (hac : 0 < a + c)
+    (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0) (hA : K .A h ≠ 0) (u : Coin → ℚ) :
+    postEV (mix a c slot census) K h u =
+      2 * (a * totalEV u + 2 * c * averageEV u) / (3 * a + 4 * c)
+```
+
+```lean
+/-- A ticket that pays `1` if the coin landed heads, bought at price `p`. -/
+def ticket (p : ℚ) : Coin → ℚ
+  | .H => 1 - p
+  | .T => -p
+```
+
+```lean
+theorem postEV_ticket_of_A_history (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
+    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0) (p : ℚ) :
+    postEV b K h (ticket p) = labelPost b - p
+```
+
+```lean
+/-- **An egoist bets at its probabilities** (Stuart's answer to Signer): it buys the heads
+ticket exactly when the price is below its bridge's `P(H)`. -/
+theorem zero_lt_postEV_ticket_iff (b : Bridge) (K : Side → Hist → ℚ) (h : Hist)
+    (hB : K .B h = 0) (hA : K .A h ≠ 0) (hpos : sHA b + sTA b + sTB b ≠ 0) (p : ℚ) :
+    0 < postEV b K h (ticket p) ↔ p < labelPost b
+```
+
+```lean
+/-- The census egoist (Beauty) buys the heads ticket below `1/2` (odds `1:1`), the slot egoist
+(the Sailor's child) below `1/3` (odds `1:2` on `H:T`). -/
+theorem ticket_census_slot (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) (p : ℚ) :
+    (0 < postEV census K h (ticket p) ↔ p < 1 / 2) ∧
+      (0 < postEV slot K h (ticket p) ↔ p < 1 / 3)
+```
+
+```lean
+/-- The same break-even prices from the world-prior side: `1/3` for total, `1/2` for average
+utility. -/
+theorem ticket_total_average (p : ℚ) :
+    (0 < totalEV (ticket p) ↔ p < 1 / 3) ∧ (0 < averageEV (ticket p) ↔ p < 1 / 2)
+```
+
+```lean
+/-- Among all copies, over the world prior, the expected fraction that see heads is `1/3`:
+the slot probability is a frequency over copies. -/
+theorem totalEV_heads_div_totalEV_one :
+    totalEV (fun c => if c = .H then 1 else 0) / totalEV 1 = 1 / 3
+```
+
+```lean
+/-- Per world, the census probability is the heads frequency `1/2`. -/
+theorem averageEV_heads_div_averageEV_one :
+    averageEV (fun c => if c = .H then 1 else 0) / averageEV 1 = 1 / 2
+```
+
+```lean
+/-- The bet "win `1` on heads, lose `3/4` on tails", offered to every copy. -/
+def disputedBet : Coin → ℚ
+  | .H => 1
+  | .T => -(3 / 4)
+```
+
+```lean
+/-- **Where the egoistic census agent and the total utilitarian part.** After the label, the
+census egoist expects `+1/8` from `disputedBet` and accepts; summed over all copies the bet
+loses `1/4` per experiment, so the total utilitarian refuses (and so does the slot egoist, who
+expects `-1/6`). This is Signer's worry made exact: the halfer Beauties who all accept are,
+together, losing money, while each one's expected share is positive because each world counts
+once in the average. -/
+theorem census_accepts_total_rejects (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) :
+    postEV census K h disputedBet = 1 / 8 ∧ totalEV disputedBet = -(1 / 4) ∧
+      postEV slot K h disputedBet = -(1 / 6) ∧ averageEV disputedBet = 1 / 8
+```
+
+```lean
+/-- So the census egoist is *not* a total utilitarian: no `A`-history makes their accepted
+bets agree. -/
+theorem not_forall_census_iff_total (K : Side → Hist → ℚ) (h : Hist) (hB : K .B h = 0)
+    (hA : K .A h ≠ 0) :
+    ¬ ∀ u, (0 < postEV census K h u ↔ 0 < totalEV u)
+```
+
+```lean
+/-- The room plaque: history `r'` ("the plaque reads `r'`") is had only by the observer at
+`r'`. -/
+noncomputable def plaque : Side → Side → ℝ≥0∞ := fun r r' => if r = r' then 1 else 0
+```
+
+```lean
+theorem plaque_exclusive (r : Side) : General.Exclusive plaque r r
+```
+
+```lean
+/-- A coin bet with nonnegative gain and loss, as a `General.Bet` on worlds. -/
+def coinBet (g l : Coin → ℝ≥0∞) : General.Bet World := ⟨fun w => g w.coin, fun w => l w.coin⟩
+```
+
+```lean
+theorem setLIntegral_occupants (g : Coin → ℝ≥0∞) (r : Side) :
+    ∫⁻ w in {w | r ∈ occupants w}, g w.coin ∂prior = 4⁻¹ * (g .H + 2 * g .T)
+```
+
+```lean
+theorem lintegral_censusBridge_occupants (g : Coin → ℝ≥0∞) (r : Side) :
+    ∫⁻ w, (General.censusBridge occupants).sel w r * g w.coin ∂prior =
+      4⁻¹ * (g .H + g .T)
+```
+
+```lean
+theorem prior_A_occupied : prior {w | Side.A ∈ occupants w} = 4⁻¹ * 3
+```
+
+```lean
+/-- **SIA egoist ≡ total utilitarian, in the incubator after the label**: the general theorem
+`General.egoAccepts_addressBridge_iff_of_exclusive` applies to every coin bet. -/
+theorem incubator_egoAccepts_address_iff (g l : Coin → ℝ≥0∞) :
+    (coinBet g l).EgoAccepts prior (General.addressBridge (fun w r => r ∈ occupants w) 1)
+        plaque .A ↔ (coinBet g l).TotalAccepts prior occupants
+```
+
+```lean
+/-- **SSA egoist ≡ average utilitarian, in the incubator after the label.** -/
+theorem incubator_egoAccepts_census_iff (g l : Coin → ℝ≥0∞) :
+    (coinBet g l).EgoAccepts prior (General.censusBridge occupants) plaque .A ↔
+      (coinBet g l).AverageAccepts prior occupants
+```
+
+```lean
+/-- `disputedBet` scaled by `4`: win `4` on heads, lose `3` on tails. -/
+def disputedGain : Coin → ℝ≥0∞
+  | .H => 4
+  | .T => 0
+```
+
+```lean
+/-- `disputedBet` scaled by `4`: what is paid. -/
+def disputedLoss : Coin → ℝ≥0∞
+  | .H => 0
+  | .T => 3
+```
+
+```lean
+/-- **The disagreement in `SOA.General`'s own terms**: the labelled census egoist accepts the
+bet, the labelled address (SIA) egoist refuses it, and these are exactly the average and the
+total utilitarian's verdicts. -/
+theorem incubator_census_accepts_address_rejects :
+    (coinBet disputedGain disputedLoss).EgoAccepts prior (General.censusBridge occupants)
+        plaque .A ∧
+      (coinBet disputedGain disputedLoss).AverageAccepts prior occupants ∧
+      ¬ (coinBet disputedGain disputedLoss).EgoAccepts prior
+        (General.addressBridge (fun w r => r ∈ occupants w) 1) plaque .A ∧
+      ¬ (coinBet disputedGain disputedLoss).TotalAccepts prior occupants
+```
+
+
+## `SOA/Duplication.lean`
+
+```lean
+/-- Before the label: the joint posterior that the world lies in `E` and that I am `o`, for a
+history every observer shares. -/
+noncomputable def cellPost (μ : Measure W) (b : Bridge W O) (E : Set W) (o : O) : ℝ≥0∞ :=
+  (∫⁻ w in E, b.sel w o ∂μ) / ∫⁻ w, ∑ o', b.sel w o' ∂μ
+```
+
+```lean
+/-- Before the label: the probability that I am `o`. -/
+noncomputable def labelProb (μ : Measure W) (b : Bridge W O) (o : O) : ℝ≥0∞ :=
+  cellPost μ b Set.univ o
+```
+
+```lean
+/-- Before the label: the posterior of `E` for a history every observer shares. -/
+noncomputable def preLabelPost (μ : Measure W) (b : Bridge W O) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, ∑ o, b.sel w o ∂μ) / ∫⁻ w, ∑ o, b.sel w o ∂μ
+```
+
+```lean
+/-- A history every observer has with the same weight `k` gives the pre-label posterior. -/
+theorem post_eq_preLabelPost_of_shared (μ : Measure W) (b : Bridge W O)
+    (K : O → H → ℝ≥0∞) (h : H) {k : ℝ≥0∞} (hk : ∀ o, K o h = k) (hk0 : k ≠ 0) (hkt : k ≠ ∞)
+    (E : Set W) :
+    post μ b K h E = preLabelPost μ b E
+```
+
+```lean
+/-- Before the label, the posterior of `E` is the sum of the cells over the labels. -/
+theorem preLabelPost_eq_sum_cellPost (μ : Measure W) (b : Bridge W O)
+    (hb : ∀ o, Measurable fun w => b.sel w o) (E : Set W) :
+    preLabelPost μ b E = ∑ o, cellPost μ b E o
+```
+
+```lean
+/-- `P(o) · P(E | o) = P(E, o)`. -/
+theorem labelProb_mul_labelPost (μ : Measure W) (b : Bridge W O) (o : O)
+    (ht : ∫⁻ w, b.sel w o ∂μ ≠ ∞) (E : Set W) :
+    labelProb μ b o * labelPost μ b o E = cellPost μ b E o
+```
+
+```lean
+/-- **No martingale violation within a bridge.** Before the label, the posterior of `E` is
+the average of the posteriors after the label, weighted by the probabilities of the labels. -/
+theorem preLabelPost_eq_sum_labelProb_mul_labelPost (μ : Measure W) (b : Bridge W O)
+    (hb : ∀ o, Measurable fun w => b.sel w o) (ht : ∀ o, ∫⁻ w, b.sel w o ∂μ ≠ ∞)
+    (E : Set W) :
+    preLabelPost μ b E = ∑ o, labelProb μ b o * labelPost μ b o E
+```
+
+```lean
+/-- The label probabilities sum to one. -/
+theorem sum_labelProb (μ : Measure W) (b : Bridge W O)
+    (hb : ∀ o, Measurable fun w => b.sel w o) (h0 : ∫⁻ w, ∑ o, b.sel w o ∂μ ≠ 0)
+    (ht : ∫⁻ w, ∑ o, b.sel w o ∂μ ≠ ∞) :
+    ∑ o, labelProb μ b o = 1
+```
+
+```lean
+/-- The occupants: heads, room `A` only; tails, both rooms. -/
+def occupants : Coin → Finset Side
+  | .H => {.A}
+  | .T => Finset.univ
+```
+
+```lean
+/-- The fair coin. -/
+noncomputable abbrev prior : Measure Coin := uniform Coin
+```
+
+```lean
+/-- The census bridge (SSA with reference class the occupants). -/
+noncomputable def census : General.Bridge Coin Side := censusBridge occupants
+```
+
+```lean
+/-- The slot bridge: a fixed address for each room, halting when the room is empty (SIA). -/
+noncomputable def slot : General.Bridge Coin Side :=
+  addressBridge (fun c r => r ∈ occupants c) 1
+```
+
+```lean
+/-- Heads. -/
+def heads : Set Coin := {.H}
+```
+
+```lean
+/-- Each outcome of the fair coin has probability `1/2`. -/
+theorem prior_singleton (c : Coin) : prior {c} = 2⁻¹
+```
+
+```lean
+/-- Tails. -/
+def tails : Set Coin := {.T}
+```
+
+```lean
+/-- Every bridge on the finite world `Coin` is measurable. -/
+theorem measurable_sel (b : General.Bridge Coin Side) (r : Side) :
+    Measurable fun c => b.sel c r
+```
+
+```lean
+/-- Integrals against the fair coin are averages. -/
+theorem lintegral_prior (g : Coin → ℝ≥0∞) : ∫⁻ c, g c ∂prior = (g .H + g .T) * 2⁻¹
+```
+
+```lean
+theorem cellPost_census_heads_A : cellPost prior census heads .A = 2⁻¹
+```
+
+```lean
+theorem cellPost_census_tails_A : cellPost prior census tails .A = 4⁻¹
+```
+
+```lean
+theorem cellPost_census_tails_B : cellPost prior census tails .B = 4⁻¹
+```
+
+```lean
+theorem cellPost_census_heads_B : cellPost prior census heads .B = 0
+```
+
+```lean
+theorem preLabelPost_census_heads : preLabelPost prior census heads = 2⁻¹
+```
+
+```lean
+theorem labelPost_census_A_heads : General.labelPost prior census .A heads = 2 / 3
+```
+
+```lean
+theorem labelPost_census_B_heads : General.labelPost prior census .B heads = 0
+```
+
+```lean
+theorem labelProb_census_A : labelProb prior census .A = 3 / 4
+```
+
+```lean
+theorem labelProb_census_B : labelProb prior census .B = 4⁻¹
+```
+
+```lean
+theorem cellPost_slot_heads_A : cellPost prior slot heads .A = 3⁻¹
+```
+
+```lean
+theorem cellPost_slot_tails_A : cellPost prior slot tails .A = 3⁻¹
+```
+
+```lean
+theorem cellPost_slot_tails_B : cellPost prior slot tails .B = 3⁻¹
+```
+
+```lean
+theorem cellPost_slot_heads_B : cellPost prior slot heads .B = 0
+```
+
+```lean
+theorem preLabelPost_slot_heads : preLabelPost prior slot heads = 3⁻¹
+```
+
+```lean
+theorem labelPost_slot_A_heads : General.labelPost prior slot .A heads = 2⁻¹
+```
+
+```lean
+theorem labelPost_slot_B_heads : General.labelPost prior slot .B heads = 0
+```
+
+```lean
+theorem labelProb_slot_A : labelProb prior slot .A = 2 / 3
+```
+
+```lean
+theorem labelProb_slot_B : labelProb prior slot .B = 3⁻¹
+```
+
+```lean
+/-- **Census, before the label**: for any history both copies share, `P(H) = 1/2`. -/
+theorem post_census_heads_of_shared {k : ℝ≥0∞} (hk : ∀ r, K r h = k) (hk0 : k ≠ 0)
+    (hkt : k ≠ ∞) : General.post prior census K h heads = 2⁻¹
+```
+
+```lean
+/-- **Census, after seeing room `A`**: for any history only the room-`A` observer can have,
+`P(H) = 2/3`. -/
+theorem post_census_heads_of_exclusive (hx : Exclusive K .A h) :
+    General.post prior census K h heads = 2 / 3
+```
+
+```lean
+/-- **Slot, before the label**: for any history both copies share, `P(H) = 1/3`. -/
+theorem post_slot_heads_of_shared {k : ℝ≥0∞} (hk : ∀ r, K r h = k) (hk0 : k ≠ 0)
+    (hkt : k ≠ ∞) : General.post prior slot K h heads = 3⁻¹
+```
+
+```lean
+/-- **Slot, after seeing room `A`**: for any history only the room-`A` observer can have,
+`P(H) = 1/2`. -/
+theorem post_slot_heads_of_exclusive (hx : Exclusive K .A h) :
+    General.post prior slot K h heads = 2⁻¹
+```
+
+```lean
+/-- A history both copies share (Monday, before the label) and one only the room-`A` copy has
+(the label `A`): the hypotheses of the four theorems above are satisfiable. -/
+def roomLife : Side → Option Side → ℝ≥0∞
+  | _, none => 1
+  | r, some r' => if r = r' then 1 else 0
+```
+
+```lean
+theorem roomLife_shared (r : Side) : roomLife r none = 1
+```
+
+```lean
+theorem exclusive_roomLife_A : Exclusive roomLife .A (some .A)
+```
+
+```lean
+/-- **Census**: `1/2 = P(A) · 2/3 + P(B) · 0` with `P(A) = 3/4`, `P(B) = 1/4`. -/
+theorem preLabelPost_census_heads_eq_average :
+    preLabelPost prior census heads =
+      labelProb prior census .A * General.labelPost prior census .A heads +
+        labelProb prior census .B * General.labelPost prior census .B heads
+```
+
+```lean
+/-- **Slot**: `1/3 = P(A) · 1/2 + P(B) · 0` with `P(A) = 2/3`, `P(B) = 1/3`. -/
+theorem preLabelPost_slot_heads_eq_average :
+    preLabelPost prior slot heads =
+      labelProb prior slot .A * General.labelPost prior slot .A heads +
+        labelProb prior slot .B * General.labelPost prior slot .B heads
+```
+
+```lean
+/-- The census average with the numbers filled in. -/
+theorem census_average_values :
+    (2⁻¹ : ℝ≥0∞) = 3 / 4 * (2 / 3) + 4⁻¹ * 0
+```
+
+```lean
+/-- The slot average with the numbers filled in. -/
+theorem slot_average_values :
+    (3⁻¹ : ℝ≥0∞) = 2 / 3 * 2⁻¹ + 3⁻¹ * 0
 ```
 
 
@@ -2576,6 +3371,684 @@ principle says nothing about it: the thirder verdict for the Sailor needs the sw
 inadmissible for him and admissible for Beauty, i.e. the complexity clause in `L`. -/
 theorem sailor_hasCounterpart (n : ℕ) :
     ∃ f ∈ (Set.univ : Set (ℕ × Side → ℕ × Side)), HasCounterpart divergentLives f (n, .A)
+```
+
+
+## `SOA/Shadow.lean`
+
+```lean
+/-- Solomonoff's normalisation of a semimeasure `ν` on finite strings: at every step the
+continuation probabilities are renormalised over the symbols that continue the stream, so the
+mass that a semimeasure loses when its output stops is spread back over the continuations. -/
+noncomputable def normalize (ν : List α → ℝ) : List α → ℝ
+  | [] => 1
+  | a :: h => ν [a] / (∑ b, ν [b]) * normalize (fun t => ν (a :: t)) h
+```
+
+```lean
+theorem normalize_nil (ν : List α → ℝ) : normalize ν [] = 1 := rfl
+```
+
+```lean
+theorem normalize_append_singleton (ν : List α → ℝ) (h : List α) (a : α) :
+    normalize ν (h ++ [a]) = normalize ν h * (ν (h ++ [a]) / ∑ b, ν (h ++ [b]))
+```
+
+```lean
+/-- The normalised semimeasure loses no mass. -/
+theorem sum_normalize_append_singleton (ν : List α → ℝ) (h : List α)
+    (hν : ∑ b, ν (h ++ [b]) ≠ 0) :
+    ∑ a, normalize ν (h ++ [a]) = normalize ν h
+```
+
+```lean
+/-- A catastrophe model. The world parameter `θ : Θ` has prior `prior`. In each epoch an observer
+in world `θ` dies with probability `risk θ` (her stream ends); otherwise she survives and
+observes `a : α` with probability `obs θ a`. The survival-only model of the anthropic-shadow
+argument is the case where `obs θ` does not depend on `θ` (for instance `α = Unit`). -/
+structure Model (Θ α : Type*) [Fintype Θ] [Fintype α] where
+  /-- Prior weight of world `θ`. -/
+  prior : Θ → ℝ
+  /-- Prior weights are nonnegative. -/
+  prior_nonneg : ∀ θ, 0 ≤ prior θ
+  /-- The prior is a probability distribution. -/
+  sum_prior : ∑ θ, prior θ = 1
+  /-- Probability of catastrophe (death of the observer) per epoch in world `θ`. -/
+  risk : Θ → ℝ
+  /-- Risks are nonnegative. -/
+  risk_nonneg : ∀ θ, 0 ≤ risk θ
+  /-- Risks are at most one. -/
+  risk_le_one : ∀ θ, risk θ ≤ 1
+  /-- Law of the observation made by a survivor in world `θ`. -/
+  obs : Θ → α → ℝ
+  /-- Observation probabilities are nonnegative. -/
+  obs_nonneg : ∀ θ a, 0 ≤ obs θ a
+  /-- Each observation law is a probability distribution. -/
+  sum_obs : ∀ θ, ∑ a, obs θ a = 1
+```
+
+```lean
+/-- Survival probability per epoch. -/
+def surv (θ : Θ) : ℝ := 1 - m.risk θ
+```
+
+```lean
+theorem surv_nonneg (θ : Θ) : 0 ≤ m.surv θ := sub_nonneg.2 (m.risk_le_one θ)
+```
+
+```lean
+theorem surv_le_one (θ : Θ) : m.surv θ ≤ 1 := sub_le_self _ (m.risk_nonneg θ)
+```
+
+```lean
+/-- Likelihood of the observations `h` in world `θ`, given survival. -/
+def lik (θ : Θ) (h : List α) : ℝ := (h.map (m.obs θ)).prod
+```
+
+```lean
+/-- World `θ`'s stream semimeasure: the probability that the observer survives `|h|` epochs and
+observes `h`. -/
+def stream (θ : Θ) (h : List α) : ℝ := m.surv θ ^ h.length * m.lik θ h
+```
+
+```lean
+/-- SOA's semimeasure over the observer's stream: the prior mixture of the worlds' streams. -/
+def mass (h : List α) : ℝ := ∑ θ, m.prior θ * m.stream θ h
+```
+
+```lean
+/-- SOA's (unnormalised) posterior `P(θ | h) = π(θ) ν_θ(h) / M(h)`. -/
+noncomputable def post (h : List α) (θ : Θ) : ℝ := m.prior θ * m.stream θ h / m.mass h
+```
+
+```lean
+/-- SOA's predictive probability `M(h ++ h') / M(h)`. -/
+noncomputable def cond (h h' : List α) : ℝ := m.mass (h ++ h') / m.mass h
+```
+
+```lean
+/-- SOA's probability of surviving the next epoch after `h`. -/
+noncomputable def survNext (h : List α) : ℝ := ∑ a, m.cond h [a]
+```
+
+```lean
+/-- Per-world normalised mixture: normalise each world's stream, then mix by the prior. -/
+noncomputable def normMass (h : List α) : ℝ := ∑ θ, m.prior θ * normalize (m.stream θ) h
+```
+
+```lean
+/-- Posterior on `θ` under the per-world normalised mixture. -/
+noncomputable def normPost (h : List α) (θ : Θ) : ℝ :=
+  m.prior θ * normalize (m.stream θ) h / m.normMass h
+```
+
+```lean
+/-- Predictive probability under the per-world normalised mixture. -/
+noncomputable def normCond (h h' : List α) : ℝ := m.normMass (h ++ h') / m.normMass h
+```
+
+```lean
+/-- Predictive probability under Solomonoff's normalisation of the mixture `M` itself. -/
+noncomputable def globalCond (h h' : List α) : ℝ :=
+  normalize m.mass (h ++ h') / normalize m.mass h
+```
+
+```lean
+theorem prior_ne_zero_exists : ∃ θ, m.prior θ ≠ 0
+```
+
+```lean
+theorem lik_nil (θ : Θ) : m.lik θ [] = 1 := rfl
+```
+
+```lean
+theorem lik_append_singleton (θ : Θ) (h : List α) (a : α) :
+    m.lik θ (h ++ [a]) = m.lik θ h * m.obs θ a
+```
+
+```lean
+theorem lik_nonneg (θ : Θ) (h : List α) : 0 ≤ m.lik θ h
+```
+
+```lean
+theorem stream_nonneg (θ : Θ) (h : List α) : 0 ≤ m.stream θ h
+```
+
+```lean
+theorem stream_append_singleton (θ : Θ) (h : List α) (a : α) :
+    m.stream θ (h ++ [a]) = m.stream θ h * (m.surv θ * m.obs θ a)
+```
+
+```lean
+theorem sum_stream_append_singleton (θ : Θ) (h : List α) :
+    ∑ a, m.stream θ (h ++ [a]) = m.surv θ * m.stream θ h
+```
+
+```lean
+theorem mass_nonneg (h : List α) : 0 ≤ m.mass h
+```
+
+```lean
+theorem post_nonneg (h : List α) (θ : Θ) : 0 ≤ m.post h θ
+```
+
+```lean
+theorem sum_post (h : List α) (hm : m.mass h ≠ 0) : ∑ θ, m.post h θ = 1
+```
+
+```lean
+/-- **The death mass.** One epoch after `h`, SOA's semimeasure has lost exactly the mass of the
+streams that end in that epoch: `Σ_θ π(θ) · risk θ · ν_θ(h)`. -/
+theorem sum_mass_append_singleton (h : List α) :
+    ∑ a, m.mass (h ++ [a]) = m.mass h - ∑ θ, m.prior θ * m.risk θ * m.stream θ h
+```
+
+```lean
+/-- SOA's probability of surviving the next epoch is the posterior expectation of the survival
+probability. -/
+theorem survNext_eq (h : List α) : m.survNext h = ∑ θ, m.post h θ * m.surv θ
+```
+
+```lean
+/-- **No quantum immortality under SOA.** If every world the prior allows carries a positive
+catastrophe risk, then after any history the probability of surviving the next epoch is `< 1`. -/
+theorem survNext_lt_one (hrisk : ∀ θ, m.prior θ ≠ 0 → 0 < m.risk θ) (h : List α) :
+    m.survNext h < 1
+```
+
+```lean
+/-- Normalising world `θ`'s stream removes the survival factor and leaves the observation
+likelihood (for a world that is not certain death). -/
+theorem normalize_stream (θ : Θ) (hs : m.risk θ < 1) (h : List α) :
+    normalize (m.stream θ) h = m.lik θ h
+```
+
+```lean
+theorem normMass_eq (hs : ∀ θ, m.risk θ < 1) (h : List α) :
+    m.normMass h = ∑ θ, m.prior θ * m.lik θ h
+```
+
+```lean
+theorem normPost_eq (hs : ∀ θ, m.risk θ < 1) (h : List α) (θ : Θ) :
+    m.normPost h θ = m.prior θ * m.lik θ h / ∑ θ', m.prior θ' * m.lik θ' h
+```
+
+```lean
+/-- **Immortality under per-world normalisation**: the probability of surviving the next epoch
+(of making *some* next observation) is `1`. -/
+theorem sum_normCond (hs : ∀ θ, m.risk θ < 1) (h : List α) (hm : m.normMass h ≠ 0) :
+    ∑ a, m.normCond h [a] = 1
+```
+
+```lean
+/-- Under per-world normalisation the prediction is the ordinary Bayesian one, made with the
+survival-blind posterior `normPost`. -/
+theorem normCond_eq_sum (hs : ∀ θ, m.risk θ < 1) (h : List α) (a : α) :
+    m.normCond h [a] = ∑ θ, m.normPost h θ * m.obs θ a
+```
+
+```lean
+/-- **The exact anthropic shadow under per-world normalisation.** In the survival-only model
+(observations carry no information about `θ`), the normalised posterior is the prior after every
+history of survivals. -/
+theorem normPost_eq_prior (hs : ∀ θ, m.risk θ < 1) {q : α → ℝ} (hq : ∀ θ, m.obs θ = q)
+    (h : List α) (hh : (h.map q).prod ≠ 0) (θ : Θ) :
+    m.normPost h θ = m.prior θ
+```
+
+```lean
+/-- **SOA's posterior is the survival-blind (normalised) posterior reweighted by the survival
+likelihood `surv θ ^ |h|`.** The two posteriors differ exactly by the mass that the
+normalisation spreads back over continuing streams. -/
+theorem post_eq_reweight (hs : ∀ θ, m.risk θ < 1) (h : List α) (θ : Θ) :
+    m.post h θ = m.normPost h θ * m.surv θ ^ h.length /
+      ∑ θ', m.normPost h θ' * m.surv θ' ^ h.length
+```
+
+```lean
+theorem mass_append_singleton_le (h : List α) (a : α) : m.mass (h ++ [a]) ≤ m.mass h
+```
+
+```lean
+theorem normalize_mass_ne_zero (h : List α) (hm : m.mass h ≠ 0) : normalize m.mass h ≠ 0
+```
+
+```lean
+/-- SOA's one-step prediction mixes the worlds by posterior times survival probability. -/
+theorem cond_eq_sum (h : List α) (a : α) :
+    m.cond h [a] = ∑ θ, m.post h θ * m.surv θ * m.obs θ a
+```
+
+```lean
+/-- **Solomonoff's normalisation of the mixture is SOA conditioned on surviving the next
+epoch.** -/
+theorem globalCond_eq (h : List α) (hm : m.mass h ≠ 0) (a : α) :
+    m.globalCond h [a] = m.cond h [a] / m.survNext h
+```
+
+```lean
+/-- So the globally normalised prediction mixes the worlds with SOA's posterior *updated on
+survival of the next epoch*: survival stays evidence about `θ`. -/
+theorem globalCond_eq_sum (h : List α) (hm : m.mass h ≠ 0) (a : α) :
+    m.globalCond h [a] = ∑ θ, m.post h θ * m.surv θ / m.survNext h * m.obs θ a
+```
+
+```lean
+/-- **Immortality under Solomonoff's normalisation.** -/
+theorem sum_globalCond (h : List α) (hm : m.mass h ≠ 0) (hs : m.survNext h ≠ 0) :
+    ∑ a, m.globalCond h [a] = 1
+```
+
+```lean
+/-- Posterior on `θ` after `n` survivals in the survival-only model. -/
+noncomputable def survPost (n : ℕ) (θ : Θ) : ℝ :=
+  m.prior θ * m.surv θ ^ n / ∑ θ', m.prior θ' * m.surv θ' ^ n
+```
+
+```lean
+/-- Probability of surviving the next epoch after `n` survivals in the survival-only model. -/
+noncomputable def survExp (n : ℕ) : ℝ := ∑ θ, m.survPost n θ * m.surv θ
+```
+
+```lean
+theorem post_eq_survPost {q : α → ℝ} (hq : ∀ θ, m.obs θ = q) (h : List α)
+    (hh : (h.map q).prod ≠ 0) (θ : Θ) :
+    m.post h θ = m.survPost h.length θ
+```
+
+```lean
+theorem survNext_eq_survExp {q : α → ℝ} (hq : ∀ θ, m.obs θ = q) (h : List α)
+    (hh : (h.map q).prod ≠ 0) :
+    m.survNext h = m.survExp h.length
+```
+
+```lean
+theorem survPost_nonneg (n : ℕ) (θ : Θ) : 0 ≤ m.survPost n θ
+```
+
+```lean
+theorem sum_survPost_pos {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1) (n : ℕ) :
+    0 < ∑ θ, m.prior θ * m.surv θ ^ n
+```
+
+```lean
+theorem sum_survPost {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1) (n : ℕ) :
+    ∑ θ, m.survPost n θ = 1
+```
+
+```lean
+/-- **Survival is evidence against risk.** A world with prior weight and lower risk than `θ`
+drives the posterior on `θ` to zero. -/
+theorem tendsto_survPost_zero {θ θ' : Θ} (hp : m.prior θ' ≠ 0) (hlt : m.risk θ' < m.risk θ) :
+    Tendsto (m.survPost · θ) atTop (𝓝 0)
+```
+
+```lean
+/-- **The posterior on the safest world rises with every survival.** -/
+theorem monotone_survPost {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1)
+    (hmin : ∀ θ, m.risk θ₀ ≤ m.risk θ) :
+    Monotone (m.survPost · θ₀)
+```
+
+```lean
+/-- **SOA's survival forecast tends to the best survival probability the prior allows.** If
+`θ₀` has prior weight and the lowest risk among the worlds with prior weight, the probability of
+surviving the next epoch tends to `surv θ₀`; it stays below `1` unless that world is risk-free. -/
+theorem tendsto_survExp {θ₀ : Θ} (hp : m.prior θ₀ ≠ 0) (hs : m.risk θ₀ < 1)
+    (hmin : ∀ θ, m.prior θ ≠ 0 → m.risk θ₀ ≤ m.risk θ) :
+    Tendsto m.survExp atTop (𝓝 (m.surv θ₀))
+```
+
+```lean
+/-- **When SOA has an exact shadow.** Survival leaves SOA's posterior at the prior for every
+number of survivals iff all worlds with prior weight share one positive survival probability:
+survival is uninformative. -/
+theorem survPost_eq_prior_iff :
+    (∀ n, m.survPost n = m.prior) ↔ ∃ c, 0 < c ∧ ∀ θ, m.prior θ ≠ 0 → m.surv θ = c
+```
+
+```lean
+/-- **When SOA has quantum immortality.** SOA predicts certain survival after every number of
+survivals iff every world with prior weight is risk-free, i.e. iff the semimeasure loses no
+mass. -/
+theorem survExp_eq_one_iff :
+    (∀ n, m.survExp n = 1) ↔ ∀ θ, m.prior θ ≠ 0 → m.risk θ = 0
+```
+
+```lean
+/-- Immortality implies the shadow, in SOA. -/
+theorem survPost_eq_prior_of_survExp_eq_one (H : ∀ n, m.survExp n = 1) (n : ℕ) :
+    m.survPost n = m.prior
+```
+
+```lean
+/-- Two worlds with prior `1/2` each, risk `1/2` (`true`) and `1/4` (`false`), and no
+observations beyond survival. -/
+noncomputable def twoRisks : Model Bool Unit where
+  prior := fun _ => 1 / 2
+  prior_nonneg := fun _ => by norm_num
+  sum_prior := by norm_num
+  risk := fun θ => if θ then 1 / 2 else 1 / 4
+  risk_nonneg := fun θ => by cases θ <;> norm_num
+  risk_le_one := fun θ => by cases θ <;> norm_num
+  obs := fun _ _ => 1
+  obs_nonneg := fun _ _ => zero_le_one
+  sum_obs := fun _ => by simp
+```
+
+```lean
+theorem twoRisks_risk_pos : ∀ θ, twoRisks.prior θ ≠ 0 → 0 < twoRisks.risk θ
+```
+
+```lean
+/-- **Negative test for the shadow under SOA.** After one survival SOA's posterior on the riskier
+world is `2/5`, not the prior `1/2`, while the per-world normalised posterior stays `1/2`. -/
+theorem twoRisks_post_ne_normPost :
+    twoRisks.post [()] true = 2 / 5 ∧ twoRisks.normPost [()] true = 1 / 2
+```
+
+```lean
+/-- Constant risk `1/2`: shadow without immortality. -/
+noncomputable def constRisk : Model Bool Unit where
+  prior := fun _ => 1 / 2
+  prior_nonneg := fun _ => by norm_num
+  sum_prior := by norm_num
+  risk := fun _ => 1 / 2
+  risk_nonneg := fun _ => by norm_num
+  risk_le_one := fun _ => by norm_num
+  obs := fun _ _ => 1
+  obs_nonneg := fun _ _ => zero_le_one
+  sum_obs := fun _ => by simp
+```
+
+```lean
+/-- **Shadow does not imply immortality.** With equal risks SOA's posterior never moves, yet
+SOA's survival forecast is `1/2`. So "shadow ⟺ immortality" fails inside SOA. -/
+theorem constRisk_shadow_not_immortal :
+    (∀ n, constRisk.survPost n = constRisk.prior) ∧ ¬ ∀ n, constRisk.survExp n = 1
+```
+
+```lean
+/-- Two worlds whose survivors see a signal: the risky world (`true`, risk `1/2`) shows `true`
+with probability `1/4`, the safe world (`false`, risk `0`) with probability `3/4`. -/
+noncomputable def signal : Model Bool Bool where
+  prior := fun _ => 1 / 2
+  prior_nonneg := fun _ => by norm_num
+  sum_prior := by norm_num
+  risk := fun θ => if θ then 1 / 2 else 0
+  risk_nonneg := fun θ => by cases θ <;> norm_num
+  risk_le_one := fun θ => by cases θ <;> norm_num
+  obs := fun θ a => if θ then (if a then 1 / 4 else 3 / 4) else (if a then 3 / 4 else 1 / 4)
+  obs_nonneg := fun θ a => by cases θ <;> cases a <;> norm_num
+  sum_obs := fun θ => by cases θ <;> norm_num
+```
+
+```lean
+/-- **Solomonoff's normalisation gives immortality but no shadow.** Before any observation,
+SOA predicts the signal `true` with probability `7/16` (and death with `1/4`); Solomonoff's
+normalised mixture predicts it with `7/12`, i.e. SOA conditioned on survival; the per-world
+normalised mixture predicts `1/2`, the prior average. Both normalisations sum to `1` over the
+next symbol, but only the per-world one ignores survival. -/
+theorem signal_three_predictions :
+    signal.cond [] [true] = 7 / 16 ∧ signal.survNext [] = 3 / 4 ∧
+      signal.globalCond [] [true] = 7 / 12 ∧ signal.normCond [] [true] = 1 / 2
+```
+
+```lean
+/-- The history "I survived the catastrophe" as a world-dependent life kernel: in world `w` the
+survivors `S w` have it, everyone else's stream has ended. -/
+noncomputable def survived (S : W → Finset O) : W → O → Unit → ℝ≥0∞ :=
+  fun w o _ => if o ∈ S w then 1 else 0
+```
+
+```lean
+/-- The prior `μ` reweighted by `f`: `P(E) = ∫_E f dμ / ∫ f dμ`. -/
+noncomputable def reweight (μ : Measure W) (f : W → ℝ≥0∞) (E : Set W) : ℝ≥0∞ :=
+  (∫⁻ w in E, f w ∂μ) / ∫⁻ w, f w ∂μ
+```
+
+```lean
+/-- After surviving, the posterior under any bridge is the prior reweighted by the bridge's
+weight on the streams that continue: `Σ_{o ∈ S w} sel w o`, the population analogue of the
+survival probability `surv θ`. -/
+theorem postDep_survived (μ : Measure W) (b : Bridge W O) (S : W → Finset O) (E : Set W) :
+    postDep μ b (survived S) () E = reweight μ (fun w => ∑ o ∈ S w, b.sel w o) E
+```
+
+```lean
+/-- **Census over the survivors: the exact shadow.** The census bridge whose reference class is
+the observers alive after the catastrophe gives total weight `1` to the continuing streams of
+every world with a survivor, which is per-world normalisation. If the catastrophe never kills
+everyone, the posterior after surviving is the prior. -/
+theorem postDep_censusBridge_survivors (μ : Measure W) (S : W → Finset O)
+    (hne : ∀ w, (S w).Nonempty) (E : Set W) :
+    postDep μ (censusBridge S) (survived S) () E = μ E / μ Set.univ
+```
+
+```lean
+/-- **Census over the pre-catastrophe population: survival is evidence.** The posterior is the
+prior reweighted by the surviving fraction `|S w| / |P w|`. -/
+theorem postDep_censusBridge_population (μ : Measure W) (P S : W → Finset O)
+    (hSP : ∀ w, S w ⊆ P w) (E : Set W) :
+    postDep μ (censusBridge P) (survived S) () E =
+      reweight μ (fun w => ((S w).card : ℝ≥0∞) / (P w).card) E
+```
+
+```lean
+/-- **Fixed-address bridge: survival is evidence, weighted by the number of survivors (SIA).** -/
+theorem postDep_addressBridge (μ : Measure W) (P S : W → Finset O) (hSP : ∀ w, S w ⊆ P w)
+    {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (E : Set W) :
+    postDep μ (addressBridge (fun w o => o ∈ P w) c) (survived S) () E =
+      reweight μ (fun w => ((S w).card : ℝ≥0∞)) E
+```
+
+```lean
+/-- Survivors: observer `0` only in world `true`, both in world `false`. -/
+def halfKilled : Bool → Finset (Fin 2) := fun w => if w then {0} else Finset.univ
+```
+
+```lean
+theorem halfKilled_nonempty (w : Bool) : (halfKilled w).Nonempty
+```
+
+```lean
+/-- Census over survivors: `P(true | survived) = 1/2`, the prior. Census over the population and
+the address bridge: `P(true | survived) = 1/3`. -/
+theorem halfKilled_posteriors :
+    postDep Measure.count (censusBridge halfKilled) (survived halfKilled) () {true} = 2⁻¹ ∧
+      postDep Measure.count (censusBridge fun _ => Finset.univ) (survived halfKilled) ()
+        {true} = 3⁻¹ ∧
+      postDep Measure.count (addressBridge (fun _ (o : Fin 2) => o ∈ Finset.univ) 1)
+        (survived halfKilled) () {true} = 3⁻¹
+```
+
+
+## `SOA/Validation.lean`
+
+```lean
+theorem with a general
+  bridge needs only that the bridge weight of the observer `o` *factorises*:
+  `b.sel (x, v) o = bX.sel x o * β v` (the environment may make `o` cheaper or dearer to
+  locate, but not differently in different experimental outcomes). The weights of other
+  observers are unconstrained, since an `o`-exclusive history gives them life weight `0`.
+```
+
+```lean
+/-- A bridge on the experimental variables, used on worlds `X × V`: it ignores the
+environment. -/
+def Bridge.liftEnv (b : Bridge X O) : Bridge (X × V) O := ⟨fun w o => b.sel w.1 o⟩
+```
+
+```lean
+/-- The ordinary Bayesian posterior of `F` under prior `μ` and likelihood `L`. -/
+noncomputable def bayesPost (μ : Measure V) (L : V → ℝ≥0∞) (F : Set V) : ℝ≥0∞ :=
+  (∫⁻ v in F, L v ∂μ) / ∫⁻ v, L v ∂μ
+```
+
+```lean
+/-- **Tonelli for the `P_L`-weight.** Under a product prior, a bridge whose weight for `o`
+factorises, and a history only `o` can have, the weight of a rectangle is a product. -/
+theorem jointDep_prod_eq_of_factor
+    (hsel : ∀ x v, b.sel (x, v) o = bX.sel x o * β v)
+    (hother : ∀ v o', o' ≠ o → K v o' h = 0)
+    (hbX : AEMeasurable (fun x => bX.sel x o) μX) (hK : AEMeasurable (fun v => β v * K v o h) μV)
+    (E : Set X) (F : Set V) :
+    jointDep (μX.prod μV) b (fun w => K w.2) h (E ×ˢ F) =
+      (∫⁻ x in E, bX.sel x o ∂μX) * ∫⁻ v in F, β v * K v o h ∂μV
+```
+
+```lean
+/-- **Validation cancels (factorised bridge).** For a history only `o` can have, whose
+environment-dependent weight `β v * K v o h` has a total that is neither `0` nor `∞`, the
+posterior on an experimental event is the label posterior of the experimental bridge. -/
+theorem postDep_prod_eq_labelPost_of_factor
+    (hsel : ∀ x v, b.sel (x, v) o = bX.sel x o * β v)
+    (hother : ∀ v o', o' ≠ o → K v o' h = 0)
+    (hbX : AEMeasurable (fun x => bX.sel x o) μX) (hK : AEMeasurable (fun v => β v * K v o h) μV)
+    (hZ0 : ∫⁻ v, β v * K v o h ∂μV ≠ 0) (hZt : ∫⁻ v, β v * K v o h ∂μV ≠ ∞) (E : Set X) :
+    postDep (μX.prod μV) b (fun w => K w.2) h (E ×ˢ Set.univ) = labelPost μX bX o E
+```
+
+```lean
+/-- **Validation cancels.** Worlds `X × V` with a product prior, a bridge on the experiment
+`X` only, and a life kernel that depends arbitrarily on the environment `V`. For a history
+only `o` can have, with `0 < ∫⁻ v, K v o h ∂μV < ∞`, the posterior on any experimental event
+is the label posterior: however differently the environments validate the history, it
+cancels. -/
+theorem postDep_liftEnv_eq_labelPost
+    (hother : ∀ v o', o' ≠ o → K v o' h = 0)
+    (hbX : AEMeasurable (fun x => bX.sel x o) μX) (hK : AEMeasurable (fun v => K v o h) μV)
+    (hZ0 : ∫⁻ v, K v o h ∂μV ≠ 0) (hZt : ∫⁻ v, K v o h ∂μV ≠ ∞) (E : Set X) :
+    postDep (μX.prod μV) bX.liftEnv (fun w => K w.2) h (E ×ˢ Set.univ) = labelPost μX bX o E
+```
+
+```lean
+/-- **The environment is updated by ordinary Bayes.** Under the hypotheses of
+`postDep_liftEnv_eq_labelPost`, with the label normaliser `∫⁻ x, bX.sel x o ∂μX` neither `0`
+nor `∞`, the posterior on an environment event `univ ×ˢ F` is the Bayesian posterior with
+likelihood `K · o h`. -/
+theorem postDep_liftEnv_univ_prod
+    (hother : ∀ v o', o' ≠ o → K v o' h = 0)
+    (hbX : AEMeasurable (fun x => bX.sel x o) μX) (hK : AEMeasurable (fun v => K v o h) μV)
+    (hZ0 : ∫⁻ x, bX.sel x o ∂μX ≠ 0) (hZt : ∫⁻ x, bX.sel x o ∂μX ≠ ∞) (F : Set V) :
+    postDep (μX.prod μV) bX.liftEnv (fun w => K w.2) h (Set.univ ×ˢ F) =
+      bayesPost μV (fun v => K v o h) F
+```
+
+```lean
+/-- The fair coin on `Bool` (`true` is heads), as counting measure. -/
+noncomputable def fairBool : Measure Bool := Measure.dirac true + Measure.dirac false
+```
+
+```lean
+/-- On `Bool`, the label posterior of heads is `sel true / (sel true + sel false)`. -/
+theorem labelPost_fairBool (b : Bridge Bool O) (o : O) :
+    labelPost fairBool b o {true} = b.sel true o / (b.sel true o + b.sel false o)
+```
+
+```lean
+lemma inv_one_add_inv_two_ne_inv_two : ((1 : ℝ≥0∞) + 2⁻¹)⁻¹ ≠ 2⁻¹
+```
+
+```lean
+/-- The census bridge of the two-outcome experiment (tails has a second observer). -/
+noncomputable def censusBool : Bridge Bool Bool :=
+  ⟨fun x o => bif o then (bif x then 1 else 2⁻¹) else (bif x then 0 else 2⁻¹)⟩
+```
+
+```lean
+/-- The subject's life weight: depends on physics, vanishes on magic worlds; the other
+observer never has this history. -/
+noncomputable def physicsLife : ℝ → Bool → Unit → ℝ≥0∞ := fun v o _ =>
+  bif o then (Set.Icc (0 : ℝ) 1).indicator 1 v + (Set.Icc (0 : ℝ) 2).indicator 1 v else 0
+```
+
+```lean
+/-- The magic worlds: physics in which the subject's history has weight `0`. -/
+def magicWorlds : Set ℝ := (Set.Icc 0 2)ᶜ
+```
+
+```lean
+/-- Under the improper prior the magic worlds have infinite prior weight. -/
+theorem volume_magicWorlds : volume magicWorlds = ∞
+```
+
+```lean
+theorem physicsLife_other (v : ℝ) (o' : Bool) (ho : o' ≠ true) : physicsLife v o' () = 0
+```
+
+```lean
+theorem measurable_physicsLife : Measurable fun v => physicsLife v true ()
+```
+
+```lean
+theorem lintegral_physicsLife : ∫⁻ v, physicsLife v true () = 3
+```
+
+```lean
+theorem physicsLife_nonconst : physicsLife 0 true () ≠ physicsLife 2 true ()
+```
+
+```lean
+/-- **The instance.** The posterior on heads is the label posterior of the census bridge,
+`(1 + 1/2)⁻¹ = 2/3`, although the history's likelihood varies with the physics. -/
+theorem postDep_liftEnv_physicsLife :
+    postDep (fairBool.prod volume) censusBool.liftEnv (fun w => physicsLife w.2) ()
+      ({true} ×ˢ Set.univ) = (1 + 2⁻¹)⁻¹
+```
+
+```lean
+/-- In the same instance, the magic worlds have posterior `0`: validation did shed them. -/
+theorem postDep_liftEnv_magicWorlds :
+    postDep (fairBool.prod volume) censusBool.liftEnv (fun w => physicsLife w.2) ()
+      (Set.univ ×ˢ magicWorlds) = 0
+```
+
+```lean
+/-- A prior on `coin × environment` with fair marginals (`map_fst_correlatedPrior`,
+`map_snd_correlatedPrior`) under which the environment equals the coin. -/
+noncomputable def correlatedPrior : Measure (Bool × Bool) :=
+  Measure.dirac (true, true) + Measure.dirac (false, false)
+```
+
+```lean
+theorem map_fst_correlatedPrior : correlatedPrior.map Prod.fst = fairBool
+```
+
+```lean
+theorem map_snd_correlatedPrior : correlatedPrior.map Prod.snd = fairBool
+```
+
+```lean
+/-- The single-observer bridge with weight `1`. -/
+def unitBridge (X : Type*) : Bridge X Unit := ⟨fun _ _ => 1⟩
+```
+
+```lean
+/-- A life weight that is twice as large in environment `true` as in environment `false`. -/
+noncomputable def boolLife : Bool → Unit → Unit → ℝ≥0∞ := fun v _ _ => bif v then 1 else 2⁻¹
+```
+
+```lean
+/-- **A correlated prior breaks the cancellation.** The bridge depends on the coin only, the
+life on the environment only, the marginals are fair, and the history is exclusive; but
+since the environment is correlated with the coin, the posterior on heads is `2/3`, not the
+label posterior `1/2`. -/
+theorem postDep_correlatedPrior_ne_labelPost :
+    postDep correlatedPrior (unitBridge Bool).liftEnv (fun w => boolLife w.2) ()
+        ({true} ×ˢ Set.univ) = (1 + 2⁻¹)⁻¹ ∧
+      labelPost (correlatedPrior.map Prod.fst) (unitBridge Bool) () {true} = 2⁻¹ ∧
+      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ 2⁻¹
+```
+
+```lean
+/-- **A life that depends on the experiment breaks the cancellation**, even under a product
+prior (trivial environment `Unit`). -/
+theorem postDep_lifeOnCoin_ne_labelPost :
+    postDep (fairBool.prod (Measure.dirac ())) (unitBridge Bool).liftEnv
+        (fun w => boolLife w.1) () ({true} ×ˢ Set.univ) = (1 + 2⁻¹)⁻¹ ∧
+      labelPost fairBool (unitBridge Bool) () {true} = 2⁻¹ ∧
+      (1 + 2⁻¹ : ℝ≥0∞)⁻¹ ≠ 2⁻¹
 ```
 
 

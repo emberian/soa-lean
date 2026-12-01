@@ -160,9 +160,14 @@ through which tests are cheap; see `ContentAddressed.lean`.
   continuing streams gives both, and they are the same switch.
 - **Anthropic decision theory as bridges** (`SOA/Decision.lean`). Slot posterior with per-copy
   payoff ≡ world prior with total payoff; census posterior ≡ world prior with average payoff.
-- **Validation cancels** (`SOA/Validation.lean`). The life may depend arbitrarily on an
-  environment/world-model independent of the experiment, and the validation integral still
-  cancels. Plus §2.2 asymmetric duplication (`SOA/Duplication.lean`).
+- **Validation cancels** (`SOA/Validation.lean`, done). The life may depend arbitrarily on an
+  environment/world-model that is independent of the experiment, even under an improper prior,
+  and the validation integral still cancels (`postDep_liftEnv_eq_labelPost`). Validation
+  updates the environment by ordinary Bayes (`postDep_liftEnv_univ_prod`). Correlated priors
+  break it (`postDep_correlatedPrior_ne_labelPost`, `postDep_lifeOnCoin_ne_labelPost`).
+- **§2.2 asymmetric duplication** (`SOA/Duplication.lean`, done). Census gives 1/2 before the
+  label and 2/3 after (Stuart's numbers); slot gives 1/3 and 1/2. The law of total probability
+  over the label holds within each bridge (`preLabelPost_eq_sum_labelProb_mul_labelPost`).
 - Next: Doomsday and birth rank as bridges; the Kraft–Chaitin theorem (the converse
   complexity bound).
 
