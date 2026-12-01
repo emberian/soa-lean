@@ -1,0 +1,3 @@
+'SOA.Solomonoff.describes_iff_exists_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SOA.Solomonoff.Universal.optimal_toStd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SOA.Solomonoff.Universal.Km_le_and_le' depends on axioms: [propext, Classical.choice, Quot.sound]

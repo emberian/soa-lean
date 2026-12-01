@@ -1,0 +1,26 @@
+ℹ [18258/18271] Replayed SOA.Solomonoff.KraftChaitin
+info: SOA/Solomonoff/KraftChaitin.lean:641:0: 'SOA.Solomonoff.KraftChaitin.exists_code' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/KraftChaitin.lean:642:0: 'SOA.Solomonoff.KraftChaitin.eq_of_code_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/KraftChaitin.lean:643:0: 'SOA.Solomonoff.KraftChaitin.computable_code' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/KraftChaitin.lean:644:0: 'SOA.Solomonoff.PrefixMachine.KP_ofRequests_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [18262/18271] Replayed SOA.Solomonoff.Coding
+info: SOA/Solomonoff/Coding.lean:492:0: 'SOA.Solomonoff.PrefixMachine.KP_ofSemimeasure_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/Coding.lean:493:0: 'SOA.Solomonoff.PrefixMachine.le_twoPowNeg_KP_ofSemimeasure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/Coding.lean:494:0: 'SOA.Solomonoff.PrefixMachine.exists_optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/Coding.lean:495:0: 'SOA.Solomonoff.PrefixMachine.Optimal.le_twoPowNeg_KP' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/Coding.lean:496:0: 'SOA.Solomonoff.Universal.KP_le_KU_and_KU_le_KP' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/Coding.lean:497:0: 'SOA.Solomonoff.Universal.twoPowNeg_KP_le_M_and_M_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [18266/18271] Replayed SOA.Solomonoff.DiscreteSemimeasure
+info: SOA/Solomonoff/DiscreteSemimeasure.lean:335:0: 'SOA.Solomonoff.PrefixMachine.lowerSemicomputable_twoPowNeg_KP' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: SOA/Solomonoff/DiscreteSemimeasure.lean:336:0: 'SOA.Solomonoff.PrefixMachine.Optimal.isUniversalSemimeasure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/DiscreteSemimeasure.lean:337:0: 'SOA.Solomonoff.PrefixMachine.Optimal.tsum_programs_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/DiscreteSemimeasure.lean:338:0: 'SOA.Solomonoff.Universal.isUniversalSemimeasure_M_singleton' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [18268/18271] Built SOA.Solomonoff.SemicomputableStandard (6.4s)
+info: SOA/Solomonoff/SemicomputableStandard.lean:152:0: 'SOA.Solomonoff.lowerSemicomputable_iff_standard' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [18270/18271] Built SOA.Solomonoff.KmStandard (6.5s)
+info: SOA/Solomonoff/KmStandard.lean:449:0: 'SOA.Solomonoff.describes_iff_exists_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/KmStandard.lean:450:0: 'SOA.Solomonoff.Universal.optimal_toStd' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SOA/Solomonoff/KmStandard.lean:451:0: 'SOA.Solomonoff.Universal.Km_le_and_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (18271 jobs).

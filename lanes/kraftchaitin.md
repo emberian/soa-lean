@@ -111,3 +111,36 @@ TwoPowNeg.lean ends with an `example` deriving the ContentAddressed form.
   for the condition `(x, p)` with `p` any program, which covers `x*`).
 - Chain rule variants with logarithmic terms for plain conditions `K(y | x)`; conditional coding
   theorem; mutual information.
+
+# Round 3: audit fidelity items
+
+## 1. Km vs textbook Km: `SOA/Solomonoff/KmStandard.lean` (done)
+- `describes_iff_exists_length`: compactness, via `IsCompact.elim_directed_cover` on the closed
+  cylinder of `q` in Cantor space (`isOpen_setOf_take_mem`, `isClosed_setOf_take_mem`).
+- `rePred_describes`: `Describes U` is r.e. (Mathlib `REPred`), by searching for the bound `N`.
+- `StdMonoMachine`: r.e. relation `rel p h`, monotone in `p`, prefix-closed and consistent in `h`.
+  `MonoMachine.toStd` (rel := `Describes U`, `Km` equal by `rfl`), `StdMonoMachine.toMono`
+  (longest output enumerated within `|w|` steps on a prefix of `w`), `Km_toMono_le`.
+- `Universal.optimal_toStd`, `Universal.Km_le_and_le`.
+- Only `Km R.toMono ≤ R.Km` is proved for `toMono`, not equality: `Describes R.toMono p h` can
+  hold because both one-bit extensions of `p` give `h` while `R` itself needs the extra bit.
+  Equality is not needed for the O(1) equivalence.
+
+## 2. Zero denominators: `SOA/Solomonoff/SemicomputableStandard.lean` (done)
+`lowerSemicomputable_iff_standard` holds for every `f : β → ℝ≥0∞`, no finiteness hypothesis:
+`(0,0)` stages become `0/1`, `(a,0)` stages become `a*n/1` (the value is `⊤` and stays `⊤`),
+then `runMax` restores monotonicity.
+
+## 3. Levin for a finite alphabet: NOT done
+Not a mathematical obstruction. The construction in `Levin.lean` (tables of input words owning
+output words, `inherit`, `promote` from the parent `x.dropLast`) does not depend on the output
+alphabet. What is binary-specific is the counting layer: the three-way partition of owners of an
+extension of `y` into "exactly `y`", "extends `y0`", "extends `y1`" (lemmas around lines 220-260,
+`cnt_eq_free_add` 496, `target_le_or_cnt_eq` 555) and `le_M_levinMachine_append` (687-740) with
+its sibling `!b`. For a finite alphabet these become `free y + ∑ a, cnt (y ++ [a])` and
+`∑ a, ν (y ++ [a]) ≤ M y ⟹ ν (y ++ [b]) ≤ M (y ++ [b])` (same argument: the parent's free words
+are `M y - ∑ a, M (y ++ [a]) ≥ ν (y ++ [b]) - M (y ++ [b])` because `M (y ++ [a]) ≤ ν (y ++ [a])`
+for every `a`). `req` must enumerate `List α` (use `decode`), entries become `List Bool × List α`.
+That is a port of most of an 829-line file owned by lane H; lane K stopped here for context
+budget. A reduction to the binary theorem (encode letters as bit blocks) is possible but needs
+closure of `LowerSemicomputable` under finite sums and a block codec, and is not shorter.

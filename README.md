@@ -32,9 +32,10 @@ Four independent audits (Claude Fable) checked whether the formal *models* are f
 just whether proofs check. Their check files are in `lanes/audit-fable/`.
 
 - **Algorithmic probability core (`SOA/Solomonoff/`): passed.** Definitions are standard or
-  equivalent to standard; special cases are named. Open fidelity items: `Km` (cylinder programs)
-  is not yet proved equivalent to textbook `Km`; `LowerSemicomputable` tolerates zero
-  denominators; Levin's theorem is binary only.
+  equivalent to standard; special cases are named. Two follow-up items are closed and
+  re-audited: `Km` (cylinder programs) equals textbook monotone complexity up to O(1)
+  (`Universal.Km_le_and_le`, `KmStandard.lean`), and `LowerSemicomputable` is exactly the standard
+  notion (`lowerSemicomputable_iff_standard`). Still open: Levin's theorem is binary only.
 - **Bridge framework and applications: faithful as algebra, misleading as stated.** Nothing is
   formally false, but several headline readings below are artefacts of modelling collapses:
   - the factorisation world × bridge × life is a *restriction* of `P_L`, with no direct stream
@@ -88,6 +89,7 @@ headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 | `Decomposition.lean` | world/bridge/life composite machines whose `M` has General's `joint` shape (true largely by construction; the content is tape-segment independence), and one-sided dominance by universal machines. Restricted: atomic worlds, finite observers, life depending on the observer only, stream-blind bridges, `joint` but not `postDep`. In the incubator instance the observer type carries the coin, so General's `Exclusive`-based theorems do not apply to it |
 | `ProgramLDependence.lean` | the L-dependence result inside Stuart's prefix-free program class: switch languages stay program-universal and their one-shot predictions converge to any target (generic: it is a fact about universality, not about anthropics) |
 | `DiscreteSemimeasure.lean`, `ConditionalComplexity.lean`, `SymmetryOfInformation.lean` | `2^{-K}` is a universal lower semicomputable discrete semimeasure; conditional prefix complexity with an optimal conditional machine; **symmetry of information** `K(x,y) = K(x) + K(y \| x, K(x)) + O(1)` in both directions (`symmetry_of_information`) |
+| `KmStandard.lean`, `SemicomputableStandard.lean` | textbook monotone machines as r.e. input/output relations; `Km` agrees with textbook monotone complexity up to O(1) (compactness via Cantor space); `LowerSemicomputable` ⇔ the standard nonzero-denominator definition |
 | `Semicomputable.lean` | `lowerSemicomputable_M`: `M U` is approximable from below by a computable monotone sequence |
 | `Convergence.lean` | Solomonoff's convergence theorem: `Σ_t E[(error)²] ≤ ln(1/c)/2` for a `c`-dominated measure (binary Pinsker proved here); `≤ \|w\|·ln 2/2` when `U` simulates `T` after `w`; instantiated on the universal machine |
 | `Levin.lean` | **Levin's theorem**: a semimeasure is `M T` for some monotone machine `T` iff it is lower semicomputable (`exists_monoMachine_M_eq_iff`), with an explicit machine construction |

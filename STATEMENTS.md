@@ -9693,6 +9693,243 @@ theorem universal_thirder_and_halfer {U : MonoMachine Obs} (hU : Universal U) :
 ```
 
 
+## `SOA/Solomonoff/KmStandard.lean`
+
+```lean
+theorem continuous_restrict_tape (n : ℕ) : Continuous fun (ω : Tape) (i : Fin n) => ω i
+```
+
+```lean
+/-- A set of tapes defined by the first `n` bits is open. -/
+theorem isOpen_setOf_take_mem (n : ℕ) (P : Set (List Bool)) : IsOpen {ω : Tape | ω.take n ∈ P}
+```
+
+```lean
+/-- A set of tapes defined by the first `n` bits is closed. -/
+theorem isClosed_setOf_take_mem (n : ℕ) (P : Set (List Bool)) :
+    IsClosed {ω : Tape | ω.take n ∈ P}
+```
+
+```lean
+/-- **Compactness of cylinder programs** (König's lemma for the binary tree). If `U` eventually
+outputs `h` on every tape beginning with `q`, then it does so within a bounded number of further
+input bits. -/
+theorem describes_iff_exists_length {U : MonoMachine α} {q : List Bool} {h : List α} :
+    Describes U q h ↔ ∃ N, ∀ w : List Bool, w.length = N → h <+: U.run (q ++ w)
+```
+
+```lean
+/-- **`Describes U` is enumerable.** -/
+theorem rePred_describes (U : MonoMachine α) :
+    REPred fun a : List Bool × List α => Describes U a.1 a.2
+```
+
+```lean
+/-- A monotone machine in the textbook sense, given by its enumerable input/output relation:
+`rel p h` means that, having read at most the input `p`, the machine has written an output
+beginning with `h`. -/
+structure StdMonoMachine (α : Type) [Primcodable α] where
+  /-- Having read at most `p`, the machine has written an output beginning with `h`. -/
+  rel : List Bool → List α → Prop
+  /-- The relation is enumerable. -/
+  re : REPred fun a : List Bool × List α => rel a.1 a.2
+  /-- Every output begins with the empty word. -/
+  nil : ∀ p, rel p []
+  /-- More input does not retract output. -/
+  mono : ∀ {p p' : List Bool} {h : List α}, p <+: p' → rel p h → rel p' h
+  /-- A prefix of the output written is output written. -/
+  prefix_closed : ∀ {p : List Bool} {h h' : List α}, h' <+: h → rel p h → rel p h'
+  /-- The outputs on one input are prefixes of a single (finite or infinite) sequence. -/
+  consistent : ∀ {p : List Bool} {h h' : List α}, rel p h → rel p h' → h <+: h' ∨ h' <+: h
+```
+
+```lean
+/-- Monotone complexity on a standard monotone machine: the length of a shortest input on which
+the output begins with `h`. -/
+noncomputable def Km (R : StdMonoMachine α) (h : List α) : ℕ∞ :=
+  sInf ((fun p : List Bool => (p.length : ℕ∞)) '' {p | R.rel p h})
+```
+
+```lean
+theorem Km_le {R : StdMonoMachine α} {p : List Bool} {h : List α} (hp : R.rel p h) :
+    R.Km h ≤ p.length
+```
+
+```lean
+theorem exists_eq_Km {R : StdMonoMachine α} {h : List α} (hK : R.Km h ≠ ⊤) :
+    ∃ p, R.rel p h ∧ (p.length : ℕ∞) = R.Km h
+```
+
+```lean
+/-- A standard monotone machine is *optimal* when its complexity is, up to an additive constant,
+at most that of every standard monotone machine. The textbook `Km` is the complexity of an
+optimal one. -/
+def Optimal (R : StdMonoMachine α) : Prop :=
+  ∀ R' : StdMonoMachine α, ∃ c : ℕ, ∀ h, R.Km h ≤ R'.Km h + c
+```
+
+```lean
+/-- The cylinder programs of a total monotone machine form a standard monotone machine: its
+output on the input `p` is everything `U` is bound to output on tapes beginning with `p`. -/
+def MonoMachine.toStd (U : MonoMachine α) : StdMonoMachine α where
+  rel := Describes U
+  re := rePred_describes U
+  nil _ _ _ := ⟨0, List.nil_prefix⟩
+  mono := by
+    intro p p' h hpp hD ω hω
+    refine hD ω ?_
+    rw [← Tape.take_take ω hpp.length_le, hω]
+    exact (List.prefix_iff_eq_take.1 hpp).symm
+  prefix_closed hh hD ω hω := (hD ω hω).imp fun _ hn => hh.trans hn
+  consistent := by
+    intro p h h' hD hD'
+    obtain ⟨n, hn⟩ := hD (Tape.prepend p fun _ => false) (Tape.take_prepend _ _)
+    obtain ⟨n', hn'⟩ := hD' (Tape.prepend p fun _ => false) (Tape.take_prepend _ _)
+    exact List.prefix_or_prefix_of_prefix
+      (hn.trans (U.run_take_prefix _ (le_max_left n n')))
+      (hn'.trans (U.run_take_prefix _ (le_max_right n n')))
+```
+
+```lean
+/-- The complexity of the standard machine of `U` is `Km U`, by definition. -/
+theorem MonoMachine.Km_toStd (U : MonoMachine α) (h : List α) : U.toStd.Km h = Km U h
+```
+
+```lean
+/-- `rel p h` has been enumerated within `s` steps. -/
+noncomputable def seen (s : ℕ) (p : List Bool) (h : List α) : Bool :=
+  (stageEval (f := fun a : List Bool × List α => Part.assert (R.rel a.1 a.2) fun _ => Part.some ())
+    R.re s (p, h)).isSome
+```
+
+```lean
+/-- Within `|w|` steps, `h` has been enumerated as output on some prefix of `w`. -/
+noncomputable def ok (w : List Bool) (h : List α) : Bool :=
+  (List.range (w.length + 1)).any fun j => R.seen w.length (w.take j) h
+```
+
+```lean
+/-- The `i`-th candidate output on `w`. -/
+noncomputable def candAt (w : List Bool) (i : ℕ) : List α :=
+  (decode (α := List α) i).elim [] fun h => bif R.ok w h then h else []
+```
+
+```lean
+/-- The longest of the first `i` candidate outputs on `w`. -/
+noncomputable def runBest (w : List Bool) : ℕ → List α
+  | 0 => []
+  | i + 1 => if (runBest w i).length < (R.candAt w i).length then R.candAt w i else runBest w i
+```
+
+```lean
+/-- The output of the total machine on the input word `w`: the longest output enumerated, within
+`|w|` steps and among the first `|w|` candidates, on a prefix of `w`. -/
+noncomputable def run (w : List Bool) : List α := R.runBest w w.length
+```
+
+```lean
+theorem rel_of_seen {s : ℕ} {p : List Bool} {h : List α} (hs : R.seen s p h = true) :
+    R.rel p h
+```
+
+```lean
+theorem exists_seen {p : List Bool} {h : List α} (hr : R.rel p h) : ∃ s, R.seen s p h = true
+```
+
+```lean
+theorem seen_mono {s s' : ℕ} {p : List Bool} {h : List α} (hss : s ≤ s')
+    (hs : R.seen s p h = true) : R.seen s' p h = true
+```
+
+```lean
+theorem ok_iff {w : List Bool} {h : List α} :
+    R.ok w h = true ↔ ∃ j ≤ w.length, R.seen w.length (w.take j) h = true
+```
+
+```lean
+theorem rel_of_ok {w : List Bool} {h : List α} (hok : R.ok w h = true) : R.rel w h
+```
+
+```lean
+theorem ok_mono {w w' : List Bool} {h : List α} (hww : w <+: w') (hok : R.ok w h = true) :
+    R.ok w' h = true
+```
+
+```lean
+theorem rel_candAt (w : List Bool) (i : ℕ) : R.rel w (R.candAt w i)
+```
+
+```lean
+theorem candAt_eq {w : List Bool} {i : ℕ} {h : List α} (hd : decode (α := List α) i = some h)
+    (hok : R.ok w h = true) : R.candAt w i = h
+```
+
+```lean
+theorem rel_runBest (w : List Bool) (i : ℕ) : R.rel w (R.runBest w i)
+```
+
+```lean
+theorem length_candAt_le_runBest (w : List Bool) {i' i : ℕ} (h : i' < i) :
+    (R.candAt w i').length ≤ (R.runBest w i).length
+```
+
+```lean
+theorem runBest_eq (w : List Bool) (i : ℕ) :
+    R.runBest w i = [] ∨ ∃ i' < i, R.runBest w i = R.candAt w i'
+```
+
+```lean
+/-- Any candidate among the first `|w|` that is `ok` on `w` is a prefix of the output on `w`. -/
+theorem prefix_run {w : List Bool} {i : ℕ} {h : List α} (hi : i < w.length)
+    (hd : decode (α := List α) i = some h) (hok : R.ok w h = true) : h <+: R.run w
+```
+
+```lean
+theorem run_mono (w w' : List Bool) (hww : w <+: w') : R.run w <+: R.run w'
+```
+
+```lean
+theorem primrec_run : Primrec R.run
+```
+
+```lean
+/-- A total monotone machine realising the standard monotone machine `R`. -/
+noncomputable def toMono : MonoMachine α where
+  run := R.run
+  mono := run_mono
+  comp := R.primrec_run.to_comp
+```
+
+```lean
+/-- An input on which `R` outputs `h` is a cylinder program for `h` on `R.toMono`. -/
+theorem describes_toMono {p : List Bool} {h : List α} (hr : R.rel p h) :
+    Describes R.toMono p h
+```
+
+```lean
+theorem Km_toMono_le (R : StdMonoMachine α) (h : List α) :
+    SOA.Solomonoff.Km R.toMono h ≤ R.Km h
+```
+
+```lean
+/-- A universal machine is at least as good as every standard monotone machine. -/
+theorem Universal.Km_le_stdKm {U : MonoMachine α} (hU : Universal U) (R : StdMonoMachine α) :
+    ∃ c : ℕ, ∀ h, Km U h ≤ R.Km h + c
+```
+
+```lean
+/-- **The cylinder programs of a universal machine form an optimal standard monotone machine.** -/
+theorem Universal.optimal_toStd {U : MonoMachine α} (hU : Universal U) : U.toStd.Optimal
+```
+
+```lean
+/-- **`Km` is the textbook monotone complexity up to an additive constant**: for a universal `U`
+and any optimal standard monotone machine `R`, `Km U` and `R.Km` differ by at most a constant. -/
+theorem Universal.Km_le_and_le {U : MonoMachine α} (hU : Universal U) {R : StdMonoMachine α}
+    (hR : R.Optimal) : ∃ c : ℕ, ∀ h, Km U h ≤ R.Km h + c ∧ R.Km h ≤ Km U h + c
+```
+
+
 ## `SOA/Solomonoff/KraftChaitin.lean`
 
 ```lean
@@ -10863,6 +11100,37 @@ theorem isProgramMachine_firstBit :
 /-- `M_eq_tsum_of_programMachine` at work: `firstBit` outputs a word beginning with `true` with
 probability `1/2`. -/
 theorem M_firstBit_true : M firstBit [true] = 2⁻¹
+```
+
+
+## `SOA/Solomonoff/Merging.lean`
+
+```lean
+theorem of `SOA.Solomonoff.Convergence` and its almost-sure form in
+`SOA.Solomonoff.Muller.AlmostSure` concern the prediction of the *next bit* along the realised
+sequence. The files imported here extend this to predictions about the whole future.
+```
+
+```lean
+theorem on the Cantor space
+  (`ae_tendsto_cylAverage`).
+* `SOA.Solomonoff.Merging.BlackwellDubins`: merging of opinions for binary sequences. If
+  `P ≪ Q`, the conditional distributions given the first `n` bits merge in total variation,
+  `P`-almost surely (`ae_tendsto_condVariation`); the hypothesis cannot be dropped
+  (`not_ae_tendsto_condVariation_dirac`).
+* `SOA.Solomonoff.Merging.Semimeasure`: a semimeasure that dominates a measure predicts the
+  next `k` bits as the measure does, asymptotically and uniformly in `k` (`ae_mergesAlong`), and
+  asymptotically leaks no mass over any horizon (`ae_tendsto_measurePart_div`).
+* `SOA.Solomonoff.Merging.Muller`: Müller's Lemma 4.3 and Theorems 4.4 and 5.2 (*Law without
+  law*, Quantum 4, 301 (2020)) for continuations of every length, for a universal `M`, for the
+  algorithmic prior, and for every lower semicomputable measure.
+```
+
+```lean
+theorem bounds the summed expected squared errors by
+`log (1/c) / 2`; the analogous bound for `k`-step predictions (by a block chain rule for the
+relative entropy and Pinsker's inequality on `2^k` outcomes) is not formalised.
+-/
 ```
 
 

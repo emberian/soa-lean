@@ -1,0 +1,14 @@
+SOA/Solomonoff/SemicomputableStandard.lean:82:47: error(lean.unknownIdentifier): Unknown constant `ENNReal.eq_top_of_forall_nat_le`
+SOA/Solomonoff/SemicomputableStandard.lean:83:8: error: No goals to be solved
+SOA/Solomonoff/SemicomputableStandard.lean:95:20: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+SOA/Solomonoff/SemicomputableStandard.lean:140:22: warning: This simp argument is unused:
+  ENNReal.div_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'SOA.Solomonoff.lowerSemicomputable_iff_standard' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
