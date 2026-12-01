@@ -1,11 +1,8 @@
-import SOA.Bostrom
 import SOA.ContentAddressed
 import SOA.Decision
-import SOA.Duplication
 import SOA.FNC
 import SOA.FourWorld
 import SOA.General
-import SOA.Impossibility
 import SOA.Infinite
 import SOA.InfoCriterion
 import SOA.Multiverse
@@ -65,6 +62,12 @@ import SOA.Stream.Mixture
 import SOA.Stream.Semimeasure
 import SOA.Stream.Validation
 import SOA.UDASSA
+import SOA.Stream.UniversalSemicomputable
+import SOA.Stream.UniversalMixture
+import SOA.Stream.UniversalBridge
+import SOA.Papers.Armstrong.Impossibility
+import SOA.Papers.Neal.FNC
+import SOA.Papers.Bostrom.Canon
 
 /-!
 # SOA: umbrella

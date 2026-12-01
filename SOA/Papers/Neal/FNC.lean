@@ -54,7 +54,8 @@ of the project.
   `A'` are less probable than `A` then her FNC credence in heads is strictly smaller.
   `beauty_not_lawOfTotalProbability`: for memories `A` and any finite family of refinements
   `A' i` with `ν (A' i) < ν A`, no distribution over the refinements averages the refined
-  credences back to the credence at `A`. `beauty_predictive_mass`,
+  credences back to the credence at `A`. The gap is at most `ν A / 4`
+  (`inv_three_sub_sub_le`), so it vanishes in Neal's regime. `beauty_predictive_mass`,
   `one_lt_beauty_predictive_mass`: the FNC weights of the possible complete details sum to
   `3/2 - (1/2) Σ ν{x}² > 1`.
 
@@ -73,7 +74,15 @@ of the project.
   coarse comparison is the instance `A = univ` (`fncPost_beauty_lt_half`), and it should be read
   with this caveat. Each FNC posterior is a conditional probability; the events "somebody has a
   detail in `A' i`" overlap in the tails world, so they do not partition "somebody has a detail
-  in `A`".
+  in `A`". No law of probability fails inside `detailLaw`: what fails is reflection, i.e. the
+  law of total probability over *my* mutually exclusive histories (Armstrong's desideratum 3).
+* **The size of that failure is `O(ε)`.** The credences at `ε' ≤ ε` differ by at most `ε / 4`
+  (`inv_three_sub_sub_le`). Under Neal's assumption that `ε` is extremely small the failure
+  is negligible; it is a feature of coarse memories.
+* **Memories of probability zero.** If `ν A' = 0` the FNC posterior is `0 / 0`, which is `0`
+  here (`fncPost_beauty_of_measure_eq_zero`). `fncPost_beauty_lt_of_lt` and
+  `beauty_not_lawOfTotalProbability` cover that case, and there the strict inequality comes
+  from this convention, not from a credence.
 * The observers' details are independent of each other and of the world. Infinite populations
   (Neal §6, §7.2) are outside this file.
 
@@ -636,9 +645,25 @@ theorem inv_three_sub_lt {ε ε' : ℝ≥0∞} (h : ε' < ε) (h1 : ε ≤ 1) : 
   exact (ENNReal.cancel_of_ne (ne_top_of_le_ne_top ENNReal.one_ne_top
     tsub_le_self)).tsub_lt_tsub_left_of_le h1 h
 
+/-- A bound on the gap between the credences `1/(3 - ε)` and `1/(3 - ε')`, `0 ≤ ε' ≤ ε ≤ 1`:
+at most `ε / 4`. So the failure of `beauty_not_lawOfTotalProbability` is `O(ε)` and vanishes
+when the memories are improbable (Neal's regime). Stated over `ℝ`. -/
+theorem inv_three_sub_sub_le (ε ε' : ℝ) (h0 : 0 ≤ ε') (h : ε' ≤ ε) (h1 : ε ≤ 1) :
+    1 / (3 - ε) - 1 / (3 - ε') ≤ ε / 4 := by
+  have a : 0 < 3 - ε := by linarith
+  have b : 0 < 3 - ε' := by linarith
+  have e : 1 / (3 - ε) - 1 / (3 - ε') = (ε - ε') / ((3 - ε) * (3 - ε')) := by
+    field_simp; ring
+  rw [e, div_le_div_iff₀ (by positivity) (by norm_num)]
+  nlinarith [mul_nonneg h0 (sub_nonneg.2 h1), mul_nonneg (sub_nonneg.2 h) (sub_nonneg.2 h1)]
+
 /-- **More detailed memories lower Beauty's FNC credence in heads.** If the memories `A'` are
 strictly less probable than `A` (for instance `A' ⊂ A` after one more observation), the FNC
-credence at `A'` is strictly below the one at `A`. Both are FNC credences in the same model. -/
+credence at `A'` is strictly below the one at `A`. Both are FNC credences in the same model.
+
+If `ν A' = 0` the value at `A'` is the convention `0 / 0 = 0`
+(`fncPost_beauty_of_measure_eq_zero`), and the inequality then holds by that convention. For
+`ν A' > 0` the gap is at most `ν A / 4` (`inv_three_sub_sub_le`). -/
 theorem fncPost_beauty_lt_of_lt {A A' : Set D} (hA : MeasurableSet A) (hA' : MeasurableSet A')
     (h : ν A' < ν A) :
     fncPost (uniform Bool) ν awake A' {true} < fncPost (uniform Bool) ν awake A {true} := by
@@ -663,11 +688,18 @@ theorem fncPost_beauty_lt_half {A : Set D} (hA : MeasurableSet A) (h : ν A ≠ 
   exact fncPost_beauty_lt_of_lt ν MeasurableSet.univ hA
     (by rw [measure_univ]; exact lt_of_le_of_ne prob_le_one h)
 
-/-- **FNC violates the law of total probability across a refinement of the memories.** Beauty
+/-- **FNC credences are not the average of their refinements** (a failure of reflection, i.e.
+of the law of total probability over Beauty's own exclusive histories). Beauty
 remembers `A`. Her next observation will refine her memories to one of the `A' i`, each
 strictly less probable than `A`. Then no probability distribution `q` over the refinements
 averages the refined FNC credences back to the present one: every refinement lowers the
 credence in heads, so she can predict the direction of her update.
+
+Each FNC credence is a genuine conditional probability in `detailLaw`, and no law of
+probability fails there: the events "some awakening has a detail in `A' i`" overlap in the
+tails world, so they do not partition "some awakening has a detail in `A`". The gap is at most
+`ν A / 4` (`inv_three_sub_sub_le`), negligible in Neal's regime. A refinement with
+`ν (A' i) = 0` enters with the convention `0 / 0 = 0`.
 
 Both sides are FNC credences. The instance `A = univ` (present credence `1/2`,
 `fncPost_beauty_univ`) compares with a state in which no detail is remembered; see the caveat
@@ -786,8 +818,9 @@ example : 1 < ∑ x, fncJoint (uniform Bool) (uniform Bool) awake {x} Set.univ :
 
 /-- Non-vacuity of `beauty_not_lawOfTotalProbability` with both sides FNC credences of a Beauty
 who already remembers a detail: two independent fair flies, `A` = "the first fly went up" (two
-of four details), refined by what the second fly did (one of four details each). The present
-credence is `1/(3 - 1/2) = 2/5`; after either refinement it is `1/(3 - 1/4) = 4/11`. -/
+of four details), refined by what the second fly did (one of four details each). By
+`fncPost_beauty` the present credence is `(3 - ν A)⁻¹` with `ν A = 1/2` and each refined one is
+`(3 - ν A')⁻¹` with `ν A' = 1/4`; only the inequality is proved here. -/
 example (q : Bool → ℝ≥0∞) (hq : ∑ i, q i = 1) :
     ∑ i, q i * fncPost (uniform Bool) (uniform (Bool × Bool)) awake {(true, i)} {true} ≠
       fncPost (uniform Bool) (uniform (Bool × Bool)) awake {p | p.1 = true} {true} := by

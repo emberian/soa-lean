@@ -65,20 +65,36 @@ is SIA over stages (`DSB.sia_eq`). A bridge of the experiment gives two theories
   against `1/2`) and keeps it on Sunday (`census_sunday`). The backward slot bridge, Armstrong's
   "SIA over full future histories", breaks it on Sunday (`address_sunday`: `1/3`).
 * `DSB.haltTheory b`: the bridge read on every stage (`rhoAll`): a program that may stop.
-  `totalProbability_haltTheory_iff`: **a nonnegative bridge satisfies Armstrong's law of total
-  probability iff it never stops** before the end of a life. The forward slot bridge
+  `totalProbability_haltTheory_iff`: a nonnegative bridge satisfies Armstrong's law of total
+  probability iff it never stops before the end of a life. This is the semimeasure-defect
+  statement (the room labels exhaust the weight iff none sits on a stage that is not a leaf),
+  proved for this experiment only. The forward slot bridge
   (`Problems.Duplication.forwardAddress`: follow Sunday's Beauty to a room, halt if it is empty)
   satisfies Simple Bayes and regularity and violates total probability
   (`forward_pair`): its probability of waking is `3/4` (`haltTheory_forward_monday`). Its
-  conditionals on Sunday and Monday are SIA's (`Problems.Duplication.exists_bridge_eq_sia`), in
-  agreement with Armstrong: "SIA breaks the law of total probability and the martingale from
-  Sunday to Monday".
+  conditionals in heads are SIA's at every history of the experiment
+  (`haltTheory_forward_div_eq_sia`), and the desideratum it drops and the place it drops it
+  agree with Armstrong: "SIA breaks the law of total probability and the martingale from Sunday
+  to Monday".
+
+  The mechanism is not Armstrong's. This theory **is the census theory of his inert-duplicate
+  problem** (`haltTheory_forward_eq_inert_census`): values `1/2`, `1/4`, and `1/4` on a stream
+  that ends on Sunday. Of that move he writes that it "works (in as much as redefining the
+  problem to be a different problem can be considered to work) because they are not attacking
+  the mutual exclusivity of `h₁` and `h₂`, but the exhaustiveness". In Duplicate Sleeping Beauty
+  no agent has a history that ends on Sunday, so the forward theory fails total probability by
+  denying his key assumption 1 ("every history ends with Sleeping Beauty observing her room"),
+  not by failing additivity. A `Theory` cannot express "my history is exactly `h`", so "an
+  impossible event gets probability `0`" is not among the desiderata here.
 * `ofReal_rhoAll_eq_mixture`: in the vocabulary of `SOA/Stream`, the stream weight of a bridge
   that may stop is the mixture of the streams of all stages, the stopped ones included.
 
-So the three desiderata sort the stream theories of this problem: sure-to-continue bridges drop
-Simple Bayes, bridges that stop drop total probability, and regularity is dropped by weights
-that vanish on a copy. Nothing here is a statement about a universal machine's `M`.
+So the three desiderata sort the stream theories of this problem: a sure-to-continue bridge
+keeps total probability, and then drops Simple Bayes if its weights are positive on every copy
+(`not_simpleBayes_sureTheory`) or regularity if they vanish on one (`roomA_pair` keeps Simple
+Bayes that way); a bridge that stops drops total probability, and may or may not keep Simple
+Bayes (the forward slot bridge does). Nothing here is a statement about a universal machine's
+`M`.
 
 ## Where the source has slips
 
@@ -95,6 +111,9 @@ duplication event". That is a claim about some duplication event (Duplicate Slee
 and it is true. `Setup.desiderata_census_ofSplit` sharpens it: when every world splits into
 the same number of agents the census theory satisfies all three desiderata
 (`desiderata_symmetric`), so the obstruction needs branching that differs between worlds.
+Armstrong has the special case himself: his inert duplicates (`desiderata_inert`) make both
+worlds branch into two, and post II says "there are modifications of duplication problems
+which SIA handles perfectly fine".
 
 ## Not formalised
 
@@ -991,7 +1010,12 @@ theorem rhoAll_univ_hTue (b : Bridge Coin Stage) :
 nonnegative bridge of Duplicate Sleeping Beauty with nonzero total weight: total probability
 holds exactly when no weight is on a stage that is not the end of a life (Sunday's Beauty, or a
 copy on Monday). The weight on such stages is the semimeasure defect of the stream weight, and
-it is what `h₁`, `h₂` fail to exhaust. -/
+it is what `h₁`, `h₂` fail to exhaust.
+
+This is the defect statement and close to definitional: weights on the nodes of a tree sum
+over the leaves to the total iff no nonnegative weight sits on an inner node. The forward
+direction uses the partition by the room labels only. It is proved for this experiment, not for
+a general `Experiment`. -/
 theorem totalProbability_haltTheory_iff {b : Bridge Coin Stage} (hn : b.Nonneg)
     (hZ : rhoAll dup dup.memory b univ [] ≠ 0) :
     TotalProbability setup (haltTheory b) ↔ b.LeafOnly dup dup.memory := by
@@ -1079,7 +1103,13 @@ theorem haltTheory_forward_monday :
 /-- **Simple Bayes + regularity, without total probability, as a stream theory**: the forward
 slot bridge (follow Sunday's Beauty to a room; halt if the room is empty). It reproduces Simple
 Bayes at every non-anthropic history and gives every possible event positive probability. It
-is not certain of waking, and that is the failure of total probability. -/
+is not certain of waking, and that is the failure of total probability.
+
+It is the census theory of Armstrong's inert-duplicate problem
+(`haltTheory_forward_eq_inert_census`), which he describes as "redefining the problem to be a
+different problem": the theory attacks "not [...] the mutual exclusivity of `h₁` and `h₂`, but
+the exhaustiveness". Here the quarter of the weight that ends on Sunday is on a stream no agent
+of Duplicate Sleeping Beauty has. -/
 theorem forward_pair :
     SimpleBayes setup (haltTheory forwardAddress) ∧ Regular setup (haltTheory forwardAddress) ∧
       ¬ TotalProbability setup (haltTheory forwardAddress) := by
@@ -1109,6 +1139,26 @@ theorem forward_pair :
     · cases c <;> simp [b1, b2]
     · cases c <;> simp [c1, c2]
     · simp [d2]
+
+/-- **The forward slot bridge's conditionals in heads are SIA's at every history of the
+experiment**: Sunday, Monday, and both Tuesday labels (`1/2`, `1/3`, `1/2`, `0`). -/
+theorem haltTheory_forward_div_eq_sia :
+    ∀ h ∈ ([hSun, hMon, hTue .A, hTue .B] : List (List Obs)),
+      haltTheory forwardAddress {.H} h / haltTheory forwardAddress univ h =
+        setup.sia {.H} h := by
+  obtain ⟨⟨z1, z2⟩, ⟨a1, a2⟩, ⟨b1, b2⟩, ⟨c1, c2⟩, ⟨d1, d2⟩⟩ := rhoAll_forward
+  have hZ : ∑ c, ((rhoAll dup dup.memory forwardAddress {c} [] : ℚ) : ℝ) ≠ 0 := by
+    rw [Coin.sum_eq, z1, z2]; norm_num
+  intro h hh
+  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hh
+  rw [haltTheory, ofWeights_div hZ]
+  rcases hh with rfl | rfl | rfl | rfl
+  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hSun, DSB.prior_eq, a1, a2]; norm_num
+  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hMon_H, count_hMon_T, DSB.prior_eq,
+      b1, b2]
+    norm_num
+  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hTue, DSB.prior_eq, c1, c2]; simp
+  · simp only [Setup.sia, Coin.sum_eq, sum_singleton, count_hTue, DSB.prior_eq, d1, d2]; simp
 
 /-- The backward slot bridge with no weight off the threads: one for each complete life. -/
 def backwardAddress : Bridge Coin Stage :=
@@ -1423,6 +1473,46 @@ theorem inert_census_values :
   norm_num
 
 end Inert
+
+/-! ### The forward slot bridge is the inert-duplicate census -/
+
+section ForwardIsInert
+
+open Duplication DSB
+
+/-- The weights of the forward slot bridge of Duplicate Sleeping Beauty are twice the weights of
+the census of the inert-duplicate problem, at every world and history. -/
+theorem forward_weight_eq_inert (c : Coin) (h : List Obs) :
+    ((rhoAll dup dup.memory forwardAddress {c} h : ℚ) : ℝ) =
+      2 * inert.through (fun c _ => inert.prior c / 2) c h := by
+  have hpr : ∀ c, inert.prior c = 1 / 2 := fun _ => rfl
+  cases c
+  · simp only [rhoAll, sum_singleton, sum_stages_H, stream_eq, hist, forwardAddress,
+      Duplication.prior_eq, Setup.through, hpr]
+    simp only [inert, Setup.ofSplit]
+    rw [sum_pair (by decide)]
+    by_cases h1 : h <+: hSun <;> by_cases h2 : h <+: hTue .A <;> simp [h1, h2] <;> norm_num
+  · simp only [rhoAll, sum_singleton, sum_stages_T, stream_eq, hist, forwardAddress,
+      Duplication.prior_eq, Setup.through, hpr]
+    simp only [inert, Setup.ofSplit]
+    rw [sum_pair (by decide)]
+    by_cases h2 : h <+: hTue .A <;> by_cases h3 : h <+: hTue .B <;> simp [h2, h3] <;> norm_num
+
+/-- **The forward slot bridge's theory of Duplicate Sleeping Beauty is the census theory of the
+inert-duplicate problem**, the theory that satisfies all three desiderata there
+(`desiderata_inert`). Armstrong on inert duplicates: "This 'works' (in as much as redefining the
+problem to be a different problem can be considered to work) because they are not attacking the
+mutual exclusivity of `h₁` and `h₂`, but the exhaustiveness. [...] That means that
+`Q(h₁) + Q(h₂) < 1`, with some of the probability going to the dead duplicate." In Duplicate
+Sleeping Beauty there is no dead duplicate: the forward slot bridge puts that weight on a
+stream that ends on Sunday in the heads world, which no agent has. -/
+theorem haltTheory_forward_eq_inert_census :
+    haltTheory forwardAddress = inert.streamTheory (fun c _ => inert.prior c / 2) := by
+  funext E h
+  simp only [haltTheory, Setup.streamTheory, Theory.ofWeights, forward_weight_eq_inert, ← mul_sum]
+  rw [mul_div_mul_left _ _ (by norm_num)]
+
+end ForwardIsInert
 
 /-! ## Post II: SIA lets present choices move the credence in a past coin -/
 

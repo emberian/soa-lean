@@ -28,8 +28,8 @@ Rules:
 ## The toys (to be deleted once their faithful content is ported)
 
 `SOA/FourWorld.lean` (the former toy root), `SOA/General.lean`, `ContentAddressed`,
-`InfoCriterion`, `Sculpture`, `Duplication`, `Decision`, `Multiverse`, `Shadow`, `Simulation`,
-`UDASSA`, `Infinite`, `Bostrom`, `FNC`, `Impossibility`, `Papers/Incubator/Machine` (its generic
+`InfoCriterion`, `Sculpture`, `Decision`, `Multiverse`, `Shadow`, `Simulation`,
+`UDASSA`, `Infinite`, `FNC` (until `Infinite` is ported), `Papers/Incubator/Machine` (its generic
 L-dependence instance and its link to the toy), and the deprecated aliases.
 
 ### Purge log
@@ -38,9 +38,9 @@ L-dependence instance and its link to the toy), and the deprecated aliases.
   `SOA/SleepingBeautyCanon.lean`, `SOA/DutchBooks.lean`, `SOA/Validation.lean`. Hitchcock's and
   Briggs's literal bets moved into `SOA/Problems/Betting.lean`; `Betting.toy_book_iff` (a
   comparison with the deleted protocol) went with them.
-- **Not yet deleted**: `SOA/Duplication.lean`, because `SOA/Impossibility.lean` uses its
-  `cellPost`, `preLabelPost`, `census`, `slot` and `prior`. It goes when the impossibility core is
-  ported.
+- **Deleted** after audited ports landed in `SOA/Papers/`: `SOA/Impossibility.lean`,
+  `SOA/Duplication.lean`, `SOA/Bostrom.lean`. `SOA/FNC.lean` stays only because `SOA/Infinite.lean`
+  (a toy) imports it.
 - **Moved, no content change**: `SOA/DSIA.lean` → `SOA/Papers/Armstrong/DSIA.lean`;
   `SOA/DutchBooksGeneral.lean` → `SOA/Papers/Briggs/DutchBooksGeneral.lean`.
 - **`SOA.lean` is now the umbrella.** The four-world toy it used to hold is

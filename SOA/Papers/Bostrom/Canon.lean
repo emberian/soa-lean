@@ -48,7 +48,11 @@ the plan and UN++ rows are `doomsday_census` and `doomsday_address` at rank `0`
 * **Presumptuous Philosopher** (ch. 7). `presumptuous_bostrom`: with weight one per observer
   the odds of `T₁` against `T₂` are multiplied by `10⁻¹²`. `le_odds_code`: for an address code
   that satisfies Kraft's inequality the factor is at least `C(N w₁)`, the code mass of the
-  smaller world, so the trillion needs weights that are not program weights of one prefix code.
+  smaller world. That floor does not depend on `N w₂`, and it depends entirely on the code. It
+  does **not** exclude the trillion: the fixed-length code `flatCode` (120 bits for each of the
+  first `2^120` ranks) satisfies Kraft (`sum_flatCode_le_one`) and gives exactly `10⁻¹²` on
+  Bostrom's numbers (`presumptuous_flatCode`); its floor is below `10⁻¹²`
+  (`flatCode_floor_lt`). So program weights of one prefix code do not answer the philosopher.
 * **Adam and Eve** (ch. 9). `plan p M` has prior `p` for an event, and the couple have `M`
   descendants unless it happens. `predict_eq_cred`: the stream's prediction of the observation
   still to come is the credence in the world event. `plan_census_cred`:
@@ -69,7 +73,8 @@ to use her willpower to retroactively choose what card lies top." The earlier mo
 the deer as past. In this model both are one experiment, `plan p M`: the world fixes the event,
 and what lies in the couple's future is the *observation* of it (`later`). The model has
 one-shot worlds, so it does not distinguish an event not yet decided from one decided and not
-yet seen; the two thought experiments differ only in the prior (`1/10000`, `1/52`).
+yet seen; the two thought experiments differ only in the prior (`1/10000`, `1/52`). No theorem
+here depends on the timing of the event: the past/future distinction is in this prose only.
 
 ## Armstrong's "no Doomsday" is conditional
 
@@ -87,9 +92,13 @@ the birth rank identifies the human.
 So "no Doomsday under SOA" holds **if** census bridges over all humans carry no weight in `P_L`,
 and fails by the stated factor **if** they carry weight `y > 0`. Whether `P_L` contains such
 bridges with non-negligible weight is not established here or elsewhere in this project. What
-can be said: given the world and her rank, the census's likelihood is `1 / N w` of the
-address's (`rho_census_eq_rho_address_div`), so observing the world moves the mixture against
-the census in populous worlds.
+can be said is relative only: given the world and her rank, the census's weight is `1 / N w` of
+the address's (`rho_census_eq_rho_address_div`, an unfolding of the two definitions), so the
+ratio of the two falls as the population grows. It is not a likelihood ratio between two
+semimeasures: `address` is not normalised (its total weight is `Σ_w prior w · N w`). Against
+the Kraft code `flatCode` the census is the heavier bridge at both worlds of Bostrom's
+Presumptuous Philosopher, by `2^120 / N w` (`rho_census_eq_rho_flatCode_mul`). Whether the
+world moves a mixture towards or away from the census is therefore a matter of normalisation.
 
 ## Scope
 
@@ -241,7 +250,8 @@ theorem rho_label_outcome (b : Bridge W Stage) (E : Finset W) (a : α) (x : β) 
 
 /-- **A prediction is a credence about the world.** The stream's conditional probability of
 seeing the outcome `x` later, given what she observes now, is her credence that the world is
-one with outcome `x`. -/
+one with outcome `x`. True by construction: the later observation `reveal w` is a function of
+the world. -/
 theorem predict_eq_cred [Fintype W] (b : Bridge W Stage) (a : α) (x : β) :
     rho (pop prior N label reveal) (lin W) b univ [.label a, .outcome x] /
         rho (pop prior N label reveal) (lin W) b univ [.label a] =
@@ -363,7 +373,8 @@ theorem descriptionCensus_birthRank_sel {r : ℕ} {w : W} (h : r < N w) :
 
 /-- **No Doomsday shift with the reference class the history gives you** (Armstrong, SOA post
 §2.6: "the reference class is not something you get to choose: the history `h` will give it to
-you"). The census over the humans who share her birth rank is the address bridge on her. -/
+you"). The census over the humans who share her birth rank is the address bridge on her.
+Definitional in this model: humans differ by birth rank only, so that class is a singleton. -/
 theorem doomsday_historyClass {r : ℕ} {w₁ w₂ : W} (h₁ : r < N w₁) (h₂ : r < N w₂) :
     odds (pop prior N id reveal) (lin W)
         (descriptionCensus (pop prior N id reveal) (lin W) (fun _ s => s.birthRank) r)
@@ -412,8 +423,11 @@ theorem one_lt_mixFactor_iff {x y : ℚ} (hx : 0 ≤ x) (hy : 0 ≤ y) (hxy : 0 
     exact mul_lt_mul_of_pos_left hlt hy'
 
 omit [DecidableEq W] in
-/-- Given the world and her rank, the census's weight is `1 / N w` of the address's: the
-likelihood ratio by which observing a populous world moves a mixture away from the census. -/
+/-- Given the world and her rank, the census's weight is `1 / N w` of the address's. This
+unfolds the two definitions (`1 / N w` against `1`). It is a relative statement: the ratio
+falls with the population. It is not a likelihood ratio between semimeasures, since `address`
+is not normalised; see `rho_census_eq_rho_flatCode_mul` for a Kraft code, against which the
+census is the heavier bridge. -/
 theorem rho_census_eq_rho_address_div (w : W) (r : ℕ) :
     rho (pop prior N id reveal) (lin W) (census (pop prior N id reveal) (lin W)) {w}
         (rankHistory r) =
@@ -517,8 +531,9 @@ theorem presumptuous_census {w₁ w₂ : W} (h₁ : 0 < N w₁) (h₂ : 0 < N w�
   simp only [odds, rho_blank, census_sel, sum_const, card_range, nsmul_eq_mul]
   rw [mul_one_div_cancel e₁, mul_one_div_cancel e₂, mul_one, mul_one]
 
-/-- **The mixture is presumptuous unless the address bridge is very cheap.** Under
-`x • address + y • census` the prior odds are multiplied by `(x N w₁ + y) / (x N w₂ + y)`. -/
+/-- **The mixture is presumptuous unless the address bridge carries negligible weight.** Under
+`x • address + y • census` the prior odds are multiplied by `(x N w₁ + y) / (x N w₂ + y)`: the
+factor is `1` at `x = 0` and `N w₁ / N w₂` at `y = 0`. -/
 theorem presumptuous_mix (x y : ℚ) {w₁ w₂ : W} (h₁ : 0 < N w₁) (h₂ : 0 < N w₂) :
     odds (pop prior N (fun _ => ()) reveal) (lin W)
         (Bridge.mix x y address (census (pop prior N (fun _ => ()) reveal) (lin W)))
@@ -541,11 +556,12 @@ theorem presumptuous_code (c : ℕ → ℚ) (w₁ w₂ : W) :
   simp only [odds, rho_blank, codeBridge, Stage.birthRank]
   rw [mul_div_mul_comm]
 
-/-- **Program weights bound the philosopher.** If the address code satisfies Kraft's inequality
-on the larger world (`∑_{r < N w₂} c r ≤ 1`), the odds of the small world `w₁` are at least the
-prior odds times its own code mass `∑_{r < N w₁} c r`, however large `w₂` is. The factor
-`N w₁ / N w₂` of `presumptuous_address` needs weight one for every observer, which no single
-prefix code provides. -/
+/-- **A code-dependent floor for the philosopher's factor.** If the address code satisfies
+Kraft's inequality on the larger world (`∑_{r < N w₂} c r ≤ 1`), the odds of the small world
+`w₁` are at least the prior odds times its own code mass `∑_{r < N w₁} c r`, however large `w₂`
+is. The floor is only as good as the code: for the fixed-length code `flatCode` it is below
+`N w₁ / N w₂` on Bostrom's numbers (`flatCode_floor_lt`), and that code gives the philosopher's
+full factor (`presumptuous_flatCode`). So this bound does not exclude the trillion. -/
 theorem le_odds_code (c : ℕ → ℚ) (hc : ∀ r, 0 ≤ c r) {w₁ w₂ : W} (hp₁ : 0 ≤ prior w₁)
     (hp₂ : 0 < prior w₂) (hpos : 0 < ∑ r ∈ range (N w₂), c r)
     (hkraft : ∑ r ∈ range (N w₂), c r ≤ 1) :
@@ -590,6 +606,53 @@ example :
     (fun r => by positivity) (by norm_num) (by norm_num) (by norm_num [sum_range_succ])
     (by norm_num [sum_range_succ])
 
+/-! ### A Kraft code that gives the philosopher's trillion -/
+
+/-- A fixed-length address code: 120 bits for each of the first `2^120` ranks. Its total mass
+is `1`. -/
+def flatCode (r : ℕ) : ℚ := if r < 2 ^ 120 then 1 / 2 ^ 120 else 0
+
+theorem sum_flatCode {n : ℕ} (hn : n ≤ 2 ^ 120) : ∑ r ∈ range n, flatCode r = n / 2 ^ 120 := by
+  have : ∀ r ∈ range n, flatCode r = 1 / 2 ^ 120 := fun r hr => by
+    simp only [flatCode]; rw [ite_eq_left (lt_of_lt_of_le (mem_range.1 hr) hn)]
+  rw [sum_congr rfl this, sum_const, card_range, nsmul_eq_mul]; ring
+
+/-- `flatCode` satisfies Kraft's inequality on Bostrom's larger world (`10³⁶` observers). -/
+theorem sum_flatCode_le_one : ∑ r ∈ range (10 ^ 36), flatCode r ≤ 1 := by
+  rw [sum_flatCode (by norm_num)]; norm_num
+
+/-- **A Kraft-bounded address code gives the philosopher's full trillion.** On Bostrom's
+numbers `flatCode` multiplies the odds of `T₁` against `T₂` by `10⁻¹²`, exactly as weight one
+per observer does (`presumptuous_bostrom`). -/
+theorem presumptuous_flatCode :
+    odds (pop (fun _ : Bool => (1 / 2 : ℚ)) (fun w => if w then 10 ^ 24 else 10 ^ 36)
+      (fun _ => ()) id) (lin Bool) (codeBridge flatCode) blankHistory true false =
+        1 / 10 ^ 12 := by
+  rw [presumptuous_code]
+  simp only [ite_true, Bool.false_eq_true, ite_false]
+  rw [sum_flatCode (by norm_num), sum_flatCode (by norm_num)]
+  norm_num
+
+/-- The floor of `le_odds_code` for `flatCode` on Bostrom's numbers is `10²⁴/2¹²⁰ < 10⁻¹²`: the
+bound does not exclude the trillion. -/
+theorem flatCode_floor_lt :
+    (1 / 2 : ℚ) / (1 / 2) * ∑ r ∈ range (10 ^ 24), flatCode r < 1 / 10 ^ 12 := by
+  rw [sum_flatCode (by norm_num)]; norm_num
+
+/-- **Against a Kraft address code the census is the heavier bridge.** For the observer of rank
+`0` in either of Bostrom's two worlds, the census's weight is `2^120 / N w ≥ 1` times that of
+`flatCode`. Compare `rho_census_eq_rho_address_div`, whose `1 / N w` is relative to the
+unnormalised `address`. -/
+theorem rho_census_eq_rho_flatCode_mul (prior : Bool → ℚ) (w : Bool) :
+    rho (pop prior (fun w => if w then 10 ^ 24 else 10 ^ 36) id id) (lin Bool)
+        (census (pop prior (fun w => if w then 10 ^ 24 else 10 ^ 36) id id) (lin Bool)) {w}
+        (rankHistory 0) =
+      (2 ^ 120 / ((if w then 10 ^ 24 else 10 ^ 36 : ℕ) : ℚ)) *
+      rho (pop prior (fun w => if w then 10 ^ 24 else 10 ^ 36) id id) (lin Bool)
+        (codeBridge flatCode) {w} (rankHistory 0) := by
+  rw [rho_rank, rho_rank]
+  cases w <;> simp [census_sel, codeBridge, flatCode, Stage.birthRank] <;> ring
+
 /-! ## 3. Adam and Eve (*Anthropic Bias*, ch. 9)
 
 An event has prior probability `p`. The couple "form the firm intention that unless a wounded
@@ -627,7 +690,7 @@ theorem plan_census_cred (p : ℚ) (M : ℕ) {r : ℕ} (hr : r < 2) :
   field_simp
 
 /-- The stream's prediction that the event will be observed is that credence: this is Adam's
-expectation of the deer. -/
+expectation of the deer. An instance of `predict_eq_cred`, true by construction. -/
 theorem plan_predict (p : ℚ) (M : ℕ) (b : Bridge Bool Stage) (r : ℕ) :
     rho (plan p M) (lin Bool) b univ [.label r, .outcome true] /
         rho (plan p M) (lin Bool) b univ (rankHistory r) =
