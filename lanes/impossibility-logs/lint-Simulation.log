@@ -1,0 +1,1661 @@
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:2:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[19, 45, 47]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:4:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:5:0: warning: source context
+'/-! # Bos'
+'/-!  # Bo'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[47, 3458, 3460]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:54:0: warning: Imports increased by 2080 to
+[Mathlib.Data.Finset.Defs]
+
+New imports: [Mathlib.Data.Finset.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[3460, 3485, 3486]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:55:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[3486, 3505, 3507]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:57:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[3507, 3531, 3533]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:59:0: warning: Imports increased by 2467 to
+[Mathlib.Basic.ENNReal.Inv]
+
+New imports: [Mathlib.Basic.ENNReal.Inv]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:59:85: warning: source context
+'ℝ`. -/ l'
+'ℝ`.-/ lo'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[3533, 3993, 3995]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:67:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:67:4: warning: source context
+'/-! ## Th'
+'/-!  ## T'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[3995, 4017, 4019]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:69:0: warning: Imports increased by 2309 to
+[Mathlib.Basic.Real.Basic]
+
+New imports: [Mathlib.Basic.Real.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:69:93: warning: source context
+'ated. -/ n'
+'ated.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:70:18: warning: Consider moving this declaration to the module Mathlib.Basic.Real.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'fsim' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:69:0: warning: Imports increased by 2309 to
+[Mathlib.Basic.Real.Basic]
+
+New imports: [Mathlib.Basic.Real.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'fsim' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:69:93: warning: source context
+'ated. -/ n'
+'ated.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'fsim' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:70:18: warning: Consider moving this declaration to the module Mathlib.Basic.Real.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'fsim' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4019, 4200, 4202]
+`positivity` can be replaced with `grind` (75ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`ring` can be replaced with `grind` (20ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`ring` can be replaced with `grind` (118ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:73:0: warning: Imports increased by 2318 to
+[Mathlib.Basic.Real.Basic, Mathlib.Tactic.Ring.RingNF]
+
+New imports: [Mathlib.Basic.Real.Basic, Mathlib.Tactic.Ring.RingNF]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:74:67: warning: source context
+'not). -/ t'
+'not).-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'fsim_of_counts' `positivity` can be replaced with `grind` (75ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'fsim_of_counts' `ring` can be replaced with `grind` (20ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'fsim_of_counts' `ring` can be replaced with `grind` (118ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'fsim_of_counts' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:73:0: warning: Imports increased by 2318 to
+[Mathlib.Basic.Real.Basic, Mathlib.Tactic.Ring.RingNF]
+
+New imports: [Mathlib.Basic.Real.Basic, Mathlib.Tactic.Ring.RingNF]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'fsim_of_counts' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:74:67: warning: source context
+'not). -/ t'
+'not).-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'fsim_of_counts' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4202, 4727, 4729]
+`nlinarith` can be replaced with `grind` (127ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact Or.inl hP` can be replaced with `grind` (73ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact Or.inl hP` can be replaced with `simp_all` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`exact Or.inl hP` can be replaced with `aesop` (98ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`exact Or.inr (Or.inl hI)` can be replaced with `grind` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact Or.inr (Or.inl hI)` can be replaced with `simp_all` (97ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`exact Or.inr (Or.inl hI)` can be replaced with `aesop` (31ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `simp_all` (225ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`field_simp` can be replaced with `grind` (32ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`positivity` can be replaced with `simp_all` (144ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (228ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `grind` (118ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`linarith` can be replaced with `grind` (142ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:83:20: warning: source context
+' (3). -/ t'
+' (3).-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'trilemma' `nlinarith` can be replaced with `grind` (127ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'trilemma' `exact Or.inl hP` can be replaced with `grind` (73ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'trilemma' `exact Or.inl hP` can be replaced with `simp_all` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'trilemma' `exact Or.inl hP` can be replaced with `aesop` (98ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'trilemma' `exact Or.inr (Or.inl hI)` can be replaced with `grind` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'trilemma' `exact Or.inr (Or.inl hI)` can be replaced with `simp_all` (97ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'trilemma' `exact Or.inr (Or.inl hI)` can be replaced with `aesop` (31ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'trilemma' `positivity` can be replaced with `simp_all` (225ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'trilemma' `positivity` can be replaced with `aesop` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'trilemma' `field_simp` can be replaced with `grind` (32ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'trilemma' `positivity` can be replaced with `simp_all` (144ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'trilemma' `positivity` can be replaced with `aesop` (228ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'trilemma' `positivity` can be replaced with `grind` (118ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'trilemma' `linarith` can be replaced with `grind` (142ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'trilemma' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:83:20: warning: source context
+' (3). -/ t'
+' (3).-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'trilemma' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4729, 5810, 5812]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:105:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:105:4: warning: source context
+'/-! ## Br'
+'/-!  ## B'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[5812, 5829, 5831]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:107:0: warning: Imports increased by 2208 to
+[Mathlib.MeasureTheory.MeasurableSpace.Defs]
+
+New imports: [Mathlib.MeasureTheory.MeasurableSpace.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[5831, 5885, 5887]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:109:0: warning: Imports increased by 10429 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:109:62: warning: source context
+' `w`. -/ n'
+' `w`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:110:18: warning: Consider moving this declaration to the module SOA.General (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'simWeight' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:109:0: warning: Imports increased by 10429 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'simWeight' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:109:62: warning: source context
+' `w`. -/ n'
+' `w`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simWeight' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:110:18: warning: Consider moving this declaration to the module SOA.General (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'simWeight' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[5887, 6135, 6137]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:115:0: warning: Imports increased by 10429 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:115:52: warning: source context
+' `w`. -/ n'
+' `w`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:116:18: warning: Consider moving this declaration to the module SOA.General (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'totalWeight' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:115:0: warning: Imports increased by 10429 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'totalWeight' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:115:52: warning: source context
+' `w`. -/ n'
+' `w`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'totalWeight' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:116:18: warning: Consider moving this declaration to the module SOA.General (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'totalWeight' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[6137, 6290, 6292]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:119:0: warning: Imports increased by 10429 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:120:86: warning: source context
+'hare. -/ n'
+'hare.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:119:0: warning: Imports increased by 10429 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'simPost' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:120:86: warning: source context
+'hare. -/ n'
+'hare.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[6292, 6711, 6713]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:125:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[6713, 6777, 6779]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:127:0: warning: Imports increased by 8703 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Mathlib.Basic.Real.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:128:23: warning: source context
+' `x`. -/ t'
+' `x`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_eq_of_proportional' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:127:0: warning: Imports increased by 8703 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Mathlib.Basic.Real.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'simPost_eq_of_proportional' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:128:23: warning: source context
+' `x`. -/ t'
+' `x`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_eq_of_proportional' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[6779, 7374, 7376]
+[7376, 7400, 7402]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:139:0: warning: Imports increased by 1919 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Data.Finset.Card]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Data.Finset.Card]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:139:93: warning: source context
+'ated. -/ n'
+'ated.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simFrac' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:139:0: warning: Imports increased by 1919 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Data.Finset.Card]
+
+New imports: [Mathlib.Basic.ENNReal.Basic, Mathlib.Data.Finset.Card]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'simFrac' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:139:93: warning: source context
+'ated. -/ n'
+'ated.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simFrac' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[7402, 7612, 7614]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:143:0: warning: `omit` should be avoided in favor of restructuring your `variable` declarations
+
+Note: This linter can be disabled with `set_option linter.omit false`
+`ext o` (+1 later steps) can be replaced with `grind` (33ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simp [and_comm]` can be replaced with `grind` (7ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`ext o` (+1 later steps) can be replaced with `aesop` (103ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp [and_comm]` can be replaced with `aesop` (64ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:143:0: warning: Imports increased by 245 to
+[Mathlib.Basic.ENNReal.Basic,
+ Mathlib.MeasureTheory.MeasurableSpace.Defs,
+ Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic,
+ Mathlib.MeasureTheory.MeasurableSpace.Defs,
+ Mathlib.Algebra.BigOperators.Group.Finset.Basic]
+
+Now redundant: [Mathlib.Tactic.Ring.RingNF, Mathlib.Basic.Real.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[7614, 8015, 8017]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:150:0: warning: `omit` should be avoided in favor of restructuring your `variable` declarations
+
+Note: This linter can be disabled with `set_option linter.omit false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:150:0: warning: Imports increased by 8471 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Mathlib.Basic.ENNReal.Basic, Mathlib.MeasureTheory.MeasurableSpace.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[8017, 8272, 8274]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:156:0: warning: Imports increased by 8449 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic,
+ Mathlib.Basic.ENNReal.Basic,
+ Mathlib.MeasureTheory.MeasurableSpace.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:157:79: warning: source context
+' `x`. -/ t'
+' `x`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_censusBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:156:0: warning: Imports increased by 8449 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Mathlib.Algebra.BigOperators.Group.Finset.Basic,
+ Mathlib.Basic.ENNReal.Basic,
+ Mathlib.MeasureTheory.MeasurableSpace.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'simPost_censusBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:157:79: warning: source context
+' `x`. -/ t'
+' `x`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_censusBridge' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[8274, 9200, 9202]
+`rw [← sum_filter, sum_const, nsmul_eq_mul, filter_mem_eq_inter, univ_inter]` can be replaced with `simp_all` (314ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rw [← sum_filter, sum_const, nsmul_eq_mul, filter_mem_eq_inter, univ_inter]` can be replaced with `aesop` (403ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (200ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (189ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:171:57: warning: source context
+' `x`. -/ t'
+' `x`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_addressBridge' `rw [← sum_filter, sum_const, nsmul_eq_mul, filter_mem_eq_inter, univ_inter]` can be replaced with `simp_all` (314ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'simPost_addressBridge' `rw [← sum_filter, sum_const, nsmul_eq_mul, filter_mem_eq_inter, univ_inter]` can be replaced with `aesop` (403ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_addressBridge' `simp` can be replaced with `simp_all` (200ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'simPost_addressBridge' `simp` can be replaced with `aesop` (189ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_addressBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:171:57: warning: source context
+' `x`. -/ t'
+' `x`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_addressBridge' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[9202, 10539, 10541]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:188:4: warning: source context
+'/-! ## Pr'
+'/-!  ## P'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[10541, 10578, 10580]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:190:0: warning: Imports increased by 8510 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Mathlib.Basic.ENNReal.Basic, Mathlib.Data.Finset.Card]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:191:18: warning: source context
+'-you. -/ d'
+'-you.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:192:4: warning: Consider moving this declaration to the module SOA.General (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'kindBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:190:0: warning: Imports increased by 8510 to
+[SOA.General]
+
+New imports: [SOA.General]
+
+Now redundant: [Mathlib.Basic.ENNReal.Basic, Mathlib.Data.Finset.Card]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'kindBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:191:18: warning: source context
+'-you. -/ d'
+'-you.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'kindBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:192:4: warning: Consider moving this declaration to the module SOA.General (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'kindBridge' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[10580, 10848, 10850]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:195:54: warning: source context
+' `w`. -/ d'
+' `w`.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:196:4: warning: Consider moving this declaration to the module Mathlib.Data.Finset.Card (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'nSim' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:195:54: warning: source context
+' `w`. -/ d'
+' `w`.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'nSim' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:196:4: warning: Consider moving this declaration to the module Mathlib.Data.Finset.Card (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'nSim' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[10850, 10982, 10984]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:198:56: warning: source context
+' `w`. -/ d'
+' `w`.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:199:4: warning: Consider moving this declaration to the module Mathlib.Data.Finset.Card (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'nReal' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:198:56: warning: source context
+' `w`. -/ d'
+' `w`.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'nReal' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:199:4: warning: Consider moving this declaration to the module Mathlib.Data.Finset.Card (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'nReal' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[10984, 11131, 11133]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:201:0: warning: `omit` should be avoided in favor of restructuring your `variable` declarations
+
+Note: This linter can be disabled with `set_option linter.omit false`
+`refine sum_congr rfl fun o _ => ?_` (+1 later steps) can be replaced with `grind` (175ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`split_ifs <;> rfl` can be replaced with `grind` (133ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`refine sum_congr rfl fun o _ => ?_` (+1 later steps) can be replaced with `simp_all` (114ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`split_ifs <;> rfl` can be replaced with `simp_all` (124ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`refine sum_congr rfl fun o _ => ?_` (+1 later steps) can be replaced with `aesop` (95ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`split_ifs <;> rfl` can be replaced with `aesop` (102ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`split_ifs` can be replaced with `grind` (135ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`split_ifs` can be replaced with `simp_all` (99ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`split_ifs` can be replaced with `aesop` (149ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`rfl` can be replaced with `grind` (3ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rfl` can be replaced with `simp_all` (110ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rfl` can be replaced with `aesop` (115ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`rfl` can be replaced with `grind` (19ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rfl` can be replaced with `simp_all` (57ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rfl` can be replaced with `aesop` (101ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`rfl` can be replaced with `grind` (3ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rfl` can be replaced with `simp_all` (124ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rfl` can be replaced with `aesop` (116ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+[11133, 11449, 11451]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:209:0: warning: `omit` should be avoided in favor of restructuring your `variable` declarations
+
+Note: This linter can be disabled with `set_option linter.omit false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:213:2: warning: Try this: rw [← sum_filter,
+ filter_mem_eq_inter,
+ univ_inter,
+ ← sum_filter_add_sum_filter_not (R w) (sim w),
+ sum_congr rfl fun o ho => ite_eq_left (mem_filter.1 ho).2,
+ sum_congr rfl fun o ho => ite_eq_right (mem_filter.1 ho).2,
+ sum_const,
+ sum_const,
+ nsmul_eq_mul,
+ nsmul_eq_mul]
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.rwMerge false`
+[11451, 12003, 12005]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:219:0: warning: Imports increased by 78 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.MeasureTheory.MeasurableSpace.Defs]
+
+New imports: [Mathlib.MeasureTheory.MeasurableSpace.Defs]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[12005, 12042, 12044]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:222:42: warning: source context
+' r)`. -/ t'
+' r)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_kindBridge_singleton' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:222:42: warning: source context
+' r)`. -/ t'
+' r)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_kindBridge_singleton' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[12044, 12617, 12619]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:230:54: warning: source context
+'mber. -/ n'
+'mber.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:231:18: warning: Consider moving this declaration to the module Mathlib.Basic.Real.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'credence' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:230:54: warning: source context
+'mber. -/ n'
+'mber.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'credence' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:231:18: warning: Consider moving this declaration to the module Mathlib.Basic.Real.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'credence' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[12619, 12770, 12772]
+`simp [credence, ENNReal.toReal_mul]` can be replaced with `aesop` (384ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (25ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (143ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (101ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (96ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:235:21: warning: source context
+' μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα : α w ≠ ⊤) (hβ : β w ≠ ⊤) : (simPost μ (kindBridge sim R α β) sim {w}).toReal = credence (nSim sim R w) (nReal sim R w) (α w).toReal (β w).toReal := by rw [simPost_kindBridge_singleton sim μ R α β w h0 ht, ENNReal.toReal_div, ENNReal.toReal_add (ENNReal.mul_ne_top (by simp) hβ) (ENNReal.mul_ne_top (by simp) hα)] simp [credence, ENNReal.toReal_mul]'
+' μ { w } '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_kindBridge_toReal' `simp [credence, ENNReal.toReal_mul]` can be replaced with `aesop` (384ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_kindBridge_toReal' `simp` can be replaced with `simp_all` (25ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'simPost_kindBridge_toReal' `simp` can be replaced with `aesop` (143ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_kindBridge_toReal' `simp` can be replaced with `simp_all` (101ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'simPost_kindBridge_toReal' `simp` can be replaced with `aesop` (96ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_kindBridge_toReal' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:235:21: warning: source context
+' μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα : α w ≠ ⊤) (hβ : β w ≠ ⊤) : (simPost μ (kindBridge sim R α β) sim {w}).toReal = credence (nSim sim R w) (nReal sim R w) (α w).toReal (β w).toReal := by rw [simPost_kindBridge_singleton sim μ R α β w h0 ht, ENNReal.toReal_div, ENNReal.toReal_add (ENNReal.mul_ne_top (by simp) hβ) (ENNReal.mul_ne_top (by simp) hα)] simp [credence, ENNReal.toReal_mul]'
+' μ { w } '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_kindBridge_toReal' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[12772, 13318, 13320]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:242:81: warning: source context
+'-you. -/ n'
+'-you.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:243:18: warning: Consider moving this declaration to the module Mathlib.Basic.Real.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'frac' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:242:81: warning: source context
+'-you. -/ n'
+'-you.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'frac' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:243:18: warning: Consider moving this declaration to the module Mathlib.Basic.Real.Basic (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'frac' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[13320, 13460, 13462]
+`· rintro rfl; ring` can be replaced with `grind` (153ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`positivity` can be replaced with `grind` (44ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`· linarith` can be replaced with `grind` (186ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`linarith` can be replaced with `grind` (82ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact absurd h (by positivity)` can be replaced with `simp_all` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`exact absurd h (by positivity)` can be replaced with `aesop` (151ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `simp_all` (56ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (152ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`linarith` can be replaced with `grind` (98ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rintro rfl` (+1 later steps) can be replaced with `grind` (93ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`ring` can be replaced with `grind` (193ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:247:49: warning: source context
+'ally. -/ t'
+'ally.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'bland_iff' `· rintro rfl; ring` can be replaced with `grind` (153ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'bland_iff' `positivity` can be replaced with `grind` (44ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'bland_iff' `· linarith` can be replaced with `grind` (186ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'bland_iff' `linarith` can be replaced with `grind` (82ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'bland_iff' `exact absurd h (by positivity)` can be replaced with `simp_all` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'bland_iff' `exact absurd h (by positivity)` can be replaced with `aesop` (151ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'bland_iff' `positivity` can be replaced with `simp_all` (56ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'bland_iff' `positivity` can be replaced with `aesop` (152ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'bland_iff' `linarith` can be replaced with `grind` (98ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'bland_iff' `rintro rfl` (+1 later steps) can be replaced with `grind` (93ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'bland_iff' `ring` can be replaced with `grind` (193ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'bland_iff' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:247:49: warning: source context
+'ally. -/ t'
+'ally.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'bland_iff' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[13462, 14259, 14261]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:261:87: warning: source context
+'cate. -/ n'
+'cate.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dlBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:261:87: warning: source context
+'cate. -/ n'
+'cate.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dlBridge' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[14261, 14506, 14508]
+`positivity` can be replaced with `simp_all` (30ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (69ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `simp_all` (77ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (112ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:271:25: warning: `lia` can replace `omega`
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.omegaToLia false`
+`omega` can be replaced with `grind` (80ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`omega` can be replaced with `simp_all` (41ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`omega` can be replaced with `aesop` (68ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`exact_mod_cast h` can be replaced with `simp_all` (50ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`exact_mod_cast h` can be replaced with `aesop` (69ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`field_simp` can be replaced with `grind` (225ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rw [this]` (+1 later steps) can be replaced with `aesop` (540ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `aesop` (562ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`field_simp` can be replaced with `grind` (84ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:265:55: warning: source context
+' r)`. -/ t'
+' r)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'credence_dlBridge' `positivity` can be replaced with `simp_all` (30ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'credence_dlBridge' `positivity` can be replaced with `aesop` (69ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge' `positivity` can be replaced with `simp_all` (77ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'credence_dlBridge' `positivity` can be replaced with `aesop` (112ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:271:25: warning: `lia` can replace `omega`
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.omegaToLia false`
+'credence_dlBridge' `omega` can be replaced with `grind` (80ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge' `omega` can be replaced with `simp_all` (41ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'credence_dlBridge' `omega` can be replaced with `aesop` (68ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge' `exact_mod_cast h` can be replaced with `simp_all` (50ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'credence_dlBridge' `exact_mod_cast h` can be replaced with `aesop` (69ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge' `field_simp` can be replaced with `grind` (225ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge' `rw [this]` (+1 later steps) can be replaced with `aesop` (540ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge' `positivity` can be replaced with `aesop` (562ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge' `field_simp` can be replaced with `grind` (84ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:265:55: warning: source context
+' r)`. -/ t'
+' r)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'credence_dlBridge' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[14508, 15285, 15287]
+`rw [this]` (+1 later steps) can be replaced with `grind` (212ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact hne.card_pos.ne'` can be replaced with `grind` (43ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rw [this]` (+1 later steps) can be replaced with `aesop` (305ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`exact hne.card_pos.ne'` can be replaced with `aesop` (213ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (143ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:284:21: warning: source context
+' μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα0 : α w ≠ 0) (hα : α w ≠ ⊤) (hne : (R w).Nonempty) : (simPost μ (dlBridge sim R α k) sim {w}).toReal = nSim sim R w / (nSim sim R w + 2 ^ k * nReal sim R w) := by rw [dlBridge, simPost_kindBridge_toReal sim μ R α _ w h0 ht hα (ENNReal.mul_ne_top (by simp) hα), ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_inv, ENNReal.toReal_ofNat] refine credence_dlBridge _ _ k (ENNReal.toReal_pos hα0 hα) ?_ have : nSim sim R w + nReal sim R w = (R w).card := by rw [nSim, nReal, card_filter_add_card_filter_not] rw [this]; exact hne.card_pos.ne''
+' μ { w } '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_dlBridge_toReal' `rw [this]` (+1 later steps) can be replaced with `grind` (212ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'simPost_dlBridge_toReal' `exact hne.card_pos.ne'` can be replaced with `grind` (43ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'simPost_dlBridge_toReal' `rw [this]` (+1 later steps) can be replaced with `aesop` (305ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_dlBridge_toReal' `exact hne.card_pos.ne'` can be replaced with `aesop` (213ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_dlBridge_toReal' `simp` can be replaced with `simp_all` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'simPost_dlBridge_toReal' `simp` can be replaced with `aesop` (143ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'simPost_dlBridge_toReal' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:284:21: warning: source context
+' μ {w} ≠ 0) (ht : μ {w} ≠ ⊤) (hα0 : α w ≠ 0) (hα : α w ≠ ⊤) (hne : (R w).Nonempty) : (simPost μ (dlBridge sim R α k) sim {w}).toReal = nSim sim R w / (nSim sim R w + 2 ^ k * nReal sim R w) := by rw [dlBridge, simPost_kindBridge_toReal sim μ R α _ w h0 ht hα (ENNReal.mul_ne_top (by simp) hα), ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_inv, ENNReal.toReal_ofNat] refine credence_dlBridge _ _ k (ENNReal.toReal_pos hα0 hα) ?_ have : nSim sim R w + nReal sim R w = (R w).card := by rw [nSim, nReal, card_filter_add_card_filter_not] rw [this]; exact hne.card_pos.ne''
+' μ { w } '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simPost_dlBridge_toReal' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[15287, 16043, 16045]
+`linarith` can be replaced with `grind` (190ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simp [hs]` can be replaced with `simp_all` (87ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp [hs]` can be replaced with `aesop` (131ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`exact_mod_cast hs` can be replaced with `simp_all` (37ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`exact_mod_cast hs` can be replaced with `aesop` (56ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `grind` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:297:87: warning: source context
+'1/2`. -/ t'
+'1/2`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'credence_dlBridge_le_half' `linarith` can be replaced with `grind` (190ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge_le_half' `simp [hs]` can be replaced with `simp_all` (87ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'credence_dlBridge_le_half' `simp [hs]` can be replaced with `aesop` (131ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge_le_half' `exact_mod_cast hs` can be replaced with `simp_all` (37ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'credence_dlBridge_le_half' `exact_mod_cast hs` can be replaced with `aesop` (56ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge_le_half' `positivity` can be replaced with `grind` (141ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge_le_half' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:297:87: warning: source context
+'1/2`. -/ t'
+'1/2`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'credence_dlBridge_le_half' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[16045, 16563, 16565]
+`rw [div_eq_div_iff (by positivity) (by positivity)]` (+1 later steps) can be replaced with `grind` (208ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`ring` can be replaced with `grind` (125ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`positivity` can be replaced with `simp_all` (58ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (45ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `grind` (53ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:307:91: warning: source context
+' are. -/ t'
+' are.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'credence_dlBridge_index' `rw [div_eq_div_iff (by positivity) (by positivity)]` (+1 later steps) can be replaced with `grind` (208ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge_index' `ring` can be replaced with `grind` (125ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge_index' `positivity` can be replaced with `simp_all` (58ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'credence_dlBridge_index' `positivity` can be replaced with `aesop` (45ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'credence_dlBridge_index' `positivity` can be replaced with `grind` (53ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'credence_dlBridge_index' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:307:91: warning: source context
+' are. -/ t'
+' are.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'credence_dlBridge_index' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[16565, 16994, 16996]
+`linarith` can be replaced with `grind` (129ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`linarith` can be replaced with `simp_all` (226ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`linarith` can be replaced with `aesop` (374ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`positivity` can be replaced with `simp_all` (70ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (100ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`norm_num` can be replaced with `grind` (181ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`norm_num` can be replaced with `simp_all` (273ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`norm_num` can be replaced with `aesop` (371ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`norm_num` can be replaced with `grind` (146ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:315:74: warning: source context
+'sim`. -/ t'
+'sim`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dl_ne_frac' `linarith` can be replaced with `grind` (129ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_ne_frac' `linarith` can be replaced with `simp_all` (226ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_ne_frac' `linarith` can be replaced with `aesop` (374ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_ne_frac' `positivity` can be replaced with `simp_all` (70ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_ne_frac' `positivity` can be replaced with `aesop` (100ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_ne_frac' `norm_num` can be replaced with `grind` (181ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_ne_frac' `norm_num` can be replaced with `simp_all` (273ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_ne_frac' `norm_num` can be replaced with `aesop` (371ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_ne_frac' `norm_num` can be replaced with `grind` (146ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_ne_frac' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:315:74: warning: source context
+'sim`. -/ t'
+'sim`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dl_ne_frac' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[16996, 17460, 17462]
+`positivity` can be replaced with `simp_all` (37ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (102ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`ring` can be replaced with `grind` (136ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`positivity` can be replaced with `simp_all` (191ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`positivity` can be replaced with `aesop` (145ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`norm_num` can be replaced with `grind` (117ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`norm_num` can be replaced with `simp_all` (73ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`norm_num` can be replaced with `aesop` (61ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:333:22: warning: replace the proof with 'grind': push_cast;
+  rw [div_eq_div_iff (by positivity) (by positivity)];
+  ring
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:333:22: warning: 'grind' is slower than the original: 272781 -> 827945
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+`push_cast` (+2 later steps) can be replaced with `grind` (87ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rw [div_eq_div_iff (by positivity) (by positivity)]` (+1 later steps) can be replaced with `grind` (155ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`ring` can be replaced with `grind` (128ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`positivity` can be replaced with `grind` (63ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:325:15: warning: source context
+'k r`. -/ t'
+'k r`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dl_at_threshold' `positivity` can be replaced with `simp_all` (37ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_at_threshold' `positivity` can be replaced with `aesop` (102ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_at_threshold' `ring` can be replaced with `grind` (136ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_at_threshold' `positivity` can be replaced with `simp_all` (191ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_at_threshold' `positivity` can be replaced with `aesop` (145ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_at_threshold' `norm_num` can be replaced with `grind` (117ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_at_threshold' `norm_num` can be replaced with `simp_all` (73ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_at_threshold' `norm_num` can be replaced with `aesop` (61ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_at_threshold' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:333:22: warning: replace the proof with 'grind': push_cast;
+  rw [div_eq_div_iff (by positivity) (by positivity)];
+  ring
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+'dl_at_threshold' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:333:22: warning: 'grind' is slower than the original: 272781 -> 827945
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.terminalToGrind false`
+'dl_at_threshold' `push_cast` (+2 later steps) can be replaced with `grind` (87ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_at_threshold' `rw [div_eq_div_iff (by positivity) (by positivity)]` (+1 later steps) can be replaced with `grind` (155ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_at_threshold' `ring` can be replaced with `grind` (128ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_at_threshold' `positivity` can be replaced with `grind` (63ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_at_threshold' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:325:15: warning: source context
+'k r`. -/ t'
+'k r`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dl_at_threshold' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[17462, 18156, 18158]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:336:4: warning: source context
+'/-! ## A '
+'/-!  ## A'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[18158, 18230, 18232]
+[18232, 18247, 18249]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:340:0: warning: Imports increased by 523 to
+[Mathlib.Data.Nat.Notation]
+
+New imports: [Mathlib.Data.Nat.Notation]
+
+Now redundant: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[18249, 18267, 18269]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:342:41: warning: source context
+' you. -/ d'
+' you.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'everyone' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:342:41: warning: source context
+' you. -/ d'
+' you.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'everyone' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[18269, 18377, 18379]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:345:61: warning: source context
+'ated. -/ d'
+'ated.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:346:4: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'simulated' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:345:61: warning: source context
+'ated. -/ d'
+'ated.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'simulated' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:346:4: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'simulated' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[18379, 18511, 18513]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:348:0: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:348:0: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+Used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[18513, 18612, 18614]
+`rfl` can be replaced with `grind` (74ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rfl` can be replaced with `simp_all` (45ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rfl` can be replaced with `aesop` (120ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'card_simulated' `rfl` can be replaced with `grind` (74ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'card_simulated' `rfl` can be replaced with `simp_all` (45ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'card_simulated' `rfl` can be replaced with `aesop` (120ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'card_simulated' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[18614, 18800, 18802]
+'nSim_example' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[18802, 18883, 18885]
+'nReal_example' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[18885, 19002, 19004]
+`push_cast` (+1 later steps) can be replaced with `grind` (34ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`rfl` can be replaced with `grind` (4ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`push_cast` (+1 later steps) can be replaced with `simp_all` (3ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`rfl` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`push_cast` (+1 later steps) can be replaced with `aesop` (17ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`rfl` can be replaced with `aesop` (48ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (4ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (60ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:358:55: warning: source context
+'+1)`. -/ t'
+'+1)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'census_example' `push_cast` (+1 later steps) can be replaced with `grind` (34ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'census_example' `rfl` can be replaced with `grind` (4ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'census_example' `push_cast` (+1 later steps) can be replaced with `simp_all` (3ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'census_example' `rfl` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'census_example' `push_cast` (+1 later steps) can be replaced with `aesop` (17ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'census_example' `rfl` can be replaced with `aesop` (48ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'census_example' `simp` can be replaced with `simp_all` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'census_example' `simp` can be replaced with `aesop` (6ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'census_example' `simp` can be replaced with `simp_all` (4ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'census_example' `simp` can be replaced with `aesop` (60ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'census_example' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:358:55: warning: source context
+'+1)`. -/ t'
+'+1)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'census_example' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[19004, 19554, 19556]
+`simp` can be replaced with `grind` (7ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`simp` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (9ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (7ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (40ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+`simp` can be replaced with `simp_all` (29ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`simp` can be replaced with `aesop` (55ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:368:84: warning: source context
+'^k)`. -/ t'
+'^k)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dl_example' `simp` can be replaced with `grind` (7ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'dl_example' `simp` can be replaced with `simp_all` (2ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_example' `simp` can be replaced with `aesop` (9ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_example' `simp` can be replaced with `simp_all` (7ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_example' `simp` can be replaced with `aesop` (40ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_example' `simp` can be replaced with `simp_all` (29ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'dl_example' `simp` can be replaced with `aesop` (55ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'dl_example' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:368:84: warning: source context
+'^k)`. -/ t'
+'^k)`.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'dl_example' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[19556, 19965, 19967]
+[19967, 19978, 19980]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:378:4: warning: source context
+'/-! ## Un'
+'/-!  ## U'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[19980, 20046, 20048]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:381:14: warning: source context
+'ated. -/ d'
+'ated.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'twoR' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:381:14: warning: source context
+'ated. -/ d'
+'ated.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'twoR' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[20048, 20232, 20234]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:384:54: warning: source context
+' one. -/ d'
+' one.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:385:4: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'twoSim' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:384:54: warning: source context
+' one. -/ d'
+' one.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'twoSim' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:385:4: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'twoSim' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[20234, 20361, 20363]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:387:0: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:387:0: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+Used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[20363, 20457, 20459]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:394:2: warning: `simp [twoR, twoSim]` is a flexible tactic modifying `⊢`. Try `simp?` and use the suggested `simp only [...]`. Alternatively, use `suffices` to explicitly state the simplified form.
+
+Note: This linter can be disabled with `set_option linter.flexible false`
+`ennreal_arith`
+modifies the current goal, which was modified by the flexible tactic `simp` on line 394!
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:389:78: warning: source context
+'/2`). -/ t'
+'/2`).-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'twoWorlds_census' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:394:2: warning: `simp [twoR, twoSim]` is a flexible tactic modifying `⊢`. Try `simp?` and use the suggested `simp only [...]`. Alternatively, use `suffices` to explicitly state the simplified form.
+
+Note: This linter can be disabled with `set_option linter.flexible false`
+'twoWorlds_census' `ennreal_arith`
+modifies the current goal, which was modified by the flexible tactic `simp` on line 394!
+'twoWorlds_census' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:389:78: warning: source context
+'/2`). -/ t'
+'/2`).-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'twoWorlds_census' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[20459, 20874, 20876]
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:404:2: warning: `simp [twoR, twoSim]` is a flexible tactic modifying `⊢`. Try `simp?` and use the suggested `simp only [...]`. Alternatively, use `suffices` to explicitly state the simplified form.
+
+Note: This linter can be disabled with `set_option linter.flexible false`
+`ennreal_arith`
+modifies the current goal, which was modified by the flexible tactic `simp` on line 404!
+`ennreal_arith` can be replaced with `grind` (97ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+/private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:398:20: warning: source context
+'vers. -/ t'
+'vers.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'twoWorlds_address' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:404:2: warning: `simp [twoR, twoSim]` is a flexible tactic modifying `⊢`. Try `simp?` and use the suggested `simp only [...]`. Alternatively, use `suffices` to explicitly state the simplified form.
+
+Note: This linter can be disabled with `set_option linter.flexible false`
+'twoWorlds_address' `ennreal_arith`
+modifies the current goal, which was modified by the flexible tactic `simp` on line 404!
+'twoWorlds_address' `ennreal_arith` can be replaced with `grind` (97ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'twoWorlds_address' /private/tmp/claude-501/-Users-ember-dev-armstrong-soa/e31f4c22-b038-4b90-8e6a-f76eff75be53/scratchpad/LintSimulation.lean:398:20: warning: source context
+'vers. -/ t'
+'vers.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'twoWorlds_address' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[20876, 21357, 21359]
+[21359, 21377, 21378]

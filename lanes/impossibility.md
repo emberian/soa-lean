@@ -36,3 +36,32 @@ countable-type positivity, C-SIA divergence, Infinite SB with errors = `2/(3+ε�
 - Post I: crisp content is `sia_eq_bayes` plus `desiderata_siaStream` (consistency without
   duplication) and `siaStream_cond` (its conditionals are SIA's). Assumptions 1–5 of post I
   (counterfactual death, tapes, Aumann) are philosophical and not formalised.
+
+# Quest 2: simulation argument and UDASSA
+
+Files: `SOA/Simulation.lean`, `SOA/UDASSA.lean`. Axioms: `lanes/simulation-udassa-axioms.lean`
+(log `lanes/impossibility-logs/axioms-sim-udassa.log`), 29 theorems, all
+`[propext, Classical.choice, Quot.sound]`.
+
+Sources saved: `source/canon/bostrom2003.{pdf,txt}` (simulation-argument.com/simulation.pdf);
+`source/canon/udassa/summary1.{html,txt}` (Hal Finney, *Summary of UDASSA*, finney.org/~hal/udassa,
+archived copy), `index.{html,txt}` (Finney's UDASSA front page), `weidai-2007-10-05.{html,txt}`
+(Wei Dai, everything-list, "how to define ASSA"). One Kagi search used.
+
+## Simulation
+- Trilemma (*) is arithmetic and true (`trilemma`); (*) from counts needs every simulation to hold
+  H observers (`fsim_of_counts`).
+- (#) conditional on f_sim = x: census over observers-like-you gives x; so does the address bridge.
+  Unconditionally they differ (1/4 vs 1/3 example). In a world with both kinds, (#) holds iff the
+  bridge prices simulated = unsimulated (`bland_iff`): the indifference principle is that
+  assumption, not a consequence of "no information".
+- Description-length bridge (k extra bits per simulated observer): s/(s + 2^k r); ≤ 1/2 when
+  s ≤ 2^k r; = 1/(1+r) when the k bits are exactly the index of one of 2^k simulations.
+
+## UDASSA
+- UDASSA = General.joint over observer-moments with exact-content kernel.
+- Clock-located, memory-carrying moments: UDASSA measure = τ(|h|) × SOA joint; posteriors equal.
+- Breaks: observer-dependent time code (census over moments: 1/3 vs SOA 1/2, longevity penalty);
+  memoryless moments (forgetful SB: 2/3 vs SOA 1/2; memory restores 1/2).
+- Finney's two-part programs = Decomposition composites with O × T; M = UDASSA joint with prefix
+  kernel (= exact kernel when no content strictly extends m); universal machines dominate it.

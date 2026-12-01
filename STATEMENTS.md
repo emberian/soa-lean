@@ -2014,7 +2014,8 @@ theorem anchorRatio_uniform [DecidableEq A] {S : Finset A} (hS : S.Nonempty) (o 
 ```lean
 /-- **The anchor ratio is not identically `1`**: `q = (1/2, 1/4, 1/4)` with the first type
 observing `O₁` and the others `O₂` gives `D(O₁) = 4/3`. So D-SIA's answer depends on the anchor
-(only its expectation does not). -/
+(`E_q[D] = 1`, but the expected weight is not preserved:
+`sum_qObs_mul_inv_anchorRatio_example`). -/
 theorem anchorRatio_example :
     anchorRatio ![1 / 2, 1 / 4, 1 / 4] ![false, true, true] false = 4 / 3
 ```
@@ -5379,7 +5380,7 @@ theorem errorsQ_window {a b : ℕ} (h : 0 < a + b) :
 `[1/2, 2/3]`**: tails gets `2/(3 + ε²)` (`DSIA.dsiaPost_errors`), at least `1/2` and at most
 `2/3`, with `2/3` exactly at `ε = 0`. Armstrong's density aggregation of the error-free world is
 `ε = 0`; values below `2/3` arise only from genuine errors or from non-density windows
-(`errorsQ_window` with `a ≠ b`), which he excludes. C-SIA's window answers range over all of
+(`errorsQ_window` with `a ≠ b`); the latter he excludes. C-SIA's window answers range over all of
 `(1/2, 1)` for tails (`countPost_window`), again only for windows splitting galaxies. -/
 theorem dsiaPost_errors_mem {ε : ℝ} (h : ε ^ 2 ≤ 1) :
     1 / 2 ≤ dsiaPost (fun _ => 1 / 2) (errorsQ ε) {true} ∧
@@ -5534,7 +5535,8 @@ theorem tjoint_eq_joint [Fintype O] (μ : Measure W) (b : General.Bridge W O)
 /-- **No population, finite or infinite, gives a world more than its prior.** A bridge is a set
 of programs reading the world, so its weights on the observers of one world obey Kraft's
 inequality, `∑ₒ sel w o ≤ 1`; with life weights at most `1` the `P_L`-weight of any event is at
-most its prior. -/
+most its prior. This is an upper bound only; it does not make population irrelevant
+(`sharedAddr_post`). -/
 theorem tjoint_le (μ : Measure W) (b : General.Bridge W O) (hb : ∀ w, ∑' o, b.sel w o ≤ 1)
     (K : O → H → ℝ≥0∞) (h : H) (hK : ∀ o, K o h ≤ 1) (E : Set W) : tjoint μ b K h E ≤ μ E
 ```
@@ -5558,10 +5560,11 @@ theorem tjoint_copied {I : Type*} [Countable I] [Countable O] (μ : Measure W)
 ```
 
 ```lean
-/-- **SOA is indifferent between one world, `n` copies and infinitely many copies**, when
+/-- **Complete copy codes give the single world's weight (census by construction)**, when
 the copies observe alike: with any complete code for the copy index (`∑ c = 1`; e.g. `1/n` for
 `n` copies, `2^{-(i+1)}` for infinitely many) the weight equals the single world's, for every
-event and history. -/
+event and history. This is `tjoint_copied` with `∑ c = 1`; it is assumed through the code, not
+derived from Kraft (`sharedAddr_post`). -/
 theorem tjoint_copied_same {I : Type*} [Countable I] [Countable O] (μ : Measure W)
     {c : I → ℝ≥0∞} (hc : ∑' i, c i = 1) (b : General.Bridge W O)
     (hb : ∀ o, Measurable fun w => b.sel w o) (K : O → H → ℝ≥0∞) (h : H) (E : Set W) :
@@ -7505,7 +7508,8 @@ theorem forgetful_udassa :
 ```
 
 ```lean
-/-- **UDASSA with memory-carrying moments and a clock: `1/2`, as SOA.** -/
+/-- **UDASSA with memory-carrying moments and a clock: `1/2`, as `forgetful_soa` (the
+one-tails-stream model).** -/
 theorem forgetful_udassa_memory :
     udassaPost Measure.count (clockBridge (N := 2) own fun _ => 1) (clockContent forgetLife)
       [false] {true} = 2⁻¹

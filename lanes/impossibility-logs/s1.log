@@ -1,0 +1,12 @@
+SOA/Simulation.lean:137:0: warning: automatically included section variable(s) unused in theorem `SOA.Simulation.simWeight_censusBridge`:
+  [MeasurableSpace W]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [MeasurableSpace W] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Simulation.lean:186:0: warning: automatically included section variable(s) unused in theorem `SOA.Simulation.simWeight_kindBridge`:
+  [MeasurableSpace W]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [MeasurableSpace W] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`

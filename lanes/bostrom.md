@@ -65,3 +65,10 @@ census egoist = CDT halfer = average, EDT halfer = total; SOA mixture a·slot + 
 bookable iff c ≠ 0, EDT-with-mixture-credence iff a ≠ 0.
 Not done: Briggs's general Teller-based immunity (only this protocol), Halpern, Draper-Pust,
 scoring rules (Briggs part 4), stability argument (part 5).
+
+# Quest 4: general immunity (SOA/DutchBooksGeneral.lean)
+Green; axioms lanes/dutchgen-axioms.log. Finite worlds, information states S with counts n w s,
+books with finitely many Sunday and state-tagged awakening bets. exists_dutchBook_iff: book iff
+some accepted bet has negative thirder value. CDT+Thirder Rule and EDT+Halfer Rule immune. Lewis
+P+ = 2/3 bookable (Draper-Pust per Briggs). Stopped: Farkas converse (credence must be the rule's)
+only in the 2-world case (DutchBooks.exists_dutchBook_linear_iff).
