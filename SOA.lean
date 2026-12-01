@@ -81,6 +81,13 @@ import SOA.Solomonoff.Prefix.ConditionalCoding
 import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Prefix.ShortestProgram
 import SOA.Solomonoff.Prefix.MutualInformation
+import SOA.Solomonoff.Randomness.Deficiency
+import SOA.Solomonoff.Randomness.Dichotomy
+import SOA.Solomonoff.Randomness.Incompleteness
+import SOA.Solomonoff.Randomness.LevinSchnorr
+import SOA.Solomonoff.Randomness.Omega
+import SOA.Solomonoff.Randomness.Prediction
+import SOA.Solomonoff.Randomness.Test
 
 /-!
 # SOA: umbrella

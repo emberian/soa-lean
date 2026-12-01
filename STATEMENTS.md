@@ -6287,8 +6287,10 @@ def RL (P : Rule W S) : Prop := ∀ K K', K.worlds = K'.worlds → ∀ w, P.worl
 ```
 
 ```lean
-/-- **The synchronous case**: with at most one centre per world, the credence in worlds is the
-prior conditioned on the doxastic worlds. -/
+/-- **The synchronous case**, in a strong form: with at most one centre per world, the credence
+in worlds is the prior conditioned on the doxastic worlds. The centres of different worlds need
+not be simultaneous (see the module docstring). Equivalently: `P` has the world credence of
+`ht π` on every such set (`ht_world`). -/
 def SyncPrinciple (π : W → ℚ) (P : Rule W S) : Prop :=
   ∀ K, K.Sync → ∀ w, P.world K w = if (K w).Nonempty then π w / htMass π K else 0
 ```
@@ -6473,8 +6475,11 @@ theorem world_eq_elga_of_CC_of_sync (hπ : ∀ w, 0 < π w) (h0 : P.Nonneg) (h1 
 
 ```lean
 /-- With two worlds open, the same two principles force Elga's indifference too: the credence in
-every centre is the Elga credence. (Halpern: "an appeal to the Principle of Indifference is not
-critical here".) -/
+every centre is the Elga credence. The proof applies `SyncPrinciple` to pairs of centres on
+different days, which is where Halpern locates the indifference ("implicit in the assumption
+that the relative probability of `(r₁, m)` and `(r₂, m)` is the same for `m = 1` and `m = 2`").
+`cc_mul_world_of_subset_singleton` shows that the same-day form of the principle does not force
+it. -/
 theorem apply_eq_elga_of_CC_of_sync (hπ : ∀ w, 0 < π w) (h0 : P.Nonneg) (h1 : P.Normalized)
     (hcc : P.CC) (hsync : P.SyncPrinciple π) {K : Evidence W S} {w w' : W} (hne : w ≠ w')
     {s s' : S} (hs : s ∈ K w) (hs' : s' ∈ K w') : P K w s = elga π K w s
@@ -6531,6 +6536,18 @@ theorem not_CC_RL_of_regular {K : Evidence W S} (hreg : ∀ v, ∀ s ∈ K v, 0 
 ```
 
 ```lean
+/-- **The same-day synchronous case does not determine Elga's rule.** Centred conditionalization
+on the prior `π w * g s` (the world's prior times a weight `g` for the stage) satisfies `CC`
+(`cc_CC`), and on every information set all of whose centres are one stage `s₀` its world
+credence is the conditioned prior. For non-constant `g` it is not Elga's rule
+(`discounted_awake` in `Tagging.lean`). So the uniqueness in `world_eq_elga_of_CC_of_sync` uses
+`SyncPrinciple` on sets whose centres are different stages. -/
+theorem cc_mul_world_of_subset_singleton (π : W → ℚ) (g : S → ℚ) {K : Evidence W S} {s₀ : S}
+    (hK : ∀ w, K w ⊆ {s₀}) (hg : g s₀ ≠ 0) (w : W) :
+    (cc fun w s => π w * g s).world K w = if (K w).Nonempty then π w / htMass π K else 0
+```
+
+```lean
 /-- **Halpern's Theorem 4.2**, for worlds. When the later information set opens no new world,
 the HT credence in worlds is the earlier one conditioned on the worlds still open; this holds
 "no matter how the probability among points on a run is distributed". -/
@@ -6540,9 +6557,11 @@ theorem ht_world_of_worlds_subset (hπ : ∀ w, 0 < π w) {K K' : Evidence W S}
 ```
 
 ```lean
-/-- **Halpern's Theorem 4.3 / Corollary 4.4.** If the later information sets `K' j` partition the
-worlds open at `K`, the HT credence at `K` is the mixture of the later credences with weights
-`α j`, the present credence of the worlds of `K' j`. -/
+/-- **Halpern's Theorem 4.3 / Corollary 4.4, the partition case.** If the later information sets
+`K' j` partition the worlds open at `K`, the HT credence at `K` is the mixture of the later
+credences with weights `α j`, the present credence of the worlds of `K' j`. (Halpern assumes
+perfect recall, which makes the run sets nested or disjoint, and asserts only that weights
+exist; "I am not claiming here that `α_j = Pr(R(K_i(r_j, m)))`".) -/
 theorem ht_reflection (hπ : ∀ w, 0 < π w) {ι : Type*} [Fintype ι] {K : Evidence W S}
     {K' : ι → Evidence W S} (hsub : ∀ j, (K' j).worlds ⊆ K.worlds)
     (hpart : ∀ w ∈ K.worlds, ∃! j, w ∈ (K' j).worlds) (w : W) :
@@ -6695,6 +6714,17 @@ theorem elga_awake (θ : ℚ) : (elga (coin θ)).world awake .H = θ / (2 - θ)
 ```lean
 /-- The HT credence in heads at an awakening. -/
 theorem ht_awake (θ : ℚ) : (ht (coin θ)).world awake .H = θ
+```
+
+```lean
+/-- **A conditionalizer that is right on same-day sets and is not Elga's rule.** Weigh Tuesday's
+awakening by `ε`: the prior `coin θ c * g s` satisfies `CC` and the same-day synchronous case
+(`cc_mul_world_of_subset_singleton`), and its waking credence in heads is
+`θ / (θ + (1 - θ)(1 + ε))`: Elga's `θ / (2 - θ)` at `ε = 1`, and any value up to `θ`
+(excluded) as `ε → 0`. -/
+theorem discounted_awake (θ ε : ℚ) :
+    (cc fun c s => coin θ c * (if s then ε else 1)).world awake .H =
+      θ / (θ + (1 - θ) * (1 + ε))
 ```
 
 ```lean
@@ -7087,6 +7117,15 @@ theorem halferP_pos (h0 : 0 < θ) (h1 : θ < 1) (c : Centre) : 0 < halferP θ c
 
 ```lean
 theorem thirderP_pos (h0 : 0 < θ) (h1 : θ < 1) (c : Centre) : 0 < thirderP θ c
+```
+
+```lean
+/-- **The bet of note 5 at the halfer's waking credences** `1/2, 1/4, 1/4`: `$20` for `$30` on
+heads, conditional on Monday. Counting today's bet alone it is fair; counting Monday's lost bet
+at the Tuesday awakening it is worth `-5`. -/
+theorem footnote5_bet :
+    halferP (1 / 2) .H1 * 10 + halferP (1 / 2) .T1 * (-20) = 0 ∧
+      halferP (1 / 2) .H1 * 10 + (halferP (1 / 2) .T1 + halferP (1 / 2) .T2) * (-20) = -5
 ```
 
 ```lean
@@ -7600,7 +7639,9 @@ theorem not_memClosed_counterexample :
 
 ```lean
 /-- The prior of `R₂`: the coin has chance `θ` of heads, and independently Beauty is told on
-Monday that it is Monday with chance `τ` (the second coordinate). -/
+Monday that it is Monday with chance `τ` (the second coordinate). The source's `α` is `τ`, with
+`θ = 1/2`: "`r₁` and `r₂` both get probability `(1 − α)/2`, while `r₁*` and `r₂*` both get
+probability `α/2`". -/
 def r2Prior (θ τ : ℚ) : Coin × Bool → ℚ
   | (.H, false) => θ * (1 - τ)
   | (.T, false) => (1 - θ) * (1 - τ)
@@ -10175,7 +10216,8 @@ theorem not_certain_imp_sleepingIn :
 /-- **Titelbaum's first solution.** `p₀` is the Sunday night credence in heads, `P` the Monday
 morning credence over `H1, T1, T2`, `p₂` the Monday night credence in heads. (LC) on `SB1` gives
 `p₂ = P(H1 | H1 ∨ T1)`; (LC) on `SB0⁻` and (PEP) give `p₂ = p₀`. If Monday morning's credence
-is regular, `P(Heads) < p₀`. No indifference and no Principal Principle. -/
+is regular, `P(Heads) < p₀`. No indifference and no Principal Principle. The two (LC) verdicts
+are hypotheses here (`sb1`, `sb0`); what is proved from them is the inequality of `Dorr.pentad`. -/
 theorem lt_of_LC {P : ElgaLewis.Centre → ℚ} {p₀ p₂ : ℚ} (hpos : ∀ c, 0 < P c)
     (hsum : P .H1 + P .T1 + P .T2 = 1) (sb1 : p₂ = P .H1 / (P .H1 + P .T1)) (sb0 : p₂ = p₀) :
     P .H1 < p₀
@@ -22417,8 +22459,8 @@ theorem measure_cover_two_pow_mul_lt_le (μ : Measure Tape) {g : List Bool → �
 
 ```lean
 /-- **Antichain-boundedness cannot be dropped.** The constant function `1` is not
-antichain-bounded, and for it the maximal inequality fails: every sequence has an initial segment
-`σ` (of length `1`) with `2⁰ * λ[σ] < 1`. -/
+antichain-bounded, and for it the maximal inequality fails at `c = 1`: every sequence has an
+initial segment `σ` (of length `2`) with `2¹ * λ[σ] = 1/2 < 1`, so the set has measure `1 > 2⁻¹`. -/
 theorem not_antichainBounded_one :
     ¬AntichainBounded (fun _ => 1) ∧
       ¬tapeMeasure (cover {σ | 2 ^ 1 * tapeMeasure (cyl σ) < (fun _ => (1 : ℝ≥0∞)) σ}) ≤
@@ -22767,7 +22809,8 @@ theorem exists_sound_complexity_fact :
 ```lean
 theorem
 
-For a computable probability measure `μ` on infinite binary sequences, a universal monotone
+For a computable finite measure `μ` on infinite binary sequences (in particular a computable
+probability measure), a universal monotone
 machine `U` and an optimal prefix machine `V`, the following are equivalent for every sequence
 `ω` (`levin_schnorr`):
 ```
@@ -22908,8 +22951,9 @@ theorem isMLRandom_of_twoPowNeg_KP_le [IsFiniteMeasure μ]
 ```
 
 ```lean
-/-- **The Levin–Schnorr theorem** for a computable probability measure `μ`, a universal monotone
-machine `U` and an optimal prefix machine `V`. The following are equivalent:
+/-- **The Levin–Schnorr theorem** for a computable finite measure `μ` (the source's case is a
+probability measure), a universal monotone machine `U` and an optimal prefix machine `V`. The
+following are equivalent:
 
 1. `ω` is Martin-Löf random for `μ`;
 2. the a priori probability `M U` of the initial segments of `ω` is at most a constant multiple
@@ -23027,6 +23071,16 @@ random. -/
 theorem not_levin_schnorr_of_not_optimal :
     (∀ n : ℕ, (n : ℕ∞) ≤
         (PrefixMachine.pure ([] : List Bool)).KP (Tape.take (fun _ => false) n) + (0 : ℕ)) ∧
+      ¬IsMLRandom tapeMeasure fun _ => false
+```
+
+```lean
+/-- **Universality of the monotone machine cannot be dropped.** The copying machine has
+`M (ω₁…ₙ) = 2⁻ⁿ` along every sequence, so the constant sequence satisfies Levin's bound with
+`c = 0`, but it is not random. -/
+theorem not_levin_schnorr_of_not_universal :
+    (∀ n : ℕ, M copyMachine (Tape.take (fun _ => false) n) ≤
+        2 ^ 0 * tapeMeasure (cyl (Tape.take (fun _ => false) n))) ∧
       ¬IsMLRandom tapeMeasure fun _ => false
 ```
 
@@ -23599,9 +23653,21 @@ theorem Universal.frequently_cond_add_le (hU : Universal U) :
 ```
 
 ```lean
+/-- **Lattimore–Hutter, Theorem 3, in the one-bit form of the source.** For every universal
+monotone machine `U`, its Hutter–Muchnik sequence `α` is Martin-Löf random for the fair coin, yet
+the predictions `M U (b | α₁…αₙ)` for the next bit do not both converge to `1/2`; equivalently
+`∑_b (M U (b | α₁…αₙ) - 1/2)²` does not tend to `0`. -/
+theorem Universal.exists_isMLRandom_not_tendsto_bit (hU : Universal U) :
+    ∃ α : Tape, IsMLRandom tapeMeasure α ∧
+      ¬∀ b : Bool, Tendsto (fun n => (cond U (α.take n) [b]).toReal) atTop (𝓝 2⁻¹)
+```
+
+```lean
 /-- **`M U` does not converge on every Martin-Löf random sequence.** For every universal
 monotone machine `U`, its Hutter–Muchnik sequence is Martin-Löf random for the fair coin, yet the
-predictions of `M U` along it do not converge to those of the fair coin. -/
+predictions of `M U` along it do not converge to those of the fair coin. This is the negation of
+the conclusion of `Universal.ae_isMLRandom_and_tendsto` (all continuations `y`); it is weaker than
+the one-bit form `Universal.exists_isMLRandom_not_tendsto_bit`, from which it follows. -/
 theorem Universal.exists_isMLRandom_not_tendsto (hU : Universal U) :
     ∃ α : Tape, IsMLRandom tapeMeasure α ∧
       ¬∀ y : List Bool,
@@ -24597,6 +24663,105 @@ probability `0` (it stops at once). Then `1 * φ ≤ ν` pointwise, but `φ` is 
 theorem not_isComponent_of_deficit :
     ∃ ν φ : List Unit → ℝ≥0∞, IsSemimeasure ν ∧ IsSemimeasure φ ∧ (∀ x, 1 * φ x ≤ ν x) ∧
       ¬ IsComponent ν φ 1
+```
+
+
+## `SOA/Stream/Covariance.lean`
+
+```lean
+/-- `cov[X, Y] = E[XY] - E[X] E[Y]` when `X`, `Y` and `X * Y` are integrable. -/
+theorem covariance_eq_sub_of_integrable [IsProbabilityMeasure μ] (hX : Integrable X μ)
+    (hY : Integrable Y μ) (hXY : Integrable (fun ω => X ω * Y ω) μ) :
+    cov[X, Y; μ] = μ[fun ω => X ω * Y ω] - μ[X] * μ[Y]
+```
+
+```lean
+/-- **Cauchy–Schwarz for covariance**: `cov[X, Y]² ≤ Var[X] * Var[Y]`. -/
+theorem covariance_sq_le_variance_mul [IsProbabilityMeasure μ] (hX : MemLp X 2 μ)
+    (hY : MemLp Y 2 μ) : cov[X, Y; μ] ^ 2 ≤ Var[X; μ] * Var[Y; μ]
+```
+
+```lean
+/-- **Cauchy–Schwarz for covariance**: `|cov[X, Y]| ≤ √Var[X] * √Var[Y]`. -/
+theorem abs_covariance_le_sqrt_variance_mul [IsProbabilityMeasure μ] (hX : MemLp X 2 μ)
+    (hY : MemLp Y 2 μ) : |cov[X, Y; μ]| ≤ √Var[X; μ] * √Var[Y; μ]
+```
+
+```lean
+/-- **Chebyshev's association inequality.** If `X` and `Y` vary together (`Y ω < Y ω'` implies
+`X ω ≤ X ω'`), their covariance is nonnegative, under every probability measure. -/
+theorem covariance_nonneg_of_monovary [IsProbabilityMeasure μ] (h : Monovary X Y)
+    (hX : Integrable X μ) (hY : Integrable Y μ) (hXY : Integrable (fun ω => X ω * Y ω) μ) :
+    0 ≤ cov[X, Y; μ]
+```
+
+```lean
+/-- If `X` and `Y` vary in opposite directions, their covariance is nonpositive. -/
+theorem covariance_nonpos_of_antivary [IsProbabilityMeasure μ] (h : Antivary X Y)
+    (hX : Integrable X μ) (hY : Integrable Y μ) (hXY : Integrable (fun ω => X ω * Y ω) μ) :
+    cov[X, Y; μ] ≤ 0
+```
+
+```lean
+/-- `cov[1_s, Y] = E[Y; s] - P(s) E[Y]`. -/
+theorem covariance_indicator_one_left [IsProbabilityMeasure μ] (hs : MeasurableSet s)
+    (hY : Integrable Y μ) :
+    cov[s.indicator 1, Y; μ] = ∫ ω in s, Y ω ∂μ - μ.real s * μ[Y]
+```
+
+```lean
+/-- The variance of an indicator is `p (1 - p)`. -/
+theorem variance_indicator_one [IsProbabilityMeasure μ] (hs : MeasurableSet s) :
+    Var[s.indicator 1; μ] = μ.real s * (1 - μ.real s)
+```
+
+```lean
+/-- The variance of an indicator is at most `1/4`. -/
+theorem variance_indicator_one_le [IsProbabilityMeasure μ] (hs : MeasurableSet s) :
+    Var[s.indicator 1; μ] ≤ 1 / 4
+```
+
+```lean
+theorem memLp_indicator_one [IsFiniteMeasure μ] (hs : MeasurableSet s) (p : ℝ≥0∞) :
+    MemLp (s.indicator (1 : Ω → ℝ)) p μ
+```
+
+```lean
+/-- The integral under the conditional measure, as a set integral. -/
+theorem integral_cond_eq (μ : Measure Ω) (s : Set Ω) (Y : Ω → ℝ) :
+    ∫ ω, Y ω ∂μ[|s] = (μ.real s)⁻¹ * ∫ ω in s, Y ω ∂μ
+```
+
+```lean
+theorem integrable_cond [IsFiniteMeasure μ] (hY : Integrable Y μ) (s : Set Ω) :
+    Integrable Y μ[|s]
+```
+
+```lean
+/-- `P(s) * E[Y | s] = E[Y; s]`, also when `P(s) = 0`. -/
+theorem real_mul_integral_cond [IsFiniteMeasure μ] (hY : Integrable Y μ) (s : Set Ω) :
+    μ.real s * ∫ ω, Y ω ∂μ[|s] = ∫ ω in s, Y ω ∂μ
+```
+
+```lean
+/-- **Covariance with an event, as a difference of conditional means**:
+`cov[1_s, Y] = p (1 - p) (E[Y | s] - E[Y | sᶜ])`. -/
+theorem covariance_indicator_eq_cond [IsProbabilityMeasure μ] (hs : MeasurableSet s)
+    (hY : Integrable Y μ) :
+    cov[s.indicator 1, Y; μ] =
+      μ.real s * μ.real sᶜ * (∫ ω, Y ω ∂μ[|s] - ∫ ω, Y ω ∂μ[|sᶜ])
+```
+
+```lean
+/-- **The law of total covariance for an event `s`** with `0 < P(s) < 1`: the covariance of `X`
+and `Y` is the average of the covariances within the two strata, plus the term carried by the
+event, `cov[X, 1_s] * cov[Y, 1_s] / Var[1_s]`. -/
+theorem covariance_eq_within_add_between [IsProbabilityMeasure μ] (hs : MeasurableSet s)
+    (h0 : μ.real s ≠ 0) (h1 : μ.real s ≠ 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ) :
+    cov[X, Y; μ] =
+      μ.real s * cov[X, Y; μ[|s]] + (1 - μ.real s) * cov[X, Y; μ[|sᶜ]] +
+        cov[s.indicator 1, X; μ] * cov[s.indicator 1, Y; μ] / (μ.real s * (1 - μ.real s))
 ```
 
 
