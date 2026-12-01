@@ -1,3 +1,4 @@
+<!-- OBSOLETE (2026-11-30): superseded by the Fable audits; its point 1 and the bridge story rest on the one-shot toy. Not to be posted. -->
 <!-- Draft reply in the thread under Stuart's comment ZazvD9KPXahuZQuGC ("Still lacking: a useful
      full formalisation"), also touching Vanessa Kosoy's question (xu8XebnqwRdeTjjaF). Not posted.
      Sixth revision: point 1's hypothesis weakened to the proved product-environment theorem (SOA/Validation.lean). -->

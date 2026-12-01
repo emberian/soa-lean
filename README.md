@@ -26,6 +26,29 @@ census over a reference class is SSA, a fixed-address bridge is SIA, and a test 
 content is SSA over the observers who pass it. The Sleeping Beauty / Sailor's Child analysis of
 that post is one worked application; further directions are listed below.
 
+## Audit status (2026-11-30)
+
+Four independent audits (Claude Fable) checked whether the formal *models* are faithful, not
+just whether proofs check. Their check files are in `lanes/audit-fable/`.
+
+- **Algorithmic probability core (`SOA/Solomonoff/`): passed.** Definitions are standard or
+  equivalent to standard; special cases are named. Open fidelity items: `Km` (cylinder programs)
+  is not yet proved equivalent to textbook `Km`; `LowerSemicomputable` tolerates zero
+  denominators; Levin's theorem is binary only.
+- **Bridge framework and applications: faithful as algebra, misleading as stated.** Nothing is
+  formally false, but several headline readings below are artefacts of modelling collapses:
+  - the factorisation world × bridge × life is a *restriction* of `P_L`, with no direct stream
+    models, a fixed observer type and unnormalised weights;
+  - every bridge shares one world-independent life kernel, and the worlds are one-shot;
+  - Sleeping Beauty and the Sailor's Child are the same formal object;
+  - validation (§1.4) is not modelled.
+
+  In particular **"history cannot pick the bridge" is false one step outside the toy**: with one
+  observed past coin, a census/address mixture gives 4/7 vs 6/11 depending on the past
+  (`lanes/audit-fable/C1_MixHistory.lean`). That is Armstrong's mechanism, which the toy model
+  defined away. These modules are being re-modelled; until then, read their results as statements
+  about the toy, not about SOA.
+
 Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem depends only on
 `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -35,18 +58,18 @@ Lean 4.36.0, Mathlib `v4.36.0`. `lake build` is green. Every headline theorem de
 | `SOA/General.lean` | any measurable world space, any finite set of candidate observers, `ℝ≥0∞` weights |
 | `SOA/ContentAddressed.lean` | bridges that pick observers by the content of their stream: census over a test is SSA over the observers passing it, halting is SIA, first match is existential; tests priced by Kolmogorov complexity; told vs untold Sailor's Child under explicit weight hypotheses. Reading "shares my history so far" as Stuart's rule is *not* right (it gives 1/3 after the label) |
 | `SOA/InfoCriterion.lean` | Stuart's 2026-11-30 §1.7.1 information-theoretic criterion, formalised with Mathlib `IndepFun`; it does not determine the answer |
-| `SOA/Multiverse.lean` | §3.1 and its footnote: single universe = multiverse = copied worlds exactly, for bridges that pay for the address |
+| `SOA/Multiverse.lean` | §3.1's footnote, *by construction*: the bridge is defined so the address costs exactly the prior, and then single universe = multiverse = copied worlds is an unfolding. The "free" bridge is the paying one rescaled by Ω and exceeds the Kraft bound. §3.1.3's actual argument (the Omega toss, L-dependence of extensions) is not formalised. SSA formulas match §3.1.2 |
 | `SOA/Sculpture.lean` | Stuart's "sterile girlfriend" principle (replacing the other observer by a non-observer changes nothing) distinguishes slot code from census code. Under any single rule it cannot produce the Beauty/Sailor split, so the split comes from choosing a different rule per problem. (Its unscoped version also forces 1/3 for Beauty after the label, but Stuart's principle is scoped to the absence of anthropic uncertainty, so that is not a contradiction.) |
-| `SOA/Bostrom.lean` | Bostrom's canon as bridges: Doomsday (census shifts the odds by `N₂/N₁`, address cancels; Bostrom's own numbers give `1000/19`), the Presumptuous Philosopher, Lazy Adam and UN++, as a problem × bridge table. "No Doomsday when your history pins you down" holds for the history-given reference class (`postOdds_censusBridge_historyClass`), not for a census over all humans |
+| `SOA/Bostrom.lean` | Bostrom's canon as bridges: Doomsday (census shifts the odds by `N₂/N₁`, address cancels; Bostrom's own numbers give `1000/19`), the Presumptuous Philosopher, Lazy Adam (a *future* event; the module's docstring mislabels it as past, which is Eve's Card Trick) and UN++, as a problem × bridge table. "No Doomsday when your history pins you down" holds for the history-given reference class (`postOdds_censusBridge_historyClass`), not for a census over all humans; whether `P_L` contains such census bridges is not established, so this is a conditional criticism |
 | `SOA/FNC.lean` | Neal's full non-indexical conditioning as a real conditional probability ("somebody has exactly my memories"): Sleeping Beauty is exactly `1/(3−ε)` (→ 1/3 as ε → 0, 1/2 at ε = 1); the Sailor's Child is 1/3 for every ε; FNC tends to SSA+SIA as detail gets finer (`tendsto_fncPostOf`, the thread's "converges to SIA"); FNC = existential conditioning and violates the law of total probability (`beauty_not_lawOfTotalProbability`); in bridge terms it runs from first-match (ε = 1) to the address bridge (SIA) |
-| `SOA/SleepingBeautyCanon.lean` | Elga (2000) and Lewis (2001) as bridges: Elga's premise P+(H) = 1/2 is the slot bridge (SIA, 1/3 then 1/2), Lewis's P(H) = 1/2 is the census bridge (SSA, 1/2 then 2/3); each side rejects exactly the premise the other's bridge violates (`elga_lewis_disagreement`); both papers' "jump of 1/6" is forced (`jump_eq_sixth_iff`); any proper census/slot mixture sides with neither |
-| `SOA/Impossibility.lean` | **Armstrong's anthropic impossibility theorem**: on Duplicate Sleeping Beauty no theory satisfies Simple Bayes, regularity and the law of total probability (`DSB.no_desiderata`), and each pair is satisfiable. Every admissible bridge, hence SOA, keeps the latter two and drops Simple Bayes. Post I's "no duplication ⇒ SIA is consistent Bayes" is proved. Three errors in the source: post II's tl;dr fails when every world splits equally (`Setup.desiderata_census_ofSplit`), the inert-duplicate footnote's numbers are impossible (`inert_not_three_quarters`), and the billion-copies example names the wrong side (`chosen_sia_billion`) |
-| `SOA/DutchBooks.lean` | Hitchcock (2004) and Briggs (2010): on Hitchcock's protocol, an agent is Dutch-bookable iff it doesn't bet at thirder odds (`exists_dutchBook_linear_iff`); a causal agent is safe iff p = 1/3, an evidential one iff p = 1/2. SOA's egoist is a causal agent with its bridge's credence, so census (halfer) is bookable and slot is safe; every proper census/slot mixture is bookable under both decision rules (`soa_mix_dutchBook`). Briggs's correspondence agrees with `Decision.lean` for causal agents and differs for evidential ones |
-| `SOA/Forgetful.lean` | §2.3: Wednesday is 2/3 under stream death and 1/2 under merger |
+| `SOA/SleepingBeautyCanon.lean` | Elga (2000) / Lewis (2001), *weak*: the module replaces Lewis's premise (L1, relevance of centred evidence) by his conclusion P(H) = 1/2 and has no P₋ → P transition, so `elga_lewis_disagreement` is the arithmetic fact that h = t and h = 2t are incompatible. Elga's credences are the slot weights and Lewis's the census weights. Needs re-modelling |
+| `SOA/Impossibility.lean` | **Armstrong's anthropic impossibility theorem**: on Duplicate Sleeping Beauty no theory satisfies Simple Bayes, regularity and the law of total probability (`DSB.no_desiderata`), and each pair is satisfiable. Every admissible bridge, hence SOA, keeps the latter two and drops Simple Bayes. Post I's "no duplication ⇒ SIA is consistent Bayes" is proved. Two slips in the source: the inert-duplicate footnote's numbers sum to 5/4 (`inert_not_three_quarters`; almost certainly a typo for 1/2), and the billion-copies example names the wrong side (`chosen_sia_billion`). `desiderata_census_ofSplit` (equal splitting in every world escapes the impossibility) sharpens post II; it does not refute it |
+| `SOA/DutchBooks.lean` | Hitchcock (2004), Briggs (2010): the bookability criterion on Hitchcock's protocol (`exists_dutchBook_linear_iff`) and the papers' literal books are faithful. **The SOA verdicts are artefacts**: every agent is made to price the coin at 1/2 on Sunday, although the slot stream theory gives 1/3 there, and incubator "egoists" are booked in a shared wallet that contradicts `Decision.lean`. Needs re-modelling |
+| `SOA/Forgetful.lean` | §2.3, *transcribed, not tested*: "memory loss = death" is the definition of the stream, and the weights are stipulated. Census weights give Wednesday 2/3 (death) or 1/2 (merger); slot weights give 1/2 or 1/3. Agents, time and memory are collapsed into three unrelated streams |
 | `SOA/Solomonoff/` | Solomonoff's semimeasure itself, from monotone machines on fair-coin tapes (see below) |
 | `STATEMENTS.md` | every declaration's statement, proofs omitted, for review |
 
-## `SOA/Solomonoff/`: the same results for real universal machines
+## `SOA/Solomonoff/`: algorithmic probability, and links to the bridge framework
 
 Solomonoff's semimeasure, built from scratch: monotone machines on fair-coin tapes, with
 `M U h` = the probability that `U`'s output begins with `h`. Everything below builds, and every
@@ -62,7 +85,7 @@ headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 | `LDependence.lean` | `universal_cond_unconstrained`: for any universal `U` and any machine `D`, universal machines' conditional `cond _ h h'` converge to `D`'s. `cond_switch_error` gives the rate `2·2^{-k}/M_D(h)`. Universality constrains no finite conditional prediction. |
 | `PrefixUniversal.lean` | no program-then-stream machine is `Universal` (it cannot copy its input); `prefixUniversalMachine` simulates and dominates every program machine, and its `M` is Stuart's `P_L` over a prefix-free language |
 | `Complexity.lean` | Kolmogorov complexity `Km`/`KU` (shortest cylinder program): invariance, `K(f x) ≤ K(x) + c_f`, Kraft, `2^{-K} ≤ M`; `KU ≤ KP_V + c` for every prefix machine (the converse needs Kraft–Chaitin, not done) |
-| `Decomposition.lean` | world/bridge/life composite machines: `M` of the composite *equals* General's `joint`, its conditional *is* General's `post`, and every universal machine dominates it |
+| `Decomposition.lean` | world/bridge/life composite machines whose `M` has General's `joint` shape (true largely by construction; the content is tape-segment independence), and one-sided dominance by universal machines. Restricted: atomic worlds, finite observers, life depending on the observer only, stream-blind bridges, `joint` but not `postDep`. In the incubator instance the observer type carries the coin, so General's `Exclusive`-based theorems do not apply to it |
 | `ProgramLDependence.lean` | the L-dependence result inside Stuart's prefix-free program class: switch languages stay program-universal and their one-shot predictions converge to any target (generic: it is a fact about universality, not about anthropics) |
 | `DiscreteSemimeasure.lean`, `ConditionalComplexity.lean`, `SymmetryOfInformation.lean` | `2^{-K}` is a universal lower semicomputable discrete semimeasure; conditional prefix complexity with an optimal conditional machine; **symmetry of information** `K(x,y) = K(x) + K(y \| x, K(x)) + O(1)` in both directions (`symmetry_of_information`) |
 | `Semicomputable.lean` | `lowerSemicomputable_M`: `M U` is approximable from below by a computable monotone sequence |
@@ -71,7 +94,7 @@ headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
 | `Muller.lean` (+ `Muller/`) | Müller's *Law without law*: persistence of regularities (Thm 4.2, e.g. `M(1 | 1ⁿ) → 1` with summable failures); encoding invariance (Thm 3.3) for any computable prefix-preserving bijection; almost-sure convergence (Lemma 4.3); Thm 4.4 under Müller's prior `P` as a measure on sequences (`algPriorMeasure`), for every computable measure; emergence of objective reality (Thm 5.2, one-bit continuations) |
 | `KraftChaitin.lean` | the Kraft–Chaitin theorem: an online, computable prefix-code allocator serving every request stream with Σ 2^{-ℓ} ≤ 1 (`exists_code`, `eq_of_code_prefix`, `computable_code`), and prefix machines built from request streams |
 | `Coding.lean` | the coding theorem for letters: an optimal prefix machine exists, `KU` and prefix complexity agree up to O(1) (`Universal.KP_le_KU_and_KU_le_KP`), and `2^{-K(x)}` and `M U [x]` agree up to a constant factor (`Universal.twoPowNeg_KP_le_M_and_M_le`) |
-| `Incubator.lean` | an explicit computable incubator machine (world bits, slot/census bridge with dyadic weights `a`, `c`, index bit, reveal). `cond (incubator j m k) [wake, labelA] [heads] = (a+2c)/(3a+4c)` exactly, and `cond_eq_labelPost` matches the toy model's `labelPost`. Pre-label: `preLabel_heads`, `cond_early_heads` give the same value. `universal_thirder_and_halfer`: from any universal machine, universal machines whose Sleeping-Beauty prediction tends to `1/3`, and others tending to `1/2`. |
+| `Incubator.lean` | an explicit computable incubator machine (world bits, slot/census bridge with dyadic weights `a`, `c`, index bit, reveal). `cond (incubator j m k) [wake, labelA] [heads] = (a+2c)/(3a+4c)` exactly, and `cond_eq_labelPost` matches the toy model's `labelPost`. Pre-label: `preLabel_heads`, `cond_early_heads` give the same value. `universal_thirder_and_halfer` is the generic L-dependence result applied to this machine: it holds for any target machine and carries no Sleeping Beauty content (the incubator outputs at most three symbols, so the hypothesis fails on any history long enough to validate anything). |
 
 Known cleanup: `LDependence.lean` (`ldep_*`) and `Incubator.lean` (`inc_*`) re-prove a few
 tape lemmas that `Measure.lean` also proves, because they were written in parallel.
@@ -96,7 +119,7 @@ that would be ordinary evidence about the coin, and nothing anthropic.
 
 ## Results
 
-**1. Life history cancels exactly** (`post_eq_labelPost_of_A_history`, `post_eq_post_of_exclusive`;
+**1. Life history cancels exactly (one-shot toy, shared world-independent kernel)** (`post_eq_labelPost_of_A_history`, `post_eq_post_of_exclusive`;
 general: `General.post_eq_labelPost_of_exclusive`, `General.post_eq_post_of_exclusive`).
 Take any history only the A-observer could have. Under any bridge that does not read the observer's stream (and with a life kernel that does not depend on the world), `P(H | h)` equals
 `sHA / (sHA + sTA + sTB)`, a number fixed by the bridge alone. Validation timing and
@@ -116,7 +139,7 @@ bridges nothing in the history graphs chooses between them (result 1). For conte
 bridges the histories do matter (`sailor_rest_not_pair`: divergent lives remove the
 label-blind pair test).
 
-**3. History cannot pick the bridge** (`likelihood_slot_div_census_of_A_history`, `likelihood_slot_div_census_of_shared`).
+**3. In the one-shot toy, history cannot pick the bridge** (false with repeated experiments; see Audit status) (`likelihood_slot_div_census_of_A_history`, `likelihood_slot_div_census_of_shared`).
 For every experimental history, before or after the label and however long, the slot bridge
 has exactly `3/4` of the census bridge's likelihood. That factor is the evidence from
 existing at all. For these two stream-blind bridges no later observation moves it; bridges that address observers by content behave differently (`lateBeauty_evidence`).
@@ -164,23 +187,19 @@ through which tests are cheap; see `ContentAddressed.lean`.
 
 ## Further directions (in progress)
 
-- **Anthropic shadow and quantum immortality** (`SOA/Shadow.lean`, done). A semimeasure loses
-  mass when a stream ends (death). There are three ways to condition, and they differ:
-  - **SOA (unnormalised):** survival is evidence of low risk (`tendsto_survPost_zero`), so there is
-    no shadow, and the survival forecast is below 1 (`survNext_lt_one`), so there is no immortality.
-  - **Per-world renormalisation:** an exact shadow (`normPost_eq_prior`) *and* immortality.
-  - **Global Solomonoff normalisation** (the one Müller's postulates use): immortality *without*
-    the shadow. It is SOA conditioned on surviving the next step (`globalCond_eq`).
-
-  So the shadow comes from renormalising each world separately, and immortality from
-  renormalising at all. My original conjecture, that one switch gives both, was only half right.
-  Immortality implies the shadow within SOA, not conversely (`constRisk_shadow_not_immortal`).
-  With many observers, a census over the *survivors* shows the shadow; censuses over the
-  pre-catastrophe population, and address bridges, do not (`postDep_censusBridge_survivors`).
+- **Anthropic shadow and quantum immortality** (`SOA/Shadow.lean`, *toy, under revision*). On a
+  finite class of stationary risky sources: unnormalised (SOA) conditioning updates on survival
+  (no shadow); Solomonoff normalisation equals SOA conditioned on surviving the next step
+  (`globalCond_eq`). Caveats from the audit: "per-world renormalisation" depends on how the
+  mixture is cut into worlds (it is the identity on deterministic programs), so it is not an
+  operation on a semimeasure; "no immortality under SOA" (`survNext_lt_one`) assumes every world
+  is risky, and with a risk-free world the survival forecast tends to 1; "immortality" for a
+  normalised measure is definitional; death is modelled only as finite output (the post's §2.4
+  lists three options). Not yet about `SOA.Solomonoff.M`.
 - **Anthropic decision theory as bridges** (`SOA/Decision.lean`, done). A bridge's weights are
   exactly the weights a world-prior agent puts on its copies. An egoist using the address (SIA)
   posterior accepts exactly the bets a *total* utilitarian accepts; one using the census (SSA)
-  posterior accepts exactly the bets an *average* utilitarian accepts. This holds before the
+  posterior accepts exactly the bets an *average* utilitarian accepts (these egoists value only their own payoff; with linked decisions ADT pairs SSA with *total* utilitarianism instead, so this is not Armstrong's correspondence verbatim). This holds before the
   label for any bet, and after it for symmetric bets (`egoAccepts_addressBridge_iff_of_shared`,
   `egoAccepts_censusBridge_iff_of_shared`, `egoAccepts_iff_of_exclusive_of_symmetric`). It is a
   bridge form of Armstrong's *Anthropic decision theory* (arXiv:1110.6437). On the thread's
@@ -192,9 +211,10 @@ through which tests are cheap; see `ContentAddressed.lean`.
   and the validation integral still cancels (`postDep_liftEnv_eq_labelPost`). Validation
   updates the environment by ordinary Bayes (`postDep_liftEnv_univ_prod`). Correlated priors
   break it (`postDep_correlatedPrior_ne_labelPost`, `postDep_lifeOnCoin_ne_labelPost`).
-- **§2.2 asymmetric duplication** (`SOA/Duplication.lean`, done). Census gives 1/2 before the
-  label and 2/3 after (Stuart's numbers); slot gives 1/3 and 1/2. The law of total probability
-  over the label holds within each bridge (`preLabelPost_eq_sum_labelProb_mul_labelPost`).
+- **§2.2 asymmetric duplication** (`SOA/Duplication.lean`, *under revision*). The numbers match the
+  post (census 1/2 → 2/3, slot 1/3 → 1/2), but the model is the asymmetric incubator: there is no
+  pre-fork observer, so a history "shared" by both copies silently includes Sunday, and the slot
+  bridge assigns an untossed coin 1/3 on Sunday.
 - Next: Doomsday and birth rank as bridges; the Kraft–Chaitin theorem (the converse
   complexity bound).
 
@@ -212,18 +232,11 @@ through which tests are cheap; see `ContentAddressed.lean`.
   Garrabrant, *Embedded Agency*** (arXiv:1902.09469).
 - **Sandved-Smith, Fields, Doctor, Laukkonen & Hohwy, *There is no self-evidence*** (PsyArXiv
   m78z2, 2026). Argues, from active inference and quantum reference frames, that an agent cannot
-  gather evidence for the boundary separating it from its environment: the self/world partition
-  is a prior, not an observation. The bridge here is a formal counterpart of that partition (which
-  observer's stream is "mine"), and part of their thesis becomes a theorem in this setting. For
-  bridges that do not read the stream, the posterior weight of each bridge is its prior weight
-  times a factor fixed by existence alone, the same for every later history that only one
-  observer could have (and with a life that does not depend on the rest of the world)
-  (`post_mix_of_exclusive`, `likelihood_slot_div_census_of_A_history`). No experience evidences
-  the partition. Universality does not pin it down either (`universal_cond_unconstrained`). The
-  boundary is also sharper here: bridges that test the stream's content *can* be discriminated by
-  experience (`lateBeauty_evidence`). So "no self-evidence" holds exactly for partitions that make
-  no reference to what the observer sees. Their argument is physical (entanglement entropy across
-  one's own boundary is unmeasurable); this one is algorithmic and Bayesian.
+  gather evidence for the boundary separating it from its environment. The bridge here plays the
+  role of that partition (which observer's stream is "mine"). An earlier version of this README
+  claimed part of their thesis as a theorem; the audit showed that result only holds in a one-shot
+  toy where history is uninformative by construction. With repeated experiments the history *does*
+  discriminate bridges (`lanes/audit-fable/C1_MixHistory.lean`), so the honest status is open.
 - Brian Tomasik, *Anthropics without Reference Classes*; Leike & Hutter, *Bad Universal Priors
   and Notions of Optimality* (COLT 2015); Radford Neal, arXiv:math/0608592 (the Sailor's Child).
 

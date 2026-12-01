@@ -6932,6 +6932,31 @@ theorem dl_example (k : ℕ) :
       (simulated n) {()}).toReal = n / (n + 2 ^ k)
 ```
 
+```lean
+/-- Two equiprobable worlds: in `false` one unsimulated observer, in `true` one unsimulated and
+one simulated. -/
+def twoR : Bool → Finset (Fin 2) := fun w => if w then univ else {0}
+```
+
+```lean
+/-- Observer `1` in world `true` is the simulated one. -/
+def twoSim : Bool → Fin 2 → Prop := fun w o => w = true ∧ o = 1
+```
+
+```lean
+/-- **Census: `1/4`**, the average over the worlds of `f_sim` (`0` and `1/2`). -/
+theorem twoWorlds_census :
+    simPost Measure.count (General.censusBridge twoR) twoSim Set.univ = 4⁻¹
+```
+
+```lean
+/-- **Address bridge: `1/3`**, the expected number of simulated observers over the expected
+number of observers. -/
+theorem twoWorlds_address :
+    simPost Measure.count (General.addressBridge (fun w o => o ∈ twoR w) 1) twoSim Set.univ =
+      3⁻¹
+```
+
 
 ## `SOA/SleepingBeautyCanon.lean`
 
@@ -7301,6 +7326,95 @@ moments, so the current moment `[e]` is half as likely in the long-life world. -
 theorem longevity_udassa :
     udassaPost Measure.count momentCensus (clockContent longevityLife) [false] {true} =
       3⁻¹
+```
+
+```lean
+/-- Forgetful Sleeping Beauty: heads (`false`), one awakening; tails (`true`), two, the second
+after an amnesia drug. Every awakening is experienced as `awake` (`false`). -/
+def forgetLife (o : Bool) : List Bool := if o then [false, false] else [false]
+```
+
+```lean
+/-- **SOA: `1/2`.** One stream per world, and both begin with `awake`. -/
+theorem forgetful_soa :
+    General.post Measure.count own (streamKernel forgetLife) [false] {true} = 2⁻¹
+```
+
+```lean
+/-- Memoryless moments: a moment's content is only the present experience. -/
+def forgetContent (x : Bool × Fin 3) : Option (List Bool) :=
+  if 1 ≤ x.2.val ∧ x.2.val ≤ (forgetLife x.1).length then some [false] else none
+```
+
+```lean
+/-- The address bridge over moments: weight `1` on every moment of the world's observer. -/
+def momentAddress : General.Bridge Bool (Bool × Fin 3) :=
+  ⟨fun w x => if x.1 = w then 1 else 0⟩
+```
+
+```lean
+/-- **UDASSA with memoryless moments: `2/3`.** Tails has two moments with content `awake`. -/
+theorem forgetful_udassa :
+    udassaPost Measure.count momentAddress forgetContent [false] {true} = 2 / 3
+```
+
+```lean
+/-- **UDASSA with memory-carrying moments and a clock: `1/2`, as SOA.** -/
+theorem forgetful_udassa_memory :
+    udassaPost Measure.count (clockBridge (N := 2) own fun _ => 1) (clockContent forgetLife)
+      [false] {true} = 2⁻¹
+```
+
+```lean
+/-- "The content of the moment begins with `m`": the kernel a machine printing the moment's
+content contributes to `M`. -/
+def prefixKernel (content : O × T → Option (List α)) (x : O × T) (m : List α) : ℝ≥0∞ :=
+  match content x with
+  | some c => if m <+: c then 1 else 0
+  | none => 0
+```
+
+```lean
+/-- When no moment's content strictly extends `m`, "begins with `m`" is "is `m`". -/
+theorem prefixKernel_eq_momentKernel (content : O × T → Option (List α)) {m : List α}
+    (hpf : ∀ x c, content x = some c → m <+: c → c = m) (x : O × T) :
+    prefixKernel content x m = momentKernel content x m
+```
+
+```lean
+/-- The life machine of moment `x`: it prints the moment's content (nothing if there is no such
+moment). -/
+def contentLife (content : O × T → Option (List α)) : ParamMachine (O × T) α where
+  run x _ := (content x).getD []
+  mono _ _ _ _ := List.prefix_refl _
+  comp := ((Primrec.dom_finite fun x : O × T => (content x).getD []).comp Primrec.fst).to_comp
+```
+
+```lean
+theorem lifeKernel_contentLife (content : O × T → Option (List α)) (x : O × T) {h : List α}
+    (hh : h ≠ []) : lifeKernel (contentLife content) x h = prefixKernel content x h
+```
+
+```lean
+/-- **Finney's two-part programs are composite machines.** A world sampler, a bridge that names
+an observer-moment, and a machine that prints the moment's content: `M` of the composite is the
+UDASSA joint with the "content begins with `h`" kernel. -/
+theorem M_composite_eq_udassaPrefix [MeasurableSpace W] [MeasurableSingletonClass W]
+    (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option (O × T)))
+    (content : O × T → Option (List α)) {h : List α} (hh : h ≠ []) :
+    M (composite Wd Bd (contentLife content)) h =
+      General.joint (worldMeasure Wd) (bridgeOf Bd) (prefixKernel content) h Set.univ
+```
+
+```lean
+/-- **Every universal machine dominates the UDASSA measure of every two-part program class**,
+with a constant independent of the moment. -/
+theorem Universal.dominates_udassaPrefix [MeasurableSpace W] [MeasurableSingletonClass W]
+    {U : MonoMachine α} (hU : Universal U) (Wd : PrefixDecoder Unit W)
+    (Bd : PrefixDecoder W (Option (O × T))) (content : O × T → Option (List α)) :
+    ∃ C : ℝ≥0∞, C ≠ 0 ∧ ∀ h, h ≠ [] →
+      C * General.joint (worldMeasure Wd) (bridgeOf Bd) (prefixKernel content) h Set.univ ≤
+        M U h
 ```
 
 
@@ -11190,6 +11304,70 @@ theorem mul_inv_two_pow_eq_div (c n : ℕ) :
 /-- **Lower semicomputability of `M`** (Zvonkin–Levin): for every monotone machine `U`, the
 function `h ↦ M U h` is lower semicomputable. -/
 theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U)
+```
+
+
+## `SOA/Solomonoff/SemicomputableStandard.lean`
+
+```lean
+/-- The textbook definition: `f` is the pointwise supremum of a computable increasing sequence of
+nonnegative rationals `num / den` with `den ≠ 0`. -/
+def StandardLowerSemicomputable (f : β → ℝ≥0∞) : Prop :=
+  ∃ q : β → ℕ → ℕ × ℕ, Computable₂ q ∧ (∀ b n, (q b n).2 ≠ 0) ∧
+    (∀ b, Monotone fun n => ((q b n).1 : ℝ≥0∞) / (q b n).2) ∧
+    ∀ b, f b = ⨆ n, ((q b n).1 : ℝ≥0∞) / (q b n).2
+```
+
+```lean
+theorem StandardLowerSemicomputable.lowerSemicomputable {f : β → ℝ≥0∞}
+    (h : StandardLowerSemicomputable f) : LowerSemicomputable f
+```
+
+```lean
+/-- A supremum of a computable family of rationals with nonzero denominators is lower
+semicomputable in the standard sense (the family need not be increasing). -/
+theorem StandardLowerSemicomputable.of_iSup {f : β → ℝ≥0∞} {g : β → ℕ → ℕ × ℕ}
+    (hg : Computable₂ g) (hpos : ∀ b i, (g b i).2 ≠ 0)
+    (hf : ∀ b, f b = ⨆ i, ((g b i).1 : ℝ≥0∞) / (g b i).2) : StandardLowerSemicomputable f
+```
+
+```lean
+/-- Replace the stages with zero denominator: `(0, 0)` by `0 / 1` and `(a, 0)`, `a ≠ 0`, by
+`a * n / 1`. -/
+def clearDen (q : ℕ → ℕ × ℕ) (n : ℕ) : ℕ × ℕ :=
+  if (q n).2 = 0 then ((q n).1 * n, 1) else q n
+```
+
+```lean
+theorem clearDen_snd_ne_zero (q : ℕ → ℕ × ℕ) (n : ℕ) : (clearDen q n).2 ≠ 0
+```
+
+```lean
+theorem iSup_clearDen {q : ℕ → ℕ × ℕ} (hmono : Monotone fun n => ((q n).1 : ℝ≥0∞) / (q n).2) :
+    ⨆ n, ((clearDen q n).1 : ℝ≥0∞) / (clearDen q n).2 = ⨆ n, ((q n).1 : ℝ≥0∞) / (q n).2
+```
+
+```lean
+/-- **The frozen definition is the standard one.** Every `LowerSemicomputable` function is lower
+semicomputable in the textbook sense, with nonzero denominators; no finiteness assumption is
+needed. -/
+theorem LowerSemicomputable.standard {f : β → ℝ≥0∞} (hf : LowerSemicomputable f) :
+    StandardLowerSemicomputable f
+```
+
+```lean
+/-- The definition used throughout `SOA.Solomonoff` and the textbook definition agree. -/
+theorem lowerSemicomputable_iff_standard {f : β → ℝ≥0∞} :
+    LowerSemicomputable f ↔ StandardLowerSemicomputable f
+```
+
+```lean
+/-- With nonzero denominators every stage is a finite number, and each `r < f b` is exceeded at
+some stage: the usual "the set of rationals below `f b` is enumerable" reading. -/
+theorem StandardLowerSemicomputable.exists_lt_of_lt {f : β → ℝ≥0∞}
+    (h : StandardLowerSemicomputable f) : ∃ q : β → ℕ → ℕ × ℕ, Computable₂ q ∧
+      (∀ b n, ((q b n).1 : ℝ≥0∞) / (q b n).2 ≠ ⊤) ∧
+      ∀ b (r : ℝ≥0∞), r < f b ↔ ∃ n, r < ((q b n).1 : ℝ≥0∞) / (q b n).2
 ```
 
 
