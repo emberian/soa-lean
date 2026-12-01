@@ -69,6 +69,10 @@ import SOA.Papers.Armstrong.Impossibility
 import SOA.Papers.Neal.FNC
 import SOA.Papers.Bostrom.Canon
 import SOA.Problems.ContentTestMixture
+import SOA.Stream.ComponentWeight
+import SOA.Stream.HypothesisWeight
+import SOA.Stream.EncodedBridge
+import SOA.Problems.WorldReadingBridge
 
 /-!
 # SOA: umbrella
