@@ -88,6 +88,20 @@ import SOA.Solomonoff.Randomness.LevinSchnorr
 import SOA.Solomonoff.Randomness.Omega
 import SOA.Solomonoff.Randomness.Prediction
 import SOA.Solomonoff.Randomness.Test
+import SOA.Papers.DeSe.Rules
+import SOA.Papers.DeSe.Tagging
+import SOA.Papers.Halpern.Asynchrony
+import SOA.Papers.Meacham.Compartmentalized
+import SOA.Papers.Titelbaum.Technicolor
+import SOA.Papers.Bostrom.Hybrid
+import SOA.Papers.Dorr.Variant
+import SOA.Papers.DraperPust.DutchBook
+import SOA.Papers.Arntzenius.Reflections
+import SOA.Papers.Olum.Population
+import SOA.Papers.Grace.GreatFilter
+import SOA.Papers.Sandberg.Drake
+import SOA.Papers.Sandberg.Anthropic
+import SOA.Papers.Muller.Exotic
 
 /-!
 # SOA: umbrella

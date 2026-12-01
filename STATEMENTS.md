@@ -5788,6 +5788,13 @@ theorem highRoller :
 ```
 
 ```lean
+/-- The other reading of the story, a million awakenings after Monday's: `1000001/1001024`. -/
+theorem highRoller_subsequent :
+    1 - (ssa (strange (1 - 1 / 1024 : ℚ)) (alts 1000001)).world (alts 1) true =
+      1000001 / 1001024
+```
+
+```lean
 /-- The figures of the source's note 13: with `P(M | ¬H*) = 2/1,000,002` the posterior is
 `500001/501024 ≈ 0.998`. -/
 theorem highRoller_source :
@@ -5960,6 +5967,22 @@ it is Monday: half of the weight at an awakening ends there. A sure-to-continue 
 theorem hybrid_told_prob :
     rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hTold /
       rhoAll (lewisExp θ) (lewisExp θ).memory hybridBridge univ hWake = 1 / 2
+```
+
+```lean
+/-- **`1/2` is the most any such bridge can give.** A double-halfer bridge that gives Tuesday's
+awakening the share `(1 - θ) / 2` of Constraint P expects "it is Monday" to follow an awakening
+with probability at most `1/2`. So the price paid by `hybridBridge` does not come from the
+choice of that bridge. -/
+theorem told_prob_le_half (h0 : 0 < θ) (h1 : θ < 1) {b : Bridge Coin Stage} (hb : b.Nonneg)
+    (hpos : 0 < b.sel .H .monTold)
+    (hd : credAll (lewisExp θ) (lewisExp θ).memory b {.H} hSun = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hWake = θ ∧
+      credAll (lewisExp θ) (lewisExp θ).memory b {.H} hTold = θ)
+    (hP : (lewisExp θ).prior .T * b.sel .T .tueWake /
+        rhoAll (lewisExp θ) (lewisExp θ).memory b univ hWake = (1 - θ) / 2) :
+    rhoAll (lewisExp θ) (lewisExp θ).memory b univ hTold /
+      rhoAll (lewisExp θ) (lewisExp θ).memory b univ hWake ≤ 1 / 2
 ```
 
 ```lean
@@ -7159,8 +7182,8 @@ class is smaller than off it.
 ```
 
 ```lean
-class of our stage and one later stage, with `c = a = b` the number of stars
-  at our stage and `f` the future pass count.
+class of our stage and one later stage (`c = a = b` the number of stars at our
+  stage, `f` the future pass count). No instance of `sum_prior_le_mixProb_indep` is constructed.
 ```
 
 ```lean
@@ -7309,7 +7332,9 @@ theorem sum_prior_le_siaProb_kernel {k : Fin (s + 1)} (hk : F.size k ≠ 0) (u :
 `(p, q)`: `u p` stars reach our stage `k`, and `v q` out of every `D` of them pass the rest of the
 filter. The prior makes `p` and `q` independent (weights `μ p`, `ν q`) and is conditioned on the
 minimum total filter `u p * v q ≤ t`. Then SIA raises the probability that the future pass
-fraction `v q / D` is at most `n / d`, for every `n / d`. -/
+fraction `v q / D` is at most `n / d`, for every `n / d`. The constraint enters through the
+prior only: no hypothesis ties `F.reach` at the last stage to `u p * v q`, and the event is
+stated in terms of `v`. -/
 theorem sum_prior_le_siaProb_minFilter {k : Fin (s + 1)} (hk : F.size k ≠ 0) (u : P → ℕ)
     (v : Q → ℕ) (μ : P → ℝ≥0∞) (ν : Q → ℝ≥0∞) (z : ℝ≥0∞) (t D n d : ℕ)
     (hu : ∀ p q, F.reach (p, q) k = u p)
@@ -7456,6 +7481,36 @@ applies to it: SIA raises the probability that the future score is `1`. -/
 theorem pairModel_shift :
     ∑ w ∈ univ ×ˢ univ.filter (fun q => pairScore q * 1 ≤ 1 * 1), pairModel.prior w ≤
       pairModel.siaProb 0 (univ ×ˢ univ.filter fun q => pairScore q * 1 ≤ 1 * 1)
+```
+
+```lean
+/-- A two-by-two instance of independent steps with *no* condition on the total filter: the
+prior is uniform on the four worlds `(p, q)`; `pairScore p` stars reach our stage `0` and
+`pairScore p * pairScore q` units reach the later stage. Hand-picked numbers. -/
+noncomputable def indepModel : FilterModel (Bool × Bool) 1 where
+  prior _ := 4⁻¹
+  sum_prior := by
+    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+    simp only [Fintype.card_prod, Fintype.card_bool]
+    exact ENNReal.mul_inv_cancel (by norm_num) (by norm_num)
+  reach w j := if j = 0 then pairScore w.1 else pairScore w.1 * pairScore w.2
+  size _ := 1
+```
+
+```lean
+theorem indepModel_ssaWeight (p q : Bool) :
+    indepModel.ssaWeight univ 0 (p, q) =
+      (pairScore p : ℝ≥0∞) /
+        ((pairScore p : ℝ≥0∞) + (pairScore p : ℝ≥0∞) * (pairScore q : ℝ≥0∞))
+```
+
+```lean
+/-- `indepModel` satisfies the hypotheses of `sum_prior_le_ssaProb_indep` with the reference
+class of both stages, which therefore applies to it: SSA raises the probability that the future
+score is `1`. (Added by the end audit as the non-vacuity instance.) -/
+theorem indepModel_ssa_shift :
+    ∑ w ∈ univ ×ˢ ({false} : Finset Bool), indepModel.prior w ≤
+      indepModel.ssaProb univ 0 (univ ×ˢ ({false} : Finset Bool))
 ```
 
 
@@ -8612,7 +8667,8 @@ theorem isSemimeasure_hosted (hr : r ≤ 1) (hφ : IsSemimeasure φ) : IsSemimea
 /-- **A closed simulation predicts the same whether or not anybody runs it.** In a mixture of
 host worlds that run the simulation `φ` with probabilities `r i` (the bare simulation is
 `r i = 1`), the prediction after a nonempty history is that of `φ`, for all prior weights and all
-`r i`. -/
+`r i`. By construction: every hypothesis here is a multiple of `φ` on nonempty histories, so this
+is `cond_mixture_of_proportional`. It says nothing about hypotheses outside the two families. -/
 theorem cond_mixture_hosted (r : ι → ℝ≥0∞) (φ : List α → ℝ≥0∞) (hx : x ≠ [])
     (h0 : ∑' i, a i * r i ≠ 0) (htop : ∑' i, a i * r i ≠ ⊤) (t : List α) :
     cond (mixture a fun i => hosted (r i) φ) x t = cond φ x t
@@ -8769,9 +8825,10 @@ theorem cond_mixture_boltzmann (aP aS : ℝ≥0∞) (φ ψ : List α → ℝ≥0
 ```
 
 ```lean
-/-- **Counting matters in a cosmology dominated by copies.** In `cond_mixture_boltzmann`, if the
+/-- **The proportion of copies among the records matters.** In `cond_mixture_boltzmann`, if the
 copies of `x` are a large enough fraction of the records, `aP * φ x ≤ N * (aS / T)`, the mixture
-gives the Boltzmann-brain continuation weight at least `1/2`. -/
+gives the Boltzmann-brain continuation weight at least `1/2`. For thermal records the fraction
+is far below this threshold. -/
 theorem half_le_boltzmann_weight {aP aS φx : ℝ≥0∞} {N T : ℕ} (h : aP * φx ≤ N * (aS / T))
     (h0 : (N : ℝ≥0∞) * (aS / T) ≠ 0) (htop : (N : ℝ≥0∞) * (aS / T) ≠ ⊤) :
     2⁻¹ ≤ N * (aS / T) / (aP * φx + N * (aS / T))
@@ -8785,9 +8842,10 @@ theorem boltzmann_weight_mono {aP aS φx : ℝ≥0∞} {N N' T : ℕ} (h : N ≤
 ```
 
 ```lean
-/-- A cosmology in which counting decides: one record, which is a copy of `x`; equal weights
+/-- An instance of `half_le_boltzmann_weight`: one record, which is a copy of `x`; equal weights
 `1/2` for the planet and the scan; and `φ x = 1/2`. The Boltzmann-brain continuation then has
-weight at least `1/2` (it is `2/3`). Hand-picked numbers. -/
+weight at least `1/2` (it is `2/3`). With `N = T = 1` the scan is the hypothesis "`x`, then `ψ`"
+at prior weight `1/2`: nothing is counted. Hand-picked numbers. -/
 theorem boltzmann_example :
     (2⁻¹ : ℝ≥0∞) ≤ (1 : ℕ) * (2⁻¹ / (1 : ℕ)) / (2⁻¹ * 2⁻¹ + (1 : ℕ) * (2⁻¹ / (1 : ℕ)))
 ```
@@ -8804,7 +8862,8 @@ theorem mixture_const_fin {T : ℕ} (hT : T ≠ 0) (ψ : List α → ℝ≥0∞)
 stochastic rule `κ`, and let a scanning locator pick one of `T` thermal records, each a fair-coin
 sequence (so about `T * 2^{-|x|}` of them are copies of any state `x`). If `κ` keeps differing
 from the fair coin, then along almost every history of Bob the posterior weight of the planet
-hypothesis tends to `1`, for every `T` and all weights. -/
+hypothesis tends to `1`, for every `T` and all weights. That `T` does not enter is by
+construction (`mixture_const_fin`); the convergence is `Kernel.ae_tendsto_posterior_one`. -/
 theorem ae_tendsto_posterior_planet (κ : Kernel Bool) (hκ : κ.IsStochastic) {ρ : ℕ → ℝ}
     (hρ0 : ∀ k, 0 ≤ ρ k) (hgap : ∀ x, Kernel.affinity κ halfer x ≤ ρ x.length)
     (hρ : Tendsto (fun n => ∏ k ∈ Finset.range n, ρ k) atTop (𝓝 0)) {aP aS : ℝ≥0∞}
@@ -9748,7 +9807,9 @@ theorem total_birthRank {w : W} (hN : N w ≤ n) :
 ```lean
 /-- **SIA cancels the Doomsday shift** (Olum's (7), Bartha–Hitchcock's (4)). Given the birth
 rank `i`, the SIA posterior is the prior conditioned on `i < N w`: the worlds with more than `i`
-people keep their prior odds. -/
+people keep their prior odds. This is the definition of `sia` unfolded: a world has one observer
+of birth rank `i` or none. The cancellation as a product, `N w * (1 / N w)`, is
+`tilt_ssa_total` applied to `ssa_birthRank`. -/
 theorem sia_birthRank (i : Fin n) (w : W) :
     (birthRank prior hprior N n).sia i w =
       (if (i : ℕ) < N w then prior w else 0) / ∑ w', if (i : ℕ) < N w' then prior w' else 0
@@ -9773,7 +9834,9 @@ noncomputable def godsCoinToss : PopulationModel Bool (Fin 1000) :=
 ```
 
 ```lean
-/-- Under SIA, a person in one of the first ten rooms gives heads probability `1/2`. -/
+/-- Under SIA, a person in one of the first ten rooms gives heads probability `1/2`. Here the
+evidence is the room number `i < 10`; Olum's is "one of the first ten rooms". The likelihood
+ratio between the worlds is the same. -/
 theorem godsCoinToss_sia (i : Fin 1000) (hi : (i : ℕ) < 10) : godsCoinToss.sia i false = 2⁻¹
 ```
 
@@ -10156,6 +10219,13 @@ theorem bayes_fallible (hℓ : Measurable ℓ) (s : Set Θ) {p : ℝ≥0∞}
 /-- The weight of the prior in `bayes_fallible`, `p / (p + (1 - p) Z)` with `Z ≤ 1`, is at least
 `p`. -/
 theorem le_fallibleWeight {p Z : ℝ≥0∞} (hp : p ≤ 1) (hZ : Z ≤ 1) : p ≤ p / (p + (1 - p) * Z)
+```
+
+```lean
+/-- The weight of the prior in `bayes_fallible` is at most `p / Z`: it is of the order of `p`
+unless the observation is unlikely a priori. -/
+theorem fallibleWeight_le_div {p Z : ℝ≥0∞} (hp : p ≤ 1) (hZ : Z ≤ 1) :
+    p / (p + (1 - p) * Z) ≤ p / Z
 ```
 
 
@@ -24739,7 +24809,7 @@ theorem integrable_cond [IsFiniteMeasure μ] (hY : Integrable Y μ) (s : Set Ω)
 
 ```lean
 /-- `P(s) * E[Y | s] = E[Y; s]`, also when `P(s) = 0`. -/
-theorem real_mul_integral_cond [IsFiniteMeasure μ] (hY : Integrable Y μ) (s : Set Ω) :
+theorem real_mul_integral_cond [IsFiniteMeasure μ] (Y : Ω → ℝ) (s : Set Ω) :
     μ.real s * ∫ ω, Y ω ∂μ[|s] = ∫ ω in s, Y ω ∂μ
 ```
 
@@ -26602,6 +26672,252 @@ noncomputable def ofSemimeasure (ν : List α → ℝ≥0∞) (hν : IsSemimeasu
 /-- A semimeasure with `ν [] = 1` is generated by its own one-step conditional probabilities. -/
 theorem pathProb_ofSemimeasure {ν : List α → ℝ≥0∞} (hν : IsSemimeasure ν) (hnil : ν [] = 1)
     (h : List α) : (ofSemimeasure ν hν).pathProb h = ν h
+```
+
+
+## `SOA/Stream/SizeBias.lean`
+
+```lean
+/-- The **size-biased law**: `μ` reweighted by the size `n` and normalised. -/
+noncomputable def sizeBiased (μ : Measure Ω) (n : Ω → ℝ≥0) : Measure Ω :=
+  (∫⁻ ω, n ω ∂μ)⁻¹ • μ.withDensity fun ω => (n ω : ℝ≥0∞)
+```
+
+```lean
+theorem sizeBiased_apply (hs : MeasurableSet s) :
+    sizeBiased μ n s = (∫⁻ ω, n ω ∂μ)⁻¹ * ∫⁻ ω in s, n ω ∂μ
+```
+
+```lean
+theorem isProbabilityMeasure_sizeBiased (h0 : ∫⁻ ω, n ω ∂μ ≠ 0) (htop : ∫⁻ ω, n ω ∂μ ≠ ⊤) :
+    IsProbabilityMeasure (sizeBiased μ n)
+```
+
+```lean
+theorem sizeBiased_absolutelyContinuous (μ : Measure Ω) (n : Ω → ℝ≥0) : sizeBiased μ n ≪ μ
+```
+
+```lean
+theorem cancel_aux {c : ℝ≥0∞} (a b : ℝ≥0∞) (hc0 : c ≠ 0) (hc : c ≠ ⊤) :
+    (c * a)⁻¹ * (c * b) = a⁻¹ * b
+```
+
+```lean
+/-- The size-biased law does not see a constant factor of the size. -/
+theorem sizeBiased_smul (μ : Measure Ω) (n : Ω → ℝ≥0) {c : ℝ≥0} (hc : c ≠ 0) :
+    sizeBiased μ (fun ω => c * n ω) = sizeBiased μ n
+```
+
+```lean
+/-- **Size-biasing by a truncated size is conditioning first.** -/
+theorem sizeBiased_indicator (he : MeasurableSet e) (h0 : μ e ≠ 0) (htop : μ e ≠ ⊤)
+    (n : Ω → ℝ≥0) : sizeBiased μ (e.indicator n) = sizeBiased μ[|e] n
+```
+
+```lean
+/-- **Conditioning a size-biased law is size-biasing by the truncated size.** -/
+theorem cond_sizeBiased_eq_indicator (he : MeasurableSet e) (h0 : ∫⁻ ω, n ω ∂μ ≠ 0)
+    (htop : ∫⁻ ω, n ω ∂μ ≠ ⊤) : (sizeBiased μ n)[|e] = sizeBiased μ (e.indicator n)
+```
+
+```lean
+/-- **Conditioning commutes with size-biasing**: the posterior of the size-biased law is the
+size-biased law of the posterior. -/
+theorem cond_sizeBiased (he : MeasurableSet e) (h0 : ∫⁻ ω, n ω ∂μ ≠ 0)
+    (htop : ∫⁻ ω, n ω ∂μ ≠ ⊤) (he0 : μ e ≠ 0) (hetop : μ e ≠ ⊤) :
+    (sizeBiased μ n)[|e] = sizeBiased μ[|e] n
+```
+
+```lean
+/-- **A selection effect is a size bias**: conditioning on an event is size-biasing by its
+indicator. -/
+theorem sizeBiased_indicator_one (he : MeasurableSet e) (h0 : μ e ≠ 0) (htop : μ e ≠ ⊤) :
+    sizeBiased μ (e.indicator 1) = μ[|e]
+```
+
+```lean
+/-- **Size-biasing by a sum is a mixture** of the two size-biased laws, with weights
+proportional to the mean sizes. -/
+theorem sizeBiased_add {n₀ n₁ : Ω → ℝ≥0} (hn₀ : Measurable n₀) (h₀ : ∫⁻ ω, n₀ ω ∂μ ≠ 0)
+    (h₀' : ∫⁻ ω, n₀ ω ∂μ ≠ ⊤) (h₁ : ∫⁻ ω, n₁ ω ∂μ ≠ 0) (h₁' : ∫⁻ ω, n₁ ω ∂μ ≠ ⊤) :
+    sizeBiased μ (fun ω => n₀ ω + n₁ ω) =
+      ((∫⁻ ω, n₀ ω ∂μ) / (∫⁻ ω, n₀ ω ∂μ + ∫⁻ ω, n₁ ω ∂μ)) • sizeBiased μ n₀ +
+        ((∫⁻ ω, n₁ ω ∂μ) / (∫⁻ ω, n₀ ω ∂μ + ∫⁻ ω, n₁ ω ∂μ)) • sizeBiased μ n₁
+```
+
+```lean
+theorem lintegral_size_eq : ∫⁻ ω, n ω ∂μ = ENNReal.ofReal (∫ ω, (n ω : ℝ) ∂μ)
+```
+
+```lean
+theorem lintegral_size_ne_zero : ∫⁻ ω, n ω ∂μ ≠ 0
+```
+
+```lean
+theorem lintegral_size_ne_top : ∫⁻ ω, n ω ∂μ ≠ ⊤
+```
+
+```lean
+theorem isProbabilityMeasure_sizeBiased' : IsProbabilityMeasure (sizeBiased μ n)
+```
+
+```lean
+/-- `E_n[f] = E[n f] / E[n]` (Arratia–Goldstein–Kochman (9)). -/
+theorem integral_sizeBiased (f : Ω → ℝ) :
+    ∫ ω, f ω ∂sizeBiased μ n = (∫ ω, (n ω : ℝ) ∂μ)⁻¹ * ∫ ω, n ω * f ω ∂μ
+```
+
+```lean
+/-- `P_n(s) = E[n; s] / E[n]`. -/
+theorem sizeBiased_real (hs : MeasurableSet s) :
+    (sizeBiased μ n).real s = (∫ ω in s, (n ω : ℝ) ∂μ) / ∫ ω, (n ω : ℝ) ∂μ
+```
+
+```lean
+/-- **The exact shift of an expectation under size-biasing**:
+`E_n[f] - E[f] = cov[f, n] / E[n]`. -/
+theorem integral_sizeBiased_sub_integral (hf : Integrable f μ)
+    (hfn : Integrable (fun ω => f ω * n ω) μ) :
+    ∫ ω, f ω ∂sizeBiased μ n - ∫ ω, f ω ∂μ =
+      cov[f, fun ω => (n ω : ℝ); μ] / ∫ ω, (n ω : ℝ) ∂μ
+```
+
+```lean
+/-- **The exact shift of a probability under size-biasing**:
+`P_n(s) - P(s) = cov[1_s, n] / E[n]`. -/
+theorem sizeBiased_real_sub_real (hs : MeasurableSet s) :
+    (sizeBiased μ n).real s - μ.real s =
+      cov[s.indicator 1, fun ω => (n ω : ℝ); μ] / ∫ ω, (n ω : ℝ) ∂μ
+```
+
+```lean
+/-- The size-biased probability of `s` is larger iff `s` is positively correlated with the
+size. -/
+theorem real_lt_sizeBiased_real_iff (hs : MeasurableSet s) :
+    μ.real s < (sizeBiased μ n).real s ↔ 0 < cov[s.indicator 1, fun ω => (n ω : ℝ); μ]
+```
+
+```lean
+/-- The size-biased probability of `s` is smaller iff `s` is negatively correlated with the
+size. -/
+theorem sizeBiased_real_lt_real_iff (hs : MeasurableSet s) :
+    (sizeBiased μ n).real s < μ.real s ↔ cov[s.indicator 1, fun ω => (n ω : ℝ); μ] < 0
+```
+
+```lean
+/-- **No shift iff no correlation.** -/
+theorem sizeBiased_real_eq_real_iff (hs : MeasurableSet s) :
+    (sizeBiased μ n).real s = μ.real s ↔ cov[s.indicator 1, fun ω => (n ω : ℝ); μ] = 0
+```
+
+```lean
+/-- An event that is independent of the size keeps its probability. -/
+theorem sizeBiased_real_eq_real_of_indepFun (hs : MeasurableSet s)
+    (h : IndepFun (s.indicator (1 : Ω → ℝ)) (fun ω => (n ω : ℝ)) μ) :
+    (sizeBiased μ n).real s = μ.real s
+```
+
+```lean
+/-- **The shift as a difference of conditional mean sizes**:
+`P_n(s) - P(s) = P(s) (1 - P(s)) (E[n | s] - E[n | sᶜ]) / E[n]`. -/
+theorem sizeBiased_real_sub_real_eq_cond (hs : MeasurableSet s) :
+    (sizeBiased μ n).real s - μ.real s =
+      μ.real s * μ.real sᶜ * (∫ ω, (n ω : ℝ) ∂μ[|s] - ∫ ω, (n ω : ℝ) ∂μ[|sᶜ]) /
+        ∫ ω, (n ω : ℝ) ∂μ
+```
+
+```lean
+/-- For an event with `0 < P(s) < 1`: the size-biased probability is larger iff the size is
+larger on average on `s` than off it. -/
+theorem real_lt_sizeBiased_real_iff_cond (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) :
+    μ.real s < (sizeBiased μ n).real s ↔
+      ∫ ω, (n ω : ℝ) ∂μ[|sᶜ] < ∫ ω, (n ω : ℝ) ∂μ[|s]
+```
+
+```lean
+/-- **Bayes-factor form**: `P_n(s) = P(s) E[n | s] / E[n]`. -/
+theorem sizeBiased_real_eq_real_mul (hs : MeasurableSet s) :
+    (sizeBiased μ n).real s =
+      μ.real s * (∫ ω, (n ω : ℝ) ∂μ[|s]) / ∫ ω, (n ω : ℝ) ∂μ
+```
+
+```lean
+/-- **Odds form**: size-biasing multiplies the odds of `s` by the ratio of the conditional mean
+sizes, `E[n | s] / E[n | sᶜ]`. -/
+theorem sizeBiased_real_div (hs : MeasurableSet s) :
+    (sizeBiased μ n).real s / (sizeBiased μ n).real sᶜ =
+      μ.real s / μ.real sᶜ * ((∫ ω, (n ω : ℝ) ∂μ[|s]) / ∫ ω, (n ω : ℝ) ∂μ[|sᶜ])
+```
+
+```lean
+/-- **The magnitude bound.** The shift of a probability under size-biasing is at most the
+coefficient of variation of the size times the standard deviation of the indicator. -/
+theorem abs_sizeBiased_real_sub_real_le (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ)
+    (hs : MeasurableSet s) :
+    |(sizeBiased μ n).real s - μ.real s| ≤
+      √Var[fun ω => (n ω : ℝ); μ] / (∫ ω, (n ω : ℝ) ∂μ) * √(μ.real s * (1 - μ.real s))
+```
+
+```lean
+/-- **The magnitude bound, uniformly in the event**: the shift is at most half the coefficient
+of variation `√Var[n] / E[n]` of the size. -/
+theorem abs_sizeBiased_real_sub_real_le_half (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ)
+    (hs : MeasurableSet s) :
+    |(sizeBiased μ n).real s - μ.real s| ≤
+      √Var[fun ω => (n ω : ℝ); μ] / (∫ ω, (n ω : ℝ) ∂μ) / 2
+```
+
+```lean
+/-- **The size-biased mean of the size** is `E[n] + Var[n] / E[n]`. -/
+theorem integral_sizeBiased_self (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ) :
+    ∫ ω, (n ω : ℝ) ∂sizeBiased μ n =
+      ∫ ω, (n ω : ℝ) ∂μ + Var[fun ω => (n ω : ℝ); μ] / ∫ ω, (n ω : ℝ) ∂μ
+```
+
+```lean
+/-- **The inspection inequality**: the size-biased mean of the size is at least its mean. -/
+theorem integral_le_integral_sizeBiased_self (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ) :
+    ∫ ω, (n ω : ℝ) ∂μ ≤ ∫ ω, (n ω : ℝ) ∂sizeBiased μ n
+```
+
+```lean
+/-- The inspection inequality is an equality only when the size has no variance. -/
+theorem integral_sizeBiased_self_eq_iff (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ) :
+    ∫ ω, (n ω : ℝ) ∂sizeBiased μ n = ∫ ω, (n ω : ℝ) ∂μ ↔ Var[fun ω => (n ω : ℝ); μ] = 0
+```
+
+```lean
+/-- A variable that varies together with the size has a larger mean under the size-biased
+law. -/
+theorem integral_le_integral_sizeBiased_of_monovary (h : Monovary f fun ω => (n ω : ℝ))
+    (hf : Integrable f μ) (hfn : Integrable (fun ω => f ω * n ω) μ) :
+    ∫ ω, f ω ∂μ ≤ ∫ ω, f ω ∂sizeBiased μ n
+```
+
+```lean
+/-- **The size-biased size is stochastically larger** (Arratia–Goldstein–Kochman (15)):
+`P(n > t) ≤ P_n(n > t)`. -/
+theorem real_lt_le_sizeBiased_real_lt (t : ℝ≥0) :
+    μ.real {ω | t < n ω} ≤ (sizeBiased μ n).real {ω | t < n ω}
+```
+
+```lean
+/-- **The exact shift given evidence `e`**:
+`P_n(s | e) - P(s | e) = cov[1_s, n | e] / E[n | e]`. -/
+theorem cond_sizeBiased_real_sub_real (he : MeasurableSet e) (hs : MeasurableSet s)
+    (hpos : 0 < ∫ ω in e, (n ω : ℝ) ∂μ) :
+    ((sizeBiased μ n)[|e]).real s - (μ[|e]).real s =
+      cov[s.indicator 1, fun ω => (n ω : ℝ); μ[|e]] / ∫ ω, (n ω : ℝ) ∂μ[|e]
+```
+
+```lean
+/-- **The magnitude bound given evidence `e`**: the shift is at most half the coefficient of
+variation of the size given `e`. -/
+theorem abs_cond_sizeBiased_real_sub_real_le_half (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ)
+    (he : MeasurableSet e) (hs : MeasurableSet s) (hpos : 0 < ∫ ω in e, (n ω : ℝ) ∂μ) :
+    |((sizeBiased μ n)[|e]).real s - (μ[|e]).real s| ≤
+      √Var[fun ω => (n ω : ℝ); μ[|e]] / (∫ ω, (n ω : ℝ) ∂μ[|e]) / 2
 ```
 
 
