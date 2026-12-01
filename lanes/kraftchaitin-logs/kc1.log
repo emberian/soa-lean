@@ -1,0 +1,37 @@
+SOA/Solomonoff/KraftChaitin.lean:170:2: error: unsolved goals
+case nil
+ℓ : ℕ
+hF : Sorted []
+h : ∀ τ ∈ [], ℓ < τ.length
+⊢ 0 < 2⁻¹ ^ ℓ
+SOA/Solomonoff/KraftChaitin.lean:236:28: warning: This simp argument is unused:
+  List.getElem?_append
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hj]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+SOA/Solomonoff/KraftChaitin.lean:266:83: error: Application type mismatch: The argument
+  F
+has type
+  List (List Bool)
+of sort `Type` but is expected to have type
+  List.dropWhile (fun σ => decide (ℓ < σ.length)) ?m.192 ≠ []
+of sort `Prop` in the application
+  List.head_dropWhile_not (fun σ => decide (ℓ < σ.length)) F
+SOA/Solomonoff/KraftChaitin.lean:413:8: error: Type mismatch
+  add_le_add_right (Finset.sum_le_sum fun i x => reqWeight_code_le r i) ?m.161
+has type
+  ?m.161 + ∑ i ∈ ?m.157, reqWeight (Option.map List.length (code r i)) ≤ ?m.161 + ∑ i ∈ ?m.157, reqWeight (r i)
+but is expected to have type
+  ∑ i ∈ Finset.range n, reqWeight (Option.map List.length (code r i)) + weight (free r n) ≤
+    ∑ i ∈ Finset.range n, reqWeight (r i) + weight (free r n)
+SOA/Solomonoff/KraftChaitin.lean:426:63: error: Application type mismatch: The argument
+  hw n
+has type
+  code (fun i => some (ℓ i)) n = some (w n)
+but is expected to have type
+  code some ?m.67 = some ?m.71
+in the application
+  code_length (hw n)
+lake env lean SOA/Solomonoff/KraftChaitin.lean  3.89s user 7.18s system 46% cpu 23.815 total

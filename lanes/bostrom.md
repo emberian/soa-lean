@@ -1,0 +1,37 @@
+# lane J (Bostrom) notes
+
+Status: DONE. `SOA/Bostrom.lean` (imports `SOA.Multiverse`), `lake env lean` clean,
+`lake build SOA.Bostrom` green. No sorry/admit/axiom/native_decide. Axioms:
+`lanes/bostrom-axioms.lean` -> `lanes/bostrom-axioms.log`, all [propext, Classical.choice, Quot.sound].
+
+Sources read (fetched to `source/bostrom/`, text in `chapter-N.txt`): Anthropic Bias ch. 6
+(Leslie's DA, eq. (#) with 5%/95%, 200 bn / 200 tn, rank 60 bn -> .98), ch. 7 (SIA cancels DA,
+Kopf et al. 1994 as cited there; Presumptuous Philosopher), ch. 9 (Adam & Eve, Lazy Adam,
+Eve's card trick, UN++ with 90% bursts and factor m). Armstrong post §2.1, §2.5, §2.6, §3.2, §4 table.
+
+## Design
+Everything as odds between two worlds (priorOdds / labelOdds / postOdds), so the normaliser
+cancels (`labelOdds_eq`, `postOdds_eq`). Doomsday observers are birth ranks, `O = ℕ`,
+`humans N w = range (N w)`; labelPost needs no Fintype. History-level statements use a general
+finite `O` and reference class `R`.
+
+## Findings (what is true)
+- Census over all humans: odds x N₂/N₁ (Bostrom's numbers: 1:19 -> 1000:19 exactly).
+- Address: prior odds (and prior on events when rank r exists in every world).
+- Armstrong's "history pins identity => no DA" is false for the all-humans census
+  (`postOdds_censusBridge`: shift survives any Exclusive history). It is true for the census over
+  the history's own reference class `historyClass R K h` (= address bridge at o). Mixture:
+  factor (a/|R1| + c)/(a/|R2| + c). So SOA's "no Doomsday" needs: all-humans census bridges have
+  negligible P_L weight. Not derived.
+- PP: SIA's N₂/N₁ factor requires a history shared equally by all observers; census indifferent;
+  mixture (a + c|R1|)/(a + c|R2|): SOA-as-mixture is presumptuous unless c << a/|R2|.
+  Address on n copies = freeCopiedBridge (factor n, Multiverse.joint_freeCopiedBridge);
+  census over copies = Multiverse.copiedCensus (no factor).
+- Lazy Adam: census odds x (2+M)/2, plan-dependent, P(deer) -> 1; address = prior for every plan.
+- UN++: census odds of k bursts / m^k for any prior; with iid 90% bursts (Measure.pi)
+  P(no bursts) = (1 + 9/m)^{-n} -> 1 as m -> ∞; address = (1/10)^n.
+
+## Not done
+- Eve's card trick (same structure as Lazy Adam; not separately stated).
+- No connection to the universal machine: bridge weights a, c are free parameters.
+- Gott's delta-t version not formalised (Bostrom calls it incorrect).

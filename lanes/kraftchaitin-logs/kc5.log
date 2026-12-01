@@ -1,0 +1,424 @@
+SOA/Solomonoff/KraftChaitin.lean:45:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[2641, 2667, 2668]
+SOA/Solomonoff/KraftChaitin.lean:46:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[2668, 2692, 2694]
+SOA/Solomonoff/KraftChaitin.lean:48:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[2694, 2713, 2715]
+SOA/Solomonoff/KraftChaitin.lean:50:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+[2715, 2737, 2739]
+SOA/Solomonoff/KraftChaitin.lean:52:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:52:4: warning: source context
+'/-! ### I'
+'/-!  ### '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[2739, 2768, 2770]
+SOA/Solomonoff/KraftChaitin.lean:54:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:54:69: warning: source context
+'ther. -/ d'
+'ther.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+SOA/Solomonoff/KraftChaitin.lean:55:4: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'Incomp' sOA/Solomonoff/KraftChaitin.lean:54:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'Incomp' sOA/Solomonoff/KraftChaitin.lean:54:69: warning: source context
+'ther. -/ d'
+'ther.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'Incomp' sOA/Solomonoff/KraftChaitin.lean:55:4: warning: Consider moving this declaration to the module Lean.Parser.Command (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'Incomp' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2770, 2905, 2907]
+SOA/Solomonoff/KraftChaitin.lean:57:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'Incomp.symm' sOA/Solomonoff/KraftChaitin.lean:57:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'Incomp.symm' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2907, 2992, 2994]
+SOA/Solomonoff/KraftChaitin.lean:59:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:59:69: warning: source context
+'able. -/ t'
+'able.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'Incomp.of_prefix' sOA/Solomonoff/KraftChaitin.lean:59:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'Incomp.of_prefix' sOA/Solomonoff/KraftChaitin.lean:59:69: warning: source context
+'able. -/ t'
+'able.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'Incomp.of_prefix' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[2994, 3270, 3272]
+`rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 ha).1, ha] at hb` (+1 later steps) can be replaced with `grind` (27ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact Option.some_injective _ hb` can be replaced with `grind` (3ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+`exact Option.some_injective _ hb` can be replaced with `simp_all` (12ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+`exact Option.some_injective _ hb` can be replaced with `aesop` (19ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Solomonoff/KraftChaitin.lean:64:0: warning: Imports increased by 1455 to
+[Mathlib.Data.Nat.Notation, Mathlib.Data.Option.Basic]
+
+New imports: [Mathlib.Data.Nat.Notation, Mathlib.Data.Option.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:64:53: warning: source context
+'able. -/ t'
+'able.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'incomp_of_getElem?' `rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 ha).1, ha] at hb` (+1 later steps) can be replaced with `grind` (27ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'incomp_of_getElem?' `exact Option.some_injective _ hb` can be replaced with `grind` (3ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepGrind false`
+'incomp_of_getElem?' `exact Option.some_injective _ hb` can be replaced with `simp_all` (12ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepSimpAll false`
+'incomp_of_getElem?' `exact Option.some_injective _ hb` can be replaced with `aesop` (19ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'incomp_of_getElem?' sOA/Solomonoff/KraftChaitin.lean:64:0: warning: Imports increased by 1455 to
+[Mathlib.Data.Nat.Notation, Mathlib.Data.Option.Basic]
+
+New imports: [Mathlib.Data.Nat.Notation, Mathlib.Data.Option.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'incomp_of_getElem?' sOA/Solomonoff/KraftChaitin.lean:64:53: warning: source context
+'able. -/ t'
+'able.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'incomp_of_getElem?' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[3272, 3846, 3848]
+SOA/Solomonoff/KraftChaitin.lean:75:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:75:4: warning: source context
+'/-! ### W'
+'/-!  ### '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[3848, 3866, 3868]
+SOA/Solomonoff/KraftChaitin.lean:77:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:77:88: warning: source context
+' `0`. -/ n'
+' `0`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'reqWeight' sOA/Solomonoff/KraftChaitin.lean:77:0: warning: Imports increased by 2463 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'reqWeight' sOA/Solomonoff/KraftChaitin.lean:77:88: warning: source context
+' `0`. -/ n'
+' `0`.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'reqWeight' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[3868, 4057, 4059]
+SOA/Solomonoff/KraftChaitin.lean:80:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'reqWeight_none' sOA/Solomonoff/KraftChaitin.lean:80:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'reqWeight_none' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4059, 4117, 4119]
+SOA/Solomonoff/KraftChaitin.lean:82:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'reqWeight_some' sOA/Solomonoff/KraftChaitin.lean:82:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'reqWeight_some' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4119, 4206, 4208]
+SOA/Solomonoff/KraftChaitin.lean:84:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:84:53: warning: source context
+'ords. -/ n'
+'ords.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'weight' sOA/Solomonoff/KraftChaitin.lean:84:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'weight' sOA/Solomonoff/KraftChaitin.lean:84:53: warning: source context
+'ords. -/ n'
+'ords.-/ no'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'weight' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4208, 4388, 4390]
+SOA/Solomonoff/KraftChaitin.lean:88:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'weight_nil' sOA/Solomonoff/KraftChaitin.lean:88:0: warning: Imports increased by 1008 to
+[Mathlib.Basic.ENNReal.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+Now redundant: [Mathlib.Data.Option.Basic, Mathlib.Data.Nat.Notation]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'weight_nil' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4390, 4439, 4441]
+`simp [weight]` can be replaced with `aesop` (42ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Solomonoff/KraftChaitin.lean:90:0: warning: Imports increased by 219 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'weight_cons' `simp [weight]` can be replaced with `aesop` (42ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'weight_cons' sOA/Solomonoff/KraftChaitin.lean:90:0: warning: Imports increased by 219 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'weight_cons' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4441, 4585, 4587]
+SOA/Solomonoff/KraftChaitin.lean:94:0: warning: Imports increased by 219 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'weight_append' sOA/Solomonoff/KraftChaitin.lean:94:0: warning: Imports increased by 219 to
+[Mathlib.Basic.ENNReal.Basic, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'weight_append' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4587, 4707, 4709]
+SOA/Solomonoff/KraftChaitin.lean:98:0: warning: Imports increased by 223 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Inv]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'inv_two_pow_succ_add_self' sOA/Solomonoff/KraftChaitin.lean:98:0: warning: Imports increased by 223 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Inv]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+'inv_two_pow_succ_add_self' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4709, 4895, 4897]
+SOA/Solomonoff/KraftChaitin.lean:102:0: warning: Imports increased by 583 to
+[Lean.Parser.Command]
+
+New imports: [Lean.Parser.Command]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:102:4: warning: source context
+'/-! ### S'
+'/-!  ### '
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+[4897, 4929, 4931]
+SOA/Solomonoff/KraftChaitin.lean:105:24: warning: source context
+'oved. -/ d'
+'oved.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+SOA/Solomonoff/KraftChaitin.lean:106:4: warning: Consider moving this declaration to the module Mathlib.Data.Nat.Notation (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'split' sOA/Solomonoff/KraftChaitin.lean:105:24: warning: source context
+'oved. -/ d'
+'oved.-/ de'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'split' sOA/Solomonoff/KraftChaitin.lean:106:4: warning: Consider moving this declaration to the module Mathlib.Data.Nat.Notation (1:0).
+
+Note: This linter can be disabled with `set_option linter.upstreamableDecl false`
+'split' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[4931, 5201, 5203]
+'mem_split' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[5203, 5418, 5420]
+'split_succ' used approximately 0 heartbeats, which is less than the current maximum of 200000.
+[5420, 5585, 5587]
+`simp [split]` can be replaced with `aesop` (56ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+SOA/Solomonoff/KraftChaitin.lean:117:0: warning: Imports increased by 4 to
+[Mathlib.Basic.ENNReal.Inv, Mathlib.Computability.Primrec.Basic]
+
+New imports: [Mathlib.Basic.ENNReal.Inv]
+
+Now redundant: [Mathlib.Basic.ENNReal.Basic]
+
+
+Note: This linter can be disabled with `set_option linter.minImports false`
+SOA/Solomonoff/KraftChaitin.lean:117:89: warning: source context
+'plit. -/ t'
+'plit.-/ th'
+pretty-printed context
+
+Note: This linter can be disabled with `set_option linter.ppRoundtrip false`
+'weight_split' `simp [split]` can be replaced with `aesop` (56ms)
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.tryAtEachStepAesop false`
+'weight_split' sOA/Solomonoff/KraftCh

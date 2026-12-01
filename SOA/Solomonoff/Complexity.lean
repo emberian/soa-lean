@@ -9,7 +9,8 @@ For a single letter `x`, `KU U x := Km U [x]`. Cylinder programs for different l
 incomparable, so the shortest ones form a prefix-free code: `KU` satisfies Kraft's inequality,
 and for universal `U` it is bounded above by the prefix complexity `KP V` of every prefix
 machine `V`, up to an additive constant (`Universal.KU_le_KP`). The converse bound
-(`KP` of a universal prefix machine `≤ KU U + c`) is not proved here.
+(`KP` of an optimal prefix machine `≤ KU U + c`) is proved in `SOA.Solomonoff.Coding`
+(`Universal.KP_le_KU_and_KU_le_KP`), via the Kraft–Chaitin theorem.
 
 ## Main results
 

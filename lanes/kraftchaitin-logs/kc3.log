@@ -1,0 +1,35 @@
+SOA/Solomonoff/KraftChaitin.lean:529:43: error: Application type mismatch: The argument
+  (hf n x).mpr hn
+has type
+  x ∈ if code (lengths r) n = some q then Option.map Prod.snd (r n) else none
+but is expected to have type
+  x ∈ ?m.135 n
+in the application
+  Exists.intro x ((hf n x).mpr hn)
+SOA/Solomonoff/KraftChaitin.lean:579:44: error: Application type mismatch: The argument
+  lengths r
+has type
+  ℕ → Option ℕ
+but is expected to have type
+  PrefixMachine ?m.14
+in the application
+  code (lengths r)
+SOA/Solomonoff/KraftChaitin.lean:589:32: error: Application type mismatch: The argument
+  hn
+has type
+  lengths r n = some k
+of sort `Prop` but is expected to have type
+  PrefixMachine ?m.37
+of sort `Type` in the application
+  exists_code hn
+SOA/Solomonoff/KraftChaitin.lean:589:9: error: Tactic `rcases` failed: `x✝ : ?m.40` is not an inductive datatype
+SOA/Solomonoff/KraftChaitin.lean:623:5: warning: `ENNReal.sum_le_tsum` has been deprecated: Use `sum_le_tsum` instead
+
+Note: The updated constant has a different type:
+  ∀ {ι : Type u_1} {α : Type u_3} [inst : AddCommMonoid α] [inst_1 : CompleteLattice α] [CanonicallyOrderedAdd α]
+    [inst_3 : TopologicalSpace α] [SupConvergenceClass α] {f : ι → α} [IsOrderedAddMonoid α] [OrderClosedTopology α]
+    (s : Finset ι), ∑ x ∈ s, f x ≤ ∑' (x : ι), f x
+instead of
+  ∀ {α : Type u_1} {f : α → ℝ≥0∞} (s : Finset α), ∑ x ∈ s, f x ≤ ∑' (x : α), f x
+
+Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.sum_le_tsum` to `sum_le_tsum x`).
