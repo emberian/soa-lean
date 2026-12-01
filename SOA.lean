@@ -102,6 +102,11 @@ import SOA.Papers.Grace.GreatFilter
 import SOA.Papers.Sandberg.Drake
 import SOA.Papers.Sandberg.Anthropic
 import SOA.Papers.Muller.Exotic
+import SOA.Stream.Covariance
+import SOA.Stream.SizeBias
+import SOA.Stream.SizeBiasParadoxes
+import SOA.Stream.Association
+import SOA.Papers.Mariven.MultiplicityPumping
 
 /-!
 # SOA: umbrella

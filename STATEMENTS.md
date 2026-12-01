@@ -8226,6 +8226,426 @@ theorem M_incubator_eq_joint (life : Bool → Bool → List Obs) (j m k : ℕ) {
 ```
 
 
+## `SOA/Papers/Mariven/MultiplicityPumping.lean`
+
+```lean
+class of
+properties -- those that are plausibly associated with multiplicity, even if only weakly. Which
+includes thinking a lot about anthropics."
+```
+
+```lean
+class made only of my copies the conclusion is false (`census_eq_cond`); under SSA with a wider
+  reference class it has the opposite sign for multiplicity that lives in other observers
+  (`census_real_lt_of_pop`). A prior mixing the two bridges gets a weighted share of the address
+  shift (`worldPosterior_mix`).
+* **What the shift is measured against.** The baseline is `P(X | e)`, conditioning on my
+  evidence with no anthropic weighting. An agent whose credence already is the address-bridge
+  posterior has no further correction to make; "more attractive than I think I am" is true only
+  relative to the unweighted baseline.
+* **The property is a set of worlds.** `X : Set W`, so all observers with my evidence in a world
+  share it. That fits copies of me; a property that differs between observers with the same
+  evidence in one world is not modelled here.
+* **"My perception [...] is fixed by my state"** is modelled by conditioning on the evidence
+  `a`: the baseline is `P(X | e)`, and the multiplicity enters through `count a`, the number of
+  observers *in that same evidential state*. Copies of me with different evidence do not count.
+* **"non-zero"** is not a theorem: the shift is …
+```
+
+```lean
+theorem prior_ne_top (w : W) : E.prior w ≠ ⊤
+```
+
+```lean
+/-- The world prior, as a measure. -/
+noncomputable def priorMeasure : Measure W := ∑ w, E.prior w • Measure.dirac w
+```
+
+```lean
+theorem priorMeasure_singleton (w : W) : E.priorMeasure {w} = E.prior w
+```
+
+```lean
+theorem lintegral_priorMeasure (f : W → ℝ≥0∞) :
+    ∫⁻ w, f w ∂E.priorMeasure = ∑ w, E.prior w * f w
+```
+
+```lean
+theorem integral_priorMeasure (f : W → ℝ) :
+    ∫ w, f w ∂E.priorMeasure = ∑ w, (E.prior w).toReal * f w
+```
+
+```lean
+/-- **Olum's `tilt` is the size-biased law.** -/
+theorem tilt_eq_sizeBiased (n : W → ℝ≥0) (w : W) :
+    tilt E.prior (fun w => n w) w = sizeBiased E.priorMeasure n {w}
+```
+
+```lean
+theorem Bridge.emitIn_ne_top (b : E.Bridge) (w : W) (a : α) : b.emitIn w a ≠ ⊤
+```
+
+```lean
+/-- The size by which the bridge `b` reweights the world `w` on the evidence `a`: the
+probability that the stream it outputs in `w` shows `a`. -/
+noncomputable def Bridge.size (b : E.Bridge) (a : α) (w : W) : ℝ≥0 := (b.emitIn w a).toNNReal
+```
+
+```lean
+/-- The posterior over worlds of the bridge `b` after the evidence `a`. -/
+noncomputable def Bridge.worldPosterior (b : E.Bridge) (a : α) : Measure W :=
+  sizeBiased E.priorMeasure (b.size a)
+```
+
+```lean
+/-- **Every bridge size-biases the world prior**: the posterior weight of a world in
+`SOA.Stream.posterior` is its mass under the size-biased law. -/
+theorem Bridge.posterior_obs_eq_worldPosterior (b : E.Bridge) (w : W) (a : α) :
+    posterior E.prior b.obs w [a] = b.worldPosterior a {w}
+```
+
+```lean
+/-- **The shift of any bridge**: the posterior probability of `X` exceeds the prior by
+`cov[1_X, size] / E[size]`. -/
+theorem Bridge.worldPosterior_real_sub (b : E.Bridge) (a : α) (X : Set W)
+    (hpos : 0 < ∫ w, (b.size a w : ℝ) ∂E.priorMeasure) :
+    (b.worldPosterior a).real X - E.priorMeasure.real X =
+      cov[X.indicator 1, fun w => (b.size a w : ℝ); E.priorMeasure] /
+        ∫ w, (b.size a w : ℝ) ∂E.priorMeasure
+```
+
+```lean
+/-- **A mixture of two bridges** (prior weights `a₀`, `a₁`) gives the mixture of the two world
+posteriors, with weights proportional to `aᵢ` times the probability that bridge `i` shows the
+evidence. -/
+theorem Bridge.worldPosterior_mix (b₀ b₁ : E.Bridge) (a : α) {a₀ a₁ : ℝ≥0} (ha₀ : a₀ ≠ 0)
+    (ha₁ : a₁ ≠ 0) (h₀ : ∫⁻ w, b₀.size a w ∂E.priorMeasure ≠ 0)
+    (h₁ : ∫⁻ w, b₁.size a w ∂E.priorMeasure ≠ 0) :
+    sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) =
+      ((a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure) /
+          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
+          b₀.worldPosterior a +
+        ((a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure) /
+          (a₀ * ∫⁻ w, b₀.size a w ∂E.priorMeasure + a₁ * ∫⁻ w, b₁.size a w ∂E.priorMeasure)) •
+          b₁.worldPosterior a
+```
+
+```lean
+/-- The mixture of the previous theorem is the world posterior of the mixture of the two
+bridges in `SOA.Stream.posterior` (`Experiment.posterior_obs_mix`). -/
+theorem posterior_obs_mix_eq_sizeBiased (b₀ b₁ : E.Bridge) (a₀ a₁ : ℝ≥0) (w : W) (a : α) :
+    ∑ i : Bool, posterior (fun iw : Bool × W => (bif iw.1 then (a₁ : ℝ≥0∞) else a₀) * E.prior iw.2)
+        (fun iw => (bif iw.1 then b₁ else b₀).obs iw.2) (i, w) [a] =
+      sizeBiased E.priorMeasure (fun w => a₀ * b₀.size a w + a₁ * b₁.size a w) {w}
+```
+
+```lean
+/-- The number of observers in the world `w` whose evidence is `a`: the copies of me. -/
+def count (a : α) (w : W) : ℕ := #{o ∈ E.alive w | E.reveal w o = a}
+```
+
+```lean
+/-- The number of observers in the world `w`. -/
+def pop (w : W) : ℕ := #(E.alive w)
+```
+
+```lean
+/-- The event "somebody with the evidence `a` exists". -/
+def evidence (a : α) : Set W := {w | E.count a w ≠ 0}
+```
+
+```lean
+theorem count_le_pop (a : α) (w : W) : E.count a w ≤ E.pop w
+```
+
+```lean
+theorem emitIn_aux (a : α) (w : W) (c : ℝ≥0∞) :
+    ∑ o, (if E.reveal w o = a then (if o ∈ E.alive w then c else 0) else 0) =
+      E.count a w * c
+```
+
+```lean
+theorem emitIn_addressBridge (a : α) (w : W) :
+    E.addressBridge.emitIn w a = E.count a w / Fintype.card O
+```
+
+```lean
+theorem emitIn_censusBridge (a : α) (w : W) :
+    E.censusBridge.emitIn w a = E.count a w / E.pop w
+```
+
+```lean
+/-- **The address bridge (SIA) size-biases by the number of observers with my evidence.** -/
+theorem worldPosterior_address [Nonempty O] (a : α) :
+    E.addressBridge.worldPosterior a =
+      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0))
+```
+
+```lean
+/-- **The census bridge (SSA) size-biases by the share of the observers with my evidence.** -/
+theorem worldPosterior_census (a : α) :
+    E.censusBridge.worldPosterior a =
+      sizeBiased E.priorMeasure (fun w => (E.count a w : ℝ≥0) / E.pop w)
+```
+
+```lean
+theorem indicator_evidence_count (a : α) :
+    (E.evidence a).indicator (fun w => (E.count a w : ℝ≥0)) = fun w => (E.count a w : ℝ≥0)
+```
+
+```lean
+theorem integral_count_cond_pos {a : α} (he : E.priorMeasure (E.evidence a) ≠ 0) :
+    0 < ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a]
+```
+
+```lean
+/-- Under the address bridge, the posterior is the size-biased law of the prior conditioned on
+the evidence, with my multiplicity as the size. -/
+theorem worldPosterior_address_eq_cond (a : α) (he : E.priorMeasure (E.evidence a) ≠ 0) :
+    E.addressBridge.worldPosterior a =
+      sizeBiased E.priorMeasure[|E.evidence a] (fun w => (E.count a w : ℝ≥0))
+```
+
+```lean
+/-- **Multiplicity pumping, exactly.** Under the address bridge, the credence in `X` given my
+evidence exceeds the credence given only that somebody with my evidence exists by
+`cov[1_X, count | e] / E[count | e]`. -/
+theorem address_shift (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
+    (E.addressBridge.worldPosterior a).real X - (E.priorMeasure[|E.evidence a]).real X =
+      cov[X.indicator 1, fun w => ((E.count a w : ℝ≥0) : ℝ); E.priorMeasure[|E.evidence a]] /
+        ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a]
+```
+
+```lean
+/-- The shift is zero iff the property and my multiplicity are uncorrelated given the
+evidence. -/
+theorem address_shift_eq_zero_iff (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
+    (E.addressBridge.worldPosterior a).real X = (E.priorMeasure[|E.evidence a]).real X ↔
+      cov[X.indicator 1, fun w => ((E.count a w : ℝ≥0) : ℝ);
+        E.priorMeasure[|E.evidence a]] = 0
+```
+
+```lean
+/-- **Mariven's step 1 is an iff.** For `0 < P(X | e) < 1`, the address bridge raises the
+credence in `X` iff my expected multiplicity is larger given `X` than given not-`X` (both given
+the evidence). -/
+theorem address_shift_pos_iff (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0)
+    (h0 : 0 < (E.priorMeasure[|E.evidence a]).real X)
+    (h1 : (E.priorMeasure[|E.evidence a]).real X < 1) :
+    (E.priorMeasure[|E.evidence a]).real X < (E.addressBridge.worldPosterior a).real X ↔
+      ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|Xᶜ] <
+        ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|X]
+```
+
+```lean
+/-- **The odds form.** The address bridge multiplies the odds of `X` given the evidence by the
+ratio of my expected multiplicities given `X` and given not-`X`. -/
+theorem address_odds (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
+    (E.addressBridge.worldPosterior a).real X / (E.addressBridge.worldPosterior a).real Xᶜ =
+      (E.priorMeasure[|E.evidence a]).real X / (E.priorMeasure[|E.evidence a]).real Xᶜ *
+        ((∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|X]) /
+          ∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a][|Xᶜ])
+```
+
+```lean
+/-- **"Negligible", quantified.** The shift is at most half the coefficient of variation of my
+multiplicity given the evidence. -/
+theorem abs_address_shift_le (a : α) (X : Set W) (he : E.priorMeasure (E.evidence a) ≠ 0) :
+    |(E.addressBridge.worldPosterior a).real X - (E.priorMeasure[|E.evidence a]).real X| ≤
+      √Var[fun w => ((E.count a w : ℝ≥0) : ℝ); E.priorMeasure[|E.evidence a]] /
+        (∫ w, ((E.count a w : ℝ≥0) : ℝ) ∂E.priorMeasure[|E.evidence a]) / 2
+```
+
+```lean
+/-- **(A) and (B) together.** If the property `X` and my multiplicity are uncorrelated within
+the strata of a mediating event `s` (given the evidence), the sign of the anthropic shift is the
+product of the signs of the two links. -/
+theorem address_shift_sign_of_path (a : α) (X s : Set W)
+    (he : E.priorMeasure (E.evidence a) ≠ 0)
+    (h0 : 0 < (E.priorMeasure[|E.evidence a]).real s)
+    (h1 : (E.priorMeasure[|E.evidence a]).real s < 1)
+    (hw : withinCov E.priorMeasure[|E.evidence a] s (X.indicator 1)
+      (fun w => ((E.count a w : ℝ≥0) : ℝ)) = 0) :
+    SignType.sign ((E.addressBridge.worldPosterior a).real X -
+        (E.priorMeasure[|E.evidence a]).real X) =
+      SignType.sign cov[s.indicator 1, X.indicator 1; E.priorMeasure[|E.evidence a]] *
+        SignType.sign cov[s.indicator 1, fun w => ((E.count a w : ℝ≥0) : ℝ);
+          E.priorMeasure[|E.evidence a]]
+```
+
+```lean
+/-- **No pumping under the census bridge.** If in every world the observers all share my
+evidence or none does, the census bridge returns the prior conditioned on the evidence, however
+my multiplicity is distributed. -/
+theorem census_eq_cond (a : α) (he : E.priorMeasure (E.evidence a) ≠ 0)
+    (hall : ∀ w, E.count a w = E.pop w ∨ E.count a w = 0) :
+    E.censusBridge.worldPosterior a = E.priorMeasure[|E.evidence a]
+```
+
+```lean
+/-- **No pumping with at most one of me in each world.** Then the address bridge returns the
+prior conditioned on the evidence. -/
+theorem address_eq_cond_of_count_le_one (a : α) (he : E.priorMeasure (E.evidence a) ≠ 0)
+    (h1 : ∀ w, E.count a w ≤ 1) :
+    E.addressBridge.worldPosterior a = E.priorMeasure[|E.evidence a]
+```
+
+```lean
+/-- **The address bridge does not see other observers.** If there is the same positive number of
+observers with my evidence in every world, the address bridge returns the prior. -/
+theorem address_eq_prior_of_count_eq (a : α) {k : ℕ} (hk : k ≠ 0) (h : ∀ w, E.count a w = k) :
+    E.addressBridge.worldPosterior a = E.priorMeasure
+```
+
+```lean
+/-- **The census bridge shifts the other way for other observers.** With exactly one observer
+with my evidence in every world, if the worlds with `X` have at least `k₁` observers and the
+others at most `k₀ < k₁`, the census bridge lowers the credence in `X`. -/
+theorem census_real_lt_of_pop (a : α) (X : Set W) (h : ∀ w, E.count a w = 1)
+    (h0 : 0 < E.priorMeasure.real X) (h1 : E.priorMeasure.real X < 1) {k₀ k₁ : ℕ} (hk₀ : 0 < k₀)
+    (hk : k₀ < k₁) (hin : ∀ w ∈ X, k₁ ≤ E.pop w) (hout : ∀ w ∈ Xᶜ, E.pop w ≤ k₀) :
+    (E.censusBridge.worldPosterior a).real X < E.priorMeasure.real X
+```
+
+```lean
+/-- **Single-observer experiments.** With one candidate observer the address and the census
+bridge give the same world posterior, the prior conditioned on the evidence. -/
+theorem address_eq_census_of_unit [DecidableEq α] (F : Experiment W Unit α) (a : α)
+    (he : F.priorMeasure (F.evidence a) ≠ 0) :
+    F.addressBridge.worldPosterior a = F.priorMeasure[|F.evidence a] ∧
+      F.censusBridge.worldPosterior a = F.priorMeasure[|F.evidence a]
+```
+
+```lean
+/-- The share of the observers of the world `w` who have the property `a` (`0` in an empty
+world). -/
+noncomputable def share (a : α) (w : W) : ℝ := E.count a w / E.pop w
+```
+
+```lean
+theorem sum_prior_toReal : ∑ w, (E.prior w).toReal = 1
+```
+
+```lean
+theorem integral_pop : ∫ w, ((E.pop w : ℝ≥0) : ℝ) ∂E.priorMeasure =
+    ∑ w, (E.prior w).toReal * E.pop w
+```
+
+```lean
+theorem pop_mul_share (a : α) (w : W) : (E.pop w : ℝ) * E.share a w = E.count a w
+```
+
+```lean
+/-- **Under the address bridge, the probability of being an observer with property `a` is the
+size-biased mean of the share of `a`**, with the number of observers as the size. -/
+theorem toReal_normalizedRule_address [Nonempty O] (h : List α) (a : α)
+    (hpos : 0 < ∫ w, ((E.pop w : ℝ≥0) : ℝ) ∂E.priorMeasure) :
+    (E.addressBridge.normalizedRule h a).toReal =
+      ∫ w, E.share a w ∂sizeBiased E.priorMeasure (fun w => (E.pop w : ℝ≥0))
+```
+
+```lean
+/-- **Under the census bridge, the probability of being an observer with property `a` is the
+prior mean of the share of `a`**, when no world is empty. -/
+theorem toReal_normalizedRule_census (h : List α) (a : α) (hne : ∀ w, (E.alive w).Nonempty) :
+    (E.censusBridge.normalizedRule h a).toReal = ∫ w, E.share a w ∂E.priorMeasure
+```
+
+```lean
+/-- **Who is overrepresented in the anthropic distribution.** The address probability of being
+an observer with property `a` exceeds the mean share of `a` by `cov[share a, pop] / E[pop]`:
+the property is overrepresented iff its share is positively correlated with the number of
+observers. -/
+theorem address_share_sub (a : α) (hpos : 0 < ∫ w, ((E.pop w : ℝ≥0) : ℝ) ∂E.priorMeasure) :
+    ∫ w, E.share a w ∂sizeBiased E.priorMeasure (fun w => (E.pop w : ℝ≥0)) -
+        ∫ w, E.share a w ∂E.priorMeasure =
+      cov[E.share a, fun w => ((E.pop w : ℝ≥0) : ℝ); E.priorMeasure] /
+        ∫ w, ((E.pop w : ℝ≥0) : ℝ) ∂E.priorMeasure
+```
+
+```lean
+/-- The prior of the example, on worlds `(attractive, duplicated)`: attractive with probability
+`1/2`; duplicated with probability `1/2` if attractive and `1/4` if not. -/
+noncomputable def q (w : Bool × Bool) : ℝ≥0 := if w.1 then 1 / 4 else if w.2 then 1 / 8 else 3 / 8
+```
+
+```lean
+/-- **Example.** One observer, or two if duplicated. Introspection shows the same thing in every
+world (`reveal` is constant): the evidence is fixed. -/
+noncomputable def pumped : Experiment (Bool × Bool) Bool Unit where
+  prior w := q w
+  sum_prior := by
+    have h : ∑ w, q w = 1 := by
+      simp only [Fintype.sum_prod_type, Fintype.sum_bool, q]
+      norm_num
+    exact_mod_cast h
+  alive w := if w.2 then univ else {false}
+  reveal _ _ := ()
+```
+
+```lean
+/-- The property: being attractive. -/
+def X : Set (Bool × Bool) := {w | w.1 = true}
+```
+
+```lean
+theorem count_pumped (w : Bool × Bool) : pumped.count () w = if w.2 then 2 else 1
+```
+
+```lean
+theorem pop_pumped (w : Bool × Bool) : pumped.pop w = if w.2 then 2 else 1
+```
+
+```lean
+theorem prior_toReal (w : Bool × Bool) : (pumped.prior w).toReal = q w := rfl
+```
+
+```lean
+/-- The prior credence in the property is `1/2`. -/
+theorem prior_real : pumped.priorMeasure.real X = 1 / 2
+```
+
+```lean
+/-- The evidence excludes no world. -/
+theorem evidence_pumped : pumped.evidence () = Set.univ
+```
+
+```lean
+/-- **Under the address bridge the credence in the property is `6/11`**, not `1/2`: the shift
+`1/22` is `cov[1_X, count] / E[count] = (1/16) / (11/8)`. -/
+theorem address_real : (pumped.addressBridge.worldPosterior ()).real X = 6 / 11
+```
+
+```lean
+/-- **Under the census bridge the credence in the property stays `1/2`.** -/
+theorem census_real : (pumped.censusBridge.worldPosterior ()).real X = 1 / 2
+```
+
+```lean
+/-- **Directional Bayesianism, all else equal.** If `X` and `Y` are uncorrelated once the
+mediating event `s` is held fixed, the sign of their correlation is the product of the signs of
+their correlations with `s`. (Tattoos and pain tolerance, with `s` "averse to tattoos", the
+mediator the source names.) -/
+theorem directional_sign (hs : MeasurableSet s) (h0 : 0 < μ.real s) (h1 : μ.real s < 1)
+    (hX : Integrable X μ) (hY : Integrable Y μ) (hXY : Integrable (fun ω => X ω * Y ω) μ)
+    (hw : cov[X, Y; μ[|s]] = 0) (hw' : cov[X, Y; μ[|sᶜ]] = 0) :
+    SignType.sign cov[X, Y; μ] =
+      SignType.sign cov[s.indicator 1, X; μ] * SignType.sign cov[s.indicator 1, Y; μ]
+```
+
+```lean
+/-- **Directional Bayesianism, main first-order effect.** The same sign rule when the
+covariance that remains within the strata of `s` is smaller in absolute value than the term
+carried by `s`. -/
+theorem directional_sign_of_main_effect (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ)
+    (hw : |withinCov μ s X Y| < |betweenCov μ s X Y|) :
+    SignType.sign cov[X, Y; μ] =
+      SignType.sign cov[s.indicator 1, X; μ] * SignType.sign cov[s.indicator 1, Y; μ]
+```
+
+
 ## `SOA/Papers/Meacham/Compartmentalized.lean`
 
 ```lean
@@ -24589,6 +25009,343 @@ theorem exists_universal (α : Type) [Primcodable α] : ∃ U : MonoMachine α, 
 ```
 
 
+## `SOA/Stream/Association.lean`
+
+```lean
+/-- The covariance of `X` and `Y` within the strata of the event `s`, averaged. -/
+noncomputable def withinCov (μ : Measure Ω) (s : Set Ω) (X Y : Ω → ℝ) : ℝ :=
+  μ.real s * cov[X, Y; μ[|s]] + (1 - μ.real s) * cov[X, Y; μ[|sᶜ]]
+```
+
+```lean
+/-- The covariance of `X` and `Y` carried by the event `s`:
+`cov[1_s, X] * cov[1_s, Y] / Var[1_s]`. -/
+noncomputable def betweenCov (μ : Measure Ω) (s : Set Ω) (X Y : Ω → ℝ) : ℝ :=
+  cov[s.indicator 1, X; μ] * cov[s.indicator 1, Y; μ] / (μ.real s * (1 - μ.real s))
+```
+
+```lean
+/-- **The law of total covariance for an event.** -/
+theorem covariance_eq_withinCov_add_betweenCov (hs : MeasurableSet s) (h0 : μ.real s ≠ 0)
+    (h1 : μ.real s ≠ 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ) :
+    cov[X, Y; μ] = withinCov μ s X Y + betweenCov μ s X Y
+```
+
+```lean
+/-- The path term has the product of the signs of the two links. -/
+theorem sign_betweenCov (h0 : 0 < μ.real s) (h1 : μ.real s < 1) :
+    SignType.sign (betweenCov μ s X Y) =
+      SignType.sign cov[s.indicator 1, X; μ] * SignType.sign cov[s.indicator 1, Y; μ]
+```
+
+```lean
+/-- **The sign rule for a single path.** If `X` and `Y` are uncorrelated within the strata of
+`s`, the sign of their covariance is the product of the signs of their covariances with `s`. -/
+theorem sign_covariance_of_withinCov_eq_zero (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ) (hw : withinCov μ s X Y = 0) :
+    SignType.sign cov[X, Y; μ] =
+      SignType.sign cov[s.indicator 1, X; μ] * SignType.sign cov[s.indicator 1, Y; μ]
+```
+
+```lean
+/-- The exact value on a single path: `cov[X, Y] = cov[1_s, X] cov[1_s, Y] / Var[1_s]`. -/
+theorem covariance_of_withinCov_eq_zero (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ) (hw : withinCov μ s X Y = 0) :
+    cov[X, Y; μ] =
+      cov[s.indicator 1, X; μ] * cov[s.indicator 1, Y; μ] / (μ.real s * (1 - μ.real s))
+```
+
+```lean
+theorem sign_add_of_abs_lt {w b : ℝ} (h : |w| < |b|) :
+    SignType.sign (w + b) = SignType.sign b
+```
+
+```lean
+/-- **The sign rule when the path is the main effect.** If the within-strata covariance is
+smaller in absolute value than the path term, the sign of the covariance is the product of the
+signs of the two links. -/
+theorem sign_covariance_of_abs_withinCov_lt (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ)
+    (hw : |withinCov μ s X Y| < |betweenCov μ s X Y|) :
+    SignType.sign cov[X, Y; μ] =
+      SignType.sign cov[s.indicator 1, X; μ] * SignType.sign cov[s.indicator 1, Y; μ]
+```
+
+```lean
+/-- Two effects of the same sign add up (Wellman's `+ ⊕ + = +`). -/
+theorem covariance_nonneg_of_withinCov_nonneg (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ) (hw : 0 ≤ withinCov μ s X Y)
+    (hb : 0 ≤ cov[s.indicator 1, X; μ] * cov[s.indicator 1, Y; μ]) : 0 ≤ cov[X, Y; μ]
+```
+
+```lean
+/-- **The dominance condition is needed.** If the within-strata covariance outweighs a positive
+path term, the covariance is negative. -/
+theorem covariance_neg_of_betweenCov_lt (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hX : Integrable X μ) (hY : Integrable Y μ)
+    (hXY : Integrable (fun ω => X ω * Y ω) μ)
+    (hw : betweenCov μ s X Y < -withinCov μ s X Y) : cov[X, Y; μ] < 0
+```
+
+```lean
+/-- The covariance of two events. -/
+theorem covariance_indicator_indicator (hA : MeasurableSet A) (hB : MeasurableSet B) :
+    cov[A.indicator 1, B.indicator 1; μ] = μ.real (A ∩ B) - μ.real A * μ.real B
+```
+
+```lean
+/-- Conditionally independent events are uncorrelated within the strata. -/
+theorem withinCov_indicator_eq_zero (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hA : MeasurableSet A) (hB : MeasurableSet B)
+    (hi : (μ[|s]).real (A ∩ B) = (μ[|s]).real A * (μ[|s]).real B)
+    (hi' : (μ[|sᶜ]).real (A ∩ B) = (μ[|sᶜ]).real A * (μ[|sᶜ]).real B) :
+    withinCov μ s (A.indicator 1) (B.indicator 1) = 0
+```
+
+```lean
+/-- **The sign rule for a chain of three events** `A — s — B` (Wellman's binary case): if `A`
+and `B` are conditionally independent given `s` and given `sᶜ`, the sign of their covariance is
+the product of the signs of the two links. -/
+theorem sign_covariance_indicator_of_condIndep (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hA : MeasurableSet A) (hB : MeasurableSet B)
+    (hi : (μ[|s]).real (A ∩ B) = (μ[|s]).real A * (μ[|s]).real B)
+    (hi' : (μ[|sᶜ]).real (A ∩ B) = (μ[|sᶜ]).real A * (μ[|sᶜ]).real B) :
+    SignType.sign cov[A.indicator 1, B.indicator 1; μ] =
+      SignType.sign cov[s.indicator 1, A.indicator 1; μ] *
+        SignType.sign cov[s.indicator 1, B.indicator 1; μ]
+```
+
+```lean
+/-- The exact covariance along a chain of three events:
+`cov[1_A, 1_B] = cov[1_s, 1_A] cov[1_s, 1_B] / (P(s) (1 - P(s)))`. -/
+theorem covariance_indicator_chain (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) (hA : MeasurableSet A) (hB : MeasurableSet B)
+    (hi : (μ[|s]).real (A ∩ B) = (μ[|s]).real A * (μ[|s]).real B)
+    (hi' : (μ[|sᶜ]).real (A ∩ B) = (μ[|sᶜ]).real A * (μ[|sᶜ]).real B) :
+    cov[A.indicator 1, B.indicator 1; μ] =
+      cov[s.indicator 1, A.indicator 1; μ] * cov[s.indicator 1, B.indicator 1; μ] /
+        (μ.real s * (1 - μ.real s))
+```
+
+```lean
+/-- Two fair independent coins: `ω.1` is the mediator, `ω.2` a second cause. -/
+abbrev Ω : Type := Bool × Bool
+```
+
+```lean
+/-- The mediating event. -/
+def s : Set Ω := {ω | ω.1 = true}
+```
+
+```lean
+/-- `X` rises with the mediator and with the second cause. -/
+def X (ω : Ω) : ℝ := (if ω.1 then 1 else 0) + 2 * (if ω.2 then 1 else 0)
+```
+
+```lean
+/-- `Y` rises with the mediator and falls with the second cause. -/
+def Y (ω : Ω) : ℝ := (if ω.1 then 1 else 0) - 2 * (if ω.2 then 1 else 0)
+```
+
+```lean
+theorem cov_unif (f g : Ω → ℝ) :
+    cov[f, g; unif Ω] = (∑ ω, f ω * g ω) / 4 - (∑ ω, f ω) / 4 * ((∑ ω, g ω) / 4)
+```
+
+```lean
+/-- **Sign reversal with a second path.** Both links to the mediating event are positive
+(`cov[1_s, X] = cov[1_s, Y] = 1/4`), and yet `cov[X, Y] = -3/4`: the second cause, which moves
+`X` and `Y` in opposite directions, outweighs the path. -/
+theorem reversal :
+    cov[s.indicator 1, X; unif Ω] = 1 / 4 ∧ cov[s.indicator 1, Y; unif Ω] = 1 / 4 ∧
+      cov[X, Y; unif Ω] = -(3 / 4)
+```
+
+```lean
+/-- In the example the path term is `1/4` and the within-strata covariance is `-1`. -/
+theorem betweenCov_eq : betweenCov (unif Ω) s X Y = 1 / 4
+```
+
+```lean
+/-- **First-order stochastic dominance**: every measurable upper set has at least as much mass
+under `ν'` as under `ν`. -/
+def StochLE (ν ν' : Measure β) : Prop :=
+  ∀ s : Set β, IsUpperSet s → MeasurableSet s → ν s ≤ ν' s
+```
+
+```lean
+theorem StochLE.lintegral_le (h : StochLE ν ν') (hg : Monotone g) (hgm : Measurable g)
+    (h0 : ∀ b, 0 ≤ g b) :
+    ∫⁻ b, ENNReal.ofReal (g b) ∂ν ≤ ∫⁻ b, ENNReal.ofReal (g b) ∂ν'
+```
+
+```lean
+/-- A dominating law gives every bounded increasing function a larger mean. -/
+theorem StochLE.integral_le (h : StochLE ν ν') (hg : Monotone g) (hgm : Measurable g) {C : ℝ}
+    (hC : ∀ b, |g b| ≤ C) : ∫ b, g b ∂ν ≤ ∫ b, g b ∂ν'
+```
+
+```lean
+/-- A dominating law gives every bounded decreasing function a smaller mean. -/
+theorem StochLE.integral_le_of_antitone (h : StochLE ν ν') (hg : Antitone g)
+    (hgm : Measurable g) {C : ℝ} (hC : ∀ b, |g b| ≤ C) : ∫ b, g b ∂ν' ≤ ∫ b, g b ∂ν
+```
+
+```lean
+/-- A kernel has a **positive influence** (Wellman's `S⁺`): a larger input gives a law that
+dominates. -/
+def IsStochMonotone (κ : Kernel α β) : Prop := ∀ ⦃a a'⦄, a ≤ a' → StochLE (κ a) (κ a')
+```
+
+```lean
+/-- A kernel has a **negative influence** (Wellman's `S⁻`): a larger input gives a law that is
+dominated. -/
+def IsStochAntitone (κ : Kernel α β) : Prop := ∀ ⦃a a'⦄, a ≤ a' → StochLE (κ a') (κ a)
+```
+
+```lean
+theorem comp_real (κ : Kernel α β) (η : Kernel β γ) [IsMarkovKernel η] (a : α) {s : Set γ}
+    (hs : MeasurableSet s) : ((η ∘ₖ κ) a).real s = ∫ b, (η b).real s ∂κ a
+```
+
+```lean
+theorem stochLE_comp_of {a a' : α} {s : Set γ} (hs : MeasurableSet s)
+    (h : ∫ b, (η b).real s ∂κ a ≤ ∫ b, (η b).real s ∂κ a') :
+    (η ∘ₖ κ) a s ≤ (η ∘ₖ κ) a' s
+```
+
+```lean
+theorem real_bound (η : Kernel β γ) [IsMarkovKernel η] (s : Set γ) (b : β) :
+    |(η b).real s| ≤ 1
+```
+
+```lean
+/-- **`+ ⊗ + = +`**: a chain of two positive influences is a positive influence. -/
+theorem IsStochMonotone.comp (hη : IsStochMonotone η) (hκ : IsStochMonotone κ) :
+    IsStochMonotone (η ∘ₖ κ) := fun _ _ haa' s hs hsm =>
+  stochLE_comp_of hsm <| (hκ haa').integral_le
+    (fun _ _ hbb' => ENNReal.toReal_mono (measure_ne_top _ _) (hη hbb' s hs hsm))
+    (η.measurable_coe hsm).ennreal_toReal (real_bound η s)
+```
+
+```lean
+/-- **`− ⊗ − = +`**: a chain of two negative influences is a positive influence. -/
+theorem IsStochAntitone.comp_antitone (hη : IsStochAntitone η) (hκ : IsStochAntitone κ) :
+    IsStochMonotone (η ∘ₖ κ) := fun _ _ haa' s hs hsm =>
+  stochLE_comp_of hsm <| (hκ haa').integral_le_of_antitone
+    (fun _ _ hbb' => ENNReal.toReal_mono (measure_ne_top _ _) (hη hbb' s hs hsm))
+    (η.measurable_coe hsm).ennreal_toReal (real_bound η s)
+```
+
+```lean
+/-- **`+ ⊗ − = −`**: a positive influence after a negative one is a negative influence. -/
+theorem IsStochMonotone.comp_antitone (hη : IsStochMonotone η) (hκ : IsStochAntitone κ) :
+    IsStochAntitone (η ∘ₖ κ) := fun _ _ haa' s hs hsm =>
+  stochLE_comp_of hsm <| (hκ haa').integral_le
+    (fun _ _ hbb' => ENNReal.toReal_mono (measure_ne_top _ _) (hη hbb' s hs hsm))
+    (η.measurable_coe hsm).ennreal_toReal (real_bound η s)
+```
+
+```lean
+/-- **`− ⊗ + = −`**: a negative influence after a positive one is a negative influence. -/
+theorem IsStochAntitone.comp_monotone (hη : IsStochAntitone η) (hκ : IsStochMonotone κ) :
+    IsStochAntitone (η ∘ₖ κ) := fun _ _ haa' s hs hsm =>
+  stochLE_comp_of hsm <| (hκ haa').integral_le_of_antitone
+    (fun _ _ hbb' => ENNReal.toReal_mono (measure_ne_top _ _) (hη hbb' s hs hsm))
+    (η.measurable_coe hsm).ennreal_toReal (real_bound η s)
+```
+
+```lean
+/-- The covariance of a function of the input and a function of the output of a kernel is the
+covariance of the first with the regression of the second on the input. -/
+theorem covariance_compProd (hfm : Measurable f) (hf : ∀ a, |f a| ≤ Cf) (hgm : Measurable g)
+    (hg : ∀ b, |g b| ≤ Cg) :
+    cov[fun z : α × β => f z.1, fun z => g z.2; μ ⊗ₘ κ] =
+      cov[f, fun a => ∫ b, g b ∂κ a; μ]
+```
+
+```lean
+/-- **A positive influence gives a nonnegative covariance**: if `B` is drawn from a
+stochastically monotone kernel at `A`, increasing functions of `A` and of `B` are nonnegatively
+correlated, whatever the law of `A`. -/
+theorem covariance_compProd_nonneg (hκ : IsStochMonotone κ) (hf : Monotone f)
+    (hfm : Measurable f) (hfb : ∀ a, |f a| ≤ Cf) (hg : Monotone g) (hgm : Measurable g)
+    (hgb : ∀ b, |g b| ≤ Cg) : 0 ≤ cov[fun z : α × β => f z.1, fun z => g z.2; μ ⊗ₘ κ]
+```
+
+```lean
+/-- **A negative influence gives a nonpositive covariance.** -/
+theorem covariance_compProd_nonpos (hκ : IsStochAntitone κ) (hf : Monotone f)
+    (hfm : Measurable f) (hfb : ∀ a, |f a| ≤ Cf) (hg : Monotone g) (hgm : Measurable g)
+    (hgb : ∀ b, |g b| ≤ Cg) : cov[fun z : α × β => f z.1, fun z => g z.2; μ ⊗ₘ κ] ≤ 0
+```
+
+```lean
+/-- **The FKG inequality** for monotone functions of any sign: under log-supermodular weights,
+two increasing functions are nonnegatively correlated. -/
+theorem fkg_real {μ f g : L → ℝ} (hμ₀ : 0 ≤ μ) (hf : Monotone f) (hg : Monotone g)
+    (hμ : ∀ a b, μ a * μ b ≤ μ (a ⊓ b) * μ (a ⊔ b)) :
+    (∑ a, μ a * f a) * ∑ a, μ a * g a ≤ (∑ a, μ a) * ∑ a, μ a * (f a * g a)
+```
+
+```lean
+/-- The weight of a configuration of independent factors. -/
+def prodWeight (p : ι → β → ℝ) (x : ι → β) : ℝ := ∏ i, p i (x i)
+```
+
+```lean
+/-- Product weights are log-modular. -/
+theorem prodWeight_inf_mul_sup (p : ι → β → ℝ) (a b : ι → β) :
+    prodWeight p (a ⊓ b) * prodWeight p (a ⊔ b) = prodWeight p a * prodWeight p b
+```
+
+```lean
+/-- **Harris's inequality.** Under independent linearly ordered factors, two increasing
+functions are nonnegatively correlated. -/
+theorem harris {p : ι → β → ℝ} (hp : ∀ i b, 0 ≤ p i b) {f g : (ι → β) → ℝ} (hf : Monotone f)
+    (hg : Monotone g) :
+    (∑ x, prodWeight p x * f x) * ∑ x, prodWeight p x * g x ≤
+      (∑ x, prodWeight p x) * ∑ x, prodWeight p x * (f x * g x)
+```
+
+```lean
+/-- Harris's inequality for an increasing and a decreasing function: they are nonpositively
+correlated. -/
+theorem harris_antitone {p : ι → β → ℝ} (hp : ∀ i b, 0 ≤ p i b) {f g : (ι → β) → ℝ}
+    (hf : Monotone f) (hg : Antitone g) :
+    (∑ x, prodWeight p x) * ∑ x, prodWeight p x * (f x * g x) ≤
+      (∑ x, prodWeight p x * f x) * ∑ x, prodWeight p x * g x
+```
+
+```lean
+theorem sum_prodWeight {p : ι → β → ℝ} (hp1 : ∀ i, ∑ b, p i b = 1) :
+    ∑ x, prodWeight p x = 1
+```
+
+```lean
+/-- **Harris's inequality for expectations**: `E[f] E[g] ≤ E[f g]` for increasing `f`, `g` of
+independent factors with laws `p i`. -/
+theorem harris_expectation {p : ι → β → ℝ} (hp : ∀ i b, 0 ≤ p i b) (hp1 : ∀ i, ∑ b, p i b = 1)
+    {f g : (ι → β) → ℝ} (hf : Monotone f) (hg : Monotone g) :
+    (∑ x, prodWeight p x * f x) * ∑ x, prodWeight p x * g x ≤
+      ∑ x, prodWeight p x * (f x * g x)
+```
+
+```lean
+/-- **Positive association needs the lattice condition.** With all the weight on "exactly one of
+the two traits", the two traits (each an increasing function) are negatively correlated:
+`E[f] E[g] = 1/4 > 0 = E[f g]`. -/
+theorem not_fkg_of_exactlyOne :
+    ∃ μ f g : Bool × Bool → ℝ, 0 ≤ μ ∧ ∑ a, μ a = 1 ∧ Monotone f ∧ Monotone g ∧
+      ∑ a, μ a * (f a * g a) < (∑ a, μ a * f a) * ∑ a, μ a * g a
+```
+
+
 ## `SOA/Stream/ComponentWeight.lean`
 
 ```lean
@@ -24832,6 +25589,22 @@ theorem covariance_eq_within_add_between [IsProbabilityMeasure μ] (hs : Measura
     cov[X, Y; μ] =
       μ.real s * cov[X, Y; μ[|s]] + (1 - μ.real s) * cov[X, Y; μ[|sᶜ]] +
         cov[s.indicator 1, X; μ] * cov[s.indicator 1, Y; μ] / (μ.real s * (1 - μ.real s))
+```
+
+```lean
+/-- The uniform law on a finite type. -/
+noncomputable def unif (α : Type*) [Fintype α] [MeasurableSpace α] : Measure α :=
+  (Fintype.card α : ℝ≥0∞)⁻¹ • Measure.count
+```
+
+```lean
+theorem integral_unif (f : α → ℝ) : ∫ a, f a ∂unif α = (∑ a, f a) / Fintype.card α
+```
+
+```lean
+/-- The variance under the uniform law, in elementary terms. -/
+theorem variance_unif (f : α → ℝ) :
+    Var[f; unif α] = (∑ a, f a ^ 2) / Fintype.card α - ((∑ a, f a) / Fintype.card α) ^ 2
 ```
 
 
@@ -26746,6 +27519,24 @@ theorem sizeBiased_add {n₀ n₁ : Ω → ℝ≥0} (hn₀ : Measurable n₀) (h
 ```
 
 ```lean
+/-- **Size-biasing by a weighted sum is a mixture**: with weights `a₀`, `a₁` on the two sizes,
+the mixing weights are proportional to `aᵢ E[nᵢ]`. -/
+theorem sizeBiased_mix {n₀ n₁ : Ω → ℝ≥0} {a₀ a₁ : ℝ≥0} (ha₀ : a₀ ≠ 0) (ha₁ : a₁ ≠ 0)
+    (hn₀ : Measurable n₀) (h₀ : ∫⁻ ω, n₀ ω ∂μ ≠ 0) (h₀' : ∫⁻ ω, n₀ ω ∂μ ≠ ⊤)
+    (h₁ : ∫⁻ ω, n₁ ω ∂μ ≠ 0) (h₁' : ∫⁻ ω, n₁ ω ∂μ ≠ ⊤) :
+    sizeBiased μ (fun ω => a₀ * n₀ ω + a₁ * n₁ ω) =
+      ((a₀ * ∫⁻ ω, n₀ ω ∂μ) / (a₀ * ∫⁻ ω, n₀ ω ∂μ + a₁ * ∫⁻ ω, n₁ ω ∂μ)) • sizeBiased μ n₀ +
+        ((a₁ * ∫⁻ ω, n₁ ω ∂μ) / (a₀ * ∫⁻ ω, n₀ ω ∂μ + a₁ * ∫⁻ ω, n₁ ω ∂μ)) •
+          sizeBiased μ n₁
+```
+
+```lean
+/-- Size-biasing by a constant does nothing. -/
+theorem sizeBiased_const [IsProbabilityMeasure μ] {k : ℝ≥0} (hk : k ≠ 0) :
+    sizeBiased μ (fun _ => k) = μ
+```
+
+```lean
 theorem lintegral_size_eq : ∫⁻ ω, n ω ∂μ = ENNReal.ofReal (∫ ω, (n ω : ℝ) ∂μ)
 ```
 
@@ -26869,6 +27660,22 @@ theorem abs_sizeBiased_real_sub_real_le_half (hn2 : MemLp (fun ω => (n ω : ℝ
 ```
 
 ```lean
+/-- If the size is at least `c₁` on `s` and at most `c₀ < c₁` off it, size-biasing raises the
+probability of `s`. -/
+theorem real_lt_sizeBiased_real_of_bounds (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) {c₀ c₁ : ℝ} (hc : c₀ < c₁) (hin : ∀ ω ∈ s, c₁ ≤ n ω)
+    (hout : ∀ ω ∈ sᶜ, (n ω : ℝ) ≤ c₀) : μ.real s < (sizeBiased μ n).real s
+```
+
+```lean
+/-- If the size is at most `c₁` on `s` and at least `c₀ > c₁` off it, size-biasing lowers the
+probability of `s`. -/
+theorem sizeBiased_real_lt_real_of_bounds (hs : MeasurableSet s) (h0 : 0 < μ.real s)
+    (h1 : μ.real s < 1) {c₀ c₁ : ℝ} (hc : c₁ < c₀) (hin : ∀ ω ∈ s, (n ω : ℝ) ≤ c₁)
+    (hout : ∀ ω ∈ sᶜ, c₀ ≤ n ω) : (sizeBiased μ n).real s < μ.real s
+```
+
+```lean
 /-- **The size-biased mean of the size** is `E[n] + Var[n] / E[n]`. -/
 theorem integral_sizeBiased_self (hn2 : MemLp (fun ω => (n ω : ℝ)) 2 μ) :
     ∫ ω, (n ω : ℝ) ∂sizeBiased μ n =
@@ -26918,6 +27725,192 @@ theorem abs_cond_sizeBiased_real_sub_real_le_half (hn2 : MemLp (fun ω => (n ω 
     (he : MeasurableSet e) (hs : MeasurableSet s) (hpos : 0 < ∫ ω in e, (n ω : ℝ) ∂μ) :
     |((sizeBiased μ n)[|e]).real s - (μ[|e]).real s| ≤
       √Var[fun ω => (n ω : ℝ); μ[|e]] / (∫ ω, (n ω : ℝ) ∂μ[|e]) / 2
+```
+
+
+## `SOA/Stream/SizeBiasParadoxes.lean`
+
+```lean
+/-- The number of elements in the group `i`, as a size. -/
+def fibreCard (π : T → I) (i : I) : ℝ≥0 := (#{t | π t = i} : ℕ)
+```
+
+```lean
+theorem sum_fibreCard (π : T → I) : ∑ i, (fibreCard π i : ℝ) = Fintype.card T
+```
+
+```lean
+theorem integral_fibreCard (π : T → I) :
+    ∫ i, (fibreCard π i : ℝ) ∂unif I = Fintype.card T / Fintype.card I
+```
+
+```lean
+theorem integral_fibreCard_pos (π : T → I) : 0 < ∫ i, (fibreCard π i : ℝ) ∂unif I
+```
+
+```lean
+theorem sum_comp_eq_sum_fibreCard_mul (π : T → I) (g : I → ℝ) :
+    ∑ t, g (π t) = ∑ i, (fibreCard π i : ℝ) * g i
+```
+
+```lean
+/-- **Sampling a unit, reporting its group**: the average over the elements `t` of a quantity
+`g` of their group is the size-biased average of `g` over the groups. -/
+theorem sum_comp_div_card_eq_integral_sizeBiased (π : T → I) (g : I → ℝ) :
+    (∑ t, g (π t)) / Fintype.card T = ∫ i, g i ∂sizeBiased (unif I) (fibreCard π)
+```
+
+```lean
+/-- **Sampling a unit, reporting its group**, as an identity of laws: the group of a uniformly
+random element has the size-biased law of a uniformly random group. -/
+theorem map_unif_eq_sizeBiased [MeasurableSpace T] [MeasurableSingletonClass T] (π : T → I) :
+    (unif T).map π = sizeBiased (unif I) (fibreCard π)
+```
+
+```lean
+theorem fibreCard_sigma_fst (i : ι) :
+    fibreCard (fun t : Σ i, Fin (ℓ i) => t.1) i = ℓ i
+```
+
+```lean
+theorem integral_length_pos : 0 < ∫ i, ((ℓ i : ℝ≥0) : ℝ) ∂unif ι
+```
+
+```lean
+/-- **The inspection paradox.** In a timetable of intervals of lengths `ℓ i`, the interval that
+covers a uniformly random time slot has expected length `E[ℓ] + Var[ℓ] / E[ℓ]`, where `E` and
+`Var` are over a uniformly random interval. -/
+theorem inspection_mean :
+    (∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ) =
+      ∫ i, (ℓ i : ℝ) ∂unif ι + Var[fun i => (ℓ i : ℝ); unif ι] / ∫ i, (ℓ i : ℝ) ∂unif ι
+```
+
+```lean
+/-- **The inspection inequality**: the covering interval is longer on average than an
+interval. -/
+theorem inspection_mean_ge :
+    ∫ i, (ℓ i : ℝ) ∂unif ι ≤ (∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ)
+```
+
+```lean
+/-- The covering interval has the mean length exactly when the lengths have no variance. -/
+theorem inspection_mean_eq_iff :
+    (∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ) = ∫ i, (ℓ i : ℝ) ∂unif ι ↔
+      Var[fun i => (ℓ i : ℝ); unif ι] = 0
+```
+
+```lean
+/-- The covering interval has expected length `∑ ℓ² / ∑ ℓ`. -/
+theorem inspection_mean_eq_sum_sq :
+    (∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ) =
+      (∑ i, (ℓ i : ℝ) ^ 2) / ∑ i, (ℓ i : ℝ)
+```
+
+```lean
+/-- **The waiting-time paradox.** From a uniformly random time slot, the expected wait to the
+end of the current interval (counting the current slot) is half the expected length of the
+covering interval plus half a slot, so it exceeds `(E[ℓ] + 1) / 2` by `Var[ℓ] / (2 E[ℓ])`. -/
+theorem inspection_wait :
+    (∑ t : Σ i, Fin (ℓ i), ((ℓ t.1 : ℝ) - (t.2 : ℕ))) / ∑ i, (ℓ i : ℝ) =
+      ((∑ t : Σ i, Fin (ℓ i), (ℓ t.1 : ℝ)) / ∑ i, (ℓ i : ℝ) +
+        (∑ i, (ℓ i : ℝ)) / ∑ i, (ℓ i : ℝ)) / 2
+```
+
+```lean
+theorem fibreCard_dart_snd (v : V) : fibreCard (fun d : G.Dart => d.snd) v = G.degree v
+```
+
+```lean
+/-- Feld's formula: the mean number of friends of the person at the far end of a friendship tie
+is `∑ d² / ∑ d`. -/
+theorem feld_mean_eq_sum_sq :
+    (∑ d : G.Dart, (G.degree d.snd : ℝ)) / Fintype.card G.Dart =
+      (∑ v, (G.degree v : ℝ) ^ 2) / ∑ v, (G.degree v : ℝ)
+```
+
+```lean
+theorem integral_degree_pos : 0 < ∫ v, ((G.degree v : ℝ≥0) : ℝ) ∂unif V
+```
+
+```lean
+/-- **The friendship paradox** (Feld 1991). The person at the far end of a uniformly random
+friendship tie has `E[d] + Var[d] / E[d]` friends on average, where `E` and `Var` are over a
+uniformly random person. -/
+theorem feld_mean :
+    (∑ d : G.Dart, (G.degree d.snd : ℝ)) / Fintype.card G.Dart =
+      ∫ v, (G.degree v : ℝ) ∂unif V +
+        Var[fun v => (G.degree v : ℝ); unif V] / ∫ v, (G.degree v : ℝ) ∂unif V
+```
+
+```lean
+/-- **Your friends have at least as many friends as you do, on average.** -/
+theorem feld_mean_ge :
+    ∫ v, (G.degree v : ℝ) ∂unif V ≤
+      (∑ d : G.Dart, (G.degree d.snd : ℝ)) / Fintype.card G.Dart
+```
+
+```lean
+/-- Equality holds in the friendship paradox exactly when the number of friends has no
+variance. -/
+theorem feld_mean_eq_iff :
+    (∑ d : G.Dart, (G.degree d.snd : ℝ)) / Fintype.card G.Dart = ∫ v, (G.degree v : ℝ) ∂unif V ↔
+      Var[fun v => (G.degree v : ℝ); unif V] = 0
+```
+
+```lean
+/-- The individual-level friendship paradox, over ties: the ratio "friend's number of friends
+over one's own" averages to at least `1` over the friendship ties. -/
+theorem card_dart_le_sum_degree_div :
+    (Fintype.card G.Dart : ℝ) ≤ ∑ d : G.Dart, (G.degree d.snd : ℝ) / G.degree d.fst
+```
+
+```lean
+/-- **The individual-level friendship paradox.** The sum over people of the mean number of
+friends of their friends is at least the sum of the numbers of friends (people without friends
+contribute `0` to both sides). -/
+theorem sum_degree_le_sum_mean_neighbor_degree :
+    ∑ v, (G.degree v : ℝ) ≤ ∑ v, (∑ u ∈ G.neighborFinset v, (G.degree u : ℝ)) / G.degree v
+```
+
+```lean
+/-- The star: person `0` is friends with `1`, `2`, `3`, who have no other friends. -/
+def star : SimpleGraph (Fin 4) := SimpleGraph.fromRel fun a _ => a = 0
+```
+
+```lean
+theorem degree_star : ∀ v, star.degree v = if v = 0 then 3 else 1
+```
+
+```lean
+/-- In the star, a person has `3/2` friends on average, and the person at the far end of a
+friendship tie has `2`. -/
+theorem feld_star :
+    (∑ v, (star.degree v : ℝ)) / 4 = 3 / 2 ∧
+      (∑ d : star.Dart, (star.degree d.snd : ℝ)) / Fintype.card star.Dart = 2
+```
+
+```lean
+theorem cond_real {s : Set Ω} (hs : MeasurableSet s) (t : Set Ω) :
+    (μ[|s]).real t = (μ.real s)⁻¹ * μ.real (s ∩ t)
+```
+
+```lean
+/-- **Berkson's paradox, exactly.** If `A` and `B` are independent, then among the cases in
+which at least one of them occurs their covariance is
+`- P(A) P(B) (1 - P(A ∪ B)) / P(A ∪ B)²`. -/
+theorem berkson (hA : MeasurableSet A) (hB : MeasurableSet B)
+    (hAB : μ.real (A ∩ B) = μ.real A * μ.real B) (hU : μ.real (A ∪ B) ≠ 0) :
+    cov[A.indicator 1, B.indicator 1; μ[|A ∪ B]] =
+      -(μ.real A * μ.real B * (1 - μ.real (A ∪ B)) / μ.real (A ∪ B) ^ 2)
+```
+
+```lean
+/-- **Berkson's paradox.** Two independent events are negatively correlated given that at least
+one occurs, iff both have positive probability and the selection is not almost sure. -/
+theorem berkson_neg_iff (hA : MeasurableSet A) (hB : MeasurableSet B)
+    (hAB : μ.real (A ∩ B) = μ.real A * μ.real B) (hU : μ.real (A ∪ B) ≠ 0) :
+    cov[A.indicator 1, B.indicator 1; μ[|A ∪ B]] < 0 ↔
+      0 < μ.real A ∧ 0 < μ.real B ∧ μ.real (A ∪ B) < 1
 ```
 
 
