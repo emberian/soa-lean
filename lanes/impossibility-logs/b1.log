@@ -1,0 +1,89 @@
+SOA/Impossibility.lean:79:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.Setup.IsPartitionOn.mono`:
+  [DecidableEq α]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq α] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:83:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.Setup.occurs_nonneg`:
+  [DecidableEq α]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq α] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:98:8: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+SOA/Impossibility.lean:99:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+SOA/Impossibility.lean:93:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.Setup.count_eq_occurs`:
+  [DecidableEq α]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq α] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:138:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.simpleBayesAt_iff`:
+  [DecidableEq W]
+  [DecidableEq α]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq W] [DecidableEq α] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:148:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.bayes_singleton_of_count_eq_one`:
+  [DecidableEq W]
+  [DecidableEq α]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq W] [DecidableEq α] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:211:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.Setup.through_nil`:
+  [DecidableEq W]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq W] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:219:54: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+SOA/Impossibility.lean:220:6: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+SOA/Impossibility.lean:215:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.Setup.sum_ite_prefix_of_isPartitionOn`:
+  [DecidableEq W]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq W] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:229:19: error: Failed to rewrite using equation theorems for `through`
+SOA/Impossibility.lean:246:22: error: `dsimp` made no progress
+SOA/Impossibility.lean:249:0: warning: automatically included section variable(s) unused in theorem `SOA.Impossibility.Setup.through_nonneg`:
+  [DecidableEq W]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq W] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+SOA/Impossibility.lean:269:40: error: unsolved goals
+W : Type u_1
+O : Type u_2
+α : Type u_3
+inst✝² : Fintype W
+inst✝¹ : DecidableEq W
+inst✝ : DecidableEq α
+S : Setup W O α
+a : W → O → ℝ
+hprop :
+  ∀ (h : List α), S.NonAnthropic h → S.Possible h → ∃ κ, ∀ (w : W), S.through a w h = κ * (S.prior w * S.occurs w h)
+h : List α
+hna : S.NonAnthropic h
+hp : S.Possible h
+E : Finset W
+κ : ℝ
+hκ : ∀ (w : W), S.through a w h = κ * (S.prior w * S.occurs w h)
+hev : S.evidence h ≠ 0
+⊢ (κ * ∑ x ∈ E, S.prior x * S.occurs x h) / ∑ w, S.through a w [] =
+    ((κ * ∑ x ∈ E, S.prior x * S.occurs x h) * ∑ x, S.prior x * S.occurs x h) /
+      ((∑ w, S.through a w []) * ∑ x, S.prior x * S.occurs x h)

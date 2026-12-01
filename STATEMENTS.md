@@ -3697,7 +3697,7 @@ S. Armstrong, *Simplifying the anthropic impossibility result* (LessWrong, 2026-
 Anthropic reasoning without duplicates is just standard Bayesian updating*
 (`wYgZnEQicfCGuEEC7.md`), *II. Anthropic reasoning with duplication is not consistent with the
 usual probability properties* (`GR3TqJebMsiLQBqjv.md`), and the SOA post's §2.2.1
-(`source/post.md`). Post III (infinite worlds, D-SIA) is not covered here.
+(`source/post.md`). Post III (infinite worlds, D-SIA) belongs to the infinite-worlds lane.
 ```
 
 ```lean
@@ -4527,6 +4527,59 @@ theorem chosen_sia_monday_zero : (chosen 0).sia {.H} [.sunday, .awake] = 1 / 2
 theorem chosen_sia_billion :
     (chosen (10 ^ 9 - 1)).sia {.H} [.sunday, .awake] = 1 / (10 ^ 9 + 1) ∧
       (chosen (10 ^ 9 - 1)).sia {.T} [.sunday, .awake] = 10 ^ 9 / (10 ^ 9 + 1)
+```
+
+
+## `SOA/Infinite.lean`
+
+```lean
+/-- **Ratios of integrals converge when the approximated total is finite.** If `f i → f`
+pointwise with `f i ≤ f` and `0 < ∫ f < ∞`, the normalised weights converge. -/
+theorem tendsto_ratio_of_le {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] (μ : Measure W)
+    {F : ι → W → ℝ≥0∞} {f : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i)) (hle : ∀ i w, F i w ≤ f w)
+    (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w))) (hfin : ∫⁻ w, f w ∂μ ≠ ∞)
+    (hpos : ∫⁻ w, f w ∂μ ≠ 0) (E : Set W) :
+    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l
+      (𝓝 ((∫⁻ w in E, f w ∂μ) / ∫⁻ w, f w ∂μ))
+```
+
+```lean
+/-- **Mass escapes when the approximated total is infinite.** If `f i → f` pointwise,
+`∫ f = ∞`, and the event `E` has `∫_E F i ≤ C < ∞` throughout, then the normalised weight of
+`E` tends to `0`: every such event loses all its probability in the limit. (Fatou.) -/
+theorem tendsto_ratio_zero {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] [l.NeBot]
+    (μ : Measure W) {F : ι → W → ℝ≥0∞} {f : W → ℝ≥0∞} (hF : ∀ i, Measurable (F i))
+    (hlim : ∀ w, Tendsto (fun i => F i w) l (𝓝 (f w))) (hinf : ∫⁻ w, f w ∂μ = ∞) {E : Set W}
+    {C : ℝ≥0∞} (hC : C ≠ ∞) (hE : ∀ i, ∫⁻ w in E, F i w ∂μ ≤ C) :
+    Tendsto (fun i => (∫⁻ w in E, F i w ∂μ) / ∫⁻ w, F i w ∂μ) l (𝓝 0)
+```
+
+```lean
+/-- With infinitely many independent chances, a detail of positive probability is certain to
+occur: **somebody with my exact memories exists with probability one** (Neal §7.2). -/
+theorem infinitePi_someMatch {D : Type*} [MeasurableSpace D] [MeasurableSingletonClass D]
+    (ν : Measure D) [IsProbabilityMeasure ν] (x : D) (hx : ν {x} ≠ 0) :
+    Measure.infinitePi (fun _ : ℕ => ν) {d | ∃ i, d i = x} = 1
+```
+
+```lean
+/-- The chance that somebody among `n ≤ ∞` independent candidates matches: `1` for
+infinitely many (`infinitePi_someMatch`). -/
+noncomputable def matchProbE (ε : ℝ≥0∞) (n : ℕ∞) : ℝ≥0∞ :=
+  if n = ⊤ then 1 else matchProb ε n.toNat
+```
+
+```lean
+theorem tendsto_matchProb_atTop {ε : ℝ≥0∞} (h0 : ε ≠ 0) :
+    Tendsto (fun n : ℕ => matchProb ε n) atTop (𝓝 1)
+```
+
+```lean
+/-- Truncations converge: if finite counts `n k` tend to `n ≤ ∞` (eventually equal when `n` is
+finite, unbounded when it is infinite), the match probabilities converge to `matchProbE`. -/
+theorem tendsto_matchProbE {ε : ℝ≥0∞} (h0 : ε ≠ 0) {a : ℕ → ℕ} {n : ℕ∞}
+    (ha : Tendsto (fun k => (a k : ℕ∞)) atTop (𝓝 n)) :
+    Tendsto (fun k => matchProb ε (a k)) atTop (𝓝 (matchProbE ε n))
 ```
 
 
@@ -6831,6 +6884,230 @@ theorem Universal.KU_le_KP {U : MonoMachine α} (hU : Universal U) (V : PrefixMa
 ```
 
 
+## `SOA/Solomonoff/ConditionalComplexity.lean`
+
+```lean
+/-- A conditional prefix machine: a partial computable map from a condition and a program to an
+output, whose domain is prefix-free for each condition. -/
+structure CondPrefixMachine (γ β : Type) [Primcodable γ] [Primcodable β] where
+  /-- The partial map from a condition and a program to an output. -/
+  run : γ → List Bool →. β
+  /-- For each condition, no program is a proper prefix of another. -/
+  prefixFree : ∀ z, IsPrefixFree {q | (run z q).Dom}
+  /-- The map is partial computable. -/
+  comp : Partrec₂ run
+```
+
+```lean
+/-- The prefix machine obtained by fixing the condition. -/
+def fix (z : γ) : PrefixMachine β where
+  run := W.run z
+  prefixFree := W.prefixFree z
+  comp := W.comp.comp (Computable.const z) Computable.id
+```
+
+```lean
+/-- Conditional prefix complexity: the length of a shortest program producing `y` under the
+condition `z`. -/
+noncomputable def K (z : γ) (y : β) : ℕ∞ := (W.fix z).KP y
+```
+
+```lean
+theorem K_le {z : γ} {q : List Bool} {y : β} (h : y ∈ W.run z q) : W.K z y ≤ q.length
+```
+
+```lean
+theorem exists_eq_K {z : γ} {y : β} (hK : W.K z y ≠ ⊤) :
+    ∃ q, y ∈ W.run z q ∧ (q.length : ℕ∞) = W.K z y
+```
+
+```lean
+/-- A conditional prefix machine is *optimal* when its complexity is, up to an additive constant,
+at most that of every conditional prefix machine. -/
+def Optimal : Prop := ∀ W' : CondPrefixMachine γ β, ∃ c : ℕ, ∀ z y, W.K z y ≤ W'.K z y + c
+```
+
+```lean
+theorem primrec_decide_prefix : Primrec₂ fun (h l : List Bool) => decide (h <+: l)
+```
+
+```lean
+/-- Some word comparable with `q` and different from it has halted (as input `(z, ·)` of the code
+`c`) within `s` steps. -/
+def clash (c : Code) (s : ℕ) (z : γ) (q : List Bool) : Bool :=
+  (List.range s).any fun i => (decode (α := List Bool) i).elim false fun q' =>
+    !decide (q' = q) && ((decide (q' <+: q) || decide (q <+: q')) &&
+      (Code.evaln s c (encode (z, q'))).isSome)
+```
+
+```lean
+/-- The output of `c` on `(z, q)` after `s` steps, provided no comparable word has halted. -/
+def stage (c : Code) (s : ℕ) (z : γ) (q : List Bool) : Option β :=
+  bif clash c s z q then none else (Code.evaln s c (encode (z, q))).bind decode
+```
+
+```lean
+theorem clash_eq_true {c : Code} {s : ℕ} {z : γ} {q q' : List Bool} {v : ℕ}
+    (hv : Code.evaln s c (encode (z, q')) = some v) (hne : q' ≠ q)
+    (hcmp : q' <+: q ∨ q <+: q') : clash c s z q = true
+```
+
+```lean
+theorem stage_eq_some {c : Code} {s : ℕ} {z : γ} {q : List Bool} {y : β} :
+    stage (β := β) c s z q = some y ↔
+      clash c s z q = false ∧ ∃ v, Code.evaln s c (encode (z, q)) = some v ∧ decode v = some y
+```
+
+```lean
+theorem stage_unique {c : Code} {s s' : ℕ} {z : γ} {q : List Bool} {y y' : β}
+    (h : stage c s z q = some y) (h' : stage c s' z q = some y') : y = y'
+```
+
+```lean
+/-- The trimmed function: `q ↦ y` if at some stage `c` has output `y` on `(z, q)` and no word
+comparable with `q` has halted. -/
+def run (c : Code) (z : γ) (q : List Bool) : Part β := Nat.rfindOpt fun s => stage c s z q
+```
+
+```lean
+theorem mem_run {c : Code} {z : γ} {q : List Bool} {y : β} :
+    y ∈ run c z q ↔ ∃ s, stage c s z q = some y
+```
+
+```lean
+/-- Trimming always yields a prefix-free domain. -/
+theorem isPrefixFree_dom_run (c : Code) (z : γ) :
+    IsPrefixFree {q | (run (β := β) c z q).Dom}
+```
+
+```lean
+/-- Trimming keeps every program of a function that already has prefix-free domains. -/
+theorem mem_run_of_code {W : CondPrefixMachine γ β} {c : Code}
+    (hc : ∀ a : γ × List Bool, Code.eval c (encode a) = (W.run a.1 a.2).map encode) {z : γ}
+    {q : List Bool} {y : β} (h : y ∈ W.run z q) : y ∈ run c z q
+```
+
+```lean
+theorem primrec_stage : Primrec fun a : Code × ℕ × γ × List Bool =>
+    stage (β := β) a.1 a.2.1 a.2.2.1 a.2.2.2
+```
+
+```lean
+/-- Stage `s` of the universal machine on the program `p = 0ⁿ1q`: the trimmed `n`-th partial
+recursive function on `(z, q)`. -/
+def univStage (zp : γ × List Bool) (s : ℕ) : Option β :=
+  bif decide (zp.2.findIdx id < zp.2.length) then
+    Trim.stage (ofNat Code (zp.2.findIdx id)) s zp.1 (zp.2.drop (zp.2.findIdx id + 1))
+  else none
+```
+
+```lean
+theorem computable₂_univStage : Computable₂ (univStage (γ := γ) (β := β))
+```
+
+```lean
+/-- The run of the universal conditional machine. -/
+def univRun (z : γ) (p : List Bool) : Part β := Nat.rfindOpt (univStage (z, p))
+```
+
+```lean
+theorem mem_univRun {z : γ} {p : List Bool} {y : β} :
+    y ∈ univRun z p ↔ p.findIdx id < p.length ∧
+      y ∈ Trim.run (ofNat Code (p.findIdx id)) z (p.drop (p.findIdx id + 1))
+```
+
+```lean
+theorem findIdx_replicate_false_append (n : ℕ) (q : List Bool) :
+    (List.replicate n false ++ true :: q).findIdx id = n
+```
+
+```lean
+theorem isPrefixFree_dom_univRun (z : γ) : IsPrefixFree {p | (univRun (β := β) z p).Dom}
+```
+
+```lean
+/-- The universal conditional prefix machine: the program `0ⁿ1q` runs the `n`-th partial recursive
+function on `(z, q)`, trimmed to a prefix-free domain. -/
+def universal (γ β : Type) [Primcodable γ] [Primcodable β] : CondPrefixMachine γ β where
+  run := univRun
+  prefixFree := isPrefixFree_dom_univRun
+  comp := Partrec.rfindOpt computable₂_univStage
+```
+
+```lean
+/-- **An optimal conditional prefix machine exists.** -/
+theorem universal_optimal (γ β : Type) [Primcodable γ] [Primcodable β] :
+    (universal γ β).Optimal
+```
+
+```lean
+theorem exists_optimal (γ β : Type) [Primcodable γ] [Primcodable β] :
+    ∃ W : CondPrefixMachine γ β, W.Optimal
+```
+
+```lean
+theorem computable₂_free {R : γ → ℕ → Option ℕ} (hR : Computable₂ R) :
+    Computable₂ fun z n => free (R z) n
+```
+
+```lean
+/-- The Kraft–Chaitin allocation is computable uniformly in a parameter of the request stream. -/
+theorem computable₂_code {R : γ → ℕ → Option ℕ} (hR : Computable₂ R) :
+    Computable₂ fun z n => code (R z) n
+```
+
+```lean
+/-- The conditional prefix machine of a request stream depending computably on the condition:
+under the condition `z` it is the Kraft–Chaitin machine of the requests `r z`. -/
+def ofRequests (r : γ → ℕ → Option (ℕ × β)) (hr : Computable₂ r) : CondPrefixMachine γ β where
+  run z := requestRun (r z)
+  prefixFree z := isPrefixFree_dom_requestRun (r z)
+  comp := by
+    have hcode : Computable₂ fun z n => code (lengths (r z)) n :=
+      computable₂_code (Computable.option_map hr (Computable.fst.comp Computable.snd).to₂)
+    have hf : Computable₂ fun (a : γ × List Bool) (n : ℕ) =>
+        if code (lengths (r a.1)) n = some a.2 then (r a.1 n).map Prod.snd else none := by
+      refine (Computable.cond
+        (c := fun a : (γ × List Bool) × ℕ => decide (code (lengths (r a.1.1)) a.2 = some a.1.2))
+        (Primrec.eq.decide.to_comp.comp
+          (hcode.comp (Computable.fst.comp Computable.fst) Computable.snd)
+          (Computable.option_some.comp (Computable.snd.comp Computable.fst)))
+        (Computable.option_map
+          (hr.comp (Computable.fst.comp Computable.fst) Computable.snd)
+          (Computable.snd.comp Computable.snd).to₂)
+        (Computable.const none)).of_eq fun a => ?_
+      simp only [Bool.cond_decide]
+    exact Partrec.rfindOpt hf
+```
+
+```lean
+/-- **Conditional Kraft–Chaitin.** Under a condition `z` whose requests have total weight at most
+`1`, every request `(k, y)` is honoured: `K z y ≤ k`. -/
+theorem K_ofRequests_le {r : γ → ℕ → Option (ℕ × β)} (hr : Computable₂ r) {z : γ}
+    (hsum : ∑' i, reqWeight (lengths (r z) i) ≤ 1) {n k : ℕ} {y : β} (h : r z n = some (k, y)) :
+    (ofRequests r hr).K z y ≤ k
+```
+
+```lean
+/-- A prefix machine as a conditional prefix machine that ignores its condition. -/
+def PrefixMachine.toCond (V : PrefixMachine β) (γ : Type) [Primcodable γ] :
+    CondPrefixMachine γ β where
+  run _ := V.run
+  prefixFree _ := V.prefixFree
+  comp := V.comp.comp Computable.snd
+```
+
+```lean
+/-- **Conditioning does not increase complexity**, up to an additive constant. -/
+theorem K_le_KP (hW : W.Optimal) (V : PrefixMachine β) : ∃ c : ℕ, ∀ z y, W.K z y ≤ V.KP y + c
+```
+
+```lean
+/-- An optimal conditional machine has a program for every output under every condition. -/
+theorem K_lt_top (hW : W.Optimal) (z : γ) (y : β) : W.K z y < ⊤
+```
+
+
 ## `SOA/Solomonoff/Convergence.lean`
 
 ```lean
@@ -7442,6 +7719,172 @@ theorem M_incubator_eq_joint (life : Bool → Bool → List Obs) (j m k : ℕ) {
     M (incubatorWith life j m k) h =
       SOA.General.joint (worldMeasure incWorld) (bridgeOf (incBridge j m k))
         (lifeKernel (incLife life)) h univ
+```
+
+
+## `SOA/Solomonoff/DiscreteSemimeasure.lean`
+
+```lean
+theorem in sum form: the total weight `Σ 2^{-|q|}` of *all* programs for `x` on any prefix
+  machine is at most `2 ^ c * 2^{-K x}`.
+-/
+```
+
+```lean
+theorem Partrec.exists_code_eval (hf : Partrec f) :
+    ∃ c : Code, ∀ a, Code.eval c (encode a) = (f a).map encode
+```
+
+```lean
+/-- The value of the partial computable `f` at `a`, if a fixed program for `f` finds it within
+`s` steps. -/
+noncomputable def stageEval (hf : Partrec f) (s : ℕ) (a : σ) : Option τ :=
+  (Code.evaln s (Classical.choose (Partrec.exists_code_eval hf)) (encode a)).bind decode
+```
+
+```lean
+theorem stageEval_sound {hf : Partrec f} {s : ℕ} {a : σ} {b : τ}
+    (h : stageEval hf s a = some b) : b ∈ f a
+```
+
+```lean
+theorem stageEval_complete {hf : Partrec f} {a : σ} {b : τ} (h : b ∈ f a) :
+    ∃ s, stageEval hf s a = some b
+```
+
+```lean
+theorem stageEval_mono {hf : Partrec f} {s s' : ℕ} {a : σ} {b : τ} (hss : s ≤ s')
+    (h : stageEval hf s a = some b) : stageEval hf s' a = some b
+```
+
+```lean
+/-- Stage values agree: `f` is single-valued. -/
+theorem stageEval_unique {hf : Partrec f} {s s' : ℕ} {a : σ} {b b' : τ}
+    (h : stageEval hf s a = some b) (h' : stageEval hf s' a = some b') : b = b'
+```
+
+```lean
+theorem primrec_stageEval (hf : Partrec f) : Primrec₂ (stageEval hf)
+```
+
+```lean
+/-- `Nat.rfindOpt` of a sequence whose defined values all agree returns that value. -/
+theorem mem_rfindOpt_of_unique {τ : Type} {f : ℕ → Option τ}
+    (huniq : ∀ {m n a b}, f m = some a → f n = some b → a = b) {a : τ} :
+    a ∈ Nat.rfindOpt f ↔ ∃ n, f n = some a
+```
+
+```lean
+theorem tsum_decode₂_elim {α : Type} [Encodable α] (g : α → ℝ≥0∞) :
+    ∑' a : ℕ, (decode₂ α a).elim 0 g = ∑' x, g x
+```
+
+```lean
+theorem natCast_div_le_div {a b c d : ℕ} (hb : b ≠ 0) (hd : d ≠ 0) (h : a * d ≤ c * b) :
+    (a : ℝ≥0∞) / b ≤ (c : ℝ≥0∞) / d
+```
+
+```lean
+/-- The running maximum of a sequence of rationals `num / den`. -/
+def runMax (g : ℕ → ℕ × ℕ) : ℕ → ℕ × ℕ
+  | 0 => (0, 1)
+  | n + 1 => if (runMax g n).1 * (g n).2 < (g n).1 * (runMax g n).2 then g n else runMax g n
+```
+
+```lean
+theorem runMax_snd_ne_zero (n : ℕ) : (runMax g n).2 ≠ 0
+```
+
+```lean
+theorem runMax_le_succ (n : ℕ) :
+    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤ ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
+```
+
+```lean
+theorem le_runMax_succ (n : ℕ) :
+    ((g n).1 : ℝ≥0∞) / (g n).2 ≤ ((runMax g (n + 1)).1 : ℝ≥0∞) / (runMax g (n + 1)).2
+```
+
+```lean
+theorem runMax_le_iSup (n : ℕ) :
+    ((runMax g n).1 : ℝ≥0∞) / (runMax g n).2 ≤ ⨆ i, ((g i).1 : ℝ≥0∞) / (g i).2
+```
+
+```lean
+theorem computable₂_runMax {β : Type} [Primcodable β] {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) :
+    Computable₂ fun b n => runMax (g b) n
+```
+
+```lean
+/-- **Suprema are lower semicomputable.** If `f b` is the supremum of a computable family of
+rationals `num / den` with nonzero denominators, then `f` is lower semicomputable. -/
+theorem LowerSemicomputable.of_iSup {β : Type} [Primcodable β] {f : β → ℝ≥0∞}
+    {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) (hpos : ∀ b i, (g b i).2 ≠ 0)
+    (hf : ∀ b, f b = ⨆ i, ((g b i).1 : ℝ≥0∞) / (g b i).2) : LowerSemicomputable f
+```
+
+```lean
+/-- Stage `⟨encode q, s⟩` of the approximation of `2^{-KP x}`: the weight `1 / 2^{|q|}` if `V` is
+seen to output `x` on `q` within `s` steps, and `0` otherwise. -/
+noncomputable def kpApprox (x : α) (i : ℕ) : ℕ × ℕ :=
+  (decode (α := List Bool) i.unpair.1).elim (0, 1) fun q =>
+    if stageEval V.comp i.unpair.2 q = some x then (1, 2 ^ q.length) else (0, 1)
+```
+
+```lean
+theorem kpApprox_snd_ne_zero (x : α) (i : ℕ) : (V.kpApprox x i).2 ≠ 0
+```
+
+```lean
+theorem computable₂_kpApprox : Computable₂ V.kpApprox
+```
+
+```lean
+theorem twoPowNeg_KP_eq_iSup (x : α) :
+    twoPowNeg (V.KP x) = ⨆ i, ((V.kpApprox x i).1 : ℝ≥0∞) / (V.kpApprox x i).2
+```
+
+```lean
+/-- **`2^{-KP}` is lower semicomputable**, for every prefix machine. -/
+theorem lowerSemicomputable_twoPowNeg_KP : LowerSemicomputable fun x => twoPowNeg (V.KP x)
+```
+
+```lean
+/-- On a prefix machine, the programs for `x` have total weight at most the probability that
+the associated monotone machine starts its output with `x`. -/
+theorem tsum_programs_le_M (x : α) :
+    ∑' q : List Bool, (if x ∈ V.run q then (2⁻¹ : ℝ≥0∞) ^ q.length else 0) ≤ M V.toMono [x]
+```
+
+```lean
+/-- `m` is a *universal* lower semicomputable discrete semimeasure: it is one, and it dominates
+every other up to a constant factor. -/
+def IsUniversalSemimeasure (m : α → ℝ≥0∞) : Prop :=
+  LowerSemicomputable m ∧ ∑' x, m x ≤ 1 ∧
+    ∀ μ : α → ℝ≥0∞, LowerSemicomputable μ → ∑' x, μ x ≤ 1 → ∃ c : ℕ, ∀ x, μ x ≤ 2 ^ c * m x
+```
+
+```lean
+/-- **`2^{-K}` is a universal semimeasure**: for an optimal prefix machine `V`, the function
+`x ↦ 2^{-V.KP x}` is lower semicomputable, sums to at most `1`, and dominates every lower
+semicomputable discrete semimeasure. -/
+theorem PrefixMachine.Optimal.isUniversalSemimeasure {V : PrefixMachine α} (hV : V.Optimal) :
+    IsUniversalSemimeasure fun x => twoPowNeg (V.KP x)
+```
+
+```lean
+/-- **Coding theorem, sum form.** For an optimal prefix machine `V` and any prefix machine `W`,
+the total weight of all `W`-programs for `x` is at most `2 ^ c * 2^{-V.KP x}`. -/
+theorem PrefixMachine.Optimal.tsum_programs_le {V : PrefixMachine α} (hV : V.Optimal)
+    (W : PrefixMachine α) : ∃ c : ℕ, ∀ x, (open Classical in
+      ∑' q : List Bool, (if x ∈ W.run q then (2⁻¹ : ℝ≥0∞) ^ q.length else 0)) ≤
+        2 ^ c * twoPowNeg (V.KP x)
+```
+
+```lean
+/-- **Letter probabilities of a universal monotone machine form a universal semimeasure.** -/
+theorem Universal.isUniversalSemimeasure_M_singleton {U : MonoMachine α} (hU : Universal U) :
+    IsUniversalSemimeasure fun x => M U [x]
 ```
 
 
