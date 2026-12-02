@@ -90,6 +90,29 @@ theorem cond_cyl_real_apply (P : Measure Tape) (x : List Bool) (A : Set Tape) :
   rw [measureReal_def, cond_apply (measurableSet_cyl x), ENNReal.toReal_mul, ENNReal.toReal_inv]
   rfl
 
+/-- Symmetry of conditional total variation `condVariation`. -/
+theorem condVariation_symm (P Q : Measure Tape) (x : List Bool) :
+    condVariation P Q x = condVariation Q P x := by
+  unfold condVariation
+  refine congrArg sSup (Set.ext fun r => ?_)
+  simp only [Set.mem_range]
+  exact ⟨fun ⟨A, hA⟩ => ⟨A, by rw [← hA, abs_sub_comm]⟩,
+    fun ⟨A, hA⟩ => ⟨A, by rw [← hA, abs_sub_comm]⟩⟩
+
+/-- Triangle inequality for conditional total variation `condVariation`. -/
+theorem condVariation_triangle (P Q₁ Q₂ : Measure Tape) (x : List Bool) :
+    condVariation Q₁ Q₂ x ≤ condVariation P Q₁ x + condVariation P Q₂ x := by
+  have hnonneg : 0 ≤ condVariation P Q₁ x + condVariation P Q₂ x :=
+    add_nonneg (condVariation_nonneg P Q₁ x) (condVariation_nonneg P Q₂ x)
+  refine Real.iSup_le (fun A => ?_) hnonneg
+  calc |Q₁[|cyl x].real A.1 - Q₂[|cyl x].real A.1|
+      ≤ |P[|cyl x].real A.1 - Q₁[|cyl x].real A.1| +
+          |P[|cyl x].real A.1 - Q₂[|cyl x].real A.1| := by
+        rw [abs_sub_comm (P[|cyl x].real A.1) (Q₁[|cyl x].real A.1)]
+        exact abs_sub_le _ _ _
+    _ ≤ condVariation P Q₁ x + condVariation P Q₂ x :=
+        add_le_add (abs_cond_sub_le_condVariation A.2) (abs_cond_sub_le_condVariation A.2)
+
 end Basic
 
 /-! ### The density and its cylinder averages -/

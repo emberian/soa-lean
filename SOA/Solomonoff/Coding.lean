@@ -460,6 +460,26 @@ example : ¬(PrefixMachine.pure false).Optimal := by
     simp [PrefixMachine.pure]
   exact absurd hlt (by rw [htop]; simp)
 
+/-- By Kraft's inequality (`tsum_twoPowNeg_KP_le_one`), any infinite injective family in a
+primcodable type `β` contains elements of arbitrarily high prefix complexity `≥ Δ`. -/
+theorem PrefixMachine.exists_KP_ge_of_injective {β : Type} [Primcodable β] (P : PrefixMachine β)
+    {fam : ℕ → β} (hinj : Function.Injective fam) (Δ : ℕ) :
+    ∃ n : ℕ, (Δ : ℕ∞) ≤ P.KP (fam n) := by
+  by_contra hall
+  push Not at hall
+  have hge : ∀ n : ℕ, (2⁻¹ : ℝ≥0∞) ^ Δ ≤ twoPowNeg (P.KP (fam n)) := fun n => by
+    simpa using twoPowNeg_antitone (hall n).le
+  have htop : (⊤ : ℝ≥0∞) = ∑' _ : ℕ, (2⁻¹ : ℝ≥0∞) ^ Δ :=
+    (ENNReal.tsum_const_eq_top_of_ne_zero (by simp)).symm
+  have hsum : ∑' n : ℕ, (2⁻¹ : ℝ≥0∞) ^ Δ ≤ 1 := by
+    calc ∑' n : ℕ, (2⁻¹ : ℝ≥0∞) ^ Δ
+        ≤ ∑' n : ℕ, twoPowNeg (P.KP (fam n)) := tsum_le_tsum hge
+      _ ≤ ∑' y : β, twoPowNeg (P.KP y) :=
+          tsum_comp_le_tsum_of_injective hinj (fun y => twoPowNeg (P.KP y))
+      _ ≤ 1 := P.tsum_twoPowNeg_KP_le_one
+  rw [← htop] at hsum
+  exact ENNReal.one_ne_top (top_le_iff.1 hsum)
+
 end SOA.Solomonoff
 
 #print axioms SOA.Solomonoff.PrefixMachine.KP_ofSemimeasure_le

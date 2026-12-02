@@ -90,6 +90,20 @@ end TimeBudget
 def wordTape {n : ℕ} (x : BitVec n) (i : ℕ) : Bool :=
   if i < n then x.getLsbD i else false
 
+/-- Tape-machine output command: halt returning `res` (`tag = 0`). -/
+def tapeHalt (res : ℕ) : ℕ := Nat.pair 0 res
+
+/-- Tape-machine output command: query bit `idx` and pass continuation `next` (`tag = 4 * idx + 1`). -/
+def tapeQuery (idx next : ℕ) : ℕ := Nat.pair (4 * idx + 1) next
+
+/-- Emit one bit and continue at the given register. -/
+def tapeEmit (bit : Bool) (next : ℕ) : ℕ := Nat.pair (2 + bit.toNat) next
+
+/-- Initial register tag for probability evaluation. -/
+abbrev evalMode : ℕ := 2
+/-- Register tag for sampling from the coin tape. -/
+abbrev sampleMode : ℕ := 3
+
 /-- Execute `c : Code` for up to `steps` rounds, each bounded by `Code.evaln fuel`, interacting
 with bit-tape `tape : ℕ → Bool` and output bit accumulator `acc : List Bool`:
 * `out.unpair.1 % 4 = 0`: halt and return `(acc, out.unpair.2)`;
@@ -156,13 +170,13 @@ theorem listToBitVec_wordTape {n : ℕ} (x : BitVec n) :
 
 /-- Dyadic probability output of `c` on `x : BitVec n` under budget `b` (`0` if non-halting). -/
 noncomputable def modelProb (b : TimeBudget) (n : ℕ) (c : Code) (x : BitVec n) : ℝ :=
-  match runTape b.evalSteps b.fuel c (wordTape x) (Nat.pair 2 n) [] with
+  match runTape b.evalSteps b.fuel c (wordTape x) (Nat.pair evalMode n) [] with
   | none => 0
   | some (_, out) => (out.unpair.1 : ℝ) / (2 : ℝ) ^ out.unpair.2
 
 /-- Sampled `n`-bit output of `c` on coin string `u : BitVec m` under budget `b`. -/
 def modelSample (b : TimeBudget) (n : ℕ) {m : ℕ} (c : Code) (u : BitVec m) : Option (BitVec n) :=
-  match runTape b.sampleSteps b.fuel c (wordTape u) (Nat.pair 3 (Nat.pair 0 n)) [] with
+  match runTape b.sampleSteps b.fuel c (wordTape u) (Nat.pair sampleMode (Nat.pair 0 n)) [] with
   | none => none
   | some (bits, _) => if bits.length = n then some (listToBitVec n bits) else none
 
@@ -172,10 +186,10 @@ def modelSample (b : TimeBudget) (n : ℕ) {m : ℕ} (c : Code) (u : BitVec m) :
 2. For some coin count `m ≤ b.sampleSteps`, `c` halts within `(b.sampleSteps, b.fuel)` on every
    `u : BitVec m` producing `y : BitVec n` whose exact pushforward under uniform `u ~ U_m` equals
    `modelProb b n c`. -/
-def IsTimeModel (b : TimeBudget) (n : ℕ) (c : Code) : Prop :=
-  (∀ x : BitVec n, (runTape b.evalSteps b.fuel c (wordTape x) (Nat.pair 2 n) []).isSome) ∧
-  (∑ x : BitVec n, modelProb b n c x = 1) ∧
-  ∃ m ≤ b.sampleSteps,
+structure IsTimeModel (b : TimeBudget) (n : ℕ) (c : Code) : Prop where
+  eval_halts : ∀ x : BitVec n, (runTape b.evalSteps b.fuel c (wordTape x) (Nat.pair evalMode n) []).isSome
+  sum_eq_one : ∑ x : BitVec n, modelProb b n c x = 1
+  sampler : ∃ m ≤ b.sampleSteps,
     (∀ u : BitVec m, (modelSample b n c u).isSome) ∧
     ∀ x : BitVec n,
       (((univ.filter fun u : BitVec m => modelSample b n c u = some x).card : ℝ) /
@@ -184,19 +198,19 @@ def IsTimeModel (b : TimeBudget) (n : ℕ) (c : Code) : Prop :=
 theorem modelProb_nonneg (b : TimeBudget) (n : ℕ) (c : Code) (x : BitVec n) :
     0 ≤ modelProb b n c x := by
   unfold modelProb
-  rcases runTape b.evalSteps b.fuel c (wordTape x) (Nat.pair 2 n) [] with _ | ⟨_, out⟩
+  rcases runTape b.evalSteps b.fuel c (wordTape x) (Nat.pair evalMode n) [] with _ | ⟨_, out⟩
   · exact le_rfl
   · dsimp only; positivity
 
 theorem modelProb_le_one {b : TimeBudget} {n : ℕ} {c : Code} (h : IsTimeModel b n c)
     (x : BitVec n) : modelProb b n c x ≤ 1 := by
-  rw [← h.2.1]
+  rw [← h.sum_eq_one]
   exact Finset.single_le_sum (fun y _ => modelProb_nonneg b n c y) (Finset.mem_univ x)
 
 theorem IsTimeModel.modelProb_eq_of_le {b₁ b₂ : TimeBudget} {n : ℕ} {c : Code}
     (h : IsTimeModel b₁ n c) (hb : b₁ ≤ b₂) (x : BitVec n) :
     modelProb b₂ n c x = modelProb b₁ n c x := by
-  obtain ⟨res, hres⟩ := Option.isSome_iff_exists.1 (h.1 x)
+  obtain ⟨res, hres⟩ := Option.isSome_iff_exists.1 (h.eval_halts x)
   have hres₂ := runTape_mono hb.1 hb.2.2 hres
   simp [modelProb, hres, hres₂]
 
@@ -206,15 +220,15 @@ theorem IsTimeModel.mono {b₁ b₂ : TimeBudget} {n : ℕ} {c : Code}
   have hprob_eq := h.modelProb_eq_of_le hb
   refine ⟨?_, ?_, ?_⟩
   · intro x
-    obtain ⟨res, hres⟩ := Option.isSome_iff_exists.1 (h.1 x)
+    obtain ⟨res, hres⟩ := Option.isSome_iff_exists.1 (h.eval_halts x)
     exact Option.isSome_iff_exists.2 ⟨res, runTape_mono hb.1 hb.2.2 hres⟩
-  · simp_rw [hprob_eq]; exact h.2.1
-  · obtain ⟨m, hm, hsamp_dom, hsamp_eq⟩ := h.2.2
+  · simp_rw [hprob_eq]; exact h.sum_eq_one
+  · obtain ⟨m, hm, hsamp_dom, hsamp_eq⟩ := h.sampler
     have hsamp_congr : ∀ u : BitVec m, modelSample b₂ n c u = modelSample b₁ n c u := by
       intro u
       have hdom := hsamp_dom u
       unfold modelSample at hdom ⊢
-      rcases hr : runTape b₁.sampleSteps b₁.fuel c (wordTape u) (Nat.pair 3 (Nat.pair 0 n)) []
+      rcases hr : runTape b₁.sampleSteps b₁.fuel c (wordTape u) (Nat.pair sampleMode (Nat.pair 0 n)) []
         with _ | ⟨bits, out⟩
       · rw [hr] at hdom; simp at hdom
       · rw [runTape_mono hb.2.1 hb.2.2 hr]
@@ -224,161 +238,134 @@ theorem IsTimeModel.mono {b₁ b₂ : TimeBudget} {n : ℕ} {c : Code}
 
 /-! ### 2. Explicit constant-size uniform distribution model (`unifCode`) -/
 
-/-- Primitive recursive step transition implementing `Unif(BitVec n)` in both evaluation (`mode = 2`)
-and coin-tape sampling (`mode = 3`, query return `0` or `1`). -/
-def unifStepFn (reg : ℕ) : ℕ :=
+/-- The public dimension parameter is `n` for an ordinary model and `pair m n` for a
+conditional one. The sampler reads the `n` coins beginning at offset `m`. -/
+private def dimensions (conditional : Bool) (param : ℕ) : ℕ × ℕ :=
+  bif conditional then param.unpair else (0, param)
+
+private def uniformStep (conditional : Bool) (reg : ℕ) : ℕ :=
   let mode := reg.unpair.1
   let pay := reg.unpair.2
-  if mode = 2 then
-    Nat.pair 0 (Nat.pair 1 pay)
-  else if mode = 3 then
-    let i := pay.unpair.1
-    let n := pay.unpair.2
-    if n ≤ i then Nat.pair 0 0
-    else Nat.pair (4 * i + 1) (Nat.pair i n)
-  else if mode = 0 then
-    let i := pay.unpair.1
-    let n := pay.unpair.2
-    Nat.pair 2 (Nat.pair 3 (Nat.pair (i + 1) n))
+  if mode = evalMode then tapeHalt (Nat.pair 1 (dimensions conditional pay).2)
   else
     let i := pay.unpair.1
-    let n := pay.unpair.2
-    Nat.pair 3 (Nat.pair 3 (Nat.pair (i + 1) n))
+    let dim := pay.unpair.2
+    let dims := dimensions conditional dim
+    if mode = sampleMode then
+      if dims.2 ≤ i then tapeHalt 0 else tapeQuery (dims.1 + i) pay
+    else tapeEmit (decide (mode ≠ 0)) (Nat.pair sampleMode (Nat.pair (i + 1) dim))
 
-theorem primrec_unifStepFn : Primrec unifStepFn := by
+private theorem primrec_uniformStep (conditional : Bool) : Primrec (uniformStep conditional) := by
   primrec_tac
 
-/-- Fixed constant-size `Nat.Partrec.Code` computing `unifStepFn`. -/
-noncomputable def unifCode : Code :=
-  Classical.choose (Code.exists_code.1 (Partrec.nat_iff.1 primrec_unifStepFn.to_comp.partrec))
+private noncomputable def uniformCode (conditional : Bool) : Code :=
+  Classical.choose (Code.exists_code.1 (Partrec.nat_iff.1 (primrec_uniformStep conditional).to_comp.partrec))
 
-theorem eval_unifCode (r : ℕ) : Code.eval unifCode r = Part.some (unifStepFn r) := by
-  have h := Classical.choose_spec
-    (Code.exists_code.1 (Partrec.nat_iff.1 primrec_unifStepFn.to_comp.partrec))
-  exact congrFun h r
+private theorem eval_uniformCode (conditional : Bool) (r : ℕ) :
+    Code.eval (uniformCode conditional) r = Part.some (uniformStep conditional r) :=
+  congrFun (Classical.choose_spec (Code.exists_code.1
+    (Partrec.nat_iff.1 (primrec_uniformStep conditional).to_comp.partrec))) r
 
-/-- Constant prefix-free length `c_1` of the uniform distribution code (`O(1)`, independent of `n`). -/
+/-- Fixed evaluator and sampler of the uniform source. -/
+noncomputable def unifCode : Code := uniformCode false
+
+/-- Fixed conditional uniform model. Its description is independent of both lengths. -/
+noncomputable def condUnifCode : Code := uniformCode true
+
 noncomputable def unifModelConst : ℕ := codeLen unifCode
 
-/-- Reachable registers of `unifCode` on dimension `n`. -/
-def unifRegs (n : ℕ) : Finset ℕ :=
-  {Nat.pair 2 n} ∪
-    (Finset.range (n + 1)).biUnion fun i =>
-      {Nat.pair 3 (Nat.pair i n), Nat.pair 0 (Nat.pair i n), Nat.pair 1 (Nat.pair i n)}
+private def uniformRegs (param n : ℕ) : Finset ℕ :=
+  {Nat.pair evalMode param} ∪ (range (n + 1)).biUnion fun i =>
+    {Nat.pair sampleMode (Nat.pair i param), Nat.pair 0 (Nat.pair i param), Nat.pair 1 (Nat.pair i param)}
 
-/-- Uniform `Code.evaln` fuel bound for `unifCode` across all registers in `unifRegs n`. -/
-noncomputable def unifFuelBound (n : ℕ) : ℕ :=
-  Classical.choose (Code.exists_evaln_finset eval_unifCode (unifRegs n))
+private noncomputable def uniformFuel (c : Bool) (param n : ℕ) : ℕ :=
+  Classical.choose (Code.exists_evaln_finset (eval_uniformCode c) (uniformRegs param n))
 
-theorem evaln_unifCode_of_mem_regs {n r fuel : ℕ} (hr : r ∈ unifRegs n)
-    (hf : unifFuelBound n ≤ fuel) :
-    Code.evaln fuel unifCode r = some (unifStepFn r) :=
-  Code.evaln_mono hf
-    (Classical.choose_spec (Code.exists_evaln_finset eval_unifCode (unifRegs n)) r hr)
+noncomputable def unifFuelBound (n : ℕ) : ℕ := uniformFuel false n n
 
-/-- Canonical polynomial-step budget on which `unifCode` implements `Unif(BitVec n)`. -/
-noncomputable def unifBudget (n : ℕ) : TimeBudget :=
-  ⟨1, 2 * n + 1, unifFuelBound n⟩
+noncomputable def unifBudget (n : ℕ) : TimeBudget := ⟨1, 2 * n + 1, unifFuelBound n⟩
 
-private theorem mem_unifRegs_eval (n : ℕ) : Nat.pair 2 n ∈ unifRegs n := by
-  simp [unifRegs]
+noncomputable def condUnifBudget (m n : ℕ) : TimeBudget :=
+  ⟨1, 2 * n + 1, uniformFuel true (Nat.pair m n) n⟩
 
-private theorem mem_unifRegs_loop {n i : ℕ} (hi : i ≤ n) (m : ℕ)
-    (hm : m = 3 ∨ m = 0 ∨ m = 1) :
-    Nat.pair m (Nat.pair i n) ∈ unifRegs n := by
-  rw [unifRegs, Finset.mem_union]
-  refine Or.inr (Finset.mem_biUnion.2 ⟨i, Finset.mem_range.2 (by omega), ?_⟩)
-  rcases hm with rfl | rfl | rfl <;> simp
+private theorem uniform_step {c : Bool} {param n reg fuel : ℕ} (hr : reg ∈ uniformRegs param n)
+    (hf : uniformFuel c param n ≤ fuel) :
+    Code.evaln fuel (uniformCode c) reg = some (uniformStep c reg) :=
+  Code.evaln_mono hf (Classical.choose_spec
+    (Code.exists_evaln_finset (eval_uniformCode c) (uniformRegs param n)) reg hr)
 
-private theorem runTape_unif_sample_loop (n : ℕ) {fuel : ℕ} (hf : unifFuelBound n ≤ fuel)
-    (tape : ℕ → Bool) :
+private theorem uniform_loop_reg {param n i tag : ℕ} (hi : i ≤ n)
+    (ht : tag = sampleMode ∨ tag = 0 ∨ tag = 1) :
+    Nat.pair tag (Nat.pair i param) ∈ uniformRegs param n := by
+  apply Finset.mem_union_right
+  refine Finset.mem_biUnion.mpr ⟨i, Finset.mem_range.mpr (by omega), ?_⟩
+  rcases ht with rfl | rfl | rfl <;> simp
+
+private theorem runTape_uniform_loop {c : Bool} {param m n fuel : ℕ}
+    (hd : dimensions c param = (m, n)) (hf : uniformFuel c param n ≤ fuel) (tape : ℕ → Bool) :
     ∀ k ≤ n, ∀ acc : List Bool,
-      runTape (2 * k + 1) fuel unifCode tape (Nat.pair 3 (Nat.pair (n - k) n)) acc =
-        some (acc ++ ((List.range k).map fun j => tape (n - k + j)), 0) := by
+      runTape (2 * k + 1) fuel (uniformCode c) tape (Nat.pair sampleMode (Nat.pair (n - k) param)) acc =
+        some (acc ++ ((List.range k).map fun j => tape (m + (n - k + j))), 0) := by
   intro k hk
   induction k with
   | zero =>
     intro acc
-    have hreg := evaln_unifCode_of_mem_regs (mem_unifRegs_loop le_rfl 3 (.inl rfl)) hf
-    simp only [Nat.sub_zero, runTape, hreg, unifStepFn, Nat.unpair_pair, le_rfl, ↓reduceIte]
-    simp
+    have he := uniform_step (uniform_loop_reg (param := param) (i := n) le_rfl (.inl rfl)) hf
+    simp [runTape, he, uniformStep, hd, tapeHalt, sampleMode, evalMode]
   | succ k ih =>
     intro acc
-    set i := n - (k + 1) with hi_def
-    have hi_lt : i < n := by omega
-    have hi_le : i ≤ n := hi_lt.le
-    have hstep1 : Code.evaln fuel unifCode (Nat.pair 3 (Nat.pair i n)) =
-        some (Nat.pair (4 * i + 1) (Nat.pair i n)) := by
-      rw [evaln_unifCode_of_mem_regs (mem_unifRegs_loop hi_le 3 (.inl rfl)) hf]
-      simp [unifStepFn, Nat.not_le.2 hi_lt]
-    have h2 : 2 * (k + 1) + 1 = (2 * k + 1) + 1 + 1 := by omega
-    rw [h2, runTape, hstep1]
-    simp only [Nat.unpair_pair, show (4 * i + 1) % 4 = 1 by omega,
-      show (4 * i + 1) / 4 = i by omega, one_ne_zero, ↓reduceIte]
-    have hnext_i : i + 1 = n - k := by omega
-    cases hb : tape i
-    · have hstep2 : Code.evaln fuel unifCode (Nat.pair 0 (Nat.pair i n)) =
-          some (Nat.pair 2 (Nat.pair 3 (Nat.pair (i + 1) n))) := by
-        rw [evaln_unifCode_of_mem_regs (mem_unifRegs_loop hi_le 0 (.inr (.inl rfl))) hf]
-        simp [unifStepFn]
-      rw [Bool.toNat_false, runTape, hstep2]
-      simp only [Nat.unpair_pair, show (2 : ℕ) % 4 = 2 by decide, OfNat.ofNat_ne_zero,
-        show (2 : ℕ) ≠ 1 by decide, ↓reduceIte, hnext_i]
-      rw [ih (by omega) (acc ++ [false])]
-      have hmap_eq : List.map (fun j => tape (n - k + j)) (List.range k) =
-          List.map ((fun j => tape (i + j)) ∘ Nat.succ) (List.range k) :=
-        List.map_congr_left fun a _ => by rw [Function.comp_apply]; exact congrArg tape (by omega)
-      rw [List.append_assoc, List.range_succ_eq_map, List.singleton_append, List.map_cons,
-        Nat.add_zero, hb, List.map_map, hmap_eq]
-    · have hstep2 : Code.evaln fuel unifCode (Nat.pair 1 (Nat.pair i n)) =
-          some (Nat.pair 3 (Nat.pair 3 (Nat.pair (i + 1) n))) := by
-        rw [evaln_unifCode_of_mem_regs (mem_unifRegs_loop hi_le 1 (.inr (.inr rfl))) hf]
-        simp [unifStepFn]
-      rw [Bool.toNat_true, runTape, hstep2]
-      simp only [Nat.unpair_pair, show (3 : ℕ) % 4 = 3 by decide, OfNat.ofNat_ne_zero,
-        show (3 : ℕ) ≠ 1 by decide, show (3 : ℕ) ≠ 2 by decide, ↓reduceIte, hnext_i]
-      rw [ih (by omega) (acc ++ [true])]
-      have hmap_eq : List.map (fun j => tape (n - k + j)) (List.range k) =
-          List.map ((fun j => tape (i + j)) ∘ Nat.succ) (List.range k) :=
-        List.map_congr_left fun a _ => by rw [Function.comp_apply]; exact congrArg tape (by omega)
-      rw [List.append_assoc, List.range_succ_eq_map, List.singleton_append, List.map_cons,
-        Nat.add_zero, hb, List.map_map, hmap_eq]
+    let i := n - (k + 1)
+    have hi : i < n := by dsimp [i]; omega
+    have hnext : i + 1 = n - k := by dsimp [i]; omega
+    have hquery := uniform_step (uniform_loop_reg (param := param) hi.le (.inl rfl)) hf
+    have hbit (b : Bool) : Code.evaln fuel (uniformCode c) (Nat.pair b.toNat (Nat.pair i param)) =
+        some (tapeEmit b (Nat.pair sampleMode (Nat.pair (i + 1) param))) := by
+      rw [uniform_step (uniform_loop_reg hi.le (by cases b <;> simp)) hf]
+      cases b <;> simp [uniformStep, evalMode, sampleMode]
+    change runTape (2 * (k + 1) + 1) _ _ _ (Nat.pair sampleMode (Nat.pair i param)) _ = _
+    rw [show 2 * (k + 1) + 1 = (2 * k + 1) + 1 + 1 by omega, runTape, hquery]
+    simp only [uniformStep, hd, Nat.unpair_pair, sampleMode, evalMode,
+      show (3 : ℕ) ≠ 2 by decide, ↓reduceIte, Nat.not_le.mpr hi, tapeQuery,
+      show (4 * (m + i) + 1) % 4 = 1 by omega, show (4 * (m + i) + 1) / 4 = m + i by omega,
+      one_ne_zero]
+    rw [runTape, hbit]
+    have hrest := ih (by omega) (acc ++ [tape (m + i)])
+    have hmap : (List.range k).map (fun j => tape (m + (n - k + j))) =
+        (List.range k).map ((fun j => tape (m + (i + j))) ∘ Nat.succ) :=
+      List.map_congr_left fun j _ => congrArg tape (by omega)
+    change _ = some (acc ++ (List.range (k+1)).map (fun j => tape (m + (i + j))), 0)
+    rw [List.range_succ_eq_map, List.map_cons, Nat.add_zero, List.map_map, ← hmap]
+    cases hb : tape (m + i) <;> simpa [tapeEmit, hnext, hb] using hrest
 
-/-- **`unifCode` is a valid `b`-time probabilistic model on `BitVec n`** whenever
-`unifBudget n ≤ b`, evaluating `modelProb b n unifCode x = 2^{-n}` and sampling `u ↦ u`. -/
+/-- Both uniform models return the dyadic weight and copy the designated coin block. -/
+private theorem uniform_runs {c : Bool} {param m n : ℕ} {b : TimeBudget}
+    (hd : dimensions c param = (m, n)) (hb : (⟨1, 2 * n + 1, uniformFuel c param n⟩ : TimeBudget) ≤ b)
+    (tape : ℕ → Bool) :
+    runTape b.evalSteps b.fuel (uniformCode c) tape (Nat.pair evalMode param) [] =
+      some ([], Nat.pair 1 n) ∧
+    runTape b.sampleSteps b.fuel (uniformCode c) tape (Nat.pair sampleMode (Nat.pair 0 param)) [] =
+      some ((List.range n).map (fun j => tape (m + j)), 0) := by
+  refine ⟨runTape_mono hb.1 le_rfl ?_, runTape_mono hb.2.1 le_rfl ?_⟩
+  · have he := uniform_step (by simp [uniformRegs] : Nat.pair evalMode param ∈ uniformRegs param n) hb.2.2
+    simp [runTape, he, uniformStep, hd, tapeHalt]
+  · simpa using runTape_uniform_loop hd hb.2.2 tape n le_rfl []
+
+private theorem uniform_fiber {n : ℕ} {sample : BitVec n → Option (BitVec n)}
+    (hs : ∀ u, sample u = some u) (x : BitVec n) :
+    (((univ.filter fun u => sample u = some x).card : ℝ) / 2 ^ n) = (2 : ℝ)⁻¹ ^ n := by
+  simp [hs, Finset.filter_eq', one_div, inv_pow]
+
 theorem isTimeModel_unifCode {n : ℕ} {b : TimeBudget} (hb : unifBudget n ≤ b) :
     IsTimeModel b n unifCode ∧ ∀ x : BitVec n, modelProb b n unifCode x = (2 : ℝ)⁻¹ ^ n := by
-  suffices h0 : IsTimeModel (unifBudget n) n unifCode ∧
-      ∀ x : BitVec n, modelProb (unifBudget n) n unifCode x = (2 : ℝ)⁻¹ ^ n by
-    obtain ⟨hm, hp⟩ := h0
-    exact ⟨hm.mono hb, fun x => (hm.modelProb_eq_of_le hb x).trans (hp x)⟩
-  have heval : ∀ x : BitVec n,
-      runTape 1 (unifFuelBound n) unifCode (wordTape x) (Nat.pair 2 n) [] =
-        some ([], Nat.pair 1 n) := by
-    intro x
-    have hreg := evaln_unifCode_of_mem_regs (mem_unifRegs_eval n) le_rfl
-    simp [runTape, hreg, unifStepFn]
-  have hprob : ∀ x : BitVec n, modelProb (unifBudget n) n unifCode x = (2 : ℝ)⁻¹ ^ n := by
-    intro x
-    simp [modelProb, unifBudget, heval x, one_div, inv_pow]
-  have hsamp : ∀ u : BitVec n, modelSample (unifBudget n) n unifCode u = some u := by
-    intro u
-    unfold modelSample unifBudget
-    dsimp only
-    have hloop := runTape_unif_sample_loop n le_rfl (wordTape u) n le_rfl []
-    simp only [Nat.sub_self, List.nil_append, zero_add] at hloop
-    rw [hloop]
-    simp [listToBitVec_wordTape]
-  refine ⟨⟨fun x => by simp [unifBudget, heval x], ?_, n, ?_, ?_, ?_⟩, hprob⟩
-  · simp_rw [hprob]
-    rw [Finset.sum_const, card_univ, card_bitVec, nsmul_eq_mul, Nat.cast_pow,
-      Nat.cast_ofNat, ← mul_pow, mul_inv_cancel₀ (by norm_num), one_pow]
-  · simp [unifBudget]; omega
-  · intro u; simp [hsamp u]
-  · intro x
-    simp_rw [hsamp, Option.some.injEq]
-    rw [Finset.filter_eq', ite_eq_left (Finset.mem_univ x), Finset.card_singleton, Nat.cast_one,
-      hprob x, one_div, inv_pow]
+  have hr (x : BitVec n) := uniform_runs (c := false) (param := n) rfl hb (wordTape x)
+  have hp (x : BitVec n) : modelProb b n unifCode x = (2 : ℝ)⁻¹ ^ n := by
+    simp [modelProb, unifCode, (hr x).1, one_div, inv_pow]
+  have hs (x : BitVec n) : modelSample b n unifCode x = some x := by
+    simp [modelSample, unifCode, (hr x).2, listToBitVec_wordTape]
+  refine ⟨⟨fun x => by rw [unifCode, (hr x).1]; rfl, ?_, n, ?_, fun x => by simp [hs], ?_⟩, hp⟩
+  · simpa only [hp, Dist.uniform_pmf] using (Dist.uniform n).sum_eq_one
+  · have := hb.2.1; change 2 * n + 1 ≤ _ at this; omega
+  · intro x; rw [hp]; exact uniform_fiber hs x
 
 /-! ### 3. Two-Part Time-Bounded MDL, Epiplexity, and Time-Bounded Entropy -/
 
@@ -532,7 +519,7 @@ theorem mdlT_anti {n : ℕ} {b₁ b₂ : TimeBudget} (hb : b₁ ≤ b₂) (X : D
 theorem shannonEntropy_le_timeEntropy {n : ℕ} {b : TimeBudget} (hb : unifBudget n ≤ b)
     (X : Dist (BitVec n)) : shannonEntropy X ≤ timeEntropy b X := by
   obtain ⟨hadm, -, -⟩ := mdlOptModel_spec X ⟨unifCode, admissibleModel_unifCode hb X⟩
-  exact shannonEntropy_le_crossEntropy X (modelProb_nonneg b n _) (le_of_eq hadm.1.2.1) hadm.2
+  exact shannonEntropy_le_crossEntropy X (modelProb_nonneg b n _) (le_of_eq hadm.1.sum_eq_one) hadm.2
 
 /-- **`2601.03220`, Lemma 15 (Maximum expected description length)**: for every random variable `X`
 on `BitVec n` and budget `unifBudget n ≤ b`, `S_b(X) + H_b(X) ≤ n + unifModelConst`. -/
@@ -776,10 +763,10 @@ theorem timeEntropy_prg_gt {k n : ℕ} {b : TimeBudget} {ε : ℝ} {G : BitVec k
             (Classical.propDecidable _)
     have hind : ∀ x : BitVec n,
         (if (2 : ℝ)⁻¹ ^ (n - t) ≤ P x then (1 : ℝ) else 0) =
-          (if pred (runTape b.evalSteps b.fuel cStar (wordTape x) (Nat.pair 2 n) [])
+          (if pred (runTape b.evalSteps b.fuel cStar (wordTape x) (Nat.pair evalMode n) [])
            then 1 else 0) := by
       intro x
-      obtain ⟨⟨bits, out⟩, hr⟩ := Option.isSome_iff_exists.1 (hadm.1.1 x)
+      obtain ⟨⟨bits, out⟩, hr⟩ := Option.isSome_iff_exists.1 (hadm.1.eval_halts x)
       simp [P, modelProb, pred, hr, @decide_eq_true_eq _ (Classical.propDecidable _)]
     set At := univ.filter fun x : BitVec n => (2 : ℝ)⁻¹ ^ (n - t) ≤ P x
     have hcard_At : (At.card : ℝ) * (2 : ℝ)⁻¹ ^ (n - t) ≤ 1 := by
@@ -787,7 +774,7 @@ theorem timeEntropy_prg_gt {k n : ℕ} {b : TimeBudget} {ε : ℝ} {G : BitVec k
           = ∑ _x ∈ At, (2 : ℝ)⁻¹ ^ (n - t) := by rw [Finset.sum_const, nsmul_eq_mul]
         _ ≤ ∑ x ∈ At, P x := Finset.sum_le_sum fun x hx => (Finset.mem_filter.1 hx).2
         _ ≤ ∑ x : BitVec n, P x := Finset.sum_le_univ_sum_of_nonneg (modelProb_nonneg b n cStar)
-        _ = 1 := hadm.1.2.1
+        _ = 1 := hadm.1.sum_eq_one
     have hunif_le : (Dist.uniform n).expect
         (fun x => if (2 : ℝ)⁻¹ ^ (n - t) ≤ P x then (1 : ℝ) else 0) ≤ (2 : ℝ)⁻¹ ^ t := by
       rw [Dist.expect_boole, Dist.probSet_uniform]
@@ -798,7 +785,7 @@ theorem timeEntropy_prg_gt {k n : ℕ} {b : TimeBudget} {ε : ℝ} {G : BitVec k
       calc ((At.card : ℝ) * (2 : ℝ)⁻¹ ^ (n - t)) * (2 : ℝ)⁻¹ ^ t
           ≤ 1 * (2 : ℝ)⁻¹ ^ t := mul_le_mul_of_nonneg_right hcard_At (by positivity)
         _ = (2 : ℝ)⁻¹ ^ t := one_mul _
-    have hadv := hprg.2.2 b.fuel cStar (Nat.pair 2 n) pred
+    have hadv := hprg.2.2 b.fuel cStar (Nat.pair evalMode n) pred
     simp_rw [← hind] at hadv
     linarith [(abs_le.1 hadv).2]
   have hexp_ge :
@@ -1047,12 +1034,6 @@ def decode : ℕ → ParityState
 
 end ParityState
 
-/-- Tape-machine output command: halt returning `res` (`tag = 0`). -/
-def tapeHalt (res : ℕ) : ℕ := Nat.pair 0 res
-
-/-- Tape-machine output command: query bit `idx` and pass continuation `next` (`tag = 4 * idx + 1`). -/
-def tapeQuery (idx next : ℕ) : ℕ := Nat.pair (4 * idx + 1) next
-
 /-- Encoded register `(lastBit, state)` matching `runTape`'s query continuation
 `Nat.pair bit.toNat next`. -/
 def parityReg (b : Bool) (st : ParityState) : ℕ := Nat.pair b.toNat st.encode
@@ -1195,23 +1176,23 @@ def pairTape {m n : ℕ} (x : BitVec m) (y : BitVec n) (i : ℕ) : Bool :=
 /-- Conditional probability `P(y | x)` evaluated by `c` under budget `b`. -/
 noncomputable def condModelProb (b : TimeBudget) (m n : ℕ) (c : Code)
     (x : BitVec m) (y : BitVec n) : ℝ :=
-  match runTape b.evalSteps b.fuel c (pairTape x y) (Nat.pair 2 (Nat.pair m n)) [] with
+  match runTape b.evalSteps b.fuel c (pairTape x y) (Nat.pair evalMode (Nat.pair m n)) [] with
   | none => 0
   | some (_, out) => (out.unpair.1 : ℝ) / (2 : ℝ) ^ out.unpair.2
 
 /-- Conditional sampler `Sample(x, u)` producing `y : BitVec n` from condition `x` and coins `u`. -/
 def condModelSample (b : TimeBudget) (m n : ℕ) {r : ℕ} (c : Code)
     (x : BitVec m) (u : BitVec r) : Option (BitVec n) :=
-  match runTape b.sampleSteps b.fuel c (pairTape x u) (Nat.pair 3 (Nat.pair 0 n)) [] with
+  match runTape b.sampleSteps b.fuel c (pairTape x u) (Nat.pair sampleMode (Nat.pair 0 (Nat.pair m n))) [] with
   | none => none
   | some (bits, _) => if bits.length = n then some (listToBitVec n bits) else none
 
 /-- **`b`-time conditional probabilistic model `P(Y | X)` (`2601.03220`, Definition 11)**. -/
-def IsCondTimeModel (b : TimeBudget) (m n : ℕ) (c : Code) : Prop :=
-  (∀ (x : BitVec m) (y : BitVec n),
-    (runTape b.evalSteps b.fuel c (pairTape x y) (Nat.pair 2 (Nat.pair m n)) []).isSome) ∧
-  (∀ x : BitVec m, ∑ y : BitVec n, condModelProb b m n c x y = 1) ∧
-  ∃ r ≤ b.sampleSteps,
+structure IsCondTimeModel (b : TimeBudget) (m n : ℕ) (c : Code) : Prop where
+  eval_halts : ∀ (x : BitVec m) (y : BitVec n),
+    (runTape b.evalSteps b.fuel c (pairTape x y) (Nat.pair evalMode (Nat.pair m n)) []).isSome
+  sum_eq_one : ∀ x : BitVec m, ∑ y : BitVec n, condModelProb b m n c x y = 1
+  sampler : ∃ r ≤ b.sampleSteps,
     (∀ (x : BitVec m) (u : BitVec r), (condModelSample b m n c x u).isSome) ∧
     ∀ (x : BitVec m) (y : BitVec n),
       (((univ.filter fun u : BitVec r => condModelSample b m n c x u = some y).card : ℝ) /
@@ -1220,14 +1201,14 @@ def IsCondTimeModel (b : TimeBudget) (m n : ℕ) (c : Code) : Prop :=
 theorem condModelProb_nonneg (b : TimeBudget) (m n : ℕ) (c : Code) (x : BitVec m) (y : BitVec n) :
     0 ≤ condModelProb b m n c x y := by
   unfold condModelProb
-  rcases runTape b.evalSteps b.fuel c (pairTape x y) (Nat.pair 2 (Nat.pair m n)) []
+  rcases runTape b.evalSteps b.fuel c (pairTape x y) (Nat.pair evalMode (Nat.pair m n)) []
     with _ | ⟨_, out⟩
   · exact le_rfl
   · dsimp only; positivity
 
 theorem condModelProb_le_one {b : TimeBudget} {m n : ℕ} {c : Code} (h : IsCondTimeModel b m n c)
     (x : BitVec m) (y : BitVec n) : condModelProb b m n c x y ≤ 1 := by
-  rw [← h.2.1 x]
+  rw [← h.sum_eq_one x]
   exact Finset.single_le_sum (fun y' _ => condModelProb_nonneg b m n c x y') (Finset.mem_univ y)
 
 /-- Admissible conditional `b`-time models for a joint distribution `XY` on `BitVec m × BitVec n`. -/
@@ -1235,6 +1216,31 @@ def AdmissibleCondModel (b : TimeBudget) {m n : ℕ} (XY : Dist (BitVec m × Bit
     (c : Code) : Prop :=
   IsCondTimeModel b m n c ∧ ∀ xy : BitVec m × BitVec n,
     0 < XY.pmf xy → 0 < condModelProb b m n c xy.1 xy.2
+
+/-- Every condition induces the uniform output distribution once the budget suffices
+to read and emit its coin block. -/
+theorem isCondTimeModel_condUnifCode {m n : ℕ} {b : TimeBudget} (hb : condUnifBudget m n ≤ b) :
+    IsCondTimeModel b m n condUnifCode ∧
+      ∀ x y, condModelProb b m n condUnifCode x y = (2 : ℝ)⁻¹ ^ n := by
+  have hd : dimensions true (Nat.pair m n) = (m, n) := Nat.unpair_pair ..
+  have hr (x : BitVec m) (y : BitVec n) := uniform_runs hd hb (pairTape x y)
+  have hp (x : BitVec m) (y : BitVec n) :
+      condModelProb b m n condUnifCode x y = (2 : ℝ)⁻¹ ^ n := by
+    simp [condModelProb, condUnifCode, (hr x y).1, one_div, inv_pow]
+  have hs (x : BitVec m) (u : BitVec n) : condModelSample b m n condUnifCode x u = some u := by
+    have hcoin (j : ℕ) : pairTape x u (m + j) = wordTape u j := by simp [pairTape, wordTape]
+    simp [condModelSample, condUnifCode, (hr x u).2, hcoin, listToBitVec_wordTape]
+  refine ⟨⟨fun x y => by rw [condUnifCode, (hr x y).1]; rfl, ?_, n, ?_,
+    fun x u => by simp [hs], ?_⟩, hp⟩
+  · intro x; simpa only [hp, Dist.uniform_pmf] using (Dist.uniform n).sum_eq_one
+  · have := hb.2.1; change 2 * n + 1 ≤ _ at this; omega
+  · intro x y; rw [hp]; exact uniform_fiber (hs x) y
+
+theorem admissibleCondModel_condUnifCode {m n : ℕ} {b : TimeBudget}
+    (hb : condUnifBudget m n ≤ b) (XY : Dist (BitVec m × BitVec n)) :
+    AdmissibleCondModel b XY condUnifCode := by
+  obtain ⟨hm, hp⟩ := isCondTimeModel_condUnifCode hb
+  exact ⟨hm, fun xy _ => by rw [hp]; positivity⟩
 
 /-- Conditional cross-entropy `E_{(x, y) ~ XY}[-log₂ P(y | x)]`. -/
 noncomputable def condCrossEntropy {m n : ℕ} (XY : Dist (BitVec m × BitVec n))
@@ -1246,23 +1252,25 @@ noncomputable def condMdlScore (b : TimeBudget) {m n : ℕ} (XY : Dist (BitVec m
     (c : Code) : ℝ :=
   (codeLen c : ℝ) + condCrossEntropy XY (condModelProb b m n c)
 
+/-- An admissible conditional model minimizes MDL, with ties resolved by shortest code. -/
 theorem exists_condMdlMinimizer {m n : ℕ} {b : TimeBudget} (XY : Dist (BitVec m × BitVec n))
     (hne : ∃ c₀, AdmissibleCondModel b XY c₀) :
     ∃ cStar : Code, AdmissibleCondModel b XY cStar ∧
-      ∀ c, AdmissibleCondModel b XY c → condMdlScore b XY cStar ≤ condMdlScore b XY c := by
-  obtain ⟨cStar, hcStar, hmin, -⟩ := exists_code_mdlMinimizer
+      (∀ c, AdmissibleCondModel b XY c → condMdlScore b XY cStar ≤ condMdlScore b XY c) ∧
+      (∀ c, AdmissibleCondModel b XY c → condMdlScore b XY c ≤ condMdlScore b XY cStar →
+        codeLen cStar ≤ codeLen c) :=
+  exists_code_mdlMinimizer
     (P := AdmissibleCondModel b XY)
     (loss := fun c => condCrossEntropy XY (condModelProb b m n c))
     (fun _ hc => crossEntropy_nonneg XY hc.2 (fun xy => condModelProb_le_one hc.1 xy.1 xy.2))
     hne
-  exact ⟨cStar, hcStar, hmin⟩
 
 open Classical in
 /-- Canonical conditional MDL minimizer for `XY`. -/
 noncomputable def condMdlOptModel (b : TimeBudget) {m n : ℕ}
     (XY : Dist (BitVec m × BitVec n)) : Code :=
   if h : ∃ c₀, AdmissibleCondModel b XY c₀ then Classical.choose (exists_condMdlMinimizer XY h)
-  else unifCode
+  else condUnifCode
 
 /-- Conditional epiplexity `S_b(Y | X)` (`2601.03220`, Definition 11). -/
 noncomputable def condEpiplexity (b : TimeBudget) {m n : ℕ}
@@ -1277,13 +1285,16 @@ noncomputable def condTimeEntropy (b : TimeBudget) {m n : ℕ}
 theorem condMdlOptModel_spec {m n : ℕ} {b : TimeBudget} (XY : Dist (BitVec m × BitVec n))
     (hne : ∃ c₀, AdmissibleCondModel b XY c₀) :
     AdmissibleCondModel b XY (condMdlOptModel b XY) ∧
-      ∀ c, AdmissibleCondModel b XY c →
-        condMdlScore b XY (condMdlOptModel b XY) ≤ condMdlScore b XY c := by
+      (∀ c, AdmissibleCondModel b XY c →
+        condMdlScore b XY (condMdlOptModel b XY) ≤ condMdlScore b XY c) ∧
+      (∀ c, AdmissibleCondModel b XY c →
+        condMdlScore b XY c ≤ condMdlScore b XY (condMdlOptModel b XY) →
+        condEpiplexity b XY ≤ codeLen c) := by
   classical
   have h := Classical.choose_spec (exists_condMdlMinimizer XY hne)
   have heq : condMdlOptModel b XY = Classical.choose (exists_condMdlMinimizer XY hne) := by
     unfold condMdlOptModel; exact dite_eq_left hne
-  simpa only [heq] using h
+  simpa only [condEpiplexity, heq] using h
 
 /-- Forward joint distribution `(X, f(X))` for `X ~ Unif(BitVec n)`. -/
 noncomputable def forwardGraphDist {n : ℕ} (f : BitVec n → BitVec n) :
@@ -1302,16 +1313,16 @@ structure IsOWP (b : TimeBudget) (δ : ℝ) {n : ℕ} (f : BitVec n → BitVec n
   cFwd : Code
   fwd_model : IsCondTimeModel b n n cFwd
   fwd_exact : ∀ x : BitVec n, condModelProb b n n cFwd x (f x) = 1
-  rev_nonempty : ∃ c₀, AdmissibleCondModel b (reverseGraphDist f) c₀
   hard_invert : ∀ c : Code, IsCondTimeModel b n n c →
     (Dist.uniform n).expect (fun x => condModelProb b n n c (f x) x) ≤ δ
 
 /-- **`2601.03220`, Theorem 25 (One-Way Permutations Break Time-Bounded Symmetry of Information)**:
 for a `(b, δ)`-one-way permutation `f : BitVec n → BitVec n` (`X = U_n`, `Y = f(X)`), whenever
-`log₂(1 / δ) > unifModelConst + codeLen f.cFwd + Δ`,
+`log₂(1 / δ) > unifModelConst + codeLen howp.cFwd + Δ`,
 `H_b(X | Y) + H_b(Y) > H_b(Y | X) + H_b(X) + Δ`. -/
 theorem owp_breaks_symmetry_of_information {n : ℕ} {b : TimeBudget} {δ Δ : ℝ}
-    {f : BitVec n → BitVec n} (hb : unifBudget n ≤ b) (howp : IsOWP b δ f)
+    {f : BitVec n → BitVec n} (hb : unifBudget n ≤ b) (hcond : condUnifBudget n n ≤ b)
+    (howp : IsOWP b δ f)
     (hgap : unifModelConst + codeLen howp.cFwd + Δ < Real.logb 2 (1 / δ)) :
     condTimeEntropy b (forwardGraphDist f) + timeEntropy b (Dist.uniform n) + Δ <
       condTimeEntropy b (reverseGraphDist f) + timeEntropy b ((Dist.uniform n).map f) := by
@@ -1332,7 +1343,7 @@ theorem owp_breaks_symmetry_of_information {n : ℕ} {b : TimeBudget} {δ Δ : �
     rw [howp.fwd_exact x]
     exact zero_lt_one
   have hHY_given_X : condTimeEntropy b (forwardGraphDist f) ≤ codeLen howp.cFwd := by
-    obtain ⟨-, hmin_fwd⟩ := condMdlOptModel_spec (forwardGraphDist f) ⟨howp.cFwd, hfwd_adm⟩
+    obtain ⟨-, hmin_fwd, -⟩ := condMdlOptModel_spec (forwardGraphDist f) ⟨howp.cFwd, hfwd_adm⟩
     have hle := hmin_fwd howp.cFwd hfwd_adm
     have hloss_zero : condCrossEntropy (forwardGraphDist f)
         (condModelProb b n n howp.cFwd) = 0 := by
@@ -1348,7 +1359,8 @@ theorem owp_breaks_symmetry_of_information {n : ℕ} {b : TimeBudget} {δ Δ : �
       Nat.cast_nonneg _
     unfold condTimeEntropy
     linarith
-  obtain ⟨hcRev_adm, -⟩ := condMdlOptModel_spec (reverseGraphDist f) howp.rev_nonempty
+  obtain ⟨hcRev_adm, -⟩ := condMdlOptModel_spec (reverseGraphDist f)
+    ⟨condUnifCode, admissibleCondModel_condUnifCode hcond _⟩
   set cRev := condMdlOptModel b (reverseGraphDist f)
   have hϕ_pos : ∀ x : BitVec n, 0 < condModelProb b n n cRev (f x) x := by
     intro x
@@ -1382,7 +1394,7 @@ theorem owp_violates_bayes {n : ℕ} {b : TimeBudget} {δ ε : ℝ} {f : BitVec 
     (howp : IsOWP b δ f)
     {P₁ P₂ : BitVec n → ℝ} {P₂₁ : BitVec n → BitVec n → ℝ} {cRev : Code}
     (hP₁_pos : ∀ x, 0 < P₁ x)
-    (hP₂_nonneg : ∀ y, 0 ≤ P₂ y) (hP₂_sum : ∑ y, P₂ y = 1) (hP₂_pos : ∀ y, 0 < P₂ y)
+    (hP₂_sum : ∑ y, P₂ y = 1) (hP₂_pos : ∀ y, 0 < P₂ y)
     (hP₂₁_pos : ∀ x, 0 < P₂₁ x (f x))
     (hcRev : IsCondTimeModel b n n cRev)
     (hcRev_pos : ∀ x, 0 < condModelProb b n n cRev (f x) x)
@@ -1398,7 +1410,7 @@ theorem owp_violates_bayes {n : ℕ} {b : TimeBudget} {δ ε : ℝ} {f : BitVec 
       change _ = ((Dist.uniform n).map f).expect (fun y => -Real.logb 2 (P₂ y))
       rw [Dist.expect_map]; rfl
     rw [heq, Dist.map_bijective_uniform howp.bijective]
-    have := shannonEntropy_le_crossEntropy (Dist.uniform n) hP₂_nonneg hP₂_sum.le
+    have := shannonEntropy_le_crossEntropy (Dist.uniform n) (fun y => (hP₂_pos y).le) hP₂_sum.le
       (fun y _ => hP₂_pos y)
     rwa [shannonEntropy_uniform] at this
   have hjensen := logb_inv_expect_le_expect_neg_logb (Dist.uniform n) hcRev_pos
@@ -1462,8 +1474,6 @@ theorem owp_violates_bayes {n : ℕ} {b : TimeBudget} {δ ε : ℝ} {f : BitVec 
 
 end SOA.Bounded
 
-#print axioms SOA.Bounded.Dist.equivPMF
-#print axioms SOA.Bounded.pinsker_klDiv2
 #print axioms SOA.Bounded.epiplexity_add_timeEntropy_le
 #print axioms SOA.Bounded.le_timeEntropy_uniform
 #print axioms SOA.Bounded.timeEntropy_uniform_le
@@ -1478,13 +1488,3 @@ end SOA.Bounded
 #print axioms SOA.Bounded.not_isTapePRG_parityPRG_four
 #print axioms SOA.Bounded.owp_breaks_symmetry_of_information
 #print axioms SOA.Bounded.owp_violates_bayes
-#print axioms SOA.Bounded.timeSoph_le_const
-#print axioms SOA.Bounded.partialSoph_le_const
-#print axioms SOA.Bounded.timeSoph_zero_eq_top
-#print axioms SOA.Bounded.logicalDepth_map_le
-#print axioms SOA.Bounded.logicalDepth_slow_growth
-#print axioms SOA.Bounded.optimal_progPrefixMachine
-#print axioms SOA.Bounded.progKP_le_KP_add
-#print axioms SOA.Bounded.KP_le_progKP_add
-#print axioms SOA.Bounded.progKP_equiv_KP
-#print axioms SOA.Bounded.card_deep_seeds_lt

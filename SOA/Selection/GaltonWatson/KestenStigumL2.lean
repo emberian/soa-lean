@@ -40,6 +40,29 @@ noncomputable def perronLimit {Ω : Type*} [mΩ : MeasurableSpace Ω] (Z : ℕ �
     (ℱ : Filtration ℕ mΩ) (P : Measure Ω) (r : ℝ) (v : T → ℝ) : Ω → ℝ :=
   ℱ.limitProcess (perronMartingale Z r v) P
 
+omit [DecidableEq T] in
+/-- Pairing the expected offspring vector with the right Perron vector multiplies
+the parental reproductive value by the Perron root. -/
+theorem sum_vecMul_mul_right_eq {M : Matrix T T ℝ} {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (x : T → ℝ) :
+    ∑ t, (∑ s, x s * M s t) * v t = r * ∑ s, x s * v s := by
+  change (x ᵥ* M) ⬝ᵥ v = r * (x ⬝ᵥ v)
+  rw [← dotProduct_mulVec, htr.mulVec_eq, dotProduct_smul, smul_eq_mul]
+
+/-- Fatou transfers a uniform integral bound for a continuous real observable to an
+almost-sure limit. Taking the positive part permits signed observables. -/
+theorem lintegral_ofReal_ae_tendsto_le {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω}
+    {X : ℕ → Ω → ℝ} {Y : Ω → ℝ} (φ : ℝ → ℝ) (hφ : Continuous φ)
+    (hmeas : ∀ n, AEMeasurable (X n) P) (hlim : ∀ᵐ ω ∂P, Tendsto (fun n => X n ω) atTop (𝓝 (Y ω)))
+    {B : ℝ≥0∞} (hb : ∀ n, ∫⁻ ω, ENNReal.ofReal (φ (X n ω)) ∂P ≤ B) :
+    ∫⁻ ω, ENNReal.ofReal (φ (Y ω)) ∂P ≤ B := by
+  let F n ω := ENNReal.ofReal (φ (X n ω))
+  have hF : ∀ n, AEMeasurable (F n) P := fun n =>
+    (ENNReal.continuous_ofReal.comp hφ).measurable.comp_aemeasurable (hmeas n)
+  calc _ = ∫⁻ ω, liminf (fun n => F n ω) atTop ∂P := lintegral_congr_ae (hlim.mono fun _ hω =>
+      (((ENNReal.continuous_ofReal.comp hφ).tendsto _).comp hω).liminf_eq.symm)
+    _ ≤ _ := (lintegral_liminf_le' hF).trans (liminf_le_of_frequently_le' (Frequently.of_forall hb))
+
 namespace MultitypeGW
 
 variable {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
@@ -88,15 +111,7 @@ theorem martingale_perronMartingale (hZ : MultitypeGW T Z ℱ P M) {r : ℝ} {v 
       simp only [Pi.smul_apply, smul_eq_mul, hω, mul_comm]
     filter_upwards [h1, eventually_all.2 h2] with ω hω1 hω2
     rw [hω1]
-    simp only [Finset.sum_apply, hω2, sum_mul]
-    rw [Finset.sum_comm, mul_sum]
-    refine sum_congr rfl fun s _ => ?_
-    have hrv := congrFun htr.mulVec_eq s
-    simp only [mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at hrv
-    calc ∑ t, (Z n ω s : ℝ) * M s t * v t
-        = (Z n ω s : ℝ) * ∑ t, M s t * v t := by
-            rw [mul_sum]; exact sum_congr rfl fun _ _ => by ring
-      _ = r * ((Z n ω s : ℝ) * v s) := by rw [hrv]; ring
+    simpa only [Finset.sum_apply, hω2] using sum_vecMul_mul_right_eq htr (fun s => (Z n ω s : ℝ))
   have hdiv : (perronMartingale Z r v (n + 1)) =
       (r ^ (n + 1))⁻¹ • fun ω => ∑ t, (Z (n + 1) ω t : ℝ) * v t := by
     ext ω; simp [perronMartingale, div_eq_inv_mul]
@@ -152,24 +167,14 @@ theorem integrable_perronLimit (hZ : MultitypeGW T Z ℱ P M) {r : ℝ} {v w : T
     (ℱ.stronglyMeasurable_limitProcess.mono (iSup_le ℱ.le)).aestronglyMeasurable
   refine ⟨hmeas, ?_⟩
   rw [hasFiniteIntegral_iff_ofReal (hZ.ae_nonneg_perronLimit htr)]
-  let F : ℕ → Ω → ℝ≥0∞ := fun n ω => ENNReal.ofReal (W n ω)
-  have hF_meas : ∀ n, AEMeasurable (F n) P := fun n =>
-    ENNReal.measurable_ofReal.comp_aemeasurable
-      (((hZ.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).measurable.aemeasurable)
-  have hF_lim : ∀ᵐ ω ∂P, liminf (fun n => F n ω) atTop = ENNReal.ofReal (Wlim ω) := by
-    filter_upwards [hZ.ae_tendsto_perronMartingale htr] with ω hω
-    exact ((ENNReal.continuous_ofReal.tendsto _).comp hω).liminf_eq
-  have hF_lint : ∀ n, ∫⁻ ω, F n ω ∂P ≤ ENNReal.ofReal (∫ ω, W 0 ω ∂P) := fun n => by
-    rw [← ofReal_integral_eq_lintegral_ofReal (hZ.integrable_perronMartingale r v n)
-      (ae_of_all _ (perronMartingale_nonneg Z htr.pos htr.right_pos n)),
-      hZ.integral_perronMartingale_eq htr n]
-  calc ∫⁻ ω, ENNReal.ofReal (Wlim ω) ∂P
-      = ∫⁻ ω, liminf (fun n => F n ω) atTop ∂P :=
-        lintegral_congr_ae (hF_lim.mono fun _ h => h.symm)
-    _ ≤ liminf (fun n => ∫⁻ ω, F n ω ∂P) atTop := lintegral_liminf_le' hF_meas
-    _ ≤ ENNReal.ofReal (∫ ω, W 0 ω ∂P) :=
-        liminf_le_of_frequently_le' (Frequently.of_forall hF_lint)
-    _ < ∞ := ENNReal.ofReal_lt_top
+  refine lt_of_le_of_lt (b := ENNReal.ofReal (∫ ω, W 0 ω ∂P)) ?_ ENNReal.ofReal_lt_top
+  apply lintegral_ofReal_ae_tendsto_le id continuous_id
+    (fun n => ((hZ.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).measurable.aemeasurable)
+    (hZ.ae_tendsto_perronMartingale htr) (B := ENNReal.ofReal (∫ ω, W 0 ω ∂P))
+  intro n
+  simp only [id_eq]
+  exact le_of_eq (by rw [← ofReal_integral_eq_lintegral_ofReal (hZ.integrable_perronMartingale r v n)
+    (ae_of_all _ (perronMartingale_nonneg Z htr.pos htr.right_pos n)), hZ.integral_perronMartingale_eq htr n])
 
 /-- Expected total population bound `∑ s, E[Z n s] ≤ C * r ^ n` for any `MultitypeGW`. -/
 theorem sum_integral_Z_le [Nonempty T] (hZ : MultitypeGW T Z ℱ P M)
@@ -205,355 +210,9 @@ theorem perronLimit_ae_eq_zero_of_lt_one [Nonempty T] (hZ : MultitypeGW T Z ℱ 
 
 end MultitypeGW
 
-/-! #### Supercritical $L^2$ Martingale Convergence, Survival, & Kesten–Stigum -/
+section PerronRemainder
 
-namespace BoundedVarianceGW
-
-variable {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-  {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-
-omit [DecidableEq T] [IsProbabilityMeasure P] in
-theorem sq_integrable_perronMartingale (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    (r : ℝ) (v : T → ℝ) (n : ℕ) :
-    Integrable (fun ω => (perronMartingale Z r v n ω) ^ 2) P := by
-  have hsum : Integrable (fun ω => (∑ t, (Z n ω t : ℝ) * v t) ^ 2) P :=
-    integrable_finset_sum_sq univ
-      (fun t _ => ((hB.measurable_Z_real n t).mul_const (v t)).aestronglyMeasurable)
-      (fun t _ => by
-        have : (fun ω => ((Z n ω t : ℝ) * v t) ^ 2) = fun ω => (v t) ^ 2 * (Z n ω t : ℝ) ^ 2 := by
-          ext ω; ring
-        rw [this]; exact (hB.sq_integrable n t).const_mul _)
-  have : (fun ω => (perronMartingale Z r v n ω) ^ 2) =
-      fun ω => (r ^ n)⁻¹ ^ 2 * (∑ t, (Z n ω t : ℝ) * v t) ^ 2 := by
-    ext ω; simp [perronMartingale, div_eq_inv_mul, mul_pow]
-  rw [this]
-  exact hsum.const_mul _
-
-/-- **Geometric $L^2$ decay of Perron martingale increments**:
-`E[(W_{n+1} - W_n)²] ≤ K * (r⁻¹) ^ n`. -/
-theorem increment_sq_le [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (n : ℕ) :
-    ∫ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ∂P ≤
-      ((Fintype.card T : ℝ) * (∑ t, (v t) ^ 2) * σSq *
-        (((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) / r ^ 2) *
-        (r⁻¹) ^ n := by
-  have hdiff : ∀ ω, perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω =
-      (∑ t, v t * ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t)) / r ^ (n + 1) := by
-    intro ω
-    have hrv : ∑ t, (∑ s, (Z n ω s : ℝ) * M s t) * v t = r * ∑ s, (Z n ω s : ℝ) * v s := by
-      simp only [sum_mul]
-      rw [Finset.sum_comm, mul_sum]
-      refine sum_congr rfl fun s _ => ?_
-      have hs := congrFun htr.mulVec_eq s
-      simp only [mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at hs
-      calc ∑ t, (Z n ω s : ℝ) * M s t * v t
-          = (Z n ω s : ℝ) * ∑ t, M s t * v t := by
-              rw [mul_sum]; exact sum_congr rfl fun _ _ => by ring
-        _ = r * ((Z n ω s : ℝ) * v s) := by rw [hs]; ring
-    simp only [perronMartingale, mul_sub, sum_sub_distrib]
-    have h1 : ∑ t, v t * (Z (n + 1) ω t : ℝ) = ∑ t, (Z (n + 1) ω t : ℝ) * v t :=
-      sum_congr rfl fun _ _ => mul_comm _ _
-    have h2 : ∑ t, v t * ∑ s, (Z n ω s : ℝ) * M s t = r * ∑ s, (Z n ω s : ℝ) * v s := by
-      rw [← hrv]; exact sum_congr rfl fun _ _ => mul_comm _ _
-    rw [h1, h2, sub_div, pow_succ', mul_div_mul_left _ _ htr.pos.ne']
-  have hcs : ∀ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ≤
-      ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
-        ∑ t, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2 := by
-    intro ω
-    rw [hdiff ω, div_pow]
-    have h1 := sum_mul_sq_le_sq_mul_sq univ v
-      (fun t => (Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t)
-    calc (∑ t, v t * ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t)) ^ 2 / (r ^ (n + 1)) ^ 2
-        ≤ ((∑ t, (v t) ^ 2) * ∑ t, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2) /
-            (r ^ (n + 1)) ^ 2 :=
-          div_le_div_of_nonneg_right h1 (sq_nonneg _)
-      _ = _ := by ring
-  have hint_lhs : Integrable (fun ω =>
-      (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2) P :=
-    integrable_sub_sq
-      (((hB.stronglyAdapted_perronMartingale r v (n + 1)).mono (ℱ.le _)
-        ).aestronglyMeasurable)
-      (((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).aestronglyMeasurable)
-      (hB.sq_integrable_perronMartingale r v (n + 1))
-      (hB.sq_integrable_perronMartingale r v n)
-  have hint_term : ∀ t, Integrable (fun ω =>
-      ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2) P := fun t =>
-    integrable_sub_sq (hB.measurable_Z_real (n + 1) t).aestronglyMeasurable
-      (Finset.aestronglyMeasurable_fun_sum univ fun s _ =>
-        ((hB.measurable_Z_real n s).mul_const _).aestronglyMeasurable)
-      (hB.sq_integrable (n + 1) t)
-      (integrable_finset_sum_sq univ
-        (fun s _ => ((hB.measurable_Z_real n s).mul_const _).aestronglyMeasurable)
-        (fun s _ => by
-          have : (fun ω => ((Z n ω s : ℝ) * M s t) ^ 2) =
-              fun ω => (M s t) ^ 2 * (Z n ω s : ℝ) ^ 2 := by ext ω; ring
-          rw [this]; exact (hB.sq_integrable n s).const_mul _))
-  have hint_rhs : Integrable (fun ω =>
-      ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
-        ∑ t, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2) P :=
-    (integrable_finsetSum _ fun t _ => hint_term t).const_mul _
-  have h1 := integral_mono hint_lhs hint_rhs hcs
-  rw [integral_const_mul, integral_finsetSum _ fun t _ => hint_term t] at h1
-  have h2 : ∑ t, ∫ ω, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2 ∂P ≤
-      (Fintype.card T : ℝ) * (σSq * ∑ s, ∫ ω, (Z n ω s : ℝ) ∂P) := by
-    simpa using sum_le_card_nsmul univ _ _ fun t _ => hB.step_sq_le n t
-  have h3 := hB.sum_integral_Z_le htr n
-  have hv2_nn : 0 ≤ (∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2 :=
-    div_nonneg (sum_nonneg fun _ _ => sq_nonneg _) (sq_nonneg _)
-  have hr0 : r ≠ 0 := htr.pos.ne'
-  have hrn : r ^ n ≠ 0 := pow_ne_zero n hr0
-  calc ∫ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ∂P
-      ≤ ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
-          ((Fintype.card T : ℝ) * (σSq * ∑ s, ∫ ω, (Z n ω s : ℝ) ∂P)) :=
-        h1.trans (mul_le_mul_of_nonneg_left h2 hv2_nn)
-    _ ≤ ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
-          ((Fintype.card T : ℝ) *
-            (σSq * ((((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) * r ^ n))) :=
-        mul_le_mul_of_nonneg_left
-          (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left h3 hB.σSq_nonneg)
-            (Nat.cast_nonneg _)) hv2_nn
-    _ = ((Fintype.card T : ℝ) * (∑ t, (v t) ^ 2) * σSq *
-          (((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) / r ^ 2) *
-          (r⁻¹) ^ n := by
-        rw [inv_pow, pow_succ]
-        field_simp [hr0, hrn]
-        ring
-
-theorem summable_increment_sq [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
-    Summable fun n : ℕ =>
-      ∫ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ∂P := by
-  have hgeom : Summable fun n : ℕ =>
-      ((Fintype.card T : ℝ) * (∑ t, (v t) ^ 2) * σSq *
-        (((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) / r ^ 2) *
-        (r⁻¹) ^ n :=
-    (summable_geometric_of_lt_one (inv_nonneg.2 htr.pos.le) (inv_lt_one_of_one_lt₀ hr)).mul_left _
-  exact Summable.of_nonneg_of_le (fun _ => integral_nonneg fun _ => sq_nonneg _)
-    (hB.increment_sq_le htr) hgeom
-
-omit [DecidableEq T] in
-/-- **Pythagorean $L^2$ orthogonality of Perron martingale increments**: for `n ≤ m`,
-`E[(W_m - W_n)²] = ∑ k ∈ Ico n m, E[(W_{k+1} - W_k)²]`. -/
-theorem integral_sub_sq_eq_sum_Ico (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) {n m : ℕ} (hnm : n ≤ m) :
-    ∫ ω, (perronMartingale Z r v m ω - perronMartingale Z r v n ω) ^ 2 ∂P =
-      ∑ k ∈ Finset.Ico n m,
-        ∫ ω, (perronMartingale Z r v (k + 1) ω - perronMartingale Z r v k ω) ^ 2 ∂P := by
-  have hm_mart := hB.martingale_perronMartingale htr
-  induction m, hnm using Nat.le_induction with
-  | base => simp
-  | succ k hik ih =>
-    set W := perronMartingale Z r v
-    let g : Ω → ℝ := fun ω => W k ω - W n ω
-    let d : Ω → ℝ := fun ω => W (k + 1) ω - W k ω
-    have hg_sm : StronglyMeasurable[ℱ k] g :=
-      (hm_mart.stronglyAdapted k).sub ((hm_mart.stronglyAdapted n).mono (ℱ.mono hik))
-    have hg_asm : AEStronglyMeasurable g P := (hg_sm.mono (ℱ.le k)).aestronglyMeasurable
-    have hd_asm : AEStronglyMeasurable d P :=
-      (((hm_mart.stronglyAdapted (k + 1)).mono (ℱ.le (k + 1))).sub
-        ((hm_mart.stronglyAdapted k).mono (ℱ.le k))).aestronglyMeasurable
-    have hg_sq : Integrable (fun ω => (g ω) ^ 2) P :=
-      integrable_sub_sq ((hm_mart.stronglyAdapted k).mono (ℱ.le k)).aestronglyMeasurable
-        ((hm_mart.stronglyAdapted n).mono (ℱ.le n)).aestronglyMeasurable
-        (hB.sq_integrable_perronMartingale r v k)
-        (hB.sq_integrable_perronMartingale r v n)
-    have hd_sq : Integrable (fun ω => (d ω) ^ 2) P :=
-      integrable_sub_sq ((hm_mart.stronglyAdapted (k + 1)).mono (ℱ.le _)).aestronglyMeasurable
-        ((hm_mart.stronglyAdapted k).mono (ℱ.le k)).aestronglyMeasurable
-        (hB.sq_integrable_perronMartingale r v (k + 1))
-        (hB.sq_integrable_perronMartingale r v k)
-    have hgd_int : Integrable (g * d) P :=
-      integrable_mul_of_sq_integrable hg_asm hd_asm hg_sq hd_sq
-    have hd_int : Integrable d P :=
-      (hB.integrable_perronMartingale r v (k + 1)).sub (hB.integrable_perronMartingale r v k)
-    have hce_d : P[d | ℱ k] =ᵐ[P] 0 := by
-      have h1 := condExp_sub (hB.integrable_perronMartingale r v (k + 1))
-        (hB.integrable_perronMartingale r v k) (ℱ k)
-      have h2 := hm_mart.2 k (k + 1) (Nat.le_succ k)
-      have h3 := condExp_of_stronglyMeasurable (ℱ.le k) (hm_mart.stronglyAdapted k)
-        (hB.integrable_perronMartingale r v k)
-      filter_upwards [h1, h2] with ω hω1 hω2
-      change P[W (k + 1) - W k | ℱ k] ω = 0
-      rw [hω1, Pi.sub_apply, hω2, h3, sub_self]
-    have hce_gd : P[g * d | ℱ k] =ᵐ[P] 0 := by
-      refine (condExp_mul_of_stronglyMeasurable_left hg_sm hgd_int hd_int).trans ?_
-      filter_upwards [hce_d] with ω hω
-      simp [hω]
-    have hcross : ∫ ω, g ω * d ω ∂P = 0 := by
-      change ∫ ω, (g * d) ω ∂P = 0
-      rw [← integral_condExp (ℱ.le k), integral_congr_ae hce_gd]
-      simp
-    have hexp : ∀ ω, (W (k + 1) ω - W n ω) ^ 2 = ((g ω) ^ 2 + 2 * (g ω * d ω)) + (d ω) ^ 2 :=
-      fun _ => by simp only [g, d]; ring
-    have h2_int : Integrable (fun ω => 2 * (g ω * d ω)) P := hgd_int.const_mul 2
-    have h12_int : Integrable (fun ω => (g ω) ^ 2 + 2 * (g ω * d ω)) P := hg_sq.add h2_int
-    simp_rw [hexp]
-    rw [integral_add h12_int hd_sq,
-      integral_add hg_sq h2_int, integral_const_mul, hcross, mul_zero, add_zero,
-      Finset.sum_Ico_succ_top hik, ← ih]
-
-private theorem lintegral_perronMartingale_sub_limit_sq_le [Nonempty T]
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) {r : ℝ} {v w : T → ℝ}
-    (htr : M.IsPerronTriple r v w) (hr : 1 < r) (n : ℕ) :
-    ∫⁻ ω, ENNReal.ofReal ((perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2) ∂P ≤
-      ENNReal.ofReal (∑' j : ℕ, ∫ ω,
-        (perronMartingale Z r v (j + n + 1) ω - perronMartingale Z r v (j + n) ω) ^ 2 ∂P) := by
-  set W := perronMartingale Z r v
-  set Wlim := perronLimit Z ℱ P r v
-  set a : ℕ → ℝ := fun k => ∫ ω, (W (k + 1) ω - W k ω) ^ 2 ∂P
-  have ha_nn : ∀ k, 0 ≤ a k := fun k => integral_nonneg fun _ => sq_nonneg _
-  have ha_sum : Summable a := hB.summable_increment_sq htr hr
-  have ha_shift : Summable (fun j => a (j + n)) := (summable_nat_add_iff n).2 ha_sum
-  have hW_ae := hB.ae_tendsto_perronMartingale htr
-  let F : ℕ → Ω → ℝ≥0∞ := fun m ω => ENNReal.ofReal ((W (m + n) ω - W n ω) ^ 2)
-  have hF_meas : ∀ m, AEMeasurable (F m) P := fun m =>
-    ENNReal.measurable_ofReal.comp_aemeasurable
-      (((((hB.stronglyAdapted_perronMartingale r v (m + n)).mono (ℱ.le _)).measurable.sub
-        ((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).measurable).pow_const 2)
-        |>.aemeasurable)
-  have hF_lim : ∀ᵐ ω ∂P, liminf (fun m => F m ω) atTop =
-      ENNReal.ofReal ((W n ω - Wlim ω) ^ 2) := by
-    filter_upwards [hW_ae] with ω hω
-    have ht : Tendsto (fun m => F m ω) atTop (𝓝 (ENNReal.ofReal ((Wlim ω - W n ω) ^ 2))) := by
-      refine (ENNReal.continuous_ofReal.tendsto _).comp ?_
-      exact (((hω.comp (tendsto_add_atTop_nat n)).sub tendsto_const_nhds).pow 2)
-    have hsq_symm : (Wlim ω - W n ω) ^ 2 = (W n ω - Wlim ω) ^ 2 := by ring
-    rw [hsq_symm] at ht
-    exact ht.liminf_eq
-  have hF_lint : ∀ m, ∫⁻ ω, F m ω ∂P ≤ ENNReal.ofReal (∑' j, a (j + n)) := fun m => by
-    have hint_m : Integrable (fun ω => (W (m + n) ω - W n ω) ^ 2) P :=
-      integrable_sub_sq
-        (((hB.stronglyAdapted_perronMartingale r v (m + n)).mono (ℱ.le _)).aestronglyMeasurable)
-        (((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).aestronglyMeasurable)
-        (hB.sq_integrable_perronMartingale r v (m + n))
-        (hB.sq_integrable_perronMartingale r v n)
-    rw [← ofReal_integral_eq_lintegral_ofReal hint_m (ae_of_all _ fun _ => sq_nonneg _),
-      hB.integral_sub_sq_eq_sum_Ico htr (Nat.le_add_left n m)]
-    refine ENNReal.ofReal_le_ofReal ?_
-    have hrew : ∑ k ∈ Finset.Ico n (m + n), a k = ∑ j ∈ range m, a (j + n) := by
-      have : m + n = n + m := Nat.add_comm m n
-      rw [this, Finset.sum_Ico_eq_sum_range, Nat.add_sub_cancel_left]
-      exact sum_congr rfl fun j _ => congrArg a (Nat.add_comm n j)
-    rw [hrew]
-    exact ha_shift.sum_le_tsum (range m) (fun j _ => ha_nn (j + n))
-  calc ∫⁻ ω, ENNReal.ofReal ((W n ω - Wlim ω) ^ 2) ∂P
-      = ∫⁻ ω, liminf (fun m => F m ω) atTop ∂P :=
-        lintegral_congr_ae (hF_lim.mono fun _ h => h.symm)
-    _ ≤ liminf (fun m => ∫⁻ ω, F m ω ∂P) atTop := lintegral_liminf_le' hF_meas
-    _ ≤ ENNReal.ofReal (∑' j, a (j + n)) :=
-        liminf_le_of_frequently_le' (Frequently.of_forall hF_lint)
-
-/-- Square-integrability of `W_n - W_∞` under `1 < r`. -/
-theorem sq_integrable_perronMartingale_sub_limit [Nonempty T]
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) {r : ℝ} {v w : T → ℝ}
-    (htr : M.IsPerronTriple r v w) (hr : 1 < r) (n : ℕ) :
-    Integrable (fun ω => (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2) P := by
-  have hWlim_meas : AEStronglyMeasurable (perronLimit Z ℱ P r v) P :=
-    (ℱ.stronglyMeasurable_limitProcess.mono (iSup_le ℱ.le)).aestronglyMeasurable
-  have hdiff_meas :
-      AEStronglyMeasurable
-        (fun ω => (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2) P :=
-    ((((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).aestronglyMeasurable).sub
-      hWlim_meas).pow 2
-  refine ⟨hdiff_meas, ?_⟩
-  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ => sq_nonneg _)]
-  exact lt_of_le_of_lt (hB.lintegral_perronMartingale_sub_limit_sq_le htr hr n) ENNReal.ofReal_lt_top
-
-/-- Fatou $L^2$ tail bound for `W_n - W_∞` under `1 < r`. -/
-theorem integral_perronMartingale_sub_limit_sq_le [Nonempty T]
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) {r : ℝ} {v w : T → ℝ}
-    (htr : M.IsPerronTriple r v w) (hr : 1 < r) (n : ℕ) :
-    ∫ ω, (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2 ∂P ≤
-      ∑' j : ℕ, ∫ ω,
-        (perronMartingale Z r v (j + n + 1) ω - perronMartingale Z r v (j + n) ω) ^ 2 ∂P := by
-  have hfatou := hB.lintegral_perronMartingale_sub_limit_sq_le htr hr n
-  rw [← ofReal_integral_eq_lintegral_ofReal (hB.sq_integrable_perronMartingale_sub_limit htr hr n)
-    (ae_of_all _ fun _ => sq_nonneg _)] at hfatou
-  exact (ENNReal.ofReal_le_ofReal_iff (tsum_nonneg fun _ => integral_nonneg fun _ => sq_nonneg _)).1
-    hfatou
-
-/-- **`W_∞` is square-integrable** when `1 < r`. -/
-theorem sq_integrable_perronLimit [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
-    Integrable (fun ω => (perronLimit Z ℱ P r v ω) ^ 2) P := by
-  have h0 := hB.sq_integrable_perronMartingale_sub_limit htr hr 0
-  have hWlim_meas : AEStronglyMeasurable (perronLimit Z ℱ P r v) P :=
-    (ℱ.stronglyMeasurable_limitProcess.mono (iSup_le ℱ.le)).aestronglyMeasurable
-  have hW0_meas : AEStronglyMeasurable (perronMartingale Z r v 0) P :=
-    ((hB.stronglyAdapted_perronMartingale r v 0).mono (ℱ.le 0)).aestronglyMeasurable
-  have hsub := integrable_sub_sq hW0_meas
-    (hW0_meas.sub hWlim_meas) (hB.sq_integrable_perronMartingale r v 0) h0
-  simpa [sub_sub_cancel] using hsub
-
-/-- **$L^2$ convergence of the Perron martingale (`1 < r`)**:
-`∫ ω, (W n ω - W_∞ ω)² ∂P → 0` as `n → ∞`. -/
-theorem tendsto_l2_perronMartingale [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
-    Tendsto (fun n => ∫ ω, (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2 ∂P)
-      atTop (𝓝 0) := by
-  have htail := _root_.tendsto_sum_nat_add fun k =>
-    ∫ ω, (perronMartingale Z r v (k + 1) ω - perronMartingale Z r v k ω) ^ 2 ∂P
-  exact squeeze_zero (fun _ => integral_nonneg fun _ => sq_nonneg _)
-    (fun n => hB.integral_perronMartingale_sub_limit_sq_le htr hr n) htail
-
-/-- **Expectation preservation (`E[W_∞] = E[W_0]`)** under `1 < r` and bounded variance. -/
-theorem integral_perronLimit_eq [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
-    ∫ ω, perronLimit Z ℱ P r v ω ∂P = ∫ ω, perronMartingale Z r v 0 ω ∂P := by
-  set W := perronMartingale Z r v
-  set Wlim := perronLimit Z ℱ P r v
-  have hlim_int := hB.integrable_perronLimit htr
-  have hsq_tend := hB.tendsto_l2_perronMartingale htr hr
-  have hdiff_zero : Tendsto (fun n => (∫ ω, W n ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2) atTop (𝓝 0) := by
-    refine squeeze_zero (fun _ => sq_nonneg _) (fun n => ?_) hsq_tend
-    rw [← integral_sub (hB.integrable_perronMartingale r v n) hlim_int]
-    exact sq_integral_le_integral_sq
-      ((hB.integrable_perronMartingale r v n).sub hlim_int)
-      (hB.sq_integrable_perronMartingale_sub_limit htr hr n)
-  have hconst : ∀ n, (∫ ω, W n ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2 =
-      (∫ ω, W 0 ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2 :=
-    fun n => by rw [hB.integral_perronMartingale_eq htr n]
-  have h0 : (∫ ω, W 0 ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2 = 0 :=
-    tendsto_nhds_unique (tendsto_const_nhds.congr fun n => (hconst n).symm) hdiff_zero
-  linarith [sq_eq_zero_iff.1 h0]
-
-/-- **Non-degeneracy of `W_∞` via Paley–Zygmund**: whenever `0 < E[W_0]`,
-`P.real {ω | 0 < W_∞ ω} ≥ (E[W_0])² / E[W_∞²] > 0`. -/
-theorem measureReal_perronLimit_pos_ge [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    (hW0 : 0 < ∫ ω, perronMartingale Z r v 0 ω ∂P) :
-    0 < (∫ ω, perronMartingale Z r v 0 ω ∂P) ^ 2 /
-        (∫ ω, (perronLimit Z ℱ P r v ω) ^ 2 ∂P) ∧
-      (∫ ω, perronMartingale Z r v 0 ω ∂P) ^ 2 /
-        (∫ ω, (perronLimit Z ℱ P r v ω) ^ 2 ∂P) ≤
-        P.real {ω | 0 < perronLimit Z ℱ P r v ω} := by
-  set Wlim := perronLimit Z ℱ P r v
-  -- Replace `Wlim` by `max Wlim 0` pointwise to satisfy `∀ ω, 0 ≤ g ω` without changing a.e.
-  let g : Ω → ℝ := fun ω => max (Wlim ω) 0
-  have hg_meas : Measurable g :=
-    (ℱ.stronglyMeasurable_limitProcess.mono (iSup_le ℱ.le)).measurable.max measurable_const
-  have hg_ae : g =ᵐ[P] Wlim :=
-    (hB.ae_nonneg_perronLimit htr).mono fun ω hω => max_eq_left hω
-  have hg_sq_ae : (fun ω => (g ω) ^ 2) =ᵐ[P] fun ω => (Wlim ω) ^ 2 :=
-    hg_ae.mono fun ω hω => by dsimp only; rw [hω]
-  have hsq_lim := hB.sq_integrable_perronLimit htr hr
-  have hint_lim := hB.integrable_perronLimit htr
-  have hg_int : Integrable g P := hint_lim.congr hg_ae.symm
-  have hg_sq_int : Integrable (fun ω => (g ω) ^ 2) P := hsq_lim.congr hg_sq_ae.symm
-  have hg_mean : ∫ ω, g ω ∂P = ∫ ω, perronMartingale Z r v 0 ω ∂P := by
-    rw [integral_congr_ae hg_ae, hB.integral_perronLimit_eq htr hr]
-  have hg_sq_mean : ∫ ω, (g ω) ^ 2 ∂P = ∫ ω, (Wlim ω) ^ 2 ∂P :=
-    integral_congr_ae hg_sq_ae
-  obtain ⟨hb_pos, hpz⟩ := paley_zygmund_pos hg_meas (fun _ => le_max_right _ _)
-    hg_int hg_sq_int (hg_mean ▸ hW0)
-  rw [hg_sq_mean] at hb_pos
-  rw [hg_mean, hg_sq_mean] at hpz
-  have hset_eq : {ω | 0 < g ω} = {ω | 0 < Wlim ω} := by
-    ext ω; simp [g]
-  rw [hset_eq] at hpz
-  exact ⟨div_pos (sq_pos_of_pos hW0) hb_pos, hpz⟩
-
-/-! #### The $L^2$ Multitype Kesten–Stigum Theorem (`ae_tendsto_galtonWatson_perron`) -/
+variable {M : Matrix T T ℝ}
 
 /-- Transverse remainder `R n ω t = (Z n ω t : ℝ) / r ^ n - W n ω * w t`. -/
 noncomputable def ksRemainder {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (r : ℝ) (v w : T → ℝ)
@@ -564,6 +223,15 @@ noncomputable def ksRemainder {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (r : �
 noncomputable def ksDelta {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (M : Matrix T T ℝ) (r : ℝ)
     (n : ℕ) (ω : Ω) (t : T) : ℝ :=
   ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) / r ^ (n + 1)
+
+omit [DecidableEq T] in
+/-- The Perron martingale increment is the reproductive value of the scaled offspring innovation. -/
+theorem perronMartingale_succ_sub {Ω : Type*} {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (Z : ℕ → Ω → T → ℕ) (n : ℕ) (ω : Ω) :
+    perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω = ksDelta Z M r n ω ⬝ᵥ v := by
+  simp only [ksDelta, dotProduct, div_mul_eq_mul_div, ← sum_div, sub_mul, sum_sub_distrib,
+    sum_vecMul_mul_right_eq htr, perronMartingale]
+  rw [sub_div, pow_succ', mul_div_mul_left _ _ htr.pos.ne']
 
 /-- Projected step noise `δ n ω t = Δ n ω t - (Δ n ω ⬝ᵥ v) * w t`. -/
 noncomputable def ksProjDelta {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (M : Matrix T T ℝ)
@@ -606,22 +274,7 @@ theorem ksRemainder_succ {Ω : Type*} (Z : ℕ → Ω → T → ℕ) {r : ℝ} {
     have : ksRemainder Z r v w n ω =
         (fun s => (Z n ω s : ℝ) / r ^ n) - perronMartingale Z r v n ω • w := rfl
     rw [this, sub_vecMul, smul_vecMul, hwB, smul_zero, sub_zero]
-  have hW_step : perronMartingale Z r v (n + 1) ω =
-      perronMartingale Z r v n ω + (ksDelta Z M r n ω ⬝ᵥ v) := by
-    have hrv : ∑ t, (∑ s, (Z n ω s : ℝ) * M s t) * v t = r * ∑ s, (Z n ω s : ℝ) * v s := by
-      simp only [sum_mul]
-      rw [Finset.sum_comm, mul_sum]
-      refine sum_congr rfl fun s _ => ?_
-      have hs := congrFun htr.mulVec_eq s
-      simp only [mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at hs
-      calc ∑ t, (Z n ω s : ℝ) * M s t * v t
-          = (Z n ω s : ℝ) * ∑ t, M s t * v t := by
-              rw [mul_sum]; exact sum_congr rfl fun _ _ => by ring
-        _ = r * ((Z n ω s : ℝ) * v s) := by rw [hs]; ring
-    simp only [ksDelta, dotProduct, div_mul_eq_mul_div, ← sum_div, sub_mul, sum_sub_distrib,
-      hrv, perronMartingale]
-    rw [sub_div, pow_succ', mul_div_mul_left _ _ htr.pos.ne']
-    ring
+  have hW_step := (sub_eq_iff_eq_add.mp (perronMartingale_succ_sub htr Z n ω))
   funext t
   rw [Pi.add_apply, Pi.smul_apply, smul_eq_mul, hRB, hXB t, ksRemainder, hW_step, ksProjDelta]
   have hr0 : r ≠ 0 := htr.pos.ne'
@@ -814,6 +467,293 @@ theorem ksRemainder_sq_le {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
             rw [mul_assoc (2 * CB ^ 2)]
             exact mul_le_mul_of_nonneg_left hcs' (by positivity)
           linarith
+
+end PerronRemainder
+
+/-! #### Supercritical $L^2$ Martingale Convergence, Survival, & Kesten–Stigum -/
+
+namespace BoundedVarianceGW
+
+variable {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
+  {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
+
+omit [DecidableEq T] [IsProbabilityMeasure P] in
+theorem sq_integrable_perronMartingale (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    (r : ℝ) (v : T → ℝ) (n : ℕ) :
+    Integrable (fun ω => (perronMartingale Z r v n ω) ^ 2) P := by
+  have hsum : Integrable (fun ω => (∑ t, (Z n ω t : ℝ) * v t) ^ 2) P :=
+    integrable_finset_sum_sq univ
+      (fun t _ => ((hB.measurable_Z_real n t).mul_const (v t)).aestronglyMeasurable)
+      (fun t _ => by
+        have : (fun ω => ((Z n ω t : ℝ) * v t) ^ 2) = fun ω => (v t) ^ 2 * (Z n ω t : ℝ) ^ 2 := by
+          ext ω; ring
+        rw [this]; exact (hB.sq_integrable n t).const_mul _)
+  have : (fun ω => (perronMartingale Z r v n ω) ^ 2) =
+      fun ω => (r ^ n)⁻¹ ^ 2 * (∑ t, (Z n ω t : ℝ) * v t) ^ 2 := by
+    ext ω; simp [perronMartingale, div_eq_inv_mul, mul_pow]
+  rw [this]
+  exact hsum.const_mul _
+
+/-- **Geometric $L^2$ decay of Perron martingale increments**:
+`E[(W_{n+1} - W_n)²] ≤ K * (r⁻¹) ^ n`. -/
+theorem increment_sq_le [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (n : ℕ) :
+    ∫ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ∂P ≤
+      ((Fintype.card T : ℝ) * (∑ t, (v t) ^ 2) * σSq *
+        (((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) / r ^ 2) *
+        (r⁻¹) ^ n := by
+  have hdiff : ∀ ω, perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω =
+      (∑ t, v t * ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t)) / r ^ (n + 1) := by
+    intro ω
+    rw [perronMartingale_succ_sub htr, dotProduct_comm]
+    simp only [ksDelta, dotProduct, mul_div_assoc, sum_div]
+  have hcs : ∀ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ≤
+      ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
+        ∑ t, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2 := by
+    intro ω
+    rw [hdiff ω, div_pow]
+    have h1 := sum_mul_sq_le_sq_mul_sq univ v
+      (fun t => (Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t)
+    calc (∑ t, v t * ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t)) ^ 2 / (r ^ (n + 1)) ^ 2
+        ≤ ((∑ t, (v t) ^ 2) * ∑ t, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2) /
+            (r ^ (n + 1)) ^ 2 :=
+          div_le_div_of_nonneg_right h1 (sq_nonneg _)
+      _ = _ := by ring
+  have hint_lhs : Integrable (fun ω =>
+      (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2) P :=
+    integrable_sub_sq
+      (((hB.stronglyAdapted_perronMartingale r v (n + 1)).mono (ℱ.le _)
+        ).aestronglyMeasurable)
+      (((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).aestronglyMeasurable)
+      (hB.sq_integrable_perronMartingale r v (n + 1))
+      (hB.sq_integrable_perronMartingale r v n)
+  have hint_term : ∀ t, Integrable (fun ω =>
+      ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2) P := fun t =>
+    integrable_sub_sq (hB.measurable_Z_real (n + 1) t).aestronglyMeasurable
+      (Finset.aestronglyMeasurable_fun_sum univ fun s _ =>
+        ((hB.measurable_Z_real n s).mul_const _).aestronglyMeasurable)
+      (hB.sq_integrable (n + 1) t)
+      (integrable_finset_sum_sq univ
+        (fun s _ => ((hB.measurable_Z_real n s).mul_const _).aestronglyMeasurable)
+        (fun s _ => by
+          have : (fun ω => ((Z n ω s : ℝ) * M s t) ^ 2) =
+              fun ω => (M s t) ^ 2 * (Z n ω s : ℝ) ^ 2 := by ext ω; ring
+          rw [this]; exact (hB.sq_integrable n s).const_mul _))
+  have hint_rhs : Integrable (fun ω =>
+      ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
+        ∑ t, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2) P :=
+    (integrable_finsetSum _ fun t _ => hint_term t).const_mul _
+  have h1 := integral_mono hint_lhs hint_rhs hcs
+  rw [integral_const_mul, integral_finsetSum _ fun t _ => hint_term t] at h1
+  have h2 : ∑ t, ∫ ω, ((Z (n + 1) ω t : ℝ) - ∑ s, (Z n ω s : ℝ) * M s t) ^ 2 ∂P ≤
+      (Fintype.card T : ℝ) * (σSq * ∑ s, ∫ ω, (Z n ω s : ℝ) ∂P) := by
+    simpa using sum_le_card_nsmul univ _ _ fun t _ => hB.step_sq_le n t
+  have h3 := hB.sum_integral_Z_le htr n
+  have hv2_nn : 0 ≤ (∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2 :=
+    div_nonneg (sum_nonneg fun _ _ => sq_nonneg _) (sq_nonneg _)
+  have hr0 : r ≠ 0 := htr.pos.ne'
+  have hrn : r ^ n ≠ 0 := pow_ne_zero n hr0
+  calc ∫ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ∂P
+      ≤ ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
+          ((Fintype.card T : ℝ) * (σSq * ∑ s, ∫ ω, (Z n ω s : ℝ) ∂P)) :=
+        h1.trans (mul_le_mul_of_nonneg_left h2 hv2_nn)
+    _ ≤ ((∑ t, (v t) ^ 2) / (r ^ (n + 1)) ^ 2) *
+          ((Fintype.card T : ℝ) *
+            (σSq * ((((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) * r ^ n))) :=
+        mul_le_mul_of_nonneg_left
+          (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left h3 hB.σSq_nonneg)
+            (Nat.cast_nonneg _)) hv2_nn
+    _ = ((Fintype.card T : ℝ) * (∑ t, (v t) ^ 2) * σSq *
+          (((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) / r ^ 2) *
+          (r⁻¹) ^ n := by
+        rw [inv_pow, pow_succ]
+        field_simp [hr0, hrn]
+        ring
+
+theorem summable_increment_sq [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
+    Summable fun n : ℕ =>
+      ∫ ω, (perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω) ^ 2 ∂P := by
+  have hgeom : Summable fun n : ℕ =>
+      ((Fintype.card T : ℝ) * (∑ t, (v t) ^ 2) * σSq *
+        (((fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ⬝ᵥ v) / univ.inf' univ_nonempty v) / r ^ 2) *
+        (r⁻¹) ^ n :=
+    (summable_geometric_of_lt_one (inv_nonneg.2 htr.pos.le) (inv_lt_one_of_one_lt₀ hr)).mul_left _
+  exact Summable.of_nonneg_of_le (fun _ => integral_nonneg fun _ => sq_nonneg _)
+    (hB.increment_sq_le htr) hgeom
+
+omit [DecidableEq T] in
+/-- **Pythagorean $L^2$ orthogonality of Perron martingale increments**: for `n ≤ m`,
+`E[(W_m - W_n)²] = ∑ k ∈ Ico n m, E[(W_{k+1} - W_k)²]`. -/
+theorem integral_sub_sq_eq_sum_Ico (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) {n m : ℕ} (hnm : n ≤ m) :
+    ∫ ω, (perronMartingale Z r v m ω - perronMartingale Z r v n ω) ^ 2 ∂P =
+      ∑ k ∈ Finset.Ico n m,
+        ∫ ω, (perronMartingale Z r v (k + 1) ω - perronMartingale Z r v k ω) ^ 2 ∂P := by
+  let W := perronMartingale Z r v
+  have hW := hB.martingale_perronMartingale htr
+  have hI := hB.integrable_perronMartingale r v
+  have hS := hB.sq_integrable_perronMartingale r v
+  have hm k := (hW.stronglyAdapted k).mono (ℱ.le k)
+  have hd := integral_sum_Ico_sq_of_condExp_zero (d := fun k => W (k + 1) - W k)
+    (fun k => (hW.stronglyAdapted _).sub ((hW.stronglyAdapted k).mono (ℱ.mono (Nat.le_succ k))))
+    (fun k => integrable_sub_sq (hm _).aestronglyMeasurable (hm _).aestronglyMeasurable (hS _) (hS _))
+    (fun k => (hI _).sub (hI k)) (fun k => by
+      refine (condExp_sub (hI _) (hI k) (ℱ k)).trans ?_
+      rw [condExp_of_stronglyMeasurable (ℱ.le k) (hW.stronglyAdapted k) (hI k)]
+      exact (hW.2 k (k + 1) (Nat.le_succ k)).mono fun ω hω => by simp [hω]) hnm
+  have htel (ω : Ω) : ∑ k ∈ Finset.Ico n m, (W (k + 1) ω - W k ω) = W m ω - W n ω := by
+    rw [Finset.sum_Ico_eq_sub _ hnm, Finset.sum_range_sub (fun k => W k ω),
+      Finset.sum_range_sub (fun k => W k ω), sub_sub_sub_cancel_right]
+  simpa only [Pi.sub_apply, htel] using hd
+
+private theorem lintegral_perronMartingale_sub_limit_sq_le [Nonempty T]
+    (hB : BoundedVarianceGW T Z ℱ P M σSq) {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (hr : 1 < r) (n : ℕ) :
+    ∫⁻ ω, ENNReal.ofReal ((perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2) ∂P ≤
+      ENNReal.ofReal (∑' j : ℕ, ∫ ω,
+        (perronMartingale Z r v (j + n + 1) ω - perronMartingale Z r v (j + n) ω) ^ 2 ∂P) := by
+  set W := perronMartingale Z r v
+  set Wlim := perronLimit Z ℱ P r v
+  set a : ℕ → ℝ := fun k => ∫ ω, (W (k + 1) ω - W k ω) ^ 2 ∂P
+  have ha_nn : ∀ k, 0 ≤ a k := fun k => integral_nonneg fun _ => sq_nonneg _
+  have ha_sum : Summable a := hB.summable_increment_sq htr hr
+  have ha_shift : Summable (fun j => a (j + n)) := (summable_nat_add_iff n).2 ha_sum
+  simp_rw [sub_sq_comm (W n _) (Wlim _)]
+  apply lintegral_ofReal_ae_tendsto_le (fun x => x ^ 2) (continuous_id.pow 2)
+    (X := fun m ω => W (m + n) ω - W n ω)
+    (fun m => (((hB.stronglyAdapted_perronMartingale r v (m + n)).mono (ℱ.le _)).measurable.sub
+      ((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).measurable).aemeasurable)
+    ((hB.ae_tendsto_perronMartingale htr).mono fun _ hω =>
+      (hω.comp (tendsto_add_atTop_nat n)).sub tendsto_const_nhds)
+  intro m
+  have hint_m : Integrable (fun ω => (W (m + n) ω - W n ω) ^ 2) P :=
+    integrable_sub_sq
+      (((hB.stronglyAdapted_perronMartingale r v (m + n)).mono (ℱ.le _)).aestronglyMeasurable)
+      (((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).aestronglyMeasurable)
+      (hB.sq_integrable_perronMartingale r v (m + n))
+      (hB.sq_integrable_perronMartingale r v n)
+  rw [← ofReal_integral_eq_lintegral_ofReal hint_m (ae_of_all _ fun _ => sq_nonneg _),
+    hB.integral_sub_sq_eq_sum_Ico htr (Nat.le_add_left n m)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have hrew : ∑ k ∈ Finset.Ico n (m + n), a k = ∑ j ∈ range m, a (j + n) := by
+    have : m + n = n + m := Nat.add_comm m n
+    rw [this, Finset.sum_Ico_eq_sum_range, Nat.add_sub_cancel_left]
+    exact sum_congr rfl fun j _ => congrArg a (Nat.add_comm n j)
+  rw [hrew]
+  exact ha_shift.sum_le_tsum (range m) (fun j _ => ha_nn (j + n))
+
+/-- Square-integrability of `W_n - W_∞` under `1 < r`. -/
+theorem sq_integrable_perronMartingale_sub_limit [Nonempty T]
+    (hB : BoundedVarianceGW T Z ℱ P M σSq) {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (hr : 1 < r) (n : ℕ) :
+    Integrable (fun ω => (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2) P := by
+  have hWlim_meas : AEStronglyMeasurable (perronLimit Z ℱ P r v) P :=
+    (ℱ.stronglyMeasurable_limitProcess.mono (iSup_le ℱ.le)).aestronglyMeasurable
+  have hdiff_meas :
+      AEStronglyMeasurable
+        (fun ω => (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2) P :=
+    ((((hB.stronglyAdapted_perronMartingale r v n).mono (ℱ.le n)).aestronglyMeasurable).sub
+      hWlim_meas).pow 2
+  refine ⟨hdiff_meas, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ => sq_nonneg _)]
+  exact lt_of_le_of_lt (hB.lintegral_perronMartingale_sub_limit_sq_le htr hr n) ENNReal.ofReal_lt_top
+
+/-- Fatou $L^2$ tail bound for `W_n - W_∞` under `1 < r`. -/
+theorem integral_perronMartingale_sub_limit_sq_le [Nonempty T]
+    (hB : BoundedVarianceGW T Z ℱ P M σSq) {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (hr : 1 < r) (n : ℕ) :
+    ∫ ω, (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2 ∂P ≤
+      ∑' j : ℕ, ∫ ω,
+        (perronMartingale Z r v (j + n + 1) ω - perronMartingale Z r v (j + n) ω) ^ 2 ∂P := by
+  have hfatou := hB.lintegral_perronMartingale_sub_limit_sq_le htr hr n
+  rw [← ofReal_integral_eq_lintegral_ofReal (hB.sq_integrable_perronMartingale_sub_limit htr hr n)
+    (ae_of_all _ fun _ => sq_nonneg _)] at hfatou
+  exact (ENNReal.ofReal_le_ofReal_iff (tsum_nonneg fun _ => integral_nonneg fun _ => sq_nonneg _)).1
+    hfatou
+
+/-- **`W_∞` is square-integrable** when `1 < r`. -/
+theorem sq_integrable_perronLimit [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
+    Integrable (fun ω => (perronLimit Z ℱ P r v ω) ^ 2) P := by
+  have h0 := hB.sq_integrable_perronMartingale_sub_limit htr hr 0
+  have hWlim_meas : AEStronglyMeasurable (perronLimit Z ℱ P r v) P :=
+    (ℱ.stronglyMeasurable_limitProcess.mono (iSup_le ℱ.le)).aestronglyMeasurable
+  have hW0_meas : AEStronglyMeasurable (perronMartingale Z r v 0) P :=
+    ((hB.stronglyAdapted_perronMartingale r v 0).mono (ℱ.le 0)).aestronglyMeasurable
+  have hsub := integrable_sub_sq hW0_meas
+    (hW0_meas.sub hWlim_meas) (hB.sq_integrable_perronMartingale r v 0) h0
+  simpa [sub_sub_cancel] using hsub
+
+/-- **$L^2$ convergence of the Perron martingale (`1 < r`)**:
+`∫ ω, (W n ω - W_∞ ω)² ∂P → 0` as `n → ∞`. -/
+theorem tendsto_l2_perronMartingale [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
+    Tendsto (fun n => ∫ ω, (perronMartingale Z r v n ω - perronLimit Z ℱ P r v ω) ^ 2 ∂P)
+      atTop (𝓝 0) := by
+  have htail := _root_.tendsto_sum_nat_add fun k =>
+    ∫ ω, (perronMartingale Z r v (k + 1) ω - perronMartingale Z r v k ω) ^ 2 ∂P
+  exact squeeze_zero (fun _ => integral_nonneg fun _ => sq_nonneg _)
+    (fun n => hB.integral_perronMartingale_sub_limit_sq_le htr hr n) htail
+
+/-- **Expectation preservation (`E[W_∞] = E[W_0]`)** under `1 < r` and bounded variance. -/
+theorem integral_perronLimit_eq [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
+    ∫ ω, perronLimit Z ℱ P r v ω ∂P = ∫ ω, perronMartingale Z r v 0 ω ∂P := by
+  set W := perronMartingale Z r v
+  set Wlim := perronLimit Z ℱ P r v
+  have hlim_int := hB.integrable_perronLimit htr
+  have hsq_tend := hB.tendsto_l2_perronMartingale htr hr
+  have hdiff_zero : Tendsto (fun n => (∫ ω, W n ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2) atTop (𝓝 0) := by
+    refine squeeze_zero (fun _ => sq_nonneg _) (fun n => ?_) hsq_tend
+    rw [← integral_sub (hB.integrable_perronMartingale r v n) hlim_int]
+    exact sq_integral_le_integral_sq
+      ((hB.integrable_perronMartingale r v n).sub hlim_int)
+      (hB.sq_integrable_perronMartingale_sub_limit htr hr n)
+  have hconst : ∀ n, (∫ ω, W n ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2 =
+      (∫ ω, W 0 ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2 :=
+    fun n => by rw [hB.integral_perronMartingale_eq htr n]
+  have h0 : (∫ ω, W 0 ω ∂P - ∫ ω, Wlim ω ∂P) ^ 2 = 0 :=
+    tendsto_nhds_unique (tendsto_const_nhds.congr fun n => (hconst n).symm) hdiff_zero
+  linarith [sq_eq_zero_iff.1 h0]
+
+/-- **Non-degeneracy of `W_∞` via Paley–Zygmund**: whenever `0 < E[W_0]`,
+`P.real {ω | 0 < W_∞ ω} ≥ (E[W_0])² / E[W_∞²] > 0`. -/
+theorem measureReal_perronLimit_pos_ge [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
+    (hW0 : 0 < ∫ ω, perronMartingale Z r v 0 ω ∂P) :
+    0 < (∫ ω, perronMartingale Z r v 0 ω ∂P) ^ 2 /
+        (∫ ω, (perronLimit Z ℱ P r v ω) ^ 2 ∂P) ∧
+      (∫ ω, perronMartingale Z r v 0 ω ∂P) ^ 2 /
+        (∫ ω, (perronLimit Z ℱ P r v ω) ^ 2 ∂P) ≤
+        P.real {ω | 0 < perronLimit Z ℱ P r v ω} := by
+  set Wlim := perronLimit Z ℱ P r v
+  -- Replace `Wlim` by `max Wlim 0` pointwise to satisfy `∀ ω, 0 ≤ g ω` without changing a.e.
+  let g : Ω → ℝ := fun ω => max (Wlim ω) 0
+  have hg_meas : Measurable g :=
+    (ℱ.stronglyMeasurable_limitProcess.mono (iSup_le ℱ.le)).measurable.max measurable_const
+  have hg_ae : g =ᵐ[P] Wlim :=
+    (hB.ae_nonneg_perronLimit htr).mono fun ω hω => max_eq_left hω
+  have hg_sq_ae : (fun ω => (g ω) ^ 2) =ᵐ[P] fun ω => (Wlim ω) ^ 2 :=
+    hg_ae.mono fun ω hω => by dsimp only; rw [hω]
+  have hsq_lim := hB.sq_integrable_perronLimit htr hr
+  have hint_lim := hB.integrable_perronLimit htr
+  have hg_int : Integrable g P := hint_lim.congr hg_ae.symm
+  have hg_sq_int : Integrable (fun ω => (g ω) ^ 2) P := hsq_lim.congr hg_sq_ae.symm
+  have hg_mean : ∫ ω, g ω ∂P = ∫ ω, perronMartingale Z r v 0 ω ∂P := by
+    rw [integral_congr_ae hg_ae, hB.integral_perronLimit_eq htr hr]
+  have hg_sq_mean : ∫ ω, (g ω) ^ 2 ∂P = ∫ ω, (Wlim ω) ^ 2 ∂P :=
+    integral_congr_ae hg_sq_ae
+  obtain ⟨hb_pos, hpz⟩ := paley_zygmund_pos hg_meas (fun _ => le_max_right _ _)
+    hg_int hg_sq_int (hg_mean ▸ hW0)
+  rw [hg_sq_mean] at hb_pos
+  rw [hg_mean, hg_sq_mean] at hpz
+  have hset_eq : {ω | 0 < g ω} = {ω | 0 < Wlim ω} := by
+    ext ω; simp [g]
+  rw [hset_eq] at hpz
+  exact ⟨div_pos (sq_pos_of_pos hW0) hb_pos, hpz⟩
+
+/-! #### The $L^2$ Multitype Kesten–Stigum Theorem (`ae_tendsto_galtonWatson_perron`) -/
 
 omit [DecidableEq T] [IsProbabilityMeasure P] in
 theorem measurable_ksRemainder (hB : BoundedVarianceGW T Z ℱ P M σSq)
@@ -1044,28 +984,11 @@ theorem ae_tendsto_ksRemainder_zero [Nonempty T] (hB : BoundedVarianceGW T Z ℱ
     (hM : M.IsPrimitive) {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
     (t : T) :
     ∀ᵐ ω ∂P, Tendsto (fun n => ksRemainder Z r v w n ω t) atTop (𝓝 0) := by
-  have hsum := hB.summable_ksRemainder_sq hM htr hr t
-  let f : ℕ → Ω → ℝ≥0∞ := fun n ω => ENNReal.ofReal ((ksRemainder Z r v w n ω t) ^ 2)
-  have hf_meas : ∀ n, Measurable (f n) := fun n =>
-    ENNReal.measurable_ofReal.comp ((hB.measurable_ksRemainder r v w n t).pow_const 2)
-  have htsum_lt_top : ∫⁻ ω, (∑' n, f n ω) ∂P < ∞ := by
-    rw [lintegral_tsum fun n => (hf_meas n).aemeasurable]
-    have hlint_eq : ∀ n, ∫⁻ ω, f n ω ∂P =
-        ENNReal.ofReal (∫ ω, (ksRemainder Z r v w n ω t) ^ 2 ∂P) := fun n =>
-      (ofReal_integral_eq_lintegral_ofReal (hB.integrable_ksRemainder_sq r v w n t)
-        (ae_of_all _ fun _ => sq_nonneg _)).symm
-    simp only [hlint_eq]
-    rw [← ENNReal.ofReal_tsum_of_nonneg (fun _ => integral_nonneg fun _ => sq_nonneg _) hsum]
-    exact ENNReal.ofReal_lt_top
-  have hae_fin : ∀ᵐ ω ∂P, (∑' n, f n ω) < ∞ :=
-    ae_lt_top (Measurable.tsum hf_meas) htsum_lt_top.ne
-  refine hae_fin.mono fun ω hω => ?_
-  have hsum_ω : Summable (fun n => (ksRemainder Z r v w n ω t) ^ 2) := by
-    have hnn : Summable (fun n => ((ksRemainder Z r v w n ω t) ^ 2).toNNReal) :=
-      ENNReal.tsum_coe_ne_top_iff_summable.1 (by simpa [f, ENNReal.ofReal] using hω.ne)
-    exact (NNReal.summable_coe.2 hnn).congr fun n =>
-      Real.coe_toNNReal _ (sq_nonneg _)
-  have hsq0 := hsum_ω.tendsto_atTop_zero
+  have hae := ae_tendsto_zero_of_summable_integral_nonneg
+    (fun n => (hB.measurable_ksRemainder r v w n t).pow_const 2)
+    (fun _ _ => sq_nonneg _) (fun n => hB.integrable_ksRemainder_sq r v w n t)
+    (hB.summable_ksRemainder_sq hM htr hr t)
+  filter_upwards [hae] with ω hsq0
   have habs0 : Tendsto (fun n => |ksRemainder Z r v w n ω t|) atTop (𝓝 0) := by
     have hc := (Real.continuous_sqrt.tendsto 0).comp hsq0
     rw [Real.sqrt_zero] at hc
@@ -1100,19 +1023,46 @@ theorem ae_tendsto_proportions_on_pos [Nonempty T] (hB : BoundedVarianceGW T Z �
   have hks := hB.ae_tendsto_galtonWatson_perron hM htr hr
   have hW_pos : 0 < ∑ s, w s := sum_pos (fun s _ => htr.left_pos s) univ_nonempty
   filter_upwards [hks] with ω hω hpos t
-  have hden : Tendsto (fun n => ∑ s, (Z n ω s : ℝ) / r ^ n) atTop
-      (𝓝 (∑ s, perronLimit Z ℱ P r v ω * w s)) :=
-    tendsto_finsetSum _ fun s _ => hω s
-  rw [← mul_sum] at hden
-  have hdiv := (hω t).div hden (mul_pos hpos hW_pos).ne'
-  rw [mul_div_mul_left _ _ hpos.ne'] at hdiv
-  refine hdiv.congr fun n => ?_
-  simp only [Pi.div_apply, ← sum_div]
-  exact div_div_div_cancel_right₀ (pow_ne_zero n htr.pos.ne') _ _
+  exact tendsto_proportions_of_scaled htr.pos.ne' hpos.ne' hW_pos.ne' hω t
 
 end BoundedVarianceGW
 
 /-! #### Supercritical Survival Probability Strictly Positive from Every Seed Type -/
+
+/-- Positive mass of a positive Perron limit implies positive survival probability. -/
+theorem extinctProb_lt_one_of_measureReal_perronLimit_pos {p : T → PMF (T → ℕ)}
+    (hp : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (s : T)
+    (hpos : 0 < (gwMeasure p).real {ω | 0 < perronLimit (gwZ (Pi.single s 1))
+      (gwFiltration T) (gwMeasure p) r v ω}) : extinctProb p s < 1 := by
+  set P := gwMeasure p
+  set Z := gwZ (Pi.single s 1)
+  have hgw := canonical_multitypeGW hp (Pi.single s 1)
+  set E_ext : Set (GWSpc T) := {ω | ∃ n, Z n ω = 0}
+  set E_pos : Set (GWSpc T) := {ω | 0 < perronLimit Z (gwFiltration T) P r v ω}
+  have hE_pos_meas : MeasurableSet E_pos :=
+    measurableSet_lt measurable_const
+      ((gwFiltration T).stronglyMeasurable_limitProcess.mono (iSup_le (gwFiltration T).le)).measurable
+  have hae_disj : ∀ᵐ ω ∂P, ¬ (ω ∈ E_ext ∧ ω ∈ E_pos) := by
+    filter_upwards [hgw.ae_tendsto_perronMartingale htr] with ω hω ⟨⟨n, hn⟩, hpω⟩
+    have hev : ∀ᶠ m in atTop, perronMartingale Z r v m ω = 0 :=
+      eventually_atTop.2 ⟨n, fun m hnm => by
+        dsimp only [Z] at hn ⊢
+        have hm0 : gwZ (Pi.single s 1) m ω = 0 := hgw.zero_absorbing_le hnm hn
+        simp [perronMartingale, hm0]⟩
+    have hlim0 : perronLimit Z (gwFiltration T) P r v ω = 0 :=
+      tendsto_nhds_unique hω (tendsto_const_nhds.congr' (hev.mono fun _ h => h.symm))
+    linarith [show 0 < perronLimit Z (gwFiltration T) P r v ω from hpω]
+  have hinter_zero : P (E_ext ∩ E_pos) = 0 := by
+    rwa [ae_iff, show {ω | ¬ ¬ (ω ∈ E_ext ∧ ω ∈ E_pos)} = E_ext ∩ E_pos by ext; simp] at hae_disj
+  have hsum_le : P.real E_ext + P.real E_pos ≤ 1 := by
+    have hunion : P (E_ext ∪ E_pos) = P E_ext + P E_pos := by
+      have := measure_union_add_inter E_ext hE_pos_meas (μ := P)
+      rwa [hinter_zero, add_zero] at this
+    have hreal := ENNReal.toReal_mono ENNReal.one_ne_top (hunion ▸ (prob_le_one : P (E_ext ∪ E_pos) ≤ 1))
+    rwa [ENNReal.toReal_add (measure_ne_top _ _) (measure_ne_top _ _), ENNReal.toReal_one] at hreal
+  rw [← gwMeasure_eventually_eq_zero p s]
+  linarith
 
 /-- **Supercritical survival phase transition (`1 < r` ⇒ `∀ s, extinctProb p s < 1`)**:
 for any offspring law `p` with finite second moments and Perron triple `(r, v, w)` with `1 < r`,
@@ -1135,38 +1085,7 @@ theorem extinctProb_lt_one_of_supercritical [Nonempty T] {p : T → PMF (T → �
       · simp
     simp [h0]
   have hpz := hB.measureReal_perronLimit_pos_ge htr hr (hW0 ▸ htr.right_pos s)
-  set E_ext : Set (GWSpc T) := {ω | ∃ n, Z n ω = 0}
-  set E_pos : Set (GWSpc T) := {ω | 0 < perronLimit Z (gwFiltration T) P r v ω}
-  have hE_ext_meas : MeasurableSet E_ext := by
-    have : E_ext = ⋃ n, ⋂ t, {ω | Z n ω t = 0} := by ext ω; simp [E_ext, funext_iff]
-    rw [this]
-    exact MeasurableSet.iUnion fun n => MeasurableSet.iInter fun t =>
-      ((hB.adapted n t).mono ((gwFiltration T).le n) le_rfl) (measurableSet_singleton 0)
-  have hE_pos_meas : MeasurableSet E_pos :=
-    measurableSet_lt measurable_const
-      ((gwFiltration T).stronglyMeasurable_limitProcess.mono (iSup_le (gwFiltration T).le)).measurable
-  have hae_tend := hB.ae_tendsto_perronMartingale htr
-  -- On the full-measure event where `W_n → W_∞`, `E_ext` and `E_pos` cannot both occur.
-  have hae_disj : ∀ᵐ ω ∂P, ¬ (ω ∈ E_ext ∧ ω ∈ E_pos) := by
-    filter_upwards [hae_tend] with ω hω ⟨⟨n, hn⟩, hpos⟩
-    have hev : ∀ᶠ m in atTop, perronMartingale Z r v m ω = 0 :=
-      eventually_atTop.2 ⟨n, fun m hnm => by
-        dsimp only [Z] at hn ⊢
-        have hm0 : gwZ (Pi.single s 1) m ω = 0 := hB.zero_absorbing_le hnm hn
-        simp [perronMartingale, hm0]⟩
-    have hlim0 : perronLimit Z (gwFiltration T) P r v ω = 0 :=
-      tendsto_nhds_unique hω (tendsto_const_nhds.congr' (hev.mono fun _ h => h.symm))
-    linarith [show 0 < perronLimit Z (gwFiltration T) P r v ω from hpos]
-  have hinter_zero : P (E_ext ∩ E_pos) = 0 := by
-    rwa [ae_iff, show {ω | ¬ ¬ (ω ∈ E_ext ∧ ω ∈ E_pos)} = E_ext ∩ E_pos by ext; simp] at hae_disj
-  have hsum_le : P.real E_ext + P.real E_pos ≤ 1 := by
-    have hunion : P (E_ext ∪ E_pos) = P E_ext + P E_pos := by
-      have := measure_union_add_inter E_ext hE_pos_meas (μ := P)
-      rwa [hinter_zero, add_zero] at this
-    have hle1 : P (E_ext ∪ E_pos) ≤ 1 := prob_le_one
-    have hreal := ENNReal.toReal_mono ENNReal.one_ne_top (hunion ▸ hle1)
-    rwa [ENNReal.toReal_add (measure_ne_top _ _) (measure_ne_top _ _), ENNReal.toReal_one] at hreal
-  rw [← gwMeasure_eventually_eq_zero p s]
-  linarith [hpz.1, hpz.2]
+  exact extinctProb_lt_one_of_measureReal_perronLimit_pos hp2.hasFirstMoment htr s
+    (hpz.1.trans_le hpz.2)
 
 end SOA.Selection

@@ -242,4 +242,45 @@ theorem law_copyMachine : copyMachine.law = tapeMeasure := by
   rw [MonoMachine.law, funext outSeq_copyMachine]
   exact Measure.map_id
 
+/-- For any monotone machine `T : MonoMachine Bool`, the infinite-output event
+`{ω | T.OutputsForever ω}` equals `⋂ m, ⋃ x ∈ words Bool m, Produces T x` and is measurable. -/
+theorem measurableSet_outputsForever (T : MonoMachine Bool) :
+    MeasurableSet {ω : Tape | T.OutputsForever ω} := by
+  have heq : {ω : Tape | T.OutputsForever ω} =
+      ⋂ m : ℕ, ⋃ x ∈ words Bool m, Produces T x := by
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_iInter, Set.mem_iUnion, exists_prop]
+    constructor
+    · intro h m
+      obtain ⟨x, hxl, hx⟩ := h.exists_mem_produces m
+      exact ⟨x, mem_words.2 hxl, hx⟩
+    · intro h m
+      obtain ⟨x, hx, k, hk⟩ := h m
+      exact ⟨k, (mem_words.1 hx).symm.le.trans hk.length_le⟩
+  rw [heq]
+  exact MeasurableSet.iInter fun m =>
+    Finset.measurableSet_biUnion _ fun x _ => measurableSet_produces T x
+
+theorem outSeq_eq_of_forall_run_take {T₁ T₂ : MonoMachine Bool} {ω : Tape}
+    (hrun : ∀ n, T₁.run (ω.take n) = T₂.run (ω.take n)) :
+    T₁.outSeq ω = T₂.outSeq ω := by
+  funext k
+  unfold MonoMachine.outSeq
+  have hex : (∃ n, k < (T₁.run (ω.take n)).length) ↔ (∃ n, k < (T₂.run (ω.take n)).length) :=
+    exists_congr fun n => by rw [hrun n]
+  split_ifs with h₁ h₂ h₂
+  · have hfind : Nat.find h₁ = Nat.find h₂ := by
+      refine le_antisymm (Nat.find_min' h₁ ?_) (Nat.find_min' h₂ ?_)
+      · rw [hrun]; exact Nat.find_spec h₂
+      · rw [← hrun]; exact Nat.find_spec h₁
+    have hp₁ := Nat.find_spec h₁
+    change (T₁.run (ω.take (Nat.find h₁)))[k]'hp₁ = _
+    revert hp₁
+    rw [hfind, hrun]
+    intro _
+    rfl
+  · exact absurd (hex.1 h₁) h₂
+  · exact absurd (hex.2 h₂) h₁
+  · rfl
+
 end SOA.Solomonoff

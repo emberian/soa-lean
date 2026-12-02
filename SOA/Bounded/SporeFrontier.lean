@@ -25,11 +25,11 @@ latching dynamics:
 2. **Two-Stage Spore-First CEGIS Search (`cegisSearch`)**:
    Real partial-recursive two-stage Levin search (`cegisSearch_partrec`, `cegisSearch_sound`)
    decouples compressed world-model discovery (`vSpore`, fuel `T_spore`) from local parameter
-   compatibility verification (`vCompat`, fuel `T_verify`), converting forward product cost
-   `Ω(2^L · T_evolve)` into additive cost `< 4 · 2^{|p_w|} · T_spore + 4 · 2^{|p_θ|} · T_verify`
-   (`cegis_cost_lt_add`, `cegis_exponential_separation`), paired with the **historical path-locking
-   converse** (`path_locked_kt_lower_bound`, `path_locked_searchCost_ge`) when sound verification
-   requires full historical evolution `T_evolve`.
+   compatibility verification (`vCompat`, fuel `T_verify`). The two Levin bounds add
+   (`cegis_cost_lt_add`). Length and evolution-time lower bounds on every successful forward
+   candidate give a product lower bound (`path_locked_searchCost_ge`). On the explicit doubling
+   family, `cegis_exponential_separation` bounds local cost above by a polynomial and forward
+   cost below by an exponential on the same paired input.
 3. **Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover**:
    `ofPartrecCode` constructs genuine `Nat.Partrec.Code.evaln`-backed monotone `Selection.Explanation`s
    (replacing `Explanation.ofTime`), and `physics_takeover_kt` / `physics_takeover_speedPrior`
@@ -62,124 +62,39 @@ open Classical in
 /-- **Attractor basin semimeasure mass (`basinMass`)**: total prefix-free prior mass of all
 programs `q` whose output `x ∈ V.run q` coarse-grains into world-model attractor `w = proj x`. -/
 noncomputable def basinMass (V : PrefixMachine α) (proj : α → β) (w : β) : ℝ≥0∞ :=
-  ∑' q : List Bool, if ∃ x ∈ V.run q, proj x = w then (2⁻¹ : ℝ≥0∞) ^ q.length else 0
+  ∑' x, if proj x = w then V.progWeight x else 0
 
-/-- Kraft's inequality on `ℝ≥0∞` over the halting domain of any `PrefixMachine`. -/
-theorem tsum_dom_two_pow_le_one (V : PrefixMachine α) :
-    (open Classical in ∑' q : List Bool, if (V.run q).Dom then (2⁻¹ : ℝ≥0∞) ^ q.length else 0) ≤
-      1 := by
-  classical
-  refine CompleteLattice.summable.tsum_le_of_sum_le fun s => ?_
-  let j := s.sup List.length
-  let sub : Finset (PrefixMachineDom V) := s.subtype fun q => (V.run q).Dom
-  have hsub : sub ⊆ V.toProgramSpace.upto j := by
-    intro p hp
-    rw [V.toProgramSpace.mem_upto]
-    exact Finset.le_sup (f := List.length) (Finset.mem_subtype.1 hp)
-  have hsum_eq : (∑ q ∈ s, if (V.run q).Dom then (2⁻¹ : ℝ≥0∞) ^ q.length else 0) =
-      ∑ p ∈ sub, (2⁻¹ : ℝ≥0∞) ^ p.1.length := by
-    rw [← Finset.sum_filter]
-    refine Finset.sum_bij (fun q hq => ⟨q, (Finset.mem_filter.1 hq).2⟩) ?_ ?_ ?_ ?_
-    · intro q hq; exact Finset.mem_subtype.2 (Finset.mem_filter.1 hq).1
-    · intro q₁ _ q₂ _ h; exact congrArg Subtype.val h
-    · intro p hp; exact ⟨p.1, Finset.mem_filter.2 ⟨Finset.mem_subtype.1 hp, p.2⟩, rfl⟩
-    · intro _ _; rfl
-  rw [hsum_eq]
-  refine (Finset.sum_le_sum_of_subset hsub).trans ?_
-  have hterm : ∀ p ∈ V.toProgramSpace.upto j,
-      (2⁻¹ : ℝ≥0∞) ^ p.1.length = (2⁻¹ : ℝ≥0∞) ^ j * ((2 ^ (j - p.1.length) : ℕ) : ℝ≥0∞) := by
-    intro p hp
-    have hle : p.1.length ≤ j := V.toProgramSpace.mem_upto.1 hp
-    obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le hle
-    rw [hd, Nat.add_sub_cancel_left, Nat.cast_pow, Nat.cast_ofNat, pow_add, mul_assoc,
-      ← mul_pow, ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow, mul_one]
-  rw [Finset.sum_congr rfl hterm, ← Finset.mul_sum, ← Nat.cast_sum]
-  calc (2⁻¹ : ℝ≥0∞) ^ j * ((∑ p ∈ V.toProgramSpace.upto j, 2 ^ (j - p.1.length) : ℕ) : ℝ≥0∞)
-      ≤ (2⁻¹ : ℝ≥0∞) ^ j * ((2 ^ j : ℕ) : ℝ≥0∞) := by
-          gcongr; exact_mod_cast V.toProgramSpace.kraft j
-    _ = 1 := by
-          rw [Nat.cast_pow, Nat.cast_ofNat, ← mul_pow,
-            ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
-
-/-- Pooled attractor basin masses sum to at most `1` across all attractors `w : β`. -/
-theorem tsum_basinMass_le_one (V : PrefixMachine α) (proj : α → β) :
-    ∑' w : β, basinMass V proj w ≤ 1 := by
+/-- Coarse graining preserves the total mass. -/
+theorem tsum_basinMass (V : PrefixMachine α) (proj : α → β) :
+    ∑' w, basinMass V proj w = ∑' x, V.progWeight x := by
   classical
   unfold basinMass
   rw [tsum_comm]
-  refine (tsum_le_tsum fun q => ?_).trans (tsum_dom_two_pow_le_one V)
-  by_cases hdom : (V.run q).Dom
-  · obtain ⟨x₀, hx₀⟩ := Part.dom_iff_mem.1 hdom
-    have huniq : ∀ w : β, (∃ x ∈ V.run q, proj x = w) ↔ w = proj x₀ := by
-      intro w
-      constructor
-      · rintro ⟨x, hx, rfl⟩
-        rw [Part.mem_unique hx hx₀]
-      · rintro rfl
-        exact ⟨x₀, hx₀, rfl⟩
-    simp_rw [huniq]
-    rw [tsum_ite_eq, ite_eq_left hdom]
-  · have hnone : ∀ w : β, ¬ ∃ x ∈ V.run q, proj x = w := by
-      rintro w ⟨x, hx, -⟩
-      exact hdom (Part.dom_iff_mem.2 ⟨x, hx⟩)
-    simp [hdom, hnone]
+  simp
 
-/-- Single-trajectory complexity weight `2^{-KP(x)}` is bounded above by its attractor's `basinMass`. -/
-theorem twoPowNeg_KP_le_basinMass (V : PrefixMachine α) (proj : α → β) (x : α) :
-    twoPowNeg (V.KP x) ≤ basinMass V proj (proj x) := by
+theorem tsum_basinMass_le_one (V : PrefixMachine α) (proj : α → β) :
+    ∑' w : β, basinMass V proj w ≤ 1 := (tsum_basinMass V proj).le.trans V.tsum_progWeight_le_one
+
+theorem progWeight_le_basinMass (V : PrefixMachine α) (proj : α → β) (x : α) :
+    V.progWeight x ≤ basinMass V proj (proj x) := by
   classical
-  rcases eq_or_ne (V.KP x) ⊤ with htop | hne
-  · simp [htop]
-  · obtain ⟨q, hq, hql⟩ := V.exists_eq_KP hne
-    rw [← hql, twoPowNeg_coe]
-    have hle := le_tsum (fun p : List Bool =>
-      if ∃ y ∈ V.run p, proj y = proj x then (2⁻¹ : ℝ≥0∞) ^ p.length else 0) q
-    rwa [ite_eq_left ⟨x, hq, rfl⟩] at hle
+  unfold basinMass
+  simpa using le_tsum (fun y => if proj y = proj x then V.progWeight y else 0) x
 
-/-- **Basin pooling over distinct micro-trajectories**: for any finite set `S` of distinct
-realizations in the basin of `w` (`∀ x ∈ S, proj x = w`), `basinMass` dominates the sum of their
-individual `2^{-KP(x)}` weights. -/
-theorem sum_twoPowNeg_KP_le_basinMass [DecidableEq α] (V : PrefixMachine α) (proj : α → β)
+theorem twoPowNeg_KP_le_basinMass (V : PrefixMachine α) (proj : α → β) (x : α) :
+    twoPowNeg (V.KP x) ≤ basinMass V proj (proj x) :=
+  (V.twoPowNeg_KP_le_progWeight x).trans (progWeight_le_basinMass V proj x)
+
+/-- A finite collection of distinct outputs in the same basin contributes at least
+the sum of their shortest-description weights. -/
+theorem sum_twoPowNeg_KP_le_basinMass (V : PrefixMachine α) (proj : α → β)
     (w : β) (S : Finset α) (hS : ∀ x ∈ S, proj x = w) :
     ∑ x ∈ S, twoPowNeg (V.KP x) ≤ basinMass V proj w := by
   classical
-  let Sfin := S.filter fun x => V.KP x ≠ ⊤
-  have hsum_eq : ∑ x ∈ S, twoPowNeg (V.KP x) = ∑ x ∈ Sfin, twoPowNeg (V.KP x) := by
-    rw [← Finset.sum_filter_add_sum_filter_not S (fun x => V.KP x ≠ ⊤)]
-    have hzero : ∑ x ∈ S.filter (fun x => ¬ V.KP x ≠ ⊤), twoPowNeg (V.KP x) = 0 := by
-      refine Finset.sum_eq_zero fun x hx => ?_
-      have htop : V.KP x = ⊤ := not_not.1 (Finset.mem_filter.1 hx).2
-      simp [htop]
-    rw [hzero, add_zero]
-  rw [hsum_eq]
-  have hex : ∀ x ∈ Sfin, ∃ q : List Bool, x ∈ V.run q ∧ (q.length : ℕ∞) = V.KP x :=
-    fun x hx => V.exists_eq_KP (Finset.mem_filter.1 hx).2
-  choose qOf hq_mem hq_len using hex
-  let pick : α → List Bool := fun x => if hx : x ∈ Sfin then qOf x hx else []
-  have hpick_inj : Set.InjOn pick (Sfin : Set α) := by
-    intro x₁ hx₁ x₂ hx₂ heq
-    rw [show pick x₁ = qOf x₁ hx₁ from dite_eq_left hx₁,
-        show pick x₂ = qOf x₂ hx₂ from dite_eq_left hx₂] at heq
-    have hm₁ := hq_mem x₁ hx₁
-    have hm₂ := hq_mem x₂ hx₂
-    rw [← heq] at hm₂
-    exact Part.mem_unique hm₁ hm₂
-  calc ∑ x ∈ Sfin, twoPowNeg (V.KP x)
-      = ∑ x ∈ Sfin, (2⁻¹ : ℝ≥0∞) ^ (pick x).length := by
-          refine Finset.sum_congr rfl fun x hx => ?_
-          rw [show pick x = qOf x hx from dite_eq_left hx, ← hq_len x hx, twoPowNeg_coe]
-    _ = ∑ q ∈ Sfin.image pick, (2⁻¹ : ℝ≥0∞) ^ q.length :=
-          (Finset.sum_image (f := fun q : List Bool => (2⁻¹ : ℝ≥0∞) ^ q.length) hpick_inj).symm
-    _ = ∑ q ∈ Sfin.image pick,
-          (if ∃ y ∈ V.run q, proj y = w then (2⁻¹ : ℝ≥0∞) ^ q.length else 0) := by
-          refine Finset.sum_congr rfl fun q hq => ?_
-          obtain ⟨x, hx, rfl⟩ := Finset.mem_image.1 hq
-          have hxS : x ∈ S := (Finset.mem_filter.1 hx).1
-          have hm : x ∈ V.run (pick x) := by
-            rw [show pick x = qOf x hx from dite_eq_left hx]; exact hq_mem x hx
-          rw [ite_eq_left ⟨x, hm, hS x hxS⟩]
-    _ ≤ basinMass V proj w :=
-          sum_le_tsum (Sfin.image pick)
+  unfold basinMass
+  refine le_trans (Finset.sum_le_sum fun x hx => ?_) (sum_le_tsum S)
+  rw [ite_eq_left (hS x hx)]
+  exact V.twoPowNeg_KP_le_progWeight x
 
 /-- **Strict Multiplicity Dominance**: whenever two distinct realizable micro-trajectories `x₁ ≠ x₂`
 map into the same spore basin `w`, the basin's semimeasure mass strictly exceeds the single
@@ -210,10 +125,11 @@ programs for `x` contributes `progCount V x n * 2^{-n}` into `basinMass V proj (
 theorem progCount_mul_le_basinMass (V : PrefixMachine α) (proj : α → β) (x : α) (n : ℕ) :
     V.progCount x n * (2⁻¹ : ℝ≥0∞) ^ n ≤ basinMass V proj (proj x) := by
   classical
-  rw [PrefixMachine.progCount, ← ENNReal.tsum_mul_right]
+  refine le_trans ?_ (progWeight_le_basinMass V proj x)
+  rw [PrefixMachine.progWeight, PrefixMachine.progCount, ← ENNReal.tsum_mul_right]
   refine tsum_le_tsum fun q => ?_
   by_cases h : q.length = n ∧ x ∈ V.run q
-  · rw [ite_eq_left h, one_mul, ← h.1, ite_eq_left ⟨x, h.2, rfl⟩]
+  · rw [ite_eq_left h, one_mul, ← h.1, ite_eq_left h.2]
   · rw [ite_eq_right h, zero_mul]; exact zero_le
 
 /-- **Non-vacuity for `basinMass`**: on `univPrefix Bool` collapsed to `Unit`, the pooled basin
@@ -227,7 +143,7 @@ theorem basinMass_univPrefix_bool_strict :
 
 end Basins
 
-/-! ### 2. Spore-First Two-Stage CEGIS Search, Product-to-Sum Separation, & Path-Locking -/
+/-! ### 2. Two-Stage Levin Bounds, Historical Path-Locking, and the Doubling Example -/
 
 /-- **Two-stage Spore-First CEGIS Search** over `Nat.Partrec.Code`:
 Stage 1 runs `levinSearch vSpore z` to synthesize a verified compressed world-model ("spore") `w`;
@@ -283,7 +199,7 @@ theorem cegisSearch_dom_of_complete {vSpore vCompat : Code} {z : ℕ}
   let θ := (levinSearch vCompat (Nat.pair z w)).get hd2
   exact Part.dom_iff_mem.2 ⟨(w, θ), Part.mem_bind hw_mem (Part.mem_map _ (Part.get_mem hd2))⟩
 
-/-- **The CEGIS Product-to-Sum Bound (`cegis_cost_lt_add`)**: on any `ProgramSpace`, sequential
+/-- **Additive two-stage Levin bound**: on any `ProgramSpace`, sequential
 two-stage Levin search spends less than `4 · 2^{|p_spore|} · t_spore + 4 · 2^{|p_θ|} · t_verify`
 total fuel, decoupling `t_spore` from `2^{|p_θ|}`. -/
 theorem cegis_cost_lt_add {P W : Type*} (S : ProgramSpace P)
@@ -359,75 +275,169 @@ theorem path_locked_searchCost_ge {v : Code} {z L m : ℕ} (hL : 1 ≤ L)
   have hsc := two_pow_sub_one_le_searchCost_gamma (k := L + m) (by omega) hkt hne
   rwa [show L + m - 1 = (L - 1) + m by omega, pow_add] at hsc
 
-/-- Pure `Nat.Partrec.Code` delay gadget: `Code.comp Code.zero (Code.const t)` always halts with
-output `0`, yet `Code.evaln_bound` forces every `evaln` run to spend fuel `> t`. -/
-def delayCode (t : ℕ) : Code := Code.comp Code.zero (Code.const t)
+/-- A verifier that demands a large materialized answer incurs a fuel lower bound
+independently of how it checks the answer. -/
+theorem two_pow_le_searchCost_of_output_ge {v : Code} {z m : ℕ}
+    (hsol : ∃ y, 0 ∈ Code.eval v (Nat.pair z y))
+    (hsize : ∀ y, 0 ∈ Code.eval v (Nat.pair z y) → 2 ^ m ≤ y) :
+    2 ^ m ≤ searchCost gamma (codeTask v z) := by
+  apply (one_mul (2 ^ m)) ▸ path_locked_searchCost_ge (L := 1) le_rfl (codeTask_solvable_iff.mpr hsol)
+  · intro n _ _; unfold gammaLen; omega
+  · intro y b h
+    exact (hsize y (Code.evaln_sound h)).trans ((Nat.right_le_pair z y).trans (Code.evaln_bound h).le)
 
-theorem eval_delayCode (t x : ℕ) : Code.eval (delayCode t) x = Part.some 0 := by
-  simp only [delayCode, Code.eval, Code.eval_const, Bind.bind]
-  erw [Part.bind_some]
-  rfl
+/-- A diagonal pair ends a square shell in the natural-number pairing. -/
+private theorem succ_pair_diag (a : ℕ) : Nat.pair a a + 1 = Nat.pair 0 (a + 1) := by
+  simp [Nat.pair]
+  ring
 
-theorem lt_of_mem_evaln_delayCode {t b x y : ℕ} (h : y ∈ Code.evaln b (delayCode t) x) :
-    t < b := by
-  rcases b with _ | k
-  · simp [Code.evaln] at h
-  · simp only [delayCode, Code.evaln, Bind.bind, Option.mem_def, Option.bind_eq_some_iff,
-      Option.guard_eq_some'] at h
-    obtain ⟨-, -, mid, hmid, -, hmid_le, -⟩ := h
-    have hmid_eq : mid = t := by
-      have hs := Code.evaln_sound hmid
-      rw [Code.eval_const] at hs
-      exact Part.mem_some_iff.1 hs
-    omega
+private theorem unpair_succ_pair_left_eq_zero {a b : ℕ} :
+    (Nat.pair a b + 1).unpair.1 = 0 ↔ a = b := by
+  constructor
+  · intro h
+    have he := Nat.pair_unpair (Nat.pair a b + 1)
+    rw [h] at he
+    cases hk : (Nat.pair a b + 1).unpair.2 with
+    | zero => rw [hk] at he; contradiction
+    | succ k =>
+      rw [hk, ← succ_pair_diag, Nat.succ_inj, Nat.pair_eq_pair] at he
+      exact he.1.symm.trans he.2
+  · rintro rfl
+    simp [succ_pair_diag]
 
-/-- Unconditional **Exponential Product-to-Sum Separation (`cegis_exponential_separation`)** on
-real `Nat.Partrec.Code` verifiers: for every evolution exponent `m`, forward `delayCode (2 ^ m)`
-verification incurs `searchCost ≥ 2 ^ m`, whereas constant-cost CEGIS (`Code.zero` verifiers)
-spends a fixed `O(1)` fuel independent of `m` (strictly smaller for all `m ≥ 4`). -/
+/-- Check the graph of a program using the boundary between successive square
+shells. The only operations beyond the program itself are projections, pairing
+and successor. -/
+private def outputVerifier (p : Code) : Code :=
+  .comp (.comp .left .succ) (.pair (.comp p .left) .right)
+
+private theorem evaln_outputVerifier {p : Code} {u v y t : ℕ}
+    (hp : Code.evaln t p u = some v) (hu : Nat.pair u y < t) (hv : Nat.pair v y + 1 < t) :
+    Code.evaln t (outputVerifier p) (Nat.pair u y) = some (Nat.pair v y + 1).unpair.1 := by
+  cases t with
+  | zero => omega
+  | succ k =>
+    simp [outputVerifier, Code.evaln, Seq.seq, hp, show Nat.pair u y ≤ k by omega,
+      show Nat.pair v y ≤ k by omega, show Nat.pair v y + 1 ≤ k by omega]
+
+private theorem outputVerifier_spec {p : Code} {u v : ℕ} (hp : v ∈ p.eval u) (y : ℕ) :
+    0 ∈ (outputVerifier p).eval (Nat.pair u y) ↔ y = v := by
+  obtain ⟨k, hk⟩ := Code.evaln_complete.mp hp
+  let t := max k (max (Nat.pair u y + 1) (Nat.pair v y + 2))
+  have h := evaln_outputVerifier (t := t) (Code.evaln_mono (le_max_left ..) hk)
+    (by dsimp [t]; omega : Nat.pair u y < t) (by dsimp [t]; omega)
+  rw [Part.eq_some_iff.mpr (Code.evaln_sound h), Part.mem_some_iff, eq_comm,
+    unpair_succ_pair_left_eq_zero, eq_comm]
+
+/-- Pay the same fuel for producing and checking the answer. In addition to the
+candidate's own fuel, the checker only needs room for the input and diagonal pairs. -/
+private theorem searchCost_outputVerifier_lt {p : Code} {u v t : ℕ}
+    (hp : Code.evaln t p u = some v) (hu : Nat.pair u v < t) (hv : Nat.pair v v + 1 < t) :
+    searchCost gamma (codeTask (outputVerifier p) u) < 4 * 2 ^ gammaLen (encode p) * t := by
+  have h := evaln_outputVerifier hp hu hv
+  rw [unpair_succ_pair_left_eq_zero.mpr rfl] at h
+  exact levin_codeTask (n := encode p) ⟨v, by simpa using hp, h⟩ (by omega)
+
+private theorem pair_lt_sq_of_lt {a b B : ℕ} (ha : a < B) (hb : b < B) :
+    Nat.pair a b < B ^ 2 :=
+  (Nat.pair_lt_max_add_one_sq a b).trans_le (Nat.pow_le_pow_left (by omega) _)
+
+private theorem evaln_succ_projections {a b t : ℕ} (ht : Nat.pair a b < t) :
+    Code.evaln t (.comp .succ .left) (Nat.pair a b) = some (a + 1) ∧
+      Code.evaln t (.comp .succ .right) (Nat.pair a b) = some (b + 1) := by
+  cases t with
+  | zero => omega
+  | succ k =>
+    have h : Nat.pair a b ≤ k := Nat.lt_succ_iff.mp ht
+    simp [Code.evaln, h, (Nat.left_le_pair a b).trans h, (Nat.right_le_pair a b).trans h]
+
+/-- A fixed coefficient and shift preserve the eventual domination of a polynomial
+by the exponential on natural numbers. -/
+private theorem eventually_mul_add_pow_lt_two_pow (C a d : ℕ) :
+    ∀ᶠ m : ℕ in atTop, C * (a + m) ^ d < 2 ^ m := by
+  let D := C * 2 ^ d
+  have hlim := (tendsto_pow_const_div_const_pow_of_one_lt d (r := 2) (by norm_num)).const_mul (D : ℝ)
+  rw [mul_zero] at hlim
+  filter_upwards [eventually_ge_atTop a, hlim.eventually_lt_const zero_lt_one] with m hm h
+  have h' : D * m ^ d < 2 ^ m := by
+    rw [← mul_div_assoc] at h
+    exact_mod_cast (div_lt_one (by positivity : (0 : ℝ) < 2 ^ m)).mp h
+  calc C * (a + m) ^ d ≤ C * (2 * m) ^ d := by gcongr; omega
+       _ = D * m ^ d := by rw [mul_pow, ← mul_assoc]
+       _ < _ := h'
+
+/-- Three nested pairs suffice to present the instance and the two local
+certificates. Each pairing squares the numerical register bound. -/
+private theorem cegisCost_successors_lt :
+    ∃ C : ℕ, ∀ z m, cegisCost (outputVerifier (.comp .succ .left))
+      (outputVerifier (.comp .succ .right)) (Nat.pair z m) (z + 1) < C * (z + m + 4) ^ 8 := by
+  let weight (p : Code) := 4 * 2 ^ gammaLen (encode p)
+  refine ⟨weight (.comp .succ .left) + weight (.comp .succ .right), fun z m => ?_⟩
+  let B := z + m + 4
+  let u := Nat.pair z m
+  let uw := Nat.pair u (z + 1)
+  have hB : 1 ≤ B := by dsimp [B]; omega
+  have grow {i j : ℕ} (h : i ≤ j) := pow_le_pow_right₀ hB h
+  have hu : u < B ^ 2 := pair_lt_sq_of_lt (by dsimp [B]; omega) (by dsimp [B]; omega)
+  have hw : z + 1 < B := by dsimp [B]; omega
+  have hθ : z + 2 < B := by dsimp [B]; omega
+  have hstep : uw < B ^ 4 := by
+    simpa only [← pow_mul] using pair_lt_sq_of_lt hu (hw.trans_le (le_self_pow₀ hB (by decide : 2 ≠ 0)))
+  have hcompat : Nat.pair uw (z + 2) < B ^ 8 := by
+    simpa only [← pow_mul] using pair_lt_sq_of_lt hstep (hθ.trans_le (le_self_pow₀ hB (by decide : 4 ≠ 0)))
+  have diag {v : ℕ} (hv : v + 1 < B) : Nat.pair v v + 1 < B ^ 8 :=
+    (succ_pair_diag v) ▸ (pair_lt_sq_of_lt (by omega : 0 < B) hv).trans_le (grow (by decide : 2 ≤ 8))
+  have hp := (evaln_succ_projections (hu.trans_le (grow (by decide : 2 ≤ 8)))).1
+  have hq := (evaln_succ_projections (hstep.trans_le (grow (by decide : 4 ≤ 8)))).2
+  rw [add_mul]
+  exact Nat.add_lt_add (searchCost_outputVerifier_lt hp (hstep.trans_le (grow (by decide))) (diag hθ))
+    (searchCost_outputVerifier_lt hq hcompat (diag (by dsimp [B]; omega)))
+
+/-- On the same instance `pair z m`, the local certificates are the initial state
+`w = z + 1` and its successor `θ = w + 1`. The forward certificate materializes
+the state after `m` doublings of `θ`. Two fixed candidate programs give a joint
+polynomial Levin bound for local search. The forward verifier costs at least
+`2 ^ m` in the numeric-input fuel model of `Code.evaln`. -/
 theorem cegis_exponential_separation :
-    let vSpore := Code.zero
-    let vCompat := Code.zero
-    let vFwd := fun m : ℕ => delayCode (2 ^ m)
-    (∀ m : ℕ, 2 ^ m ≤ searchCost gamma (codeTask (vFwd m) 0)) ∧
-      cegisCost vSpore vCompat 0 0 < 16 ∧
-      ∀ m ≥ 4, cegisCost vSpore vCompat 0 0 < searchCost gamma (codeTask (vFwd m) 0) := by
-  intro vSpore vCompat vFwd
-  have h0_code : Denumerable.ofNat Code 0 = Code.zero := ofNat_encode Code.zero
-  have hok_zero : (codeTask Code.zero 0).ok 0 1 := by
-    refine ⟨0, ?_, ?_⟩
-    · rw [h0_code]
-      simp [Code.evaln, Bind.bind, Pure.pure]
-    · have hp00 : Nat.pair 0 0 = 0 := by decide
-      rw [hp00]
-      simp [Code.evaln, Bind.bind, Pure.pure]
-  have hcegis_lt : cegisCost vSpore vCompat 0 0 < 16 := by
-    have h1 : searchCost gamma (codeTask Code.zero 0) < 4 * 2 ^ gammaLen 0 * 1 :=
-      levin_codeTask hok_zero (by decide)
-    have hg0 : gammaLen 0 = 1 := by simp [gammaLen]
-    rw [hg0] at h1
-    have h2 : searchCost gamma (codeTask Code.zero (Nat.pair 0 0)) < 4 * 2 ^ gammaLen 0 * 1 := by
-      have hp00 : Nat.pair 0 0 = 0 := by decide
-      rw [hp00]
-      exact levin_codeTask hok_zero (by decide)
-    rw [hg0] at h2
-    norm_num at h1 h2
-    dsimp only [vSpore, vCompat, cegisCost]
-    omega
-  have hfwd_ge : ∀ m : ℕ, 2 ^ m ≤ searchCost gamma (codeTask (vFwd m) 0) := by
-    intro m
-    have hsol : ∃ n b, (codeTask (vFwd m) 0).ok n b :=
-      codeTask_solvable_iff.2 ⟨0, by rw [eval_delayCode]; exact Part.mem_some 0⟩
-    have hlen : ∀ n b, (codeTask (vFwd m) 0).ok n b → 1 ≤ gammaLen n := by
-      intro n _ _; unfold gammaLen; omega
-    have htime : ∀ y b, 0 ∈ Code.evaln b (vFwd m) (Nat.pair 0 y) → 2 ^ m ≤ b :=
-      fun _ _ hv => (lt_of_mem_evaln_delayCode hv).le
-    simpa using path_locked_searchCost_ge (L := 1) le_rfl hsol hlen htime
-  refine ⟨hfwd_ge, hcegis_lt, fun m hm => ?_⟩
-  have h16 : 16 ≤ 2 ^ m := by
-    calc 16 = 2 ^ 4 := by decide
-      _ ≤ 2 ^ m := Nat.pow_le_pow_right (by decide) hm
-  exact lt_of_lt_of_le hcegis_lt (h16.trans (hfwd_ge m))
+    ∃ (localStep compat forward : Code) (C : ℕ),
+      (∀ z m w, 0 ∈ localStep.eval (Nat.pair (Nat.pair z m) w) ↔ w = z + 1) ∧
+      (∀ u w θ, 0 ∈ compat.eval (Nat.pair (Nat.pair u w) θ) ↔ θ = w + 1) ∧
+      (∀ z m y, 0 ∈ forward.eval (Nat.pair (Nat.pair z m) y) ↔ y = (2 * ·)^[m] (z + 2)) ∧
+      (∀ z m, (z + 1, z + 2) ∈ cegisSearch localStep compat (Nat.pair z m) ∧
+        cegisCost localStep compat (Nat.pair z m) (z + 1) < C * (z + m + 4) ^ 8 ∧
+        2 ^ m ≤ searchCost gamma (codeTask forward (Nat.pair z m))) ∧
+      ∀ z, ∀ᶠ m in atTop, C * (z + m + 4) ^ 8 < 2 ^ m ∧
+        cegisCost localStep compat (Nat.pair z m) (z + 1) <
+          searchCost gamma (codeTask forward (Nat.pair z m)) := by
+  let p := Code.comp .succ .left
+  let q := Code.comp .succ .right
+  have hs (z m w : ℕ) : 0 ∈ (outputVerifier p).eval (Nat.pair (Nat.pair z m) w) ↔ w = z + 1 :=
+    outputVerifier_spec (Code.evaln_sound (evaln_succ_projections (Nat.lt_succ_self _)).1) w
+  have hc (u w θ : ℕ) : 0 ∈ (outputVerifier q).eval (Nat.pair (Nat.pair u w) θ) ↔ θ = w + 1 :=
+    outputVerifier_spec (Code.evaln_sound (evaln_succ_projections (Nat.lt_succ_self _)).2) θ
+  let terminal (i : ℕ) := 2 ^ i.unpair.2 * (i.unpair.1 + 2)
+  have hterminal : Computable terminal := by computable_tac
+  obtain ⟨f, hf⟩ := Code.exists_code.1 (Partrec.nat_iff.1 hterminal.partrec)
+  let forward := outputVerifier f
+  have hf' (z m y : ℕ) : 0 ∈ forward.eval (Nat.pair (Nat.pair z m) y) ↔ y = 2 ^ m * (z + 2) := by
+    simpa [terminal] using outputVerifier_spec (Part.eq_some_iff.mp (congrFun hf (Nat.pair z m))) y
+  obtain ⟨C, upper⟩ := cegisCost_successors_lt
+  have lower (z m : ℕ) : 2 ^ m ≤ searchCost gamma (codeTask forward (Nat.pair z m)) := by
+    apply two_pow_le_searchCost_of_output_ge ⟨_, (hf' z m _).mpr rfl⟩
+    intro y hy
+    rw [(hf' z m y).mp hy]
+    exact Nat.le_mul_of_pos_right _ (by omega)
+  refine ⟨_, _, forward, C, hs, hc, by simpa [mul_left_iterate_apply] using hf', fun z m =>
+    ⟨?_, upper z m, lower z m⟩, ?_⟩
+  · have hdom := cegisSearch_dom_of_complete (vCompat := outputVerifier q)
+      ⟨z + 1, (hs z m _).mpr rfl⟩ (fun w _ => ⟨w + 1, (hc (Nat.pair z m) w _).mpr rfl⟩)
+    obtain ⟨⟨w, θ⟩, h⟩ := Part.dom_iff_mem.mp hdom
+    obtain ⟨hw, hθ⟩ := cegisSearch_sound h
+    simpa [(hc (Nat.pair z m) w θ).mp hθ, (hs z m w).mp hw] using h
+  · intro z
+    filter_upwards [eventually_mul_add_pow_lt_two_pow C (z + 4) 8] with m hm
+    have h : C * (z + m + 4) ^ 8 < 2 ^ m := by simpa [Nat.add_right_comm] using hm
+    exact ⟨h, (upper z m).trans (h.trans_le (lower z m))⟩
 
 /-! ### 3. Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover -/
 
@@ -675,7 +685,6 @@ theorem consequencer_tv_separation (C : Consequencer State Latch) {x₁ x₂ : S
     2 * (1 - C.eps) ^ k - 1 ≤
       (1 / 2 : ℝ) * ∑ y : State, |C.chain.stepPow k x₁ y - C.chain.stepPow k x₂ y| := by
   set B₁ := univ.filter fun y : State => C.proj y = C.proj x₁
-  set B₁c := univ.filter fun y : State => ¬ C.proj y = C.proj x₁
   set B₂ := univ.filter fun y : State => C.proj y = C.proj x₂
   have hret₁ : (1 - C.eps) ^ k ≤ ∑ y ∈ B₁, C.chain.stepPow k x₁ y :=
     consequencer_retention_pow C k x₁
@@ -688,27 +697,11 @@ theorem consequencer_tv_separation (C : Consequencer State Latch) {x₁ x₂ : S
   have hsum₂_le : ∑ y ∈ B₁, C.chain.stepPow k x₂ y + ∑ y ∈ B₂, C.chain.stepPow k x₂ y ≤ 1 := by
     rw [← Finset.sum_union hdisj, ← C.chain.sum_stepPow_eq_one k x₂]
     exact Finset.sum_le_univ_sum_of_nonneg fun y => C.chain.stepPow_nonneg k x₂ y
-  have hsplit_abs :
-      ∑ y : State, |C.chain.stepPow k x₁ y - C.chain.stepPow k x₂ y| =
-        ∑ y ∈ B₁, |C.chain.stepPow k x₁ y - C.chain.stepPow k x₂ y| +
-          ∑ y ∈ B₁c, |C.chain.stepPow k x₁ y - C.chain.stepPow k x₂ y| :=
-    (Finset.sum_filter_add_sum_filter_not univ _ _).symm
-  have hsplit_1 := Finset.sum_filter_add_sum_filter_not (s := (univ : Finset State))
-    (p := fun y => C.proj y = C.proj x₁) (C.chain.stepPow k x₁)
-  rw [C.chain.sum_stepPow_eq_one k x₁] at hsplit_1
-  change (∑ y ∈ B₁, C.chain.stepPow k x₁ y) + (∑ y ∈ B₁c, C.chain.stepPow k x₁ y) = 1 at hsplit_1
-  have hsplit_2 := Finset.sum_filter_add_sum_filter_not (s := (univ : Finset State))
-    (p := fun y => C.proj y = C.proj x₁) (C.chain.stepPow k x₂)
-  rw [C.chain.sum_stepPow_eq_one k x₂] at hsplit_2
-  change (∑ y ∈ B₁, C.chain.stepPow k x₂ y) + (∑ y ∈ B₁c, C.chain.stepPow k x₂ y) = 1 at hsplit_2
-  have hB₁_ge : ∑ y ∈ B₁, C.chain.stepPow k x₁ y - ∑ y ∈ B₁, C.chain.stepPow k x₂ y ≤
-      ∑ y ∈ B₁, |C.chain.stepPow k x₁ y - C.chain.stepPow k x₂ y| := by
-    rw [← Finset.sum_sub_distrib]
-    exact Finset.sum_le_sum fun y _ => le_abs_self _
-  have hB₁c_ge : ∑ y ∈ B₁c, C.chain.stepPow k x₂ y - ∑ y ∈ B₁c, C.chain.stepPow k x₁ y ≤
-      ∑ y ∈ B₁c, |C.chain.stepPow k x₁ y - C.chain.stepPow k x₂ y| := by
-    rw [← Finset.sum_sub_distrib]
-    exact Finset.sum_le_sum fun y _ => neg_sub (C.chain.stepPow k x₁ y) _ ▸ neg_le_abs _
+  let row (x : State) : Dist State :=
+    ⟨C.chain.stepPow k x, C.chain.stepPow_nonneg k x, C.chain.sum_stepPow_eq_one k x⟩
+  have h := (row x₁).two_mul_probSet_sub_le_l1 (row x₂) B₁
+  change 2 * ((∑ y ∈ B₁, _) - ∑ y ∈ B₁, _) ≤ _ at h
+  dsimp only [row] at h
   linarith
 
 /-- Joint latch distribution `(B_0, B_k)` when `B_0` is drawn uniformly over `Latch` via section
@@ -756,18 +749,10 @@ theorem consequencer_mutualInfo_ge [Nonempty Latch] (C : Consequencer State Latc
   have hpinsker : 2 * (∑ bb : Latch × Latch, |XY.pmf bb - Q.pmf bb|) ^ 2 ≤
       (4 * Real.log 2) * mutualInfo2 XY :=
     pinsker_klDiv2 XY Q.nonneg Q.sum_eq_one.le (fun _ h => Dist.prodMarginal_pos_of_pos XY h)
-  set D : Finset (Latch × Latch) := univ.filter fun bb => bb.1 = bb.2
-  set Dc : Finset (Latch × Latch) := univ.filter fun bb => ¬ bb.1 = bb.2
+  let D : Finset (Latch × Latch) := univ.filter fun bb => bb.1 = bb.2
   have hPD_ge : (1 - C.eps) ^ k ≤ ∑ bb ∈ D, XY.pmf bb := by
-    have hbij : ∑ bb ∈ D, XY.pmf bb = ∑ b : Latch, XY.pmf (b, b) := by
-      refine (Finset.sum_bij (fun b (_ : b ∈ univ) => (b, b)) ?_ ?_ ?_ ?_).symm
-      · intro b _; exact Finset.mem_filter.2 ⟨Finset.mem_univ _, rfl⟩
-      · intro b₁ _ b₂ _ h; exact (Prod.mk.inj h).1
-      · rintro ⟨b₁, b₂⟩ hD
-        have heq : b₁ = b₂ := (Finset.mem_filter.1 hD).2
-        subst heq; exact ⟨b₁, Finset.mem_univ _, rfl⟩
-      · intro _ _; rfl
-    rw [hbij]
+    dsimp only [D]
+    rw [sum_diag_filter XY.pmf]
     calc (1 - C.eps) ^ k
         = ∑ _b : Latch, (1 / (Fintype.card Latch : ℝ)) * (1 - C.eps) ^ k := by
             rw [Finset.sum_const, card_univ, nsmul_eq_mul, ← mul_assoc, one_div,
@@ -779,34 +764,12 @@ theorem consequencer_mutualInfo_ge [Nonempty Latch] (C : Consequencer State Latc
             have hret := consequencer_retention_pow C k (rep b)
             rwa [hrep b] at hret
   have hQD_eq : ∑ bb ∈ D, Q.pmf bb = 1 / (Fintype.card Latch : ℝ) := by
-    have hbij : ∑ bb ∈ D, Q.pmf bb = ∑ b : Latch, Q.pmf (b, b) := by
-      refine (Finset.sum_bij (fun b (_ : b ∈ univ) => (b, b)) ?_ ?_ ?_ ?_).symm
-      · intro b _; exact Finset.mem_filter.2 ⟨Finset.mem_univ _, rfl⟩
-      · intro b₁ _ b₂ _ h; exact (Prod.mk.inj h).1
-      · rintro ⟨b₁, b₂⟩ hD
-        have heq : b₁ = b₂ := (Finset.mem_filter.1 hD).2
-        subst heq; exact ⟨b₁, Finset.mem_univ _, rfl⟩
-      · intro _ _; rfl
-    rw [hbij]
+    dsimp only [D]
+    rw [sum_diag_filter Q.pmf]
     simp_rw [Q, Dist.prodMarginal_pmf, hfst]
     rw [← Finset.mul_sum, sum_sndMarginal, mul_one]
-  have hsplit_P := Finset.sum_filter_add_sum_filter_not (s := (univ : Finset (Latch × Latch)))
-    (p := fun bb => bb.1 = bb.2) XY.pmf
-  rw [XY.sum_eq_one] at hsplit_P
-  change (∑ bb ∈ D, XY.pmf bb) + (∑ bb ∈ Dc, XY.pmf bb) = 1 at hsplit_P
-  have hsplit_Q := Finset.sum_filter_add_sum_filter_not (s := (univ : Finset (Latch × Latch)))
-    (p := fun bb => bb.1 = bb.2) Q.pmf
-  rw [Q.sum_eq_one] at hsplit_Q
-  change (∑ bb ∈ D, Q.pmf bb) + (∑ bb ∈ Dc, Q.pmf bb) = 1 at hsplit_Q
-  have hsplit_abs := (Finset.sum_filter_add_sum_filter_not (s := (univ : Finset (Latch × Latch)))
-    (p := fun bb => bb.1 = bb.2) (fun bb => |XY.pmf bb - Q.pmf bb|)).symm
-  change ∑ bb, |XY.pmf bb - Q.pmf bb| =
-    (∑ bb ∈ D, |XY.pmf bb - Q.pmf bb|) + (∑ bb ∈ Dc, |XY.pmf bb - Q.pmf bb|) at hsplit_abs
-  have hD_diff : ∑ bb ∈ D, XY.pmf bb - ∑ bb ∈ D, Q.pmf bb ≤ ∑ bb ∈ D, |XY.pmf bb - Q.pmf bb| := by
-    rw [← Finset.sum_sub_distrib]; exact Finset.sum_le_sum fun bb _ => le_abs_self _
-  have hDc_diff : ∑ bb ∈ Dc, Q.pmf bb - ∑ bb ∈ Dc, XY.pmf bb ≤ ∑ bb ∈ Dc, |XY.pmf bb - Q.pmf bb| := by
-    rw [← Finset.sum_sub_distrib]
-    exact Finset.sum_le_sum fun bb _ => neg_sub (XY.pmf bb) (Q.pmf bb) ▸ neg_le_abs _
+  have hTV := XY.two_mul_probSet_sub_le_l1 Q D
+  unfold Dist.probSet at hTV
   have hl1_ge : 2 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ≤
       ∑ bb : Latch × Latch, |XY.pmf bb - Q.pmf bb| := by linarith
   have hsq : 4 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 ≤
@@ -930,10 +893,6 @@ end Latching
 
 end SOA.Bounded
 
-#print axioms SOA.Solomonoff.PrefixMachine.toProgramSpace
-#print axioms SOA.Bounded.KP_le_kt_prefixOutputTask
-#print axioms SOA.Bounded.exists_kt_prefixOutputTask_le_KP_add
-#print axioms SOA.Bounded.kt_comp_le_add
 #print axioms SOA.Bounded.tsum_basinMass_le_one
 #print axioms SOA.Bounded.sum_twoPowNeg_KP_le_basinMass
 #print axioms SOA.Bounded.basinMass_strict_dominates_single

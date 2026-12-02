@@ -1,5 +1,4 @@
 import SOA.Agency.Chronological.Universal
-import SOA.Solomonoff.Convergence
 
 set_option autoImplicit false
 
@@ -91,18 +90,7 @@ theorem policyValue_eq_flat (ν : List A → List E → ℝ≥0∞) (γ : ℕ �
             r (as ++ h.map Prod.fst) (es ++ h.map Prod.snd) *
               (π (as ++ h.map Prod.fst) (es ++ h.map Prod.snd)).toReal *
               (ν (as ++ h.map Prod.fst) (es ++ h.map Prod.snd)).toReal := by
-      have hw1 : words (A × E) 1 = Finset.univ.map
-          ⟨fun p : A × E => [p], fun ⦃p q⦄ h => by simpa using h⟩ := by
-        ext l
-        simp only [mem_words, Finset.mem_map, Finset.mem_univ, true_and]
-        constructor
-        · intro hl
-          rcases l with _ | ⟨p, _ | _⟩
-          · simp at hl
-          · exact ⟨p, rfl⟩
-          · simp at hl
-        · rintro ⟨p, rfl⟩; rfl
-      rw [hw1, Finset.sum_map, Fintype.sum_prod_type, Finset.mul_sum]
+      rw [words_one, Finset.sum_map, Fintype.sum_prod_type, Finset.mul_sum]
       refine Finset.sum_congr rfl fun a _ => ?_
       rw [Finset.mul_sum]
       refine Finset.sum_congr rfl fun e _ => ?_
@@ -195,49 +183,41 @@ noncomputable def condValue [Nonempty A] (ν : List A → List E → ℝ≥0∞)
     (r : List A → List E → ℝ) (as : List A) (es : List E) (k : ℕ) : ℝ :=
   value ν γ r as es k / (ν as es).toReal
 
-/-- Conditional Bellman recursion: when `ν as es ≠ 0` (and `≠ ⊤`), `condValue` satisfies the
-standard Bayesian Bellman equation weighted by `ν(as ++ [a], es ++ [e]) / ν(as, es)`. -/
-theorem condValue_succ [Nonempty A] {ν : List A → List E → ℝ≥0∞}
-    (γ : ℕ → ℝ) (r : List A → List E → ℝ) {as : List A} {es : List E}
-    (h0 : ν as es ≠ 0) (htop : ν as es ≠ ⊤) (k : ℕ) :
-    condValue ν γ r as es (k + 1) =
-      Finset.univ.sup' Finset.univ_nonempty fun a =>
-        ∑ e : E,
-          ((ν (as ++ [a]) (es ++ [e])).toReal / (ν as es).toReal *
-              (γ (as.length + 1) * r (as ++ [a]) (es ++ [e])) +
-            value ν γ r (as ++ [a]) (es ++ [e]) k / (ν as es).toReal) := by
-  have hpos : 0 < (ν as es).toReal := ENNReal.toReal_pos h0 htop
-  have hterm : ∀ a : A,
-      (∑ e : E,
-        (γ (as.length + 1) * r (as ++ [a]) (es ++ [e]) * (ν (as ++ [a]) (es ++ [e])).toReal +
-          value ν γ r (as ++ [a]) (es ++ [e]) k)) / (ν as es).toReal =
-      ∑ e : E,
-        ((ν (as ++ [a]) (es ++ [e])).toReal / (ν as es).toReal *
-            (γ (as.length + 1) * r (as ++ [a]) (es ++ [e])) +
-          value ν γ r (as ++ [a]) (es ++ [e]) k / (ν as es).toReal) := by
-    intro a
-    rw [div_eq_mul_inv, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun e _ => ?_
-    simp only [div_eq_mul_inv]
-    ring
-  rw [condValue, value]
-  apply le_antisymm
-  · rw [div_le_iff₀ hpos]
-    refine Finset.sup'_le _ _ fun a ha => ?_
-    rw [← div_le_iff₀ hpos, hterm a]
-    exact Finset.le_sup'
-      (fun a' => ∑ e : E,
-        ((ν (as ++ [a']) (es ++ [e])).toReal / (ν as es).toReal *
-            (γ (as.length + 1) * r (as ++ [a']) (es ++ [e])) +
-          value ν γ r (as ++ [a']) (es ++ [e]) k / (ν as es).toReal)) ha
-  · refine Finset.sup'_le _ _ fun a ha => ?_
-    rw [← hterm a]
-    exact div_le_div_of_nonneg_right
-      (Finset.le_sup'
-        (fun a' => ∑ e : E,
-          (γ (as.length + 1) * r (as ++ [a']) (es ++ [e]) * (ν (as ++ [a']) (es ++ [e])).toReal +
-            value ν γ r (as ++ [a']) (es ++ [e]) k)) ha)
-      hpos.le
+/-- A zero-mass history and all its extensions have zero unnormalised expectimax value. -/
+theorem value_eq_zero_of_eq_zero [Nonempty A] {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (k : ℕ) {as : List A} {es : List E} (hz : ν as es = 0) :
+    value ν γ r as es k = 0 := by
+  induction k generalizing as es with
+  | zero => rfl
+  | succ k ih =>
+    have hc a e : ν (as ++ [a]) (es ++ [e]) = 0 :=
+      le_zero_iff.mp ((hν.append_singleton_le as es a e).trans_eq hz)
+    simp [value, hc, fun a e => ih (hc a e)]
+
+/-- Multiplying a conditional value by the history mass recovers its unnormalised value,
+including at zero-mass histories. -/
+theorem mass_mul_condValue [Nonempty A] {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (as : List A) (es : List E) (k : ℕ) :
+    (ν as es).toReal * condValue ν γ r as es k = value ν γ r as es k := by
+  by_cases h : ν as es = 0
+  · simp [h, value_eq_zero_of_eq_zero hν γ r k h]
+  · exact mul_div_cancel₀ _ (ENNReal.toReal_pos h (hν.ne_top _ _)).ne'
+
+/-- Conditional Bellman recursion under a chronological semimeasure. Each percept's conditional
+probability weights both its immediate reward and its conditional continuation value. -/
+theorem condValue_succ [Nonempty A] {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (as : List A) (es : List E) (k : ℕ) :
+    condValue ν γ r as es (k + 1) = Finset.univ.sup' Finset.univ_nonempty fun a =>
+      ∑ e : E, ((ν (as ++ [a]) (es ++ [e])).toReal / (ν as es).toReal) *
+        (γ (as.length + 1) * r (as ++ [a]) (es ++ [e]) +
+          condValue ν γ r (as ++ [a]) (es ++ [e]) k) := by
+  rw [condValue, value, Finset.sup'_div₀ ENNReal.toReal_nonneg]
+  congr 1
+  funext a
+  rw [Finset.sum_div]
+  refine Finset.sum_congr rfl fun e _ => ?_
+  rw [← mass_mul_condValue hν γ r (as ++ [a]) (es ++ [e]) k]
+  ring
 
 /-- Greedy action maximizing the `k`-step expectimax Q-value at `(as, es)`. -/
 noncomputable def optActStep [Nonempty A] (ν : List A → List E → ℝ≥0∞) (γ : ℕ → ℝ)
@@ -536,6 +516,20 @@ theorem defective_policy_beats_measure_of_neg_reward :
       echoEnv, List.cons.injEq, and_true, Bool.true_eq_false, Bool.false_eq_true, ↓reduceIte,
       ENNReal.toReal_one, ENNReal.toReal_zero]
     linarith
+
+theorem policyValueFrom_eq_zero_of_env_eq_zero
+    {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (π : List A → List E → ℝ≥0∞) :
+    ∀ (k : ℕ) {as : List A} {es : List E}, ν as es = 0 →
+      policyValueFrom ν γ r π as es k = 0
+  | 0, _, _, _ => rfl
+  | k + 1, as, es, h0 => by
+    rw [policyValueFrom]
+    refine Finset.sum_eq_zero fun a _ => Finset.sum_eq_zero fun e _ => ?_
+    have hae0 : ν (as ++ [a]) (es ++ [e]) = 0 :=
+      le_antisymm ((hν.append_singleton_le as es a e).trans h0.le) zero_le
+    rw [hae0, ENNReal.toReal_zero, mul_zero, zero_add]
+    exact policyValueFrom_eq_zero_of_env_eq_zero hν γ r π k hae0
 
 end Bellman
 

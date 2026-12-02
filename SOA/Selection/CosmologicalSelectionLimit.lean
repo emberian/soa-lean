@@ -7,7 +7,7 @@ set_option autoImplicit false
 # Cosmological natural selection: the long-run limits
 
 `SOA.Selection.CosmologicalSelection` computes the type laws of the mean branching process of
-universes exactly, generation by generation, and leaves the limits open ("not proved here").
+universes generation by generation.
 With the Perron–Frobenius theorem (`SOA.LinearAlgebra.PerronFrobenius`) this file proves them.
 
 The mean matrix of the process is `M s t = N s * Q s t` (`meanMatrix`): a type-`s` universe has
@@ -22,7 +22,7 @@ the Perron triple of `M`.
   primitive, `isPrimitive_meanMatrix`), the law of the type of a random universe of generation
   `n` converges to `w / ∑ w`, from every nonzero initial population. `tendsto_law_gen` states
   this for the `ℝ≥0∞`-valued `law (gen N Q m₀ n)` of the base file.
-* `tendsto_ancestorLawR`: **the ancestral distribution.** The law of the type of the
+* `tendsto_ancestorLawR`, `tendsto_ancestorLaw`: **the ancestral distribution.** The law of the type of the
   generation-`n` ancestor of a random generation-`(n + k)` universe converges, as `n` and `k`
   tend to infinity jointly, to `α s = w s * v s` (normalised by `wᵀ v = 1`): Georgii–Baake's
   ancestral distribution `α_i = π_i h_i`. Deep ancestors are size-biased by the long-run
@@ -60,7 +60,7 @@ the Perron triple of `M`.
 * **Smolin's expectations, settled for the mean process and delimited.** For finitely many
   types and a primitive mean matrix, (i) and (iii) hold: the generation-`n` law converges to
   `w / ∑ w` from every initial population (`tendsto_law_genR`; Smolin's cumulative
-  normalisation has the same limit when `r > 1`, which is not formalised). As the probability
+  normalisation has the same limit when `r > 1` by `SOA.Selection.tendsto_timelessLaw_undiscounted` in `SOA.Selection.TimelessDAG`). As the probability
   of mutating vanishes, (iv) holds: every type that is not a global maximum of `N` has limit
   mass `O(ε)`, whatever the shape of the kernel (`left_div_sum_le_of_lt`,
   `tendsto_left_div_sum_zero`). A global maximum is a local maximum, so (ii) and the master
@@ -68,20 +68,12 @@ the Perron triple of `M`.
   maximum can host the typical universe of the limit law. `Example.localMax_mass_tendsto_zero`
   is the negative test: three types on a line with nearest-neighbour mutation and fitness
   `2, 1, 3`; type `0` is a strict local maximum (its only mutational neighbour is less fit),
-  and its limit mass tends to `0` with the mutation rate. Three things are outside these
-  theorems, and Smolin's picture may rely on them: (a) *transients*: the limits take
-  `n → ∞` at fixed `ε` before `ε → 0`, while a population started near a local maximum stays
-  there until it crosses the fitness valley, which takes longer the smaller `ε` (Smolin's own
-  narrative — a random walk that climbs, stages of evolution, structure "in some given finite
-  time" — is of this kind); (b) *his mutation model*: in Smolin every child's parameters move
-  by a small step, so the probability of leaving a fine-grained type is not small, whereas
-  `tendsto_left_div_sum_zero` needs `1 - ε ≤ Q s s` with `ε → 0`; the small-step-size limit
-  on a continuum is not treated here; (c) *finite, random populations* (extinction, drift),
-  which the mean process does not see.
-* **Assumed.** Finitely many types; deterministic expected counts (the mean process: these are
-  statements about `E Z_n`, not about the random proportions; the almost-sure versions are the
-  Kesten–Stigum theorem, not proved here); primitivity of `M` for the convergence statements.
-  The mutation–selection bounds need only a Perron triple and `1 - ε ≤ Q s s`.
+  and its stationary mass tends to zero with the mutation rate. The finite-time limit at a
+  local maximum and the long-run stationary limit occur in opposite orders in
+  `SOA.Selection.TimelessDAG` (`metastable_limits_noncommuting`).
+* The finite-type model controls the probability of changing type at each birth. Almost-sure
+  population proportions under finite second or offspring $L \log L$ moments on the event of a
+  positive Perron limit are developed in `SOA.Selection.GaltonWatson`.
 * **Negative tests.** `Example.localMax_mass_tendsto_zero` (above). In
   `SOA.LinearAlgebra.PerronFrobenius`, the swap matrix shows that primitivity cannot be
   weakened to irreducibility in the convergence theorem.
@@ -166,30 +158,19 @@ theorem isPrimitive_meanMatrix (hN : ∀ s, 0 < N s) (hQ : (of Q).IsPrimitive) :
 theorem tendsto_smul_genR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
     (h : (meanMatrix N Q).IsPerronTriple r v w) (m₀ : T → ℝ) :
     Tendsto (fun n => (r ^ n)⁻¹ • genR N Q m₀ n) atTop (𝓝 ((m₀ ⬝ᵥ v) • w)) := by
-  have hc := (((continuous_const : Continuous fun _ : Matrix T T ℝ => m₀).matrix_vecMul
-    continuous_id).tendsto _).comp (hM.tendsto_pow h)
-  simp only [Function.comp_def, id, vecMul_vecMulVec] at hc
-  refine hc.congr fun n => ?_
-  rw [genR_eq_vecMul, vecMul_smul]
+  simpa only [genR_eq_vecMul] using hM.tendsto_smul_vecMul_pow h m₀
 
 /-- **The type law of the mean process converges to the left Perron vector.** -/
 theorem tendsto_law_genR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
     (h : (meanMatrix N Q).IsPerronTriple r v w) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0) (t : T) :
     Tendsto (fun n => genR N Q m₀ n t / ∑ s, genR N Q m₀ n s) atTop
       (𝓝 (w t / ∑ s, w s)) := by
-  have hlim := tendsto_smul_genR hM h m₀
-  have hc : 0 < m₀ ⬝ᵥ v := by rw [dotProduct_comm]; exact dotProduct_pos_of_pos h.right_pos hm0 hm
-  have hW : 0 < ∑ s, w s := sum_pos (fun s _ => h.left_pos s) univ_nonempty
-  have h1 : Tendsto (fun n => ((r ^ n)⁻¹ • genR N Q m₀ n) t) atTop (𝓝 ((m₀ ⬝ᵥ v) * w t)) :=
-    ((continuous_apply t).tendsto _).comp hlim
-  have h2 : Tendsto (fun n => ∑ s, ((r ^ n)⁻¹ • genR N Q m₀ n) s) atTop
-      (𝓝 (∑ s, (m₀ ⬝ᵥ v) * w s)) :=
-    tendsto_finsetSum _ fun s _ => ((continuous_apply s).tendsto _).comp hlim
-  have h3 := h1.div h2 (by rw [← mul_sum]; positivity)
-  rw [← mul_sum, mul_div_mul_left _ _ hc.ne'] at h3
-  refine h3.congr fun n => ?_
-  simp only [Pi.smul_apply, smul_eq_mul, ← mul_sum]
-  exact mul_div_mul_left _ _ (inv_ne_zero (pow_ne_zero _ h.pos.ne'))
+  apply tendsto_proportions_of_scaled h.pos.ne' (c := m₀ ⬝ᵥ v)
+    (by rw [dotProduct_comm]; exact (dotProduct_pos_of_pos h.right_pos hm0 hm).ne')
+    (sum_pos (fun s _ => h.left_pos s) univ_nonempty).ne' _ t
+  intro s
+  simpa only [Function.comp_def, Pi.smul_apply, smul_eq_mul, div_eq_inv_mul] using
+    ((continuous_apply s).tendsto _).comp (tendsto_smul_genR hM h m₀)
 
 /-! ### Bridge to the `ℝ≥0∞`-valued mean process -/
 
@@ -209,6 +190,19 @@ theorem gen_toReal {N : T → ℝ≥0∞} {Q : T → T → ℝ≥0∞} {m₀ : T
     rw [ENNReal.toReal_sum fun s _ => hfin t s]
     exact sum_congr rfl fun s _ => by rw [ENNReal.toReal_mul, ENNReal.toReal_mul, ih.2]
 
+private theorem toReal_ne_zero_of_finite {ι : Type*} {m : ι → ℝ≥0∞} (hm : ∀ t, m t ≠ ⊤) (h : m ≠ 0) :
+    (fun t => (m t).toReal) ≠ 0 := fun hz => h (funext fun s => by
+  simpa [ENNReal.toReal_eq_zero_iff, hm s] using congrFun hz s)
+
+omit [DecidableEq T] in
+private theorem law_eq_ofReal {m : T → ℝ≥0∞} (hm : ∀ t, m t ≠ ⊤) (s : T) :
+    law m s = ENNReal.ofReal ((m s).toReal / ∑ t, (m t).toReal) := by
+  rw [law_eq, ← ENNReal.toReal_sum (fun t _ => hm t), ← ENNReal.toReal_div, ENNReal.ofReal_toReal]
+  rw [Ne, ENNReal.div_eq_top]
+  rintro (⟨hne, hz⟩ | ⟨ht, -⟩)
+  · exact hne (le_zero_iff.mp ((single_le_sum (fun _ _ => zero_le) (mem_univ s)).trans hz.le))
+  · exact hm s ht
+
 /-- **The law of the type of a random universe of generation `n` converges to the left Perron
 vector**, for the `ℝ≥0∞`-valued mean process `gen` of `SOA.Selection.CosmologicalSelection`
 with finite data. -/
@@ -218,23 +212,10 @@ theorem tendsto_law_gen [Nonempty T] {N : T → ℝ≥0∞} {Q : T → T → ℝ
     (h : (meanMatrix (fun s => (N s).toReal) (fun s t => (Q s t).toReal)).IsPerronTriple r v w)
     (t : T) :
     Tendsto (fun n => law (gen N Q m₀ n) t) atTop (𝓝 (ENNReal.ofReal (w t / ∑ s, w s))) := by
-  have hm0' : (fun s => (m₀ s).toReal) ≠ 0 := fun h0 => hm0 (funext fun s => by
-    have := congrFun h0 s
-    simpa [ENNReal.toReal_eq_zero_iff, hm s] using this)
-  have hreal := tendsto_law_genR hM h (fun s => ENNReal.toReal_nonneg) hm0' t
+  have hreal := tendsto_law_genR hM h (fun _ => ENNReal.toReal_nonneg) (toReal_ne_zero_of_finite hm hm0) t
   refine (ENNReal.tendsto_ofReal hreal).congr fun n => ?_
   obtain ⟨hfin, heq⟩ := gen_toReal hN hQ hm n
-  rw [law_eq]
-  have hS : ∑ s, gen N Q m₀ n s ≠ ⊤ := ENNReal.sum_ne_top.2 fun s _ => hfin s
-  have hdiv : gen N Q m₀ n t / ∑ s, gen N Q m₀ n s ≠ ⊤ := by
-    rw [Ne, ENNReal.div_eq_top]
-    rintro (⟨h1, h2⟩ | ⟨h1, -⟩)
-    · exact h1 (le_antisymm ((single_le_sum (fun s _ => zero_le) (mem_univ t)).trans h2.le)
-        zero_le)
-    · exact hfin t h1
-  rw [← ENNReal.ofReal_toReal hdiv, ENNReal.toReal_div, ENNReal.toReal_sum fun s _ => hfin s,
-    heq]
-  simp only [heq]
+  simp only [law_eq_ofReal hfin, heq]
 
 /-! ### The ancestral distribution -/
 
@@ -242,10 +223,21 @@ theorem tendsto_law_gen [Nonempty T] {N : T → ℝ≥0∞} {Q : T → T → ℝ
 `desc`). -/
 def descR (N : T → ℝ) (Q : T → T → ℝ) (k : ℕ) : T → ℝ := meanMatrix N Q ^ k *ᵥ 1
 
-/-- `descR` satisfies the recursion of `desc`. -/
 theorem descR_succ (k : ℕ) (s : T) : descR N Q (k + 1) s = N s * ∑ t, Q s t * descR N Q k t := by
   simp only [descR, pow_succ', ← mulVec_mulVec]
   simp [mulVec, dotProduct, meanMatrix, mul_sum, mul_assoc]
+
+/-- Finite reproduction and mutation weights give the same descendant counts in the
+extended nonnegative and real mean processes. -/
+theorem desc_toReal {N : T → ℝ≥0∞} {Q : T → T → ℝ≥0∞} (hN : ∀ s, N s ≠ ⊤)
+    (hQ : ∀ s t, Q s t ≠ ⊤) (k : ℕ) : (∀ s, desc N Q k s ≠ ⊤) ∧
+      ∀ s, (desc N Q k s).toReal = descR (fun t => (N t).toReal) (fun s t => (Q s t).toReal) k s := by
+  induction k with
+  | zero => simp [desc, descR]
+  | succ k ih =>
+    have hfin s t := ENNReal.mul_ne_top (hQ s t) (ih.1 t)
+    refine ⟨fun s => ENNReal.mul_ne_top (hN s) (ENNReal.sum_ne_top.mpr fun t _ => hfin s t), fun s => ?_⟩
+    simp only [desc, descR_succ, ENNReal.toReal_mul, ENNReal.toReal_sum (fun t _ => hfin s t), ih.2]
 
 theorem sum_genR_add (n k : ℕ) :
     ∑ t, genR N Q m₀ (n + k) t = ∑ s, genR N Q m₀ n s * descR N Q k s := by
@@ -304,6 +296,24 @@ theorem tendsto_ancestorLawR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
     ← mul_sum]
   exact mul_div_mul_left _ _ (mul_ne_zero (hr _) (hr _))
 
+/-- The descendant-weighted ancestor law for the original mean process with finite data
+converges jointly in the two generation depths to the ancestral Perron distribution. -/
+theorem tendsto_ancestorLaw [Nonempty T] {N : T → ℝ≥0∞} {Q : T → T → ℝ≥0∞} {m₀ : T → ℝ≥0∞}
+    (hN : ∀ s, N s ≠ ⊤) (hQ : ∀ s t, Q s t ≠ ⊤) (hm : ∀ s, m₀ s ≠ ⊤) (hm0 : m₀ ≠ 0)
+    (hM : (meanMatrix (fun s => (N s).toReal) (fun s t => (Q s t).toReal)).IsPrimitive)
+    (h : (meanMatrix (fun s => (N s).toReal) (fun s t => (Q s t).toReal)).IsPerronTriple r v w)
+    (s : T) :
+    Tendsto (fun p : ℕ × ℕ => ancestorLaw N Q m₀ p.1 p.2 s) (atTop ×ˢ atTop)
+      (𝓝 (ENNReal.ofReal (w s * v s))) := by
+  have hreal := tendsto_ancestorLawR hM h (fun _ => ENNReal.toReal_nonneg) (toReal_ne_zero_of_finite hm hm0) s
+  refine (ENNReal.tendsto_ofReal hreal).congr fun (n, k) => ?_
+  obtain ⟨hg, eg⟩ := gen_toReal hN hQ hm n
+  obtain ⟨hd, ed⟩ := desc_toReal hN hQ k
+  have H := law_eq_ofReal (m := fun t => gen N Q m₀ n t * desc N Q k t)
+    (fun t => ENNReal.mul_ne_top (hg t) (hd t)) s
+  simpa only [law_eq, ENNReal.toReal_mul, eg, ed, ancestorLawR, ancestorLaw,
+    gen_add_eq_sum_desc, sum_genR_add] using H.symm
+
 /-! ### Mutation–selection balance -/
 
 section Balance
@@ -315,46 +325,37 @@ structure IsSmallMutation (ε : ℝ) (Q : T → T → ℝ) : Prop where
   sum_eq_one : ∀ s, ∑ t, Q s t = 1
   diag_ge : ∀ s, 1 - ε ≤ Q s s
 
-/-- A small-mutation step `(Q, r, v, w)` for fitness `N` at mutation scale `ε`: `Q` satisfies
-`IsSmallMutation ε Q`, and `meanMatrix N Q` is primitive with Perron triple `(r, v, w)`. -/
-structure IsMetastableStep (N : T → ℝ) (ε : ℝ) (Q : T → T → ℝ) (r : ℝ) (v w : T → ℝ) : Prop
-    extends IsSmallMutation ε Q where
-  primitive : (meanMatrix N Q).IsPrimitive
-  perron : (meanMatrix N Q).IsPerronTriple r v w
-
 variable {ε : ℝ}
 
 /-- **Bounds on the Perron root**: with mutation rate at most `ε`, the growth rate lies between
 `(1 - ε) N s` (for every type `s`) and `max N`. -/
-theorem perronRoot_bounds [Nonempty T] (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
-    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+theorem perronRoot_bounds [Nonempty T] (hN : ∀ s, 0 ≤ N s) (hQ : IsSmallMutation ε Q)
     (h : (meanMatrix N Q).IsPerronTriple r v w) :
     (∀ s, (1 - ε) * N s ≤ r) ∧ r ≤ univ.sup' univ_nonempty N := by
-  have hM0 := meanMatrix_nonneg hN hQ0
+  have hM0 := meanMatrix_nonneg hN hQ.nonneg
   refine ⟨fun s => ?_, ?_⟩
-  · calc (1 - ε) * N s ≤ N s * Q s s := by rw [mul_comm]; exact mul_le_mul_of_nonneg_left (hε s) (hN s)
+  · calc (1 - ε) * N s ≤ N s * Q s s := by rw [mul_comm]; exact mul_le_mul_of_nonneg_left (hQ.diag_ge s) (hN s)
       _ = meanMatrix N Q s s := rfl
       _ ≤ r := h.diag_le hM0 s
   · have hrow : (fun s => ∑ t, meanMatrix N Q s t) = N := funext fun s => by
-      simp [meanMatrix, ← mul_sum, hQ1]
+      simp [meanMatrix, ← mul_sum, hQ.sum_eq_one]
     have := h.le_sum_row.2
     rwa [hrow] at this
 
 /-- **Mutation–selection balance.** If every universe keeps its parent's type with probability
 at least `1 - ε`, then the stationary law `w / ∑ w` puts mass at most `ε r / (r - N t)` on every
 type `t` less fit than the growth rate `r`. -/
-theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
-    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ : IsSmallMutation ε Q)
     (h : (meanMatrix N Q).IsPerronTriple r v w) {t : T} (ht : N t < r) :
     w t / ∑ s, w s ≤ ε * r / (r - N t) := by
   have hQle : ∀ s t, Q s t ≤ 1 := fun s t => by
-    rw [← hQ1 s]; exact single_le_sum (fun t _ => hQ0 s t) (mem_univ t)
-  have hε0 : 0 ≤ ε := by linarith [hε t, hQle t t]
+    rw [← hQ.sum_eq_one s]; exact single_le_sum (fun t _ => hQ.nonneg s t) (mem_univ t)
+  have hε0 : 0 ≤ ε := by linarith [hQ.diag_ge t, hQle t t]
   have hoff : ∀ s t, s ≠ t → Q s t ≤ ε := fun s t hst => by
     have : Q s s + Q s t ≤ ∑ t', Q s t' := by
       rw [← sum_pair (f := fun t' => Q s t') hst]
-      exact sum_le_sum_of_subset_of_nonneg (subset_univ _) fun t' _ _ => hQ0 s t'
-    linarith [hQ1 s, hε s]
+      exact sum_le_sum_of_subset_of_nonneg (subset_univ _) fun t' _ _ => hQ.nonneg s t'
+    linarith [hQ.sum_eq_one s, hQ.diag_ge s]
   have hw0 : ∀ s, 0 ≤ w s := fun s => (h.left_pos s).le
   set W := ∑ s, w s
   have hW : 0 < W := sum_pos (fun s _ => h.left_pos s) ⟨t, mem_univ t⟩
@@ -363,7 +364,7 @@ theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
     have := congrArg (fun f : T → ℝ => ∑ t, f t) h.vecMul_eq
     simp only [vecMul, dotProduct, meanMatrix, of_apply, Pi.smul_apply, smul_eq_mul] at this
     rw [sum_comm] at this
-    simp only [← mul_assoc, ← mul_sum, hQ1, mul_one] at this
+    simp only [← mul_assoc, ← mul_sum, hQ.sum_eq_one, mul_one] at this
     rw [this, mul_sum]
   -- the balance inequality `r w t ≤ N t w t + ε r W`
   have hbal : r * w t ≤ N t * w t + ε * (r * W) := by
@@ -389,16 +390,15 @@ theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
 
 /-- **Mutation–selection balance, in terms of fitness only.** If `N t < (1 - ε) N t'` for some
 type `t'`, the stationary mass of `t` is at most `ε (1 - ε) N t' / ((1 - ε) N t' - N t)`. -/
-theorem left_div_sum_le_of_lt (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
-    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+theorem left_div_sum_le_of_lt (hN : ∀ s, 0 ≤ N s) (hQ : IsSmallMutation ε Q)
     (h : (meanMatrix N Q).IsPerronTriple r v w) {t t' : T} (htt' : N t < (1 - ε) * N t') :
     w t / ∑ s, w s ≤ ε * ((1 - ε) * N t') / ((1 - ε) * N t' - N t) := by
   have : Nonempty T := ⟨t⟩
-  have hr := (perronRoot_bounds hN hQ0 hQ1 hε h).1 t'
+  have hr := (perronRoot_bounds hN hQ h).1 t'
   have hQle : Q t t ≤ 1 := by
-    rw [← hQ1 t]; exact single_le_sum (fun t'' _ => hQ0 t t'') (mem_univ t)
-  have hε0 : 0 ≤ ε := by linarith [hε t]
-  refine (left_div_sum_le hN hQ0 hQ1 hε h (htt'.trans_le hr)).trans ?_
+    rw [← hQ.sum_eq_one t]; exact single_le_sum (fun t'' _ => hQ.nonneg t t'') (mem_univ t)
+  have hε0 : 0 ≤ ε := by linarith [hQ.diag_ge t]
+  refine (left_div_sum_le hN hQ h (htt'.trans_le hr)).trans ?_
   rw [div_le_div_iff₀ (by linarith) (by linarith)]
   nlinarith [hN t, mul_nonneg hε0 (hN t)]
 
@@ -431,7 +431,7 @@ theorem tendsto_left_div_sum_zero (hN : ∀ s, 0 ≤ N s) {Q : ℝ → T → T �
   · filter_upwards [hP] with ε hPε
     exact div_nonneg (hPε.left_pos t).le (sum_nonneg fun s _ => (hPε.left_pos s).le)
   · filter_upwards [hQ, hP, hlt] with ε hε hPε hεt
-    exact left_div_sum_le_of_lt hN hε.nonneg hε.sum_eq_one hε.diag_ge hPε hεt
+    exact left_div_sum_le_of_lt hN hε hPε hεt
 
 end Balance
 
@@ -501,3 +501,6 @@ theorem localMax_mass_tendsto_zero {r : ℝ → ℝ} {v w : ℝ → Fin 3 → �
 end Example
 
 end SOA.Selection
+
+#print axioms SOA.Selection.tendsto_law_gen
+#print axioms SOA.Selection.tendsto_ancestorLaw

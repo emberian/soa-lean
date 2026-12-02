@@ -1,4 +1,5 @@
 import SOA.Solomonoff.Merging.BlackwellDubins
+import SOA.Stream.Semimeasure
 
 set_option autoImplicit false
 
@@ -58,6 +59,31 @@ largest measure below `ν` (`ν' x` is the limit of the mass that `ν` still has
 
 open MeasureTheory Filter Topology ProbabilityTheory
 open scoped ENNReal
+
+namespace SOA.Stream
+
+open SOA.Solomonoff
+
+theorem IsMeasure.toReal_isSeqMeasure {α : Type} [Fintype α] [DecidableEq α]
+    {μ : List α → ℝ≥0∞} (hm : IsMeasure μ) : IsSeqMeasure (fun x => (μ x).toReal) where
+  nonneg _ := ENNReal.toReal_nonneg
+  nil := by simp [hm.nil]
+  additive x := by
+    rw [← ENNReal.toReal_sum (fun _ _ => hm.isSemimeasure.ne_top _), hm.additive]
+
+theorem IsSemimeasure.toReal_isSeqSemimeasure {α : Type} [Fintype α] [DecidableEq α]
+    {μ : List α → ℝ≥0∞} (hm : IsSemimeasure μ) : IsSeqSemimeasure (fun x => (μ x).toReal) where
+  nonneg _ := ENNReal.toReal_nonneg
+  nil_le := (ENNReal.toReal_mono ENNReal.one_ne_top hm.nil_le).trans_eq ENNReal.toReal_one
+  superadditive x := by
+    rw [← ENNReal.toReal_sum (fun _ _ => hm.ne_top _)]
+    exact ENNReal.toReal_mono (hm.ne_top x) (hm.superadditive x Finset.univ)
+
+theorem IsMeasure.toReal_isBitMeasure {μ : List Bool → ℝ≥0∞}
+    (hμ : IsMeasure μ) : IsBitMeasure (fun x => (μ x).toReal) :=
+  isSeqMeasure_iff_isBitMeasure.mp hμ.toReal_isSeqMeasure
+
+end SOA.Stream
 
 namespace SOA.Solomonoff
 

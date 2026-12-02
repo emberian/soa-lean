@@ -1,4 +1,3 @@
-import SOA.Papers.Olum.Population
 import SOA.Papers.Mariven.MultiplicityPumping
 
 set_option autoImplicit false
@@ -20,8 +19,8 @@ type in generation `n` is `gen N Q m₀ n`, with `gen (n+1) t = ∑ s, gen n s *
 
 Throughout, "the law of the type of a random universe of generation `n`" means the normalised
 mean vector `gen n / ∑ gen n` (`law`): a ratio of expectations, not the expected proportion of
-the random branching process. The two agree asymptotically on survival by Kesten–Stigum, which
-is not proved here. Sampling *within a generation* is itself a choice of measure on Smolin's
+the random branching process. Under the hypotheses of Kesten–Stigum the random proportions have the same limit
+on the positive Perron-limit event; see `SOA.Selection.GaltonWatson`. Sampling *within a generation* is itself a choice of measure on Smolin's
 ensemble, which has no global time.
 
 ## Main results
@@ -36,9 +35,9 @@ The type laws.
   law is size-biased.
 * `gen_add_eq_sum_desc`, `ancestorLaw`: the law of the type of the generation-`n` ancestor of a
   random generation-`(n+k)` universe is `tilt (law n) (desc k)`, size-biased by the expected
-  number `desc k s` of `k`-th generation descendants (Georgii–Baake's ancestral distribution is
-  the `k → ∞` limit, `πᵢ hᵢ`; that limit is proved in `SOA.Selection.CosmologicalSelectionLimit`,
-  `tendsto_ancestorLawR`).
+  number `desc k s` of `k`-th generation descendants. As `n` and `k` jointly tend to infinity,
+  the ancestral law converges to Georgii–Baake's `πᵢ hᵢ`, as proved by `tendsto_ancestorLaw`
+  and its real-valued counterpart `tendsto_ancestorLawR` in `SOA.Selection.CosmologicalSelectionLimit`.
 * `gen_noMutation`, `tilt_le_of_not_top`, `tendsto_tilt_of_lt`: **without mutation** the
   generation-`n` law is `tilt m₀ (N^n)`, exactly; the mass off the set `Top` of types of maximal
   fitness (in the support of `m₀`) decays like `(N t / N*)^n`, so the law concentrates on the
@@ -71,9 +70,7 @@ Pumping.
   not selected by the fitness of observer-bearing types (the model has no parameter metric, so
   "near a maximum" is not expressed). The census bridge conditions on observers existing, which
   is exactly the population this share is taken over. The address bridge weights each universe
-  by its observer count `o t`, which can move the share: by at most the factor
-  `min o / max o` over observer-bearing types (not formalised), and arbitrarily if the
-  spammer's children land on types with few observers and the rest on types with many.
+  by its observer count `o t`, so types with many observers receive more weight per universe.
 * `gate_spammerParent_zero`, `gated_pumpHyp`, `gated_spammerParent_share_ge`: **the gate that is needed.** A
   filter `G` on which progeny count as universes (the gated process `genR` with kernel
   `Q s t * [t ∈ G]`): if `s₀ ∉ G`, no observer-bearing universe has a spammer parent after

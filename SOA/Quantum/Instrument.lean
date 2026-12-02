@@ -1,5 +1,6 @@
 import SOA.Bell.Tsirelson
 import SOA.Stream.Death
+import SOA.Bounded.Dist
 import Mathlib.Analysis.Matrix.PosDef
 import Mathlib.Analysis.CStarAlgebra.Matrix
 import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
@@ -10,8 +11,7 @@ set_option autoImplicit false
 /-!
 # Complex Density Operators, POVMs, Quantum Instruments, and Stream Measures
 
-Finite-dimensional operational quantum mechanics over `ℂ` (`Matrix n n ℂ`), removing the real-only
-and projective-involution restrictions of `SOA.Bell.Tsirelson` and connecting sequential quantum
+Finite-dimensional operational quantum mechanics over `ℂ` (`Matrix n n ℂ`), extending the commuting-involution bound of `SOA.Bell.Tsirelson` and connecting sequential quantum
 measurement directly to the finite-stream semimeasures of `SOA.Stream.Semimeasure` and
 `SOA.Stream.Death`:
 
@@ -45,6 +45,20 @@ measurement directly to the finite-stream semimeasures of `SOA.Stream.Semimeasur
   theory*, Quantum 4, 301 (2020), arXiv:1712.01826, Appendix Example A.1.
 -/
 
+namespace Matrix.PosSemidef
+
+open scoped MatrixOrder ComplexOrder
+
+variable {n : Type*} [Fintype n] [DecidableEq n] {A : Matrix n n ℂ}
+
+lemma conjTranspose_sqrt (_h : A.PosSemidef) : (CFC.sqrt A)ᴴ = CFC.sqrt A :=
+  (Matrix.nonneg_iff_posSemidef.mp (CFC.sqrt_nonneg A)).isHermitian.eq
+
+lemma sqrt_mul_sqrt (h : A.PosSemidef) : CFC.sqrt A * CFC.sqrt A = A :=
+  CFC.sqrt_mul_sqrt_self A h.nonneg
+
+end Matrix.PosSemidef
+
 namespace SOA.Quantum
 
 open Matrix Finset
@@ -74,9 +88,6 @@ theorem kronecker_sub {l m n p : Type*} (A : Matrix l m ℂ) (B₁ B₂ : Matrix
   ext ⟨i₁, i₂⟩ ⟨j₁, j₂⟩
   simp [mul_sub]
 
-lemma complex_ofReal_nonneg {r : ℝ} (hr : 0 ≤ r) : (0 : ℂ) ≤ (r : ℂ) :=
-  Complex.nonneg_iff.mpr ⟨by simpa using hr, by simp⟩
-
 variable {n : Type*} [Fintype n] [DecidableEq n]
 
 omit [DecidableEq n] in
@@ -87,23 +98,13 @@ lemma posSemidef_trace_re_nonneg_and_im_zero {A : Matrix n n ℂ} (hA : A.PosSem
   have h := Complex.nonneg_iff.mp hA.trace_nonneg
   exact ⟨h.1, h.2.symm⟩
 
-omit [DecidableEq n] in
-/-- For a positive-semidefinite complex matrix, `A.trace = 1` iff `A.trace.re = 1`. -/
-theorem posSemidef_trace_eq_one_iff_re {A : Matrix n n ℂ} (hA : A.PosSemidef) :
-    A.trace = 1 ↔ A.trace.re = 1 := by
-  obtain ⟨_, him⟩ := posSemidef_trace_re_nonneg_and_im_zero hA
-  refine ⟨fun h => by rw [h]; rfl, fun hre => Complex.ext (by simpa using hre) (by simpa using him)⟩
-
 /-- The trace of a product of two positive-semidefinite matrices is nonnegative in `ℂ`
 (`Tr(A B) = Tr(√B A √B) ≥ 0`). -/
 theorem trace_mul_posSemidef_nonneg {A B : Matrix n n ℂ} (hA : A.PosSemidef)
     (hB : B.PosSemidef) : 0 ≤ (A * B).trace := by
   set S := CFC.sqrt B
-  have hS_psd : S.PosSemidef := (CFC.sqrt_nonneg B).posSemidef
-  have hS_herm : Sᴴ = S := hS_psd.isHermitian.eq
-  have hSS : S * S = B := CFC.sqrt_mul_sqrt_self B hB.nonneg
   have hcyc : (A * B).trace = (S * A * Sᴴ).trace := by
-    rw [← hSS, hS_herm, ← Matrix.mul_assoc, Matrix.trace_mul_comm (A * S) S, Matrix.mul_assoc]
+    rw [← hB.sqrt_mul_sqrt, hB.conjTranspose_sqrt, ← Matrix.mul_assoc, Matrix.trace_mul_comm (A * S) S, Matrix.mul_assoc]
   rw [hcyc]
   exact (hA.mul_mul_conjTranspose_same S).trace_nonneg
 
@@ -111,49 +112,7 @@ lemma trace_mul_posSemidef_re_nonneg {A B : Matrix n n ℂ} (hA : A.PosSemidef)
     (hB : B.PosSemidef) : 0 ≤ (A * B).trace.re :=
   (Complex.nonneg_iff.mp (trace_mul_posSemidef_nonneg hA hB)).1
 
-lemma trace_mul_posSemidef_im_zero {A B : Matrix n n ℂ} (hA : A.PosSemidef)
-    (hB : B.PosSemidef) : (A * B).trace.im = 0 :=
-  (Complex.nonneg_iff.mp (trace_mul_posSemidef_nonneg hA hB)).2.symm
-
 end Helpers
-
-/-! ### Finite Probability Weight Vectors -/
-
-/-- A finite probability weight vector `w : α → ℝ` (`0 ≤ w a`, `∑ a, w a = 1`). -/
-structure ProbWeights (α : Type*) [Fintype α] where
-  /-- Probability weight assigned to each outcome `a : α`. -/
-  w : α → ℝ
-  /-- Every probability weight is nonnegative. -/
-  nonneg : ∀ a, 0 ≤ w a
-  /-- Total probability mass equals `1`. -/
-  sum_eq_one : ∑ a, w a = 1
-
-namespace ProbWeights
-
-instance {α : Type*} [Fintype α] : CoeFun (ProbWeights α) (fun _ => α → ℝ) :=
-  ⟨ProbWeights.w⟩
-
-@[ext]
-theorem ext {α : Type*} [Fintype α] {p q : ProbWeights α} (h : ∀ a, p a = q a) : p = q := by
-  cases p; cases q; congr; funext a; exact h a
-
-/-- Uniform probability distribution `a ↦ 1 / |α|` on a nonempty finite type `α`. -/
-noncomputable def uniform (α : Type*) [Fintype α] [Nonempty α] : ProbWeights α where
-  w _ := 1 / (Fintype.card α : ℝ)
-  nonneg _ := by positivity
-  sum_eq_one := by
-    have hcard : (Fintype.card α : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-    simp [hcard]
-
-@[simp]
-lemma uniform_apply {α : Type*} [Fintype α] [Nonempty α] (a : α) :
-    uniform α a = 1 / (Fintype.card α : ℝ) := rfl
-
-lemma le_one {α : Type*} [Fintype α] (p : ProbWeights α) (a : α) : p a ≤ 1 := by
-  rw [← p.sum_eq_one]
-  exact Finset.single_le_sum (fun b _ => p.nonneg b) (Finset.mem_univ a)
-
-end ProbWeights
 
 /-! ### Density operators -/
 
@@ -209,25 +168,48 @@ lemma basisState_mat_apply (i j k : n) :
   simp only [basisState, pureState, vecMulVec_apply, Pi.star_apply, Pi.single_apply]
   split_ifs <;> simp_all
 
-/-- Convex mixture `p ρ₁ + q ρ₂` of two density operators (`0 ≤ p`, `0 ≤ q`, `p + q = 1`). -/
-noncomputable def mix {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q) (hpq : p + q = 1)
-    (ρ₁ ρ₂ : DensityOp n) : DensityOp n where
-  mat := p • ρ₁.mat + q • ρ₂.mat
-  posSemidef := (ρ₁.posSemidef.smul hp).add (ρ₂.posSemidef.smul hq)
-  trace_eq_one := by
-    rw [Matrix.trace_add, Matrix.trace_smul, Matrix.trace_smul, ρ₁.trace_eq_one, ρ₂.trace_eq_one,
-      Complex.real_smul, Complex.real_smul, mul_one, mul_one, ← Complex.ofReal_add, hpq,
-      Complex.ofReal_one]
-
-/-- Finite convex combination `∑ i, p i • ρ i` of density operators weighted by `p : ProbWeights ι`. -/
-noncomputable def convexSum {ι : Type*} [Fintype ι] (p : ProbWeights ι)
+/-- Finite convex combination `∑ i, p.pmf i • ρ i` of density operators weighted by `p : Bounded.Dist ι`. -/
+noncomputable def convexSum {ι : Type*} [Fintype ι] (p : Bounded.Dist ι)
     (ρ : ι → DensityOp n) : DensityOp n where
-  mat := ∑ i, p i • (ρ i).mat
+  mat := ∑ i, p.pmf i • (ρ i).mat
   posSemidef := posSemidef_sum Finset.univ fun i _ => (ρ i).posSemidef.smul (p.nonneg i)
   trace_eq_one := by
     rw [Matrix.trace_sum]
     simp only [Matrix.trace_smul, trace_eq_one, Complex.real_smul, mul_one, ← Complex.ofReal_sum,
       p.sum_eq_one, Complex.ofReal_one]
+
+/-- Binary convex combination, indexed by the two Boolean outcomes. -/
+noncomputable def mix {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q) (hpq : p + q = 1)
+    (ρ₁ ρ₂ : DensityOp n) : DensityOp n :=
+  convexSum (ι := Bool) ⟨fun b => cond b p q, fun b => by cases b <;> first | exact hq | exact hp,
+    by simpa only [Fintype.sum_bool, Bool.cond_true, Bool.cond_false] using hpq⟩ (fun b => cond b ρ₁ ρ₂)
+
+@[simp] theorem mix_mat {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q) (hpq : p + q = 1)
+    (ρ₁ ρ₂ : DensityOp n) : (mix hp hq hpq ρ₁ ρ₂).mat = p • ρ₁.mat + q • ρ₂.mat := by
+  simp [mix, convexSum]
+
+lemma basisState_mul_basisState (i j : n) :
+    (basisState i).mat * (basisState j).mat = if i = j then (basisState i).mat else 0 := by
+  ext r c
+  simp only [Matrix.mul_apply, basisState_mat_apply]
+  by_cases h : i = j <;> by_cases hr : r = i <;> by_cases hc : c = j <;>
+    simp_all [mul_ite, basisState_mat_apply]
+  grind
+
+/-- Include the computational basis along an embedding of its labels. -/
+def basisInclusion (e : n ↪ m) : Matrix m n ℂ :=
+  (1 : Matrix m m ℂ).submatrix (Equiv.refl m) e
+
+omit [Fintype n] [DecidableEq n] in
+lemma basisInclusion_compress (e : n ↪ m) (A : Matrix m m ℂ) :
+    (basisInclusion e)ᴴ * A * basisInclusion e = A.submatrix e e := by
+  simp only [basisInclusion, conjTranspose_submatrix, conjTranspose_one,
+    one_submatrix_mul, mul_submatrix_one, submatrix_submatrix]
+  rfl
+
+omit [Fintype n] in
+lemma basisInclusion_isometry (e : n ↪ m) : (basisInclusion e)ᴴ * basisInclusion e = 1 := by
+  simpa only [Matrix.mul_one, submatrix_one _ e.injective] using basisInclusion_compress e 1
 
 /-- Isometric conjugation `V ρ Vᴴ` along an isometry `V : Matrix m n ℂ` (`Vᴴ * V = 1`). -/
 noncomputable def conjIsometry (V : Matrix m n ℂ) (hV : Vᴴ * V = 1) (ρ : DensityOp n) :
@@ -236,6 +218,14 @@ noncomputable def conjIsometry (V : Matrix m n ℂ) (hV : Vᴴ * V = 1) (ρ : De
   posSemidef := ρ.posSemidef.mul_mul_conjTranspose_same V
   trace_eq_one := by
     rw [Matrix.trace_mul_comm (V * ρ.mat) Vᴴ, ← Matrix.mul_assoc, hV, one_mul, ρ.trace_eq_one]
+
+/-- Pull an observable back along the state isometry inside a trace pairing. -/
+lemma trace_conjIsometry_mul (V : Matrix m n ℂ) (hV : Vᴴ * V = 1) (ρ : DensityOp n)
+    (A : Matrix m m ℂ) :
+    ((ρ.conjIsometry V hV).mat * A).trace = (ρ.mat * (Vᴴ * A * V)).trace := by
+  change (V * ρ.mat * Vᴴ * A).trace = _
+  rw [Matrix.mul_assoc V ρ.mat Vᴴ, Matrix.mul_assoc V, Matrix.trace_mul_comm V]
+  simp only [Matrix.mul_assoc]
 
 /-- Unitary conjugation `U ρ Uᴴ` (`U * Uᴴ = 1`). -/
 noncomputable def conjUnitary (U : Matrix n n ℂ) (hU : U * Uᴴ = 1) (ρ : DensityOp n) :
@@ -293,37 +283,70 @@ noncomputable def kronecker (E₁ : POVM n α) (E₂ : POVM m β) : POVM (n × m
     rw [Fintype.sum_prod_type]
     simp_rw [← kronecker_sum, E₂.sum_eq_one, ← sum_kronecker, E₁.sum_eq_one, one_kronecker_one]
 
-/-- Computational basis projective measurement on `n`: `E(i) = |i⟩⟨i|`. -/
-def computationalBasis : POVM n n where
-  effect i := Matrix.diagonal fun j => if j = i then 1 else 0
-  posSemidef i := PosSemidef.diagonal fun j => by
-    dsimp only; split_ifs
-    · exact zero_le_one
-    · exact le_rfl
+/-- Projective readout of a function on computational basis labels. -/
+def ofFunction [DecidableEq α] (f : n → α) : POVM n α where
+  effect a := diagonal fun i => if f i = a then 1 else 0
+  posSemidef a := PosSemidef.diagonal fun i => by split_ifs <;> simp
   sum_eq_one := by
-    ext j k
-    simp only [Matrix.sum_apply, Matrix.diagonal_apply, Matrix.one_apply]
-    by_cases hjk : j = k
-    · subst hjk; simp
-    · simp [hjk]
+    ext i j
+    by_cases h : i = j <;> simp [Matrix.sum_apply, Matrix.one_apply, h]
 
-theorem computationalBasis_isProjective : (computationalBasis (n := n)).IsProjective := by
+theorem ofFunction_isProjective [DecidableEq α] (f : n → α) : (ofFunction f).IsProjective := by
   intro a b
-  ext j k
-  simp only [computationalBasis, Matrix.diagonal_mul_diagonal]
+  change diagonal _ * diagonal _ = _
+  rw [diagonal_mul_diagonal]
   by_cases hab : a = b
-  · subst hab
-    by_cases hjk : j = k
-    · subst hjk; by_cases hja : j = a <;> simp [hja]
-    · simp [hjk]
-  · by_cases hjk : j = k
-    · subst hjk
-      by_cases hja : j = a
-      · subst hja; simp [hab]
-      · simp [hja, hab]
-    · simp [hab, hjk]
+  · subst b
+    rw [ite_eq_left rfl]
+    apply congrArg diagonal
+    funext i
+    by_cases h : f i = a <;> simp [h]
+  · rw [ite_eq_right hab, ← diagonal_zero]
+    apply congrArg diagonal
+    funext i
+    by_cases h : f i = a <;> simp [h, hab]
+
+/-- Measurement in the computational basis. -/
+abbrev computationalBasis : POVM n n := ofFunction id
+
+theorem computationalBasis_isProjective : (computationalBasis (n := n)).IsProjective :=
+  ofFunction_isProjective id
+
+/-- Transport all effects along a unitary change of basis. -/
+noncomputable def conjUnitary (U : Matrix n n ℂ) (hU : U * Uᴴ = 1) (E : POVM n α) :
+    POVM n α where
+  effect a := U * E a * Uᴴ
+  posSemidef a := (E.posSemidef a).mul_mul_conjTranspose_same U
+  sum_eq_one := by rw [← Finset.sum_mul, ← Finset.mul_sum, E.sum_eq_one, mul_one, hU]
 
 end POVM
+
+section LocalMeasurements
+
+variable {m α : Type*} [Fintype m] [DecidableEq m] [Fintype α]
+
+/-- Lifting an internal agent POVM `E : POVM m α` to `E_a ⊗ I_k` on `m × k`. -/
+noncomputable def POVM.liftLeft (k : Type*) [Fintype k] [DecidableEq k] (E : POVM m α) :
+    POVM (m × k) α where
+  effect a := E a ⊗ₖ (1 : Matrix k k ℂ)
+  posSemidef a := (E.posSemidef a).kronecker PosSemidef.one
+  sum_eq_one := by rw [← sum_kronecker, E.sum_eq_one, one_kronecker_one]
+
+@[simp] theorem POVM.liftLeft_ofFunction {k : Type*} [Fintype k] [DecidableEq k] [DecidableEq α]
+    (f : m → α) : (POVM.ofFunction f).liftLeft k = POVM.ofFunction (f ∘ Prod.fst) := by
+  apply POVM.ext
+  intro a
+  change diagonal _ ⊗ₖ diagonal (fun _ : k => (1 : ℂ)) = diagonal _
+  simp only [diagonal_kronecker_diagonal, mul_one, Function.comp_apply]
+
+/-- Measure the right register of a bipartite system. -/
+noncomputable def POVM.liftRight (k : Type*) [Fintype k] [DecidableEq k] (E : POVM m α) :
+    POVM (k × m) α where
+  effect a := (1 : Matrix k k ℂ) ⊗ₖ E a
+  posSemidef a := PosSemidef.one.kronecker (E.posSemidef a)
+  sum_eq_one := by rw [← kronecker_sum, E.sum_eq_one, one_kronecker_one]
+
+end LocalMeasurements
 
 /-- **The Born rule**: outcome probability `P(a | ρ, E) = Re Tr(ρ E_a)`. -/
 noncomputable def bornProb {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
@@ -334,6 +357,36 @@ section BornRule
 
 variable {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
 
+theorem bornProb_convexSum {ι : Type*} [Fintype ι] (p : Bounded.Dist ι) (ρ : ι → DensityOp n)
+    (E : POVM n α) (a : α) :
+    bornProb (DensityOp.convexSum p ρ) E a = ∑ i, p.pmf i * bornProb (ρ i) E a := by
+  simp [bornProb, DensityOp.convexSum, Finset.sum_mul, Matrix.trace_sum, Matrix.trace_smul, Complex.re_sum]
+
+theorem bornProb_basisState_ofFunction [DecidableEq α] (f : n → α) (i : n) (a : α) :
+    bornProb (DensityOp.basisState i) (POVM.ofFunction f) a = if f i = a then 1 else 0 := by
+  unfold bornProb
+  rw [Matrix.trace, Finset.sum_eq_single i]
+  · by_cases h : f i = a <;> simp [POVM.ofFunction, Matrix.mul_diagonal, h]
+  · intro j _ hj; simp [POVM.ofFunction, Matrix.mul_diagonal, hj]
+  · simp
+
+/-- Readout of a basis function pushes the squared amplitudes forward to the outcomes. -/
+theorem bornProb_pureState_ofFunction [DecidableEq α] (ψ : n → ℂ) (hψ : ∑ i, Complex.normSq (ψ i) = 1)
+    (f : n → α) (a : α) : bornProb (DensityOp.pureState ψ hψ) (POVM.ofFunction f) a =
+      ∑ i, Complex.normSq (ψ i) * (if f i = a then 1 else 0) := by
+  simp only [bornProb, DensityOp.pureState, POVM.ofFunction, Matrix.trace, Matrix.diag_apply,
+    Matrix.mul_diagonal, vecMulVec_apply, Pi.star_apply, RCLike.star_def, Complex.mul_conj, Complex.re_sum]
+  exact sum_congr rfl fun i _ => by by_cases h : f i = a <;> simp [h]
+
+theorem bornProb_conjUnitary (U : Matrix n n ℂ) (hU : U * Uᴴ = 1)
+    (ρ : DensityOp n) (E : POVM n α) (a : α) :
+    bornProb (ρ.conjUnitary U hU) (E.conjUnitary U hU) a = bornProb ρ E a := by
+  have h := mul_eq_one_comm.mp hU
+  unfold bornProb DensityOp.conjUnitary
+  rw [DensityOp.trace_conjIsometry_mul]
+  change (ρ.mat * (Uᴴ * (U * E a * Uᴴ) * U)).trace.re = _
+  rw [mul_assoc Uᴴ _ U, mul_assoc (U * E a) Uᴴ U, h, mul_one, ← mul_assoc Uᴴ U, h, one_mul]
+
 theorem bornProb_nonneg (ρ : DensityOp n) (E : POVM n α) (a : α) :
     0 ≤ bornProb ρ E a :=
   trace_mul_posSemidef_re_nonneg ρ.posSemidef (E.posSemidef a)
@@ -342,6 +395,10 @@ theorem sum_bornProb (ρ : DensityOp n) (E : POVM n α) :
     ∑ a, bornProb ρ E a = 1 := by
   simp only [bornProb, ← Complex.re_sum, ← Matrix.trace_sum, ← Finset.mul_sum,
     E.sum_eq_one, mul_one, ρ.trace_re]
+
+/-- The finite outcome distribution of a measurement. -/
+noncomputable def bornDist (ρ : DensityOp n) (E : POVM n α) : Bounded.Dist α :=
+  ⟨bornProb ρ E, bornProb_nonneg ρ E, sum_bornProb ρ E⟩
 
 theorem bornProb_le_one (ρ : DensityOp n) (E : POVM n α) (a : α) :
     bornProb ρ E a ≤ 1 := by
@@ -393,32 +450,24 @@ noncomputable def naimarkIsometry (E : POVM n α) : Matrix (α × n) n ℂ :=
 omit [DecidableEq α] in
 theorem naimarkIsometry_conjTranspose_mul (E : POVM n α) :
     (naimarkIsometry E)ᴴ * naimarkIsometry E = 1 := by
-  have hsqrt_herm : ∀ a, (CFC.sqrt (E a))ᴴ = CFC.sqrt (E a) := fun a =>
-    (CFC.sqrt_nonneg (E a)).posSemidef.isHermitian.eq
-  have hsqrt_sq : ∀ a, CFC.sqrt (E a) * CFC.sqrt (E a) = E a := fun a =>
-    CFC.sqrt_mul_sqrt_self (E a) (E.posSemidef a).nonneg
   ext i j
   simp only [Matrix.mul_apply, Fintype.sum_prod_type]
   have hterm : ∀ a, (∑ k : n, (naimarkIsometry E)ᴴ i (a, k) * naimarkIsometry E (a, k) j) =
       E a i j := fun a => by
     have hrow : ∀ k : n, (naimarkIsometry E)ᴴ i (a, k) = (CFC.sqrt (E a))ᴴ i k := fun _ => rfl
-    simp_rw [hrow, hsqrt_herm a]
+    simp_rw [hrow, (E.posSemidef a).conjTranspose_sqrt]
     change (CFC.sqrt (E a) * CFC.sqrt (E a)) i j = E a i j
-    rw [hsqrt_sq a]
+    rw [(E.posSemidef a).sqrt_mul_sqrt]
   simp_rw [hterm, ← Matrix.sum_apply, E.sum_eq_one]
 
 /-- **Naimark's dilation theorem (operator form)**: `Vᴴ P_a V = E_a` for every outcome `a`, where
 `P` is the projective measurement `naimarkPVM n α` and `V = naimarkIsometry E` is an isometry. -/
 theorem naimark_effect_eq (E : POVM n α) (a : α) :
     (naimarkIsometry E)ᴴ * naimarkPVM n α a * naimarkIsometry E = E a := by
-  have hsqrt_herm : (CFC.sqrt (E a))ᴴ = CFC.sqrt (E a) :=
-    (CFC.sqrt_nonneg (E a)).posSemidef.isHermitian.eq
-  have hsqrt_sq : CFC.sqrt (E a) * CFC.sqrt (E a) = E a :=
-    CFC.sqrt_mul_sqrt_self (E a) (E.posSemidef a).nonneg
   let M : Matrix (α × n) n ℂ := fun p j => if p.1 = a then CFC.sqrt (E a) p.2 j else 0
   have hPV : naimarkPVM n α a * naimarkIsometry E = M := by
     ext ⟨b, k⟩ j
-    simp only [M, Matrix.mul_apply, Fintype.sum_prod_type, naimarkPVM, POVM.computationalBasis,
+    simp only [M, Matrix.mul_apply, Fintype.sum_prod_type, naimarkPVM, POVM.computationalBasis, POVM.ofFunction, id_eq,
       Matrix.kronecker_apply, Matrix.diagonal_apply, Matrix.one_apply, naimarkIsometry]
     by_cases hba : b = a
     · subst hba
@@ -433,9 +482,9 @@ theorem naimark_effect_eq (E : POVM n α) (a : α) :
   rw [Finset.sum_eq_single a]
   · have hrow : ∀ k : n, (naimarkIsometry E)ᴴ i (a, k) * M (a, k) j =
         (CFC.sqrt (E a))ᴴ i k * CFC.sqrt (E a) k j := fun k => by simp [M, naimarkIsometry]
-    simp_rw [hrow, hsqrt_herm]
+    simp_rw [hrow, (E.posSemidef a).conjTranspose_sqrt]
     change (CFC.sqrt (E a) * CFC.sqrt (E a)) i j = E a i j
-    rw [hsqrt_sq]
+    rw [(E.posSemidef a).sqrt_mul_sqrt]
   · intro b _ hba
     exact Finset.sum_eq_zero fun k _ => by simp [M, hba]
   · intro ha; exact absurd (Finset.mem_univ a) ha
@@ -519,11 +568,11 @@ semidefinite (`4 E_+ E_- = 4 √E_+ E_- √E_+ ≥ 0`). -/
 theorem posSemidef_one_sub_sq_povmObs {n : Type*} [Fintype n] [DecidableEq n]
     (E : POVM n Bool) : ((1 : Matrix n n ℂ) - povmObs E * povmObs E).PosSemidef := by
   set S := CFC.sqrt (E true)
-  have hS_herm : Sᴴ = S := (CFC.sqrt_nonneg (E true)).posSemidef.isHermitian.eq
-  have hSS : S * S = E true := CFC.sqrt_mul_sqrt_self (E true) (E.posSemidef true).nonneg
   have hfalse : E false = 1 - E true := eq_sub_of_add_eq' (povm_add_bool E)
   have hprod : E true * E false = S * E false * Sᴴ := by
-    rw [hfalse, hS_herm, ← hSS]
+    have hsa : Sᴴ = S := (E.posSemidef true).conjTranspose_sqrt
+    have hsq : S * S = E true := (E.posSemidef true).sqrt_mul_sqrt
+    rw [hfalse, hsa, ← hsq]
     noncomm_ring
   rw [one_sub_sq_povmObs_eq, hprod]
   exact ((E.posSemidef false).mul_mul_conjTranspose_same S).smul (show (0 : ℝ) ≤ 4 by norm_num)
@@ -552,26 +601,23 @@ theorem corr_bipartitePOVMProb (ρ : DensityOp (nA × nB))
   rw [hlin, hkron]
 
 /-- **Contraction sum-of-squares identity**: for commuting observables `A₀, A₁` and `B₀, B₁` on any
-complex matrix ring, adding the contraction defects `2(1 - A_x²)` and `2(1 - B_y²)` to the
+real algebra, adding the contraction defects `2(1 - A_x²)` and `2(1 - B_y²)` to the
 Tsirelson squares yields `8·I - 2√2 · CHSH` without assuming `A_x² = 1` or `B_y² = 1`. -/
-theorem sos_contraction_identity {m : Type*} [Fintype m] [DecidableEq m]
-    {A₀ A₁ B₀ B₁ : Matrix m m ℂ}
+theorem sos_contraction_identity {R : Type*} [Ring R] [Algebra ℝ R]
+    {A₀ A₁ B₀ B₁ : R}
     (c00 : B₀ * A₀ = A₀ * B₀) (c01 : B₁ * A₀ = A₀ * B₁)
     (c10 : B₀ * A₁ = A₁ * B₀) (c11 : B₁ * A₁ = A₁ * B₁) :
     let X := (Real.sqrt 2 : ℝ) • A₀ - (B₀ + B₁)
     let Y := (Real.sqrt 2 : ℝ) • A₁ - (B₀ - B₁)
     X * X + Y * Y + (2 : ℝ) • (1 - A₀ * A₀) + (2 : ℝ) • (1 - A₁ * A₁) +
         (2 : ℝ) • (1 - B₀ * B₀) + (2 : ℝ) • (1 - B₁ * B₁) =
-      (8 : ℝ) • (1 : Matrix m m ℂ) -
+      (8 : ℝ) • (1 : R) -
         (2 * Real.sqrt 2 : ℝ) • (A₀ * B₀ + A₀ * B₁ + A₁ * B₀ - A₁ * B₁) := by
   have hc : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
   dsimp only
   simp only [mul_sub, sub_mul, mul_add, add_mul, smul_mul_assoc, mul_smul_comm, smul_sub,
     c00, c01, c10, c11, smul_smul, hc]
-  ext i j
-  simp only [Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply, Complex.real_smul]
-  push_cast
-  ring
+  match_scalars <;> nlinarith [hc]
 
 /-- Core bound for Hermitian commuting contractions: `Re Tr(ρ · CHSH_op) ≤ 2√2`. -/
 theorem trace_chsh_contraction_le {m : Type*} [Fintype m] [DecidableEq m]
@@ -701,12 +747,6 @@ theorem abs_chsh_bipartitePOVM_le (ρ : DensityOp (nA × nB))
   · have := k (-1) m1 false false; simp only [Bool.not_false] at this; linarith
   · have := k 1 p1 false false; simp only [Bool.not_false] at this; linarith
 
-/-- Explicit `Fin d_A × Fin d_B` specialisation of `abs_chsh_bipartitePOVM_le`. -/
-theorem abs_chsh_fin_bipartitePOVM_le {dA dB : ℕ} (ρ : DensityOp (Fin dA × Fin dB))
-    (EA : Bool → POVM (Fin dA) Bool) (EB : Bool → POVM (Fin dB) Bool) (x₀ y₀ : Bool) :
-    |SOA.Bell.chsh (bipartitePOVMProb ρ EA EB) x₀ y₀| ≤ 2 * Real.sqrt 2 :=
-  abs_chsh_bipartitePOVM_le ρ EA EB x₀ y₀
-
 /-- **Negative test**: the Popescu–Rohrlich box (`chsh = 4`) cannot be realised by any
 finite-dimensional complex mixed state and binary POVMs. -/
 theorem prBox_not_bipartitePOVM :
@@ -714,7 +754,7 @@ theorem prBox_not_bipartitePOVM :
       (EA : Bool → POVM (Fin dA) Bool) (EB : Bool → POVM (Fin dB) Bool),
       bipartitePOVMProb ρ EA EB = SOA.Bell.prBox := by
   rintro ⟨dA, dB, ρ, EA, EB, hEq⟩
-  have h := le_of_abs_le (abs_chsh_fin_bipartitePOVM_le ρ EA EB true true)
+  have h := le_of_abs_le (abs_chsh_bipartitePOVM_le ρ EA EB true true)
   rw [hEq, SOA.Bell.chsh_prBox] at h
   have hsqrt : Real.sqrt 2 < 2 := by rw [Real.sqrt_lt' (by norm_num)]; norm_num
   linarith
@@ -736,11 +776,8 @@ structure SelectiveInstrument (n α : Type*) [Fintype n] [DecidableEq n] [Fintyp
 
 /-- A trace-preserving (CPTP sum) Kraus quantum instrument on `n` with outcome alphabet `α`:
 `∑ a, ∑ j, K_{a,j}ᴴ K_{a,j} = I`. -/
-structure QuantumInstrument (n α : Type*) [Fintype n] [DecidableEq n] [Fintype α] where
-  /-- Number of Kraus operators per classical outcome. -/
-  krausRank : ℕ
-  /-- Kraus operator `K a j : Matrix n n ℂ`. -/
-  kraus : α → Fin krausRank → Matrix n n ℂ
+structure QuantumInstrument (n α : Type*) [Fintype n] [DecidableEq n] [Fintype α]
+    extends SelectiveInstrument n α where
   /-- Trace-preservation condition `∑_{a,j} K_{a,j}ᴴ K_{a,j} = I`. -/
   sum_kraus : ∑ a, ∑ j, (kraus a j)ᴴ * kraus a j = 1
 
@@ -748,11 +785,16 @@ namespace QuantumInstrument
 
 variable {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
 
-/-- Every trace-preserving `QuantumInstrument` is a `SelectiveInstrument` with zero defect. -/
-def toSelective (inst : QuantumInstrument n α) : SelectiveInstrument n α where
-  krausRank := inst.krausRank
-  kraus := inst.kraus
-  posSemidef_defect := by rw [inst.sum_kraus, sub_self]; exact PosSemidef.zero
+/-- Construct a normalized instrument directly from its Kraus completeness relation. -/
+def ofKraus {r : ℕ} (K : α → Fin r → Matrix n n ℂ) (h : ∑ a, ∑ j, (K a j)ᴴ * K a j = 1) :
+    QuantumInstrument n α where
+  krausRank := r
+  kraus := K
+  posSemidef_defect := by rw [h, sub_self]; exact PosSemidef.zero
+  sum_kraus := h
+
+instance : CoeOut (QuantumInstrument n α) (SelectiveInstrument n α) :=
+  ⟨QuantumInstrument.toSelectiveInstrument⟩
 
 /-- Induced POVM `E_a = ∑_j K_{a,j}ᴴ K_{a,j}` of a quantum instrument. -/
 noncomputable def toPOVM (inst : QuantumInstrument n α) : POVM n α where
@@ -762,6 +804,14 @@ noncomputable def toPOVM (inst : QuantumInstrument n α) : POVM n α where
 
 end QuantumInstrument
 
+/-- The Lüders instrument of a projective measurement has one Kraus operator per outcome. -/
+noncomputable def POVM.IsProjective.toInstrument {n α : Type*} [Fintype n] [DecidableEq n]
+    [Fintype α] [DecidableEq α] {E : POVM n α} (h : E.IsProjective) : QuantumInstrument n α :=
+  QuantumInstrument.ofKraus (fun a (_ : Fin 1) => E a) <| calc
+    _ = ∑ a, E a := Finset.sum_congr rfl fun a _ => by
+      rw [Fin.sum_univ_one, (E.isHermitian a).eq, h a a, ite_eq_left rfl]
+    _ = 1 := E.sum_eq_one
+
 namespace SelectiveInstrument
 
 variable {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
@@ -769,6 +819,14 @@ variable {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
 /-- The defect operator `Δ = I - ∑_{a,j} K_{a,j}ᴴ K_{a,j}` measuring one-step termination probability. -/
 noncomputable def defect (inst : SelectiveInstrument n α) : Matrix n n ℂ :=
   1 - ∑ a, ∑ j, (inst.kraus a j)ᴴ * inst.kraus a j
+
+/-- Complete the measurement by reporting termination as the outcome `none`. -/
+noncomputable def toCompletionPOVM (inst : SelectiveInstrument n α) : POVM n (Option α) where
+  effect := Option.elim' inst.defect fun a => ∑ j, (inst.kraus a j)ᴴ * inst.kraus a j
+  posSemidef
+    | none => inst.posSemidef_defect
+    | some _ => posSemidef_sum univ fun _ _ => posSemidef_conjTranspose_mul_self _
+  sum_eq_one := by simp [Fintype.sum_option, defect]
 
 /-- Single-step unnormalised Kraus update `ℰ_a(M) = ∑_j K_{a,j} M K_{a,j}ᴴ`. -/
 noncomputable def applyMat (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (a : α) :
@@ -822,6 +880,65 @@ theorem sum_trace_applyMat_add_defect (inst : SelectiveInstrument n α) (M : Mat
 
 end SelectiveInstrument
 
+section InstrumentConjugation
+
+variable {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
+
+private noncomputable def conjugation (W : Matrix n n ℂ) (hW : W * Wᴴ = 1) :=
+  Unitary.conjStarAlgAut ℂ _ (⟨W, mul_eq_one_comm.mp hW, hW⟩ : unitary (Matrix n n ℂ))
+
+private theorem conjugation_kraus_sum {r : ℕ} (W : Matrix n n ℂ) (hw : W * Wᴴ = 1)
+    (K : α → Fin r → Matrix n n ℂ) :
+    ∑ a, ∑ j, (conjugation W hw (K a j))ᴴ * conjugation W hw (K a j) =
+      conjugation W hw (∑ a, ∑ j, (K a j)ᴴ * K a j) := by
+  let C := conjugation W hw
+  change ∑ a, ∑ j, star (C (K a j)) * C (K a j) = C (∑ a, ∑ j, star (K a j) * K a j)
+  simp only [map_sum, map_star, map_mul]
+
+/-- Transport a selective instrument by a unitary change of basis. -/
+noncomputable def SelectiveInstrument.conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : SelectiveInstrument n α) : SelectiveInstrument n α where
+  krausRank := inst.krausRank
+  kraus a j := conjugation W hW (inst.kraus a j)
+  posSemidef_defect := by
+    rw [conjugation_kraus_sum]
+    rw [← map_one (conjugation W hW), ← map_sub]
+    exact inst.posSemidef_defect.mul_mul_conjTranspose_same W
+
+/-- The same change of basis preserves Kraus completeness. -/
+@[implicit_reducible] noncomputable def QuantumInstrument.conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : QuantumInstrument n α) : QuantumInstrument n α where
+  toSelectiveInstrument := inst.toSelectiveInstrument.conjUnitary W hW
+  sum_kraus := by
+    change ∑ a, ∑ j, (conjugation W hW (inst.kraus a j))ᴴ * conjugation W hW (inst.kraus a j) = 1
+    rw [conjugation_kraus_sum, inst.sum_kraus, map_one]
+
+@[simp] theorem SelectiveInstrument.conjUnitary_kraus (inst : SelectiveInstrument n α)
+    (W : Matrix n n ℂ) (hW : W * Wᴴ = 1) (a : α) (j : Fin inst.krausRank) :
+    (inst.conjUnitary W hW).kraus a j = W * inst.kraus a j * Wᴴ := rfl
+
+@[simp] theorem QuantumInstrument.conjUnitary_kraus (inst : QuantumInstrument n α)
+    (W : Matrix n n ℂ) (hW : W * Wᴴ = 1) (a : α) (j : Fin inst.krausRank) :
+    (inst.conjUnitary W hW).kraus a j = W * inst.kraus a j * Wᴴ := rfl
+
+theorem SelectiveInstrument.applyMat_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (a : α) :
+    (inst.conjUnitary W hW).applyMat (W * M * Wᴴ) a = W * inst.applyMat M a * Wᴴ := by
+  let C := conjugation W hW
+  change ∑ j, C (inst.kraus a j) * C M * star (C (inst.kraus a j)) =
+    C (∑ j, inst.kraus a j * M * star (inst.kraus a j))
+  simp only [map_sum, map_star, map_mul]
+
+theorem SelectiveInstrument.applyList_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (h : List α) :
+    (inst.conjUnitary W hW).applyList (W * M * Wᴴ) h = W * inst.applyList M h * Wᴴ := by
+  induction h generalizing M with
+  | nil => rfl
+  | cons a t ih =>
+    simp only [applyList_cons, applyMat_conjUnitary, ih]
+
+end InstrumentConjugation
+
 /-- Sequential trace probability (as `ℝ`) of observing history `h : List α` from state `ρ` under
 instrument `inst`. -/
 noncomputable def streamProbReal {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
@@ -855,9 +972,9 @@ theorem streamProb_nil (ρ : DensityOp n) (inst : SelectiveInstrument n α) :
 /-- One-step probabilities of a trace-preserving `QuantumInstrument` match the Born rule of its
 induced POVM. -/
 theorem streamProbReal_singleton_eq_bornProb (ρ : DensityOp n) (inst : QuantumInstrument n α)
-    (a : α) : streamProbReal ρ inst.toSelective [a] = bornProb ρ inst.toPOVM a := by
+    (a : α) : streamProbReal ρ inst [a] = bornProb ρ inst.toPOVM a := by
   simp only [streamProbReal, SelectiveInstrument.applyList_cons, SelectiveInstrument.applyList_nil,
-    SelectiveInstrument.applyMat, QuantumInstrument.toSelective, bornProb, QuantumInstrument.toPOVM,
+    SelectiveInstrument.applyMat, bornProb, QuantumInstrument.toPOVM,
     Finset.mul_sum, Matrix.trace_sum]
   congr 1
   refine Finset.sum_congr rfl fun j _ => ?_
@@ -888,25 +1005,24 @@ theorem isSemimeasure_streamProb (ρ : DensityOp n) (inst : SelectiveInstrument 
 
 theorem sum_streamProbReal_append_singleton_eq (ρ : DensityOp n)
     (inst : QuantumInstrument n α) (h : List α) :
-    ∑ a, streamProbReal ρ inst.toSelective (h ++ [a]) =
-      streamProbReal ρ inst.toSelective h := by
+    ∑ a, streamProbReal ρ inst (h ++ [a]) =
+      streamProbReal ρ inst h := by
   have hbal := congrArg Complex.re
-    (inst.toSelective.sum_trace_applyMat_add_defect (inst.toSelective.applyList ρ.mat h))
-  have hdef : inst.toSelective.defect = 0 := by
-    rw [SelectiveInstrument.defect, QuantumInstrument.toSelective, inst.sum_kraus, sub_self]
+    (inst.sum_trace_applyMat_add_defect (inst.applyList ρ.mat h))
+  have hdef : inst.defect = 0 := by
+    rw [SelectiveInstrument.defect, inst.sum_kraus, sub_self]
   simp only [hdef, mul_zero, Matrix.trace_zero, add_zero, Complex.re_sum] at hbal
   simpa only [streamProbReal, SelectiveInstrument.applyList_append_singleton] using hbal
 
 /-- **Every trace-preserving Kraus instrument generates a genuine stream probability measure
 (`SOA.Stream.IsMeasure`).** -/
 theorem isMeasure_streamProb (ρ : DensityOp n) (inst : QuantumInstrument n α) :
-    SOA.Stream.IsMeasure (streamProb ρ inst.toSelective) where
-  nil := streamProb_nil ρ inst.toSelective
-  additive h := by
-    simp only [streamProb]
-    rw [← ENNReal.ofReal_sum_of_nonneg fun a _ =>
-      streamProbReal_nonneg ρ inst.toSelective (h ++ [a]),
-      sum_streamProbReal_append_singleton_eq]
+    SOA.Stream.IsMeasure (streamProb (α := α) ρ inst) where
+  nil := streamProb_nil (α := α) ρ inst
+  additive h :=
+    (ENNReal.ofReal_sum_of_nonneg (s := Finset.univ)
+      (fun (a : α) _ => streamProbReal_nonneg ρ inst (h ++ [a]))).symm.trans
+        (congrArg ENNReal.ofReal (sum_streamProbReal_append_singleton_eq ρ inst h))
 
 /-- **Connection to `SOA.Stream.Death`**: Solomonoff normalisation (`SOA.Stream.normPred`) of a
 selective quantum instrument's stream semimeasure coincides with the Bayes–Kraus post-selected
@@ -926,56 +1042,48 @@ section MullerExampleA1
 variable {nQ α : Type*} [Fintype nQ] [DecidableEq nQ] [Fintype α] [DecidableEq α]
 
 /-- Lüders projector `I_{nQ} ⊗ |a⟩⟨a|` onto computational basis state `a` of the output register. -/
-def ludersProj (nQ : Type*) [DecidableEq nQ] {α : Type*} [DecidableEq α] (a : α) :
+def ludersProj (nQ : Type*) [DecidableEq nQ] {α : Type*} [Fintype α] [DecidableEq α] (a : α) :
     Matrix (nQ × α) (nQ × α) ℂ :=
-  (1 : Matrix nQ nQ ℂ) ⊗ₖ Matrix.diagonal (fun b : α => if b = a then 1 else 0)
+  (1 : Matrix nQ nQ ℂ) ⊗ₖ POVM.computationalBasis a
 
-omit [Fintype nQ] [Fintype α] in
-lemma ludersProj_hermitian (a : α) : (ludersProj nQ a).IsHermitian := by
-  rw [ludersProj, IsHermitian, conjTranspose_kronecker, conjTranspose_one]
-  congr 1
-  ext b c
-  simp only [conjTranspose_apply, Matrix.diagonal_apply]
-  by_cases hbc : b = c
-  · subst hbc; split_ifs <;> simp
-  · simp [hbc, Ne.symm hbc]
+omit [Fintype nQ] in
+lemma ludersProj_hermitian (a : α) : (ludersProj nQ a).IsHermitian :=
+  by rw [ludersProj, IsHermitian, conjTranspose_kronecker, conjTranspose_one,
+    (POVM.computationalBasis.isHermitian a).eq]
 
 lemma ludersProj_idem (a : α) : ludersProj nQ a * ludersProj nQ a = ludersProj nQ a := by
-  rw [ludersProj, ← mul_kronecker_mul, one_mul, Matrix.diagonal_mul_diagonal]
-  congr 1
-  ext b c
-  simp only [Matrix.diagonal_apply]
-  split_ifs <;> simp_all
+  rw [ludersProj, ← mul_kronecker_mul, one_mul, POVM.computationalBasis_isProjective a a, ite_eq_left rfl]
 
 omit [Fintype nQ] in
 lemma sum_ludersProj : ∑ a : α, ludersProj nQ a = 1 := by
   change ∑ a : α, ((1 : Matrix nQ nQ ℂ) ⊗ₖ POVM.computationalBasis a) = 1
   rw [← kronecker_sum, POVM.computationalBasis.sum_eq_one, one_kronecker_one]
 
+private lemma luders_sum_kraus (U : Matrix (nQ × α) (nQ × α) ℂ) (hU : U * Uᴴ = 1) :
+    (∑ a, ∑ _ : Fin 1, (ludersProj nQ a * U)ᴴ * (ludersProj nQ a * U)) = 1 := by
+  have hU' : Uᴴ * U = 1 := mul_eq_one_comm.mp hU
+  have hstep : ∀ a : α, ∑ _ : Fin 1, (ludersProj nQ a * U)ᴴ * (ludersProj nQ a * U) =
+      Uᴴ * ludersProj nQ a * U := fun a => by
+    simp only [Finset.univ_unique, Finset.sum_singleton, conjTranspose_mul,
+      (ludersProj_hermitian (nQ := nQ) a).eq]
+    calc Uᴴ * ludersProj nQ a * (ludersProj nQ a * U)
+        = Uᴴ * (ludersProj nQ a * ludersProj nQ a) * U := by noncomm_ring
+      _ = Uᴴ * ludersProj nQ a * U := by rw [ludersProj_idem]
+  simp_rw [hstep, ← Finset.sum_mul, ← Finset.mul_sum, sum_ludersProj, mul_one, hU']
+
 /-- **Müller (2020), Example A.1**: unitary computation step `U` on `H_Q ⊗ H_O` (`nQ × α`) followed
 by projective measurement of the output cell `α` in its computational basis with Lüders update
 `K_a = (I_Q ⊗ |a⟩⟨a|) U`. -/
 noncomputable def ludersInstrument (U : Matrix (nQ × α) (nQ × α) ℂ) (hU : U * Uᴴ = 1) :
-    QuantumInstrument (nQ × α) α where
-  krausRank := 1
-  kraus a _ := ludersProj nQ a * U
-  sum_kraus := by
-    have hU' : Uᴴ * U = 1 := mul_eq_one_comm.mp hU
-    have hstep : ∀ a : α, ∑ _ : Fin 1, (ludersProj nQ a * U)ᴴ * (ludersProj nQ a * U) =
-        Uᴴ * ludersProj nQ a * U := fun a => by
-      simp only [Finset.univ_unique, Finset.sum_singleton, conjTranspose_mul,
-        (ludersProj_hermitian (nQ := nQ) a).eq]
-      calc Uᴴ * ludersProj nQ a * (ludersProj nQ a * U)
-          = Uᴴ * (ludersProj nQ a * ludersProj nQ a) * U := by noncomm_ring
-        _ = Uᴴ * ludersProj nQ a * U := by rw [ludersProj_idem]
-    simp_rw [hstep, ← Finset.sum_mul, ← Finset.mul_sum, sum_ludersProj, mul_one, hU']
+    QuantumInstrument (nQ × α) α :=
+  QuantumInstrument.ofKraus (fun a (_ : Fin 1) => ludersProj nQ a * U) (luders_sum_kraus U hU)
 
 /-- **Müller (2020), Example A.1 (Stream Measure Theorem)**: repeated unitary evolution and Lüders
 output-register decoherence generates a classical probability measure `SOA.Stream.IsMeasure` over
 output streams `List α`. -/
 theorem isMeasure_ludersStreamProb (ρ : DensityOp (nQ × α))
     (U : Matrix (nQ × α) (nQ × α) ℂ) (hU : U * Uᴴ = 1) :
-    SOA.Stream.IsMeasure (streamProb ρ (ludersInstrument U hU).toSelective) :=
+    SOA.Stream.IsMeasure (streamProb (α := α) ρ (ludersInstrument U hU)) :=
   isMeasure_streamProb ρ (ludersInstrument U hU)
 
 /-- **Lüders output decoherence**: after observing `a : α`, every matrix entry of the updated
@@ -983,33 +1091,15 @@ state with `b₁ ≠ a` or `b₂ ≠ a` vanishes (in particular all off-diagonal
 are zero). -/
 theorem luders_applyMat_decohered (U : Matrix (nQ × α) (nQ × α) ℂ) (hU : U * Uᴴ = 1)
     (M : Matrix (nQ × α) (nQ × α) ℂ) (a b₁ b₂ : α) (q₁ q₂ : nQ) (hb : b₁ ≠ a ∨ b₂ ≠ a) :
-    (ludersInstrument U hU).toSelective.applyMat M a (q₁, b₁) (q₂, b₂) = 0 := by
-  have hprojL : ∀ (X : Matrix (nQ × α) (nQ × α) ℂ) (q : nQ) (b : α) (p : nQ × α),
-      b ≠ a → (ludersProj nQ a * X) (q, b) p = 0 := by
-    intro X q b p hba
-    rw [Matrix.mul_apply]
-    refine Finset.sum_eq_zero fun x _ => ?_
-    simp [ludersProj, Matrix.diagonal_apply, hba]
-  have hprojR : ∀ (X : Matrix (nQ × α) (nQ × α) ℂ) (p : nQ × α) (q : nQ) (b : α),
-      b ≠ a → (X * ludersProj nQ a) p (q, b) = 0 := by
-    intro X p q b hba
-    rw [Matrix.mul_apply]
-    refine Finset.sum_eq_zero fun x _ => ?_
-    rcases x with ⟨q', b'⟩
-    by_cases hbb' : b' = b
-    · subst hbb'; simp [ludersProj, hba]
-    · simp [ludersProj, hbb']
-  have hunfold : (ludersInstrument U hU).toSelective.applyMat M a =
-      ludersProj nQ a * U * M * (Uᴴ * ludersProj nQ a) := by
-    unfold SelectiveInstrument.applyMat QuantumInstrument.toSelective ludersInstrument
-    dsimp only
-    rw [Fin.sum_univ_one, conjTranspose_mul, (ludersProj_hermitian (nQ := nQ) a).eq]
-  rw [hunfold]
-  rcases hb with hb₁ | hb₂
-  · rw [Matrix.mul_assoc (ludersProj nQ a), Matrix.mul_assoc (ludersProj nQ a)]
-    exact hprojL _ q₁ b₁ (q₂, b₂) hb₁
-  · rw [← Matrix.mul_assoc]
-    exact hprojR _ (q₁, b₁) q₂ b₂ hb₂
+    (ludersInstrument U hU).applyMat M a (q₁, b₁) (q₂, b₂) = 0 := by
+  change (∑ _ : Fin 1, ludersProj nQ a * U * M * (ludersProj nQ a * U)ᴴ) _ _ = 0
+  rw [Fin.sum_univ_one, conjTranspose_mul, (ludersProj_hermitian a).eq,
+    ← mul_assoc _ Uᴴ _, mul_assoc (ludersProj nQ a) U M, mul_assoc (ludersProj nQ a) _ Uᴴ]
+  have hd : ludersProj nQ a = diagonal (fun p => if p.2 = a then 1 else 0) := by
+    change diagonal (fun _ : nQ => (1 : ℂ)) ⊗ₖ diagonal _ = _
+    simp only [diagonal_kronecker_diagonal, one_mul, id_eq]
+  rw [hd, Matrix.mul_diagonal, Matrix.diagonal_mul]
+  rcases hb with h | h <;> simp [h]
 
 end MullerExampleA1
 
@@ -1020,24 +1110,11 @@ section Witnesses
 /-- A genuinely non-projective (unsharp) qubit binary POVM:
 `E(true) = diag(3/4, 1/4)`, `E(false) = diag(1/4, 3/4)`. -/
 noncomputable def noisyZPOVM : POVM (Fin 2) Bool where
-  effect b := if b then !![(3 / 4 : ℂ), 0; 0, (1 / 4 : ℂ)] else !![(1 / 4 : ℂ), 0; 0, (3 / 4 : ℂ)]
-  posSemidef b := by
-    have h1 : !![(3 / 4 : ℂ), 0; 0, (1 / 4 : ℂ)] =
-        Matrix.diagonal ![((3 / 4 : ℝ) : ℂ), ((1 / 4 : ℝ) : ℂ)] := by
-      ext i j; fin_cases i <;> fin_cases j <;> norm_num [Matrix.diagonal]
-    have h2 : !![(1 / 4 : ℂ), 0; 0, (3 / 4 : ℂ)] =
-        Matrix.diagonal ![((1 / 4 : ℝ) : ℂ), ((3 / 4 : ℝ) : ℂ)] := by
-      ext i j; fin_cases i <;> fin_cases j <;> norm_num [Matrix.diagonal]
-    cases b <;> simp only [↓reduceIte, Bool.false_eq_true]
-    · rw [h2]
-      exact PosSemidef.diagonal fun i => by
-        fin_cases i <;> exact complex_ofReal_nonneg (by norm_num)
-    · rw [h1]
-      exact PosSemidef.diagonal fun i => by
-        fin_cases i <;> exact complex_ofReal_nonneg (by norm_num)
+  effect b := diagonal fun i => ((if (i = 0) = (b = true) then 3 / 4 else 1 / 4 : ℝ) : ℂ)
+  posSemidef b := PosSemidef.diagonal fun i => Complex.nonneg_iff.mpr ⟨by split_ifs <;> norm_num, by simp⟩
   sum_eq_one := by
     ext i j
-    fin_cases i <;> fin_cases j <;> simp <;> norm_num
+    fin_cases i <;> fin_cases j <;> norm_num [Fintype.sum_bool, diagonal_apply, Matrix.one_apply]
 
 /-- **Non-vacuity of POVM generality**: `noisyZPOVM` is *not* projective (`E_+² ≠ E_+`), yet is
 covered by `abs_chsh_bipartitePOVM_le` and dilates via `naimarkPVM` to a projective measurement. -/
@@ -1049,9 +1126,7 @@ theorem noisyZPOVM_not_isProjective_and_dilates :
           bornProb ρ noisyZPOVM b := by
   refine ⟨fun hproj => ?_, naimarkPVM_isProjective, fun ρ b => naimark_bornProb_eq ρ noisyZPOVM b⟩
   have h := congrArg (fun M => M 0 0) (hproj true true)
-  simp only [noisyZPOVM, ↓reduceIte, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,
-    Matrix.cons_val_zero, Matrix.cons_val_one] at h
-  norm_num at h
+  norm_num [noisyZPOVM, diagonal_mul_diagonal] at h
 
 /-- Selective post-selection instrument on `Fin 2` that transmits `|0⟩` and halts/absorbs `|1⟩`:
 its `streamProb` is a `SOA.Stream.IsSemimeasure` that strictly loses probability mass (`< 1`),
@@ -1082,7 +1157,7 @@ theorem absorbingQubitInstrument_strict_semimeasure :
   have hval : streamProbReal ρ absorbingQubitInstrument [()] = 1 / 2 := by
     simp only [streamProbReal, SelectiveInstrument.applyList_cons, SelectiveInstrument.applyList_nil,
       SelectiveInstrument.applyMat, absorbingQubitInstrument, Finset.univ_unique,
-      Fin.default_eq_zero, Finset.sum_singleton, ρ, DensityOp.mix, Matrix.trace, Fin.sum_univ_two,
+      Fin.default_eq_zero, Finset.sum_singleton, ρ, DensityOp.mix_mat, Matrix.trace, Fin.sum_univ_two,
       Matrix.diag_apply, Matrix.mul_apply, Matrix.add_apply, Matrix.smul_apply,
       DensityOp.basisState_mat_apply, Matrix.diagonal_apply, conjTranspose_apply, Complex.real_smul]
     norm_num

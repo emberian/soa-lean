@@ -463,6 +463,40 @@ theorem PrefixMachine.SimUniversal.not_K_length_le_K_program [Inhabited α] {V :
   rw [hcard] at hle
   exact absurd hle (not_le.2 (Nat.pow_lt_pow_right (by norm_num) (by omega)))
 
+/-- Self-delimiting bitstring encoding `0^{|bits(|w|)|} 1 ++ bits(|w|) ++ w`, of exact length
+`w.length + 2 * w.length.size + 1`. -/
+def selfDelimBits (w : List Bool) : List Bool :=
+  hdr w.length.bits.length ++ (w.length.bits ++ w)
+
+theorem length_selfDelimBits (w : List Bool) :
+    (selfDelimBits w).length = w.length + 2 * w.length.size + 1 := by
+  simp only [selfDelimBits, List.length_append, length_hdr, ← Nat.size_eq_bits_len]
+  ring
+
+theorem selfDelimBits_append_inj (w₁ w₂ r₁ r₂ : List Bool)
+    (h : selfDelimBits w₁ ++ r₁ = selfDelimBits w₂ ++ r₂) : w₁ = w₂ ∧ r₁ = r₂ := by
+  unfold selfDelimBits at h
+  simp only [List.append_assoc] at h
+  have hpre : hdr w₁.length.bits.length ++ (w₁.length.bits ++ (w₁ ++ r₁)) <+:
+      hdr w₂.length.bits.length ++ (w₂.length.bits ++ (w₂ ++ r₂)) := ⟨[], by simpa using h⟩
+  obtain ⟨hlen_bits, _⟩ := hdr_append_prefix hpre
+  rw [hlen_bits, List.append_cancel_left_eq] at h
+  have hbits_eq : w₁.length.bits = w₂.length.bits := by
+    have := congrArg (List.take w₂.length.bits.length) h
+    rwa [← hlen_bits, List.take_left, hlen_bits, List.take_left] at this
+  have hlen_w : w₁.length = w₂.length := by
+    have := congrArg natOfBits hbits_eq
+    rwa [natOfBits_bits, natOfBits_bits] at this
+  rw [hbits_eq, List.append_cancel_left_eq] at h
+  have hw_eq : w₁ = w₂ := by
+    have := congrArg (List.take w₂.length) h
+    rwa [← hlen_w, List.take_left, hlen_w, List.take_left] at this
+  rw [hw_eq, List.append_cancel_left_eq] at h
+  exact ⟨hw_eq, h⟩
+
+theorem primrec_selfDelimBits : Primrec selfDelimBits := by
+  primrec_tac
+
 end SOA.Solomonoff
 
 #print axioms SOA.Solomonoff.PrefixMachine.SimUniversal.progCount_statistics

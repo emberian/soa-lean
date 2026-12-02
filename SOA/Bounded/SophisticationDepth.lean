@@ -1,3 +1,4 @@
+import SOA.Bounded.Dist
 import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Prefix.DescriptionCount
 import SOA.Solomonoff.Search.CodeSpace
@@ -8,11 +9,12 @@ set_option autoImplicit false
 /-!
 # Koppel Sophistication and Bennett Logical Depth
 
-This module formalizes Koppel's two-part sophistication (`soph`), naive time-bounded sophistication
-(`timeSoph`) and its `O(1)` collapse (`2601.03220`, Lemma 29), together with Bennett's logical depth
-and Slow-Growth Laws (`logicalDepth`, `progPrefixMachine`, `progKP`, `progLogicalDepth`,
-`logicalDepth_map_le`, `logicalDepth_slow_growth`, `card_deep_seeds_lt`) directly on
-`Nat.Partrec.Code.evaln`, without depending on `TimeBudget`, `runTape`, `Dist`, PRGs, or OWPs.
+Two-part sophistication measures model descriptions on a prefix machine for codes.
+The clocked interpreter gives the uniform bound `t.size + 2 * t.size.size + O(1)`
+in `timeSoph_le_size_add_two_mul`.
+Bennett depth uses one optimal prefix machine with an explicit fuel semantics.
+Composition and injective sampling obey discrete-program slow growth. For arbitrary
+generators, algorithmic-probability depth counts every fast description in each output fiber.
 
 ## References
 
@@ -29,29 +31,40 @@ open Finset Encodable Denumerable
 open Nat.Partrec (Code)
 open SOA.Solomonoff
 
-/-! ### 1. Koppel Sophistication and `2601.03220` Lemma 29 Collapse -/
+/-! ### 1. Koppel Sophistication and the Logarithmic Clock Bound (Lemma 29) -/
 
 section Sophistication
 
 variable {α : Type} [Primcodable α]
 
-/-- A `Nat.Partrec.Code` `p` is a *total model* over `α` if on every binary data string `d`, `p`
-halts and outputs a valid `encode y`. -/
-def IsTotalModelCode (α : Type) [Primcodable α] (p : Code) : Prop :=
-  ∀ d : List Bool, ∃ y : α, encode y ∈ Code.eval p (encode d)
+/-- A total model maps every data word into the specified output set. -/
+def IsTotalModelCode (α : Type) [Primcodable α] (p : Code) (outputs : Set α := Set.univ) : Prop :=
+  ∀ d : List Bool, ∃ y ∈ outputs, encode y ∈ Code.eval p (encode d)
 
-/-- Unbounded **Koppel sophistication (`2601.03220`, Definition 27)** at significance `c`. -/
-noncomputable def soph (V : PrefixMachine α) (c : ℕ) (x : α) : ℕ∞ :=
-  sInf ((fun p : Code => (codeLen p : ℕ∞)) ''
-    { p : Code | IsTotalModelCode α p ∧
-      ∃ d : List Bool, encode x ∈ Code.eval p (encode d) ∧
-        (codeLen p + d.length : ℕ∞) ≤ V.KP x + c })
+/-- Least model complexity among two-part descriptions fitting a given total bit budget. -/
+noncomputable def twoPartSoph (M : PrefixMachine Code) (models : Code → Prop)
+    (budget : ℕ∞) (x : α) : ℕ∞ :=
+  sInf (M.KP '' {p | models p ∧ ∃ d : List Bool, encode x ∈ Code.eval p (encode d) ∧
+    M.KP p + d.length ≤ budget})
 
-/-- Partial (non-total) two-part model complexity: dropping `IsTotalModelCode` from `soph`. -/
-noncomputable def partialSoph (V : PrefixMachine α) (c : ℕ) (x : α) : ℕ∞ :=
-  sInf ((fun p : Code => (codeLen p : ℕ∞)) ''
-    { p : Code | ∃ d : List Bool, encode x ∈ Code.eval p (encode d) ∧
-      (codeLen p + d.length : ℕ∞) ≤ V.KP x + c })
+/-- Koppel sophistication at significance `c`. Restricting the output set requires
+the model to produce a member of that set on every input. -/
+noncomputable def soph (M : PrefixMachine Code) (V : PrefixMachine α) (c : ℕ) (x : α)
+    (outputs : Set α := Set.univ) : ℕ∞ :=
+  twoPartSoph M (fun p => IsTotalModelCode α p outputs) (V.KP x + c) x
+
+/-- Restricting what a total model may output can only increase sophistication. -/
+theorem soph_le_of_subset (M : PrefixMachine Code) (V : PrefixMachine α) (c : ℕ) (x : α)
+    {A B : Set α} (h : A ⊆ B) : soph M V c x B ≤ soph M V c x A := by
+  apply sInf_le_sInf
+  rintro _ ⟨p, ⟨ht, hd⟩, rfl⟩
+  refine ⟨p, ⟨fun d => ?_, hd⟩, rfl⟩
+  obtain ⟨y, hy, he⟩ := ht d
+  exact ⟨y, h hy, he⟩
+
+/-- Two-part complexity allowing partial models. -/
+noncomputable def partialSoph (M : PrefixMachine Code) (V : PrefixMachine α) (c : ℕ) (x : α) : ℕ∞ :=
+  twoPartSoph M (fun _ => True) (V.KP x + c) x
 
 /-- `t`-bounded prefix complexity `K^t(x)` on `V` via `Nat.Partrec.Code.evaln`. -/
 noncomputable def ktStep (V : PrefixMachine α) (t : ℕ) (x : α) : ℕ∞ :=
@@ -67,104 +80,95 @@ theorem KP_le_ktStep (V : PrefixMachine α) (t : ℕ) (x : α) : V.KP x ≤ ktSt
   obtain rfl := encode_injective heq
   exact V.KP_le hy
 
-/-- **Naive time-bounded sophistication (`2601.03220`, Definition 28)**: replacing `K(x)` by
-`ktStep V t x` (`K^t(x)`). -/
-noncomputable def timeSoph (V : PrefixMachine α) (t c : ℕ) (x : α) : ℕ∞ :=
-  sInf ((fun p : Code => (codeLen p : ℕ∞)) ''
-    { p : Code | IsTotalModelCode α p ∧
-      ∃ d : List Bool, encode x ∈ Code.eval p (encode d) ∧
-        (codeLen p + d.length : ℕ∞) ≤ ktStep V t x + c })
+/-- Naive time-bounded sophistication uses the clocked description budget `K^t(x) + c`. -/
+noncomputable def timeSoph (M : PrefixMachine Code) (V : PrefixMachine α) (t c : ℕ) (x : α) : ℕ∞ :=
+  twoPartSoph M (IsTotalModelCode α ·) (ktStep V t x + c) x
 
-/-- **`2601.03220`, Lemma 29 (`timeSoph_le_const`)**: naive time-bounded sophistication collapses
-to `O(1)`! For every prefix machine `V`, inhabited alphabet `α`, and fuel bound `t`, there is a
-constant `C_t` (the code length of a single total `t`-clocked universal interpreter plus `1`) such
-that for every `c ≥ C_t` and every `x : α`, `timeSoph V t c x ≤ C_t`. -/
-theorem timeSoph_le_const [Inhabited α] (V : PrefixMachine α) (t : ℕ) :
-    ∃ C_t : ℕ, ∀ c ≥ C_t, ∀ x : α, timeSoph V t c x ≤ C_t := by
-  let f_tl : List Bool → α := fun d =>
-    bif (d.head?.getD false) then
-      ((Code.evaln t V.code (encode d.tail)).bind decode).getD default
-    else
-      (decode (α := α) (natOfBits d.tail)).getD default
-  have hcomp_f : Computable f_tl := by
-    computable_tac [primrec_natOfBits]
-  have hpart : Nat.Partrec fun n : ℕ =>
-      Part.some (encode (f_tl ((decode (α := List Bool) n).getD []))) :=
-    Partrec.nat_iff.1
-      (Computable.encode.comp
-        (hcomp_f.comp (Computable.option_getD Computable.decode (Computable.const [])))).partrec
-  obtain ⟨p_tl, hp_tl⟩ := Code.exists_code.1 hpart
-  have heval_tl : ∀ d : List Bool, Code.eval p_tl (encode d) = Part.some (encode (f_tl d)) := by
-    intro d
-    have := congrFun hp_tl (encode d)
-    simpa [encodek] using this
-  have htot : IsTotalModelCode α p_tl := fun d => ⟨f_tl d, by rw [heval_tl]; exact Part.mem_some _⟩
-  refine ⟨codeLen p_tl + 1, fun c hc x => ?_⟩
-  have hstep : (codeLen p_tl : ℕ∞) ≤ (codeLen p_tl + 1 : ℕ) :=
-    Nat.cast_le.2 (Nat.le_succ (codeLen p_tl))
-  refine le_trans (sInf_le ?_) hstep
-  by_cases hkt : ktStep V t x = ⊤
-  · refine ⟨p_tl, ⟨htot, false :: (encode x).bits, ?_, by simp [hkt]⟩, rfl⟩
-    rw [heval_tl]
-    simp [f_tl, natOfBits_bits, encodek]
+/-- A clocked interpreter with a literal fallback. Only the clock varies with `t`. -/
+private noncomputable def clockedOutput [Inhabited α] (V : PrefixMachine α) (t : ℕ) (d : List Bool) : α :=
+  bif d.head?.getD false then
+    ((Code.evaln t V.code (encode d.tail)).bind decode).getD default
+  else (decode (α := α) (natOfBits d.tail)).getD default
+
+/-- Lemma 29. One interpreter serves every clock and every output. Its description
+costs at most the self-delimiting length of the clock plus a machine constant. -/
+theorem timeSoph_le_size_add_two_mul [Inhabited α] {M : PrefixMachine Code} (hM : M.Optimal)
+    (V : PrefixMachine α) : ∃ C : ℕ, ∀ t c : ℕ, t.size + 2 * t.size.size + C ≤ c →
+    ∀ x : α, timeSoph M V t c x ≤ (t.size + 2 * t.size.size + C : ℕ) := by
+  let f := fun n : ℕ => encode (clockedOutput V n.unpair.1
+    ((decode (α := List Bool) n.unpair.2).getD []))
+  have hf : Computable f := by computable_tac [primrec_natOfBits]
+  obtain ⟨p, hp⟩ := Code.exists_code.1 (Partrec.nat_iff.1 hf.partrec)
+  have he (t : ℕ) (d : List Bool) : encode (clockedOutput V t d) ∈
+      Code.eval (p.curry t) (encode d) := by
+    simp [Code.eval_curry, hp, f, encodek]
+  obtain ⟨N, hN⟩ := PrefixMachine.exists_optimal ℕ
+  obtain ⟨a, ha⟩ := hM.KP_map_le N (f := p.curry) (by computable_tac)
+  obtain ⟨b, hb⟩ := hN.KP_nat_le_size_add_two_mul
+  refine ⟨b + a + 1, fun t c hc x => ?_⟩
+  let K := t.size + 2 * t.size.size + b + a
+  have hK : M.KP (p.curry t) ≤ (K : ℕ∞) := by
+    calc M.KP (p.curry t) ≤ N.KP t + a := ha t
+      _ ≤ (t.size + 2 * t.size.size + b) + a := by gcongr; exact hb t
+      _ = (K : ℕ∞) := by simp [K]
+  refine le_trans (sInf_le ⟨p.curry t, ⟨fun d => ⟨_, Set.mem_univ _, he t d⟩, ?_⟩, rfl⟩)
+    (hK.trans (Nat.cast_le.mpr (by dsimp [K]; omega)))
+  by_cases ht : ktStep V t x = ⊤
+  · refine ⟨false :: (encode x).bits, ?_, by simp [ht]⟩
+    simpa [clockedOutput, natOfBits_bits, encodek] using he t (false :: (encode x).bits)
   · have hne : ((fun q : List Bool => (q.length : ℕ∞)) ''
         {q | Code.evaln t V.code (encode q) = some (encode x)}).Nonempty := by
-      by_contra hempty
-      rw [Set.not_nonempty_iff_eq_empty] at hempty
-      exact hkt (by rw [ktStep, hempty, _root_.sInf_empty])
-    obtain ⟨qStar, hqStar_ev, hqStar_len⟩ := csInf_mem hne
-    have hqStar_ev' : Code.evaln t V.code (encode qStar) = some (encode x) := hqStar_ev
-    have hqStar_len' : (qStar.length : ℕ∞) = ktStep V t x := hqStar_len
-    refine ⟨p_tl, ⟨htot, true :: qStar, ?_, ?_⟩, rfl⟩
-    · rw [heval_tl]
-      simp [f_tl, hqStar_ev', encodek]
-    · rw [List.length_cons]
-      lift ktStep V t x to ℕ using hkt with K hK
-      have hK_eq : qStar.length = K := by exact_mod_cast hqStar_len'
-      rw [hK_eq]
-      exact_mod_cast (by omega : codeLen p_tl + (K + 1) ≤ K + c)
+      contrapose! ht
+      simp [ktStep, ht]
+    obtain ⟨q, hq, hlen⟩ := csInf_mem hne
+    change Code.evaln t V.code (encode q) = some (encode x) at hq
+    change (q.length : ℕ∞) = ktStep V t x at hlen
+    refine ⟨true :: q, ?_, ?_⟩
+    · simpa [clockedOutput, hq, encodek] using he t (true :: q)
+    · rw [← hlen]
+      refine (add_le_add_left hK _).trans ?_
+      exact_mod_cast (by dsimp [K]; omega :
+        K + (true :: q).length ≤ q.length + c)
 
-/-- **Sharpness 1 (Why totality is crucial in unbounded `soph`, `2601.03220` §A.6)**: if totality
-is dropped (`partialSoph`), on any optimal prefix machine `V`, `V.code` itself acts as an
-`O(1)`-size non-total universal model for every `x : α`. -/
-theorem partialSoph_le_const {V : PrefixMachine α} (hV : V.Optimal) :
-    ∀ c ≥ codeLen V.code, ∀ x : α, partialSoph V c x ≤ codeLen V.code := by
-  intro c hc x
-  refine sInf_le ⟨V.code, ?_, rfl⟩
-  obtain ⟨q, hq, hql⟩ := V.exists_eq_KP (hV.KP_lt_top x).ne
-  refine ⟨q, ?_, ?_⟩
-  · rw [V.eval_code]
-    exact Part.mem_map _ hq
-  · rw [← hql]
-    have hc' : (codeLen V.code : ℕ∞) ≤ c := by exact_mod_cast hc
-    calc (codeLen V.code + q.length : ℕ∞)
-        = (q.length : ℕ∞) + codeLen V.code := add_comm _ _
-      _ ≤ (q.length : ℕ∞) + c := by gcongr
+/-- A shortest description of `x` works as data for the partial interpreter `V.code`. -/
+theorem partialSoph_le_const (M : PrefixMachine Code) (V : PrefixMachine α) {c : ℕ} {x : α}
+    (hx : V.KP x ≠ ⊤) (hc : M.KP V.code ≤ c) : partialSoph M V c x ≤ M.KP V.code := by
+  obtain ⟨q, hq, hlen⟩ := V.exists_eq_KP hx
+  refine sInf_le ⟨V.code, ⟨trivial, q, ?_, ?_⟩, rfl⟩
+  · rw [V.eval_code]; exact Part.mem_map _ hq
+  · rw [hlen, add_comm]; exact add_le_add_right hc _
 
-/-- **Sharpness 2 (Why `c ≥ |p_tl|` in `2601.03220` Lemma 29's proof cannot be dropped at `c = 0`)**:
-on `PrefixMachine.pure a` (`K^t(a) = 0`), since every `Nat.Partrec.Code` has `codeLen p ≥ 3 > 0`,
-no `(p, d)` satisfies `|p| + |d| ≤ K^t(a) + 0`, so `timeSoph (pure a) t 0 a = ⊤`. -/
-theorem timeSoph_zero_eq_top (a : α) :
-    ∃ t₀ : ℕ, ∀ t ≥ t₀, timeSoph (PrefixMachine.pure a) t 0 a = ⊤ := by
+/-- At significance zero the empty description of the pure machine leaves no bits for
+a model. This applies to every model machine whose empty program diverges. -/
+theorem timeSoph_zero_eq_top (M : PrefixMachine Code) (hempty : ¬ (M.run []).Dom) (a : α) :
+    ∃ t₀ : ℕ, ∀ t ≥ t₀, timeSoph M (PrefixMachine.pure a) t 0 a = ⊤ := by
   have hmem : encode a ∈ Code.eval (PrefixMachine.pure a).code (encode ([] : List Bool)) := by
     rw [(PrefixMachine.pure a).eval_code]
     exact Part.mem_map _ (by simp [PrefixMachine.pure])
   obtain ⟨t₀, ht₀⟩ := Code.evaln_complete.1 hmem
   refine ⟨t₀, fun t ht => ?_⟩
-  have hkt0 : ktStep (PrefixMachine.pure a) t a = 0 := by
-    refine le_antisymm ?_ bot_le
-    exact csInf_le' ⟨[], Code.evaln_mono ht ht₀, rfl⟩
-  rw [timeSoph, hkt0]
-  have hempty : { p : Code | IsTotalModelCode α p ∧
-      ∃ d : List Bool, encode a ∈ Code.eval p (encode d) ∧
-        (codeLen p + d.length : ℕ∞) ≤ (0 : ℕ∞) + (0 : ℕ) } = ∅ := by
-    ext p
-    simp only [Set.mem_ofPred_eq, zero_add, Nat.cast_zero, Set.mem_empty_iff_false, iff_false]
-    rintro ⟨-, d, -, hle⟩
-    have h3 := three_le_codeLen p
-    have h0 : codeLen p + d.length ≤ 0 := by exact_mod_cast hle
-    omega
-  rw [hempty, Set.image_empty, _root_.sInf_empty]
+  have hkt : ktStep (PrefixMachine.pure a) t a = 0 :=
+    le_antisymm (csInf_le' ⟨[], Code.evaln_mono ht ht₀, rfl⟩) bot_le
+  apply top_unique
+  refine le_sInf ?_
+  rintro _ ⟨p, ⟨-, d, -, h⟩, rfl⟩
+  rw [hkt] at h
+  have hz : M.KP p = 0 := (by simpa using h : M.KP p = 0 ∧ d = []).1
+  obtain ⟨q, hq, hlen⟩ := M.exists_eq_KP (hz ▸ ENat.zero_ne_top)
+  rw [hz, Nat.cast_eq_zero, List.length_eq_zero_iff] at hlen
+  exact (hempty (hlen ▸ Part.dom_iff_mem.mpr ⟨p, hq⟩)).elim
+
+/-- Optimal code machines have a nontrivial output range and hence spend at least
+one bit on every model. -/
+theorem timeSoph_zero_eq_top_of_optimal {M : PrefixMachine Code} (hM : M.Optimal) (a : α) :
+    ∃ t₀ : ℕ, ∀ t ≥ t₀, timeSoph M (PrefixMachine.pure a) t 0 a = ⊤ := by
+  apply timeSoph_zero_eq_top
+  rintro hd
+  obtain ⟨p, hp⟩ := Part.dom_iff_mem.mp hd
+  obtain ⟨q, hq⟩ := exists_ne p
+  obtain ⟨w, hw, -⟩ := M.exists_eq_KP (hM.KP_lt_top q).ne
+  have he := M.prefixFree [] hd w (Part.dom_iff_mem.mpr ⟨q, hw⟩) List.nil_prefix
+  exact hq (Part.mem_unique hw (he ▸ hp))
 
 end Sophistication
 
@@ -172,292 +176,83 @@ end Sophistication
 
 section LogicalDepth
 
-theorem computable_treeCode : Computable treeCode := by
-  have hcat (tag : List Bool) :
-      Computable₂ fun (_ : Code) (p : Code × Code × List Bool × List Bool) =>
-        tag ++ p.2.2.1 ++ p.2.2.2 := by
-    computable_tac
-  have h := Code.computable_recOn (α := Code) (σ := List Bool) Computable.id
-    (Computable.const [false, false, false])
-    (Computable.const [false, false, true])
-    (Computable.const [false, true, false])
-    (Computable.const [false, true, true])
-    (hcat [true, false, false])
-    (hcat [true, false, true])
-    (hcat [true, true, false])
-    (show Computable₂ fun (_ : Code) (p : Code × List Bool) =>
-      [true, true, true] ++ p.2 by computable_tac)
-  refine h.of_eq fun c => ?_
-  dsimp only [id]
-  induction c with
-  | zero | succ | left | right => rfl
-  | pair cf cg ihf ihg =>
-    dsimp only [treeCode]
-    rw [ihf, ihg]
-  | comp cf cg ihf ihg =>
-    dsimp only [treeCode]
-    rw [ihf, ihg]
-  | prec cf cg ihf ihg =>
-    dsimp only [treeCode]
-    rw [ihf, ihg]
-  | rfind' cf ihf =>
-    dsimp only [treeCode]
-    rw [ihf]
-
-/-- Stage `k = ⟨idx, fuel⟩` of the Polish-code prefix machine on `q : List Bool`. -/
-def treeMachineStage (α : Type) [Primcodable α] (q : List Bool) (k : ℕ) : Option α :=
-  let c := ofNat Code k.unpair.1
-  bif decide (treeCode c = q) then
-    (Code.evaln k.unpair.2 c 0).bind (decode₂ α)
-  else none
-
-theorem treeMachineStage_unique {α : Type} [Primcodable α] {q : List Bool} {k₁ k₂ : ℕ} {x₁ x₂ : α}
-    (h₁ : treeMachineStage α q k₁ = some x₁) (h₂ : treeMachineStage α q k₂ = some x₂) :
-    x₁ = x₂ := by
-  unfold treeMachineStage at h₁ h₂
-  by_cases hc₁ : treeCode (ofNat Code k₁.unpair.1) = q <;>
-    by_cases hc₂ : treeCode (ofNat Code k₂.unpair.1) = q
-  · simp only [hc₁, hc₂, decide_true, Bool.cond_true, Option.bind_eq_some_iff] at h₁ h₂
-    obtain ⟨v₁, hv₁, hx₁⟩ := h₁
-    obtain ⟨v₂, hv₂, hx₂⟩ := h₂
-    have hsame : ofNat Code k₁.unpair.1 = ofNat Code k₂.unpair.1 :=
-      treeCode_injective (hc₁.trans hc₂.symm)
-    rw [hsame] at hv₁
-    obtain rfl := Part.mem_unique (Code.evaln_sound hv₁) (Code.evaln_sound hv₂)
-    exact Option.some_injective _ (hx₁.symm.trans hx₂)
-  · simp [hc₂] at h₂
-  · simp [hc₁] at h₁
-  · simp [hc₁] at h₁
-
-theorem computable₂_treeMachineStage (α : Type) [Primcodable α] :
-    Computable₂ (treeMachineStage α) := by
-  computable_tac [computable_treeCode]
-
-/-- `PrefixMachine α` of Polish-encoded `Nat.Partrec.Code` programs executed on input `0`. -/
-def treePrefixMachine (α : Type) [Primcodable α] : PrefixMachine α where
-  run q := Nat.rfindOpt (treeMachineStage α q)
-  prefixFree := by
-    refine isPrefixFree_range_treeCode.anti ?_
-    intro q hq
-    obtain ⟨x, hx⟩ := Part.dom_iff_mem.1 hq
-    obtain ⟨k, hk⟩ := Nat.rfindOpt_spec hx
-    unfold treeMachineStage at hk
-    by_cases hc : treeCode (ofNat Code k.unpair.1) = q
-    · exact ⟨ofNat Code k.unpair.1, hc⟩
-    · simp [hc] at hk
-  comp := Partrec.rfindOpt (computable₂_treeMachineStage α)
-
-theorem mem_treePrefixMachine_iff {α : Type} [Primcodable α] {q : List Bool} {x : α} :
-    x ∈ (treePrefixMachine α).run q ↔
-      ∃ c : Code, treeCode c = q ∧ encode x ∈ Code.eval c 0 := by
-  change x ∈ Nat.rfindOpt (treeMachineStage α q) ↔ _
-  rw [SOA.Solomonoff.mem_rfindOpt_of_unique (fun h₁ h₂ => treeMachineStage_unique h₁ h₂)]
-  constructor
-  · rintro ⟨k, hk⟩
-    unfold treeMachineStage at hk
-    by_cases hc : treeCode (ofNat Code k.unpair.1) = q
-    · simp only [hc, decide_true, Bool.cond_true, Option.bind_eq_some_iff] at hk
-      obtain ⟨v, hv, hdec⟩ := hk
-      rw [mem_decode₂.1 hdec]
-      exact ⟨ofNat Code k.unpair.1, hc, Code.evaln_sound hv⟩
-    · simp [hc] at hk
-  · rintro ⟨c, rfl, hev⟩
-    obtain ⟨s, hs⟩ := Code.evaln_complete.1 hev
-    have hs' : Code.evaln s c 0 = some (encode x) := hs
-    refine ⟨Nat.pair (encode c) s, ?_⟩
-    unfold treeMachineStage
-    simp [ofNat_encode, hs']
-
-theorem KP_treePrefixMachine_le {α : Type} [Primcodable α] {c : Code} {x : α}
-    (h : encode x ∈ Code.eval c 0) :
-    (treePrefixMachine α).KP x ≤ codeLen c :=
-  (treePrefixMachine α).KP_le (mem_treePrefixMachine_iff.2 ⟨c, rfl, h⟩)
-
-/-- **Bennett Logical Depth (`logicalDepth`)** on `Nat.Partrec.Code.evaln` at significance `s`:
-the minimum `evaln` fuel required by any Polish-encoded code `p` of length `≤ KP(x) + s` to
-output `encode x` on input `0`. -/
-noncomputable def logicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞ :=
-  sInf ((fun fuel : ℕ => (fuel : ℕ∞)) ''
-    { fuel : ℕ | ∃ p : Code,
-      Code.evaln fuel p 0 = some (encode x) ∧
-        (codeLen p : ℕ∞) ≤ (treePrefixMachine α).KP x + s })
-
-theorem logicalDepth_anti {α : Type} [Primcodable α] {s₁ s₂ : ℕ} (hs : s₁ ≤ s₂) (x : α) :
-    logicalDepth s₂ x ≤ logicalDepth s₁ x := by
-  refine sInf_le_sInf ?_
-  rintro _ ⟨fuel, ⟨p, hp, hlen⟩, rfl⟩
-  have hs' : (s₁ : ℕ∞) ≤ s₂ := by exact_mod_cast hs
-  exact ⟨fuel, ⟨p, hp, hlen.trans (by gcongr)⟩, rfl⟩
-
-theorem logicalDepth_lt_top {α : Type} [Primcodable α] (s : ℕ) (x : α) :
-    logicalDepth s x < ⊤ := by
-  have hKP_ne : (treePrefixMachine α).KP x ≠ ⊤ := by
-    have hconst : encode x ∈ Code.eval (Code.const (encode x)) 0 := by simp [Code.eval_const]
-    exact ne_top_of_le_ne_top (ENat.natCast_ne_top _) (KP_treePrefixMachine_le hconst)
-  obtain ⟨q, hq, hql⟩ := (treePrefixMachine α).exists_eq_KP hKP_ne
-  obtain ⟨p, rfl, hev⟩ := mem_treePrefixMachine_iff.1 hq
-  obtain ⟨fuel, hfuel⟩ := Code.evaln_complete.1 hev
-  refine lt_of_le_of_lt (sInf_le ⟨fuel, ⟨p, hfuel, ?_⟩, rfl⟩) (ENat.natCast_lt_top fuel)
-  rw [← hql, codeLen]
-  exact le_self_add
-
-/-- **Bennett's Deterministic Slow-Growth Law (`logicalDepth_map_le`)**:
-if `c_f` deterministically maps `x` to `y` within `Code.evaln` fuel `t_f` and `KP(x) ≤ KP(y) + d`
-(for example `d = 0` when `KP(x) ≤ KP(y)`, or `d = codeLen c_inv + 3` whenever `f` has any
-computable left-inverse `c_inv`), then
-`logicalDepth (s + d + codeLen c_f + 3) y ≤ max (logicalDepth s x) t_f`. -/
-theorem logicalDepth_map_le {α β : Type} [Primcodable α] [Primcodable β]
-    {x : α} {y : β} {c_f : Code} {t_f s d : ℕ}
-    (hf : Code.evaln t_f c_f (encode x) = some (encode y))
-    (hKP : (treePrefixMachine α).KP x ≤ (treePrefixMachine β).KP y + d) :
-    logicalDepth (s + d + codeLen c_f + 3) y ≤ max (logicalDepth s x) (t_f : ℕ∞) := by
-  have hlt := logicalDepth_lt_top s x
-  let Sx : Set ℕ∞ := (fun fuel : ℕ => (fuel : ℕ∞)) ''
-    { fuel : ℕ | ∃ p : Code,
-      Code.evaln fuel p 0 = some (encode x) ∧
-        (codeLen p : ℕ∞) ≤ (treePrefixMachine α).KP x + s }
-  have hne_set : Sx.Nonempty := by
-    by_contra hempty
-    rw [Set.not_nonempty_iff_eq_empty] at hempty
-    exact hlt.ne (by change sInf Sx = ⊤; rw [hempty, _root_.sInf_empty])
-  lift logicalDepth s x to ℕ using hlt.ne with tx htx
-  have hmem_tx : (tx : ℕ∞) ∈ Sx := by
-    rw [htx]; exact csInf_mem hne_set
-  obtain ⟨fuel_x, ⟨q, hq_ev, hq_len⟩, hfuel_eq⟩ := hmem_tx
-  dsimp only at hfuel_eq
-  have hfuel_tx : fuel_x = tx := by exact_mod_cast hfuel_eq
-  subst fuel_x
-  have hcomp_ev : Code.evaln (max tx t_f) (Code.comp c_f q) 0 = some (encode y) :=
-    evaln_comp_of_mem hq_ev hf
-  have hcomp_len : (codeLen (Code.comp c_f q) : ℕ∞) ≤
-      (treePrefixMachine β).KP y + (s + d + codeLen c_f + 3 : ℕ) := by
-    rw [codeLen_comp]
-    calc ((3 + codeLen c_f + codeLen q : ℕ) : ℕ∞)
-        = (codeLen q : ℕ∞) + (codeLen c_f + 3 : ℕ) := by push_cast; ring
-      _ ≤ ((treePrefixMachine α).KP x + s) + (codeLen c_f + 3 : ℕ) := by gcongr
-      _ ≤ (((treePrefixMachine β).KP y + d) + s) + (codeLen c_f + 3 : ℕ) := by gcongr
-      _ = (treePrefixMachine β).KP y + (s + d + codeLen c_f + 3 : ℕ) := by
-          push_cast; ac_rfl
-  have hle : logicalDepth (s + d + codeLen c_f + 3) y ≤ ((max tx t_f : ℕ) : ℕ∞) :=
-    sInf_le ⟨max tx t_f, ⟨Code.comp c_f q, hcomp_ev, hcomp_len⟩, rfl⟩
-  rcases le_total tx t_f with h_ord | h_ord
-  · rw [max_eq_right h_ord] at hle; exact hle.trans (le_max_right _ _)
-  · rw [max_eq_left h_ord] at hle; exact hle.trans (le_max_left _ _)
-
-/-- **Slow-Growth Contrapositive (`logicalDepth_slow_growth`)**: fast deterministic computation
-cannot create large logical depth in one step — if `y` has depth `> T` at significance
-`s + d + codeLen c_f + 3`, then either `x` already had depth `> T` at significance `s` or `t_f > T`. -/
-theorem logicalDepth_slow_growth {α β : Type} [Primcodable α] [Primcodable β]
-    {x : α} {y : β} {c_f : Code} {t_f s d T : ℕ}
-    (hf : Code.evaln t_f c_f (encode x) = some (encode y))
-    (hKP : (treePrefixMachine α).KP x ≤ (treePrefixMachine β).KP y + d)
-    (hdeep : (T : ℕ∞) < logicalDepth (s + d + codeLen c_f + 3) y) :
-    (T : ℕ∞) < logicalDepth s x ∨ T < t_f := by
-  have hle := (hdeep.trans_le (logicalDepth_map_le hf hKP))
-  rw [lt_max_iff] at hle
-  rcases hle with h1 | h2
-  · exact .inl h1
-  · exact .inr (by exact_mod_cast h2)
-
-/-- Self-delimiting bitstring encoding `0^{|bits(|w|)|} 1 ++ bits(|w|) ++ w`, of exact length
-`w.length + 2 * w.length.size + 1`. -/
-def selfDelimBits (w : List Bool) : List Bool :=
-  hdr w.length.bits.length ++ (w.length.bits ++ w)
-
-theorem length_selfDelimBits (w : List Bool) :
-    (selfDelimBits w).length = w.length + 2 * w.length.size + 1 := by
-  simp only [selfDelimBits, List.length_append, length_hdr, ← Nat.size_eq_bits_len]
-  ring
-
-theorem selfDelimBits_append_inj (w₁ w₂ r₁ r₂ : List Bool)
-    (h : selfDelimBits w₁ ++ r₁ = selfDelimBits w₂ ++ r₂) : w₁ = w₂ ∧ r₁ = r₂ := by
-  unfold selfDelimBits at h
-  simp only [List.append_assoc] at h
-  have hpre : hdr w₁.length.bits.length ++ (w₁.length.bits ++ (w₁ ++ r₁)) <+:
-      hdr w₂.length.bits.length ++ (w₂.length.bits ++ (w₂ ++ r₂)) := ⟨[], by simpa using h⟩
-  obtain ⟨hlen_bits, _⟩ := hdr_append_prefix hpre
-  rw [hlen_bits, List.append_cancel_left_eq] at h
-  have hbits_eq : w₁.length.bits = w₂.length.bits := by
-    have := congrArg (List.take w₂.length.bits.length) h
-    rwa [← hlen_bits, List.take_left, hlen_bits, List.take_left] at this
-  have hlen_w : w₁.length = w₂.length := by
-    have := congrArg natOfBits hbits_eq
-    rwa [natOfBits_bits, natOfBits_bits] at this
-  rw [hbits_eq, List.append_cancel_left_eq] at h
-  have hw_eq : w₁ = w₂ := by
-    have := congrArg (List.take w₂.length) h
-    rwa [← hlen_w, List.take_left, hlen_w, List.take_left] at this
-  rw [hw_eq, List.append_cancel_left_eq] at h
-  exact ⟨hw_eq, h⟩
-
-/-- Two-mode self-delimiting program `Prog := Bool × Code × List Bool`:
-* `(false, c, w)`: fast seeded mode (`0 ++ treeCode c ++ selfDelimBits w`), running `Code.evaln`
-  directly on `encode w`;
-* `(true, c, q)`: prefix-trimmed interpreter mode (`1 ++ treeCode c ++ q`), running
-  `CondPrefixMachine.Trim.stage` on `q` so that any prefix machine `V` is simulated with `O(1)`
-  additive description overhead. -/
-abbrev Prog := Bool × Code × List Bool
+/-- An output code and its input, with an optional code recognizing a prefix-free
+domain. With no guard the input is self-delimiting. -/
+abbrev Prog := Option Code × Code × List Bool
 
 def encodeProg (p : Prog) : List Bool :=
-  bif p.1 then
-    true :: (treeCode p.2.1 ++ p.2.2)
-  else
-    false :: (treeCode p.2.1 ++ selfDelimBits p.2.2)
+  treeCode p.2.1 ++ p.1.elim (false :: selfDelimBits p.2.2)
+    (fun g => true :: (treeCode g ++ p.2.2))
 
 def progLen (p : Prog) : ℕ := (encodeProg p).length
 
 theorem progLen_seeded (c : Code) (w : List Bool) :
-    progLen (false, c, w) = codeLen c + w.length + 2 * w.length.size + 2 := by
-  simp only [progLen, encodeProg, Bool.cond_false, List.length_cons, List.length_append,
-    codeLen, length_selfDelimBits]
-  ring
+    progLen (none, c, w) = codeLen c + w.length + 2 * w.length.size + 2 := by
+  simp [progLen, encodeProg, codeLen, length_selfDelimBits]
+  omega
 
-theorem progLen_trimmed (c : Code) (q : List Bool) :
-    progLen (true, c, q) = codeLen c + q.length + 1 := by
-  simp only [progLen, encodeProg, Bool.cond_true, List.length_cons, List.length_append, codeLen]
+private theorem parseProg {p q : Prog} {tail : List Bool}
+    (h : encodeProg p ++ tail = encodeProg q) :
+    p.1 = q.1 ∧ p.2.1 = q.2.1 ∧
+      (if p.1.isSome then p.2.2 ++ tail = q.2.2 else p.2.2 = q.2.2 ∧ tail = []) := by
+  obtain ⟨g, c, w⟩ := p
+  obtain ⟨g', c', w'⟩ := q
+  unfold encodeProg at h
+  rw [List.append_assoc] at h
+  obtain ⟨rfl, h⟩ := treeCode_append_inj _ _ _ _ h
+  cases g <;> cases g' <;> simp_all
+  · exact selfDelimBits_append_inj w w' tail [] (by simpa using h)
+  · exact treeCode_append_inj _ _ _ _ (by simpa using h)
 
 theorem encodeProg_injective : Function.Injective encodeProg := by
-  rintro ⟨b₁, c₁, w₁⟩ ⟨b₂, c₂, w₂⟩ h
-  cases b₁ <;> cases b₂ <;> simp [encodeProg] at h
-  · obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ (selfDelimBits w₁) (selfDelimBits w₂) h
-    obtain ⟨rfl, -⟩ := selfDelimBits_append_inj w₁ w₂ [] [] (by simpa using hrest)
-    rfl
-  · obtain ⟨rfl, rfl⟩ := treeCode_append_inj c₁ c₂ w₁ w₂ h
-    rfl
-
-theorem primrec_selfDelimBits : Primrec selfDelimBits := by
-  primrec_tac
+  intro p q h
+  obtain ⟨h₁, h₂, hw⟩ := parseProg (tail := []) (by simpa using h)
+  exact Prod.ext h₁ (Prod.ext h₂ (by split at hw <;> simp_all))
 
 theorem computable_encodeProg : Computable encodeProg := by
   computable_tac [computable_treeCode, primrec_selfDelimBits]
 
-/-- Step-bounded evaluation of `p : Prog` at fuel `fuel` producing an output in `α`. -/
-def progEvaln (α : Type) [Primcodable α] (fuel : ℕ) (p : Prog) : Option α :=
-  bif p.1 then
-    CondPrefixMachine.Trim.stage p.2.1 fuel () p.2.2
-  else
-    (Code.evaln fuel p.2.1 (encode p.2.2)).bind (decode₂ α)
+/-- Admission by time `t` persists even when a later trimming stage sees a clash. -/
+def guardAccepts (guard : Option Code) (t : ℕ) (w : List Bool) : Bool :=
+  guard.elim true fun g => (List.range (t + 1)).any fun i =>
+    (CondPrefixMachine.Trim.stage (β := ℕ) g i () w).isSome
 
-theorem progEvaln_unique {α : Type} [Primcodable α] {fuel₁ fuel₂ : ℕ} {p : Prog} {x₁ x₂ : α}
-    (h₁ : progEvaln α fuel₁ p = some x₁) (h₂ : progEvaln α fuel₂ p = some x₂) : x₁ = x₂ := by
-  rcases p with ⟨b, c, w⟩
-  cases b
-  · simp only [progEvaln, Bool.cond_false, Option.bind_eq_some_iff] at h₁ h₂
-    obtain ⟨v₁, hv₁, hx₁⟩ := h₁
-    obtain ⟨v₂, hv₂, hx₂⟩ := h₂
-    obtain rfl := Part.mem_unique (Code.evaln_sound hv₁) (Code.evaln_sound hv₂)
-    exact Option.some_injective _ (hx₁.symm.trans hx₂)
-  · simp only [progEvaln, Bool.cond_true] at h₁ h₂
-    exact CondPrefixMachine.Trim.stage_unique h₁ h₂
+private theorem guardAccepts_some {g : Code} {t : ℕ} {w : List Bool} :
+    guardAccepts (some g) t w = true ↔
+      ∃ i ≤ t, ∃ z : ℕ, CondPrefixMachine.Trim.stage g i () w = some z := by
+  simp [guardAccepts, Option.isSome_iff_exists]
+
+private theorem guardAccepts_mono {g : Option Code} {s t : ℕ} {w : List Bool}
+    (hst : s ≤ t) (h : guardAccepts g s w = true) : guardAccepts g t w = true := by
+  cases g with
+  | none => rfl
+  | some g =>
+    obtain ⟨i, hi, hz⟩ := guardAccepts_some.mp h
+    exact guardAccepts_some.mpr ⟨i, hi.trans hst, hz⟩
+
+def progEvaln (α : Type) [Primcodable α] (fuel : ℕ) (p : Prog) : Option α :=
+  bif guardAccepts p.1 fuel p.2.2 then
+    (Code.evaln fuel p.2.1 (encode p.2.2)).bind (decode₂ α)
+  else none
+
+theorem progEvaln_eq_some {α : Type} [Primcodable α] {fuel : ℕ} {p : Prog} {x : α} :
+    progEvaln α fuel p = some x ↔ guardAccepts p.1 fuel p.2.2 = true ∧
+      Code.evaln fuel p.2.1 (encode p.2.2) = some (encode x) := by
+  cases h : guardAccepts p.1 fuel p.2.2 <;> simp [progEvaln, h, ← Option.mem_def, Option.mem_bind_iff, mem_decode₂]
+
+theorem progEvaln_mono {α : Type} [Primcodable α] {s t : ℕ} {p : Prog} {x : α}
+    (hst : s ≤ t) (h : progEvaln α s p = some x) : progEvaln α t p = some x := by
+  obtain ⟨hg, he⟩ := progEvaln_eq_some.mp h
+  exact progEvaln_eq_some.mpr ⟨guardAccepts_mono hst hg, Code.evaln_mono hst he⟩
+
+theorem progEvaln_unique {α : Type} [Primcodable α] {s t : ℕ} {p : Prog} {x y : α}
+    (hx : progEvaln α s p = some x) (hy : progEvaln α t p = some y) : x = y :=
+  encode_injective (Part.mem_unique (Code.evaln_sound (progEvaln_eq_some.mp hx).2)
+    (Code.evaln_sound (progEvaln_eq_some.mp hy).2))
 
 theorem primrec₂_progEvaln (α : Type) [Primcodable α] : Primrec₂ (progEvaln α) := by
-  have hf_tup : Primrec fun fp : ℕ × Prog => (fp.2.2.1, fp.1, (), fp.2.2.2) := by primrec_tac
-  have htrim : Primrec fun fp : ℕ × Prog =>
-      CondPrefixMachine.Trim.stage (β := α) fp.2.2.1 fp.1 () fp.2.2.2 :=
-    CondPrefixMachine.Trim.primrec_stage.comp hf_tup
-  refine SOA.Solomonoff.Tactic.primrec₂_of_uncurry ?_
-  unfold progEvaln
-  primrec_tac [htrim]
+  have hstage := CondPrefixMachine.Trim.primrec_stage (γ := Unit) (β := ℕ)
+  primrec_tac [hstage]
 
 /-- Stage `k = ⟨idx, fuel⟩` of the universal `Prog` prefix machine on raw bitstring `raw`. -/
 def progMachineStage (α : Type) [Primcodable α] (raw : List Bool) (k : ℕ) : Option α :=
@@ -466,21 +261,20 @@ def progMachineStage (α : Type) [Primcodable α] (raw : List Bool) (k : ℕ) : 
       progEvaln α k.unpair.2 p
     else none
 
+private theorem progMachineStage_eq_some {α : Type} [Primcodable α] {q : List Bool}
+    {k : ℕ} {x : α} : progMachineStage α q k = some x ↔
+      ∃ p, decode k.unpair.1 = some p ∧ encodeProg p = q ∧ progEvaln α k.unpair.2 p = some x := by
+  simp only [progMachineStage, Option.bind_eq_some_iff]
+  refine exists_congr fun p => and_congr_right fun _ => ?_
+  by_cases h : encodeProg p = q <;> simp [h]
+
 theorem progMachineStage_unique {α : Type} [Primcodable α] {raw : List Bool} {k₁ k₂ : ℕ}
     {x₁ x₂ : α} (h₁ : progMachineStage α raw k₁ = some x₁)
     (h₂ : progMachineStage α raw k₂ = some x₂) : x₁ = x₂ := by
-  unfold progMachineStage at h₁ h₂
-  rw [Option.bind_eq_some_iff] at h₁ h₂
-  obtain ⟨p₁, -, h₁⟩ := h₁
-  obtain ⟨p₂, -, h₂⟩ := h₂
-  by_cases hc₁ : encodeProg p₁ = raw <;> by_cases hc₂ : encodeProg p₂ = raw
-  · simp only [hc₁, decide_true, Bool.cond_true] at h₁
-    simp only [hc₂, decide_true, Bool.cond_true] at h₂
-    obtain rfl := encodeProg_injective (hc₁.trans hc₂.symm)
-    exact progEvaln_unique h₁ h₂
-  · simp [hc₂] at h₂
-  · simp [hc₁] at h₁
-  · simp [hc₁] at h₁
+  obtain ⟨p, -, rfl, hp⟩ := progMachineStage_eq_some.mp h₁
+  obtain ⟨q, -, hq, he⟩ := progMachineStage_eq_some.mp h₂
+  obtain rfl := encodeProg_injective hq
+  exact progEvaln_unique hp he
 
 theorem computable₂_progMachineStage (α : Type) [Primcodable α] :
     Computable₂ (progMachineStage α) := by
@@ -495,32 +289,23 @@ def progPrefixMachine (α : Type) [Primcodable α] : PrefixMachine α where
     obtain ⟨x₂, hx₂⟩ := Part.dom_iff_mem.1 h₂
     obtain ⟨k₁, hk₁⟩ := Nat.rfindOpt_spec hx₁
     obtain ⟨k₂, hk₂⟩ := Nat.rfindOpt_spec hx₂
-    unfold progMachineStage at hk₁ hk₂
-    rw [Option.mem_def, Option.bind_eq_some_iff] at hk₁ hk₂
-    obtain ⟨⟨b₁, c₁, w₁⟩, -, hk₁⟩ := hk₁
-    obtain ⟨⟨b₂, c₂, w₂⟩, -, hk₂⟩ := hk₂
-    by_cases hc₁ : encodeProg (b₁, c₁, w₁) = raw₁ <;>
-      by_cases hc₂ : encodeProg (b₂, c₂, w₂) = raw₂
-    · simp only [hc₁, decide_true, Bool.cond_true] at hk₁
-      simp only [hc₂, decide_true, Bool.cond_true] at hk₂
-      rw [← hc₁, ← hc₂] at ht
-      cases b₁ <;> cases b₂ <;> simp [encodeProg, List.append_assoc] at ht
-      · obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ _ _ ht
-        obtain ⟨rfl, rfl⟩ := selfDelimBits_append_inj w₁ w₂ t [] (by simpa using hrest)
-        simp [← hc₁, ← hc₂, encodeProg]
-      · obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ (w₁ ++ t) w₂ ht
-        simp only [progEvaln, Bool.cond_true] at hk₁ hk₂
-        have hd₁ : w₁ ∈ {q | (CondPrefixMachine.Trim.run (β := α) c₁ () q).Dom} :=
-          Part.dom_iff_mem.2 ⟨x₁, CondPrefixMachine.Trim.mem_run.2 ⟨k₁.unpair.2, hk₁⟩⟩
-        have hd₂ : w₂ ∈ {q | (CondPrefixMachine.Trim.run (β := α) c₁ () q).Dom} :=
-          Part.dom_iff_mem.2 ⟨x₂, CondPrefixMachine.Trim.mem_run.2 ⟨k₂.unpair.2, hk₂⟩⟩
-        have hw_eq : w₁ = w₂ :=
-          CondPrefixMachine.Trim.isPrefixFree_dom_run c₁ () w₁ hd₁ w₂ hd₂ ⟨t, hrest⟩
-        subst hw_eq
-        simp [← hc₁, ← hc₂, encodeProg]
-    · simp [hc₂] at hk₂
-    · simp [hc₁] at hk₁
-    · simp [hc₁] at hk₁
+    obtain ⟨p, -, rfl, hp⟩ := progMachineStage_eq_some.mp hk₁
+    obtain ⟨q, -, rfl, hq⟩ := progMachineStage_eq_some.mp hk₂
+    obtain ⟨hg, -, hw⟩ := parseProg ht
+    suffices t = [] by simpa [this] using ht
+    cases hguard : p.1 with
+    | none => simp [hguard] at hw; exact hw.2
+    | some g =>
+      have hdom {r : Prog} {fuel : ℕ} {x : α} (he : progEvaln α fuel r = some x)
+          (hr : r.1 = some g) : (CondPrefixMachine.Trim.run (β := ℕ) g () r.2.2).Dom := by
+        have ha := (progEvaln_eq_some.mp he).1
+        rw [hr] at ha
+        obtain ⟨i, -, z, hz⟩ := guardAccepts_some.mp ha
+        exact Part.dom_iff_mem.2 ⟨z, CondPrefixMachine.Trim.mem_run.2 ⟨i, hz⟩⟩
+      have he : p.2.2 ++ t = q.2.2 := by simpa [hguard] using hw
+      have heq := CondPrefixMachine.Trim.isPrefixFree_dom_run g () _
+        (hdom hp hguard) _ (hdom hq (hg.symm.trans hguard)) ⟨t, he⟩
+      simpa [heq] using he
   comp := Partrec.rfindOpt (computable₂_progMachineStage α)
 
 theorem mem_progPrefixMachine_iff {α : Type} [Primcodable α] {raw : List Bool} {x : α} :
@@ -530,37 +315,37 @@ theorem mem_progPrefixMachine_iff {α : Type} [Primcodable α] {raw : List Bool}
   rw [SOA.Solomonoff.mem_rfindOpt_of_unique (fun h₁ h₂ => progMachineStage_unique h₁ h₂)]
   constructor
   · rintro ⟨k, hk⟩
-    unfold progMachineStage at hk
-    rw [Option.bind_eq_some_iff] at hk
-    obtain ⟨p, -, hk⟩ := hk
-    by_cases hc : encodeProg p = raw
-    · simp only [hc, decide_true, Bool.cond_true] at hk
-      exact ⟨p, hc, k.unpair.2, hk⟩
-    · simp [hc] at hk
+    obtain ⟨p, -, hq, he⟩ := progMachineStage_eq_some.mp hk
+    exact ⟨p, hq, k.unpair.2, he⟩
   · rintro ⟨p, rfl, fuel, hfuel⟩
-    refine ⟨Nat.pair (encode p) fuel, ?_⟩
-    unfold progMachineStage
-    simp [encodek, hfuel]
+    exact ⟨Nat.pair (encode p) fuel, progMachineStage_eq_some.mpr
+      ⟨p, by simp, rfl, by simpa using hfuel⟩⟩
 
 /-- **`progPrefixMachine α` is universal by simulation (`SimUniversal`)**: every prefix machine
-`G : PrefixMachine α` is simulated verbatim under the constant prefix `true :: treeCode c_G`. -/
+`G` is simulated under a fixed header specifying its output code and domain guard. -/
 theorem simUniversal_progPrefixMachine (α : Type) [Primcodable α] :
     (progPrefixMachine α).SimUniversal := by
   intro G
-  obtain ⟨c, hc⟩ := Partrec.exists_code_eval (G.toCond Unit).comp
-  refine ⟨true :: treeCode c, fun q => Part.ext fun x => ?_⟩
-  have hraw : (true :: treeCode c) ++ q = encodeProg (true, c, q) := by
+  let guard := (G.map Encodable.encode Computable.encode).toCond Unit
+  obtain ⟨g, hg⟩ := Partrec.exists_code_eval guard.comp
+  refine ⟨treeCode G.code ++ true :: treeCode g, fun q => Part.ext fun x => ?_⟩
+  have hraw : (treeCode G.code ++ true :: treeCode g) ++ q = encodeProg (some g, G.code, q) := by
     simp [encodeProg]
   rw [hraw, mem_progPrefixMachine_iff]
   constructor
-  · rintro ⟨p, hp, fuel, hfuel⟩
+  · rintro ⟨p, hp, t, ht⟩
     obtain rfl := encodeProg_injective hp
-    simp only [progEvaln, Bool.cond_true] at hfuel
-    exact CondPrefixMachine.Trim.mem_of_mem_run hc (CondPrefixMachine.Trim.mem_run.2 ⟨fuel, hfuel⟩)
+    have he := Code.evaln_sound (progEvaln_eq_some.mp ht).2
+    change encode x ∈ Code.eval G.code (encode q) at he
+    simpa [G.eval_code, Part.mem_map_iff] using he
   · intro hx
-    obtain ⟨fuel, hfuel⟩ := CondPrefixMachine.Trim.mem_run.1
-      (CondPrefixMachine.Trim.mem_run_of_code hc hx)
-    exact ⟨(true, c, q), rfl, fuel, hfuel⟩
+    have hm : encode x ∈ guard.run () q := Part.mem_map _ hx
+    obtain ⟨i, hi⟩ := CondPrefixMachine.Trim.mem_run.1 (CondPrefixMachine.Trim.mem_run_of_code hg hm)
+    have he : encode x ∈ Code.eval G.code (encode q) := by
+      rw [G.eval_code]; exact Part.mem_map _ hx
+    obtain ⟨j, hj⟩ := Code.evaln_complete.1 he
+    exact ⟨_, rfl, max i j, progEvaln_eq_some.mpr ⟨guardAccepts_some.mpr
+      ⟨i, le_max_left _ _, _, hi⟩, Code.evaln_mono (le_max_right _ _) hj⟩⟩
 
 /-- **`progPrefixMachine α` is an optimal `SOA.Solomonoff.PrefixMachine`**. -/
 theorem optimal_progPrefixMachine (α : Type) [Primcodable α] :
@@ -603,10 +388,63 @@ theorem card_le_two_pow_of_progKP_le {α : Type} [Primcodable α] [DecidableEq �
 
 /-- Bennett logical depth over self-delimiting programs `Prog`, anchored to the optimal prefix
 complexity `progKP`. -/
-noncomputable def progLogicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞ :=
+noncomputable def logicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞ :=
   sInf ((fun fuel : ℕ => (fuel : ℕ∞)) ''
     { fuel : ℕ | ∃ p : Prog,
       progEvaln α fuel p = some x ∧ (progLen p : ℕ∞) ≤ progKP x + s })
+
+theorem logicalDepth_anti {α : Type} [Primcodable α] {s₁ s₂ : ℕ} (hs : s₁ ≤ s₂) (x : α) :
+    logicalDepth s₂ x ≤ logicalDepth s₁ x := by
+  refine sInf_le_sInf ?_
+  rintro _ ⟨fuel, ⟨p, hp, hlen⟩, rfl⟩
+  exact ⟨fuel, ⟨p, hp, hlen.trans (by gcongr)⟩, rfl⟩
+
+private theorem depthWitness_nonempty {α : Type} [Primcodable α] (s : ℕ) (x : α) :
+    ((fun fuel : ℕ => (fuel : ℕ∞)) '' {fuel | ∃ p : Prog,
+      progEvaln α fuel p = some x ∧ (progLen p : ℕ∞) ≤ progKP x + s}).Nonempty := by
+  obtain ⟨q, hq, hlen⟩ := (progPrefixMachine α).exists_eq_KP ((optimal_progPrefixMachine α).KP_lt_top x).ne
+  obtain ⟨p, rfl, t, ht⟩ := mem_progPrefixMachine_iff.mp hq
+  exact ⟨_, t, ⟨p, ht, hlen.le.trans le_self_add⟩, rfl⟩
+
+theorem exists_logicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) :
+    ∃ t : ℕ, (∃ p, progEvaln α t p = some x ∧ (progLen p : ℕ∞) ≤ progKP x + s) ∧
+      (t : ℕ∞) = logicalDepth s x := csInf_mem (depthWitness_nonempty s x)
+
+theorem logicalDepth_lt_top {α : Type} [Primcodable α] (s : ℕ) (x : α) :
+    logicalDepth s x < ⊤ := by
+  obtain ⟨t, -, ht⟩ := exists_logicalDepth s x
+  rw [← ht]; exact ENat.natCast_lt_top _
+
+/-- Composing the output code preserves the input domain. Both evaluations fit
+within the larger fuel bound. -/
+theorem logicalDepth_map_le {α β : Type} [Primcodable α] [Primcodable β]
+    {x : α} {y : β} {f : Code} {t s d : ℕ}
+    (hf : Code.evaln t f (encode x) = some (encode y)) (hK : progKP x ≤ progKP y + d) :
+    logicalDepth (s + d + codeLen f + 3) y ≤ max (logicalDepth s x) (t : ℕ∞) := by
+  obtain ⟨u, ⟨⟨g, c, w⟩, he, hl⟩, hu⟩ := exists_logicalDepth s x
+  obtain ⟨hg, hc⟩ := progEvaln_eq_some.mp he
+  rw [← hu]
+  refine le_trans (b := ((max u t : ℕ) : ℕ∞)) ?_ (by
+    rcases le_total u t with h | h
+    · rw [max_eq_right h]; exact le_max_right _ _
+    · rw [max_eq_left h]; exact le_max_left _ _)
+  refine sInf_le ⟨max u t, ⟨(g, f.comp c, w), progEvaln_eq_some.mpr
+    ⟨guardAccepts_mono (le_max_left _ _) hg, evaln_comp_of_mem hc hf⟩, ?_⟩, rfl⟩
+  have hlen : progLen (g, f.comp c, w) = progLen (g, c, w) + codeLen f + 3 := by
+    simp only [progLen, encodeProg, List.length_append]
+    change codeLen (f.comp c) + _ = codeLen c + _ + codeLen f + 3
+    rw [codeLen_comp]; omega
+  rw [hlen]
+  push_cast
+  calc _ ≤ (progKP y + d + s) + codeLen f + 3 := by gcongr; exact hl.trans (add_le_add_left hK _)
+    _ = _ := by ring
+
+theorem logicalDepth_slow_growth {α β : Type} [Primcodable α] [Primcodable β]
+    {x : α} {y : β} {f : Code} {t s d T : ℕ}
+    (hf : Code.evaln t f (encode x) = some (encode y)) (hK : progKP x ≤ progKP y + d)
+    (hdeep : (T : ℕ∞) < logicalDepth (s + d + codeLen f + 3) y) :
+    (T : ℕ∞) < logicalDepth s x ∨ T < t := by
+  simpa only [lt_max_iff, Nat.cast_lt] using hdeep.trans_le (logicalDepth_map_le hf hK)
 
 /-- Bitlist representation of `s : BitVec k` of exact length `k`. -/
 def bitVecToList {k : ℕ} (s : BitVec k) : List Bool :=
@@ -616,36 +454,45 @@ def bitVecToList {k : ℕ} (s : BitVec k) : List Bool :=
     (bitVecToList s).length = k := by
   simp [bitVecToList]
 
+theorem bitVecToList_injective (k : ℕ) : Function.Injective (bitVecToList (k := k)) := by
+  intro u v h
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simpa [bitVecToList, hi] using congrArg (fun w : List Bool => w[i]?) h
+
+/-- Header cost of describing a generator together with the length of its seed. -/
+def seedOverhead (c : Code) (k : ℕ) : ℕ := codeLen c + 2 * k.size + 2
+
+private abbrev seedProgram {k : ℕ} (c : Code) (s : BitVec k) : Prog :=
+  (none, c, bitVecToList s)
+
+private theorem seedProgram_length {k : ℕ} (c : Code) (s : BitVec k) :
+    progLen (seedProgram c s) = k + seedOverhead c k := by
+  rw [progLen_seeded, length_bitVecToList]; unfold seedOverhead; omega
+
 open Classical in
 /-- **Bennett's Probabilistic / Seeded Slow-Growth Law (`card_deep_seeds_lt`)**:
 for any injective `k`-bit seeded generator `G : BitVec k → α` computed by `c_G : Code` within
 `Code.evaln` fuel `t_G` on `encode (bitVecToList s)` (with overhead
 `C_G = codeLen c_G + 2 * k.size + 2`), strictly fewer than `2 ^ (k - r)` seeds out of `2 ^ k`
 produce outputs of logical depth `> t_G` at significance `r + C_G` (probability `< 2^{-r}`). -/
-theorem card_deep_seeds_lt {α : Type} [Primcodable α] {k : ℕ} [Fintype (BitVec k)]
+theorem card_deep_seeds_lt {α : Type} [Primcodable α] {k : ℕ}
     {G : BitVec k → α} (hG_inj : Function.Injective G) {c_G : Code} {t_G : ℕ}
     (hG_eval : ∀ s : BitVec k, Code.evaln t_G c_G (encode (bitVecToList s)) = some (encode (G s)))
     (r : ℕ) :
-    let C_G := codeLen c_G + 2 * k.size + 2
-    (univ.filter fun s : BitVec k => (t_G : ℕ∞) < progLogicalDepth (r + C_G) (G s)).card <
+    let C_G := seedOverhead c_G k
+    (univ.filter fun s : BitVec k => (t_G : ℕ∞) < logicalDepth (r + C_G) (G s)).card <
       2 ^ (k - r) := by
   intro C_G
-  set S := univ.filter fun s : BitVec k => (t_G : ℕ∞) < progLogicalDepth (r + C_G) (G s)
+  set S := univ.filter fun s : BitVec k => (t_G : ℕ∞) < logicalDepth (r + C_G) (G s)
   have hshort : ∀ s ∈ S, progKP (G s) + ((r + C_G : ℕ) : ℕ∞) < ((k + C_G : ℕ) : ℕ∞) := by
     intro s hs
-    have hdeep : (t_G : ℕ∞) < progLogicalDepth (r + C_G) (G s) := (Finset.mem_filter.1 hs).2
+    have hdeep : (t_G : ℕ∞) < logicalDepth (r + C_G) (G s) := (Finset.mem_filter.1 hs).2
     by_contra hge
     push Not at hge
-    let p_s : Prog := (false, c_G, bitVecToList s)
-    have hp_len : progLen p_s = k + C_G := by
-      rw [progLen_seeded, length_bitVecToList]
-      dsimp [C_G]
-      ring
-    have hp_ev : progEvaln α t_G p_s = some (G s) := by
-      simp [progEvaln, p_s, hG_eval s]
-    have hle : progLogicalDepth (r + C_G) (G s) ≤ t_G := by
-      refine sInf_le ⟨t_G, ⟨p_s, hp_ev, ?_⟩, rfl⟩
-      rwa [hp_len]
+    have hle : logicalDepth (r + C_G) (G s) ≤ t_G :=
+      sInf_le ⟨t_G, ⟨seedProgram c_G s, progEvaln_eq_some.mpr ⟨rfl, hG_eval s⟩,
+        by rwa [seedProgram_length]⟩, rfl⟩
     exact not_lt_of_ge hle hdeep
   rcases le_or_gt k r with hkr | hrk
   · have hempty : S = ∅ := by
@@ -673,11 +520,158 @@ theorem card_deep_seeds_lt {α : Type} [Primcodable α] {k : ℕ} [Fintype (BitV
     rw [Finset.card_image_of_injective _ hG_inj] at hcard_img
     exact hcard_img.trans_lt (Nat.pow_lt_pow_right (by decide) (by omega))
 
+open scoped ENNReal
+
+open Classical in
+/-- Prefix probability contributed by programs that output `x` by fuel `t`. -/
+noncomputable def boundedProgWeight {α : Type} [Primcodable α] (t : ℕ) (x : α) : ℝ≥0∞ :=
+  ∑' q : List Bool, if ∃ p, encodeProg p = q ∧ progEvaln α t p = some x
+    then (2⁻¹ : ℝ≥0∞) ^ q.length else 0
+
+theorem boundedProgWeight_le_progWeight {α : Type} [Primcodable α] (t : ℕ) (x : α) :
+    boundedProgWeight t x ≤ (progPrefixMachine α).progWeight x := by
+  classical
+  apply tsum_le_tsum
+  intro q
+  dsimp only
+  split_ifs with h hx hx
+  · rfl
+  · obtain ⟨p, hp, he⟩ := h
+    exact (hx (mem_progPrefixMachine_iff.mpr ⟨p, hp, t, he⟩)).elim
+  all_goals exact zero_le
+
+/-- Finite sets of halting programs have a common fuel bound, so the clocked masses
+exhaust the algorithmic probability of each output. -/
+theorem iSup_boundedProgWeight {α : Type} [Primcodable α] (x : α) :
+    ⨆ t, boundedProgWeight t x = (progPrefixMachine α).progWeight x := by
+  classical
+  refine le_antisymm (iSup_le fun t => boundedProgWeight_le_progWeight t x) ?_
+  unfold PrefixMachine.progWeight
+  rw [tsum_eq_iSup_sum]
+  refine iSup_le fun S => ?_
+  let H := S.filter (fun q => x ∈ (progPrefixMachine α).run q)
+  have hh (q) (hq : q ∈ H) := mem_progPrefixMachine_iff.mp (Finset.mem_filter.mp hq).2
+  choose p hp t ht using hh
+  let bound := H.attach.sup (fun q => t q.1 q.2)
+  refine le_trans ?_ (le_iSup (fun u => boundedProgWeight u x) bound)
+  unfold boundedProgWeight
+  refine le_trans ?_ (sum_le_tsum H)
+  rw [← Finset.sum_filter]
+  apply le_of_eq (Finset.sum_congr rfl ?_)
+  intro q hq
+  have hle : t q hq ≤ bound := Finset.le_sup (s := H.attach) (b := ⟨q, hq⟩)
+    (f := fun v => t v.1 v.2) (Finset.mem_attach ..)
+  exact (ite_eq_left ⟨p q hq, hp q hq, progEvaln_mono hle (ht q hq)⟩).symm
+
+/-- Bennett's probability depth at significance `s`: the least fuel by which
+a fraction at least `2⁻ˢ` of the algorithmic probability of `x` has arrived. -/
+noncomputable def probabilityDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞ :=
+  sInf ((fun t : ℕ => (t : ℕ∞)) '' {t | (progPrefixMachine α).progWeight x ≤
+    2 ^ s * boundedProgWeight t x})
+
+/-- Increasing significance can only decrease probability depth. -/
+theorem probabilityDepth_anti {α : Type} [Primcodable α] {s₁ s₂ : ℕ}
+    (hs : s₁ ≤ s₂) (x : α) : probabilityDepth s₂ x ≤ probabilityDepth s₁ x := by
+  apply sInf_le_sInf
+  rintro _ ⟨t, ht, rfl⟩
+  refine ⟨t, ?_, rfl⟩
+  change _ ≤ 2 ^ s₂ * boundedProgWeight t x
+  apply le_trans ht
+  exact mul_le_mul_of_nonneg_right (pow_le_pow_right₀ (by norm_num) hs) zero_le
+
+/-- One bit of significance suffices for finite probability depth: finite clocks
+eventually account for at least half the total mass of an output. -/
+theorem probabilityDepth_lt_top {α : Type} [Primcodable α] {s : ℕ}
+    (hs : 1 ≤ s) (x : α) : probabilityDepth s x < ⊤ := by
+  apply lt_of_le_of_lt (probabilityDepth_anti hs x)
+  let W := (progPrefixMachine α).progWeight x
+  have hw : W ≤ 1 := (le_tsum _ x).trans (progPrefixMachine α).tsum_progWeight_le_one
+  suffices ∃ t, W ≤ 2 * boundedProgWeight t x by
+    obtain ⟨t, ht⟩ := this
+    exact lt_of_le_of_lt (sInf_le ⟨t, by simpa using ht, rfl⟩) (ENat.natCast_lt_top t)
+  by_cases hzero : W = 0
+  · exact ⟨0, hzero ▸ zero_le⟩
+  have hhalf : W / 2 < W := ENNReal.half_lt_self hzero (hw.trans_lt (by simp)).ne
+  obtain ⟨t, ht⟩ := lt_iSup_iff.mp (hhalf.trans_eq (iSup_boundedProgWeight x).symm)
+  refine ⟨t, ?_⟩
+  calc W = W / 2 + W / 2 := (ENNReal.add_halves W).symm
+       _ ≤ _ := by simpa only [two_mul] using add_le_add ht.le ht.le
+
+/-- Each seed in a fiber contributes a distinct fast program, including when many
+seeds produce the same value. -/
+theorem seed_mass_le_boundedProgWeight {α : Type} [Primcodable α] {k t : ℕ} {c : Code}
+    {x : α} (S : Finset (BitVec k))
+    (h : ∀ s ∈ S, Code.evaln t c (encode (bitVecToList s)) = some (encode x)) :
+    (S.card : ℝ≥0∞) * 2⁻¹ ^ (k + seedOverhead c k) ≤ boundedProgWeight t x := by
+  classical
+  let raw := fun s : BitVec k => encodeProg (seedProgram c s)
+  have hinj : Function.Injective raw := fun a b hab =>
+    bitVecToList_injective k (congrArg (fun p : Prog => p.2.2) (encodeProg_injective hab))
+  unfold boundedProgWeight
+  refine le_trans (le_of_eq ?_) (sum_le_tsum (S.image raw))
+  rw [Finset.sum_image hinj.injOn]
+  have hw (s) (hs : s ∈ S) : ∃ p, encodeProg p = raw s ∧ progEvaln α t p = some x :=
+    ⟨seedProgram c s, rfl, progEvaln_eq_some.mpr ⟨rfl, h s hs⟩⟩
+  simp only [Finset.sum_congr rfl (fun s hs => ite_eq_left (hw s hs))]
+  change _ = ∑ s ∈ S, (2⁻¹ : ℝ≥0∞) ^ progLen (seedProgram c s)
+  simp [seedProgram_length, nsmul_eq_mul]
+
+open Classical in
+/-- For any generator, the fraction of seeds producing probability depth greater
+than the running time at significance `r + seedOverhead c k` is strictly below `2⁻ʳ`. -/
+theorem card_probabilityDeep_seeds_lt {α : Type} [Primcodable α] {k t : ℕ} {c : Code}
+    {G : BitVec k → α} (h : ∀ s, Code.evaln t c (encode (bitVecToList s)) = some (encode (G s)))
+    (r : ℕ) :
+    (univ.filter fun s => (t : ℕ∞) < probabilityDepth (r + seedOverhead c k) (G s)).card * 2 ^ r <
+      2 ^ k := by
+  let C := seedOverhead c k
+  let S := univ.filter fun s => (t : ℕ∞) < probabilityDepth (r + C) (G s)
+  change S.card * 2 ^ r < 2 ^ k
+  rcases S.eq_empty_or_nonempty with hS | hS
+  · simp [hS]
+  have deep (y) (hy : y ∈ S.image G) :
+      (2 : ℝ≥0∞) ^ (r + C) * boundedProgWeight t y < (progPrefixMachine α).progWeight y := by
+    obtain ⟨s, hs, rfl⟩ := Finset.mem_image.mp hy
+    apply lt_of_not_ge
+    intro hge
+    have hle : probabilityDepth (r + C) (G s) ≤ (t : ℕ∞) := sInf_le ⟨t, hge, rfl⟩
+    exact (not_lt_of_ge hle) (Finset.mem_filter.mp hs).2
+  have hfiber (y : α) := seed_mass_le_boundedProgWeight (c := c) (t := t) (x := y)
+    (S.filter (fun s => G s = y)) (fun s hs => (Finset.mem_filter.mp hs).2 ▸ h s)
+  have hsum : (2 : ℝ≥0∞) ^ (r + C) * (S.card * (2⁻¹ : ℝ≥0∞) ^ (k + C)) < 1 := calc
+    _ = ∑ y ∈ S.image G, (2 : ℝ≥0∞) ^ (r + C) *
+          ((S.filter (fun s => G s = y)).card * (2⁻¹ : ℝ≥0∞) ^ (k + C)) := by
+        rw [Finset.card_eq_sum_card_image G S, Nat.cast_sum, Finset.sum_mul, Finset.mul_sum]
+    _ ≤ ∑ y ∈ S.image G, (2 : ℝ≥0∞) ^ (r + C) * boundedProgWeight t y :=
+        Finset.sum_le_sum fun y _ => mul_le_mul_right (hfiber y) _
+    _ < ∑ y ∈ S.image G, (progPrefixMachine α).progWeight y :=
+        ENNReal.sum_lt_sum_of_nonempty (hS.image G) deep
+    _ ≤ ∑' y, (progPrefixMachine α).progWeight y := sum_le_tsum _
+    _ ≤ 1 := (progPrefixMachine α).tsum_progWeight_le_one
+  have hscaled := ENNReal.mul_lt_mul_left (a := (2 : ℝ≥0∞) ^ (k + C)) (by simp) (by finiteness) hsum
+  rw [mul_assoc, mul_assoc, ← mul_pow, ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top,
+    one_pow, mul_one, one_mul, pow_add, pow_add] at hscaled
+  have hcancel : (S.card : ℝ≥0∞) * 2 ^ r * 2 ^ C < 2 ^ k * 2 ^ C := by
+    convert hscaled using 1; ring
+  exact_mod_cast (ENNReal.mul_lt_mul_iff_left (by simp) (by finiteness)).mp hcancel
+
+open Classical in
+/-- Under uniform random seeds, the probability of depth exceeding the generator's
+fuel at significance `r + seedOverhead c k` is strictly less than `2⁻ʳ`. -/
+theorem prob_probabilityDepth_gt_lt {α : Type} [Primcodable α] {k t : ℕ} {c : Code}
+    {G : BitVec k → α} (h : ∀ s, Code.evaln t c (encode (bitVecToList s)) = some (encode (G s)))
+    (r : ℕ) :
+    (Dist.uniform k).probSet (univ.filter fun s =>
+      (t : ℕ∞) < probabilityDepth (r + seedOverhead c k) (G s)) < (2 : ℝ)⁻¹ ^ r := by
+  rw [Dist.probSet_uniform, inv_pow, inv_pow, ← div_eq_mul_inv, ← one_div]
+  rw [div_lt_div_iff₀ (by positivity) (by positivity), one_mul]
+  exact_mod_cast card_probabilityDeep_seeds_lt h r
+
 end LogicalDepth
 
 end SOA.Bounded
 
-#print axioms SOA.Bounded.timeSoph_le_const
+#print axioms SOA.Bounded.timeSoph_le_size_add_two_mul
 #print axioms SOA.Bounded.partialSoph_le_const
 #print axioms SOA.Bounded.timeSoph_zero_eq_top
 #print axioms SOA.Bounded.logicalDepth_map_le
@@ -687,3 +681,4 @@ end SOA.Bounded
 #print axioms SOA.Bounded.KP_le_progKP_add
 #print axioms SOA.Bounded.progKP_equiv_KP
 #print axioms SOA.Bounded.card_deep_seeds_lt
+#print axioms SOA.Bounded.card_probabilityDeep_seeds_lt

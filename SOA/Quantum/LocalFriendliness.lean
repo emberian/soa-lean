@@ -2,6 +2,8 @@ import SOA.Quantum.Instrument
 import SOA.Quantum.QubitGates
 import SOA.Bell.HiddenVariable
 
+set_option autoImplicit false
+
 /-!
 # Extended Wigner's Friend: Local Friendliness and Noncontextual Friendliness No-Go Theorems
 
@@ -24,9 +26,9 @@ Theorem 2), built on `SOA.Quantum.Instrument`, `SOA.Bell.Fine`, and `SOA.Bell.Hi
     settings `(x₁, y₁)`, `J(a₀, a₁, b₀, b₁) := P(a₁, b₁, a₀, b₀ | x₁, y₁)` is a Fine global joint
     distribution (`SOA.Bell.IsGlobalJoint`) for the `(2, 2)` subtable `{x₀, x₁} × {y₀, y₁}`, forcing
     all eight CHSH bounds `≤ 2` (`localFriendliness22_iff_isLocal` in `(2, 2)`).
-  * **`strict_hierarchy_localFriendliness`** (Bong et al. 2020; Haddara & Cavalcanti 2025): in the
-    `(3, 3)` scenario (`Fin 3 × Fin 3`), there exists a quantum-realisable correlation satisfying
-    `LocalFriendliness` while violating `IsBellLocal` (`∃ p, LocalFriendliness 0 0 p ∧ ¬ IsBellLocal p`),
+  * **`strict_hierarchy_localFriendliness`** uses a Bell pair and an independent uniform-coin
+    setting on each wing. The resulting three-setting correlation satisfies
+    `LocalFriendliness` and violates `IsBellLocal` (`∃ p, LocalFriendliness 0 0 p ∧ ¬ IsBellLocal p`),
     and even in `(2, 2)` an `LFModel` need not factorise `(a, b)` given `(c, d)`
     (`exists_lfModel22_not_factorisable`).
 * **Explicit 4-qubit unitary Wigner's-friend violation (`quantum_violates_localFriendliness`)**:
@@ -111,22 +113,30 @@ theorem marg_cd_indep (x x' : X) (y y' : Y) (c d : Bool) :
     _ = ∑ b, ∑ a, M.P x' y' a b c d := Finset.sum_congr rfl fun b _ => M.agency_bob x x' y' b c d
     _ = ∑ a, ∑ b, M.P x' y' a b c d := Finset.sum_comm
 
-/-- Conditional probability form of Alice-side Local Agency: `P(a | c, d, x, y) = P(a | c, d, x, y')`. -/
-theorem cond_alice_indep (x : X) (y y' : Y) (a c d : Bool) :
-    (∑ b, M.P x y a b c d) / (∑ a', ∑ b, M.P x y a' b c d) =
-      (∑ b, M.P x y' a b c d) / (∑ a', ∑ b, M.P x y' a' b c d) := by
-  rw [M.agency_alice x y y' a c d, M.marg_cd_indep x x y y' c d]
-
-/-- Conditional probability form of Bob-side Local Agency: `P(b | c, d, x, y) = P(b | c, d, x', y)`. -/
-theorem cond_bob_indep (x x' : X) (y : Y) (b c d : Bool) :
-    (∑ a, M.P x y a b c d) / (∑ a, ∑ b', M.P x y a b' c d) =
-      (∑ a, M.P x' y a b c d) / (∑ a, ∑ b', M.P x' y a b' c d) := by
-  rw [M.agency_bob x x' y b c d, M.marg_cd_indep x x' y y c d]
+/-- The observed marginals inherit local agency after summing out the friends. -/
+theorem noSignalling (M : LFModel x₀ y₀ p) :
+    (∀ x y y' a, ∑ b, p x y a b = ∑ b, p x y' a b) ∧
+      ∀ x x' y b, ∑ a, p x y a b = ∑ a, p x' y a b := by
+  constructor
+  · intro x y y' a
+    simp only [← M.marg_ab]
+    conv_lhs => rw [Finset.sum_comm]; enter [2, c]; rw [Finset.sum_comm]
+    conv_rhs => rw [Finset.sum_comm]; enter [2, c]; rw [Finset.sum_comm]
+    simp_rw [M.agency_alice x y y']
+  · intro x x' y b
+    simp only [← M.marg_ab]
+    conv_lhs => rw [Finset.sum_comm]; enter [2, c]; rw [Finset.sum_comm]
+    conv_rhs => rw [Finset.sum_comm]; enter [2, c]; rw [Finset.sum_comm]
+    simp_rw [M.agency_bob x x' y]
 
 /-- Restricting an `EWFSTable X Y` to a pair of Alice settings `(x₀, x₁)` and Bob settings
 `(y₀, y₁)` gives a `(2, 2)` `SOA.Bell.Table`. -/
 def subtable (p : EWFSTable X Y) (x₀ x₁ : X) (y₀ y₁ : Y) : SOA.Bell.Table :=
   fun bx by_ a b => p (cond bx x₁ x₀) (cond by_ y₁ y₀) a b
+
+@[simp] theorem subtable_bool (p : SOA.Bell.Table) : subtable p false true false true = p := by
+  funext x y a b
+  cases x <;> cases y <;> rfl
 
 theorem subtable_isBehaviour (M : LFModel x₀ y₀ p) (x₁ : X) (y₁ : Y) :
     SOA.Bell.IsBehaviour (subtable p x₀ x₁ y₀ y₁) := by
@@ -213,68 +223,72 @@ theorem localFriendliness_subtable_chsh_le_two {X Y : Type*} {x₀ : X} {y₀ : 
 /-- In the `(2, 2)` scenario, `LocalFriendliness22 p` implies all eight CHSH bounds `|chsh p u v| ≤ 2`. -/
 theorem localFriendliness22_chsh_le_two {p : SOA.Bell.Table} (hLF : LocalFriendliness22 p)
     (u v : Bool) : |SOA.Bell.chsh p u v| ≤ 2 := by
-  have hsub : LFModel.subtable p false true false true = p := by
-    funext x y a b; cases x <;> cases y <;> rfl
-  simpa [hsub] using localFriendliness_subtable_chsh_le_two hLF true true u v
+  simpa only [LFModel.subtable_bool] using localFriendliness_subtable_chsh_le_two hLF true true u v
 
 /-! ### Bell Locality vs Local Friendliness: Strict Hierarchy -/
 
-/-- Multi-setting Bell-local (factorisable, measurement-independent) hidden-variable behaviour on
-arbitrary setting alphabets `X, Y`. -/
+/-- A factorisable hidden-variable realization on a measured space. -/
+structure BellLocalModel {X Y : Type*} (p : EWFSTable X Y) (Λ : Type*) [MeasurableSpace Λ] where
+  μ : Measure Λ
+  ρ : Λ → ℝ
+  A : X → Λ → Bool → ℝ
+  B : Y → Λ → Bool → ℝ
+  nonneg : ∀ l, 0 ≤ ρ l
+  integrable : Integrable ρ μ
+  total : ∫ l, ρ l ∂μ = 1
+  left_nonneg : ∀ x l a, 0 ≤ A x l a
+  left_total : ∀ x l, ∑ a, A x l a = 1
+  left_measurable : ∀ x a, Measurable fun l => A x l a
+  right_nonneg : ∀ y l b, 0 ≤ B y l b
+  right_total : ∀ y l, ∑ b, B y l b = 1
+  right_measurable : ∀ y b, Measurable fun l => B y l b
+  represents : ∀ x y a b, p x y a b = ∫ l, ρ l * (A x l a * B y l b) ∂μ
+
 def IsBellLocal {X Y : Type*} (p : EWFSTable X Y) : Prop :=
-  ∃ (Λ : Type) (_ : MeasurableSpace Λ) (μ : Measure Λ)
-    (ρ : Λ → ℝ) (A : X → Λ → Bool → ℝ) (B : Y → Λ → Bool → ℝ),
-    (∀ l, 0 ≤ ρ l) ∧ Integrable ρ μ ∧ (∫ l, ρ l ∂μ = 1) ∧
-    (∀ x l a, 0 ≤ A x l a) ∧ (∀ x l, ∑ a, A x l a = 1) ∧
-    (∀ x a, Measurable fun l => A x l a) ∧
-    (∀ y l b, 0 ≤ B y l b) ∧ (∀ y l, ∑ b, B y l b = 1) ∧
-    (∀ y b, Measurable fun l => B y l b) ∧
-    ∀ x y a b, p x y a b = ∫ l, ρ l * (A x l a * B y l b) ∂μ
+  ∃ (Λ : Type) (_ : MeasurableSpace Λ), Nonempty (BellLocalModel p Λ)
+
+/-- Joint response at a setting and at its distinguished friend setting. -/
+private def wingKernel {X Λ : Type*} [DecidableEq X] (A : X → Λ → Bool → ℝ)
+    (x₀ x : X) (l : Λ) (a c : Bool) :=
+  if x = x₀ then (if a = c then A x₀ l c else 0) else A x₀ l c * A x l a
+
+private theorem wingKernel_properties {X Λ : Type*} [MeasurableSpace Λ] [DecidableEq X]
+    (A : X → Λ → Bool → ℝ) (h₀ : ∀ x l a, 0 ≤ A x l a) (h₁ : ∀ x l, ∑ a, A x l a = 1)
+    (hm : ∀ x a, Measurable fun l => A x l a) (x₀ : X) :
+    (∀ x l a c, 0 ≤ wingKernel A x₀ x l a c) ∧
+    (∀ x l a c, wingKernel A x₀ x l a c ≤ 1) ∧
+    (∀ x a c, Measurable fun l => wingKernel A x₀ x l a c) ∧
+    (∀ x l a, ∑ c, wingKernel A x₀ x l a c = A x l a) ∧
+    (∀ x l c, ∑ a, wingKernel A x₀ x l a c = A x₀ l c) := by
+  have hle x l a : A x l a ≤ 1 := h₁ x l ▸ Finset.single_le_sum
+    (fun b _ => h₀ x l b) (Finset.mem_univ a)
+  refine ⟨fun x l a c => ?_, fun x l a c => ?_, fun x a c => ?_, fun x l a => ?_, fun x l c => ?_⟩
+  · unfold wingKernel; split_ifs <;> positivity [h₀ x₀ l c, h₀ x l a]
+  · unfold wingKernel; split_ifs <;> first | exact hle _ _ _ | exact zero_le_one |
+      exact (mul_le_of_le_one_left (h₀ _ _ _) (hle _ _ _)).trans (hle _ _ _)
+  · unfold wingKernel; split_ifs <;> first | exact hm _ _ | exact measurable_const | exact (hm _ _).mul (hm _ _)
+  · by_cases h : x = x₀
+    · simp [wingKernel, h]
+    · simp only [wingKernel, h, ↓reduceIte, ← Finset.sum_mul, h₁, one_mul]
+  · by_cases h : x = x₀
+    · simp [wingKernel, h]
+    · simp only [wingKernel, h, ↓reduceIte, ← Finset.mul_sum, h₁, mul_one]
 
 /-- **Bell Locality implies Local Friendliness (`IsBellLocal p → LocalFriendliness x₀ y₀ p`)** for
 every setting pair `(X, Y)` and every choice of friend settings `(x₀, y₀)`. -/
-theorem isBellLocal_implies_localFriendliness {X Y : Type*} [DecidableEq X] [DecidableEq Y]
+theorem isBellLocal_implies_localFriendliness {X Y : Type*}
     (x₀ : X) (y₀ : Y) {p : EWFSTable X Y} (hL : IsBellLocal p) :
     LocalFriendliness x₀ y₀ p := by
-  obtain ⟨Λ, _, μ, ρ, A, B, hρ0, hρi, hρ1, hA0, hA1, hAm, hB0, hB1, hBm, hp⟩ := hL
-  let rA : X → Λ → Bool → Bool → ℝ := fun x l a c =>
-    if x = x₀ then (if a = c then A x₀ l c else 0) else A x₀ l c * A x l a
-  let rB : Y → Λ → Bool → Bool → ℝ := fun y l b d =>
-    if y = y₀ then (if b = d then B y₀ l d else 0) else B y₀ l d * B y l b
-  have hrA0 : ∀ x l a c, 0 ≤ rA x l a c := fun x l a c => by
-    dsimp only [rA]; split_ifs <;> positivity [hA0 x₀ l c, hA0 x l a]
-  have hrB0 : ∀ y l b d, 0 ≤ rB y l b d := fun y l b d => by
-    dsimp only [rB]; split_ifs <;> positivity [hB0 y₀ l d, hB0 y l b]
-  have hrA_le : ∀ x l a c, rA x l a c ≤ 1 := fun x l a c => by
-    have hle : ∀ x' a', A x' l a' ≤ 1 := fun x' a' => by
-      rw [← hA1 x' l]
-      exact Finset.single_le_sum (fun b' _ => hA0 x' l b') (Finset.mem_univ a')
-    dsimp only [rA]
-    split_ifs
-    · exact hle x₀ c
-    · linarith
-    · nlinarith [hle x₀ c, hA0 x l a, hle x a]
-  have hrB_le : ∀ y l b d, rB y l b d ≤ 1 := fun y l b d => by
-    have hle : ∀ y' b', B y' l b' ≤ 1 := fun y' b' => by
-      rw [← hB1 y' l]
-      exact Finset.single_le_sum (fun a' _ => hB0 y' l a') (Finset.mem_univ b')
-    dsimp only [rB]
-    split_ifs
-    · exact hle y₀ d
-    · linarith
-    · nlinarith [hle y₀ d, hB0 y l b, hle y b]
-  have hrA_meas : ∀ x a c, Measurable fun l => rA x l a c := fun x a c => by
-    dsimp only [rA]
-    split_ifs
-    · exact hAm x₀ c
-    · exact measurable_const
-    · exact (hAm x₀ c).mul (hAm x a)
-  have hrB_meas : ∀ y b d, Measurable fun l => rB y l b d := fun y b d => by
-    dsimp only [rB]
-    split_ifs
-    · exact hBm y₀ d
-    · exact measurable_const
-    · exact (hBm y₀ d).mul (hBm y b)
+  obtain ⟨Λ, _, ⟨⟨μ, ρ, A, B, hρ0, hρi, hρ1, hA0, hA1, hAm, hB0, hB1, hBm, hp⟩⟩⟩ := hL
+  classical
+  let rA := wingKernel A x₀
+  let rB := wingKernel B y₀
+  obtain ⟨hrA0, hrA_le, hrA_meas, hsum_c, hsum_a⟩ := wingKernel_properties A hA0 hA1 hAm x₀
+  obtain ⟨hrB0, hrB_le, hrB_meas, hsum_d, hsum_b⟩ := wingKernel_properties B hB0 hB1 hBm y₀
+  change ∀ x l a, ∑ c, rA x l a c = A x l a at hsum_c
+  change ∀ y l b, ∑ d, rB y l b d = B y l b at hsum_d
+  change ∀ x l c, ∑ a, rA x l a c = A x₀ l c at hsum_a
+  change ∀ y l d, ∑ b, rB y l b d = B y₀ l d at hsum_b
   have hint : ∀ x y a b c d, Integrable (fun l => ρ l * (rA x l a c * rB y l b d)) μ :=
     fun x y a b c d => hρi.mul_bdd (c := 1)
       ((hrA_meas x a c).mul (hrB_meas y b d)).aestronglyMeasurable
@@ -282,40 +296,6 @@ theorem isBellLocal_implies_localFriendliness {X Y : Type*} [DecidableEq X] [Dec
         rw [Real.norm_eq_abs, abs_le]
         have h0 : 0 ≤ rA x l a c * rB y l b d := mul_nonneg (hrA0 x l a c) (hrB0 y l b d)
         exact ⟨by linarith, by nlinarith [hrA_le x l a c, hrB0 y l b d, hrB_le y l b d]⟩)
-  have hsum_c : ∀ x l a, ∑ c, rA x l a c = A x l a := fun x l a => by
-    dsimp only [rA]
-    split_ifs with hx
-    · subst hx
-      rw [Finset.sum_eq_single a]
-      · simp
-      · intro c _ hca; simp [Ne.symm hca]
-      · intro ha; exact absurd (Finset.mem_univ a) ha
-    · rw [← Finset.sum_mul, hA1 x₀ l, one_mul]
-  have hsum_d : ∀ y l b, ∑ d, rB y l b d = B y l b := fun y l b => by
-    dsimp only [rB]
-    split_ifs with hy
-    · subst hy
-      rw [Finset.sum_eq_single b]
-      · simp
-      · intro d _ hdb; simp [Ne.symm hdb]
-      · intro hb; exact absurd (Finset.mem_univ b) hb
-    · rw [← Finset.sum_mul, hB1 y₀ l, one_mul]
-  have hsum_a : ∀ x l c, ∑ a, rA x l a c = A x₀ l c := fun x l c => by
-    dsimp only [rA]
-    split_ifs with hx
-    · rw [Finset.sum_eq_single c]
-      · simp
-      · intro a _ hac; simp [hac]
-      · intro hc; exact absurd (Finset.mem_univ c) hc
-    · rw [← Finset.mul_sum, hA1 x l, mul_one]
-  have hsum_b : ∀ y l d, ∑ b, rB y l b d = B y₀ l d := fun y l d => by
-    dsimp only [rB]
-    split_ifs with hy
-    · rw [Finset.sum_eq_single d]
-      · simp
-      · intro b _ hbd; simp [hbd]
-      · intro hd; exact absurd (Finset.mem_univ d) hd
-    · rw [← Finset.mul_sum, hB1 y l, mul_one]
   refine ⟨{
     P := fun x y a b c d => ∫ l, ρ l * (rA x l a c * rB y l b d) ∂μ
     nonneg := fun x y a b c d => integral_nonneg fun l =>
@@ -342,11 +322,11 @@ theorem isBellLocal_implies_localFriendliness {X Y : Type*} [DecidableEq X] [Dec
       simp only [← Finset.mul_sum, ← Finset.sum_mul, hsum_c, hsum_d]
     track_left := fun y a b c d hac => by
       have : (fun l => ρ l * (rA x₀ l a c * rB y l b d)) = 0 := by
-        funext l; simp [rA, hac]
+        funext l; simp [rA, wingKernel, hac]
       simp [this]
     track_right := fun x a b c d hbd => by
       have : (fun l => ρ l * (rA x l a c * rB y₀ l b d)) = 0 := by
-        funext l; simp [rB, hbd]
+        funext l; simp [rB, wingKernel, hbd]
       simp [this]
     agency_alice := fun x y y' a c d => by
       rw [← integral_finsetSum _ fun b _ => hint x y a b c d,
@@ -360,17 +340,14 @@ theorem isBellLocal_implies_localFriendliness {X Y : Type*} [DecidableEq X] [Dec
       simp only [← Finset.mul_sum, ← Finset.sum_mul, hsum_a]
   }⟩
 
-/-- **`SOA.Bell.IsLocal p` implies `LocalFriendliness22 p`** (and in `(2, 2)` they are equivalent!). -/
-theorem isLocal_implies_localFriendliness22 {p : SOA.Bell.Table} (hL : SOA.Bell.IsLocal p) :
-    LocalFriendliness22 p := by
+private theorem isBellLocal_of_isLocal {p : SOA.Bell.Table} (hL : SOA.Bell.IsLocal p) :
+    IsBellLocal p := by
   obtain ⟨Λ, _, μ, M, ⟨A, B, hA0, hA1, hB0, hB1, hAB⟩, hmi, rfl⟩ := hL
-  refine isBellLocal_implies_localFriendliness false false
-    ⟨Λ, inferInstance, μ, M.dens false false, A, B,
+  refine ⟨Λ, inferInstance, ⟨⟨μ, M.dens false false, A, B,
       M.dens_nonneg false false, M.dens_integrable false false, M.dens_total false false,
       hA0, hA1, fun x a => ?_,
-      hB0, hB1, fun y b => ?_, fun x y a b => ?_⟩
-  · -- Note: Measurable fun l => A x l a: sum over b of M.resp x false l a b is A x l a!
-    have heq : (fun l => A x l a) = fun l => ∑ b, M.resp x false l a b := by
+      hB0, hB1, fun y b => ?_, fun x y a b => ?_⟩⟩⟩
+  · have heq : (fun l => A x l a) = fun l => ∑ b, M.resp x false l a b := by
       funext l; simp only [hAB, ← Finset.mul_sum, hB1 false l, mul_one]
     rw [heq]
     exact Finset.measurable_sum _ fun b _ => M.resp_measurable x false a b
@@ -383,6 +360,16 @@ theorem isLocal_implies_localFriendliness22 {p : SOA.Bell.Table} (hL : SOA.Bell.
     filter_upwards [hmi x y false false] with l hl
     rw [hl]
 
+theorem isLocal_implies_localFriendliness22 {p : SOA.Bell.Table} (hL : SOA.Bell.IsLocal p) :
+    LocalFriendliness22 p :=
+  isBellLocal_implies_localFriendliness false false (isBellLocal_of_isLocal hL)
+
+private theorem isLocal_of_globalJoint {p : SOA.Bell.Table} {J : Bool → Bool → Bool → Bool → ℝ}
+    (hb : SOA.Bell.IsBehaviour p) (hJ : SOA.Bell.IsGlobalJoint p J) : SOA.Bell.IsLocal p := by
+  have hns : SOA.Bell.NoSignalling p := hJ.2 ▸ SOA.Bell.noSignalling_jointMarg _
+  have joint : ∃ T, SOA.Bell.IsGlobalJoint p T := ⟨J, hJ⟩
+  exact ((SOA.Bell.tfae_local_joint_chsh hb hns).out 3 1).mp joint
+
 /-- **Exact `(2, 2)` equivalence (`LocalFriendliness22 p ↔ SOA.Bell.IsLocal p`)**: with only two
 settings per wing, `J(a₀, a₁, b₀, b₁) = P(a₁, b₁, a₀, b₀ | 1, 1)` is a global joint distribution,
 so the `(2, 2)` LF polytope coincides with the CHSH polytope (Walleghem & Catani 2026, App. B,
@@ -390,54 +377,58 @@ p. 11). -/
 theorem localFriendliness22_iff_isLocal {p : SOA.Bell.Table} :
     LocalFriendliness22 p ↔ SOA.Bell.IsLocal p := by
   refine ⟨fun ⟨M⟩ => ?_, isLocal_implies_localFriendliness22⟩
-  have hsub : LFModel.subtable p false true false true = p := by
-    funext x y a b; cases x <;> cases y <;> rfl
-  have hb : SOA.Bell.IsBehaviour p := hsub ▸ M.subtable_isBehaviour true true
-  have hJg := M.subtable_isGlobalJoint true true
-  rw [hsub] at hJg
-  obtain ⟨hJ0, hJp⟩ := hJg
-  have hJ1 : ∑ a₀, ∑ a₁, ∑ b₀, ∑ b₁, M.P true true a₁ b₁ a₀ b₀ = 1 := by
-    have ht := hb.2 false false
-    simp_rw [hJp, SOA.Bell.jointMarg_ff] at ht
-    simp only [Fintype.sum_bool] at ht ⊢
-    linarith
-  exact ⟨SOA.Bell.Pattern, inferInstance, Measure.count, SOA.Bell.HVModel.ofJoint _ hJ0 hJ1,
-    SOA.Bell.HVModel.ofJoint_factorisable hJ0 hJ1,
-    SOA.Bell.HVModel.ofJoint_measIndependent hJ0 hJ1,
-    (SOA.Bell.HVModel.ofJoint_prob hJ0 hJ1).trans hJp.symm⟩
+  have hb : SOA.Bell.IsBehaviour p := LFModel.subtable_bool p ▸ M.subtable_isBehaviour true true
+  have hJ := M.subtable_isGlobalJoint true true
+  rw [LFModel.subtable_bool] at hJ
+  exact isLocal_of_globalJoint hb hJ
+
+/-- On binary setting tables the two hidden-variable definitions of Bell locality agree. -/
+theorem isBellLocal_bool_iff_isLocal {p : SOA.Bell.Table} : IsBellLocal p ↔ SOA.Bell.IsLocal p :=
+  ⟨fun h => localFriendliness22_iff_isLocal.mp (isBellLocal_implies_localFriendliness false false h),
+    isBellLocal_of_isLocal⟩
 
 /-- Restricting a multi-setting `IsBellLocal` behaviour to any `(2, 2)` subtable produces a
 `SOA.Bell.IsLocal` behaviour (hence obeying `|chsh| ≤ 2`). -/
 theorem isBellLocal_subtable_chsh_le_two {X Y : Type*} {p : EWFSTable X Y} (hL : IsBellLocal p)
     (x₀ x₁ : X) (y₀ y₁ : Y) (u v : Bool) :
-    |SOA.Bell.chsh (LFModel.subtable p x₀ x₁ y₀ y₁) u v| ≤ 2 := by
-  obtain ⟨Λ, _, μ, ρ, A, B, hρ0, hρi, hρ1, hA0, hA1, hAm, hB0, hB1, hBm, hp⟩ := hL
-  let M : SOA.Bell.HVModel Λ μ := {
-    dens := fun _ _ => ρ
-    dens_nonneg := fun _ _ => hρ0
-    dens_integrable := fun _ _ => hρi
-    dens_total := fun _ _ => hρ1
-    resp := fun bx by_ l a b => A (cond bx x₁ x₀) l a * B (cond by_ y₁ y₀) l b
-    resp_nonneg := fun bx by_ l a b => mul_nonneg (hA0 _ l a) (hB0 _ l b)
-    resp_total := fun bx by_ l => by simp only [← Finset.mul_sum, hA1, hB1, mul_one]
-    resp_measurable := fun bx by_ a b => (hAm _ a).mul (hBm _ b)
-  }
-  have hf : M.Factorisable :=
-    ⟨fun bx l a => A (cond bx x₁ x₀) l a, fun by_ l b => B (cond by_ y₁ y₀) l b,
-      fun _ l a => hA0 _ l a, fun _ l => hA1 _ l, fun _ l b => hB0 _ l b, fun _ l => hB1 _ l,
-      fun _ _ _ _ _ => rfl⟩
-  have hmi : M.MeasIndependent := fun _ _ _ _ => Filter.EventuallyEq.rfl
-  have hprob : M.prob = LFModel.subtable p x₀ x₁ y₀ y₁ := by
-    funext bx by_ a b
-    exact (hp (cond bx x₁ x₀) (cond by_ y₁ y₀) a b).symm
-  simpa [hprob] using M.abs_chsh_le_two hf hmi u v
+    |SOA.Bell.chsh (LFModel.subtable p x₀ x₁ y₀ y₁) u v| ≤ 2 :=
+  localFriendliness_subtable_chsh_le_two (isBellLocal_implies_localFriendliness x₀ y₀ hL) x₁ y₁ u v
 
-/-- **Strict Hierarchy Theorem in `(3, 3)` (Bong et al. 2020; Walleghem & Catani 2026, p. 11)**:
-in the `(3, 3)` Extended Wigner's Friend scenario (`Fin 3 × Fin 3`, where `0` asks the friend and
-`1, 2` undo the friend and measure two external observables), there exists an explicitly
-quantum-realised correlation (`ρ : DensityOp (Fin 2 × Fin 2)` and local qubit POVMs `EA, EB`, with
-uniform `1/2` marginals at every setting) that satisfies `LocalFriendliness 0 0 p` while violating
-`IsBellLocal p`. -/
+/-- Uniform binary marginals extend to friend variables by coupling each distinguished
+setting to its reported outcome and sampling the other friend outcomes independently. -/
+theorem localFriendliness_of_coin_settings {X Y : Type*} (x₀ : X) (y₀ : Y) (p : EWFSTable X Y)
+    (hp : ∀ x y a b, 0 ≤ p x y a b)
+    (hl : ∀ y a b, p x₀ y a b = 1/4) (hr : ∀ x a b, p x y₀ a b = 1/4)
+    (ha : ∀ x y a, ∑ b, p x y a b = 1/2) (hb : ∀ x y b, ∑ a, p x y a b = 1/2) :
+    LocalFriendliness x₀ y₀ p := by
+  classical
+  let k (query : Prop) [Decidable query] (a c : Bool) : ℝ :=
+    if query then (if a = c then 1 else 0) else 1/2
+  have hk (u : Prop) [Decidable u] (a : Bool) : ∑ c, k u a c = 1 := by
+    by_cases h : u <;> simp [k, h]
+  have hk' (u : Prop) [Decidable u] (a : Bool) : ∑ c, k u c a = 1 := by
+    by_cases h : u <;> simp [k, h]
+  let P x y a b c d := p x y a b * k (x = x₀) a c * k (y = y₀) b d
+  have hm x y a b : ∑ c, ∑ d, P x y a b c d = p x y a b := by
+    simp only [P, ← Finset.mul_sum, hk, mul_one]
+  have hA x y a c d : ∑ b, P x y a b c d = 1/4 * k (x = x₀) a c := by
+    by_cases h : y = y₀
+    · subst y; simp only [P, hr, ← Finset.mul_sum, hk', mul_one]
+    · simp only [P, k, h, ↓reduceIte, ← Finset.sum_mul, ha]; ring
+  have hB x y b c d : ∑ a, P x y a b c d = 1/4 * k (y = y₀) b d := by
+    by_cases h : x = x₀
+    · subst x; simp only [P, hl, ← Finset.sum_mul, ← Finset.mul_sum, hk', mul_one]
+    · simp only [P, k, h, ↓reduceIte, ← Finset.sum_mul, hb]; ring
+  refine ⟨⟨P, ?_, ?_, hm, ?_, ?_, fun x y y' a c d => (hA ..).trans (hA ..).symm,
+    fun x x' y b c d => (hB ..).trans (hB ..).symm⟩⟩
+  · intro x y a b c d; dsimp [P, k]; split_ifs <;> positivity [hp x y a b]
+  · intro x y; simp only [hm, ha]; norm_num
+  · intro y a b c d h; simp [P, k, h]
+  · intro x a b c d h; simp [P, k, h]
+
+/-- A two-qubit Bell pair with an independent fair-coin setting on each wing separates
+the three-setting Local Friendliness and Bell-local polytopes. The four-qubit friend-memory
+experiment is formalized separately in `quantum_violates_localFriendliness`. -/
 theorem strict_hierarchy_localFriendliness :
     ∃ (p : EWFSTable (Fin 3) (Fin 3)) (ρ : DensityOp (Fin 2 × Fin 2))
       (EA EB : Fin 3 → POVM (Fin 2) Bool),
@@ -499,80 +490,9 @@ theorem strict_hierarchy_localFriendliness :
         ← Finset.mul_sum, ← sum_kronecker, (EA x).sum_eq_one, (EA 0).sum_eq_one]
     rw [hns]
     simp [hp_zero_left]; ring
-  refine ⟨p, phiPlusDensity, EA, EB, fun _ _ _ _ => rfl, ⟨{
-    P := fun x y a b c d =>
-      if x = 0 then
-        if y = 0 then (if a = c ∧ b = d then 1 / 4 else 0)
-        else (if a = c then 1 / 8 else 0)
-      else
-        if y = 0 then (if b = d then 1 / 8 else 0)
-        else (1 / 4 : ℝ) * p x y a b
-    nonneg := fun x y a b c d => by
-      have hp0 : 0 ≤ p x y a b := bornProb_nonneg _ _ _
-      split_ifs <;> linarith
-    sum_one := fun x y => by
-      by_cases hx : x = 0 <;> by_cases hy : y = 0
-      · subst hx hy; simp only [Fintype.sum_bool]; norm_num
-      · subst hx; simp only [hy, ↓reduceIte, Fintype.sum_bool]; norm_num
-      · subst hy; simp only [hx, ↓reduceIte, Fintype.sum_bool]; norm_num
-      · simp only [hx, hy, ↓reduceIte]
-        have hcd : ∀ a b, (∑ c : Bool, ∑ d : Bool, (1 / 4 : ℝ) * p x y a b) = p x y a b :=
-          fun a b => by simp only [Fintype.sum_bool]; ring
-        simp_rw [hcd]
-        simpa [p, Fintype.sum_prod_type] using sum_bornProb phiPlusDensity ((EA x).kronecker (EB y))
-    marg_ab := fun x y a b => by
-      by_cases hx : x = 0
-      · subst hx
-        rw [hp_zero_left y a b]
-        by_cases hy : y = 0
-        · subst hy; cases a <;> cases b <;> simp only [Fintype.sum_bool] <;> norm_num
-        · cases a <;> simp only [hy, ↓reduceIte, Fintype.sum_bool] <;> norm_num
-      · by_cases hy : y = 0
-        · subst hy
-          rw [hp_zero_right x a b]
-          cases b <;> simp only [hx, ↓reduceIte, Fintype.sum_bool] <;> norm_num
-        · simp only [hx, hy, ↓reduceIte, Fintype.sum_bool]; ring
-    track_left := fun y a b c d hac => by split_ifs <;> simp_all
-    track_right := fun x a b c d hbd => by split_ifs <;> simp_all
-    agency_alice := fun x y y' a c d => by
-      by_cases hx : x = 0
-      · subst hx
-        have hval : ∀ z : Fin 3, (∑ b : Bool,
-            if z = 0 then (if a = c ∧ b = d then (1 / 4 : ℝ) else 0)
-            else (if a = c then 1 / 8 else 0)) = if a = c then 1 / 4 else 0 := by
-          intro z
-          by_cases hz : z = 0
-          · subst hz; cases a <;> cases c <;> cases d <;> simp only [Fintype.sum_bool] <;> norm_num
-          · cases a <;> cases c <;> simp only [hz, ↓reduceIte, Fintype.sum_bool] <;> norm_num
-        simp only [↓reduceIte]; rw [hval y, hval y']
-      · have hval : ∀ z : Fin 3, (∑ b : Bool,
-            if z = 0 then (if b = d then (1 / 8 : ℝ) else 0)
-            else (1 / 4 : ℝ) * p x z a b) = 1 / 8 := by
-          intro z
-          by_cases hz : z = 0
-          · subst hz; cases d <;> simp only [↓reduceIte, Fintype.sum_bool] <;> norm_num
-          · simp only [hz, ↓reduceIte, ← Finset.mul_sum, hp_margA x z a]; norm_num
-        simp only [hx, ↓reduceIte]; rw [hval y, hval y']
-    agency_bob := fun x x' y b c d => by
-      by_cases hy : y = 0
-      · subst hy
-        have hval : ∀ z : Fin 3, (∑ a : Bool,
-            if z = 0 then (if a = c ∧ b = d then (1 / 4 : ℝ) else 0)
-            else (if b = d then 1 / 8 else 0)) = if b = d then 1 / 4 else 0 := by
-          intro z
-          by_cases hz : z = 0
-          · subst hz; cases b <;> cases c <;> cases d <;> simp only [Fintype.sum_bool] <;> norm_num
-          · cases b <;> cases d <;> simp only [hz, ↓reduceIte, Fintype.sum_bool] <;> norm_num
-        simp only [↓reduceIte]; rw [hval x, hval x']
-      · have hval : ∀ z : Fin 3, (∑ a : Bool,
-            if z = 0 then (if a = c then (1 / 8 : ℝ) else 0)
-            else (1 / 4 : ℝ) * p z y a b) = 1 / 8 := by
-          intro z
-          by_cases hz : z = 0
-          · subst hz; cases c <;> simp only [↓reduceIte, Fintype.sum_bool] <;> norm_num
-          · simp only [hz, ↓reduceIte, ← Finset.mul_sum, hp_margB z y b]; norm_num
-        simp only [hy, ↓reduceIte]; rw [hval x, hval x']
-  }⟩, fun hBell => ?_⟩
+  refine ⟨p, phiPlusDensity, EA, EB, fun _ _ _ _ => rfl,
+    localFriendliness_of_coin_settings 0 0 p (fun _ _ _ _ => bornProb_nonneg _ _ _)
+      hp_zero_left hp_zero_right hp_margA hp_margB, fun hBell => ?_⟩
   have hbound := le_of_abs_le (isBellLocal_subtable_chsh_le_two hBell 1 2 1 2 true true)
   have hsub_eq : LFModel.subtable p 1 2 1 2 =
       bipartitePOVMProb phiPlusDensity (fun bx => EA (cond bx 2 1)) (fun by_ => EB (cond by_ 2 1)) :=
@@ -596,8 +516,7 @@ theorem strict_hierarchy_localFriendliness :
     simp_rw [hcorr_eq]
     exact SOA.Bell.tsirelson_attained
   rw [hchsh] at hbound
-  have : 1 < Real.sqrt 2 := by rw [Real.lt_sqrt (by norm_num)]; norm_num
-  linarith
+  linarith [Real.one_lt_sqrt_two]
 
 /-- Model-level separation in `(2, 2)`: an `LFModel` need *not* satisfy outcome factorisability
 `P(a, b | c, d, 1, 1) = P(a | c, d, 1) · P(b | c, d, 1)` given the friends' outcomes `(c, d)`. -/
@@ -621,11 +540,13 @@ theorem exists_lfModel22_not_factorisable :
     track_left := fun y a b c d hac => by cases y <;> dsimp only [p] <;> split_ifs <;> simp_all
     track_right := fun x a b c d hbd => by cases x <;> dsimp only [p] <;> split_ifs <;> simp_all
     agency_alice := fun x y y' a c d => by
-      cases x <;> cases y <;> cases y' <;> cases a <;> cases c <;> cases d <;>
-        simp only [Fintype.sum_bool, p] <;> norm_num
+      by_cases h : c = true ∧ d = true
+      · cases x <;> cases y <;> cases y' <;> cases a <;> norm_num [h,p,Fintype.sum_bool]
+      · simp [h]
     agency_bob := fun x x' y b c d => by
-      cases x <;> cases x' <;> cases y <;> cases b <;> cases c <;> cases d <;>
-        simp only [Fintype.sum_bool, p] <;> norm_num
+      by_cases h : c = true ∧ d = true
+      · cases x <;> cases x' <;> cases y <;> cases b <;> norm_num [h,p,Fintype.sum_bool]
+      · simp [h]
   }
   refine ⟨p, M, fun hfac => ?_⟩
   have h := hfac true true true true
@@ -643,20 +564,9 @@ abbrev Lab := Fin 2 × Fin 2
 * `u = false` (`0`): ask the friend by measuring Memory in the computational basis `I_S ⊗ Z_M`.
 * `u = true` (`1`): reverse the friend's measurement via `cnotᴴ` and measure System in the `X`
   basis (`cnot * (X_S ⊗ I_M) * cnotᴴ`). -/
-noncomputable def superobserverPOVM (u : Bool) : POVM Lab Bool where
-  effect a :=
-    if u then cnot * (xQubitPOVM a ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ
-    else (1 : Matrix (Fin 2) (Fin 2) ℂ) ⊗ₖ zQubitPOVM a
-  posSemidef a := by
-    cases u
-    · exact PosSemidef.one.kronecker (zQubitPOVM.posSemidef a)
-    · exact ((xQubitPOVM.posSemidef a).kronecker PosSemidef.one).mul_mul_conjTranspose_same cnot
-  sum_eq_one := by
-    cases u
-    · simp only [Bool.false_eq_true, ↓reduceIte, ← kronecker_sum, zQubitPOVM.sum_eq_one,
-        one_kronecker_one]
-    · simp only [↓reduceIte, ← Finset.sum_mul, ← Finset.mul_sum, ← sum_kronecker,
-        xQubitPOVM.sum_eq_one, one_kronecker_one, mul_one, cnot_unitary]
+noncomputable def superobserverPOVM (u : Bool) : POVM Lab Bool :=
+  if u then (xQubitPOVM.liftLeft (Fin 2)).conjUnitary cnot cnot_unitary
+  else zQubitPOVM.liftRight (Fin 2)
 
 /-- Normalisation constant `√(8 + 4√2)` of the optimal `(Z, X)` entangled two-spin state. -/
 noncomputable def ewfsSpinNorm : ℝ := Real.sqrt (8 + 4 * Real.sqrt 2)
@@ -687,20 +597,14 @@ lemma ewfsSpinVec_norm : ∑ p : Fin 2 × Fin 2, Complex.normSq (ewfsSpinVec p) 
   field_simp
   nlinarith
 
-/-- Initial 4-qubit vector `ψ_RS ⊗ |0⟩_C ⊗ |0⟩_D` before Charlie and Debbie measure. -/
-noncomputable def ewfsInitVec : Lab × Lab → ℂ :=
-  fun pq => if pq.1.2 = 0 ∧ pq.2.2 = 0 then ewfsSpinVec (pq.1.1, pq.2.1) else 0
+/-- Initialize both quantum memories in their computational zero states. -/
+def initMemories : (Fin 2 × Fin 2) ↪ (Lab × Lab) where
+  toFun rs := ((rs.1, 0), (rs.2, 0))
+  inj' := fun _ _ h => congrArg (fun p : Lab × Lab => (p.1.1, p.2.1)) h
 
-lemma ewfsInitVec_norm : ∑ pq : Lab × Lab, Complex.normSq (ewfsInitVec pq) = 1 := by
-  rw [Fintype.sum_prod_type]
-  simp_rw [Fintype.sum_prod_type]
-  have hinner : ∀ r : Fin 2, ∑ c : Fin 2, ∑ s : Fin 2, ∑ d : Fin 2,
-      Complex.normSq (ewfsInitVec ((r, c), (s, d))) =
-      ∑ s : Fin 2, Complex.normSq (ewfsSpinVec (r, s)) := fun r => by
-    simp [Fin.sum_univ_two, ewfsInitVec]
-  simp_rw [hinner]
-  exact (Fintype.sum_prod_type
-    (fun p : Fin 2 × Fin 2 => Complex.normSq (ewfsSpinVec p))).symm.trans ewfsSpinVec_norm
+noncomputable def ewfsInitState : DensityOp (Lab × Lab) :=
+  (DensityOp.pureState ewfsSpinVec ewfsSpinVec_norm).conjIsometry
+    (DensityOp.basisInclusion initMemories) (DensityOp.basisInclusion_isometry initMemories)
 
 /-- Joint unitary `U_C ⊗ U_D = cnot ⊗ₖ cnot` modelling Charlie's and Debbie's lab
 measurements. -/
@@ -713,7 +617,7 @@ lemma friendsUnitary_unitary : friendsUnitary * friendsUnitaryᴴ = 1 := by
 
 /-- The 4-qubit post-measurement lab state `(U_C ⊗ U_D) |ψ_init⟩⟨ψ_init| (U_C ⊗ U_D)ᴴ`. -/
 noncomputable def ewfsLabState : DensityOp (Lab × Lab) :=
-  (DensityOp.pureState ewfsInitVec ewfsInitVec_norm).conjUnitary
+  ewfsInitState.conjUnitary
     friendsUnitary friendsUnitary_unitary
 
 /-- **Empirical behaviour of the 4-qubit Extended Wigner's Friend experiment.** -/
@@ -731,7 +635,7 @@ lemma cnot_heisenberg_block (u : Bool) (r₁ r₂ : Fin 2) :
   · simp only [Bool.false_eq_true, ↓reduceIte]
     have hpovm : povmObs (superobserverPOVM false) =
         (1 : Matrix (Fin 2) (Fin 2) ℂ) ⊗ₖ povmObs zQubitPOVM := by
-      simp only [povmObs, superobserverPOVM, Bool.false_eq_true, ↓reduceIte, ← kronecker_sub]
+      simp only [povmObs, superobserverPOVM, POVM.liftRight, Bool.false_eq_true, ↓reduceIte, ← kronecker_sub]
     rw [hpovm, cnot_conjTranspose, povmObs_zQubitPOVM, ← map_ofReal_one (Fin 2),
       map_ofReal_kronecker, cnot, ← Matrix.map_mul, ← Matrix.map_mul]
     fin_cases r₁ <;> fin_cases r₂ <;>
@@ -739,7 +643,7 @@ lemma cnot_heisenberg_block (u : Bool) (r₁ r₂ : Fin 2) :
   · simp only [↓reduceIte]
     have hpovm : povmObs (superobserverPOVM true) =
         cnot * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ := by
-      simp only [povmObs, superobserverPOVM, ↓reduceIte]
+      simp only [povmObs, superobserverPOVM, POVM.liftLeft, POVM.conjUnitary, ↓reduceIte]
       rw [sub_kronecker, Matrix.mul_sub, Matrix.sub_mul]
     have hcalc :
         cnotᴴ * (cnot * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ) *
@@ -755,84 +659,16 @@ theorem corr_ewfsQuantumProb_eq_spin (x y : Bool) :
       (Matrix.trace ((DensityOp.pureState ewfsSpinVec ewfsSpinVec_norm).mat *
         (povmObs (if x then xQubitPOVM else zQubitPOVM) ⊗ₖ
           povmObs (if y then xQubitPOVM else zQubitPOVM)))).re := by
-  rw [ewfsQuantumProb, corr_bipartitePOVMProb, ewfsLabState, DensityOp.conjUnitary_mat]
-  have hcyc : (friendsUnitary * (DensityOp.pureState ewfsInitVec ewfsInitVec_norm).mat *
-      friendsUnitaryᴴ * (povmObs (superobserverPOVM x) ⊗ₖ povmObs (superobserverPOVM y))).trace =
-      ((DensityOp.pureState ewfsInitVec ewfsInitVec_norm).mat *
-        (friendsUnitaryᴴ *
-          (povmObs (superobserverPOVM x) ⊗ₖ povmObs (superobserverPOVM y)) *
-          friendsUnitary)).trace := by
-    calc (friendsUnitary * (DensityOp.pureState ewfsInitVec ewfsInitVec_norm).mat *
-        friendsUnitaryᴴ * (povmObs (superobserverPOVM x) ⊗ₖ povmObs (superobserverPOVM y))).trace
-        = (friendsUnitary * ((DensityOp.pureState ewfsInitVec ewfsInitVec_norm).mat *
-            friendsUnitaryᴴ *
-            (povmObs (superobserverPOVM x) ⊗ₖ povmObs (superobserverPOVM y)))).trace := by
-          simp only [Matrix.mul_assoc]
-      _ = (((DensityOp.pureState ewfsInitVec ewfsInitVec_norm).mat * friendsUnitaryᴴ *
-            (povmObs (superobserverPOVM x) ⊗ₖ povmObs (superobserverPOVM y))) *
-            friendsUnitary).trace := Matrix.trace_mul_comm friendsUnitary _
-      _ = _ := by simp only [Matrix.mul_assoc]
-  rw [hcyc]
-  have hfr : friendsUnitaryᴴ *
-      (povmObs (superobserverPOVM x) ⊗ₖ povmObs (superobserverPOVM y)) * friendsUnitary =
-      (cnotᴴ * povmObs (superobserverPOVM x) * cnot) ⊗ₖ
-        (cnotᴴ * povmObs (superobserverPOVM y) * cnot) := by
-    rw [friendsUnitary, conjTranspose_kronecker, ← mul_kronecker_mul, ← mul_kronecker_mul]
-  rw [hfr]
-  have hbx : ∀ r₁ r₂,
-      (cnotᴴ * povmObs (superobserverPOVM x) * cnot) (r₁, 0) (r₂, 0) =
-        povmObs (if x then xQubitPOVM else zQubitPOVM) r₁ r₂ :=
-    cnot_heisenberg_block x
-  have hby : ∀ s₁ s₂,
-      (cnotᴴ * povmObs (superobserverPOVM y) * cnot) (s₁, 0) (s₂, 0) =
-        povmObs (if y then xQubitPOVM else zQubitPOVM) s₁ s₂ :=
-    cnot_heisenberg_block y
-  generalize cnotᴴ * povmObs (superobserverPOVM x) * cnot = Mx at hbx ⊢
-  generalize cnotᴴ * povmObs (superobserverPOVM y) * cnot = My at hby ⊢
-  generalize povmObs (if x then xQubitPOVM else zQubitPOVM) = Ox at hbx ⊢
-  generalize povmObs (if y then xQubitPOVM else zQubitPOVM) = Oy at hby ⊢
-  refine congrArg Complex.re ?_
-  have htrL : ((DensityOp.pureState ewfsInitVec ewfsInitVec_norm).mat * (Mx ⊗ₖ My)).trace =
-      ∑ r : Fin 2, ∑ c : Fin 2, ∑ s : Fin 2, ∑ d : Fin 2,
-        ∑ r' : Fin 2, ∑ c' : Fin 2, ∑ s' : Fin 2, ∑ d' : Fin 2,
-          ewfsInitVec ((r, c), (s, d)) * star (ewfsInitVec ((r', c'), (s', d'))) *
-            (Mx (r', c') (r, c) * My (s', d') (s, d)) := by
-    unfold DensityOp.pureState
-    simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, Fintype.sum_prod_type,
-      vecMulVec_apply, Pi.star_apply, Matrix.kronecker_apply]
-  have htrR : ((DensityOp.pureState ewfsSpinVec ewfsSpinVec_norm).mat * (Ox ⊗ₖ Oy)).trace =
-      ∑ r : Fin 2, ∑ s : Fin 2, ∑ r' : Fin 2, ∑ s' : Fin 2,
-        ewfsSpinVec (r, s) * star (ewfsSpinVec (r', s')) * (Ox r' r * Oy s' s) := by
-    unfold DensityOp.pureState
-    simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, Fintype.sum_prod_type,
-      vecMulVec_apply, Pi.star_apply, Matrix.kronecker_apply]
-  rw [htrL, htrR]
-  refine Finset.sum_congr rfl fun r _ => ?_
-  rw [Finset.sum_eq_single 0]
-  · refine Finset.sum_congr rfl fun s _ => ?_
-    rw [Finset.sum_eq_single 0]
-    · refine Finset.sum_congr rfl fun r' _ => ?_
-      rw [Finset.sum_eq_single 0]
-      · refine Finset.sum_congr rfl fun s' _ => ?_
-        rw [Finset.sum_eq_single 0]
-        · simp [ewfsInitVec, hbx, hby]
-        · intro d' _ hd'; simp [ewfsInitVec, hd']
-        · intro h0; exact absurd (Finset.mem_univ 0) h0
-      · intro c' _ hc'
-        refine Finset.sum_eq_zero fun s' _ => Finset.sum_eq_zero fun d' _ => ?_
-        simp [ewfsInitVec, hc']
-      · intro h0; exact absurd (Finset.mem_univ 0) h0
-    · intro d _ hd
-      refine Finset.sum_eq_zero fun r' _ => Finset.sum_eq_zero fun c' _ =>
-        Finset.sum_eq_zero fun s' _ => Finset.sum_eq_zero fun d' _ => ?_
-      simp [ewfsInitVec, hd]
-    · intro h0; exact absurd (Finset.mem_univ 0) h0
-  · intro c _ hc
-    refine Finset.sum_eq_zero fun s _ => Finset.sum_eq_zero fun d _ =>
-      Finset.sum_eq_zero fun r' _ => Finset.sum_eq_zero fun c' _ =>
-        Finset.sum_eq_zero fun s' _ => Finset.sum_eq_zero fun d' _ => ?_
-    simp [ewfsInitVec, hc]
-  · intro h0; exact absurd (Finset.mem_univ 0) h0
+  rw [ewfsQuantumProb, corr_bipartitePOVMProb, ewfsLabState, DensityOp.conjUnitary,
+    DensityOp.trace_conjIsometry_mul, ewfsInitState, DensityOp.trace_conjIsometry_mul,
+    DensityOp.basisInclusion_compress, friendsUnitary, conjTranspose_kronecker,
+    ← mul_kronecker_mul, ← mul_kronecker_mul]
+  congr 3
+  ext i j
+  change (cnotᴴ * povmObs (superobserverPOVM x) * cnot) (i.1,0) (j.1,0) *
+    (cnotᴴ * povmObs (superobserverPOVM y) * cnot) (i.2,0) (j.2,0) = _
+  rw [cnot_heisenberg_block, cnot_heisenberg_block]
+  rfl
 
 lemma corr_ewfsQuantumProb_val (x y : Bool) :
     SOA.Bell.corr ewfsQuantumProb x y = (if x && y then -1 else 1) / Real.sqrt 2 := by
@@ -876,14 +712,17 @@ theorem quantum_violates_localFriendliness :
     chsh_ewfsQuantumProb, fun hLF => ?_⟩
   have hle := le_of_abs_le (localFriendliness22_chsh_le_two hLF true true)
   rw [chsh_ewfsQuantumProb] at hle
-  have : 1 < Real.sqrt 2 := by rw [Real.lt_sqrt (by norm_num)]; norm_num
-  linarith
+  linarith [Real.one_lt_sqrt_two]
 
 end FourQubitEWFS
 
 /-! ### Single-Friend Noncontextual Friendliness No-Go Theorem (`2502.02461`, Theorem 2) -/
 
 section NoncontextualFriendliness
+
+/-- Operational equivalence of the two procedures as tested by Bob's measurements. -/
+def OperationalEquivalence (p : SOA.Bell.Table) : Prop :=
+  ∀ y b, ∑ a, p false y a b = ∑ a, p true y a b
 
 /-- Single-friend **Noncontextual Friendliness** model (`2502.02461`, §IV, Theorem 2):
 Alice prepares `a : Bool` on qubit `S`, internal observer Charlie measures `c : Bool` unitarily on
@@ -902,7 +741,7 @@ structure NFModel (p : SOA.Bell.Table) where
   no_superdet : ∀ x y x' y' a c, ∑ b, Q x y a c b = ∑ b, Q x' y' a c b
   /-- Noncontextual Agency (`2502.02461`, Eq. 5): operational equivalence of `x = false` and
   `x = true` lifts to `P(c, b | x = false, y) = P(c, b | x = true, y)`. -/
-  nc_agency : ∀ y c b, ∑ a, Q false y a c b = ∑ a, Q true y a c b
+  nc_agency : OperationalEquivalence p → ∀ y c b, ∑ a, Q false y a c b = ∑ a, Q true y a c b
 
 /-- **Noncontextual Friendliness (`NoncontextualFriendliness p`)**: `p` admits a single-friend
 model satisfying AOE and Noncontextual Agency. -/
@@ -912,7 +751,7 @@ def NoncontextualFriendliness (p : SOA.Bell.Table) : Prop :=
 /-- **Gluing theorem for single-friend Noncontextual Friendliness**: via Fine's Proposition (1)
 (`SOA.Bell.glue`), `Q(a, c, b | 1, 0)` and `Q(a, c, b | 1, 1)` glue along their common `(c, a)`
 marginal to yield a global joint distribution `SOA.Bell.IsGlobalJoint p J`. -/
-theorem noncontextualFriendliness_isGlobalJoint {p : SOA.Bell.Table} (M : NFModel p) :
+theorem noncontextualFriendliness_isGlobalJoint {p : SOA.Bell.Table} (M : NFModel p) (he : OperationalEquivalence p) :
     ∃ J, SOA.Bell.IsGlobalJoint p J ∧ SOA.Bell.IsBehaviour p := by
   let T₀ : Bool → Bool → Bool → ℝ := fun b₀ c a => M.Q true false a c b₀
   let T₁ : Bool → Bool → Bool → ℝ := fun b₁ c a => M.Q true true a c b₁
@@ -931,11 +770,11 @@ theorem noncontextualFriendliness_isGlobalJoint {p : SOA.Bell.Table} (M : NFMode
     · rw [SOA.Bell.jointMarg_ff]
       have h1 : ∀ a, ∑ b₁, J u a v b₁ = T₀ v u a :=
         fun a => SOA.Bell.glue_marg_left hT₀ hTR₀ hTR₁ v u a
-      simp_rw [h1, T₀, ← M.nc_agency false u v, M.emp_false false u v]
+      simp_rw [h1, T₀, ← M.nc_agency he false u v, M.emp_false false u v]
     · rw [SOA.Bell.jointMarg_ft]
       have h1 : ∀ a, ∑ b₀, J u a b₀ v = T₁ v u a :=
         fun a => SOA.Bell.glue_marg_right hT₁ hTR₀ hTR₁ v u a
-      simp_rw [h1, T₁, ← M.nc_agency true u v, M.emp_false true u v]
+      simp_rw [h1, T₁, ← M.nc_agency he true u v, M.emp_false true u v]
     · rw [SOA.Bell.jointMarg_tf]
       have h1 : ∀ c, ∑ b₁, J c u v b₁ = T₀ v c u :=
         fun c => SOA.Bell.glue_marg_left hT₀ hTR₀ hTR₁ v c u
@@ -961,13 +800,45 @@ theorem noncontextualFriendliness_isGlobalJoint {p : SOA.Bell.Table} (M : NFMode
         exact M.sum_one true y
   exact ⟨J, ⟨hJ_nonneg, hJ_marg⟩, hb⟩
 
-/-- **Single-friend Noncontextual Friendliness implies all eight CHSH inequalities `|chsh| ≤ 2`.** -/
+/-- For operationally equivalent binary procedures, a joint law of the four potential
+outcomes gives the single-friend model by marginalizing the unused Bob outcome. -/
+theorem noncontextualFriendliness_iff_isLocal {p : SOA.Bell.Table} (he : OperationalEquivalence p) :
+    NoncontextualFriendliness p ↔ SOA.Bell.IsLocal p := by
+  constructor
+  · rintro ⟨M⟩
+    obtain ⟨J, hJ, hb⟩ := noncontextualFriendliness_isGlobalJoint M he
+    exact isLocal_of_globalJoint hb hJ
+  · intro h
+    obtain ⟨M⟩ := isLocal_implies_localFriendliness22 h
+    obtain ⟨hJ, hp⟩ := M.subtable_isGlobalJoint true true
+    rw [LFModel.subtable_bool] at hp
+    let J c a b d := M.P true true a d c b
+    let Q (_ : Bool) (y : Bool) (a c b : Bool) := if y then ∑ d, J c a d b else ∑ d, J c a b d
+    have hsum y a c : ∑ b, Q true y a c b = ∑ b, ∑ d, J c a b d := by
+      cases y
+      · rfl
+      · change (∑ b, ∑ d, J c a d b) = _
+        rw [Finset.sum_comm]
+    refine ⟨⟨Q, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ => rfl⟩⟩
+    · intro x y a c b; cases y <;> simp only [Q, J, Bool.false_eq_true, ↓reduceIte]
+      · exact Finset.sum_nonneg fun d _ => hJ c a b d
+      · exact Finset.sum_nonneg fun d _ => hJ c a d b
+    · intro x y
+      change ∑ a, ∑ c, ∑ b, Q true y a c b = 1
+      simp_rw [hsum]
+      simpa [J, Fintype.sum_bool, add_comm, add_left_comm, add_assoc] using M.sum_one true true
+    · intro y c b; cases y <;> simp [hp, Q, J, SOA.Bell.jointMarg_ff, SOA.Bell.jointMarg_ft]
+    · intro y a b; cases y <;> simp [hp, Q, J, SOA.Bell.jointMarg_tf, SOA.Bell.jointMarg_tt]
+    · intro x y x' y' a c; exact (hsum y a c).trans (hsum y' a c).symm
+
+theorem noncontextualFriendliness_iff_localFriendliness22 {p : SOA.Bell.Table} (he : OperationalEquivalence p) :
+    NoncontextualFriendliness p ↔ LocalFriendliness22 p :=
+  (noncontextualFriendliness_iff_isLocal he).trans localFriendliness22_iff_isLocal.symm
+
+/-- With two settings on each side the single-friend model obeys every CHSH bound. -/
 theorem noncontextualFriendliness_chsh_le_two {p : SOA.Bell.Table}
-    (hNF : NoncontextualFriendliness p) (u v : Bool) : |SOA.Bell.chsh p u v| ≤ 2 := by
-  obtain ⟨M⟩ := hNF
-  obtain ⟨J, hJ, hb⟩ := noncontextualFriendliness_isGlobalJoint M
-  have hns : SOA.Bell.NoSignalling p := hJ.2 ▸ SOA.Bell.noSignalling_jointMarg J
-  exact (SOA.Bell.exists_isGlobalJoint_iff_chsh hb hns).1 ⟨J, hJ⟩ u v
+    (he : OperationalEquivalence p) (hNF : NoncontextualFriendliness p) (u v : Bool) : |SOA.Bell.chsh p u v| ≤ 2 :=
+  localFriendliness22_chsh_le_two ((noncontextualFriendliness_iff_localFriendliness22 he).mp hNF) u v
 
 /-- Real vector of initial pure state `|±⟩_S ⊗ |0⟩_C` on `Lab = S × C` for Alice's preparation
 `a : Bool`. -/
@@ -1000,11 +871,7 @@ Alice prepares `a ∈ {false, true}` uniformly (`1/2` each), Charlie applies `cn
 noncomputable def nfQuantumProb : SOA.Bell.Table := fun x y outA b =>
   if x then
     (1 / 2 : ℝ) * bornProb (nfPostCharlie outA)
-      ⟨fun b' => cnot * (rotQubitPOVM y b' ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ,
-       fun b' => (((rotQubitPOVM y).posSemidef b').kronecker PosSemidef.one).mul_mul_conjTranspose_same cnot,
-       by
-        simp only [← Finset.sum_mul, ← Finset.mul_sum, ← sum_kronecker,
-          (rotQubitPOVM y).sum_eq_one, one_kronecker_one, mul_one, cnot_unitary]⟩ b
+      (((rotQubitPOVM y).liftLeft (Fin 2)).conjUnitary cnot cnot_unitary) b
   else
     ∑ a : Bool, (1 / 2 : ℝ) *
       bornProb (nfPostCharlie a) ((rotQubitPOVM y).kronecker zQubitPOVM) (b, outA)
@@ -1074,24 +941,12 @@ lemma nfQuantumProb_true_eq (y outA b : Bool) :
       (1 / 4 : ℝ) *
         (1 + (if y then -1 else 1) * SOA.Bell.sgn outA * SOA.Bell.sgn b / Real.sqrt 2) := by
   have hrot := rotQubitPOVM_apply y b
-  simp only [nfQuantumProb, ↓reduceIte, bornProb, nfPostCharlie, DensityOp.conjUnitary_mat]
-  have hcancel :
-      cnot * (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat * cnotᴴ *
-        (cnot * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ) =
-      cnot * ((DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat *
-        (cnot * cnot) * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ))) * cnotᴴ := by
-    rw [cnot_conjTranspose]; noncomm_ring
-  have htr :
-      (cnot * (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat * cnotᴴ *
-        (cnot * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ)).trace =
-      ((DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat *
-        (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ))).trace := by
-    rw [hcancel, cnot_mul_self, mul_one, Matrix.trace_mul_comm (cnot * _) cnotᴴ,
-      ← Matrix.mul_assoc, cnot_conjTranspose, cnot_mul_self, one_mul]
+  simp only [nfQuantumProb, ↓reduceIte, nfPostCharlie, bornProb_conjUnitary]
+  simp only [bornProb, POVM.liftLeft]
   have hpure : (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat =
       (vecMulVec (nfPrepVecReal outA) (nfPrepVecReal outA)).map Complex.ofRealHom := by
     unfold nfPrepVec; exact pureState_mat_ofReal _ _
-  rw [htr, hpure, hrot, ← map_ofReal_one (Fin 2), map_ofReal_kronecker,
+  rw [hpure, hrot, ← map_ofReal_one (Fin 2), map_ofReal_kronecker,
     ← Matrix.map_mul, trace_re_map_ofReal]
   have hsq2 : ((Real.sqrt 2)⁻¹) ^ 2 = (2⁻¹ : ℝ) := by
     rw [inv_pow, Real.sq_sqrt (by norm_num)]
@@ -1146,16 +1001,17 @@ operational equivalence of `x = 0` and `x = 1` yet achieves `chsh = 2√2 > 2`, 
 `NoncontextualFriendliness`. -/
 theorem quantum_violates_noncontextualFriendliness :
     SOA.Bell.IsBehaviour nfQuantumProb ∧
-      (∀ y b, ∑ outA, nfQuantumProb false y outA b = ∑ outA, nfQuantumProb true y outA b) ∧
+      OperationalEquivalence nfQuantumProb ∧
       SOA.Bell.chsh nfQuantumProb true true = 2 * Real.sqrt 2 ∧
       ¬ NoncontextualFriendliness nfQuantumProb := by
-  refine ⟨nfQuantumProb_isBehaviour,
-    fun y b => by obtain ⟨h0, h1⟩ := nfQuantumProb_operational_equiv y b; linarith,
-    chsh_nfQuantumProb, fun hNF => ?_⟩
-  have hle := le_of_abs_le (noncontextualFriendliness_chsh_le_two hNF true true)
+  have he : OperationalEquivalence nfQuantumProb := by
+    intro y b
+    obtain ⟨h₀, h₁⟩ := nfQuantumProb_operational_equiv y b
+    exact h₀.trans h₁.symm
+  refine ⟨nfQuantumProb_isBehaviour, he, chsh_nfQuantumProb, fun hNF => ?_⟩
+  have hle := le_of_abs_le (noncontextualFriendliness_chsh_le_two he hNF true true)
   rw [chsh_nfQuantumProb] at hle
-  have : 1 < Real.sqrt 2 := by rw [Real.lt_sqrt (by norm_num)]; norm_num
-  linarith
+  linarith [Real.one_lt_sqrt_two]
 
 end NoncontextualFriendliness
 
@@ -1164,6 +1020,7 @@ end SOA.Quantum
 #print axioms SOA.Quantum.LFModel.subtable_isGlobalJoint
 #print axioms SOA.Quantum.localFriendliness_subtable_chsh_le_two
 #print axioms SOA.Quantum.isBellLocal_implies_localFriendliness
+#print axioms SOA.Quantum.noncontextualFriendliness_iff_isLocal
 #print axioms SOA.Quantum.localFriendliness22_iff_isLocal
 #print axioms SOA.Quantum.strict_hierarchy_localFriendliness
 #print axioms SOA.Quantum.exists_lfModel22_not_factorisable

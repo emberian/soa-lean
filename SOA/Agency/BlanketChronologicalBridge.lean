@@ -2,12 +2,14 @@ import SOA.Agency.MarkovBlanket
 import SOA.Agency.Chronological
 import SOA.Bounded.Dist
 
+set_option autoImplicit false
+
 /-!
 # Bridge: Dynamical Markov Blankets, Chronological Agency (`ξ^AI`), and Bounded Information
 
 This module unifies active-inference dynamical Markov blankets (`SOA.Agency.MarkovBlanket`),
 chronological agency (`SOA.Agency.Chronological`), and finite-alphabet information functionals
-(`SOA.Bounded.Dist`), with zero quantum matrix or PRG/OWP dependencies:
+(`SOA.Bounded.Dist`).
 
 1. **Variational Free Energy (`SOA.Agency`) ↔ Bounded Information (`SOA.Bounded`)**:
    * `klDiv_eq_log_two_mul_klDiv2` and `klDiv2_eq_klDiv_div_log_two`: exact conversion between
@@ -112,7 +114,7 @@ theorem variationalFreeEnergy_bits_add_shannon_eq_posterior_crossEntropy
       SOA.Bounded.crossEntropy Q (bayesPosterior P s) -
         Real.logb 2 (modelEvidence P s) := by
   have hpost_pos : ∀ e, 0 < Q.pmf e → 0 < bayesPosterior P s e :=
-    fun e _ => bayesPosterior_pos hP_pos Q.sum_eq_one s e
+    fun e _ => have : Nonempty Ext := ⟨e⟩; bayesPosterior_pos hP_pos s e
   have hce := SOA.Bounded.crossEntropy_eq_shannon_add_kl Q hpost_pos
   have hvfe := variationalFreeEnergy_div_log_two_eq_klDiv2_sub_logb hP_pos Q hQ_pos s
   linarith

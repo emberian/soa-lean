@@ -1,5 +1,6 @@
 import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Search.Levin
+import SOA.Solomonoff.Tactic
 
 set_option autoImplicit false
 
@@ -35,6 +36,38 @@ def treeCode : Code → List Bool
   | .comp cf cg => [true, false, true] ++ treeCode cf ++ treeCode cg
   | .prec cf cg => [true, true, false] ++ treeCode cf ++ treeCode cg
   | .rfind' cf => [true, true, true] ++ treeCode cf
+
+theorem computable_treeCode : Computable treeCode := by
+  have hcat (tag : List Bool) :
+      Computable₂ fun (_ : Code) (p : Code × Code × List Bool × List Bool) =>
+        tag ++ p.2.2.1 ++ p.2.2.2 := by
+    computable_tac
+  have h := Code.computable_recOn (α := Code) (σ := List Bool) Computable.id
+    (Computable.const [false, false, false])
+    (Computable.const [false, false, true])
+    (Computable.const [false, true, false])
+    (Computable.const [false, true, true])
+    (hcat [true, false, false])
+    (hcat [true, false, true])
+    (hcat [true, true, false])
+    (show Computable₂ fun (_ : Code) (p : Code × List Bool) =>
+      [true, true, true] ++ p.2 by computable_tac)
+  refine h.of_eq fun c => ?_
+  dsimp only [id]
+  induction c with
+  | zero | succ | left | right => rfl
+  | pair cf cg ihf ihg =>
+    dsimp only [treeCode]
+    rw [ihf, ihg]
+  | comp cf cg ihf ihg =>
+    dsimp only [treeCode]
+    rw [ihf, ihg]
+  | prec cf cg ihf ihg =>
+    dsimp only [treeCode]
+    rw [ihf, ihg]
+  | rfind' cf ihf =>
+    dsimp only [treeCode]
+    rw [ihf]
 
 /-- Prefix-free bit length of a `Nat.Partrec.Code`. -/
 def codeLen (c : Code) : ℕ := (treeCode c).length

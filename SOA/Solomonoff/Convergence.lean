@@ -125,6 +125,18 @@ def words (α : Type) [Fintype α] [DecidableEq α] : ℕ → Finset (List α)
         simp at hx
       refine ⟨x.dropLast, x.getLast hne, ih.2 (by simp [hx]), List.dropLast_concat_getLast hne⟩
 
+theorem words_one : words α 1 = Finset.univ.map
+    ⟨fun p : α => [p], fun ⦃p q⦄ h => by simpa using h⟩ := by
+  ext l
+  simp only [mem_words, Finset.mem_map, Finset.mem_univ, true_and]
+  constructor
+  · intro hl
+    rcases l with _ | ⟨p, _ | _⟩
+    · simp at hl
+    · exact ⟨p, rfl⟩
+    · simp at hl
+  · rintro ⟨p, rfl⟩; rfl
+
 theorem card_words (n : ℕ) : (words α n).card = Fintype.card α ^ n := by
   induction n with
   | zero => simp

@@ -31,6 +31,12 @@ scoped instance instFintypeBitVec (n : ℕ) : Fintype (BitVec n) :=
 @[simp] theorem card_bitVec (n : ℕ) : Fintype.card (BitVec n) = 2 ^ n := by
   rw [Fintype.card_congr (bitVecEquivFin n), Fintype.card_fin]
 
+/-- Summing a function over the diagonal of a finite square counts each index once. -/
+theorem sum_diag_filter {α : Type*} [Fintype α] [DecidableEq α] {R : Type*} [AddCommMonoid R] (f : α × α → R) :
+    ∑ p ∈ (univ.filter fun p : α × α => p.1 = p.2), f p = ∑ a, f (a, a) := by
+  rw [Finset.sum_filter, Fintype.sum_prod_type]
+  simp
+
 /-- A probability mass function on a finite type `α`. -/
 structure Dist (α : Type*) [Fintype α] where
   pmf : α → ℝ
@@ -43,6 +49,21 @@ variable {α β : Type*} [Fintype α] [Fintype β]
 
 /-- Probability of a finite event `S : Finset α` under `X`. -/
 def probSet (X : Dist α) (S : Finset α) : ℝ := ∑ x ∈ S, X.pmf x
+
+/-- Twice the signed difference on any event is bounded by the ℓ¹ distance. -/
+theorem two_mul_probSet_sub_le_l1 (P Q : Dist α) (S : Finset α) :
+    2 * (P.probSet S - Q.probSet S) ≤ ∑ x, |P.pmf x - Q.pmf x| := by
+  classical
+  have h (A : Finset α) (X Y : Dist α) :
+      X.probSet A - Y.probSet A ≤ ∑ x ∈ A, |X.pmf x - Y.pmf x| := by
+    rw [probSet, probSet, ← Finset.sum_sub_distrib]
+    exact Finset.sum_le_sum fun _ _ => le_abs_self _
+  have compl (X : Dist α) : X.probSet S + X.probSet Sᶜ = 1 :=
+    (S.sum_add_sum_compl X.pmf).trans X.sum_eq_one
+  have hneg := h Sᶜ Q P
+  simp_rw [abs_sub_comm (Q.pmf _) (P.pmf _)] at hneg
+  rw [← S.sum_add_sum_compl]
+  linarith [h S P Q, compl P, compl Q]
 
 /-- Expected value `E_{x ~ X}[f x]`. -/
 def expect (X : Dist α) (f : α → ℝ) : ℝ := ∑ x, X.pmf x * f x

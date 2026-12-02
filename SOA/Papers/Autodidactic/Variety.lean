@@ -61,23 +61,14 @@ can be achieved with this definition." For the GraphWave variety (114) it says t
 * `variety_example6_eq_max`: **non-vacuity**, an explicit graph on 6 nodes attains the maximum.
 * `tendsto_maxVarietyFraction_one`: **asymptotic maximal variety** — `Tendsto maxVarietyFraction
   atTop (𝓝 1)`, proving the paper's numerical observation for `G(N, 1/2)`.
-* `incompressible_graph_fraction_ge`, `eventually_maxVariety_incompressible_fraction_gt`,
-  `KP_encodeGraph_pathGraph_le`, `sophisticatedVariety`: **sophisticated variety** — at least
-  `1 - 2^{-d}` of labelled graphs on `N` nodes have prefix Kolmogorov complexity
-  `KP(G) ≥ N.choose 2 - d` (so typical maximal-variety graphs are algorithmically incompressible
-  white noise), whereas structured graph families (`pathGraph N`) have `KP(G) ≤ O(log N)` and
-  positive variety; gating variety by bounded description complexity separates structured graphs
-  from random Erdős–Rényi noise.
-* `soph_encodeGraph_le_nine_of_incompressible`, `eventually_maxVariety_low_soph_fraction_gt`,
-  `typedGraphSoph`, `eventually_maxVariety_low_typedGraphSoph_fraction_gt`: **parameter-free
-  Koppel sophistication of graphs** — without any user-chosen complexity budget `B`, and at a fixed
-  `N`-independent significance constant `c`, at least `1 - 2^{-d}` of all labelled graphs on
-  `Fin N` (and eventually strictly more than `1 - 2 * 2^{-d}` of all maximal-variety graphs
-  `variety G = N.choose 2`) have intrinsic two-part Koppel sophistication `soph V c (encodeGraph G) ≤ 9`
-  and typed `N`-vertex graph ensemble sophistication
-  `typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + O(1) = O(log N)` (sharp up to `O(log N)` by
-  `unbounded_KP_of_isTotalGraphModel`), proving that naive variety maximization selects lawless
-  white noise even under parameter-free two-part MDL sophistication.
+* `incompressible_graph_fraction_ge` gives a Kraft bound on compressible graphs.
+  `KP_encodeGraph_pathGraph_le` gives an explicit family with logarithmic complexity and
+  positive variety.
+* For incompressible edge strings the identity model witnesses constant sophistication.
+  Requiring the model to output an `N`-vertex graph on every input costs at most
+  `N.size + 2 * N.size.size + O(1)` for a fraction at least `1 - 2⁻ᵈ` of all labelled graphs.
+  Eventually more than `1 - 2 · 2⁻ᵈ` of **all labelled graphs** simultaneously attain
+  maximum variety and satisfy this model bound.
 
 ## Fidelity
 
@@ -97,6 +88,11 @@ can be achieved with this definition." For the GraphWave variety (114) it says t
   unrooted isomorphism and sums over pairs. We formalise the Autodidactic definition.
 * **Negative test**: `variety_lt_max_two` shows the maximum is not attained for every `N`.
 * **Non-vacuity**: `variety_example6_eq_max`.
+
+* The limit theorem proves the numerical observation for the labelled uniform ensemble.
+  The prefix-complexity and Koppel sophistication bounds are further consequences of
+  counting descriptions. The typed bound uses a total model with a prescribed output range.
+  Its sharpness theorem rules out a uniform constant across vertex counts.
 
 ## Bibliography
 
@@ -292,29 +288,43 @@ theorem variety_lt_max_two (G : SimpleGraph (Fin 2)) : variety G < (2 : ℕ).cho
 
 /-! ### Counting labelled graphs -/
 
-/-- Labelled simple graphs on `V` are the subsets of the non-diagonal unordered pairs. -/
-def simpleGraphEquivSet (V : Type*) :
-    SimpleGraph V ≃ Set {e : Sym2 V // ¬ e.IsDiag} where
-  toFun G := {e | e.1 ∈ G.edgeSet}
-  invFun s := SimpleGraph.fromEdgeSet {e | ∃ h : ¬ e.IsDiag, (⟨e, h⟩ : {e : Sym2 V // ¬ e.IsDiag}) ∈ s}
+/-- Non-diagonal unordered vertex pairs on `Fin N`, the edge slots of a simple graph. -/
+abbrev EdgeSlot (N : ℕ) := {e : Sym2 (Fin N) // ¬ e.IsDiag}
+
+theorem card_edgeSlot (N : ℕ) : Fintype.card (EdgeSlot N) = N.choose 2 := by
+  rw [Sym2.card_subtype_not_diag, Fintype.card_fin]
+
+open Classical in
+/-- The adjacency bit at an unordered pair, including the zero diagonal. -/
+noncomputable def edgeBit {V : Type*} (G : SimpleGraph V) (e : Sym2 V) : Bool :=
+  decide (e ∈ G.edgeSet)
+
+@[simp] theorem edgeBit_mk {V : Type*} (G : SimpleGraph V) (a b : V) :
+    edgeBit G s(a, b) = @decide (G.Adj a b) (Classical.propDecidable _) := by
+  classical
+  simp [edgeBit]
+
+open Classical in
+/-- The independent coordinates of a labelled simple graph are its non-diagonal bits. -/
+noncomputable def graphEquivFun (N : ℕ) : SimpleGraph (Fin N) ≃ (EdgeSlot N → Bool) where
+  toFun G e := edgeBit G e.1
+  invFun f := SimpleGraph.fromEdgeSet {e | ∃ h : ¬ e.IsDiag, f ⟨e, h⟩ = true}
   left_inv G := by
     ext a b
-    simp only [SimpleGraph.fromEdgeSet_adj, Set.mem_ofPred_eq, SimpleGraph.mem_edgeSet]
-    constructor
-    · rintro ⟨⟨_, h⟩, _⟩; exact h
-    · intro h; exact ⟨⟨by simpa using h.ne, h⟩, h.ne⟩
-  right_inv s := by
-    ext ⟨e, he⟩
-    simp only [Set.mem_ofPred_eq, SimpleGraph.edgeSet_fromEdgeSet, Set.mem_sdiff]
-    constructor
-    · rintro ⟨⟨_, h⟩, _⟩; exact h
-    · intro h; exact ⟨⟨he, h⟩, he⟩
+    simp only [SimpleGraph.fromEdgeSet_adj, Set.mem_ofPred_eq, edgeBit_mk, decide_eq_true_eq]
+    exact ⟨fun h => h.1.2, fun h => ⟨⟨by simpa using h.ne, h⟩, h.ne⟩⟩
+  right_inv f := by
+    funext ⟨e, he⟩
+    simp [edgeBit, SimpleGraph.edgeSet_fromEdgeSet, he]
 
-/-- There are `2 ^ (N choose 2)` labelled simple graphs on `N` vertices. -/
+theorem graphEquivFun_adj {N : ℕ} (G : SimpleGraph (Fin N)) {a b : Fin N} (hab : a ≠ b) :
+    graphEquivFun N G ⟨s(a, b), by simpa using hab⟩ = true ↔ G.Adj a b := by
+  change edgeBit G s(a, b) = true ↔ _
+  simp
+
 theorem card_simpleGraph_fin (N : ℕ) : Fintype.card (SimpleGraph (Fin N)) = 2 ^ N.choose 2 := by
   classical
-  rw [Fintype.card_congr (simpleGraphEquivSet (Fin N)), Fintype.card_set,
-    Sym2.card_subtype_not_diag, Fintype.card_fin]
+  rw [Fintype.card_congr (graphEquivFun N), Fintype.card_fun, Fintype.card_bool, card_edgeSlot]
 
 open Classical in
 /-- The fraction of labelled graphs on `N` vertices whose variety is maximal. -/
@@ -371,35 +381,6 @@ end Example
 section AsymptoticVariety
 
 open Filter Topology
-
-/-- Non-diagonal unordered vertex pairs on `Fin N`, the edge slots of a simple graph. -/
-abbrev EdgeSlot (N : ℕ) := {e : Sym2 (Fin N) // ¬ e.IsDiag}
-
-theorem card_edgeSlot (N : ℕ) : Fintype.card (EdgeSlot N) = N.choose 2 := by
-  rw [Sym2.card_subtype_not_diag, Fintype.card_fin]
-
-/-- Bijection between labelled graphs on `Fin N` and Boolean assignments to edge slots. -/
-noncomputable def graphEquivFun (N : ℕ) : SimpleGraph (Fin N) ≃ (EdgeSlot N → Bool) :=
-  (simpleGraphEquivSet (Fin N)).trans
-    { toFun := fun s e => @decide (e ∈ s) (Classical.propDecidable _)
-      invFun := fun f => {e | f e = true}
-      left_inv := fun s => by
-        ext e
-        simp only [Set.mem_ofPred_eq]
-        by_cases h : e ∈ s <;> simp [h]
-      right_inv := fun f => by
-        funext e
-        simp only [Set.mem_ofPred_eq]
-        by_cases h : f e = true
-        · rw [@decide_eq_true (f e = true) (Classical.propDecidable _) h, h]
-        · rw [@decide_eq_false (f e = true) (Classical.propDecidable _) h,
-            Bool.eq_false_iff.2 h] }
-
-theorem graphEquivFun_adj {N : ℕ} (G : SimpleGraph (Fin N)) {a b : Fin N} (hab : a ≠ b) :
-    graphEquivFun N G ⟨s(a, b), by simpa using hab⟩ = true ↔ G.Adj a b := by
-  dsimp [graphEquivFun, simpleGraphEquivSet]
-  rw [@decide_eq_true_eq _ (Classical.propDecidable _)]
-  simp [SimpleGraph.mem_edgeSet]
 
 /-- Outside vertices `Fin N \ {u, v}`. -/
 def outsideVerts {N : ℕ} (u v : Fin N) : Finset (Fin N) :=
@@ -859,7 +840,7 @@ private theorem second_term_le_half_pow {N : ℕ} (hN : 370 ≤ N) :
         rw [pow_add ((1 / 2 : ℝ)), ← mul_assoc, ← mul_pow]
         norm_num
 
-private theorem first_term_le_three_fourths {N : ℕ} (_hN : 2 ≤ N) :
+private theorem first_term_le_three_fourths {N : ℕ} :
     let k := (N - 2) / 8
     (2 : ℝ) ^ k * (7 / 8 : ℝ) ^ (N - 2) ≤ (3 / 4 : ℝ) ^ k := by
   intro k
@@ -881,7 +862,7 @@ theorem maxVarietyFraction_le_one (N : ℕ) : maxVarietyFraction N ≤ 1 := by
   rw [div_le_one hpos]
   exact_mod_cast Finset.card_filter_le _ _
 
-theorem one_sub_maxVarietyFraction_le {N : ℕ} (hN : 370 ≤ N) :
+private theorem one_sub_maxVarietyFraction_le {N : ℕ} (hN : 370 ≤ N) :
     let k := (N - 2) / 8
     1 - maxVarietyFraction N ≤ (N : ℝ) ^ 2 * (3 / 4 : ℝ) ^ k + (1 / 2 : ℝ) ^ k := by
   classical
@@ -946,7 +927,7 @@ theorem one_sub_maxVarietyFraction_le {N : ℕ} (hN : 370 ≤ N) :
           ((3 / 4 : ℝ) ^ k + (2 : ℝ) ^ N * (N : ℝ) ^ k * (1 / 2 : ℝ) ^ k.choose 2) := by
         refine Finset.sum_le_sum fun p hp => add_le_add ?_ (badIso_fraction_le N k p.1 p.2)
         have huv : p.1 ≠ p.2 := (Finset.mem_filter.1 hp).2
-        exact (badDiff_fraction_le huv k).trans (first_term_le_three_fourths (by omega))
+        exact (badDiff_fraction_le huv k).trans first_term_le_three_fourths
     _ = pairsNe.card *
           ((3 / 4 : ℝ) ^ k + (2 : ℝ) ^ N * (N : ℝ) ^ k * (1 / 2 : ℝ) ^ k.choose 2) := by
         rw [Finset.sum_const, nsmul_eq_mul]
@@ -1007,9 +988,9 @@ theorem tendsto_maxVarietyFraction_one : Tendsto maxVarietyFraction atTop (𝓝 
 
 end AsymptoticVariety
 
-/-! ### Sophisticated Variety: separating algorithmic structure from Erdős–Rényi noise -/
+/-! ### Prefix Complexity and Koppel Sophistication of Graphs -/
 
-section SophisticatedVariety
+section GraphComplexityAndSophistication
 
 open Filter Topology SOA.Solomonoff
 
@@ -1069,7 +1050,7 @@ private theorem sum_range_sub_succ (N : ℕ) :
 open Classical in
 /-- Canonical `N.choose 2`-bit encoding of a labelled simple graph on `Fin N`. -/
 noncomputable def encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) : List Bool :=
-  (pairsLtList N).map fun p => decide (G.Adj p.1 p.2)
+  (pairsLtList N).map fun p => edgeBit G s(p.1, p.2)
 
 @[simp] theorem length_encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) :
     (encodeGraph G).length = N.choose 2 := by
@@ -1079,33 +1060,14 @@ theorem encodeGraph_injective (N : ℕ) :
     Function.Injective (encodeGraph (N := N)) := by
   classical
   intro G₁ G₂ h
+  have bits := List.map_inj_left.mp h
+  have fwd {a b : Fin N} (hab : a < b) : G₁.Adj a b ↔ G₂.Adj a b := by
+    simpa using bits (a, b) (mem_pairsLtList.mpr hab)
   ext a b
-  rcases lt_trichotomy a b with hab | rfl | hba
-  · have hmem : (a, b) ∈ pairsLtList N := mem_pairsLtList.2 hab
-    obtain ⟨k, hk, hget⟩ := List.getElem_of_mem hmem
-    have h1 := congrArg (fun l : List Bool => l[k]?) h
-    simp only [encodeGraph, List.getElem?_map, List.getElem?_eq_getElem hk, hget,
-      Option.map_some, Option.some.injEq, decide_eq_decide] at h1
-    exact h1
-  · simp [SimpleGraph.irrefl]
-  · have hmem : (b, a) ∈ pairsLtList N := mem_pairsLtList.2 hba
-    obtain ⟨k, hk, hget⟩ := List.getElem_of_mem hmem
-    have h1 := congrArg (fun l : List Bool => l[k]?) h
-    simp only [encodeGraph, List.getElem?_map, List.getElem?_eq_getElem hk, hget,
-      Option.map_some, Option.some.injEq, decide_eq_decide] at h1
-    exact ⟨fun ha => (h1.1 ha.symm).symm, fun ha => (h1.2 ha.symm).symm⟩
-
-open Classical in
-/-- **Sophisticated (complexity-budgeted) variety**: Barbour–Smolin variety gated by prefix
-Kolmogorov complexity budget `B` (`if KP(encodeGraph G) ≤ B then variety G else 0`).
-
-Note: this functional is *complexity-budgeted variety* (`variety` restricted to descriptions of
-length `≤ B`), distinct from Koppel–Mota two-part sophistication (`soph` / `timeSoph` in
-`SOA.Bounded.SophisticationDepth`), which measures the length of the minimal *total* model half of a
-two-part code. -/
-noncomputable def sophisticatedVariety (V : PrefixMachine (List Bool)) (B : ℕ) {N : ℕ}
-    (G : SimpleGraph (Fin N)) : ℝ :=
-  if V.KP (encodeGraph G) ≤ B then variety G else 0
+  rcases lt_trichotomy a b with h | rfl | h
+  · exact fwd h
+  · simp
+  · simpa only [G₁.adj_comm a b, G₂.adj_comm a b] using fwd h
 
 open Classical in
 /-- Fraction of labelled graphs on `Fin N` that are `d`-incompressible (`KP(G) + d ≥ N.choose 2`). -/
@@ -1167,7 +1129,7 @@ private theorem graph_fraction_ge_of_compl_card_lt {N d : ℕ}
 open Classical in
 /-- Generic asymptotic intersection bound combining `tendsto_maxVarietyFraction_one` with any graph
 property holding on at least `1 - 2^{-d}` of `SimpleGraph (Fin N)`. -/
-private theorem eventually_maxVariety_and_fraction_gt {d : ℕ} (_hd : 1 ≤ d)
+private theorem eventually_maxVariety_and_fraction_gt {d : ℕ}
     (P : ∀ N : ℕ, SimpleGraph (Fin N) → Prop) [∀ N, DecidablePred (P N)]
     (hP : ∀ N : ℕ, 1 - (2 : ℝ)⁻¹ ^ d ≤
       (((univ.filter (P N)).card : ℝ) / (Fintype.card (SimpleGraph (Fin N)) : ℝ))) :
@@ -1215,61 +1177,19 @@ theorem incompressible_graph_fraction_ge (V : PrefixMachine (List Bool)) (d N : 
 
 open Classical in
 /-- **Naive maximal variety is dominated by algorithmically incompressible white noise.**
-For every prefix machine `V` and slack `d ≥ 1`, eventually more than `1 - 2 * 2^{-d}` of all
+For every prefix machine `V` and slack `d`, eventually more than `1 - 2 * 2^{-d}` of all
 labelled graphs on `Fin N` *simultaneously* achieve maximal Barbour–Smolin variety
 (`variety G = N.choose 2`) and require `KP(encodeGraph G) ≥ N.choose 2 - d` bits to describe. -/
 theorem eventually_maxVariety_incompressible_fraction_gt (V : PrefixMachine (List Bool))
-    {d : ℕ} (hd : 1 ≤ d) :
+    {d : ℕ} :
     ∀ᶠ N in atTop,
       1 - 2 * (2 : ℝ)⁻¹ ^ d <
         (((univ.filter fun G : SimpleGraph (Fin N) =>
             variety G = N.choose 2 ∧ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d).card : ℝ) /
           (Fintype.card (SimpleGraph (Fin N)) : ℝ)) :=
-  eventually_maxVariety_and_fraction_gt hd
+  eventually_maxVariety_and_fraction_gt (d := d)
     (fun N G => (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d)
     (fun N => incompressible_graph_fraction_ge V d N)
-
-open Classical in
-/-- **Under sub-quadratic complexity budgets `B(N)` (`N.choose 2 - B(N) → ∞`), random graphs have
-zero sophisticated variety asymptotically almost surely**, contrasting `maxVarietyFraction → 1`. -/
-theorem tendsto_sophisticatedVariety_pos_fraction_zero (V : PrefixMachine (List Bool))
-    (B : ℕ → ℕ) (hB : Tendsto (fun N => N.choose 2 - B N) atTop atTop) :
-    Tendsto (fun N =>
-      (((univ.filter fun G : SimpleGraph (Fin N) =>
-          0 < sophisticatedVariety V (B N) G).card : ℝ) /
-        (Fintype.card (SimpleGraph (Fin N)) : ℝ))) atTop (𝓝 0) := by
-  have hhalf : Tendsto (fun k : ℕ => (1 / 2 : ℝ) ^ k) atTop (𝓝 0) :=
-    tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (hhalf.comp hB) ?_ ?_
-  · filter_upwards with N; positivity
-  · filter_upwards [hB.eventually_ge_atTop 1] with N hgap
-    have hpos : (0 : ℝ) < Fintype.card (SimpleGraph (Fin N)) := by
-      rw [card_simpleGraph_fin]; positivity
-    have hsub : (univ.filter fun G : SimpleGraph (Fin N) => 0 < sophisticatedVariety V (B N) G) ⊆
-        univ.filter fun G : SimpleGraph (Fin N) => V.KP (encodeGraph G) ≤ B N := by
-      intro G hG
-      have h0 := (Finset.mem_filter.1 hG).2
-      unfold sophisticatedVariety at h0
-      split_ifs at h0 with hle
-      · exact Finset.mem_filter.2 ⟨Finset.mem_univ _, hle⟩
-      · exact absurd h0 (lt_irrefl 0)
-    have hcard : (univ.filter fun G : SimpleGraph (Fin N) => V.KP (encodeGraph G) ≤ B N).card ≤
-        2 ^ B N := by
-      rw [← Finset.card_image_of_injective _ (encodeGraph_injective N)]
-      refine V.card_le_two_pow_of_KP_le fun w hw => ?_
-      obtain ⟨G, hG, rfl⟩ := Finset.mem_image.1 hw
-      exact (Finset.mem_filter.1 hG).2
-    have hle_B : B N ≤ N.choose 2 := by omega
-    rw [div_le_iff₀ hpos, card_simpleGraph_fin, Nat.cast_pow, Nat.cast_ofNat]
-    calc ((univ.filter fun G : SimpleGraph (Fin N) =>
-            0 < sophisticatedVariety V (B N) G).card : ℝ)
-        ≤ ((2 ^ B N : ℕ) : ℝ) := by
-            exact_mod_cast (Finset.card_le_card hsub).trans hcard
-      _ = (2 : ℝ) ^ B N := by norm_cast
-      _ = (1 / 2 : ℝ) ^ (N.choose 2 - B N) * (2 : ℝ) ^ N.choose 2 := by
-            obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le hle_B
-            rw [hm, Nat.add_sub_cancel_left, pow_add ((2 : ℝ)), mul_comm ((2 : ℝ) ^ B N),
-              ← mul_assoc, ← mul_pow, one_div, inv_mul_cancel₀ (by norm_num), one_pow, one_mul]
 
 /-- The path graph `0 — 1 — … — (N-1)` on `Fin N`: a structured bounded-complexity family. -/
 def pathGraph (N : ℕ) : SimpleGraph (Fin N) where
@@ -1292,7 +1212,7 @@ theorem encodeGraph_pathGraph_eq (N : ℕ) : encodeGraph (pathGraph N) = pathGra
   refine List.map_congr_left fun j hj => ?_
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hj
   rw [List.getElem_drop, List.getElem_finRange]
-  simp only [Function.comp_apply, pathGraph, Fin.val_cast]
+  simp only [Function.comp_apply, edgeBit_mk, pathGraph, Fin.val_cast]
   apply decide_eq_decide.2
   omega
 
@@ -1326,49 +1246,16 @@ theorem variety_pos_of_distinguishable {M : ℕ} {G : SimpleGraph (Fin M)} {i j 
 (closed 1-neighbourhood of size `3`) of `pathGraph M` are 1-step distinguishable. -/
 theorem distinguishable_pathGraph_zero_one {M : ℕ} (hM : 3 ≤ M) :
     Distinguishable (pathGraph M) 1 ⟨0, by omega⟩ ⟨1, by omega⟩ := by
-  let i0 : Fin M := ⟨0, by omega⟩
-  let i1 : Fin M := ⟨1, by omega⟩
-  let i2 : Fin M := ⟨2, by omega⟩
+  let a : Fin M := ⟨0, by omega⟩
+  let b : Fin M := ⟨1, by omega⟩
+  let c : Fin M := ⟨2, by omega⟩
+  have ha : nbhd (pathGraph M) a 1 = {a, b} := by
+    ext x; simp [nbhd_one, pathGraph, Fin.ext_iff, a, b]; omega
+  have hb : nbhd (pathGraph M) b 1 = {a, b, c} := by
+    ext x; simp [nbhd_one, pathGraph, Fin.ext_iff, a, b, c]; omega
   refine ⟨fun e => ?_⟩
-  have h0_mem : ∀ x ∈ nbhd (pathGraph M) i0 1, x = i0 ∨ x = i1 := by
-    intro x hx
-    rw [nbhd_one] at hx
-    simp only [Set.mem_ofPred_eq, pathGraph, i0, i1, Fin.ext_iff] at hx ⊢
-    omega
-  have hm0 : i0 ∈ nbhd (pathGraph M) i1 1 := by
-    rw [nbhd_one]; exact Or.inr (Or.inr rfl)
-  have hm1 : i1 ∈ nbhd (pathGraph M) i1 1 := by
-    rw [nbhd_one]; exact Or.inl rfl
-  have hm2 : i2 ∈ nbhd (pathGraph M) i1 1 := by
-    rw [nbhd_one]; exact Or.inr (Or.inl rfl)
-  obtain ⟨y0, hy0⟩ := e.surjective ⟨i0, hm0⟩
-  obtain ⟨y1, hy1⟩ := e.surjective ⟨i1, hm1⟩
-  obtain ⟨y2, hy2⟩ := e.surjective ⟨i2, hm2⟩
-  have hy01 : y0.1 ≠ y1.1 := fun h => by
-    have heq : (⟨i0, hm0⟩ : nbhd (pathGraph M) i1 1) = ⟨i1, hm1⟩ := by
-      rw [← hy0, ← hy1, Subtype.ext h]
-    exact Nat.zero_ne_one (congrArg (fun z => z.1.val) heq)
-  have hy02 : y0.1 ≠ y2.1 := fun h => by
-    have heq : (⟨i0, hm0⟩ : nbhd (pathGraph M) i1 1) = ⟨i2, hm2⟩ := by
-      rw [← hy0, ← hy2, Subtype.ext h]
-    have hval : (0 : ℕ) = 2 := congrArg (fun z => z.1.val) heq
-    omega
-  have hy12 : y1.1 ≠ y2.1 := fun h => by
-    have heq : (⟨i1, hm1⟩ : nbhd (pathGraph M) i1 1) = ⟨i2, hm2⟩ := by
-      rw [← hy1, ← hy2, Subtype.ext h]
-    have hval : (1 : ℕ) = 2 := congrArg (fun z => z.1.val) heq
-    omega
-  rcases h0_mem y0.1 y0.2 with h0 | h0 <;>
-    rcases h0_mem y1.1 y1.2 with h1 | h1 <;>
-    rcases h0_mem y2.1 y2.2 with h2 | h2
-  · exact hy01 (h0.trans h1.symm)
-  · exact hy01 (h0.trans h1.symm)
-  · exact hy02 (h0.trans h2.symm)
-  · exact hy12 (h1.trans h2.symm)
-  · exact hy12 (h1.trans h2.symm)
-  · exact hy02 (h0.trans h2.symm)
-  · exact hy01 (h0.trans h1.symm)
-  · exact hy01 (h0.trans h1.symm)
+  have h : (nbhd (pathGraph M) a 1).ncard = (nbhd (pathGraph M) b 1).ncard := card_eq_of_induce_iso e
+  simp [ha, hb, Set.ncard_insert_of_notMem, a, b, c, Fin.ext_iff] at h
 
 /-- On `N + 3` vertices (`N ≥ 0`), `pathGraph (N + 3)` has strictly positive variety (endpoint `0`
 has closed 1-neighbourhood of size `2`, while interior vertex `1` has size `3`). -/
@@ -1376,90 +1263,55 @@ theorem variety_pathGraph_pos (N : ℕ) : 0 < variety (pathGraph (N + 3)) :=
   variety_pos_of_distinguishable (i := ⟨0, by omega⟩) (j := ⟨1, by omega⟩) Nat.zero_lt_one
     (distinguishable_pathGraph_zero_one (by omega))
 
-/-! #### Parameter-Free Koppel Sophistication of Graphs
+/-! #### Koppel sophistication of graph descriptions -/
 
-Unlike `sophisticatedVariety`, which gates variety by an explicit user-chosen description budget `B`,
-two-part Koppel sophistication (`SOA.Bounded.soph` and its typed `N`-graph ensemble refinement
-`typedGraphSoph`) is **intrinsic and parameter-free**: it measures the minimal model complexity in a
-`c`-optimal two-part description `(model, data)` at a fixed universal significance constant `c`
-independent of `N`.
+open SOA.Bounded
+open Nat.Partrec (Code)
 
-1. **Untyped string sophistication (`SOA.Bounded.soph`)**: `Nat.Partrec.Code.id` (`codeLen = 9`) is a
-   total model over `List Bool`; whenever `KP(encodeGraph G) ≥ N.choose 2 - d` and `c ≥ d + 9`,
-   `(Code.id, encodeGraph G)` is `c`-optimal, so `soph V c (encodeGraph G) ≤ 9` (`O(1) ≤ O(log N)`).
-2. **Typed `N`-vertex graph ensemble sophistication (`typedGraphSoph`)**: requiring candidate models
-   `p` to halt and output a valid `N`-vertex graph `encodeGraph G'` on *every* data string `d`
-   (`IsTotalGraphModel N p`) rules out `Code.id` (`not_isTotalGraphModel_id`) and forces unbounded
-   model complexity across `N ≥ 1` (`unbounded_KP_of_isTotalGraphModel`). Yet by Chaitin's counting
-   theorem (`card_mul_two_pow_le`) combined with the computable uniform `N`-graph clamping model
-   `unifGraphCode N` (`O(log N)` code bits + `N.choose 2` data bits), at a fixed `N`-independent
-   significance `c ≥ d + c_base`, at least `1 - 2^{-d}` of all `N`-vertex graphs — and eventually
-   more than `1 - 2 * 2^{-d}` of Barbour–Smolin **variety-maximizing** graphs — have
-   `typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model = O(log N)`.
--/
+theorem isTotalModelCode_listBool_id : IsTotalModelCode (List Bool) Code.id :=
+  fun d => ⟨d, Set.mem_univ _, by simp⟩
 
-/-- `Nat.Partrec.Code.id` (`codeLen = 9`) is a total two-part Koppel model over `List Bool`. -/
-theorem isTotalModelCode_listBool_id :
-    SOA.Bounded.IsTotalModelCode (List Bool) Nat.Partrec.Code.id := fun d =>
-  ⟨d, by simp⟩
-
-/-- **Incompressible graphs have `O(1)` untyped Koppel sophistication**: whenever
-`KP(encodeGraph G) + d ≥ N.choose 2` and `d + 9 ≤ c`, the raw pass-through model `Code.id`
-(`codeLen = 9`) plus `N.choose 2` verbatim edge bits is `c`-optimal, so
-`soph V c (encodeGraph G) ≤ 9` (hence also `≤ N.size + 9`). -/
-theorem soph_encodeGraph_le_nine_of_incompressible (V : PrefixMachine (List Bool))
+/-- The identity model describes an incompressible graph by its edge bits. -/
+theorem soph_encodeGraph_le_of_incompressible (M : PrefixMachine Code) (V : PrefixMachine (List Bool))
     {N d c : ℕ} {G : SimpleGraph (Fin N)}
-    (hinc : (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d) (hc : d + 9 ≤ c) :
-    SOA.Bounded.soph V c (encodeGraph G) ≤ 9 := by
-  have hid_len : SOA.Bounded.codeLen Nat.Partrec.Code.id = 9 := rfl
-  have hs : SOA.Bounded.soph V c (encodeGraph G) ≤
-      (SOA.Bounded.codeLen Nat.Partrec.Code.id : ℕ∞) := by
-    unfold SOA.Bounded.soph
-    refine sInf_le ⟨Nat.Partrec.Code.id, ⟨isTotalModelCode_listBool_id, encodeGraph G, by simp, ?_⟩,
-      rfl⟩
-    rw [hid_len, length_encodeGraph]
-    calc ((9 + N.choose 2 : ℕ) : ℕ∞)
-        = (N.choose 2 : ℕ∞) + 9 := by push_cast; rw [add_comm]
-      _ ≤ (V.KP (encodeGraph G) + d) + 9 := by gcongr
-      _ = V.KP (encodeGraph G) + ((d + 9 : ℕ) : ℕ∞) := by push_cast; rw [add_assoc]
-      _ ≤ V.KP (encodeGraph G) + c := by gcongr
-  simpa [hid_len] using hs
+    (hinc : (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d) (hc : (d : ℕ∞) + M.KP Code.id ≤ c) :
+    soph M V c (encodeGraph G) ≤ M.KP Code.id := by
+  refine sInf_le ⟨Code.id, ⟨isTotalModelCode_listBool_id, encodeGraph G, by simp, ?_⟩, rfl⟩
+  rw [length_encodeGraph, add_comm]
+  calc _ ≤ (V.KP (encodeGraph G) + d) + M.KP Code.id := add_le_add_left hinc _
+    _ ≤ _ := by rw [add_assoc]; exact add_le_add_right hc _
 
 open Classical in
-/-- **Parameter-free low Koppel sophistication of random graphs (`low_soph_graph_fraction_ge`)**:
-for every prefix machine `V`, slack `d`, significance `c ≥ d + 9`, and vertex count `N`, at least
-`1 - 2^{-d}` of all labelled graphs on `Fin N` satisfy `soph V c (encodeGraph G) ≤ 9`. -/
-theorem low_soph_graph_fraction_ge (V : PrefixMachine (List Bool)) {d c : ℕ} (hc : d + 9 ≤ c)
+/-- Fraction of labelled graphs described within significance by the identity model. -/
+theorem low_soph_graph_fraction_ge (M : PrefixMachine Code) (V : PrefixMachine (List Bool))
+    {d c : ℕ} (hc : (d : ℕ∞) + M.KP Code.id ≤ c)
     (N : ℕ) :
     1 - (2 : ℝ)⁻¹ ^ d ≤
       (((univ.filter fun G : SimpleGraph (Fin N) =>
-          SOA.Bounded.soph V c (encodeGraph G) ≤ 9).card : ℝ) /
+          soph M V c (encodeGraph G) ≤ M.KP Code.id).card : ℝ) /
         (Fintype.card (SimpleGraph (Fin N)) : ℝ)) := by
   refine graph_fraction_ge_of_compl_card_lt ?_
   have hsub : (univ.filter fun G : SimpleGraph (Fin N) =>
-      ¬ SOA.Bounded.soph V c (encodeGraph G) ≤ 9) ⊆
+      ¬ soph M V c (encodeGraph G) ≤ M.KP Code.id) ⊆
       univ.filter (fun G : SimpleGraph (Fin N) => V.KP (encodeGraph G) + d < N.choose 2) := by
     intro G hG
     have hnot := (Finset.mem_filter.1 hG).2
     refine Finset.mem_filter.2 ⟨Finset.mem_univ _, not_le.1 fun hinc => ?_⟩
-    exact hnot (soph_encodeGraph_le_nine_of_incompressible V hinc hc)
+    exact hnot (soph_encodeGraph_le_of_incompressible M V hinc hc)
   exact (Finset.card_le_card hsub).trans_lt (card_compressible_graphs_lt V d N)
 
 open Classical in
-/-- **Naive maximal variety selects lawless `O(1)`-sophistication noise (`eventually_maxVariety_low_soph_fraction_gt`)**:
-without any user-chosen budget `B`, at fixed significance `c ≥ d + 9` (`d ≥ 1`), eventually more
-than `1 - 2 * 2^{-d}` of all `N`-vertex graphs simultaneously achieve maximal Barbour–Smolin
-variety `variety G = N.choose 2` and have `soph V c (encodeGraph G) ≤ 9`. -/
-theorem eventually_maxVariety_low_soph_fraction_gt (V : PrefixMachine (List Bool))
-    {d c : ℕ} (hd : 1 ≤ d) (hc : d + 9 ≤ c) :
+/-- Joint frequency of maximum variety and constant sophistication. -/
+theorem eventually_maxVariety_low_soph_fraction_gt (M : PrefixMachine Code) (V : PrefixMachine (List Bool))
+    {d c : ℕ} (hc : (d : ℕ∞) + M.KP Code.id ≤ c) :
     ∀ᶠ N in atTop,
       1 - 2 * (2 : ℝ)⁻¹ ^ d <
         (((univ.filter fun G : SimpleGraph (Fin N) =>
-            variety G = N.choose 2 ∧ SOA.Bounded.soph V c (encodeGraph G) ≤ 9).card : ℝ) /
+            variety G = N.choose 2 ∧ soph M V c (encodeGraph G) ≤ M.KP Code.id).card : ℝ) /
           (Fintype.card (SimpleGraph (Fin N)) : ℝ)) :=
-  eventually_maxVariety_and_fraction_gt hd
-    (fun _ G => SOA.Bounded.soph V c (encodeGraph G) ≤ 9)
-    (fun N => low_soph_graph_fraction_ge V hc N)
+  eventually_maxVariety_and_fraction_gt (d := d)
+    (fun _ G => soph M V c (encodeGraph G) ≤ M.KP Code.id)
+    (fun N => low_soph_graph_fraction_ge M V hc N)
 
 /-- `encodeGraph` bijects `SimpleGraph (Fin N)` onto all binary strings of length `N.choose 2`. -/
 theorem surjective_encodeGraph (N : ℕ) :
@@ -1485,30 +1337,25 @@ theorem surjective_encodeGraph (N : ℕ) :
   obtain ⟨G, -, hG⟩ := Finset.mem_image.1 hmem
   exact ⟨G, hG⟩
 
-/-- A `Nat.Partrec.Code` `p` is a **total `N`-vertex graph ensemble model** if on *every* binary
-data string `d : List Bool`, `p` halts and outputs `encode (encodeGraph G')` for some genuine
-`N`-vertex graph `G' : SimpleGraph (Fin N)`. -/
-def IsTotalGraphModel (N : ℕ) (p : Nat.Partrec.Code) : Prop :=
-  ∀ d : List Bool, ∃ G : SimpleGraph (Fin N),
-    Encodable.encode (encodeGraph G) ∈ Nat.Partrec.Code.eval p (Encodable.encode d)
+/-- Binary descriptions of labelled graphs of a given order. -/
+noncomputable def graphWords (N : ℕ) : Set (List Bool) := Set.range (encodeGraph (N := N))
 
-/-- **Parameter-free typed `N`-graph Koppel sophistication**: minimal prefix-code description length
-`M.KP p` of a total `N`-vertex graph ensemble model `p` (`IsTotalGraphModel N p`) participating in a
-`c`-optimal two-part description `(p, d)` of `G`. -/
-noncomputable def typedGraphSoph (M : PrefixMachine Nat.Partrec.Code)
-    (V : PrefixMachine (List Bool)) (c : ℕ) {N : ℕ} (G : SimpleGraph (Fin N)) : ℕ∞ :=
-  sInf ((fun p : Nat.Partrec.Code => M.KP p) ''
-    { p : Nat.Partrec.Code | IsTotalGraphModel N p ∧
-      ∃ d : List Bool,
-        Encodable.encode (encodeGraph G) ∈ Nat.Partrec.Code.eval p (Encodable.encode d) ∧
-        M.KP p + d.length ≤ V.KP (encodeGraph G) + c })
+@[simp] theorem mem_graphWords {N : ℕ} {w : List Bool} :
+    w ∈ graphWords N ↔ w.length = N.choose 2 := by
+  constructor
+  · rintro ⟨G, rfl⟩; exact length_encodeGraph G
+  · exact surjective_encodeGraph N w
 
-/-- **Sharpness 1**: `Nat.Partrec.Code.id` is *never* a total `N`-vertex graph model, because raw
+/-- Totality in the output range of the fixed-order graph encoding. -/
+abbrev IsTotalGraphModel (N : ℕ) (p : Code) : Prop :=
+  IsTotalModelCode (List Bool) p (graphWords N)
+
+/-- **Sharpness 1**: `Code.id` is *never* a total `N`-vertex graph model, because raw
 pass-through fails on inputs of length `N.choose 2 + 1`. -/
-theorem not_isTotalGraphModel_id (N : ℕ) : ¬ IsTotalGraphModel N Nat.Partrec.Code.id := by
+theorem not_isTotalGraphModel_id (N : ℕ) : ¬ IsTotalGraphModel N Code.id := by
   intro h
-  obtain ⟨G, hG⟩ := h (List.replicate (N.choose 2 + 1) false)
-  rw [Nat.Partrec.Code.eval_id, Part.mem_some_iff] at hG
+  obtain ⟨_, ⟨G, rfl⟩, hG⟩ := h (List.replicate (N.choose 2 + 1) false)
+  rw [Code.eval_id, Part.mem_some_iff] at hG
   have heq := Encodable.encode_injective hG
   have hlen := congrArg List.length heq
   rw [length_encodeGraph, List.length_replicate] at hlen
@@ -1528,11 +1375,11 @@ private theorem choose_two_strictMono_ge_one {n₁ n₂ : ℕ} (h₁ : 1 ≤ n�
 
 /-- Disjointness of typed graph models across vertex counts `N ≥ 1`: a single `Code` cannot be a
 total `N₁`-graph model and a total `N₂`-graph model for distinct `N₁, N₂ ≥ 1`. -/
-theorem isTotalGraphModel_eq_of_ge_one {N₁ N₂ : ℕ} {p : Nat.Partrec.Code}
+theorem isTotalGraphModel_eq_of_ge_one {N₁ N₂ : ℕ} {p : Code}
     (h₁ : 1 ≤ N₁) (h₂ : 1 ≤ N₂)
     (hm₁ : IsTotalGraphModel N₁ p) (hm₂ : IsTotalGraphModel N₂ p) : N₁ = N₂ := by
-  obtain ⟨G₁, hG₁⟩ := hm₁ []
-  obtain ⟨G₂, hG₂⟩ := hm₂ []
+  obtain ⟨_, ⟨G₁, rfl⟩, hG₁⟩ := hm₁ []
+  obtain ⟨_, ⟨G₂, rfl⟩, hG₂⟩ := hm₂ []
   have henc := Part.mem_unique hG₁ hG₂
   have heq := Encodable.encode_injective henc
   have hlen : N₁.choose 2 = N₂.choose 2 := by
@@ -1545,28 +1392,16 @@ theorem isTotalGraphModel_eq_of_ge_one {N₁ N₂ : ℕ} {p : Nat.Partrec.Code}
 /-- **Sharpness 2 (`unbounded_KP_of_isTotalGraphModel`)**: any family of total `N`-vertex graph
 models `p : ℕ → Code` (`∀ N ≥ 1, IsTotalGraphModel N (p N)`) has unbounded prefix complexity as
 `N → ∞`, showing that `O(log N)` typed graph sophistication cannot collapse to `O(1)`. -/
-theorem unbounded_KP_of_isTotalGraphModel (M : PrefixMachine Nat.Partrec.Code)
-    {p : ℕ → Nat.Partrec.Code} (hp : ∀ N ≥ 1, IsTotalGraphModel N (p N)) (B : ℕ) :
+theorem unbounded_KP_of_isTotalGraphModel (M : PrefixMachine Code)
+    {p : ℕ → Code} (hp : ∀ N ≥ 1, IsTotalGraphModel N (p N)) (B : ℕ) :
     ∃ N ≥ 1, (B : ℕ∞) < M.KP (p N) := by
-  classical
-  by_contra hcon
-  push Not at hcon
-  let dom : Finset ℕ := Finset.Icc 1 (2 ^ B + 1)
-  let S : Finset Nat.Partrec.Code := dom.image p
-  have hinj : Set.InjOn p (dom : Set ℕ) := by
-    intro a ha b hb hab
-    have ha1 : 1 ≤ a := (Finset.mem_Icc.1 ha).1
-    have hb1 : 1 ≤ b := (Finset.mem_Icc.1 hb).1
-    exact isTotalGraphModel_eq_of_ge_one ha1 hb1 (hp a ha1) (hab ▸ hp b hb1)
-  have hS_card : S.card = 2 ^ B + 1 := by
-    have hpow1 : 1 ≤ 2 ^ B := Nat.one_le_two_pow
-    rw [Finset.card_image_of_injOn hinj, Nat.card_Icc]
-    omega
-  have hS_le : S.card ≤ 2 ^ B := by
-    refine M.card_le_two_pow_of_KP_le fun q hq => ?_
-    obtain ⟨N, hN, rfl⟩ := Finset.mem_image.1 hq
-    exact hcon N (Finset.mem_Icc.1 hN).1
-  omega
+  have hinj : Function.Injective (fun n => p (n + 1)) := by
+    intro a b h
+    change p (a + 1) = p (b + 1) at h
+    exact Nat.succ.inj (isTotalGraphModel_eq_of_ge_one (by omega) (by omega)
+      (hp (a + 1) (by omega)) (by rw [h]; exact hp (b + 1) (by omega)))
+  obtain ⟨n, hn⟩ := M.exists_KP_ge_of_injective hinj (B + 1)
+  exact ⟨n + 1, by omega, (show (B : ℕ∞) < (B + 1 : ℕ) by exact_mod_cast Nat.lt_succ_self B).trans_le hn⟩
 
 /-- Clamp an arbitrary bitstring `d` to exact length `m` by zero-padding and truncating. -/
 def clampWord (m : ℕ) (d : List Bool) : List Bool :=
@@ -1590,46 +1425,45 @@ def clampWordNat (x : ℕ) : ℕ :=
 theorem computable_clampWordNat : Computable clampWordNat := by
   computable_tac [primrec₂_clampWord]
 
-/-- Fixed `Nat.Partrec.Code` implementing `clampWordNat`. -/
-noncomputable def cClampWord : Nat.Partrec.Code :=
-  Classical.choose (Nat.Partrec.Code.exists_code.1
+/-- Fixed `Code` implementing `clampWordNat`. -/
+noncomputable def cClampWord : Code :=
+  Classical.choose (Code.exists_code.1
     (Partrec.nat_iff.1 computable_clampWordNat.partrec))
 
 theorem eval_cClampWord (m : ℕ) (d : List Bool) :
-    Nat.Partrec.Code.eval cClampWord (Nat.pair m (Encodable.encode d)) =
+    Code.eval cClampWord (Nat.pair m (Encodable.encode d)) =
       Part.some (Encodable.encode (clampWord m d)) := by
   unfold cClampWord
-  have h := Classical.choose_spec (Nat.Partrec.Code.exists_code.1
+  have h := Classical.choose_spec (Code.exists_code.1
     (Partrec.nat_iff.1 computable_clampWordNat.partrec))
   have h1 := congrFun h (Nat.pair m (Encodable.encode d))
   simpa [clampWordNat, Nat.unpair_pair, Encodable.encodek] using h1
 
 /-- Uniform `m`-bit word model currying `m` into `cClampWord`. -/
-noncomputable def unifWordModel (m : ℕ) : Nat.Partrec.Code :=
-  Nat.Partrec.Code.curry cClampWord m
+noncomputable def unifWordModel (m : ℕ) : Code :=
+  Code.curry cClampWord m
 
 theorem primrec_unifWordModel : Primrec unifWordModel := by
   primrec_tac
 
 theorem eval_unifWordModel (m : ℕ) (d : List Bool) :
-    Nat.Partrec.Code.eval (unifWordModel m) (Encodable.encode d) =
+    Code.eval (unifWordModel m) (Encodable.encode d) =
       Part.some (Encodable.encode (clampWord m d)) := by
   simp [unifWordModel, eval_cClampWord]
 
 /-- Uniform `N`-vertex graph ensemble model (`O(log N)` prefix complexity + `N.choose 2` data bits). -/
-noncomputable def unifGraphCode (N : ℕ) : Nat.Partrec.Code :=
+noncomputable def unifGraphCode (N : ℕ) : Code :=
   unifWordModel (N.choose 2)
 
 theorem isTotalGraphModel_unifGraphCode (N : ℕ) : IsTotalGraphModel N (unifGraphCode N) := by
   intro d
-  obtain ⟨G, hG⟩ := surjective_encodeGraph N (clampWord (N.choose 2) d) (length_clampWord _ _)
-  refine ⟨G, ?_⟩
-  rw [unifGraphCode, eval_unifWordModel, hG]
+  refine ⟨clampWord (N.choose 2) d, mem_graphWords.mpr (length_clampWord _ _), ?_⟩
+  rw [unifGraphCode, eval_unifWordModel]
   exact Part.mem_some _
 
 theorem eval_unifGraphCode_encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) :
     Encodable.encode (encodeGraph G) ∈
-      Nat.Partrec.Code.eval (unifGraphCode N) (Encodable.encode (encodeGraph G)) := by
+      Code.eval (unifGraphCode N) (Encodable.encode (encodeGraph G)) := by
   rw [unifGraphCode, eval_unifWordModel, clampWord_of_length_eq (length_encodeGraph G)]
   exact Part.mem_some _
 
@@ -1637,30 +1471,23 @@ theorem primrec_choose_two : Primrec (fun N : ℕ => N.choose 2) := by
   primrec_tac
 
 open Classical in
-/-- **Parameter-free `O(log N)` typed Koppel sophistication of random & maximal-variety graphs**:
-for any optimal model prefix machine `M : PrefixMachine Code` and any string prefix machine `V`,
-there exist universal machine constants `c_base, C_model : ℕ` (independent of `N`, `d`, and free of
-any user-chosen budget `B`) such that for every slack `d : ℕ` and fixed significance
-`c ≥ d + c_base`:
-1. at least `1 - 2^{-d}` of all `G : SimpleGraph (Fin N)` satisfy
-   `typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model`; and
-2. if `1 ≤ d`, eventually as `N → ∞`, strictly more than `1 - 2 * 2^{-d}` of all `N`-vertex graphs
-   *simultaneously* achieve maximal Barbour–Smolin variety (`variety G = N.choose 2`) and satisfy
-   `typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model`. -/
-theorem eventually_maxVariety_low_typedGraphSoph_fraction_gt
-    {M : PrefixMachine Nat.Partrec.Code} (hM : M.Optimal) (V : PrefixMachine (List Bool)) :
+/-- At fixed significance above the deficiency, total models with output range
+`graphWords N` have logarithmic sophistication on a fraction at least `1 - 2⁻ᵈ`.
+The second bound counts their intersection with the maximum-variety graphs. -/
+theorem eventually_maxVariety_low_graphModel_soph_fraction_gt
+    {M : PrefixMachine Code} (hM : M.Optimal) (V : PrefixMachine (List Bool)) :
     ∃ c_base C_model : ℕ,
       (∀ (d c : ℕ), d + c_base ≤ c → ∀ N : ℕ,
         1 - (2 : ℝ)⁻¹ ^ d ≤
           (((univ.filter fun G : SimpleGraph (Fin N) =>
-              typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
+              soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
             (Fintype.card (SimpleGraph (Fin N)) : ℝ))) ∧
-      (∀ (d c : ℕ), 1 ≤ d → d + c_base ≤ c →
+      (∀ (d c : ℕ), d + c_base ≤ c →
         ∀ᶠ N in atTop,
           1 - 2 * (2 : ℝ)⁻¹ ^ d <
             (((univ.filter fun G : SimpleGraph (Fin N) =>
                 variety G = N.choose 2 ∧
-                  typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
+                  soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
               (Fintype.card (SimpleGraph (Fin N)) : ℝ))) := by
   obtain ⟨VN, hVN⟩ := PrefixMachine.exists_optimal ℕ
   obtain ⟨c₁, hc₁⟩ := hM.KP_map_le VN primrec_unifWordModel.to_comp
@@ -1681,21 +1508,20 @@ theorem eventually_maxVariety_low_typedGraphSoph_fraction_gt
   have hfrac : ∀ (d c : ℕ), d + c_base ≤ c → ∀ N : ℕ,
       1 - (2 : ℝ)⁻¹ ^ d ≤
         (((univ.filter fun G : SimpleGraph (Fin N) =>
-            typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
+            soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
           (Fintype.card (SimpleGraph (Fin N)) : ℝ)) := by
     intro d c hc N
     refine graph_fraction_ge_of_compl_card_lt ?_
     set badG : Finset (SimpleGraph (Fin N)) := univ.filter fun G : SimpleGraph (Fin N) =>
       V.KP (encodeGraph G) + ((d + c₀ + 1 : ℕ) : ℕ∞) ≤ N.choose 2 + VN.KP (N.choose 2)
     have hsub_bad : (univ.filter fun G : SimpleGraph (Fin N) =>
-        ¬ typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model) ⊆ badG := by
+        ¬ soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model) ⊆ badG := by
       intro G hG
       have hnot := (Finset.mem_filter.1 hG).2
       refine Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩
       by_contra hgood
       rw [not_le] at hgood
-      have hs : typedGraphSoph M V c G ≤ M.KP (unifGraphCode N) := by
-        unfold typedGraphSoph
+      have hs : soph M V c (encodeGraph G) (graphWords N) ≤ M.KP (unifGraphCode N) := by
         refine sInf_le ⟨unifGraphCode N, ⟨isTotalGraphModel_unifGraphCode N, encodeGraph G,
           eval_unifGraphCode_encodeGraph G, ?_⟩, rfl⟩
         rw [length_encodeGraph]
@@ -1737,12 +1563,12 @@ theorem eventually_maxVariety_low_typedGraphSoph_fraction_gt
       have h1 : 1 * 2 ^ (d + c₀ + 1) ≤ badG.card * 2 ^ (d + c₀ + 1) :=
         Nat.mul_le_mul_right _ (by omega)
       omega
-  refine ⟨c_base, C_model, hfrac, fun d c hd hc => ?_⟩
-  exact eventually_maxVariety_and_fraction_gt hd
-    (fun N G => typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model)
+  refine ⟨c_base, C_model, hfrac, fun d c hc => ?_⟩
+  exact eventually_maxVariety_and_fraction_gt (d := d)
+    (fun N G => soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model)
     (fun N => hfrac d c hc N)
 
-end SophisticatedVariety
+end GraphComplexityAndSophistication
 
 end SOA.Papers.Autodidactic
 
@@ -1751,12 +1577,11 @@ end SOA.Papers.Autodidactic
 #print axioms SOA.Papers.Autodidactic.tendsto_maxVarietyFraction_one
 #print axioms SOA.Papers.Autodidactic.incompressible_graph_fraction_ge
 #print axioms SOA.Papers.Autodidactic.eventually_maxVariety_incompressible_fraction_gt
-#print axioms SOA.Papers.Autodidactic.tendsto_sophisticatedVariety_pos_fraction_zero
 #print axioms SOA.Papers.Autodidactic.KP_encodeGraph_pathGraph_le
 #print axioms SOA.Papers.Autodidactic.variety_pathGraph_pos
-#print axioms SOA.Papers.Autodidactic.soph_encodeGraph_le_nine_of_incompressible
+#print axioms SOA.Papers.Autodidactic.soph_encodeGraph_le_of_incompressible
 #print axioms SOA.Papers.Autodidactic.low_soph_graph_fraction_ge
 #print axioms SOA.Papers.Autodidactic.eventually_maxVariety_low_soph_fraction_gt
 #print axioms SOA.Papers.Autodidactic.not_isTotalGraphModel_id
 #print axioms SOA.Papers.Autodidactic.unbounded_KP_of_isTotalGraphModel
-#print axioms SOA.Papers.Autodidactic.eventually_maxVariety_low_typedGraphSoph_fraction_gt
+#print axioms SOA.Papers.Autodidactic.eventually_maxVariety_low_graphModel_soph_fraction_gt

@@ -1,6 +1,5 @@
 import SOA.Agency.Nash
 import SOA.Agency.ReflectiveOracle
-import SOA.Solomonoff.Tactic
 
 set_option autoImplicit false
 
@@ -10,7 +9,22 @@ set_option autoImplicit false
 Formalizes classical Matching Pennies computable Grain-of-Truth obstructions, Fallenstein–Taylor
 reflective causal decision theory and embedded mutually quined Nash equilibria, and
 Leike–Taylor–Fallenstein's `n`-player reflective grain-of-truth priors with quantitative
-Kalai–Lehrer regret bounds and almost-sure Blackwell–Dubins merging along play.
+Kalai–Lehrer stage-regret bounds and almost-sure Blackwell–Dubins merging along play.
+
+## Fidelity
+
+`IsStageBayesOptimal` and `stageRegret` compare the payoffs available in the current round.
+Thus `sum_prob_not_epsBestResponse_le` and `reflective_grain_of_truth_of_stageBayesOptimal`
+treat the myopic stage-game specialization (`γ = 0`) of Leike–Taylor–Fallenstein
+(arXiv:1609.05058, Theorems 1 and 4). At positive discount, a best response must also account
+for how the current action changes future play. Optimality for that continuation value is a
+separate problem.
+
+`exists_stageBayesOptimal_reflectiveOpponentPrior` and `reflective_grain_of_truth` compile
+best-response machines for two-player binary (`Bool`) stage games with rational payoffs in
+`[0, 1]`. The same machines work for every reflective oracle. For arbitrary `n` and finite
+alphabets, `grain_of_truth_in_reflectiveGrainPrior` gives dominance and
+`ae_mergesAlong_reflective_game` gives almost-sure predictive merging along play.
 
 ## References
 
@@ -28,11 +42,11 @@ namespace SOA.Agency
 open SOA.Solomonoff SOA.Stream Encodable Denumerable
 open Nat.Partrec (Code)
 
-/-! ## 4. Reflective Causal Decision Theory, Nash Equilibria, and Grain of Truth -/
+/-! ## Reflective Causal Decision Theory, Nash Equilibria, and Grain of Truth -/
 
 section ReflectiveGamesAndGrainOfTruth
 
-/-! ### 4.1 Classical Matching Pennies & Computable Grain-of-Truth Obstructions -/
+/-! ### Classical Matching Pennies & Computable Grain-of-Truth Obstructions -/
 
 /-- Viewing an opponent's causal policy `π₂ : List A₂ → List A₁ → ℝ≥0∞` in a simultaneous-move
 repeated game as a chronological environment for Player 1 (`List A₁ → List A₂ → ℝ≥0∞`). -/
@@ -138,33 +152,6 @@ theorem no_computable_matching_pennies_best_responder {br₂ : Code → Bool}
   obtain ⟨c₁, hc₁⟩ := Code.fixed_point₂ hstep.partrec₂
   refine ⟨c₁, br₂ c₁, by simpa using congrFun hc₁ 0, ?_⟩
   cases br₂ c₁ <;> simp [mpPayoff₂]
-
-/-- **Symmetric Computable Grain-of-Truth Impossibility (`1609.05058` §1)**: there is no pair of
-computable predictors `(pred₁, pred₂ : Code → Bool)` and halting deterministic machines `(c₁, c₂)`
-that accurately predict each other and play best responses in Matching Pennies. -/
-theorem no_computable_symmetric_grain_of_truth :
-    ¬ ∃ (pred₁ pred₂ : Code → Bool) (c₁ c₂ : Code) (a₁ a₂ : Bool),
-      Code.eval c₁ 0 = Part.some (encode a₁) ∧
-      Code.eval c₂ 0 = Part.some (encode a₂) ∧
-      pred₁ c₁ = a₁ ∧ pred₂ c₂ = a₂ ∧
-      (∀ a₁' : Bool, mpPayoff₁ a₁' (pred₂ c₂) ≤ mpPayoff₁ a₁ (pred₂ c₂)) ∧
-      (∀ a₂' : Bool, mpPayoff₂ (pred₁ c₁) a₂' ≤ mpPayoff₂ (pred₁ c₁) a₂) := by
-  rintro ⟨_, _, _, _, _, _, _, _, rfl, rfl, h₁, h₂⟩
-  exact no_pure_matching_pennies_nash ⟨_, _, h₁, h₂⟩
-
-private theorem policyValueFrom_eq_zero_of_env_eq_zero {A E : Type} [Fintype A] [Fintype E]
-    {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
-    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (π : List A → List E → ℝ≥0∞) :
-    ∀ (k : ℕ) {as : List A} {es : List E}, ν as es = 0 →
-      policyValueFrom ν γ r π as es k = 0
-  | 0, _, _, _ => rfl
-  | k + 1, as, es, h0 => by
-    rw [policyValueFrom]
-    refine Finset.sum_eq_zero fun a _ => Finset.sum_eq_zero fun e _ => ?_
-    have hae0 : ν (as ++ [a]) (es ++ [e]) = 0 :=
-      le_antisymm ((hν.append_singleton_le as es a e).trans h0.le) zero_le
-    rw [hae0, ENNReal.toReal_zero, mul_zero, zero_add]
-    exact policyValueFrom_eq_zero_of_env_eq_zero hν γ r π k hae0
 
 /-- Deterministic trajectory cumulative return from `(as₁, as₂)` over `k` rounds when Player 1 uses
 `act₁` and Player 2 uses `act₂`. -/
@@ -275,6 +262,10 @@ theorem no_deterministic_repeated_matching_pennies_equilibrium
         policyValue (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T
           (optPolicy (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T)) := by
   rintro ⟨hopt₁, hopt₂⟩
+  have hshift (k : ℕ) (as : List Bool) (b : Bool) :
+      ∑ d ∈ Finset.range k, γ ((as ++ [b]).length + d + 1) =
+        ∑ d ∈ Finset.range k, γ (as.length + (d + 1) + 1) := by
+    simp only [List.length_append, List.length_singleton, Nat.add_right_comm as.length 1, Nat.add_assoc]
   have hsum_play : ∀ (k : ℕ) (as₁ as₂ : List Bool), as₁.length = as₂.length →
       detGameReturn γ mpStepReward₁ act₁ act₂ as₁ as₂ k +
         detGameReturn γ mpStepReward₂ act₂ act₁ as₂ as₁ k =
@@ -286,11 +277,7 @@ theorem no_deterministic_repeated_matching_pennies_equilibrium
       intro as₁ as₂ hlen
       simp only [detGameReturn, mpStepReward₁, mpStepReward₂, List.getLast?_concat]
       have hih := ih (as₁ ++ [act₁ as₁ as₂]) (as₂ ++ [act₂ as₂ as₁]) (by simp [hlen])
-      have hshift : ∑ d ∈ Finset.range k, γ ((as₁ ++ [act₁ as₁ as₂]).length + d + 1) =
-          ∑ d ∈ Finset.range k, γ (as₁.length + (d + 1) + 1) := by
-        refine Finset.sum_congr rfl fun d _ => ?_
-        congr 1; simp only [List.length_append, List.length_singleton]; omega
-      rw [hshift] at hih
+      rw [hshift k as₁ (act₁ as₁ as₂)] at hih
       rw [Finset.sum_range_succ']
       simp only [Nat.add_zero]
       have hmp := mpPayoff_add_eq_one (act₁ as₁ as₂) (act₂ as₂ as₁)
@@ -311,11 +298,7 @@ theorem no_deterministic_repeated_matching_pennies_equilibrium
       simp only [detGameReturn, mpStepReward₁, List.getLast?_concat, mpPayoff₁, ↓reduceIte,
         mul_one]
       have hih := ih (as₁ ++ [act₂ as₂ as₁]) (as₂ ++ [act₂ as₂ as₁]) (by simp [hlen])
-      have hshift : ∑ d ∈ Finset.range k, γ ((as₁ ++ [act₂ as₂ as₁]).length + d + 1) =
-          ∑ d ∈ Finset.range k, γ (as₁.length + (d + 1) + 1) := by
-        refine Finset.sum_congr rfl fun d _ => ?_
-        congr 1; simp only [List.length_append, List.length_singleton]; omega
-      rw [hshift] at hih
+      rw [hshift k as₁ (act₂ as₂ as₁)] at hih
       rw [Finset.sum_range_succ']
       simp only [Nat.add_zero]
       linarith
@@ -331,11 +314,7 @@ theorem no_deterministic_repeated_matching_pennies_equilibrium
         cases act₁ as₁ as₂ <;> simp [mpPayoff₂]
       simp only [detGameReturn, mpStepReward₂, List.getLast?_concat, hmp, mul_one]
       have hih := ih (as₂ ++ [!(act₁ as₁ as₂)]) (as₁ ++ [act₁ as₁ as₂]) (by simp [hlen])
-      have hshift : ∑ d ∈ Finset.range k, γ ((as₂ ++ [!(act₁ as₁ as₂)]).length + d + 1) =
-          ∑ d ∈ Finset.range k, γ (as₂.length + (d + 1) + 1) := by
-        refine Finset.sum_congr rfl fun d _ => ?_
-        congr 1; simp only [List.length_append, List.length_singleton]; omega
-      rw [hshift] at hih
+      rw [hshift k as₂ (!(act₁ as₁ as₂))] at hih
       rw [Finset.sum_range_succ']
       simp only [Nat.add_zero]
       linarith
@@ -377,62 +356,56 @@ theorem no_deterministic_repeated_matching_pennies_equilibrium
   linarith
 
 
-/-! ### 4.2 Fallenstein–Taylor Reflective CDT & Embedded Reflective Nash (`1508.04145` §§3–4) -/
+/-! ### Fallenstein–Taylor Reflective CDT & Embedded Reflective Nash (`1508.04145` §§3–4) -/
 
 /-- Exact rational coin threshold `(threshVal r₁ - threshVal r₀ + 1) / 2` for `r₁, r₀ : RatThresh`
 in `[0, 1]` (`1508.04145` §§3–4). -/
 def payoffDiffThresh (r₁ r₀ : RatThresh) : RatThresh :=
-  let d₁ := r₁.2 + 1
-  let d₀ := r₀.2 + 1
-  (r₁.1 * d₀ + d₁ * (d₀ - r₀.1), 2 * d₁ * d₀ - 1)
+  let d₁ := r₁.denPred + 1
+  let d₀ := r₀.denPred + 1
+  ⟨r₁.num * d₀ + d₁ * (d₀ - r₀.num), 2 * d₁ * d₀ - 1⟩
 
 theorem threshVal_payoffDiffThresh {r₁ r₀ : RatThresh}
-    (hr₁ : r₁.1 ≤ r₁.2 + 1) (hr₀ : r₀.1 ≤ r₀.2 + 1) :
+    (hr₁ : threshVal r₁ ∈ Set.Icc (0 : ℝ) 1) (hr₀ : threshVal r₀ ∈ Set.Icc (0 : ℝ) 1) :
     threshVal (payoffDiffThresh r₁ r₀) = (threshVal r₁ - threshVal r₀ + 1) / 2 ∧
     threshVal (payoffDiffThresh r₁ r₀) ∈ Set.Icc (0 : ℝ) 1 := by
-  have hd₁ : 0 < r₁.2 + 1 := Nat.succ_pos _
-  have hd₀ : 0 < r₀.2 + 1 := Nat.succ_pos _
-  have hden_nat : 2 * (r₁.2 + 1) * (r₀.2 + 1) - 1 + 1 = 2 * (r₁.2 + 1) * (r₀.2 + 1) := by
-    have : 1 ≤ 2 * (r₁.2 + 1) * (r₀.2 + 1) := by nlinarith
+  have hd₁ : 0 < r₁.denPred + 1 := Nat.succ_pos _
+  have hd₀ : 0 < r₀.denPred + 1 := Nat.succ_pos _
+  have hden_nat : 2 * (r₁.denPred + 1) * (r₀.denPred + 1) - 1 + 1 = 2 * (r₁.denPred + 1) * (r₀.denPred + 1) := by
+    have : 1 ≤ 2 * (r₁.denPred + 1) * (r₀.denPred + 1) := by nlinarith
     omega
-  have hden_real : ((2 * (r₁.2 + 1) * (r₀.2 + 1) - 1 : ℕ) : ℝ) + 1 =
-      2 * ((r₁.2 : ℝ) + 1) * ((r₀.2 : ℝ) + 1) := by
+  have hden_real : ((2 * (r₁.denPred + 1) * (r₀.denPred + 1) - 1 : ℕ) : ℝ) + 1 =
+      2 * ((r₁.denPred : ℝ) + 1) * ((r₀.denPred : ℝ) + 1) := by
     exact_mod_cast hden_nat
   have heq : threshVal (payoffDiffThresh r₁ r₀) = (threshVal r₁ - threshVal r₀ + 1) / 2 := by
     unfold payoffDiffThresh threshVal
     dsimp only
     rw [hden_real]
-    push_cast [Nat.cast_sub hr₀]
-    have h1 : ((r₁.2 : ℝ) + 1) ≠ 0 := by positivity
-    have h0 : ((r₀.2 : ℝ) + 1) ≠ 0 := by positivity
+    push_cast [Nat.cast_sub ((threshVal_mem_Icc_iff r₀).mp hr₀)]
+    have h1 : ((r₁.denPred : ℝ) + 1) ≠ 0 := by positivity
+    have h0 : ((r₀.denPred : ℝ) + 1) ≠ 0 := by positivity
     field_simp
     ring
-  have ht₁_nn : 0 ≤ threshVal r₁ := by unfold threshVal; positivity
-  have ht₁_le : threshVal r₁ ≤ 1 := by
-    unfold threshVal
-    exact (div_le_one (by positivity)).2 (by exact_mod_cast hr₁)
-  have ht₀_nn : 0 ≤ threshVal r₀ := by unfold threshVal; positivity
-  have ht₀_le : threshVal r₀ ≤ 1 := by
-    unfold threshVal
-    exact (div_le_one (by positivity)).2 (by exact_mod_cast hr₀)
-  exact ⟨heq, by rw [heq]; exact ⟨by linarith, by linarith⟩⟩
+  refine ⟨heq, ?_⟩
+  rw [heq]
+  constructor <;> linarith [hr₁.1, hr₁.2, hr₀.1, hr₀.2]
 
 /-- **Reflective Causal Decision Theory Optimality (`1508.04145` Theorem 3.1)**:
 Suppose a binary-action agent evaluates causal outcomes via two halting oracle machines `W₁, W₀`
 (representing expected utilities `P(W₁^O(0) = 1), P(W₀^O(0) = 1) ∈ [0, 1]` of actions `true` and
 `false`), constructs an evaluator `E` with `acceptProb E 0 O = (P(W₁^O = 1) - P(W₀^O = 1) + 1) / 2`
 and `acceptProb E 0 O + rejectProb E 0 O = 1`, and chooses `true` with probability
-`p = O (E, 0, halfThresh)`. Under any oracle reflective on `{(E, 0, halfThresh)}`, `p` maximizes
+`p = O ⟨E, 0, halfThresh⟩`. Under any oracle reflective on `{⟨E, 0, halfThresh⟩}`, `p` maximizes
 causal expected utility `q * u₁ + (1 - q) * u₀` over all `q ∈ [0, 1]`. -/
 theorem reflective_cdt_optimal {E : Code} {O : Query → ℝ} {u₁ u₀ : ℝ}
-    (hO : IsReflectiveOracleOn {(E, 0, halfThresh)} O)
+    (hO : IsReflectiveOracleOn {⟨E, 0, halfThresh⟩} O)
     (hacc : acceptProb E 0 O = (u₁ - u₀ + 1) / 2)
     (hhalts : acceptProb E 0 O + rejectProb E 0 O = 1) :
-    let p := O (E, 0, halfThresh)
+    let p := O ⟨E, 0, halfThresh⟩
     p ∈ Set.Icc (0 : ℝ) 1 ∧
       ∀ q ∈ Set.Icc (0 : ℝ) 1, q * u₁ + (1 - q) * u₀ ≤ p * u₁ + (1 - p) * u₀ := by
   intro p
-  have hp : p ∈ Set.Icc (0 : ℝ) 1 := hO.mem_Icc (E, 0, halfThresh)
+  have hp : p ∈ Set.Icc (0 : ℝ) 1 := hO.mem_Icc ⟨E, 0, halfThresh⟩
   refine ⟨hp, fun q hq => ?_⟩
   rcases lt_trichotomy u₁ u₀ with hlt | heq | hgt
   · have hrej : 1 - threshVal halfThresh < rejectProb E 0 O := by
@@ -453,7 +426,7 @@ theorem reflective_cdt_optimal {E : Code} {O : Query → ℝ} {u₁ u₀ : ℝ}
 
 /-- Step specification of player `i_val`'s evaluator machine `E_i` in an `n`-player `[0, 1]`
 rational normal-form game `u : (Fin n → Bool) → Fin n → RatThresh` (`1508.04145` §4):
-* For `trace.length = t < n`: queries `(Code.curry c t, 0, halfThresh)` when `t ≠ i_val` and flips a
+* For `trace.length = t < n`: queries `⟨Code.curry c t, 0, halfThresh⟩` when `t ≠ i_val` and flips a
   dummy fair coin `halfThresh` when `t = i_val`;
 * At `trace.length = n`: flips `payoffDiffThresh (u (update a i true) i) (u (update a i false) i)`;
 * At `trace.length > n`: halts and outputs `trace[n]`. -/
@@ -462,18 +435,18 @@ def gamePlayerCmd (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh)
   if hi : i_val < n then
     if trace.length < n then
       if trace.length = i_val then
-        Sum.inr (Sum.inl halfThresh)
+        OracleCmd.draw (OracleDraw.coin halfThresh)
       else
-        Sum.inr (Sum.inr (Code.curry c trace.length, 0, halfThresh))
+        OracleCmd.draw (OracleDraw.query ⟨Code.curry c trace.length, 0, halfThresh⟩)
     else if trace.length = n then
       let i : Fin n := ⟨i_val, hi⟩
       let a : Fin n → Bool := fun j => trace.getD j.val false
-      Sum.inr (Sum.inl (payoffDiffThresh (u (Function.update a i true) i)
+      OracleCmd.draw (OracleDraw.coin (payoffDiffThresh (u (Function.update a i true) i)
         (u (Function.update a i false) i)))
     else
-      Sum.inl (trace.getD n false)
+      OracleCmd.halt (trace.getD n false)
   else
-    Sum.inl false
+    OracleCmd.halt false
 
 theorem computable_gamePlayerStep (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) :
     Computable₂ fun (c : Code) (m : ℕ) =>
@@ -512,13 +485,13 @@ theorem computable_gamePlayerStep (n : ℕ) (u : (Fin n → Bool) → Fin n → 
       let tr := ((decode (α := ℕ × List Bool) m.unpair.2).getD (0, [])).2
       encode (if iv < n then
         if tr.length < n then
-          if tr.length = iv then (Sum.inr (Sum.inl halfThresh) : OracleCmd)
-          else Sum.inr (Sum.inr (Code.curry c tr.length, (0 : ℕ), halfThresh))
+          if tr.length = iv then (OracleCmd.draw (OracleDraw.coin halfThresh) : OracleCmd)
+          else OracleCmd.draw (OracleDraw.query ⟨Code.curry c tr.length, (0 : ℕ), halfThresh⟩)
         else if tr.length = n then
-          Sum.inr (Sum.inl ((coinTable[encode (tr, iv)]?).getD halfThresh))
-        else Sum.inl ((tr[n]?).getD false)
-      else Sum.inl false) := by
-    computable_tac
+          OracleCmd.draw (OracleDraw.coin ((coinTable[encode (tr, iv)]?).getD halfThresh))
+        else OracleCmd.halt ((tr[n]?).getD false)
+      else OracleCmd.halt false) := by
+    oracle_computable
   refine haux.of_eq fun ⟨c, m⟩ => ?_
   dsimp only
   set iv := m.unpair.1
@@ -679,15 +652,15 @@ private theorem bernTreeExpect_eq_filter_sum (n : ℕ) (q : ℕ → ℝ)
     rw [htrue_sum, hfalse_sum, Finset.sum_filter_add_sum_filter_not]
 
 private theorem reflectiveGamePlayer_specTree {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
+    (hu : ∀ a i, threshVal (u a i) ∈ Set.Icc (0 : ℝ) 1)
     {O : Query → ℝ}
-    (hO : ∀ j : Fin n, O (reflectiveGamePlayer n u j, 0, halfThresh) ∈ Set.Icc (0 : ℝ) 1)
+    (hO : ∀ j : Fin n, O ⟨reflectiveGamePlayer n u j, 0, halfThresh⟩ ∈ Set.Icc (0 : ℝ) 1)
     (i : Fin n) :
     let cmd := gamePlayerCmd n u (reflectiveGameMaster n u) i.val
     let q_step : ℕ → ℝ := fun t =>
       if ht : t < n then
         if t = i.val then 1 / 2
-        else O (reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh)
+        else O ⟨reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh⟩
       else 0
     let leafProf : (Fin n → Bool) → ℝ := fun a =>
       (threshVal (u (Function.update a i true) i) -
@@ -701,7 +674,7 @@ private theorem reflectiveGamePlayer_specTree {n : ℕ} {u : (Fin n → Bool) �
   | zero =>
     intro tr hlen
     have htr_len : tr.length = n := by omega
-    have hcmd_n : cmd tr = Sum.inr (Sum.inl
+    have hcmd_n : cmd tr = OracleCmd.draw (OracleDraw.coin
         (payoffDiffThresh
           (u (Function.update (fun j : Fin n => tr.getD j.val false) i true) i)
           (u (Function.update (fun j : Fin n => tr.getD j.val false) i false) i))) := by
@@ -709,7 +682,7 @@ private theorem reflectiveGamePlayer_specTree {n : ℕ} {u : (Fin n → Bool) �
       have hnotlt : ¬(tr.length < n) := by omega
       dsimp only [cmd, gamePlayerCmd]
       rw [dite_eq_left hi, ite_eq_right hnotlt, ite_eq_left htr_len]
-    have hcmd_succ : ∀ b : Bool, cmd (tr ++ [b]) = Sum.inl b := by
+    have hcmd_succ : ∀ b : Bool, cmd (tr ++ [b]) = OracleCmd.halt b := by
       intro b
       have hi := i.isLt
       have hnotlt : ¬((tr ++ [b]).length < n) := by simp [htr_len]
@@ -719,7 +692,7 @@ private theorem reflectiveGamePlayer_specTree {n : ℕ} {u : (Fin n → Bool) �
         simp [htr_len]
       dsimp only [cmd, gamePlayerCmd]
       rw [dite_eq_left hi, ite_eq_right hnotlt, ite_eq_right hnoteq, hget]
-    refine ⟨IsBoundedCmd.step_coin _ hcmd_n
+    refine ⟨IsBoundedCmd.draw (.coin _) hcmd_n
       (IsBoundedCmd.halt true (hcmd_succ true))
       (IsBoundedCmd.halt false (hcmd_succ false)), ?_⟩
     obtain ⟨htval, htmem⟩ := threshVal_payoffDiffThresh
@@ -728,7 +701,7 @@ private theorem reflectiveGamePlayer_specTree {n : ℕ} {u : (Fin n → Bool) �
     have hst1 : specTree cmd O 1 (tr ++ [true]) = (1, 0) := by rw [specTree, hcmd_succ true]
     have hsf1 : specTree cmd O 1 (tr ++ [false]) = (0, 1) := by rw [specTree, hcmd_succ false]
     rw [specTree, hcmd_n]
-    dsimp only
+    dsimp only [mixPair, OracleDraw.prob]
     rw [hst1, hsf1, clamp01_of_mem_Icc htmem, htval, bernTreeExpect]
     dsimp only [leafProf]
     ring
@@ -739,26 +712,26 @@ private theorem reflectiveGamePlayer_specTree {n : ℕ} {u : (Fin n → Bool) �
     obtain ⟨hBt, hst⟩ := ih (tr ++ [true]) (by simp; omega)
     obtain ⟨hBf, hsf⟩ := ih (tr ++ [false]) (by simp; omega)
     by_cases heq : t = i.val
-    · have hcmd_t : cmd tr = Sum.inr (Sum.inl halfThresh) := by
+    · have hcmd_t : cmd tr = OracleCmd.draw (OracleDraw.coin halfThresh) := by
         have hi := i.isLt
         simp [cmd, gamePlayerCmd, hi, t, heq]
-      refine ⟨IsBoundedCmd.step_coin halfThresh hcmd_t hBt hBf, ?_⟩
+      refine ⟨IsBoundedCmd.draw (.coin halfThresh) hcmd_t hBt hBf, ?_⟩
       have hcl : clamp01 (threshVal halfThresh) = q_step t := by
         rw [threshVal_halfThresh, clamp01_of_mem_Icc ⟨by norm_num, by norm_num⟩]
         simp [q_step, heq]
       rw [specTree, hcmd_t]
-      dsimp only
+      dsimp only [mixPair, OracleDraw.prob]
       rw [hcl, hst, hsf, bernTreeExpect]
-    · have hcmd_t : cmd tr = Sum.inr (Sum.inr
-          (reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh)) := by
+    · have hcmd_t : cmd tr = OracleCmd.draw (OracleDraw.query
+          ⟨reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh⟩) := by
         have hi := i.isLt
         simp [cmd, gamePlayerCmd, hi, ht, t, heq, reflectiveGamePlayer]
-      refine ⟨IsBoundedCmd.step_query _ hcmd_t hBt hBf, ?_⟩
-      have hcl : clamp01 (O (reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh)) = q_step t := by
+      refine ⟨IsBoundedCmd.draw (.query _) hcmd_t hBt hBf, ?_⟩
+      have hcl : clamp01 (O ⟨reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh⟩) = q_step t := by
         rw [clamp01_of_mem_Icc (hO ⟨t, ht⟩)]
         simp [q_step, ht, heq]
       rw [specTree, hcmd_t]
-      dsimp only
+      dsimp only [mixPair, OracleDraw.prob]
       rw [hcl, hst, hsf, bernTreeExpect]
 
 private theorem sum_bern_update_eq_unilateralPayoff {n : ℕ}
@@ -842,17 +815,17 @@ private theorem sum_bern_update_eq_unilateralPayoff {n : ℕ}
   simp [hai]
 
 /-- Exact expected-utility acceptance formula for `reflectiveGamePlayer n u i` (`1508.04145` §4):
-for any oracle `O` valued in `[0, 1]`, letting `σ j b := if b then O (E j, 0, halfThresh) else ...`,
+for any oracle `O` valued in `[0, 1]`, letting `σ j b := if b then O ⟨E j, 0, halfThresh⟩ else ...`,
 `acceptProb (reflectiveGamePlayer n u i) 0 O = (u_i(true, σ_{-i}) - u_i(false, σ_{-i}) + 1) / 2`
 and `acceptProb + rejectProb = 1`. -/
 theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
+    (hu : ∀ a i, threshVal (u a i) ∈ Set.Icc (0 : ℝ) 1)
     {O : Query → ℝ}
-    (hO : ∀ j : Fin n, O (reflectiveGamePlayer n u j, 0, halfThresh) ∈ Set.Icc (0 : ℝ) 1)
+    (hO : ∀ j : Fin n, O ⟨reflectiveGamePlayer n u j, 0, halfThresh⟩ ∈ Set.Icc (0 : ℝ) 1)
     (i : Fin n) :
     let σ : Fin n → Bool → ℝ := fun j b =>
-      if b then O (reflectiveGamePlayer n u j, 0, halfThresh)
-      else 1 - O (reflectiveGamePlayer n u j, 0, halfThresh)
+      if b then O ⟨reflectiveGamePlayer n u j, 0, halfThresh⟩
+      else 1 - O ⟨reflectiveGamePlayer n u j, 0, halfThresh⟩
     acceptProb (reflectiveGamePlayer n u i) 0 O =
       (unilateralPayoff (ratThreshGame n u) σ i true -
         unilateralPayoff (ratThreshGame n u) σ i false + 1) / 2 ∧
@@ -865,7 +838,7 @@ theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → F
   let q_step : ℕ → ℝ := fun t =>
     if ht : t < n then
       if t = i.val then 1 / 2
-      else O (reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh)
+      else O ⟨reflectiveGamePlayer n u ⟨t, ht⟩, 0, halfThresh⟩
     else 0
   let leafProf : (Fin n → Bool) → ℝ := fun a =>
     (threshVal (u (Function.update a i true) i) -
@@ -906,16 +879,16 @@ theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → F
 
 /-- **Fallenstein–Taylor Embedded Reflective Nash Theorem (`1508.04145` Theorem 4.1)**:
 In any `n`-player `[0, 1]` rational normal-form game `u`, an oracle `O` valued in `[0, 1]` is
-reflective on the finite set of player queries `{(reflectiveGamePlayer n u i, 0, halfThresh) | i}`
+reflective on the finite set of player queries `{⟨reflectiveGamePlayer n u i, 0, halfThresh⟩ | i}`
 **if and only if** the induced mixed-strategy profile
 `σ i b = if b then O (E_i, 0, 1/2) else 1 - O (E_i, 0, 1/2)` is a Nash equilibrium of `ratThreshGame n u`. -/
 theorem reflective_agents_play_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
+    (hu : ∀ a i, threshVal (u a i) ∈ Set.Icc (0 : ℝ) 1)
     {O : Query → ℝ} (hO_mem : ∀ q, O q ∈ Set.Icc (0 : ℝ) 1) :
-    let R : Set Query := { q | ∃ i : Fin n, q = (reflectiveGamePlayer n u i, 0, halfThresh) }
+    let R : Set Query := { q | ∃ i : Fin n, q = ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩ }
     let σ : Fin n → Bool → ℝ := fun i b =>
-      if b then O (reflectiveGamePlayer n u i, 0, halfThresh)
-      else 1 - O (reflectiveGamePlayer n u i, 0, halfThresh)
+      if b then O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩
+      else 1 - O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩
     IsReflectiveOracleOn R O ↔ IsNashEquilibrium (ratThreshGame n u) σ := by
   intro R σ
   have hσ_mix : IsMixedProfile σ := by
@@ -928,7 +901,7 @@ theorem reflective_agents_play_nash {n : ℕ} {u : (Fin n → Bool) → Fin n �
     refine ⟨hσ_mix, fun i b => ?_⟩
     obtain ⟨hacc, hhalts⟩ :=
       reflectiveGamePlayer_accept_reject hu (fun j => hO_mem _) i
-    have hR_i : IsReflectiveOracleOn {(reflectiveGamePlayer n u i, 0, halfThresh)} O :=
+    have hR_i : IsReflectiveOracleOn {⟨reflectiveGamePlayer n u i, 0, halfThresh⟩} O :=
       ⟨hR.mem_Icc,
         fun _ hq => hR.gt_imp_one ⟨i, Set.mem_singleton_iff.1 hq⟩,
         fun _ hq => hR.lt_imp_zero ⟨i, Set.mem_singleton_iff.1 hq⟩⟩
@@ -950,7 +923,7 @@ theorem reflective_agents_play_nash {n : ℕ} {u : (Fin n → Bool) → Fin n �
       simp only [Fintype.sum_bool] at hexp
       have hle_true := hnash i true
       rw [hexp] at hle_true
-      set p := O (reflectiveGamePlayer n u i, 0, halfThresh)
+      set p := O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩
       have hp_le : p ≤ 1 := (hO_mem _).2
       change unilateralPayoff (ratThreshGame n u) σ i true ≤
         p * unilateralPayoff (ratThreshGame n u) σ i true +
@@ -966,7 +939,7 @@ theorem reflective_agents_play_nash {n : ℕ} {u : (Fin n → Bool) → Fin n �
       simp only [Fintype.sum_bool] at hexp
       have hle_false := hnash i false
       rw [hexp] at hle_false
-      set p := O (reflectiveGamePlayer n u i, 0, halfThresh)
+      set p := O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩
       have hp_nn : 0 ≤ p := (hO_mem _).1
       change unilateralPayoff (ratThreshGame n u) σ i false ≤
         p * unilateralPayoff (ratThreshGame n u) σ i true +
@@ -978,46 +951,47 @@ there exists a globally reflective oracle `O` under which the mutually quined pr
 `reflectiveGamePlayer n u` play an exact Nash equilibrium of `ratThreshGame n u` (and in fact
 *every* reflective oracle `O` induces a Nash equilibrium). -/
 theorem exists_reflective_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1) :
+    (hu : ∀ a i, threshVal (u a i) ∈ Set.Icc (0 : ℝ) 1) :
     ∃ O : Query → ℝ, IsReflectiveOracle O ∧
       IsNashEquilibrium (ratThreshGame n u)
         (fun i b =>
-          if b then O (reflectiveGamePlayer n u i, 0, halfThresh)
-          else 1 - O (reflectiveGamePlayer n u i, 0, halfThresh)) := by
+          if b then O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩
+          else 1 - O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩) := by
   obtain ⟨O, hO⟩ := exists_reflectiveOracle
   refine ⟨O, hO, (reflective_agents_play_nash hu hO.mem_Icc).1 ?_⟩
-  exact ⟨hO.mem_Icc, fun _ _ => hO.gt_imp_one trivial, fun _ _ => hO.lt_imp_zero trivial⟩
+  exact hO.on _
 
 /-- Rational `[0, 1]` Matching Pennies payoff table for `n = 2`. -/
 def mpRatThresh (a : Fin 2 → Bool) (i : Fin 2) : RatThresh :=
   if i = 0 then
-    if a 0 = a 1 then (1, 0) else (0, 0)
+    if a 0 = a 1 then ⟨1, 0⟩ else ⟨0, 0⟩
   else
-    if a 0 = a 1 then (0, 0) else (1, 0)
+    if a 0 = a 1 then ⟨0, 0⟩ else ⟨1, 0⟩
 
 /-- **Reflective Resolution of Matching Pennies (`1508.04145` §1, §4)**: when two Fallenstein–Taylor
 reflective agents play Matching Pennies by mutually querying each other through *any* reflective
 oracle `O`, both players are forced to randomize `50 / 50` (`O (E_0, 0, 1/2) = 1/2` and
 `O (E_1, 0, 1/2) = 1/2`). -/
 theorem reflective_matching_pennies_eq_half {O : Query → ℝ} (hO : IsReflectiveOracle O) :
-    O (reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh) = 1 / 2 ∧
-    O (reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh) = 1 / 2 := by
-  have hu : ∀ a i, (mpRatThresh a i).1 ≤ (mpRatThresh a i).2 + 1 := by
+    O ⟨reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh⟩ = 1 / 2 ∧
+    O ⟨reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh⟩ = 1 / 2 := by
+  have hu : ∀ a i, threshVal (mpRatThresh a i) ∈ Set.Icc (0 : ℝ) 1 := by
     intro a i
+    simp only [threshVal_mem_Icc_iff]
     fin_cases i <;> by_cases h : a 0 = a 1 <;> simp [mpRatThresh, h]
   have hR : IsReflectiveOracleOn
-      { q | ∃ i : Fin 2, q = (reflectiveGamePlayer 2 mpRatThresh i, 0, halfThresh) } O :=
-    ⟨hO.mem_Icc, fun _ _ => hO.gt_imp_one trivial, fun _ _ => hO.lt_imp_zero trivial⟩
+      { q | ∃ i : Fin 2, q = ⟨reflectiveGamePlayer 2 mpRatThresh i, 0, halfThresh⟩ } O :=
+    hO.on _
   have hnash := (reflective_agents_play_nash hu hO.mem_Icc).1 hR
-  set p := O (reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh)
-  set q := O (reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh)
+  set p := O ⟨reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh⟩
+  set q := O ⟨reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh⟩
   have hp : p ∈ Set.Icc (0 : ℝ) 1 := hO.mem_Icc _
   have hq : q ∈ Set.Icc (0 : ℝ) 1 := hO.mem_Icc _
   -- Translate `IsNashEquilibrium` on `Fin 2` into `matching_pennies_mixed_nash_iff`:
   refine (matching_pennies_mixed_nash_iff hp hq).1 ?_
   let σ : Fin 2 → Bool → ℝ := fun i b =>
-    if b then O (reflectiveGamePlayer 2 mpRatThresh i, 0, halfThresh)
-    else 1 - O (reflectiveGamePlayer 2 mpRatThresh i, 0, halfThresh)
+    if b then O ⟨reflectiveGamePlayer 2 mpRatThresh i, 0, halfThresh⟩
+    else 1 - O ⟨reflectiveGamePlayer 2 mpRatThresh i, 0, halfThresh⟩
   have hmix := (isNashEquilibrium_iff_mixed (ratThreshGame 2 mpRatThresh) hnash.1).1 hnash
   -- Explicit formula for `expectedPayoff` on `Fin 2 → Bool`:
   have hexp0 : ∀ τ₀ : Bool → ℝ,
@@ -1058,7 +1032,7 @@ theorem reflective_matching_pennies_eq_half {O : Query → ℝ} (hO : IsReflecti
     rw [hexp1, hexp1_base] at h
     simpa using h
 
-/-! ### 4.3 Multi-Agent Chronological Environments & Reflective Grain of Truth (`1609.05058`) -/
+/-! ### Multi-Agent Chronological Environments & Reflective Grain of Truth (`1609.05058`) -/
 
 /-- Auxiliary `O`-completed causal policy evaluator from prefix `preA` against full percept list
 `fullE` (`1609.05058` §3.1–3.2). Both actions and percepts are indexed via `Fintype.equivFin` so
@@ -1080,6 +1054,16 @@ converts any probabilistic oracle machine `M : Code` into a proper `IsPolicyMeas
 noncomputable def completedPolicy {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
     (M : Code) (O : Query → ℝ) (as : List A) (es : List E) : ℝ≥0∞ :=
   completedPolicyFrom M O [] es as
+
+theorem RealizesCompletion.policy_eq {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    {C M : Code} {O : Query → ℝ} (h : RealizesCompletion C M O) (hO : IsReflectiveOracle O) :
+    completedPolicy (A := A) (E := E) C O = completedPolicy M O := by
+  suffices ∀ (as : List A) pa (es : List E), completedPolicyFrom C O pa es as =
+      completedPolicyFrom M O pa es as from funext fun as => funext fun es => this as [] es
+  intro as
+  induction as with
+  | nil => intros; rfl
+  | cons a as ih => intros; simp only [completedPolicyFrom, h.completed hO, ih]
 
 @[simp] theorem completedPolicy_nil {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
     (M : Code) (O : Query → ℝ) (es : List E) :
@@ -1152,82 +1136,15 @@ theorem isPolicyMeasure_completedPolicy {A E : Type} [Fintype A] [Nonempty A] [F
       rw [hbij, sum_stickBreak f Fintype.card_pos, ENNReal.ofReal_one]
     rw [hsum1, mul_one]
 
-/-- Two oracle machines whose step evaluations `Code.eval M (encode (x, trace))` agree on every
-transcript `trace` induce identical asymptotic `acceptProb` and `rejectProb`. -/
-theorem acceptProb_rejectProb_eq_of_eval_eq {M₁ M₂ : Code} {x₁ x₂ : ℕ}
-    (heq : ∀ trace : List Bool, Code.eval M₁ (encode (x₁, trace)) =
-      Code.eval M₂ (encode (x₂, trace)))
-    (O : Query → ℝ) :
-    acceptProb M₁ x₁ O = acceptProb M₂ x₂ O ∧
-    rejectProb M₁ x₁ O = rejectProb M₂ x₂ O := by
-  have hle : ∀ {A B : Code} {y₁ y₂ : ℕ},
-      (∀ trace : List Bool, Code.eval A (encode (y₁, trace)) = Code.eval B (encode (y₂, trace))) →
-      acceptProb A y₁ O ≤ acceptProb B y₂ O ∧ rejectProb A y₁ O ≤ rejectProb B y₂ O := by
-    intro A B y₁ y₂ hAB
-    have htree : ∀ (d fuel₁ : ℕ) (trace : List Bool),
-        ∃ fuel₂ : ℕ, ∀ f ≥ fuel₂,
-          (evalTree fuel₁ A y₁ O d trace).1 ≤ (evalTree f B y₂ O d trace).1 ∧
-          (evalTree fuel₁ A y₁ O d trace).2 ≤ (evalTree f B y₂ O d trace).2 := by
-      intro d
-      induction d with
-      | zero => intro _ _; exact ⟨0, fun _ _ => ⟨le_rfl, le_rfl⟩⟩
-      | succ d ih =>
-        intro fuel₁ trace
-        rcases hev₁ : Code.evaln fuel₁ A (encode (y₁, trace)) with _ | v
-        · refine ⟨0, fun f _ => ?_⟩
-          obtain ⟨hb1, hb2, _⟩ := evalTree_bounds f B y₂ O (d + 1) trace
-          have h0 : evalTree fuel₁ A y₁ O (d + 1) trace = (0, 0) := by
-            rw [evalTree, hev₁]; rfl
-          rw [h0]
-          exact ⟨hb1, hb2⟩
-        · have hv_mem : v ∈ Code.eval B (encode (y₂, trace)) := by
-            rw [← hAB trace]
-            exact Code.evaln_sound hev₁
-          obtain ⟨s, hs⟩ := Code.evaln_complete.1 hv_mem
-          obtain ⟨Ft, hFt⟩ := ih fuel₁ (trace ++ [true])
-          obtain ⟨Ff, hFf⟩ := ih fuel₁ (trace ++ [false])
-          refine ⟨max s (max Ft Ff), fun f hf => ?_⟩
-          have hev₂ : Code.evaln f B (encode (y₂, trace)) = some v :=
-            Code.evaln_mono ((le_max_left _ _).trans hf) hs
-          simp only [evalTree, hev₁, hev₂]
-          have hbind : (some v >>= decode (α := OracleCmd)) = decode (α := OracleCmd) v := rfl
-          rw [hbind]
-          obtain ⟨ht1, ht2⟩ := hFt f ((le_max_left _ _).trans ((le_max_right _ _).trans hf))
-          obtain ⟨hf1, hf2⟩ := hFf f ((le_max_right _ _).trans ((le_max_right _ _).trans hf))
-          rcases decode (α := OracleCmd) v with _ | (b | r | q)
-          · exact ⟨le_rfl, le_rfl⟩
-          · cases b <;> exact ⟨le_rfl, le_rfl⟩
-          · obtain ⟨hp0, hp1⟩ := clamp01_mem_Icc (threshVal r)
-            exact ⟨by nlinarith, by nlinarith⟩
-          · obtain ⟨hp0, hp1⟩ := clamp01_mem_Icc (O q)
-            exact ⟨by nlinarith, by nlinarith⟩
-    constructor
-    · refine ciSup_le fun n => ?_
-      obtain ⟨fuel₂, hf₂⟩ := htree n n []
-      set N := max n fuel₂
-      have h1 := (hf₂ N (le_max_right n fuel₂)).1
-      have h2 := (evalTree_mono (le_rfl : N ≤ N) B y₂ O (le_max_left n fuel₂) []).1
-      exact (h1.trans h2).trans (le_ciSup (bddAbove_haltProbTrue B y₂ O) N)
-    · refine ciSup_le fun n => ?_
-      obtain ⟨fuel₂, hf₂⟩ := htree n n []
-      set N := max n fuel₂
-      have h1 := (hf₂ N (le_max_right n fuel₂)).2
-      have h2 := (evalTree_mono (le_rfl : N ≤ N) B y₂ O (le_max_left n fuel₂) []).2
-      exact (h1.trans h2).trans (le_ciSup (bddAbove_haltProbFalse B y₂ O) N)
-  obtain ⟨h12_a, h12_r⟩ := hle heq
-  obtain ⟨h21_a, h21_r⟩ := hle (fun tr => (heq tr).symm)
-  exact ⟨le_antisymm h12_a h21_a, le_antisymm h12_r h21_r⟩
-
-/-- **Grain of Truth Directly Inside `reflectiveChronM` (`grain_of_truth_in_reflectiveM`,
-`1609.05058` Theorem 4 for 2-player simultaneous games)**:
-For any reflective oracle `O` and any halting `O`-oracle opponent machine `M₂ : Code`, the
-unmodified universal reflective chronological prior `reflectiveChronM A₁ A₂ O` from Section 3
+/-- The grain-of-truth hypothesis for two-player simultaneous games (arXiv:1609.05058).
+For any reflective oracle `O` and any `O`-oracle opponent machine `M₂ : Code`, the
+unmodified universal reflective chronological prior `reflectiveChronM A₁ A₂ O`
 realizes `opponentAsEnv (completedPolicy M₂ O)` as an exact `completedChronEnv M_env O` component
 and multiplicatively dominates it with positive weight `2^{-(encode M_env + 1)} > 0`. -/
 theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
     [Fintype A₁] [Fintype A₂] [Nonempty A₂]
     {O : Query → ℝ} (hO : IsReflectiveOracle O)
-    (M₂ : Code) (hhalts : ∀ y : ℕ, acceptProb M₂ y O + rejectProb M₂ y O = 1) :
+    (M₂ : Code) :
     (∃ M_env : Code,
       opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O) =
         completedChronEnv (A := A₁) (E := A₂) M_env O) ∧
@@ -1239,27 +1156,9 @@ theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
   have hrepack_comp : Computable repack := by
     dsimp only [repack]
     computable_tac
-  have hprep_comp : Computable fun m : ℕ =>
-      let xt := (decode (α := ℕ × List Bool) m).getD (0, [])
-      encode (repack xt.1, xt.2) := by
-    computable_tac [hrepack_comp]
-  have hpart : Nat.Partrec fun m : ℕ =>
-      Code.eval M₂ (let xt := (decode (α := ℕ × List Bool) m).getD (0, []);
-        encode (repack xt.1, xt.2)) :=
-    Partrec.nat_iff.1 (Code.eval_part.comp (Computable.const M₂) hprep_comp)
-  obtain ⟨M_env, hM_env⟩ := Code.exists_code.1 hpart
-  have heval_eq : ∀ (x : ℕ) (trace : List Bool),
-      Code.eval M_env (encode (x, trace)) = Code.eval M₂ (encode (repack x, trace)) := by
-    intro x trace
-    rw [congrFun hM_env (encode (x, trace))]
-    simp [encodek]
-  have hcomp_eq : ∀ x : ℕ, completedProb M_env x O = completedProb M₂ (repack x) O := by
-    intro x
-    obtain ⟨ha_eq, hr_eq⟩ := acceptProb_rejectProb_eq_of_eval_eq (heval_eq x) O
-    have hhalts_env : acceptProb M_env x O + rejectProb M_env x O = 1 := by
-      rw [ha_eq, hr_eq]; exact hhalts (repack x)
-    rw [completedProb_eq_acceptProb_of_halts hO hhalts_env,
-      completedProb_eq_acceptProb_of_halts hO (hhalts (repack x)), ha_eq]
+  obtain ⟨M_env, hM⟩ := (OracleSamplable.completed.comp
+    (g := fun x => (M₂, repack x)) (by computable_tac)).machine
+  have hcomp_eq x : completedProb M_env x O = completedProb M₂ (repack x) O := (hM hO x).1
   have henv_eq : opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O) =
       completedChronEnv (A := A₁) (E := A₂) M_env O := by
     funext as es
@@ -1326,12 +1225,10 @@ theorem isPolicyMeasure_jointPolicy {n : ℕ} {A E : Type} [Fintype A]
 
 section SubjEnv
 
-open Classical
-
 /-- **Player `i`'s Subjective Chronological Environment `subjEnv σ π i`** (`1609.05058` eq. (2)):
 marginalizes the multi-agent environment `σ` against the other players' policies `π_{-i}` over all
 joint action/percept histories consistent with `(as_i, es_i)`. -/
-noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A] [Fintype E] [DecidableEq E]
     (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
     (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n)
     (as_i : List A) (es_i : List E) : ℝ≥0∞ :=
@@ -1355,7 +1252,7 @@ private theorem map_append_singleton_eq_iff {n : ℕ} {α : Type*} (i : Fin n)
     exact ⟨h1, by simpa using h2⟩
   · rintro ⟨rfl, rfl⟩; rfl
 
-private theorem subjEnv_step_percept_sum {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+private theorem subjEnv_step_percept_sum {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A] [Fintype E] [DecidableEq E]
     {σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞} (hσ : IsChronMeasure σ)
     {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n)
     {t : ℕ} {as_i : List A} {es_i : List E} {a_i : A}
@@ -1428,7 +1325,7 @@ private theorem subjEnv_step_percept_sum {n : ℕ} {A E : Type} [Fintype A] [Fin
       rw [map_append_singleton_eq_iff]; rintro ⟨_, hc⟩; exact hjai hc
     rw [ite_eq_right hne]
 
-private theorem subjEnv_step_action_sum {n : ℕ} {A E : Type} [Fintype A]
+private theorem subjEnv_step_action_sum {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A]
     {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n)
     {jas : List (Fin n → A)} {jes : List (Fin n → E)} (hlen : jas.length = jes.length) (a_i : A) :
     (∑ ja : Fin n → A,
@@ -1457,7 +1354,7 @@ private theorem subjEnv_step_action_sum {n : ℕ} {A E : Type} [Fintype A]
 
 /-- **`subjEnv σ π i` is a proper `IsChronMeasure`** (`1609.05058` §3.1): causal percept
 invariance of `π_{-i}` and chronological additivity of `σ` make `subjEnv σ π i` causal in `as_i`. -/
-theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A] [Fintype E] [DecidableEq E]
     {σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞} (hσ : IsChronMeasure σ)
     {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n) :
     IsChronMeasure (subjEnv σ π i) where
@@ -1505,7 +1402,7 @@ theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
 /-- **Coupled Trajectory Marginal Identity (`1609.05058` §3.1)**:
 coupling player `i`'s subjective environment `subjEnv σ π i` with player `i`'s own policy `π i`
 yields the exact `i`-th player marginal of the full multi-agent trajectory `dual σ (jointPolicy π)`. -/
-theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A] [Fintype E] [DecidableEq E]
     (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
     (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n) (h_i : List (A × E)) :
     dual (subjEnv σ π i) (π i) h_i =
@@ -1636,80 +1533,42 @@ theorem isChronMeasure_completedJointEnv {n : ℕ} {A E : Type}
     IsChronMeasure (completedJointEnv (n := n) (A := A) (E := E) M O) :=
   isChronMeasure_completedChronEnv M O
 
+/-- Decode one description of a joint environment and a profile of opponent policies. -/
+noncomputable def subjectiveModel (n : ℕ) (A E : Type)
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
+    (O : Query → ℝ) (i : Fin n) (m : ℕ) : List A → List E → ℝ≥0∞ :=
+    let codes := (decode (α := List ℕ) m).getD []
+    let c_σ := ofNat Code (codes.getD 0 0)
+    let c_π : Fin n → Code := fun j => ofNat Code (codes.getD (j.val + 1) 0)
+    subjEnv (completedJointEnv (n := n) (A := A) (E := E) c_σ O)
+        (fun j => completedPolicy (c_π j) O) i
+
 /-- **Multi-Agent `O`-Reflective Grain-of-Truth Prior (`reflectiveGrainPrior`, `1609.05058` §3.2)**:
 countable Bayesian mixture over all `(c_σ : Code)` and `(c_π : Fin n → Code)` (including partial /
 non-halting machines completed by `completedProb`) of player `i`'s subjective environment
 `subjEnv (completedJointEnv c_σ O) (fun j => completedPolicy (c_π j) O) i`. -/
 noncomputable def reflectiveGrainPrior (n : ℕ) (A E : Type)
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (O : Query → ℝ) (i : Fin n) (as_i : List A) (es_i : List E) : ℝ≥0∞ :=
-  ∑' m : ℕ,
-    let codes := (decode (α := List ℕ) m).getD []
-    let c_σ := ofNat Code (codes.getD 0 0)
-    let c_π : Fin n → Code := fun j => ofNat Code (codes.getD (j.val + 1) 0)
-    reflectiveWeight m *
-      subjEnv (completedJointEnv (n := n) (A := A) (E := E) c_σ O)
-        (fun j => completedPolicy (c_π j) O) i as_i es_i
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
+    (O : Query → ℝ) (i : Fin n) : List A → List E → ℝ≥0∞ :=
+  reflectiveChronPrior (subjectiveModel n A E O i)
 
 theorem isChronMeasure_reflectiveGrainPrior (n : ℕ) (A E : Type)
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
     (O : Query → ℝ) (i : Fin n) :
-    IsChronMeasure (reflectiveGrainPrior n A E O i) where
-  nil := by
-    have hterm : ∀ m : ℕ,
-        subjEnv
-          (completedJointEnv (n := n) (A := A) (E := E)
-            (ofNat Code (((decode (α := List ℕ) m).getD []).getD 0 0)) O)
-          (fun j => completedPolicy
-            (ofNat Code (((decode (α := List ℕ) m).getD []).getD (j.val + 1) 0)) O)
-          i [] [] = 1 := fun m =>
-      (isChronMeasure_subjEnv (isChronMeasure_completedJointEnv _ O)
-        (fun j => isPolicyMeasure_completedPolicy _ O) i).nil
-    simp only [reflectiveGrainPrior, hterm, mul_one]
-    exact tsum_reflectiveWeight
-  length_ne hlen := by
-    have hterm : ∀ m : ℕ,
-        subjEnv
-          (completedJointEnv (n := n) (A := A) (E := E)
-            (ofNat Code (((decode (α := List ℕ) m).getD []).getD 0 0)) O)
-          (fun j => completedPolicy
-            (ofNat Code (((decode (α := List ℕ) m).getD []).getD (j.val + 1) 0)) O)
-          i _ _ = 0 := fun m =>
-      (isChronMeasure_subjEnv (isChronMeasure_completedJointEnv _ O)
-        (fun j => isPolicyMeasure_completedPolicy _ O) i).length_ne hlen
-    simp only [reflectiveGrainPrior, hterm, mul_zero, tsum_zero]
-  chron_additive as_i es_i hlen a_i := by
-    simp only [reflectiveGrainPrior]
-    rw [← Summable.tsum_finsetSum fun _ _ => CompleteLattice.summable]
-    refine tsum_congr fun m => ?_
-    rw [← Finset.mul_sum,
-      (isChronMeasure_subjEnv (isChronMeasure_completedJointEnv _ O)
-        (fun j => isPolicyMeasure_completedPolicy _ O) i).chron_additive as_i es_i hlen a_i]
+    IsChronMeasure (reflectiveGrainPrior n A E O i) :=
+  isChronMeasure_tsum tsum_reflectiveWeight (fun _ =>
+    isChronMeasure_subjEnv (isChronMeasure_completedJointEnv _ O)
+      (fun _ => isPolicyMeasure_completedPolicy _ O) i)
 
-/-- **`n`-Player Reflective Grain-of-Truth Theorem (`1609.05058` Theorem 4)**:
-for *every* `O`-completed multi-agent environment `completedJointEnv c_σ O` and *every* profile of
-`O`-completed policies `fun j => completedPolicy (c_π j) O` (including `O`-reflective Bayesian /
-Thompson agents that simulate one another), `reflectiveGrainPrior n A E O i` multiplicatively
-dominates player `i`'s exact subjective environment with positive prior weight. -/
-theorem grain_of_truth_in_reflectiveGrainPrior {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+/-- Every specified world and policy profile occurs in the mixture of subjective models. -/
+theorem reflectiveGrainPrior_dominates {n : ℕ} {A E : Type}
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
     (O : Query → ℝ) (i : Fin n) (c_σ : Code) (c_π : Fin n → Code) :
     ChronDominates (reflectiveGrainPrior n A E O i)
       (subjEnv (completedJointEnv (n := n) (A := A) (E := E) c_σ O)
         (fun j => completedPolicy (c_π j) O) i) := by
   let L : List ℕ := encode c_σ :: (List.finRange n).map (fun j => encode (c_π j))
   let m₀ : ℕ := encode L
-  refine ⟨reflectiveWeight m₀, pow_ne_zero _ (by simp), by simp [reflectiveWeight],
-    fun as_i es_i => ?_⟩
-  have hle := le_tsum
-    (fun m : ℕ =>
-      let codes := (decode (α := List ℕ) m).getD []
-      let c_σ' := ofNat Code (codes.getD 0 0)
-      let c_π' : Fin n → Code := fun j => ofNat Code (codes.getD (j.val + 1) 0)
-      reflectiveWeight m *
-        subjEnv (completedJointEnv (n := n) (A := A) (E := E) c_σ' O)
-          (fun j => completedPolicy (c_π' j) O) i as_i es_i)
-    m₀
   have hdec : (decode (α := List ℕ) m₀).getD [] = L := by simp [m₀]
   have hc0 : ofNat Code (L.getD 0 0) = c_σ := by simp [L, ofNat_encode]
   have hcj : ∀ j : Fin n, ofNat Code (L.getD (j.val + 1) 0) = c_π j := by
@@ -1722,11 +1581,37 @@ theorem grain_of_truth_in_reflectiveGrainPrior {n : ℕ} {A E : Type}
         Option.getD_some]
       exact congrArg (fun k => encode (c_π k)) (Fin.ext rfl)
     rw [hget, ofNat_encode]
-  dsimp only at hle
-  rw [hdec, hc0] at hle
-  simpa only [reflectiveGrainPrior, hcj] using hle
+  have hdom := reflectiveChronPrior_dominates (subjectiveModel n A E O i) m₀
+  change ChronDominates (reflectiveGrainPrior n A E O i) _ at hdom
+  simpa only [subjectiveModel, hdec, hc0, hcj] using hdom
 
-/-! #### Simultaneous-Move Regret, Asymptotic `ε`-Nash, and Merging Along Play (`1609.05058` §4) -/
+/-- A reflective oracle supplies halting realizations of both the world and every player's
+policy. The resulting subjective law agrees with the original completed game. -/
+structure RealizesGame {n : ℕ} (A E : Type) [Fintype A] [DecidableEq A] [Nonempty A]
+    [Fintype E] [DecidableEq E] [Nonempty E] (O : Query → ℝ)
+    (world : Code) (players : Fin n → Code) (W : Code) (P : Fin n → Code) : Prop where
+  world_realizes : RealizesCompletion W world O
+  players_realize : ∀ j, RealizesCompletion (P j) (players j) O
+  subjective_eq : ∀ i, subjEnv (completedJointEnv (n := n) (A := A) (E := E) W O)
+      (fun j => completedPolicy (P j) O) i =
+    subjEnv (completedJointEnv world O) (fun j => completedPolicy (players j) O) i
+
+/-- Each completed game has an almost surely halting realization in the reflective prior.
+The same machines realize the game at every reflective oracle. -/
+theorem grain_of_truth_in_reflectiveGrainPrior {n : ℕ} {A E : Type}
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
+    (world : Code) (players : Fin n → Code) :
+    ∃ W P, ∀ {O}, IsReflectiveOracle O → RealizesGame A E O world players W P ∧
+      ∀ i, ChronDominates (reflectiveGrainPrior n A E O i)
+        (subjEnv (completedJointEnv W O) (fun j => completedPolicy (P j) O) i) := by
+  obtain ⟨W, hW⟩ := exists_realizesCompletion world
+  choose P hP using fun j => exists_realizesCompletion (players j)
+  refine ⟨W, P, fun {O} hO => ⟨⟨hW hO, fun j => hP j hO, fun i => ?_⟩,
+    fun i => reflectiveGrainPrior_dominates O i W P⟩⟩
+  have hw := (hW hO).chronEnv_eq (A := Fin n → A) (E := Fin n → E) hO
+  simp only [completedJointEnv, hw, (hP _ hO).policy_eq (A := A) (E := E) hO]
+
+/-! #### Simultaneous-Move Stage Regret and Merging Along Play (`1609.05058` §4) -/
 
 /-- A chronological environment `ν` is **simultaneous-move** when the step-`(t + 1)` percept
 (the opponents' round-`(t + 1)` action profile) does not causally depend on player `i`'s
@@ -1748,33 +1633,20 @@ theorem isSimultaneousEnv_opponentAsEnv {A₁ A₂ : Type*} [Fintype A₂]
 simultaneous-move Bayesian prior for Player 1. -/
 noncomputable def reflectiveOpponentPrior (A₁ A₂ : Type)
     [Fintype A₂] [Nonempty A₂] [Fintype A₁]
-    (O : Query → ℝ) (as : List A₁) (es : List A₂) : ℝ≥0∞ :=
-  ∑' k : ℕ, reflectiveWeight k * opponentAsEnv (completedPolicy (ofNat Code k) O) as es
+    (O : Query → ℝ) : List A₁ → List A₂ → ℝ≥0∞ :=
+  reflectiveChronPrior fun k => opponentAsEnv (completedPolicy (ofNat Code k) O)
 
 theorem isChronMeasure_reflectiveOpponentPrior (A₁ A₂ : Type)
     [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) :
-    IsChronMeasure (reflectiveOpponentPrior A₁ A₂ O) where
-  nil := by
-    simp only [reflectiveOpponentPrior,
-      (isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy _ O)).nil, mul_one]
-    exact tsum_reflectiveWeight
-  length_ne hlen := by
-    simp only [reflectiveOpponentPrior,
-      (isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy _ O)).length_ne hlen,
-      mul_zero, tsum_zero]
-  chron_additive as es hlen a := by
-    simp only [reflectiveOpponentPrior]
-    rw [← Summable.tsum_finsetSum fun _ _ => CompleteLattice.summable]
-    refine tsum_congr fun k => ?_
-    rw [← Finset.mul_sum,
-      (isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy (ofNat Code k) O)).chron_additive
-        as es hlen a]
+    IsChronMeasure (reflectiveOpponentPrior A₁ A₂ O) :=
+  isChronMeasure_tsum tsum_reflectiveWeight (fun _ =>
+    isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy _ O))
 
 theorem isSimultaneousEnv_reflectiveOpponentPrior (A₁ A₂ : Type)
     [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) :
     IsSimultaneousEnv (reflectiveOpponentPrior A₁ A₂ O) := by
   intro as es hlen a a' e
-  simp only [reflectiveOpponentPrior]
+  simp only [reflectiveOpponentPrior, reflectiveChronPrior]
   refine tsum_congr fun k => ?_
   congr 1
   exact isSimultaneousEnv_opponentAsEnv (isPolicyMeasure_completedPolicy (ofNat Code k) O).isPolicy
@@ -1784,11 +1656,8 @@ theorem reflectiveOpponentPrior_dominates {A₁ A₂ : Type}
     [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) (M₂ : Code) :
     ChronDominates (reflectiveOpponentPrior A₁ A₂ O)
       (opponentAsEnv (completedPolicy M₂ O)) := by
-  refine ⟨(2⁻¹ : ℝ≥0∞) ^ (encode M₂ + 1), pow_ne_zero _ (by simp), by simp, fun as es => ?_⟩
-  have h := le_tsum
-    (fun k : ℕ => reflectiveWeight k * opponentAsEnv (completedPolicy (ofNat Code k) O) as es)
-    (encode M₂)
-  simpa [reflectiveOpponentPrior, reflectiveWeight, ofNat_encode] using h
+  simpa only [reflectiveOpponentPrior, ofNat_encode] using reflectiveChronPrior_dominates
+    (fun i => opponentAsEnv (completedPolicy (A := A₂) (E := A₁) (ofNat Code i) O)) (encode M₂)
 
 section KalaiLehrer
 
@@ -1801,14 +1670,14 @@ noncomputable def simStepCond
   (ν (h.map Prod.fst ++ [Classical.arbitrary A]) (h.map Prod.snd ++ [e])).toReal /
     (ν (h.map Prod.fst) (h.map Prod.snd)).toReal
 
-/-- Expected stage-game payoff of action `a' : A` against `ν`'s predicted opponent distribution at `h`. -/
+/-- Expected immediate payoff (`γ = 0`) of action `a' : A` against `ν`'s predicted opponent distribution at `h`. -/
 noncomputable def stageExpectedPayoff
     (u : A → E → ℝ) (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (a' : A) : ℝ :=
   ∑ e : E, simStepCond ν h e * u a' e
 
 /-- A causal policy `π` is **stage-game Bayesian optimal** for `(u, ξ)` when at every history `h`
 of positive `(dual ξ π)`-mass, `π`'s conditional action distribution achieves at least the stage
-expected payoff of every pure action `a' : A` under `ξ`. -/
+expected payoff of every pure action `a' : A` under `ξ`. This is optimality for the current round (`γ = 0`). -/
 def IsStageBayesOptimal
     (u : A → E → ℝ) (ξ π : List A → List E → ℝ≥0∞) : Prop :=
   ∀ (h : List (A × E)), 0 < (dual ξ π h).toReal →
@@ -1819,7 +1688,237 @@ def IsStageBayesOptimal
             (π (h.map Prod.fst) (h.map Prod.snd)).toReal) *
           stageExpectedPayoff u ξ h a
 
-/-- True stage-game regret of policy `π` against simultaneous-move environment `μ` at history `h`:
+section BinaryStageGame
+
+private noncomputable def boolRank (b : Bool) : ℕ := (Fintype.equivFin Bool b).val
+
+private noncomputable def firstAction : Bool := (Fintype.equivFin Bool).symm ⟨0, by decide⟩
+
+private theorem rank_zero_iff (b : Bool) : boolRank b = 0 ↔ b = firstAction := by
+  change ((Fintype.equivFin Bool) b).val = 0 ↔ _
+  rw [← (Fintype.equivFin Bool).injective.eq_iff, firstAction, Equiv.apply_symm_apply]
+  exact ⟨fun h => Fin.ext h, fun h => congrArg Fin.val h⟩
+
+private noncomputable def policyInput (as es : List Bool) : ℕ :=
+  encode (as.map boolRank, es.map boolRank, (0 : ℕ))
+
+private theorem binaryPolicy_step (M : Code) (O : Query → ℝ) (as es : List Bool)
+    (hlen : as.length = es.length) (b : Bool) :
+    completedPolicy M O (as ++ [b]) es = completedPolicy M O as es *
+      ENNReal.ofReal (signedBias (decide (b ≠ firstAction)) (completedProb M (policyInput as es) O)) := by
+  have hs (n : ℕ) (hn : n = 2) (i : Fin n) (f : ℕ → ℝ) :
+      stickBreak f i = if i.val = 0 then clamp01 (f 0) else 1 - clamp01 (f 0) := by
+    subst n
+    fin_cases i
+    · rfl
+    · exact mul_one _
+  have h := completedPolicyFrom_append_singleton M O as [] es b
+  simp only [List.nil_append, hlen, List.take_length] at h
+  rw [completedPolicy, h, hs _ (by decide)]
+  change _ * ENNReal.ofReal (if boolRank b = 0 then clamp01 (completedProb M (policyInput as es) O)
+    else 1 - clamp01 (completedProb M (policyInput as es) O)) = _
+  simp only [rank_zero_iff, clamp01_of_mem_Icc (completedProb_mem_Icc _ _ _)]
+  by_cases hb : b = firstAction <;> simp [hb, signedBias, completedPolicy]
+
+private noncomputable def opponentHistory (O : Query → ℝ) (h : List (Bool × Bool)) :=
+  (reflectiveOpponentPrior Bool Bool O (h.map Prod.fst) (h.map Prod.snd)).toReal
+
+/-- The simultaneous opponent prior is samplable on complete histories. Each component
+runs the opponent on its own past actions and our past actions as its observations. -/
+private theorem opponentHistory_samplable : OracleSamplable opponentHistory := by
+  let F (O : Query → ℝ) (u : Code × List (Bool × Bool)) :=
+    (completedPolicy u.1 O (u.2.map Prod.snd) (u.2.map Prod.fst)).toReal
+  let input (u : Code × List (Bool × Bool) × (Bool × Bool)) :=
+    (u.1, policyInput (u.2.1.map Prod.snd) (u.2.1.map Prod.fst))
+  have hi : Computable input := by
+    unfold input policyInput
+    computable_tac [Tactic.computable_of_fintype boolRank]
+  have hf : OracleSamplable F := by
+    apply OracleSamplable.prefixProduct _ _ (fun u => decide (u.2.2.2 ≠ firstAction))
+      (by computable_tac) (OracleSamplable.completed.comp hi) (fun _ _ => by simp [F])
+    intro O _ M h p
+    have he : (h.map Prod.snd).length = (h.map Prod.fst).length := by simp
+    simp only [F, List.map_append, List.map_singleton]
+    rw [(isPolicyMeasure_completedPolicy M O).percept_invariant _ _ he,
+      binaryPolicy_step M O _ _ he, ENNReal.toReal_mul, ENNReal.toReal_ofReal]
+    obtain ⟨hl, hu⟩ := completedProb_mem_Icc M (policyInput (h.map Prod.snd) (h.map Prod.fst)) O
+    unfold signedBias
+    split <;> linarith
+  obtain ⟨q, hq, H⟩ := (hf.comp
+    (g := fun u : ℕ × List (Bool × Bool) => (ofNat Code u.1,u.2)) (by computable_tac)).geometricMixture
+  refine ⟨q, hq, fun {O} hO h => ?_⟩
+  unfold opponentHistory reflectiveOpponentPrior reflectiveChronPrior
+  rw [H hO, ENNReal.tsum_toReal_eq]
+  · simp [F, reflectiveWeight, ENNReal.toReal_mul, ENNReal.toReal_pow,
+      ENNReal.toReal_inv, opponentAsEnv, one_div]
+  · intro n
+    exact ENNReal.mul_ne_top (by simp [reflectiveWeight])
+      ((isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy _ _)).isChronSemimeasure.ne_top _ _)
+
+private noncomputable def unpackPolicyHistory (n : ℕ) : List (Bool × Bool) :=
+  let p := (decode (α := List ℕ × List ℕ × ℕ) n).getD ([], [], 0)
+  (List.range p.1.length).map fun i =>
+    (decide (p.1[i]? = some (boolRank true)), decide (p.2.1[i]? = some (boolRank true)))
+
+private theorem unpackPolicyHistory_input (h : List (Bool × Bool)) :
+    unpackPolicyHistory (policyInput (h.map Prod.fst) (h.map Prod.snd)) = h := by
+  have hr (b : Bool) : decide (boolRank b = boolRank true) = b := by
+    have hi : Function.Injective boolRank := Fin.val_injective.comp (Fintype.equivFin Bool).injective
+    cases b <;> simp [hi.eq_iff]
+  apply List.ext_getElem
+  · simp [unpackPolicyHistory, policyInput]
+  · intro i hi hlen
+    simp [unpackPolicyHistory, policyInput, List.getElem?_eq_getElem (l := h) hlen, hr]
+    rcases h[i] with ⟨_ | _, _ | _⟩ <;> decide
+
+private theorem sum_bool_from (f : Bool → ℝ) (b : Bool) : ∑ x, f x = f b + f (!b) := by
+  cases b <;> simp [add_comm]
+
+private noncomputable def opponentChild (e : Bool) (O : Query → ℝ) (h : List (Bool × Bool)) :=
+  opponentHistory O (h ++ [(false, e)])
+
+private theorem opponentChild_samplable (e : Bool) : OracleSamplable (opponentChild e) :=
+  opponentHistory_samplable.comp (g := fun h => h ++ [(false,e)]) (by computable_tac)
+
+private theorem opponentHistory_append (O : Query → ℝ) (h : List (Bool × Bool)) (a e : Bool) :
+    opponentHistory O (h ++ [(a,e)]) = opponentChild e O h := by
+  simp only [opponentChild, opponentHistory, List.map_append, List.map_singleton]
+  rw [isSimultaneousEnv_reflectiveOpponentPrior Bool Bool O _ _ (by simp) a false e]
+
+private theorem opponentChild_add (O : Query → ℝ) (h : List (Bool × Bool)) :
+    opponentChild firstAction O h + opponentChild (!firstAction) O h = opponentHistory O h := by
+  rw [← sum_bool_from (fun e => opponentChild e O h) firstAction]
+  have hx := isChronMeasure_reflectiveOpponentPrior Bool Bool O
+  simp only [opponentChild, opponentHistory, List.map_append, List.map_singleton]
+  rw [← ENNReal.toReal_sum (fun _ _ => hx.isChronSemimeasure.ne_top _ _),
+    hx.chron_additive _ _ (by simp)]
+
+/-- The universal opponent mixture is itself the law of a single oracle opponent. Its
+action is sampled from the posterior odds of the two child histories. -/
+theorem exists_policy_reflectiveOpponentPrior :
+    ∃ M : Code, ∀ {O}, IsReflectiveOracle O →
+      opponentAsEnv (completedPolicy M O) = reflectiveOpponentPrior Bool Bool O := by
+  obtain ⟨q, hq, H⟩ := (opponentChild_samplable firstAction).odds (opponentChild_samplable (!firstAction))
+  let input (x : ℕ) := (unpackPolicyHistory x).map Prod.swap
+  have hi : Computable input := by unfold input unpackPolicyHistory; computable_tac
+  have hs : OracleSamplable fun O x => O (q (input x)) := ⟨q ∘ input, hq.comp hi, fun _ _ => rfl⟩
+  obtain ⟨M, hM⟩ := hs.machine
+  refine ⟨M, fun {O} hO => ?_⟩
+  let π := completedPolicy (A := Bool) (E := Bool) M O
+  have law (h : List (Bool × Bool)) : (π (h.map Prod.snd) (h.map Prod.fst)).toReal = opponentHistory O h := by
+    induction h using List.reverseRecOn with
+    | nil => simp [π, opponentHistory, (isChronMeasure_reflectiveOpponentPrior Bool Bool O).nil]
+    | append_singleton h ae ih =>
+      obtain ⟨a,e⟩ := ae
+      let as := h.map Prod.fst
+      let es := h.map Prod.snd
+      have he : es.length = as.length := by simp [es, as]
+      have hu : input (policyInput es as) = h := by
+        let t := h.map Prod.swap
+        have ht := unpackPolicyHistory_input t
+        simpa [input, t, es, as, List.map_map, Function.comp_def] using congrArg (List.map Prod.swap) ht
+      have hz := (hM hO (policyInput es as)).1
+      change completedProb M (policyInput es as) O = O (q (input (policyInput es as))) at hz
+      rw [hu] at hz
+      have hfirst := H hO h
+      rw [opponentChild_add] at hfirst
+      simp only [List.map_append, List.map_singleton, opponentHistory_append]
+      change (π (es ++ [e]) (as ++ [a])).toReal = _
+      rw [show π (es ++ [e]) (as ++ [a]) = π (es ++ [e]) as from
+        (isPolicyMeasure_completedPolicy M O).percept_invariant es as he e a,
+        show π (es ++ [e]) as = _ from binaryPolicy_step M O es as he e,
+        hz, ENNReal.toReal_mul, ENNReal.toReal_ofReal]
+      · change (π (h.map Prod.snd) (h.map Prod.fst)).toReal * _ = _
+        rw [ih]
+        rcases eq_or_ne e firstAction with rfl | hn
+        · simpa [signedBias, mul_comm] using hfirst
+        · have he' : e = !firstAction := Bool.eq_not_of_ne hn
+          rw [show signedBias (decide (e ≠ firstAction)) (O (q h)) = 1 - O (q h) by simp [signedBias, hn],
+            he', mul_sub, mul_one, mul_comm, hfirst]
+          linarith [opponentChild_add O h]
+      · unfold signedBias
+        split <;> linarith [(hO.mem_Icc (q h)).1, (hO.mem_Icc (q h)).2]
+  funext as es
+  have hx := isChronMeasure_reflectiveOpponentPrior Bool Bool O
+  by_cases he : as.length = es.length
+  · apply (ENNReal.toReal_eq_toReal_iff'
+      ((isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy M O)).isChronSemimeasure.ne_top _ _)
+      (hx.isChronSemimeasure.ne_top _ _)).1
+    simpa [he, opponentHistory, List.map_fst_zip he.le, List.map_snd_zip he.ge, π] using law (as.zip es)
+  · simp [he, hx.length_ne he]
+
+/-- For binary simultaneous games, the prior used by the Bayes-optimal agents and the
+regret and merging theorems occurs as an exact component of the universal chronological prior. -/
+theorem reflectiveOpponentPrior_component {O : Query → ℝ} (hO : IsReflectiveOracle O) :
+    (∃ C : Code, completedChronEnv C O = reflectiveOpponentPrior Bool Bool O) ∧
+      ChronDominates (reflectiveChronM Bool Bool O) (reflectiveOpponentPrior Bool Bool O) := by
+  obtain ⟨M, hm⟩ := exists_policy_reflectiveOpponentPrior
+  obtain ⟨⟨C, hC⟩, hd⟩ := grain_of_truth_in_reflectiveM (A₁ := Bool) (A₂ := Bool) hO M
+  exact ⟨⟨C, hC.symm.trans (hm hO)⟩, hm hO ▸ hd⟩
+
+/-- A rational-payoff binary stage game has a uniform reflective Bayesian best responder
+to the universal opponent prior. The machine halts almost surely and compares the two unnormalised posterior payoff sums,
+so it also works at histories of arbitrarily small positive mass. -/
+theorem exists_stageBayesOptimal_reflectiveOpponentPrior (u : Bool → Bool → RatThresh)
+    (hu : ∀ a e, threshVal (u a e) ∈ Set.Icc (0 : ℝ) 1) :
+    ∃ M : Code, ∀ {O}, IsReflectiveOracle O → RealizesCompletion M M O ∧
+      IsStageBayesOptimal (fun a e => threshVal (u a e)) (reflectiveOpponentPrior Bool Bool O)
+        (completedPolicy M O) := by
+  let score (a : Bool) (O : Query → ℝ) (h : List (Bool × Bool)) :=
+    (opponentChild true O h * threshVal (u a true) + opponentChild false O h * threshVal (u a false)) / 2
+  have hs a : OracleSamplable (score a) :=
+    ((opponentChild_samplable true).timesRational (fun _ => u a true) (Computable.const _) (fun _ => hu _ _)).average
+      ((opponentChild_samplable false).timesRational (fun _ => u a false) (Computable.const _) (fun _ => hu _ _))
+  obtain ⟨q, hq, hcmp⟩ := (hs firstAction).compareScores (hs (!firstAction))
+  have hquery : OracleSamplable fun O n => O (q (unpackPolicyHistory n)) :=
+    ⟨_, hq.comp (show Computable unpackPolicyHistory by unfold unpackPolicyHistory; computable_tac),
+      fun _ _ => rfl⟩
+  obtain ⟨M, hM⟩ := hquery.machine
+  refine ⟨M, fun {O} hO => ⟨.self_of_halts hO (fun x => (hM hO x).2), fun h hpos a' => ?_⟩⟩
+  let ξ := reflectiveOpponentPrior Bool Bool O
+  let π := completedPolicy (A := Bool) (E := Bool) M O
+  let as := h.map Prod.fst
+  let es := h.map Prod.snd
+  let V := stageExpectedPayoff (fun a e => threshVal (u a e)) ξ h
+  have he : as.length = es.length := by simp [as, es]
+  change 0 < (π as es * ξ as es).toReal at hpos
+  rw [ENNReal.toReal_mul] at hpos
+  have hprior := pos_of_mul_pos_right hpos ENNReal.toReal_nonneg
+  have hpolicy := pos_of_mul_pos_left hpos ENNReal.toReal_nonneg
+  have scale (a : Bool) : (ξ as es).toReal * V a = 2 * score a O h := by
+    have hh (e : Bool) : simStepCond ξ h e = opponentChild e O h / (ξ as es).toReal := by
+      unfold simStepCond opponentChild opponentHistory
+      simp only [List.map_append, List.map_singleton]
+      change (ξ (as ++ [_]) (es ++ [e])).toReal / _ = (ξ (as ++ [false]) (es ++ [e])).toReal / _
+      have hsim : IsSimultaneousEnv ξ := isSimultaneousEnv_reflectiveOpponentPrior _ _ O
+      rw [hsim as es he (Classical.arbitrary Bool) false e]
+    simp only [V, stageExpectedPayoff, Fintype.sum_bool, hh, score]
+    field_simp
+  let z := O (q h)
+  have hc := hcmp hO h
+  have hz : completedProb M (policyInput as es) O = z := by
+    simpa only [as, es, unpackPolicyHistory_input, z] using (hM hO (policyInput as es)).1
+  have choose := mix_eq_max_of_comparison (t := z) (p := V firstAction) (a := V (!firstAction))
+    (fun hlt => hc.1 (by linarith [mul_lt_mul_of_pos_left hlt hprior, scale firstAction, scale (!firstAction)]))
+    (fun hgt => hc.2 (by linarith [mul_lt_mul_of_pos_left hgt hprior, scale firstAction, scale (!firstAction)]))
+  have weight (a : Bool) : (π (as ++ [a]) es).toReal / (π as es).toReal =
+      signedBias (decide (a ≠ firstAction)) z := by
+    rw [show π (as ++ [a]) es = _ from binaryPolicy_step M O as es he a, hz, ENNReal.toReal_mul,
+      ENNReal.toReal_ofReal, mul_div_cancel_left₀ _ hpolicy.ne']
+    unfold signedBias
+    split <;> linarith [(hO.mem_Icc (q h)).1, (hO.mem_Icc (q h)).2]
+  change V a' ≤ ∑ a, (π (as ++ [a]) es).toReal / (π as es).toReal * V a
+  rw [sum_bool_from _ firstAction]
+  simp only [weight, ne_eq, not_true_eq_false, decide_false, Bool.not_eq_self, not_false_eq_true,
+    decide_true, signedBias, Bool.false_eq_true, ↓reduceIte, choose]
+  rcases eq_or_ne a' firstAction with rfl | hne
+  · exact le_max_right _ _
+  · have h : a' = !firstAction := Bool.eq_not_of_ne hne
+    rw [h]; exact le_max_left _ _
+
+end BinaryStageGame
+
+/-- True one-round regret (`γ = 0`) of policy `π` against simultaneous-move environment `μ` at history `h`:
 `max_{a' : A} U_μ(a', h) - E_{a ~ π(·|h)}[U_μ(a, h)]` on positive-`(dual μ π)` histories, `0` otherwise. -/
 noncomputable def stageRegret
     (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞) (h : List (A × E)) : ℝ :=
@@ -1899,27 +1998,13 @@ theorem blockL1Dist_dual_simultaneous_eq
     rw [← Finset.sum_div,
       ← ENNReal.toReal_sum (fun a _ => hπ.isPolicy.append_action_ne_top hlen a),
       hπ.action_additive as es hlen, div_self hπ_ne]
-  -- Rewrite `words (A × E) 1` as `(a, e) ∈ A × E` via `Finset.sum_bij`:
   have hw1_sum :
       blockL1Dist (fun x => (dual μ π x).toReal) (fun x => (dual ξ π x).toReal) h 1 =
       ∑ a : A, ∑ e : E,
         |condProb (fun x => (dual μ π x).toReal) h [(a, e)] -
           condProb (fun x => (dual ξ π x).toReal) h [(a, e)]| := by
-    rw [blockL1Dist, ← Fintype.sum_prod_type
-      (f := fun p : A × E =>
-        |condProb (fun x => (dual μ π x).toReal) h [p] -
-          condProb (fun x => (dual ξ π x).toReal) h [p]|)]
-    symm
-    refine Finset.sum_bij (fun (p : A × E) _ => [p])
-      (fun p _ => by simp)
-      (fun p₁ _ p₂ _ heq => by simpa using heq)
-      (fun l hl => by
-        rw [mem_words] at hl
-        rcases l with _ | ⟨p, _ | _⟩
-        · simp at hl
-        · exact ⟨p, Finset.mem_univ p, rfl⟩
-        · simp at hl)
-      (fun _ _ => rfl)
+    rw [blockL1Dist, words_one, Finset.sum_map, Fintype.sum_prod_type]
+    rfl
   rw [hw1_sum]
   -- Show each `(a, e)` term factors as `(π(a|h)) * |simStepCond μ h e - simStepCond ξ h e|`:
   have hterm : ∀ (a : A) (e : E),
@@ -1928,29 +2013,18 @@ theorem blockL1Dist_dual_simultaneous_eq
       ((π (as ++ [a]) es).toReal / (π as es).toReal) *
         |simStepCond μ h e - simStepCond ξ h e| := by
     intro a e
-    have hc_μ : condProb (fun x => (dual μ π x).toReal) h [(a, e)] =
-        ((π (as ++ [a]) es).toReal / (π as es).toReal) * simStepCond μ h e := by
+    have factor (ν : List A → List E → ℝ≥0∞) (hs : IsSimultaneousEnv ν) : condProb (fun x => (dual ν π x).toReal) h [(a, e)] =
+        ((π (as ++ [a]) es).toReal / (π as es).toReal) * simStepCond ν h e := by
       simp only [condProb, dual, List.map_append, List.map_singleton, simStepCond]
-      change (π (as ++ [a]) (es ++ [e]) * μ (as ++ [a]) (es ++ [e])).toReal /
-          (π as es * μ as es).toReal =
+      change (π (as ++ [a]) (es ++ [e]) * ν (as ++ [a]) (es ++ [e])).toReal /
+          (π as es * ν as es).toReal =
         ((π (as ++ [a]) es).toReal / (π as es).toReal) *
-          ((μ (as ++ [Classical.arbitrary A]) (es ++ [e])).toReal / (μ as es).toReal)
+          ((ν (as ++ [Classical.arbitrary A]) (es ++ [e])).toReal / (ν as es).toReal)
       rw [hπ.percept_invariant as es hlen a e,
-        hμ_sim as es hlen a (Classical.arbitrary A) e,
+        hs as es hlen a (Classical.arbitrary A) e,
         ENNReal.toReal_mul, ENNReal.toReal_mul]
       field_simp
-    have hc_ξ : condProb (fun x => (dual ξ π x).toReal) h [(a, e)] =
-        ((π (as ++ [a]) es).toReal / (π as es).toReal) * simStepCond ξ h e := by
-      simp only [condProb, dual, List.map_append, List.map_singleton, simStepCond]
-      change (π (as ++ [a]) (es ++ [e]) * ξ (as ++ [a]) (es ++ [e])).toReal /
-          (π as es * ξ as es).toReal =
-        ((π (as ++ [a]) es).toReal / (π as es).toReal) *
-          ((ξ (as ++ [Classical.arbitrary A]) (es ++ [e])).toReal / (ξ as es).toReal)
-      rw [hπ.percept_invariant as es hlen a e,
-        hξ_sim as es hlen a (Classical.arbitrary A) e,
-        ENNReal.toReal_mul, ENNReal.toReal_mul]
-      field_simp
-    rw [hc_μ, hc_ξ, ← mul_sub, abs_mul,
+    rw [factor μ hμ_sim, factor ξ hξ_sim, ← mul_sub, abs_mul,
       abs_of_nonneg (div_nonneg ENNReal.toReal_nonneg ENNReal.toReal_nonneg)]
   simp only [hterm, ← Finset.mul_sum, ← Finset.sum_mul, hw_sum, one_mul]
 
@@ -2016,47 +2090,35 @@ private theorem stageRegret_le_two_mul_blockL1Dist
     rw [ite_eq_right hpos]
     exact mul_nonneg (mul_nonneg zero_le_two hB0) (Finset.sum_nonneg fun _ _ => abs_nonneg _)
 
-section RepeatedRegret
+/-- A bounded simultaneous stage game, with a best response to a prior that dominates
+the actual environment by the positive factor `c`. -/
+structure DominatedStageGame (u : A → E → ℝ) (μ ξ π : List A → List E → ℝ≥0∞)
+    (B c : ℝ) : Prop where
+  bound_nonneg : 0 ≤ B
+  payoff_bound : ∀ a e, |u a e| ≤ B
+  trueMeasure : IsChronMeasure μ
+  trueSimultaneous : IsSimultaneousEnv μ
+  priorSemimeasure : IsChronSemimeasure ξ
+  priorSimultaneous : IsSimultaneousEnv ξ
+  policyMeasure : IsPolicyMeasure π
+  optimal : IsStageBayesOptimal u ξ π
+  weight_pos : 0 < c
+  dominates : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal
 
-variable (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
-variable (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
-variable (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
-variable (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
-variable (hc : 0 < c) (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
-include hB0 hu_bdd hμ hμ_sim hξ hξ_sim hπ hopt hc hdom
-
-/-- **Kalai–Lehrer / Grain-of-Truth Cumulative Squared Regret Bound (`1609.05058` §§1, 4)**:
+/-- Cumulative squared stage regret in the myopic specialization (`γ = 0`) of
+Leike–Taylor–Fallenstein (arXiv:1609.05058, Theorems 1 and 4).
 In any simultaneous-move repeated game with stage payoff `|u a e| ≤ B` (`0 ≤ B`), if player `i`'s
 prior `ξ` dominates the true opponent environment `μ` (`c * μ ≤ ξ` with `0 < c`) and player `i`
 plays a stage-game Bayesian best-response policy `π`, then across *every* horizon `T : ℕ`,
 `∑_{t < T} E[stageRegret_t^2] ≤ 8 * B^2 * log (1 / c)`. -/
-theorem kalai_lehrer_repeated_game_regret_le (T : ℕ) :
+theorem kalai_lehrer_repeated_game_regret_le (G : DominatedStageGame u μ ξ π B c) (T : ℕ) :
     ∑ t ∈ Finset.range T,
       ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2 ≤
       8 * B ^ 2 * Real.log (1 / c) := by
-  have hdual_μ : IsSeqMeasure (fun h => (dual μ π h).toReal) := by
-    have hm := isMeasure_dual hμ hπ
-    refine ⟨fun _ => ENNReal.toReal_nonneg, by rw [hm.nil]; simp, fun h => ?_⟩
-    have hf : ∀ p : A × E, dual μ π (h ++ [p]) ≠ ⊤ := fun p => hm.isSemimeasure.ne_top (h ++ [p])
-    rw [← ENNReal.toReal_sum (fun p _ => hf p), hm.additive h]
-  have hdual_ξ : IsSeqSemimeasure (fun h => (dual ξ π h).toReal) := by
-    have hs := isSemimeasure_dual hξ hπ.isPolicy
-    refine ⟨fun _ => ENNReal.toReal_nonneg, ?_, fun h => ?_⟩
-    · exact ENNReal.toReal_mono ENNReal.one_ne_top hs.nil_le |>.trans_eq ENNReal.toReal_one
-    · have hf : ∀ p : A × E, dual ξ π (h ++ [p]) ≠ ⊤ := fun p => hs.ne_top (h ++ [p])
-      rw [← ENNReal.toReal_sum (fun p _ => hf p)]
-      exact ENNReal.toReal_mono (hs.ne_top h) (hs.superadditive h Finset.univ)
-  have hdom_dual : ∀ h : List (A × E), c * (dual μ π h).toReal ≤ (dual ξ π h).toReal := by
-    intro h
-    simp only [dual, ENNReal.toReal_mul]
-    calc c * ((π (h.map Prod.fst) (h.map Prod.snd)).toReal *
-            (μ (h.map Prod.fst) (h.map Prod.snd)).toReal)
-        = (π (h.map Prod.fst) (h.map Prod.snd)).toReal *
-            (c * (μ (h.map Prod.fst) (h.map Prod.snd)).toReal) := by ring
-      _ ≤ (π (h.map Prod.fst) (h.map Prod.snd)).toReal *
-            (ξ (h.map Prod.fst) (h.map Prod.snd)).toReal :=
-          mul_le_mul_of_nonneg_left (hdom _ _) ENNReal.toReal_nonneg
-  have hreg_le := stageRegret_le_two_mul_blockL1Dist hB0 hu_bdd hμ_sim hξ_sim hπ hopt hc hdom_dual
+  have hdual_μ := (isMeasure_dual G.trueMeasure G.policyMeasure).toReal_isSeqMeasure
+  have hdual_ξ := (isSemimeasure_dual G.priorSemimeasure G.policyMeasure.isPolicy).toReal_isSeqSemimeasure
+  have hdom_dual := dual_toReal_dominates π G.dominates
+  have hreg_le := stageRegret_le_two_mul_blockL1Dist G.bound_nonneg G.payoff_bound G.trueSimultaneous G.priorSimultaneous G.policyMeasure G.optimal G.weight_pos hdom_dual
   -- Square and sum across `t < T` using `sum_expectedSqBlockDist_le` with `k = 1`:
   have hsq_step : ∀ t : ℕ,
       ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2 ≤
@@ -2068,7 +2130,7 @@ theorem kalai_lehrer_repeated_game_regret_le (T : ℕ) :
     have hsq : stageRegret u μ π h ^ 2 ≤
         (2 * B * blockL1Dist (fun x => (dual μ π x).toReal)
           (fun x => (dual ξ π x).toReal) h 1) ^ 2 :=
-      pow_le_pow_left₀ (stageRegret_nonneg u μ hπ h) (hreg_le h) 2
+      pow_le_pow_left₀ (stageRegret_nonneg u μ G.policyMeasure h) (hreg_le h) 2
     have hmul := mul_le_mul_of_nonneg_left hsq (ENNReal.toReal_nonneg (a := dual μ π h))
     linarith [show (dual μ π h).toReal *
         (2 * B * blockL1Dist (fun x => (dual μ π x).toReal)
@@ -2076,7 +2138,7 @@ theorem kalai_lehrer_repeated_game_regret_le (T : ℕ) :
       4 * B ^ 2 * ((dual μ π h).toReal *
         blockL1Dist (fun x => (dual μ π x).toReal)
           (fun x => (dual ξ π x).toReal) h 1 ^ 2) by ring]
-  have hpinsker := sum_expectedSqBlockDist_le hdual_μ hdual_ξ hc hdom_dual T 1
+  have hpinsker := sum_expectedSqBlockDist_le hdual_μ hdual_ξ G.weight_pos hdom_dual T 1
   calc ∑ t ∈ Finset.range T,
         ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2
       ≤ ∑ t ∈ Finset.range T,
@@ -2091,10 +2153,10 @@ theorem kalai_lehrer_repeated_game_regret_le (T : ℕ) :
         mul_le_mul_of_nonneg_left hpinsker (by positivity)
     _ = 8 * B ^ 2 * Real.log (1 / c) := by push_cast; ring
 
-/-- **Finite `ε`-Best-Response Violation Bound Across All Horizons (`1609.05058` Theorem 1)**:
+/-- In the stage-game specialization (`γ = 0`) of arXiv:1609.05058, Theorem 1,
 for any `ε > 0`, the expected number of rounds `t < T` at which `stageRegret u μ π h > ε` is
 uniformly bounded by `(8 * B^2 * log (1 / c)) / ε^2` for all `T : ℕ`. -/
-theorem sum_prob_not_epsBestResponse_le {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
+theorem sum_prob_not_epsBestResponse_le (G : DominatedStageGame u μ ξ π B c) {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
     ∑ t ∈ Finset.range T,
       ∑ h ∈ (words (A × E) t).filter (fun h => ε < stageRegret u μ π h),
         (dual μ π h).toReal ≤
@@ -2127,20 +2189,54 @@ theorem sum_prob_not_epsBestResponse_le {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
           ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2 :=
         Finset.sum_le_sum fun t _ => hmarkov t
     _ ≤ 8 * B ^ 2 * Real.log (1 / c) :=
-        kalai_lehrer_repeated_game_regret_le hB0 hu_bdd hμ hμ_sim hξ hξ_sim hπ hopt hc hdom T
+        kalai_lehrer_repeated_game_regret_le G T
 
-end RepeatedRegret
 
 end RegretBounds
 
 end KalaiLehrer
 
-/-- **Mutual Reflective Grain-of-Truth & Simultaneous Regret Convergence (`1609.05058` Theorems 1 & 4)**:
-When two `O`-reflective agents `(M₁, M₂ : Code)` interact in any repeated simultaneous-move game
-`(u₁, u₂)` with bounded payoffs `≤ B` by playing stage-game Bayesian best responses under
-`reflectiveOpponentPrior`, *both* agents assign positive prior weight to each other's exact
-reflective policies and achieve simultaneously bounded cumulative squared regret across all time `T`. -/
-theorem reflective_grain_of_truth {A₁ A₂ : Type}
+/-- Against any completed opponent, the stage-optimal policy's cumulative squared regret
+is bounded by its opponent's description length. -/
+theorem regret_reflectiveOpponentPrior {A₁ A₂ : Type}
+    [Fintype A₁] [DecidableEq A₁] [Nonempty A₁] [Fintype A₂] [DecidableEq A₂] [Nonempty A₂]
+    (O : Query → ℝ) (M₁ M₂ : Code) {u : A₁ → A₂ → ℝ} {B : ℝ} (hB0 : 0 ≤ B)
+    (hu : ∀ a e, |u a e| ≤ B)
+    (hopt : IsStageBayesOptimal u (reflectiveOpponentPrior A₁ A₂ O) (completedPolicy M₁ O)) (T : ℕ) :
+    let π₁ := completedPolicy (A := A₁) (E := A₂) M₁ O
+    let π₂ := completedPolicy (A := A₂) (E := A₁) M₂ O
+    ∑ t ∈ Finset.range T, ∑ h ∈ words (A₁ × A₂) t,
+      (dual (opponentAsEnv π₂) π₁ h).toReal * stageRegret u (opponentAsEnv π₂) π₁ h ^ 2 ≤
+      8 * B ^ 2 * ((encode M₂ + 1 : ℝ) * Real.log 2) := by
+  intro π₁ π₂
+  let ξ₁ := reflectiveOpponentPrior A₁ A₂ O
+  have hc : (0 : ℝ) < (2⁻¹ : ℝ) ^ (encode M₂ + 1) := by positivity
+  have hdom : ∀ as es,
+      (2⁻¹ : ℝ) ^ (encode M₂ + 1) * (opponentAsEnv π₂ as es).toReal ≤ (ξ₁ as es).toReal := by
+    intro as es
+    have hle := le_tsum
+      (fun k : ℕ => reflectiveWeight k * opponentAsEnv (completedPolicy (ofNat Code k) O) as es)
+      (encode M₂)
+    have hne : ξ₁ as es ≠ ⊤ :=
+      (isChronMeasure_reflectiveOpponentPrior A₁ A₂ O).isChronSemimeasure.ne_top as es
+    have hr := ENNReal.toReal_mono hne hle
+    simpa [reflectiveWeight, ofNat_encode, ENNReal.toReal_mul, ENNReal.toReal_pow,
+      ENNReal.toReal_inv, π₂] using hr
+  have game : DominatedStageGame u (opponentAsEnv π₂) ξ₁ π₁ B ((2⁻¹ : ℝ) ^ (encode M₂ + 1)) :=
+    ⟨hB0, hu,
+      isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy M₂ O),
+      isSimultaneousEnv_opponentAsEnv (isPolicyMeasure_completedPolicy M₂ O).isPolicy,
+      (isChronMeasure_reflectiveOpponentPrior A₁ A₂ O).isChronSemimeasure,
+      isSimultaneousEnv_reflectiveOpponentPrior A₁ A₂ O,
+      isPolicyMeasure_completedPolicy M₁ O, hopt, hc, hdom⟩
+  have hkl := kalai_lehrer_repeated_game_regret_le game T
+  rwa [one_div, inv_pow, inv_inv, Real.log_pow, Nat.cast_add, Nat.cast_one] at hkl
+
+/-- Mutual dominance and bounded cumulative squared stage regret in the myopic
+specialization (`γ = 0`) of arXiv:1609.05058, Theorems 1 and 4. In a two-player finite
+simultaneous-move game, if both completed policies maximize immediate Bayesian payoff under
+their opponent priors, each player's bound holds at every horizon. -/
+theorem reflective_grain_of_truth_of_stageBayesOptimal {A₁ A₂ : Type}
     [Fintype A₁] [DecidableEq A₁] [Nonempty A₁]
     [Fintype A₂] [DecidableEq A₂] [Nonempty A₂]
     (O : Query → ℝ) (M₁ M₂ : Code)
@@ -2165,104 +2261,108 @@ theorem reflective_grain_of_truth {A₁ A₂ : Type}
           (dual (opponentAsEnv π₁) π₂ h).toReal * stageRegret u₂ (opponentAsEnv π₁) π₂ h ^ 2 ≤
         8 * B ^ 2 * ((encode M₁ + 1 : ℝ) * Real.log 2)) := by
   intro π₁ π₂ ξ₁ ξ₂
-  refine ⟨reflectiveOpponentPrior_dominates O M₂, reflectiveOpponentPrior_dominates O M₁,
-    fun T => ?_, fun T => ?_⟩
-  · have hc : (0 : ℝ) < (2⁻¹ : ℝ) ^ (encode M₂ + 1) := by positivity
-    have hdom : ∀ as es,
-        (2⁻¹ : ℝ) ^ (encode M₂ + 1) * (opponentAsEnv π₂ as es).toReal ≤ (ξ₁ as es).toReal := by
-      intro as es
-      have hle := le_tsum
-        (fun k : ℕ => reflectiveWeight k * opponentAsEnv (completedPolicy (ofNat Code k) O) as es)
-        (encode M₂)
-      have hne : ξ₁ as es ≠ ⊤ :=
-        (isChronMeasure_reflectiveOpponentPrior A₁ A₂ O).isChronSemimeasure.ne_top as es
-      have hr := ENNReal.toReal_mono hne hle
-      simpa [reflectiveWeight, ofNat_encode, ENNReal.toReal_mul, ENNReal.toReal_pow,
-        ENNReal.toReal_inv, π₂] using hr
-    have hkl := kalai_lehrer_repeated_game_regret_le hB0 hu₁
-      (isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy M₂ O))
-      (isSimultaneousEnv_opponentAsEnv (isPolicyMeasure_completedPolicy M₂ O).isPolicy)
-      (isChronMeasure_reflectiveOpponentPrior A₁ A₂ O).isChronSemimeasure
-      (isSimultaneousEnv_reflectiveOpponentPrior A₁ A₂ O)
-      (isPolicyMeasure_completedPolicy M₁ O) hopt₁ hc hdom T
-    rwa [one_div, inv_pow, inv_inv, Real.log_pow, Nat.cast_add, Nat.cast_one] at hkl
-  · have hc : (0 : ℝ) < (2⁻¹ : ℝ) ^ (encode M₁ + 1) := by positivity
-    have hdom : ∀ as es,
-        (2⁻¹ : ℝ) ^ (encode M₁ + 1) * (opponentAsEnv π₁ as es).toReal ≤ (ξ₂ as es).toReal := by
-      intro as es
-      have hle := le_tsum
-        (fun k : ℕ => reflectiveWeight k * opponentAsEnv (completedPolicy (ofNat Code k) O) as es)
-        (encode M₁)
-      have hne : ξ₂ as es ≠ ⊤ :=
-        (isChronMeasure_reflectiveOpponentPrior A₂ A₁ O).isChronSemimeasure.ne_top as es
-      have hr := ENNReal.toReal_mono hne hle
-      simpa [reflectiveWeight, ofNat_encode, ENNReal.toReal_mul, ENNReal.toReal_pow,
-        ENNReal.toReal_inv, π₁] using hr
-    have hkl := kalai_lehrer_repeated_game_regret_le hB0 hu₂
-      (isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy M₁ O))
-      (isSimultaneousEnv_opponentAsEnv (isPolicyMeasure_completedPolicy M₁ O).isPolicy)
-      (isChronMeasure_reflectiveOpponentPrior A₂ A₁ O).isChronSemimeasure
-      (isSimultaneousEnv_reflectiveOpponentPrior A₂ A₁ O)
-      (isPolicyMeasure_completedPolicy M₂ O) hopt₂ hc hdom T
-    rwa [one_div, inv_pow, inv_inv, Real.log_pow, Nat.cast_add, Nat.cast_one] at hkl
+  exact ⟨reflectiveOpponentPrior_dominates O M₂, reflectiveOpponentPrior_dominates O M₁,
+    regret_reflectiveOpponentPrior O M₁ M₂ hB0 hu₁ hopt₁,
+    regret_reflectiveOpponentPrior O M₂ M₁ hB0 hu₂ hopt₂⟩
 
-/-- **Almost-Sure Multi-Step Merging Along Play in Reflective Multi-Agent Interaction
-(`1609.05058` §3–4)**:
-In any binary-alphabet `n`-player `O`-reflective game `(c_σ, c_π)`, along
-`seqMeasure (dualSeq (subjEnv ...) (π i))`-almost every infinite interaction trajectory `z : Tape`,
-the coupled multi-step predictions of `dualSeq (reflectiveGrainPrior n Bool Bool O i) (π i)` merge
-uniformly over all horizons `k` with the true interaction trajectory. -/
-theorem ae_mergesAlong_reflective_game {n : ℕ} (O : Query → ℝ) (i : Fin n)
-    (c_σ : Code) (c_π : Fin n → Code) :
-    let μ_i := subjEnv (completedJointEnv (n := n) (A := Bool) (E := Bool) c_σ O)
-      (fun j => completedPolicy (c_π j) O) i
-    let ξ_i := reflectiveGrainPrior n Bool Bool O i
-    let π_i := completedPolicy (A := Bool) (E := Bool) (c_π i) O
-    ∀ᵐ z ∂seqMeasure (dualSeq μ_i π_i),
-      MergesAlong (fun x => (dualSeq ξ_i π_i x).toReal)
-        (prefixMass (seqMeasure (dualSeq μ_i π_i))) z := by
-  intro μ_i ξ_i π_i
-  have hμ_i : IsChronMeasure μ_i :=
-    isChronMeasure_subjEnv (isChronMeasure_completedJointEnv c_σ O)
-      (fun j => isPolicyMeasure_completedPolicy (c_π j) O) i
-  have hξ_i : IsChronMeasure ξ_i := isChronMeasure_reflectiveGrainPrior n Bool Bool O i
-  have hπ_i : IsPolicyMeasure π_i := isPolicyMeasure_completedPolicy (c_π i) O
-  have hm_true : IsMeasure (dualSeq μ_i π_i) := isMeasure_dualSeq hμ_i hπ_i
-  have hm_pred : IsMeasure (dualSeq ξ_i π_i) := isMeasure_dualSeq hξ_i hπ_i
-  set P := seqMeasure (dualSeq μ_i π_i)
-  have hadd_true : ∀ x, dualSeq μ_i π_i (x ++ [false]) + dualSeq μ_i π_i (x ++ [true]) =
-      dualSeq μ_i π_i x := fun x => by
-    have h := hm_true.additive x
-    rwa [Fintype.sum_bool, add_comm] at h
-  have : IsProbabilityMeasure P := isProbabilityMeasure_seqMeasure hm_true.nil
-  have hν_bit : IsBitSemimeasure (fun x => (dualSeq ξ_i π_i x).toReal) := by
-    refine ⟨fun _ => ENNReal.toReal_nonneg, by simp [hm_pred.nil], fun x => ?_⟩
-    have h := hm_pred.additive x
-    rw [Fintype.sum_bool, add_comm] at h
-    have hf : ∀ y, dualSeq ξ_i π_i y ≠ ⊤ := hm_pred.isSemimeasure.ne_top
-    rw [← ENNReal.toReal_add (hf _) (hf _), h]
-  obtain ⟨c_enn, hc0, hctop, hdom_enn⟩ :=
-    grain_of_truth_in_reflectiveGrainPrior (A := Bool) (E := Bool) O i c_σ c_π
-  have hc_pos : 0 < c_enn.toReal := ENNReal.toReal_pos hc0 hctop
-  have hdom_real : ∀ x : List Bool,
-      c_enn.toReal * prefixMass P x ≤ (dualSeq ξ_i π_i x).toReal := by
-    intro x
-    have hP : prefixMass P x = (dualSeq μ_i π_i x).toReal := by
-      rw [prefixMass_eq, measureReal_def,
-        seqMeasure_cyl (hm_true.isSemimeasure.ne_top []) hadd_true x]
-    rw [hP]
-    have hle_enn : c_enn * dualSeq μ_i π_i x ≤ dualSeq ξ_i π_i x := by
-      simp only [dualSeq]
-      calc c_enn * (π_i (splitAlt x).1 (splitAlt x).2 *
-              μ_i ((splitAlt x).1.take (splitAlt x).2.length) (splitAlt x).2)
-          = π_i (splitAlt x).1 (splitAlt x).2 *
-              (c_enn * μ_i ((splitAlt x).1.take (splitAlt x).2.length) (splitAlt x).2) := by ring
-        _ ≤ π_i (splitAlt x).1 (splitAlt x).2 *
-              ξ_i ((splitAlt x).1.take (splitAlt x).2.length) (splitAlt x).2 :=
-            mul_le_mul_right (hdom_enn _ _) _
-    have hr := ENNReal.toReal_mono (hm_pred.isSemimeasure.ne_top x) hle_enn
-    simpa [ENNReal.toReal_mul] using hr
-  exact ae_mergesAlong hν_bit hc_pos hdom_real
+/-- Reflective agents for a rational-payoff binary repeated game. Both machines halt almost surely, maximize
+immediate payoff (`γ = 0`) at every positive-probability history, and incur bounded cumulative
+squared stage regret against one another under every reflective oracle. -/
+theorem reflective_grain_of_truth (u₁ u₂ : Bool → Bool → RatThresh)
+    (hu₁ : ∀ a e, threshVal (u₁ a e) ∈ Set.Icc (0 : ℝ) 1)
+    (hu₂ : ∀ a e, threshVal (u₂ a e) ∈ Set.Icc (0 : ℝ) 1) :
+    ∃ M₁ M₂ : Code, ∀ {O}, IsReflectiveOracle O →
+      let ξ := reflectiveOpponentPrior Bool Bool O
+      let π₁ := completedPolicy (A := Bool) (E := Bool) M₁ O
+      let π₂ := completedPolicy (A := Bool) (E := Bool) M₂ O
+      let pay₁ := fun a e => threshVal (u₁ a e)
+      let pay₂ := fun a e => threshVal (u₂ a e)
+      RealizesCompletion M₁ M₁ O ∧ RealizesCompletion M₂ M₂ O ∧
+      IsStageBayesOptimal pay₁ ξ π₁ ∧ IsStageBayesOptimal pay₂ ξ π₂ ∧
+      ChronDominates ξ (opponentAsEnv π₂) ∧ ChronDominates ξ (opponentAsEnv π₁) ∧
+      (∀ T, ∑ t ∈ range T, ∑ h ∈ words (Bool × Bool) t,
+        (dual (opponentAsEnv π₂) π₁ h).toReal * stageRegret pay₁ (opponentAsEnv π₂) π₁ h ^ 2 ≤
+          8 * ((encode M₂ + 1 : ℝ) * Real.log 2)) ∧
+      (∀ T, ∑ t ∈ range T, ∑ h ∈ words (Bool × Bool) t,
+        (dual (opponentAsEnv π₁) π₂ h).toReal * stageRegret pay₂ (opponentAsEnv π₁) π₂ h ^ 2 ≤
+          8 * ((encode M₁ + 1 : ℝ) * Real.log 2)) := by
+  obtain ⟨M₁, h₁⟩ := exists_stageBayesOptimal_reflectiveOpponentPrior u₁ hu₁
+  obtain ⟨M₂, h₂⟩ := exists_stageBayesOptimal_reflectiveOpponentPrior u₂ hu₂
+  refine ⟨M₁, M₂, fun {O} hO => ⟨(h₁ hO).1, (h₂ hO).1, (h₁ hO).2, (h₂ hO).2, ?_⟩⟩
+  have hb {r : ℝ} (hr : r ∈ Set.Icc (0 : ℝ) 1) : |r| ≤ 1 := (abs_of_nonneg hr.1).trans_le hr.2
+  simpa only [one_pow, mul_one] using reflective_grain_of_truth_of_stageBayesOptimal O M₁ M₂ zero_le_one
+    (fun a e => hb (hu₁ a e)) (fun a e => hb (hu₂ a e)) (h₁ hO).2 (h₂ hO).2
+
+/-- Chronological dominance implies almost-sure predictive merging of the full paired
+action-percept trajectory under any common policy. -/
+theorem ChronDominates.ae_mergesAlong_dual {A E : Type} [Fintype A] [Nonempty A] [DecidableEq A]
+    [Fintype E] [Nonempty E] [DecidableEq E] {μ ξ π : List A → List E → ℝ≥0∞}
+    (hd : ChronDominates ξ μ) (hm : IsChronMeasure μ) (hx : IsChronMeasure ξ) (hp : IsPolicyMeasure π) :
+    letI : MeasurableSpace (A × E) := ⊤
+    ∀ᵐ z ∂seqMeasureOf (fun x => (dual μ π x).toReal),
+      MergesAlongSeq (fun x => (dual ξ π x).toReal) (fun x => (dual μ π x).toReal) z := by
+  let : MeasurableSpace (A × E) := ⊤
+  obtain ⟨c, hc, hc', hdom⟩ := hd
+  have hμ := isMeasure_dual hm hp
+  have hξ := isMeasure_dual hx hp
+  apply ae_mergesAlong_seq_of_additive (fun _ => ENNReal.toReal_nonneg) hμ.toReal_isSeqMeasure.additive
+    (fun _ => ENNReal.toReal_nonneg) (fun x => (hξ.toReal_isSeqMeasure.additive x).le)
+    (ENNReal.toReal_pos hc hc')
+  apply dual_toReal_dominates
+  intro as es
+  rw [← ENNReal.toReal_mul]
+  exact ENNReal.toReal_mono (hx.isChronSemimeasure.ne_top _ _) (hdom as es)
+
+/-- The opponent prior used in the regret bound merges with the actual opponent along
+almost every play sequence, for any finite action alphabets. -/
+theorem ae_mergesAlong_reflectiveOpponentPrior {A E : Type} [Fintype A] [Nonempty A] [DecidableEq A]
+    [Fintype E] [Nonempty E] [DecidableEq E] (O : Query → ℝ) (agent opponent : Code) :
+    letI : MeasurableSpace (A × E) := ⊤
+    let μ := opponentAsEnv (completedPolicy (A := E) (E := A) opponent O)
+    let ξ := reflectiveOpponentPrior A E O
+    let π := completedPolicy (A := A) (E := E) agent O
+    ∀ᵐ z ∂seqMeasureOf (fun x => (dual μ π x).toReal),
+      MergesAlongSeq (fun x => (dual ξ π x).toReal) (fun x => (dual μ π x).toReal) z :=
+  (reflectiveOpponentPrior_dominates O opponent).ae_mergesAlong_dual
+    (isChronMeasure_opponentAsEnv (isPolicyMeasure_completedPolicy _ _))
+    (isChronMeasure_reflectiveOpponentPrior _ _ _) (isPolicyMeasure_completedPolicy _ _)
+
+/-- Every completed finite-alphabet game admits an almost surely halting realization
+along whose play the subjective prior merges, for every player and every reflective oracle. -/
+theorem ae_mergesAlong_reflective_game {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [DecidableEq A] [Fintype E] [Nonempty E] [DecidableEq E]
+    (world : Code) (players : Fin n → Code) :
+    letI : MeasurableSpace (A × E) := ⊤
+    ∃ W P, ∀ {O}, IsReflectiveOracle O → RealizesGame A E O world players W P ∧ ∀ i,
+      let μ := subjEnv (completedJointEnv (n := n) (A := A) (E := E) W O)
+        (fun j => completedPolicy (P j) O) i
+      let ξ := reflectiveGrainPrior n A E O i
+      let π := completedPolicy (A := A) (E := E) (P i) O
+      ∀ᵐ z ∂seqMeasureOf (fun x => (dual μ π x).toReal),
+        MergesAlongSeq (fun x => (dual ξ π x).toReal) (fun x => (dual μ π x).toReal) z := by
+  let : MeasurableSpace (A × E) := ⊤
+  obtain ⟨W, P, H⟩ := grain_of_truth_in_reflectiveGrainPrior (A := A) (E := E) world players
+  refine ⟨W, P, fun {O} hO => ⟨(H hO).1, fun i => ?_⟩⟩
+  exact ((H hO).2 i).ae_mergesAlong_dual
+    (isChronMeasure_subjEnv (isChronMeasure_completedJointEnv _ O)
+      (fun _ => isPolicyMeasure_completedPolicy _ O) i)
+    (isChronMeasure_reflectiveGrainPrior _ _ _ _ i) (isPolicyMeasure_completedPolicy _ O)
+
+/-- Under the completed game itself, each player's subjective prior merges along play. -/
+theorem ae_mergesAlong_reflective_game_completed {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [DecidableEq A] [Fintype E] [Nonempty E] [DecidableEq E]
+    (world : Code) (players : Fin n → Code) {O : Query → ℝ} (hO : IsReflectiveOracle O) (i : Fin n) :
+    letI : MeasurableSpace (A × E) := ⊤
+    let μ := subjEnv (completedJointEnv (A := A) (E := E) world O)
+      (fun j => completedPolicy (players j) O) i
+    let ξ := reflectiveGrainPrior n A E O i
+    let π := completedPolicy (A := A) (E := E) (players i) O
+    ∀ᵐ z ∂seqMeasureOf (fun x => (dual μ π x).toReal),
+      MergesAlongSeq (fun x => (dual ξ π x).toReal) (fun x => (dual μ π x).toReal) z := by
+  let : MeasurableSpace (A × E) := ⊤
+  obtain ⟨W, P, H⟩ := ae_mergesAlong_reflective_game (A := A) (E := E) world players
+  obtain ⟨hr, hm⟩ := H hO
+  simpa only [hr.subjective_eq i, (hr.players_realize i).policy_eq (A := A) (E := E) hO] using hm i
 
 end ReflectiveGamesAndGrainOfTruth
 

@@ -485,4 +485,18 @@ theorem birthOrder_not_comp :
   rw [← h2] at h1
   exact absurd h1 (by decide)
 
+/-- Equivalence `Obs ≃ Option Side`. -/
+def Obs.equivOptionSide : Obs ≃ Option Side where
+  toFun
+    | .setup => none
+    | .place r => some r
+  invFun
+    | none => .setup
+    | some r => .place r
+  left_inv o := by cases o <;> rfl
+  right_inv x := by cases x <;> rfl
+
+instance : Primcodable Obs :=
+  Primcodable.ofEquiv (Option Side) Obs.equivOptionSide
+
 end SOA.Problems.BeautySailor

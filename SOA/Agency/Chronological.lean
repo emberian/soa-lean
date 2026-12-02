@@ -13,7 +13,7 @@ Umbrella module assembling the four components of the chronological agency devel
 1. `SOA.Agency.Chronological.Basic`: chronological semimeasures and measures (`IsChronSemimeasure`,
    `IsChronMeasure`, `ChronDominates`, `isChronSemimeasure_tsum`, `echoEnv`), chronological
    policies (`IsPolicy`, `IsPolicyMeasure`, `uniformPolicy`, `detPolicy`), dualistic coupling
-   (`dual`, `dualSeq`, `dualAlt`), and environment extraction (`env`, `envAlt`).
+   (`dual`, `dualSeq`), and environment extraction (`env`).
 2. `SOA.Agency.Chronological.Levin`: causal monotone Turing machines (`ChronMachine`, `chronM`,
    `chronPrefixCount`) and chronological Levin's theorem (`exists_chronMachine_chronM_eq_of_ne_nil`,
    `exists_chronMachine_chronM_eq`).

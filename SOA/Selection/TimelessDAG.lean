@@ -1,4 +1,5 @@
 import SOA.Selection.GaltonWatson
+import SOA.Selection.CosmologicalSelectionLimit
 import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.Algebra.Field.GeomSum
 import Mathlib.Analysis.SpecificLimits.Basic
@@ -31,9 +32,9 @@ Two distinct measure-theoretic and dynamical tensions arise when self-locating a
    `tendsto_cutoffAgeLaw`).**
    When a horizon cutoff `K` retains observer-moments at total depth `n + a < K` (universes born
    at step `n < K - a` have reached internal age `a`), supercritical branching (`r > 1`) penalises
-   every unit of internal age `a` by the exact exponential factor `r ^ (-a)` relative to
+   every unit of internal age `a` by the exact exponential factor `(r ^ a)⁻¹` relative to
    single-universe age proportions. Even when observers populate ages `0, …, A - 1` uniformly
-   inside every universe, age-`a` observers are exponentially suppressed by `≤ r ^ (-a)` in the
+   inside every universe, age-`a` observers are exponentially suppressed by `≤ (r ^ a)⁻¹` in the
    `K → ∞` cutoff ensemble (`youngness_uniform_age_le`).
 
 3. **Non-commuting `(n → ∞, ε → 0⁺)` metastability in CNS (`metastable_limits_noncommuting`).**
@@ -51,14 +52,9 @@ Two distinct measure-theoretic and dynamical tensions arise when self-locating a
 4. **Sample-path stochastic timeless equilibrium & sample-path youngness paradox.**
    Lifting deterministic mean vectors `m₀ ᵥ* M ^ n` to **random multitype Galton–Watson trees**
    `Z n ω` (under either `BoundedVarianceGW` or weak-moment `HasLLogLMoment`), almost surely on
-   the survival event `{0 < W_∞ ω}`:
-   * `ae_tendsto_samplePath_timelessLaw`, `ae_tendsto_samplePath_timelessLaw_llogL`: the random
-     cumulative observer fraction across generations `n < K` converges to `w t / ∑ s, w s`
-     whenever `1 < γ * r` (`W_∞ ω` cancels between numerator and denominator).
-   * `ae_tendsto_samplePath_youngness_ratio`, `ae_tendsto_samplePath_youngness_ratio_llogL`,
-     `ae_tendsto_samplePath_type_youngness_ratio_llogL`, `ae_tendsto_samplePath_cutoffAgeLaw`,
-     `ae_tendsto_samplePath_cutoffAgeLaw_llogL`: the random sample-path observer age ratios and
-     age laws across `n + a < K` converge almost surely to their `r ^ (-a)`-tilted limits.
+   the event of positive limiting Perron mass. `BoundedVarianceGW.ae_observerLimits` and
+   `ae_observerLimits_llogL` give the discounted type law, the single-type and pooled age
+   ratios, and the normalised age law on one common event of probability one.
 
 ## References
 
@@ -78,14 +74,34 @@ variable {T : Type*} [Fintype T] [DecidableEq T]
 
 /-! ### Cumulative timeless populations and laws -/
 
+namespace Trajectory
+
+/-- Discounted type counts along a trajectory, through generations strictly before the cutoff. -/
+def cumul (z : ℕ → T → ℝ) (K : ℕ) (γ : ℝ) (t : T) : ℝ :=
+  ∑ n ∈ range K, γ ^ n * z n t
+
+/-- Distribution across types after pooling their discounted counts. -/
+noncomputable def timelessLaw (z : ℕ → T → ℝ) (K : ℕ) (γ : ℝ) (t : T) : ℝ :=
+  cumul z K γ t / ∑ s, cumul z K γ s
+
+/-- Observers of age `a` produced by generations born before `K - a`. -/
+def cutoffAgeCount (z : ℕ → T → ℝ) (obs : T → ℕ → ℝ) (K a : ℕ) : ℝ :=
+  ∑ t, obs t a * ∑ n ∈ range (K - a), z n t
+
+/-- Relative frequency of an age among observers in the first `A` age classes. -/
+noncomputable def cutoffAgeLaw (z : ℕ → T → ℝ) (obs : T → ℕ → ℝ) (A K a : ℕ) : ℝ :=
+  cutoffAgeCount z obs K a / ∑ b ∈ range A, cutoffAgeCount z obs K b
+
+end Trajectory
+
 /-- Cumulative `γ`-discounted population vector up to generation cutoff `K`:
 `∑ n ∈ range K, γ ^ n * (m₀ ᵥ* M ^ n) t`. -/
 def timelessCumul (M : Matrix T T ℝ) (m₀ : T → ℝ) (K : ℕ) (γ : ℝ) (t : T) : ℝ :=
-  ∑ n ∈ range K, γ ^ n * (m₀ ᵥ* M ^ n) t
+  Trajectory.cumul (fun n => m₀ ᵥ* M ^ n) K γ t
 
 /-- Normalised `γ`-discounted timeless type law across all generations `n < K`. -/
 noncomputable def timelessLaw (M : Matrix T T ℝ) (m₀ : T → ℝ) (K : ℕ) (γ : ℝ) (t : T) : ℝ :=
-  timelessCumul M m₀ K γ t / ∑ s, timelessCumul M m₀ K γ s
+  Trajectory.timelessLaw (fun n => m₀ ᵥ* M ^ n) K γ t
 
 /-- For `M = meanMatrix N Q`, `timelessLaw` is literally the cumulative generation-weighted law of
 `CosmologicalSelection.genR`. -/
@@ -94,7 +110,7 @@ theorem timelessLaw_meanMatrix_eq (N : T → ℝ) (Q : T → T → ℝ) (m₀ : 
     timelessLaw (meanMatrix N Q) m₀ K γ t =
       (∑ n ∈ range K, γ ^ n * genR N Q m₀ n t) /
         ∑ s, ∑ n ∈ range K, γ ^ n * genR N Q m₀ n s := by
-  simp only [timelessLaw, timelessCumul, ← genR_eq_vecMul]
+  simp only [timelessLaw, Trajectory.timelessLaw, Trajectory.cumul, ← genR_eq_vecMul]
 
 /-! ### Regime I: Convergent discounted regime (`γ * r < 1`) and resolvent root memory -/
 
@@ -141,22 +157,6 @@ theorem partialResolvent_apply (M : Matrix T T ℝ) (γ : ℝ) (K : ℕ) (i j : 
     partialResolvent M γ K i j = ∑ n ∈ range K, γ ^ n * (M ^ n) i j := by
   simp [partialResolvent, Matrix.sum_apply, smul_pow]
 
-theorem one_sub_mul_sum_pow (A : Matrix T T ℝ) (K : ℕ) :
-    (1 - A) * (∑ n ∈ range K, A ^ n) = 1 - A ^ K := by
-  induction K with
-  | zero => simp
-  | succ K ih =>
-    rw [sum_range_succ, mul_add, ih, sub_mul, one_mul, ← pow_succ']
-    abel
-
-theorem sum_pow_mul_one_sub (A : Matrix T T ℝ) (K : ℕ) :
-    (∑ n ∈ range K, A ^ n) * (1 - A) = 1 - A ^ K := by
-  induction K with
-  | zero => simp
-  | succ K ih =>
-    rw [sum_range_succ, add_mul, ih, mul_sub, mul_one, ← pow_succ]
-    abel
-
 theorem tendsto_partialResolvent (hM0 : ∀ i j, 0 ≤ M i j) (h : M.IsPerronTriple r v w)
     {γ : ℝ} (hγ0 : 0 ≤ γ) (hγr : γ * r < 1) :
     Tendsto (partialResolvent M γ) atTop (𝓝 (resolvent M γ)) := by
@@ -190,7 +190,7 @@ theorem one_sub_smul_mul_resolvent (hM0 : ∀ i j, 0 ≤ M i j) (h : M.IsPerronT
   have h2 : Tendsto (fun K => 1 - (γ • M) ^ K) atTop (𝓝 (1 - 0)) :=
     tendsto_const_nhds.sub (tendsto_smul_pow_zero hM0 h hγ0 hγr)
   rw [sub_zero] at h2
-  exact tendsto_nhds_unique (h1.congr fun K => one_sub_mul_sum_pow (γ • M) K) h2
+  exact tendsto_nhds_unique (h1.congr fun K => mul_neg_geom_sum (γ • M) K) h2
 
 /-- `resolvent M γ * (1 - γ • M) = 1` when `0 ≤ γ` and `γ * r < 1`. -/
 theorem resolvent_mul_one_sub_smul (hM0 : ∀ i j, 0 ≤ M i j) (h : M.IsPerronTriple r v w)
@@ -202,7 +202,7 @@ theorem resolvent_mul_one_sub_smul (hM0 : ∀ i j, 0 ≤ M i j) (h : M.IsPerronT
   have h2 : Tendsto (fun K => 1 - (γ • M) ^ K) atTop (𝓝 (1 - 0)) :=
     tendsto_const_nhds.sub (tendsto_smul_pow_zero hM0 h hγ0 hγr)
   rw [sub_zero] at h2
-  exact tendsto_nhds_unique (h1.congr fun K => sum_pow_mul_one_sub (γ • M) K) h2
+  exact tendsto_nhds_unique (h1.congr fun K => geom_sum_mul_neg (γ • M) K) h2
 
 /-- **Resolvent inverse identity**: for `0 ≤ γ` and `γ * r < 1`, `(1 - γ • M)⁻¹ = resolvent M γ`.
 -/
@@ -219,7 +219,7 @@ theorem timelessCumul_eq_vecMul_partialResolvent (M : Matrix T T ℝ) (m₀ : T 
     (γ : ℝ) :
     timelessCumul M m₀ K γ = m₀ ᵥ* partialResolvent M γ K := by
   funext t
-  simp only [timelessCumul, vecMul, dotProduct, partialResolvent_apply, mul_sum]
+  simp only [timelessCumul, Trajectory.cumul, vecMul, dotProduct, partialResolvent_apply, mul_sum]
   rw [Finset.sum_comm]
   refine sum_congr rfl fun n _ => ?_
   exact sum_congr rfl fun s _ => by ring
@@ -381,65 +381,6 @@ theorem tendsto_geom_weighted_avg {a : ℕ → ℝ} {L lam : ℝ} (hlam : 1 < la
 
 variable {M : Matrix T T ℝ} {r : ℝ} {v w m₀ : T → ℝ}
 
-/-- Scaled cumulative asymptotics in the supercritical regime `1 < γ * r`:
-`timelessCumul M m₀ K γ t / ∑ n ∈ range K, (γ * r) ^ n → (m₀ ⬝ᵥ v) * w t`. -/
-theorem tendsto_timelessCumul_div_geom [Nonempty T] (hM : M.IsPrimitive)
-    (h : M.IsPerronTriple r v w) {γ : ℝ} (hγr : 1 < γ * r) (m₀ : T → ℝ) (t : T) :
-    Tendsto (fun K => timelessCumul M m₀ K γ t / ∑ n ∈ range K, (γ * r) ^ n)
-      atTop (𝓝 ((m₀ ⬝ᵥ v) * w t)) := by
-  have horb : Tendsto (fun n : ℕ => (r ^ n)⁻¹ * (m₀ ᵥ* M ^ n) t) atTop (𝓝 ((m₀ ⬝ᵥ v) * w t)) := by
-    have hc := (((continuous_const : Continuous fun _ : Matrix T T ℝ => m₀).matrix_vecMul
-      continuous_id).tendsto _).comp (hM.tendsto_pow h)
-    have hct := ((continuous_apply t).tendsto _).comp hc
-    simp only [Function.comp_def, id, vecMul_vecMulVec, Pi.smul_apply, smul_eq_mul] at hct
-    refine hct.congr fun n => ?_
-    simp [vecMul_smul]
-  refine (tendsto_geom_weighted_avg hγr horb).congr fun K => ?_
-  congr 1
-  refine sum_congr rfl fun n _ => ?_
-  rw [mul_pow, mul_assoc, mul_inv_cancel_left₀ (pow_ne_zero n h.pos.ne')]
-
-/-- **Supercritical timeless convergence (`1 < γ * r`)**: the cumulative timeless law converges as
-`K → ∞` to the left Perron vector `w / ∑ w`, erasing all memory of `m₀`. -/
-theorem tendsto_timelessLaw_supercritical [Nonempty T] (hM : M.IsPrimitive)
-    (h : M.IsPerronTriple r v w) {γ : ℝ} (hγr : 1 < γ * r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0)
-    (t : T) :
-    Tendsto (fun K => timelessLaw M m₀ K γ t) atTop (𝓝 (w t / ∑ s, w s)) := by
-  have hc : 0 < m₀ ⬝ᵥ v := by rw [dotProduct_comm]; exact dotProduct_pos_of_pos h.right_pos hm0 hm
-  have hW : 0 < ∑ s, w s := sum_pos (fun s _ => h.left_pos s) univ_nonempty
-  have hnum := tendsto_timelessCumul_div_geom hM h hγr m₀ t
-  have hden : Tendsto (fun K => ∑ s, timelessCumul M m₀ K γ s / ∑ n ∈ range K, (γ * r) ^ n)
-      atTop (𝓝 (∑ s, (m₀ ⬝ᵥ v) * w s)) :=
-    tendsto_finsetSum _ fun s _ => tendsto_timelessCumul_div_geom hM h hγr m₀ s
-  have hdiv := hnum.div hden (by rw [← mul_sum]; positivity)
-  rw [← mul_sum, mul_div_mul_left _ _ hc.ne'] at hdiv
-  refine hdiv.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with K hK
-  simp only [Pi.div_apply]
-  have hS : 0 < ∑ n ∈ range K, (γ * r) ^ n :=
-    sum_pos (fun n _ => pow_pos (zero_lt_one.trans hγr) n) (nonempty_range_iff.2 (by omega))
-  rw [← sum_div, div_div_div_cancel_right₀ hS.ne']
-  rfl
-
-/-- **Smolin's cumulative distribution `A(p)` (`γ = 1, 1 < r`)**: the undiscounted cumulative
-law across all universes up to generation `K` converges to `w / ∑ w`. -/
-theorem tendsto_timelessLaw_undiscounted [Nonempty T] (hM : M.IsPrimitive)
-    (h : M.IsPerronTriple r v w) (hr : 1 < r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0) (t : T) :
-    Tendsto (fun K => timelessLaw M m₀ K 1 t) atTop (𝓝 (w t / ∑ s, w s)) :=
-  tendsto_timelessLaw_supercritical hM h (by linarith) hm0 hm t
-
-/-! ### The eternal-inflation youngness paradox -/
-
-/-- Total observer count of internal age `a` before horizon `K` (`n + a < K`, so universes born
-at generation `n < K - a` have reached age `a`). -/
-def cutoffAgeCount (M : Matrix T T ℝ) (m₀ : T → ℝ) (obs : T → ℕ → ℝ) (K a : ℕ) : ℝ :=
-  ∑ t, obs t a * ∑ n ∈ range (K - a), (m₀ ᵥ* M ^ n) t
-
-/-- Normalised observer age distribution over internal ages `0, …, A - 1` up to horizon `K`. -/
-noncomputable def cutoffAgeLaw (M : Matrix T T ℝ) (m₀ : T → ℝ) (obs : T → ℕ → ℝ)
-    (A K a : ℕ) : ℝ :=
-  cutoffAgeCount M m₀ obs K a / ∑ b ∈ range A, cutoffAgeCount M m₀ obs K b
-
 /-- Geometric shift ratio: `(∑ n < K - a, r ^ n) / (∑ n < K, r ^ n) → (r ^ a)⁻¹` for `1 < r`. -/
 theorem tendsto_geom_sum_sub_div {r : ℝ} (hr : 1 < r) (a : ℕ) :
     Tendsto (fun K : ℕ => (∑ n ∈ range (K - a), r ^ n) / ∑ n ∈ range K, r ^ n)
@@ -468,34 +409,224 @@ theorem tendsto_geom_sum_sub_div {r : ℝ} (hr : 1 < r) (a : ℕ) :
             rw [pow_add, mul_comm (r ^ (K - a)), inv_mul_cancel_left₀ hra]
           · rw [sub_mul, one_mul, inv_mul_cancel₀ hrK]
 
+omit [Fintype T] [DecidableEq T] in
+/-- Pathwise scaled cumulative asymptotics (`1 < γ * r`): along any trajectory `z : ℕ → T → ℝ`
+satisfying `z n t / r ^ n → c * w t`, the `γ ^ n`-weighted cumulative sum up to `K` scales as
+`(c * w t) * ∑ n < K, (γ * r) ^ n`. -/
+theorem tendsto_pathwise_cumul_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr0 : 0 < r) {γ : ℝ} (hγr : 1 < γ * r)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
+    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ n ∈ range K, (γ * r) ^ n)
+      atTop (𝓝 (c * w t)) := by
+  have horb : Tendsto (fun n => (r ^ n)⁻¹ * z n t) atTop (𝓝 (c * w t)) :=
+    (hz t).congr fun n => div_eq_inv_mul (z n t) (r ^ n)
+  refine (tendsto_geom_weighted_avg hγr horb).congr fun K => ?_
+  congr 1
+  refine sum_congr rfl fun n _ => ?_
+  rw [mul_pow, mul_assoc, mul_inv_cancel_left₀ (pow_ne_zero n hr0.ne')]
+
+omit [DecidableEq T] in
+/-- Pathwise supercritical timeless law (`1 < γ * r`, `0 < c`): the random amplitude `c` cancels
+between numerator and denominator, yielding `w t / ∑ s, w s`. -/
+theorem tendsto_pathwise_timelessLaw [Nonempty T] {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr0 : 0 < r) (hc : 0 < c) (hw : ∀ s, 0 < w s) {γ : ℝ} (hγr : 1 < γ * r)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
+    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ s, ∑ n ∈ range K, γ ^ n * z n s)
+      atTop (𝓝 (w t / ∑ s, w s)) := by
+  have hW : 0 < ∑ s, w s := sum_pos (fun s _ => hw s) univ_nonempty
+  have hnum := tendsto_pathwise_cumul_div_geom hr0 hγr hz t
+  have hden : Tendsto
+      (fun K => ∑ s, (∑ n ∈ range K, γ ^ n * z n s) / ∑ n ∈ range K, (γ * r) ^ n)
+      atTop (𝓝 (∑ s, c * w s)) :=
+    tendsto_finsetSum _ fun s _ => tendsto_pathwise_cumul_div_geom hr0 hγr hz s
+  have hdiv := hnum.div hden (by rw [← mul_sum]; positivity)
+  rw [← mul_sum, mul_div_mul_left _ _ hc.ne'] at hdiv
+  refine hdiv.congr' ?_
+  filter_upwards [eventually_ge_atTop 1] with K hK
+  simp only [Pi.div_apply]
+  have hS : 0 < ∑ n ∈ range K, (γ * r) ^ n :=
+    sum_pos (fun n _ => pow_pos (zero_lt_one.trans hγr) n) (nonempty_range_iff.2 (by omega))
+  rw [← sum_div]
+  exact div_div_div_cancel_right₀ hS.ne' _ _
+
+omit [Fintype T] [DecidableEq T] in
+/-- Pathwise shifted generation sum (`n < K - a`) scaled by `∑ n < K, r ^ n`. -/
+theorem tendsto_pathwise_sub_sum_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (a : ℕ) (t : T) :
+    Tendsto (fun K : ℕ => (∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
+      atTop (𝓝 ((r ^ a)⁻¹ * (c * w t))) := by
+  have hr0 : 0 < r := zero_lt_one.trans hr
+  have h1 := (tendsto_pathwise_cumul_div_geom hr0 (γ := 1) (by linarith) hz t).comp
+    (tendsto_sub_atTop_nat a)
+  simp only [Function.comp_def, one_pow, one_mul] at h1
+  have h2 := tendsto_geom_sum_sub_div hr a
+  refine (h2.mul h1).congr' ?_
+  filter_upwards [eventually_ge_atTop (a + 1)] with K hK
+  have hS1 : (∑ n ∈ range (K - a), r ^ n) ≠ 0 :=
+    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
+  have hS2 : (∑ n ∈ range K, r ^ n) ≠ 0 :=
+    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
+  field_simp
+
+omit [Fintype T] [DecidableEq T] in
+/-- Pathwise single-type observer age-to-birth ratio (`1 < r`, `0 < c`): along any trajectory with
+`z n t / r ^ n → c * w t`, the ratio of age-`a` to age-`0` observers of type `t` up to horizon `K`
+converges to `(r ^ a)⁻¹ * obs t a / obs t 0`. -/
+theorem tendsto_pathwise_type_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hc : 0 < c) {t : T} (hwt : 0 < w t)
+    (hz : ∀ s, Tendsto (fun n => z n s / r ^ n) atTop (𝓝 (c * w s)))
+    (obs : T → ℕ → ℝ) (hobs0 : obs t 0 ≠ 0) (a : ℕ) :
+    Tendsto (fun K : ℕ =>
+      (obs t a * ∑ n ∈ range (K - a), z n t) / (obs t 0 * ∑ n ∈ range K, z n t))
+      atTop (𝓝 ((r ^ a)⁻¹ * obs t a / obs t 0)) := by
+  have hr0 : 0 < r := zero_lt_one.trans hr
+  have hnum := (tendsto_pathwise_sub_sum_div_geom hr hz a t).const_mul (obs t a)
+  have hden := (tendsto_pathwise_sub_sum_div_geom hr hz 0 t).const_mul (obs t 0)
+  simp only [Nat.sub_zero, pow_zero, inv_one, one_mul] at hden
+  have hcw_ne : c * w t ≠ 0 := (mul_pos hc hwt).ne'
+  have hdiv := hnum.div hden (mul_ne_zero hobs0 hcw_ne)
+  have hlim : (obs t a * ((r ^ a)⁻¹ * (c * w t))) / (obs t 0 * (c * w t)) =
+      (r ^ a)⁻¹ * obs t a / obs t 0 := by
+    calc (obs t a * ((r ^ a)⁻¹ * (c * w t))) / (obs t 0 * (c * w t))
+        = ((r ^ a)⁻¹ * obs t a * (c * w t)) / (obs t 0 * (c * w t)) := by ring
+      _ = (r ^ a)⁻¹ * obs t a / obs t 0 := mul_div_mul_right _ _ hcw_ne
+  rw [hlim] at hdiv
+  refine hdiv.congr' ?_
+  filter_upwards [eventually_ge_atTop 1] with K hK
+  simp only [Pi.div_apply]
+  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
+    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
+  rw [← mul_div_assoc, ← mul_div_assoc]
+  exact div_div_div_cancel_right₀ hS _ _
+
+omit [DecidableEq T] in
+/-- Pathwise scaled asymptotics of total age-`a` observer count across all types. -/
+theorem tendsto_pathwise_ageCount_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (obs : T → ℕ → ℝ) (a : ℕ) :
+    Tendsto (fun K => (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
+      atTop (𝓝 (c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a))) := by
+  have hsum := tendsto_finsetSum univ fun t _ =>
+    (tendsto_pathwise_sub_sum_div_geom hr hz a t).const_mul (obs t a)
+  have hlim : ∑ t, obs t a * ((r ^ a)⁻¹ * (c * w t)) =
+      c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a) := by
+    rw [mul_sum, mul_sum]
+    exact sum_congr rfl fun t _ => by ring
+  rw [hlim] at hsum
+  refine hsum.congr fun K => ?_
+  simp only [sum_div, mul_div_assoc]
+
+omit [DecidableEq T] in
+/-- Pathwise total observer age-to-birth ratio (`1 < r`, `0 < c`). -/
+theorem tendsto_pathwise_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hc : 0 < c)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) (a : ℕ) :
+    Tendsto (fun K =>
+      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
+        (∑ t, obs t 0 * ∑ n ∈ range K, z n t))
+      atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0))) := by
+  have hr0 : 0 < r := zero_lt_one.trans hr
+  have hnum := tendsto_pathwise_ageCount_div_geom hr hz obs a
+  have hden := tendsto_pathwise_ageCount_div_geom hr hz obs 0
+  simp only [Nat.sub_zero, pow_zero, inv_one, one_mul] at hden
+  have hdiv := hnum.div hden (mul_pos hc hobs0).ne'
+  have hlim : c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a) / (c * ∑ t, w t * obs t 0) =
+      (r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0) := by
+    rw [mul_div_mul_left _ _ hc.ne', mul_div_assoc]
+  rw [hlim] at hdiv
+  refine hdiv.congr' ?_
+  filter_upwards [eventually_ge_atTop 1] with K hK
+  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
+    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
+  exact div_div_div_cancel_right₀ hS _ _
+
+omit [DecidableEq T] in
+/-- Pathwise normalised observer age distribution across `0, …, A - 1` (`1 < r`, `0 < c`). -/
+theorem tendsto_pathwise_cutoffAgeLaw {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hc : 0 < c)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (obs : T → ℕ → ℝ) {A : ℕ}
+    (hpos : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) (a : ℕ) :
+    Tendsto (fun K =>
+      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
+        ∑ b ∈ range A, ∑ t, obs t b * ∑ n ∈ range (K - b), z n t)
+      atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
+        ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b)) := by
+  have hr0 : 0 < r := zero_lt_one.trans hr
+  have hnum := tendsto_pathwise_ageCount_div_geom hr hz obs a
+  have hden : Tendsto
+      (fun K => ∑ b ∈ range A,
+        (∑ t, obs t b * ∑ n ∈ range (K - b), z n t) / ∑ n ∈ range K, r ^ n)
+      atTop (𝓝 (∑ b ∈ range A, c * ((r ^ b)⁻¹ * ∑ t, w t * obs t b))) :=
+    tendsto_finsetSum _ fun b _ => tendsto_pathwise_ageCount_div_geom hr hz obs b
+  rw [← mul_sum] at hden
+  have hdiv := hnum.div hden (mul_pos hc hpos).ne'
+  rw [mul_div_mul_left _ _ hc.ne'] at hdiv
+  refine hdiv.congr' ?_
+  filter_upwards [eventually_ge_atTop 1] with K hK
+  simp only [Pi.div_apply]
+  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
+    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
+  rw [← sum_div]
+  exact div_div_div_cancel_right₀ hS _ _
+
+private theorem tendsto_perron_orbit_scaled [Nonempty T] (hM : M.IsPrimitive)
+    (h : M.IsPerronTriple r v w) (m₀ : T → ℝ) (t : T) :
+    Tendsto (fun n : ℕ => (m₀ ᵥ* M ^ n) t / r ^ n) atTop (𝓝 ((m₀ ⬝ᵥ v) * w t)) := by
+  simpa only [Function.comp_def, Pi.smul_apply, smul_eq_mul, div_eq_inv_mul] using
+    ((continuous_apply t).tendsto _).comp (hM.tendsto_smul_vecMul_pow h m₀)
+
+omit [DecidableEq T] in
+private theorem root_amplitude_pos (h : M.IsPerronTriple r v w)
+    (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0) : 0 < m₀ ⬝ᵥ v := by
+  rw [dotProduct_comm]
+  exact dotProduct_pos_of_pos h.right_pos hm0 hm
+
+/-- Scaled cumulative asymptotics in the supercritical regime `1 < γ * r`:
+`timelessCumul M m₀ K γ t / ∑ n ∈ range K, (γ * r) ^ n → (m₀ ⬝ᵥ v) * w t`. -/
+theorem tendsto_timelessCumul_div_geom [Nonempty T] (hM : M.IsPrimitive)
+    (h : M.IsPerronTriple r v w) {γ : ℝ} (hγr : 1 < γ * r) (m₀ : T → ℝ) (t : T) :
+    Tendsto (fun K => timelessCumul M m₀ K γ t / ∑ n ∈ range K, (γ * r) ^ n)
+      atTop (𝓝 ((m₀ ⬝ᵥ v) * w t)) :=
+  tendsto_pathwise_cumul_div_geom h.pos hγr (tendsto_perron_orbit_scaled hM h m₀) t
+
+/-- **Supercritical timeless convergence (`1 < γ * r`)**: the cumulative timeless law converges as
+`K → ∞` to the left Perron vector `w / ∑ w`, erasing all memory of `m₀`. -/
+theorem tendsto_timelessLaw_supercritical [Nonempty T] (hM : M.IsPrimitive)
+    (h : M.IsPerronTriple r v w) {γ : ℝ} (hγr : 1 < γ * r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0)
+    (t : T) :
+    Tendsto (fun K => timelessLaw M m₀ K γ t) atTop (𝓝 (w t / ∑ s, w s)) :=
+  tendsto_pathwise_timelessLaw h.pos (root_amplitude_pos h hm0 hm) h.left_pos hγr
+    (tendsto_perron_orbit_scaled hM h m₀) t
+
+/-- **Smolin's cumulative distribution `A(p)` (`γ = 1, 1 < r`)**: the undiscounted cumulative
+law across all universes up to generation `K` converges to `w / ∑ w`. -/
+theorem tendsto_timelessLaw_undiscounted [Nonempty T] (hM : M.IsPrimitive)
+    (h : M.IsPerronTriple r v w) (hr : 1 < r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0) (t : T) :
+    Tendsto (fun K => timelessLaw M m₀ K 1 t) atTop (𝓝 (w t / ∑ s, w s)) :=
+  tendsto_timelessLaw_supercritical hM h (by linarith) hm0 hm t
+
+/-! ### The eternal-inflation youngness paradox -/
+
+/-- Total observer count of internal age `a` before horizon `K` (`n + a < K`, so universes born
+at generation `n < K - a` have reached age `a`). -/
+def cutoffAgeCount (M : Matrix T T ℝ) (m₀ : T → ℝ) (obs : T → ℕ → ℝ) (K a : ℕ) : ℝ :=
+  Trajectory.cutoffAgeCount (fun n => m₀ ᵥ* M ^ n) obs K a
+
+/-- Normalised observer age distribution over internal ages `0, …, A - 1` up to horizon `K`. -/
+noncomputable def cutoffAgeLaw (M : Matrix T T ℝ) (m₀ : T → ℝ) (obs : T → ℕ → ℝ)
+    (A K a : ℕ) : ℝ :=
+  Trajectory.cutoffAgeLaw (fun n => m₀ ᵥ* M ^ n) obs A K a
+
 /-- Scaled asymptotics of `cutoffAgeCount`:
 `cutoffAgeCount M m₀ obs K a / ∑ n < K, r ^ n → (m₀ ⬝ᵥ v) * (r ^ a)⁻¹ * ∑ t, w t * obs t a`. -/
 theorem tendsto_cutoffAgeCount_div_geom [Nonempty T] (hM : M.IsPrimitive)
     (h : M.IsPerronTriple r v w) (hr : 1 < r) (m₀ : T → ℝ) (obs : T → ℕ → ℝ) (a : ℕ) :
     Tendsto (fun K => cutoffAgeCount M m₀ obs K a / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 ((m₀ ⬝ᵥ v) * ((r ^ a)⁻¹ * ∑ t, w t * obs t a))) := by
-  have htype : ∀ t, Tendsto
-      (fun K : ℕ => (∑ n ∈ range (K - a), (m₀ ᵥ* M ^ n) t) / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 ((r ^ a)⁻¹ * ((m₀ ⬝ᵥ v) * w t))) := fun t => by
-    have h1 := (tendsto_timelessCumul_div_geom hM h (γ := 1) (by linarith) m₀ t).comp
-      (tendsto_sub_atTop_nat a)
-    simp only [Function.comp_def, timelessCumul, one_pow, one_mul] at h1
-    have h2 := tendsto_geom_sum_sub_div hr a
-    refine (h2.mul h1).congr' ?_
-    filter_upwards [eventually_ge_atTop (a + 1)] with K hK
-    have hS1 : (∑ n ∈ range (K - a), r ^ n) ≠ 0 :=
-      (sum_pos (fun n _ => pow_pos h.pos n) (nonempty_range_iff.2 (by omega))).ne'
-    have hS2 : (∑ n ∈ range K, r ^ n) ≠ 0 :=
-      (sum_pos (fun n _ => pow_pos h.pos n) (nonempty_range_iff.2 (by omega))).ne'
-    field_simp
-  have hsum := tendsto_finsetSum univ fun t _ => (htype t).const_mul (obs t a)
-  have hlim : ∑ t, obs t a * ((r ^ a)⁻¹ * ((m₀ ⬝ᵥ v) * w t)) =
-      (m₀ ⬝ᵥ v) * ((r ^ a)⁻¹ * ∑ t, w t * obs t a) := by
-    rw [mul_sum, mul_sum]
-    exact sum_congr rfl fun t _ => by ring
-  rw [hlim] at hsum
-  refine hsum.congr fun K => ?_
-  simp only [cutoffAgeCount, sum_div, mul_div_assoc]
+      atTop (𝓝 ((m₀ ⬝ᵥ v) * ((r ^ a)⁻¹ * ∑ t, w t * obs t a))) :=
+  tendsto_pathwise_ageCount_div_geom hr (tendsto_perron_orbit_scaled hM h m₀) obs a
 
 /-- **The eternal-inflation youngness paradox (age-to-birth ratio)**: as the cutoff `K → ∞`, the
 ratio of age-`a` observers to age-`0` observers is tilted by `(r ^ a)⁻¹` relative to the
@@ -504,24 +635,13 @@ theorem tendsto_youngness_age_ratio [Nonempty T] (hM : M.IsPrimitive)
     (h : M.IsPerronTriple r v w) (hr : 1 < r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0)
     (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) (a : ℕ) :
     Tendsto (fun K => cutoffAgeCount M m₀ obs K a / cutoffAgeCount M m₀ obs K 0)
-      atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0))) := by
-  have hc : 0 < m₀ ⬝ᵥ v := by rw [dotProduct_comm]; exact dotProduct_pos_of_pos h.right_pos hm0 hm
-  have hnum := tendsto_cutoffAgeCount_div_geom hM h hr m₀ obs a
-  have hden := tendsto_cutoffAgeCount_div_geom hM h hr m₀ obs 0
-  simp only [pow_zero, inv_one, one_mul] at hden
-  have hdiv := hnum.div hden (mul_pos hc hobs0).ne'
-  have hlim : (m₀ ⬝ᵥ v) * ((r ^ a)⁻¹ * ∑ t, w t * obs t a) / ((m₀ ⬝ᵥ v) * ∑ t, w t * obs t 0) =
-      (r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0) := by
-    field_simp
-  rw [hlim] at hdiv
-  refine hdiv.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with K hK
-  simp only [Pi.div_apply]
-  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
-    (sum_pos (fun n _ => pow_pos h.pos n) (nonempty_range_iff.2 (by omega))).ne'
-  exact div_div_div_cancel_right₀ hS _ _
+      atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0))) :=
+  by
+  simpa only [cutoffAgeCount, Trajectory.cutoffAgeCount, Nat.sub_zero] using
+    tendsto_pathwise_youngness_ratio hr (root_amplitude_pos h hm0 hm)
+      (tendsto_perron_orbit_scaled hM h m₀) obs hobs0 a
 
-/-- **Full normalised timeless observer age law (`K → ∞`)**: converges to the `r ^ (-a)`-tilted
+/-- **Full normalised timeless observer age law (`K → ∞`)**: converges to the `(r ^ a)⁻¹`-tilted
 stationary age distribution across `0, …, A - 1`. -/
 theorem tendsto_cutoffAgeLaw [Nonempty T] (hM : M.IsPrimitive)
     (h : M.IsPerronTriple r v w) (hr : 1 < r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0)
@@ -529,22 +649,9 @@ theorem tendsto_cutoffAgeLaw [Nonempty T] (hM : M.IsPrimitive)
     (hpos : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) (a : ℕ) :
     Tendsto (fun K => cutoffAgeLaw M m₀ obs A K a) atTop
       (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
-        ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b)) := by
-  have hc : 0 < m₀ ⬝ᵥ v := by rw [dotProduct_comm]; exact dotProduct_pos_of_pos h.right_pos hm0 hm
-  have hnum := tendsto_cutoffAgeCount_div_geom hM h hr m₀ obs a
-  have hden : Tendsto (fun K => ∑ b ∈ range A, cutoffAgeCount M m₀ obs K b / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 (∑ b ∈ range A, (m₀ ⬝ᵥ v) * ((r ^ b)⁻¹ * ∑ t, w t * obs t b))) :=
-    tendsto_finsetSum _ fun b _ => tendsto_cutoffAgeCount_div_geom hM h hr m₀ obs b
-  rw [← mul_sum] at hden
-  have hdiv := hnum.div hden (mul_pos hc hpos).ne'
-  rw [mul_div_mul_left _ _ hc.ne'] at hdiv
-  refine hdiv.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with K hK
-  simp only [Pi.div_apply]
-  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
-    (sum_pos (fun n _ => pow_pos h.pos n) (nonempty_range_iff.2 (by omega))).ne'
-  rw [← sum_div, div_div_div_cancel_right₀ hS]
-  rfl
+        ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b)) :=
+  tendsto_pathwise_cutoffAgeLaw hr (root_amplitude_pos h hm0 hm)
+    (tendsto_perron_orbit_scaled hM h m₀) obs hpos a
 
 /-- **Exponential youngness suppression under uniform single-universe ages**: if every universe
 populates ages `0, …, A - 1` (`1 ≤ A`) equally (`obs t a = obs₀ t`), the `K → ∞` cutoff weight of
@@ -564,11 +671,33 @@ theorem youngness_uniform_age_le {r : ℝ} (hr : 1 < r) {A a : ℕ} (hA : 1 ≤ 
   refine div_lt_div_of_pos_right ?_ hden_pos
   exact inv_lt_one_of_one_lt₀ (one_lt_pow₀ hr (by omega))
 
+/-- For age-independent observer production the common type weight cancels. The limiting
+share of age `a` is at most the geometric factor `(r ^ a)⁻¹`. -/
+theorem tendsto_cutoffAgeLaw_uniform [Nonempty T] (hM : M.IsPrimitive)
+    (h : M.IsPerronTriple r v w) (hr : 1 < r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0)
+    (obs : T → ℝ) (ho : 0 < ∑ t, w t * obs t) {A : ℕ} (hA : 1 ≤ A) (a : ℕ) :
+    Tendsto (fun K => cutoffAgeLaw M m₀ (fun t _ => obs t) A K a) atTop
+      (𝓝 ((r ^ a)⁻¹ / ∑ b ∈ range A, (r ^ b)⁻¹)) ∧
+      (r ^ a)⁻¹ / (∑ b ∈ range A, (r ^ b)⁻¹) ≤ (r ^ a)⁻¹ := by
+  have hs : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ :=
+    sum_pos (fun b _ => inv_pos.mpr (pow_pos h.pos b)) (nonempty_range_iff.2 (by omega))
+  refine ⟨?_, (youngness_uniform_age_le hr hA).1⟩
+  have hl := tendsto_cutoffAgeLaw hM h hr hm0 hm (fun t _ => obs t) (A := A)
+    (by rw [← sum_mul]; exact mul_pos hs ho) a
+  simpa only [← sum_mul, mul_div_mul_right _ _ ho.ne'] using hl
+
 end Supercritical
 
 /-! ### Non-commuting `(n → ∞, ε → 0⁺)` metastability in CNS -/
 
 section Metastability
+
+/-- A small-mutation step `(Q, r, v, w)` for fitness `N` at mutation scale `ε`: `Q` satisfies
+`IsSmallMutation ε Q`, and `meanMatrix N Q` is primitive with Perron triple `(r, v, w)`. -/
+structure IsMetastableStep (N : T → ℝ) (ε : ℝ) (Q : T → T → ℝ) (r : ℝ) (v w : T → ℝ) : Prop
+    extends IsSmallMutation ε Q where
+  primitive : (meanMatrix N Q).IsPrimitive
+  perron : (meanMatrix N Q).IsPerronTriple r v w
 
 omit [DecidableEq T] in
 /-- At any fixed generation `n`, `genR N (Q ε) m₀ n` depends continuously on the kernel `Q ε`. -/
@@ -677,6 +806,19 @@ theorem tendsto_law_genR_eps_zero_single {N : T → ℝ} {Q : ℝ → T → T �
     Tendsto (fun ε => genR N (Q ε) (Pi.single s_loc 1) n t /
       ∑ s, genR N (Q ε) (Pi.single s_loc 1) n s) (𝓝[>] 0) (𝓝 (if t = s_loc then 1 else 0)) := by
   have hkern := tendsto_kernel_id_of_diag hQ
+  by_cases heq : t = s_loc
+  case neg =>
+    simp only [heq, ↓reduceIte]
+    apply tendsto_law_genR_basin_trapped (B := {s_loc}) hkern
+    · intro s hs t ht
+      simp only [mem_singleton] at hs ht
+      subst s
+      simp [Ne.symm ht]
+    · intro s hs
+      apply Pi.single_eq_of_ne
+      simpa using hs
+    · simpa [genR_id_single] using pow_pos hN_loc n
+    · simpa using heq
   have hnum := tendsto_genR_of_tendsto_kernel hkern N (Pi.single s_loc 1) n t
   have hden : Tendsto (fun ε => ∑ s, genR N (Q ε) (Pi.single s_loc 1) n s) (𝓝[>] 0)
       (𝓝 (∑ s, genR N (fun s t => if s = t then 1 else 0) (Pi.single s_loc 1) n s)) :=
@@ -684,11 +826,7 @@ theorem tendsto_law_genR_eps_zero_single {N : T → ℝ} {Q : ℝ → T → T �
   simp only [genR_id_single, sum_ite_eq', mem_univ, ite_true] at hnum hden
   have hpow : 0 < N s_loc ^ n := pow_pos hN_loc n
   have hdiv := hnum.div hden hpow.ne'
-  have hlim : (if t = s_loc then N s_loc ^ n else 0) / N s_loc ^ n =
-      if t = s_loc then 1 else 0 := by
-    split_ifs <;> simp [div_self hpow.ne']
-  rw [hlim] at hdiv
-  exact hdiv.congr fun _ => rfl
+  simpa [heq, hpow.ne', Pi.div_def] using hdiv
 
 /-- Starting at any reproducing type `s₀` (`0 < N s₀`) under a small-mutation family, taking
 `ε → 0⁺` first and `n → ∞` second traps the full probability mass at `s₀` (`limit = 1`). -/
@@ -801,332 +939,71 @@ end Metastability
 
 open MeasureTheory ProbabilityTheory
 
-section SamplePathTimeless
+/-- **Direct bridge to `CosmologicalSelection.genR`**: when `M = meanMatrix N Q`, the expected
+type vector at generation `n` equals `genR N Q (E[Z 0]) n`. -/
+theorem MultitypeGW.integral_Z_eq_genR {Ω : Type*} [mΩ : MeasurableSpace Ω]
+    {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ} {P : Measure Ω} [IsProbabilityMeasure P] {N : T → ℝ} {Q : T → T → ℝ}
+    (hZ : MultitypeGW T Z ℱ P (meanMatrix N Q)) (n : ℕ) :
+    (fun t => ∫ ω, (Z n ω t : ℝ) ∂P) = genR N Q (fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) n := by
+  rw [hZ.integral_Z_eq_vecMul, genR_eq_vecMul]
 
-/-- Random sample-path `γ`-discounted cumulative population up to generation cutoff `K`:
-`∑ n ∈ range K, γ ^ n * (Z n ω t : ℝ)`. -/
-def sampleTimelessCumul {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (K : ℕ) (γ : ℝ) (ω : Ω) (t : T) : ℝ :=
-  ∑ n ∈ range K, γ ^ n * (Z n ω t : ℝ)
+section SamplePathTimeless
 
 /-- Random sample-path `γ`-discounted cumulative type law across generations `n < K`:
 `(∑ n ∈ range K, γ ^ n * (Z n ω t : ℝ)) / ∑ s, ∑ n ∈ range K, γ ^ n * (Z n ω s : ℝ)`. -/
 noncomputable def sampleTimelessLaw {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (K : ℕ) (γ : ℝ)
     (ω : Ω) (t : T) : ℝ :=
-  sampleTimelessCumul Z K γ ω t / ∑ s, sampleTimelessCumul Z K γ ω s
+  Trajectory.timelessLaw (fun n t => (Z n ω t : ℝ)) K γ t
 
 /-- Random sample-path observer count at internal age `a` before horizon `K` (`n + a < K`). -/
 def sampleCutoffAgeCount {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (obs : T → ℕ → ℝ) (K a : ℕ)
     (ω : Ω) : ℝ :=
-  ∑ t, obs t a * ∑ n ∈ range (K - a), (Z n ω t : ℝ)
+  Trajectory.cutoffAgeCount (fun n t => (Z n ω t : ℝ)) obs K a
 
-/-- Random sample-path observer age distribution across internal ages `0, …, A - 1` up to `K`. -/
-noncomputable def sampleCutoffAgeLaw {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (obs : T → ℕ → ℝ)
-    (A K a : ℕ) (ω : Ω) : ℝ :=
-  sampleCutoffAgeCount Z obs K a ω / ∑ b ∈ range A, sampleCutoffAgeCount Z obs K b ω
-
-omit [Fintype T] [DecidableEq T] in
-/-- Pathwise scaled cumulative asymptotics (`1 < γ * r`): along any trajectory `z : ℕ → T → ℝ`
-satisfying `z n t / r ^ n → c * w t`, the `γ ^ n`-weighted cumulative sum up to `K` scales as
-`(c * w t) * ∑ n < K, (γ * r) ^ n`. -/
-theorem tendsto_pathwise_cumul_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr0 : 0 < r) {γ : ℝ} (hγr : 1 < γ * r)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
-    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ n ∈ range K, (γ * r) ^ n)
-      atTop (𝓝 (c * w t)) := by
-  have horb : Tendsto (fun n => (r ^ n)⁻¹ * z n t) atTop (𝓝 (c * w t)) :=
-    (hz t).congr fun n => div_eq_inv_mul (z n t) (r ^ n)
-  refine (tendsto_geom_weighted_avg hγr horb).congr fun K => ?_
-  congr 1
-  refine sum_congr rfl fun n _ => ?_
-  rw [mul_pow, mul_assoc, mul_inv_cancel_left₀ (pow_ne_zero n hr0.ne')]
+/-- Limiting observer distributions along one supercritical population trajectory. All
+cutoffs, ages and observer weights use the same path. -/
+structure Trajectory.ObserverLimits (z : ℕ → T → ℝ) (r : ℝ) (w : T → ℝ) : Prop where
+  timeless {γ : ℝ} (hγ : 1 < γ*r) (t : T) :
+    Tendsto (fun K => Trajectory.timelessLaw z K γ t) atTop (𝓝 (w t / ∑ s, w s))
+  typeAgeRatio (obs : T → ℕ → ℝ) {t : T} (ho : obs t 0 ≠ 0) (a : ℕ) :
+    Tendsto (fun K : ℕ => (obs t a * ∑ n ∈ range (K-a), z n t) /
+      (obs t 0 * ∑ n ∈ range K, z n t)) atTop (𝓝 ((r^a)⁻¹ * obs t a / obs t 0))
+  ageRatio (obs : T → ℕ → ℝ) (ho : 0 < ∑ t, w t * obs t 0) (a : ℕ) :
+    Tendsto (fun K => Trajectory.cutoffAgeCount z obs K a / Trajectory.cutoffAgeCount z obs K 0)
+      atTop (𝓝 ((r^a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)))
+  ageLaw (obs : T → ℕ → ℝ) {A : ℕ} (ho : 0 < ∑ b ∈ range A, (r^b)⁻¹ * ∑ t, w t * obs t b)
+      (a : ℕ) :
+    Tendsto (fun K => Trajectory.cutoffAgeLaw z obs A K a) atTop
+      (𝓝 (((r^a)⁻¹ * ∑ t, w t * obs t a) / ∑ b ∈ range A, (r^b)⁻¹ * ∑ t, w t * obs t b))
 
 omit [DecidableEq T] in
-/-- Pathwise supercritical timeless law (`1 < γ * r`, `0 < c`): the random amplitude `c` cancels
-between numerator and denominator, yielding `w t / ∑ s, w s`. -/
-theorem tendsto_pathwise_timelessLaw [Nonempty T] {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr0 : 0 < r) (hc : 0 < c) (hw : ∀ s, 0 < w s) {γ : ℝ} (hγr : 1 < γ * r)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
-    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ s, ∑ n ∈ range K, γ ^ n * z n s)
-      atTop (𝓝 (w t / ∑ s, w s)) := by
-  have hW : 0 < ∑ s, w s := sum_pos (fun s _ => hw s) univ_nonempty
-  have hnum := tendsto_pathwise_cumul_div_geom hr0 hγr hz t
-  have hden : Tendsto
-      (fun K => ∑ s, (∑ n ∈ range K, γ ^ n * z n s) / ∑ n ∈ range K, (γ * r) ^ n)
-      atTop (𝓝 (∑ s, c * w s)) :=
-    tendsto_finsetSum _ fun s _ => tendsto_pathwise_cumul_div_geom hr0 hγr hz s
-  have hdiv := hnum.div hden (by rw [← mul_sum]; positivity)
-  rw [← mul_sum, mul_div_mul_left _ _ hc.ne'] at hdiv
-  refine hdiv.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with K hK
-  simp only [Pi.div_apply]
-  have hS : 0 < ∑ n ∈ range K, (γ * r) ^ n :=
-    sum_pos (fun n _ => pow_pos (zero_lt_one.trans hγr) n) (nonempty_range_iff.2 (by omega))
-  rw [← sum_div]
-  exact div_div_div_cancel_right₀ hS.ne' _ _
+/-- Kesten–Stigum asymptotics imply all the observer limits simultaneously, on the event
+where the limiting Perron mass is positive. -/
+theorem ae_observerLimits_of_perron [Nonempty T] {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω}
+    {Z : ℕ → Ω → T → ℕ} {W : Ω → ℝ} {r : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hw : ∀ t, 0 < w t)
+    (hKS : ∀ᵐ ω ∂P, ∀ t, Tendsto (fun n => (Z n ω t : ℝ) / r^n) atTop (𝓝 (W ω * w t))) :
+    ∀ᵐ ω ∂P, 0 < W ω → Trajectory.ObserverLimits (fun n t => (Z n ω t : ℝ)) r w := by
+  filter_upwards [hKS] with ω hz hp
+  exact ⟨fun hγ t => tendsto_pathwise_timelessLaw (zero_lt_one.trans hr) hp hw hγ hz t,
+    fun obs {t} ho a => tendsto_pathwise_type_youngness_ratio hr hp (hw t) hz obs ho a,
+    fun obs ho a => by simpa only [Trajectory.cutoffAgeCount, Nat.sub_zero] using
+      tendsto_pathwise_youngness_ratio hr hp hz obs ho a,
+    fun obs {_} ho a => tendsto_pathwise_cutoffAgeLaw hr hp hz obs ho a⟩
 
-omit [Fintype T] [DecidableEq T] in
-/-- Pathwise shifted generation sum (`n < K - a`) scaled by `∑ n < K, r ^ n`. -/
-theorem tendsto_pathwise_sub_sum_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (a : ℕ) (t : T) :
-    Tendsto (fun K : ℕ => (∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 ((r ^ a)⁻¹ * (c * w t))) := by
-  have hr0 : 0 < r := zero_lt_one.trans hr
-  have h1 := (tendsto_pathwise_cumul_div_geom hr0 (γ := 1) (by linarith) hz t).comp
-    (tendsto_sub_atTop_nat a)
-  simp only [Function.comp_def, one_pow, one_mul] at h1
-  have h2 := tendsto_geom_sum_sub_div hr a
-  refine (h2.mul h1).congr' ?_
-  filter_upwards [eventually_ge_atTop (a + 1)] with K hK
-  have hS1 : (∑ n ∈ range (K - a), r ^ n) ≠ 0 :=
-    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
-  have hS2 : (∑ n ∈ range K, r ^ n) ≠ 0 :=
-    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
-  field_simp
+theorem BoundedVarianceGW.ae_observerLimits [Nonempty T] {Ω : Type*} [mΩ : MeasurableSpace Ω]
+    {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ} {P : Measure Ω} [IsProbabilityMeasure P]
+    {M : Matrix T T ℝ} {σSq r : ℝ} {v w : T → ℝ} (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    (hM : M.IsPrimitive) (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
+    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → Trajectory.ObserverLimits (fun n t => (Z n ω t : ℝ)) r w :=
+  ae_observerLimits_of_perron hr htr.left_pos (hB.ae_tendsto_galtonWatson_perron hM htr hr)
 
-omit [Fintype T] [DecidableEq T] in
-/-- Pathwise single-type observer age-to-birth ratio (`1 < r`, `0 < c`): along any trajectory with
-`z n t / r ^ n → c * w t`, the ratio of age-`a` to age-`0` observers of type `t` up to horizon `K`
-converges to `r ^ (-(a : ℝ)) * obs t a / obs t 0`. -/
-theorem tendsto_pathwise_type_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hc : 0 < c) {t : T} (hwt : 0 < w t)
-    (hz : ∀ s, Tendsto (fun n => z n s / r ^ n) atTop (𝓝 (c * w s)))
-    (obs : T → ℕ → ℝ) (hobs0 : obs t 0 ≠ 0) (a : ℕ) :
-    Tendsto (fun K : ℕ =>
-      (obs t a * ∑ n ∈ range (K - a), z n t) / (obs t 0 * ∑ n ∈ range K, z n t))
-      atTop (𝓝 (r ^ (-(a : ℝ)) * obs t a / obs t 0)) := by
-  have hr0 : 0 < r := zero_lt_one.trans hr
-  have hnum := (tendsto_pathwise_sub_sum_div_geom hr hz a t).const_mul (obs t a)
-  have hden := (tendsto_pathwise_sub_sum_div_geom hr hz 0 t).const_mul (obs t 0)
-  simp only [Nat.sub_zero, pow_zero, inv_one, one_mul] at hden
-  have hcw_ne : c * w t ≠ 0 := (mul_pos hc hwt).ne'
-  have hdiv := hnum.div hden (mul_ne_zero hobs0 hcw_ne)
-  have hlim : (obs t a * ((r ^ a)⁻¹ * (c * w t))) / (obs t 0 * (c * w t)) =
-      r ^ (-(a : ℝ)) * obs t a / obs t 0 := by
-    calc (obs t a * ((r ^ a)⁻¹ * (c * w t))) / (obs t 0 * (c * w t))
-        = ((r ^ a)⁻¹ * obs t a * (c * w t)) / (obs t 0 * (c * w t)) := by ring
-      _ = (r ^ a)⁻¹ * obs t a / obs t 0 := mul_div_mul_right _ _ hcw_ne
-      _ = r ^ (-(a : ℝ)) * obs t a / obs t 0 := by rw [Real.rpow_neg hr0.le, Real.rpow_natCast]
-  rw [hlim] at hdiv
-  refine hdiv.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with K hK
-  simp only [Pi.div_apply]
-  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
-    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
-  rw [← mul_div_assoc, ← mul_div_assoc]
-  exact div_div_div_cancel_right₀ hS _ _
-
-omit [DecidableEq T] in
-/-- Pathwise scaled asymptotics of total age-`a` observer count across all types. -/
-theorem tendsto_pathwise_ageCount_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (obs : T → ℕ → ℝ) (a : ℕ) :
-    Tendsto (fun K => (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 (c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a))) := by
-  have hsum := tendsto_finsetSum univ fun t _ =>
-    (tendsto_pathwise_sub_sum_div_geom hr hz a t).const_mul (obs t a)
-  have hlim : ∑ t, obs t a * ((r ^ a)⁻¹ * (c * w t)) =
-      c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a) := by
-    rw [mul_sum, mul_sum]
-    exact sum_congr rfl fun t _ => by ring
-  rw [hlim] at hsum
-  refine hsum.congr fun K => ?_
-  simp only [sum_div, mul_div_assoc]
-
-omit [DecidableEq T] in
-/-- Pathwise total observer age-to-birth ratio (`1 < r`, `0 < c`). -/
-theorem tendsto_pathwise_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hc : 0 < c)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) (a : ℕ) :
-    Tendsto (fun K =>
-      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
-        (∑ t, obs t 0 * ∑ n ∈ range K, z n t))
-      atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0))) := by
-  have hr0 : 0 < r := zero_lt_one.trans hr
-  have hnum := tendsto_pathwise_ageCount_div_geom hr hz obs a
-  have hden := tendsto_pathwise_ageCount_div_geom hr hz obs 0
-  simp only [Nat.sub_zero, pow_zero, inv_one, one_mul] at hden
-  have hdiv := hnum.div hden (mul_pos hc hobs0).ne'
-  have hlim : c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a) / (c * ∑ t, w t * obs t 0) =
-      (r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0) := by
-    rw [mul_div_mul_left _ _ hc.ne', mul_div_assoc]
-  rw [hlim] at hdiv
-  refine hdiv.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with K hK
-  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
-    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
-  exact div_div_div_cancel_right₀ hS _ _
-
-omit [DecidableEq T] in
-/-- Pathwise normalised observer age distribution across `0, …, A - 1` (`1 < r`, `0 < c`). -/
-theorem tendsto_pathwise_cutoffAgeLaw {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hc : 0 < c)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (obs : T → ℕ → ℝ) {A : ℕ}
-    (hpos : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) (a : ℕ) :
-    Tendsto (fun K =>
-      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
-        ∑ b ∈ range A, ∑ t, obs t b * ∑ n ∈ range (K - b), z n t)
-      atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
-        ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b)) := by
-  have hr0 : 0 < r := zero_lt_one.trans hr
-  have hnum := tendsto_pathwise_ageCount_div_geom hr hz obs a
-  have hden : Tendsto
-      (fun K => ∑ b ∈ range A,
-        (∑ t, obs t b * ∑ n ∈ range (K - b), z n t) / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 (∑ b ∈ range A, c * ((r ^ b)⁻¹ * ∑ t, w t * obs t b))) :=
-    tendsto_finsetSum _ fun b _ => tendsto_pathwise_ageCount_div_geom hr hz obs b
-  rw [← mul_sum] at hden
-  have hdiv := hnum.div hden (mul_pos hc hpos).ne'
-  rw [mul_div_mul_left _ _ hc.ne'] at hdiv
-  refine hdiv.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with K hK
-  simp only [Pi.div_apply]
-  have hS : (∑ n ∈ range K, r ^ n) ≠ 0 :=
-    (sum_pos (fun n _ => pow_pos hr0 n) (nonempty_range_iff.2 (by omega))).ne'
-  rw [← sum_div]
-  exact div_div_div_cancel_right₀ hS _ _
-
-/-- **Sample-Path Stochastic Timeless Equilibrium (`BoundedVarianceGW`, `1 < γ * r`)**:
-for `P`-almost every random branching multiverse `ω` on `{0 < W_∞ ω}`, the random cumulative
-observer fraction `sampleTimelessLaw Z K γ ω t` across generations `n < K` converges to the left
-Perron equilibrium `w t / ∑ s, w s` (`W_∞ ω` cancels between numerator and denominator). -/
-theorem ae_tendsto_samplePath_timelessLaw [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    {γ : ℝ} (hγr : 1 < γ * r) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ t : T,
-      Tendsto (fun K => sampleTimelessLaw Z K γ ω t) atTop (𝓝 (w t / ∑ s, w s)) := by
-  filter_upwards [hB.ae_tendsto_galtonWatson_perron hM htr hr] with ω hω hpos t
-  exact tendsto_pathwise_timelessLaw htr.pos hpos htr.left_pos hγr hω t
-
-/-- **Undiscounted Sample-Path Smolin Cumulative Law (`γ = 1`, `BoundedVarianceGW`)**. -/
-theorem ae_tendsto_samplePath_timelessLaw_undiscounted [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ t : T,
-      Tendsto (fun K => sampleTimelessLaw Z K 1 ω t) atTop (𝓝 (w t / ∑ s, w s)) :=
-  ae_tendsto_samplePath_timelessLaw hB hM htr hr (by linarith)
-
-/-- **Sample-Path Stochastic Timeless Equilibrium under Weak $L \log L$ Moments (`1 < γ * r`)**:
-on `(gwZ z₀, gwMeasure p)` under `HasLLogLMoment p` (without finite second moments), almost surely
-on `{0 < W_∞ ω}`, `sampleTimelessLaw (gwZ z₀) K γ ω t → w t / ∑ s, w s` as `K → ∞`. -/
-theorem ae_tendsto_samplePath_timelessLaw_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    {γ : ℝ} (hγr : 1 < γ * r) (z₀ : T → ℕ) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ t : T,
-        Tendsto (fun K => sampleTimelessLaw (gwZ z₀) K γ ω t) atTop (𝓝 (w t / ∑ s, w s)) := by
-  filter_upwards [ae_tendsto_gwZ_perron_llogL hL hM htr hr z₀] with ω hω hpos t
-  exact tendsto_pathwise_timelessLaw htr.pos hpos htr.left_pos hγr hω t
-
-/-- **Undiscounted Sample-Path Smolin Cumulative Law (`γ = 1`) under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_timelessLaw_undiscounted_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ t : T,
-        Tendsto (fun K => sampleTimelessLaw (gwZ z₀) K 1 ω t) atTop (𝓝 (w t / ∑ s, w s)) :=
-  ae_tendsto_samplePath_timelessLaw_llogL hL hM htr hr (by linarith) z₀
-
-/-- **Sample-Path Per-Type Youngness Paradox (`BoundedVarianceGW`)**: almost surely on `{0 < W_∞}`,
-the random sample-path ratio of age-`a` to age-`0` observers of type `t` across `n + a < K`
-converges to `r ^ (-(a : ℝ)) * obs t a / obs t 0`. -/
-theorem ae_tendsto_samplePath_type_youngness_ratio [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    (obs : T → ℕ → ℝ) {t : T} (hobs0 : obs t 0 ≠ 0) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ a : ℕ,
-      Tendsto (fun K =>
-        (obs t a * ∑ n ∈ range (K - a), (Z n ω t : ℝ)) /
-          (obs t 0 * ∑ n ∈ range K, (Z n ω t : ℝ)))
-        atTop (𝓝 (r ^ (-(a : ℝ)) * obs t a / obs t 0)) := by
-  filter_upwards [hB.ae_tendsto_galtonWatson_perron hM htr hr] with ω hω hpos a
-  exact tendsto_pathwise_type_youngness_ratio hr hpos (htr.left_pos t) hω obs hobs0 a
-
-/-- **Sample-Path Per-Type Youngness Paradox under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_type_youngness_ratio_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) (obs : T → ℕ → ℝ) {t : T} (hobs0 : obs t 0 ≠ 0) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ a : ℕ,
-        Tendsto (fun K =>
-          (obs t a * ∑ n ∈ range (K - a), (gwZ z₀ n ω t : ℝ)) /
-            (obs t 0 * ∑ n ∈ range K, (gwZ z₀ n ω t : ℝ)))
-          atTop (𝓝 (r ^ (-(a : ℝ)) * obs t a / obs t 0)) := by
-  filter_upwards [ae_tendsto_gwZ_perron_llogL hL hM htr hr z₀] with ω hω hpos a
-  exact tendsto_pathwise_type_youngness_ratio hr hpos (htr.left_pos t) hω obs hobs0 a
-
-/-- **Sample-Path Total Observer Youngness Paradox (`BoundedVarianceGW`)**: almost surely on
-`{0 < W_∞}`, the total age-`a` to age-`0` observer ratio across all universe types converges to
-`(r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)`. -/
-theorem ae_tendsto_samplePath_youngness_ratio [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ a : ℕ,
-      Tendsto (fun K => sampleCutoffAgeCount Z obs K a ω / sampleCutoffAgeCount Z obs K 0 ω)
-        atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0))) := by
-  filter_upwards [hB.ae_tendsto_galtonWatson_perron hM htr hr] with ω hω hpos a
-  simpa only [sampleCutoffAgeCount, Nat.sub_zero] using
-    tendsto_pathwise_youngness_ratio hr hpos hω obs hobs0 a
-
-/-- **Sample-Path Total Observer Youngness Paradox under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_youngness_ratio_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ a : ℕ,
-        Tendsto (fun K =>
-          sampleCutoffAgeCount (gwZ z₀) obs K a ω / sampleCutoffAgeCount (gwZ z₀) obs K 0 ω)
-          atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0))) := by
-  filter_upwards [ae_tendsto_gwZ_perron_llogL hL hM htr hr z₀] with ω hω hpos a
-  simpa only [sampleCutoffAgeCount, Nat.sub_zero] using
-    tendsto_pathwise_youngness_ratio hr hpos hω obs hobs0 a
-
-/-- **Sample-Path Cutoff Observer Age Law (`BoundedVarianceGW`)**: almost surely on `{0 < W_∞}`,
-the random normalised observer age distribution across `0, …, A - 1` converges to the
-`r ^ (-a)`-tilted stationary age law. -/
-theorem ae_tendsto_samplePath_cutoffAgeLaw [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    (obs : T → ℕ → ℝ) {A : ℕ}
-    (hpos_age : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ a : ℕ,
-      Tendsto (fun K => sampleCutoffAgeLaw Z obs A K a ω)
-        atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
-          ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b)) := by
-  filter_upwards [hB.ae_tendsto_galtonWatson_perron hM htr hr] with ω hω hpos a
-  exact tendsto_pathwise_cutoffAgeLaw hr hpos hω obs hpos_age a
-
-/-- **Sample-Path Cutoff Observer Age Law under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_cutoffAgeLaw_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) (obs : T → ℕ → ℝ) {A : ℕ}
-    (hpos_age : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ a : ℕ,
-        Tendsto (fun K => sampleCutoffAgeLaw (gwZ z₀) obs A K a ω)
-          atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
-            ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b)) := by
-  filter_upwards [ae_tendsto_gwZ_perron_llogL hL hM htr hr z₀] with ω hω hpos a
-  exact tendsto_pathwise_cutoffAgeLaw hr hpos hω obs hpos_age a
+theorem ae_observerLimits_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z₀ : T → ℕ) :
+    ∀ᵐ ω ∂(gwMeasure p), 0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω →
+      Trajectory.ObserverLimits (fun n t => (gwZ z₀ n ω t : ℝ)) r w :=
+  ae_observerLimits_of_perron hr htr.left_pos (ae_tendsto_gwZ_perron_llogL hL hM htr hr z₀)
 
 end SamplePathTimeless
 
@@ -1165,16 +1042,18 @@ theorem line_metastable_limits_ne :
     isPrimitive_meanMatrix_line hε0 hε1, hrvw ε ⟨hε0, hε1⟩⟩
 
 /-- **Non-vacuity witness for the discounted / supercritical dichotomy**: on the supercritical
-matrix `2 • fib` (`r > 2 > 1`), `γ = 0` (`γ * r = 0 < 1`) remembers the initial distribution
+matrix `2 • fib` with `2 ≤ r ≤ 4`, discounting by `γ = 1/5` remembers the initial distribution
 injectively, whereas `γ = 1` (`γ * r = r > 1`) converges to the unique Perron equilibrium from
 every nonzero initial distribution. -/
 theorem two_fib_dichotomy_witness :
     let M : Matrix (Fin 2) (Fin 2) ℝ := !![2, 2; 2, 0]
     M.IsPrimitive ∧
       ∃ r v w, M.IsPerronTriple r v w ∧ 1 < r ∧
+        (∀ m₀ : Fin 2 → ℝ, (∀ i, 0 ≤ m₀ i) → m₀ ≠ 0 → ∀ t,
+          Tendsto (fun K => timelessLaw M m₀ K (1/5) t) atTop (𝓝 (resolventLaw M m₀ (1/5) t))) ∧
         (∀ m₀ m₁ : Fin 2 → ℝ, (∀ i, 0 ≤ m₀ i) → ∑ i, m₀ i = 1 →
           (∀ i, 0 ≤ m₁ i) → ∑ i, m₁ i = 1 →
-          resolventLaw M m₀ 0 = resolventLaw M m₁ 0 → m₀ = m₁) ∧
+          resolventLaw M m₀ (1 / 5) = resolventLaw M m₁ (1 / 5) → m₀ = m₁) ∧
         (∀ m₀ : Fin 2 → ℝ, (∀ i, 0 ≤ m₀ i) → m₀ ≠ 0 → ∀ t : Fin 2,
           Tendsto (fun K => timelessLaw M m₀ K 1 t) atTop (𝓝 (w t / ∑ s, w s))) := by
   intro M
@@ -1187,16 +1066,19 @@ theorem two_fib_dichotomy_witness :
     have := htr.diag_le hM0 0
     simpa [M] using this
   have hr1 : 1 < r := by linarith
-  refine ⟨hprim, r, v, w, htr, hr1, ?_, ?_⟩
+  have hr4 : r ≤ 4 := htr.le_sum_row.2.trans (Finset.sup'_le _ _ fun i _ => by
+    fin_cases i <;> norm_num [M, Fin.sum_univ_two])
+  refine ⟨hprim, r, v, w, htr, hr1, fun _ hm hne t =>
+    tendsto_timelessLaw_discounted hM0 htr (by norm_num) (by linarith) hm hne t, ?_, ?_⟩
   · intro m₀ m₁ hm₀0 hm₀1 hm₁0 hm₁1 heq
-    exact resolventLaw_injective hM0 htr le_rfl (by simp) hm₀0 hm₀1 hm₁0 hm₁1 heq
+    exact resolventLaw_injective hM0 htr (by norm_num) (by linarith) hm₀0 hm₀1 hm₁0 hm₁1 heq
   · intro m₀ hm₀ hm t
     exact tendsto_timelessLaw_undiscounted hprim htr hr1 hm₀ hm t
 
 /-- **Unconditional Infinite-Variance Sample-Path Timeless & Youngness Witness**:
 on the heavy-tailed two-type branching multiverse `GaltonWatsonExample.heavyLaw`
 (`HasLLogLMoment ∧ ¬ HasSecondMoment`), survival occurs with strictly positive probability, and
-for `gwMeasure heavyLaw`-almost every surviving multiverse tree `ω`:
+for almost every tree with positive limiting Perron mass:
 1. the undiscounted random cumulative observer fraction up to cutoff `K` converges to `1 / 2` for
    each type `t : Fin 2`; and
 2. under uniform per-universe observer production `obs _ _ = 1`, the random sample-path ratio of
@@ -1222,26 +1104,25 @@ theorem heavy_samplePath_timeless_and_youngness_witness :
   have hL : HasLLogLMoment p := GaltonWatsonExample.hasLLogLMoment_heavyLaw
   have hnot2 : ¬ HasSecondMoment p := GaltonWatsonExample.not_hasSecondMoment_heavyLaw
   have hr : 1 < r := GaltonWatsonExample.one_lt_heavyPerronRoot
-  obtain ⟨hprim, htr⟩ := GaltonWatsonExample.isPrimitive_and_perron_heavyLaw
+  have hprim := GaltonWatsonExample.isPrimitive_heavyLaw
+  have htr := GaltonWatsonExample.isPerronTriple_heavyLaw
   have hz_ne : z₀ ≠ 0 := fun h => by simpa [z₀] using congrFun h 0
   have hpos := measureReal_perronLimit_pos_llogL hL htr hr hz_ne
-  have htime := ae_tendsto_samplePath_timelessLaw_undiscounted_llogL hL hprim htr hr z₀
+  have hlim := ae_observerLimits_llogL hL hprim htr hr z₀
   have hobs0 : (0 : ℝ) < ∑ t : Fin 2, (![1 / 2, 1 / 2] : Fin 2 → ℝ) t * 1 := by
     simp [Fin.sum_univ_two]
-  have hyoung := ae_tendsto_samplePath_youngness_ratio_llogL hL hprim htr hr z₀
-    (obs := fun _ _ => 1) hobs0
   refine ⟨hL, hnot2, hpos, ?_⟩
-  filter_upwards [htime, hyoung] with ω hωt hωy hWpos
+  filter_upwards [hlim] with ω hω hWpos
   refine ⟨fun t => ?_, fun a => ?_⟩
   · have hw : (![1 / 2, 1 / 2] : Fin 2 → ℝ) t / ∑ s : Fin 2, (![1 / 2, 1 / 2] : Fin 2 → ℝ) s =
         1 / 2 := by
       fin_cases t <;> simp [Fin.sum_univ_two] <;> norm_num
-    exact hw ▸ hωt hWpos t
+    exact hw ▸ (hω hWpos).timeless (by simpa only [one_mul] using hr) t
   · have hratio : (r ^ a)⁻¹ *
         ((∑ t : Fin 2, (![1 / 2, 1 / 2] : Fin 2 → ℝ) t * 1) /
           ∑ t : Fin 2, (![1 / 2, 1 / 2] : Fin 2 → ℝ) t * 1) = (r ^ a)⁻¹ := by
       simp [Fin.sum_univ_two]
-    exact hratio ▸ hωy hWpos a
+    exact hratio ▸ (hω hWpos).ageRatio (fun _ _ => 1) hobs0 a
 
 end Example
 
@@ -1255,14 +1136,8 @@ end SOA.Selection
 #print axioms SOA.Selection.tendsto_cutoffAgeLaw
 #print axioms SOA.Selection.metastable_limits_noncommuting
 #print axioms SOA.Selection.commuting_limits_at_global_max
-#print axioms SOA.Selection.ae_tendsto_samplePath_timelessLaw
-#print axioms SOA.Selection.ae_tendsto_samplePath_timelessLaw_llogL
-#print axioms SOA.Selection.ae_tendsto_samplePath_type_youngness_ratio
-#print axioms SOA.Selection.ae_tendsto_samplePath_type_youngness_ratio_llogL
-#print axioms SOA.Selection.ae_tendsto_samplePath_youngness_ratio
-#print axioms SOA.Selection.ae_tendsto_samplePath_youngness_ratio_llogL
-#print axioms SOA.Selection.ae_tendsto_samplePath_cutoffAgeLaw
-#print axioms SOA.Selection.ae_tendsto_samplePath_cutoffAgeLaw_llogL
+#print axioms SOA.Selection.BoundedVarianceGW.ae_observerLimits
+#print axioms SOA.Selection.ae_observerLimits_llogL
 #print axioms SOA.Selection.Example.line_metastable_limits_ne
 #print axioms SOA.Selection.Example.two_fib_dichotomy_witness
 #print axioms SOA.Selection.Example.heavy_samplePath_timeless_and_youngness_witness

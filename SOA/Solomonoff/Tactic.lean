@@ -25,7 +25,7 @@ pointfree De Bruijn combinator chains (`Primrec.nat_add.comp (Primrec.snd.comp .
 * **`Option`, `Sum`, and `List` operations**: `none`, `some`, `Option.isSome`, `Option.isNone`,
   `Option.getD`, `Option.bind`, `Option.map`, `Option.elim`, `Option.casesOn`, `Option.rec`,
   `Option.toList`, `<|>`, `Sum.inl`, `Sum.inr`, `Sum.casesOn`, `Sum.rec`, `Sum.elim`,
-  `[]`, `::`, `++`, `List.concat`, `List.length`, `List.head?`, `List.headD`, `List.headI`,
+  `[]`, `::`, `++`, `List.concat`, `List.length`, `List.head?`, `List.headD`, `List.headI`, `List.getLastD`,
   `List.tail`, `List.dropLast`, `List.isEmpty`, `List.take`, `List.drop`, `List.replicate`,
   `List.reverse`, `List.range`, `List.flatten`, `List.sum`, `l[i]?`, `List.getD`, `List.getI`,
   `List.idxOf`, `List.casesOn`, `List.map`, `List.flatMap`, `List.filterMap`, `List.filter`,
@@ -79,6 +79,11 @@ theorem primrec_nat_size : Primrec Nat.size := by
 theorem primrec_list_headD {α : Type*} [Primcodable α] : Primrec₂ (@List.headD α) :=
   (Primrec.option_getD.comp (Primrec.list_head?.comp Primrec.fst) Primrec.snd).to₂.of_eq
     fun l d => by cases l <;> rfl
+
+/-- The final element with a caller-supplied default is primitive recursive. -/
+theorem primrec_list_getLastD {β : Type*} [Primcodable β] : Primrec₂ (@List.getLastD β) :=
+  (primrec_list_headD.comp (Primrec.list_reverse.comp Primrec.fst) Primrec.snd).to₂.of_eq
+    fun xs d => by rcases List.eq_nil_or_concat' xs with rfl | ⟨ys, b, rfl⟩ <;> simp
 
 /-- Binary digit list `Nat.bits : ℕ → List Bool` is primitive recursive. -/
 theorem primrec_nat_bits : Primrec Nat.bits := by
@@ -751,6 +756,7 @@ private def binTable : Array (Name × Name) := #[
   (``List.append, ``Primrec.list_append),
   (``List.concat, ``primrec₂_list_concat),
   (``List.headD, ``primrec_list_headD),
+  (``List.getLastD, ``primrec_list_getLastD),
   (``List.take, ``Primrec.list_take),
   (``List.drop, ``Primrec.list_drop),
   (``List.replicate, ``primrec₂_list_replicate),
@@ -961,36 +967,37 @@ private def tryHintsAndContext (isComp : Bool) (x body : Expr)
   return false
 
 /-- Dispatch a single structural step on the main goal `(Primrec (fun x => body))` or
-`(Computable (fun x => body))`. Returns `true` if the goal was closed or refined into subgoals. -/
-private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : TacticM Bool := do
+`(Computable (fun x => body))`. Returns the unfolding budget inherited by each child goal on success. -/
+private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : TacticM (Option Nat) := do
+  let remaining (ok : Bool) := if ok then some unfoldFuel else none
   let mvarId ← getMainGoal
   mvarId.withContext do
     let target := (← instantiateMVars (← mvarId.getType)).consumeMData
     let headName? := target.getAppFn.constName?
     -- 1. Normalize `Primrec₂` and `Computable₂` to uncurried unary form
     if headName? == some ``Primrec₂ then
-      return ← tryRunTactic (← `(tactic| refine primrec₂_of_uncurry ?_))
+      return remaining (← tryRunTactic (← `(tactic| refine primrec₂_of_uncurry ?_)))
     if headName? == some ``Computable₂ then
-      return ← tryRunTactic (← `(tactic| refine computable₂_of_uncurry ?_))
+      return remaining (← tryRunTactic (← `(tactic| refine computable₂_of_uncurry ?_)))
     let isComp ← match headName? with
       | some ``Primrec => pure false
       | some ``Computable => pure true
-      | _ => return false
+      | _ => return none
     let args := target.getAppArgs
-    if args.size < 5 then return false
+    if args.size < 5 then return none
     let fn := args.back!
     -- 2. If `fn` is not a lambda, try direct hypothesis/hint match, otherwise eta-expand
     if !fn.isLambda then
       if ← tryDirectClose isComp hints then
-        return true
+        return some unfoldFuel
       let dom := args[0]!
       let etaFn := Expr.lam `x dom (mkApp fn (.bvar 0)) .default
       let newTarget := mkAppN target.getAppFn (args.set! (args.size - 1) etaFn)
       let mvarId' ← mvarId.replaceTargetDefEq newTarget
       replaceMainGoal [mvarId']
-      return true
+      return some unfoldFuel
     -- 3. Inspect `fun x => body`, zeta- and beta-reducing any `let` / thunk bindings
-    let stepped? ← lambdaBoundedTelescope fn 1 fun xs rawBody => do
+    lambdaBoundedTelescope fn 1 fun xs rawBody => do
       let x := xs[0]!
       let zBody ← Lean.Meta.zetaReduce rawBody
       let body ← Core.betaReduce zBody
@@ -999,36 +1006,36 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
         let newTarget := mkAppN target.getAppFn (args.set! (args.size - 1) newFn)
         let mvarId' ← mvarId.replaceTargetDefEq newTarget
         replaceMainGoal [mvarId']
-        return some true
+        return some unfoldFuel
       -- Base Case A: `body` does not depend on `x`
       if !body.containsFVar x.fvarId! then
         let id := mkIdent (if isComp then ``Computable.const else ``Primrec.const)
-        return some (← tryRunTactic (← `(tactic| exact $id _)))
+        return remaining (← tryRunTactic (← `(tactic| exact $id _)))
       -- Base Case B: `body == x`
       if body == x then
         let idProof ← mkAppOptM (if isComp then ``Computable.id else ``Primrec.id)
           #[some args[0]!, some args[2]!]
         mvarId.assign idProof
         replaceMainGoal []
-        return some true
+        return some unfoldFuel
       -- Primitive projections `.proj` (try explicit hints/context first on `Fin.val` wrappers)
       if let .proj typeName idx inner := body then
         let g ← mkLambdaFVars #[x] inner
         if typeName == ``Prod && idx == 0 then
-          return some (← applyPrim1 isComp ``Primrec.fst g)
+          return remaining (← applyPrim1 isComp ``Primrec.fst g)
         if typeName == ``Prod && idx == 1 then
-          return some (← applyPrim1 isComp ``Primrec.snd g)
+          return remaining (← applyPrim1 isComp ``Primrec.snd g)
         if typeName == ``Fin && idx == 0 then
           if ← tryHintsAndContext isComp x body hints then
-            return some true
-          return some (← applyPrim1 isComp ``Primrec.fin_val g)
+            return some unfoldFuel
+          return remaining (← applyPrim1 isComp ``Primrec.fin_val g)
       let appHead := body.getAppFn
       let appArgs := body.getAppArgs
       if let some cName := appHead.constName? then
         -- 3a. Mode-independent rewrites (`ite`, `Bool.rec`, `Option.elim`, `List.filter`, ...)
         for (opName, thmName) in rewriteTable do
           if cName == opName then
-            if ← applyRewrite thmName then return some true
+            if ← applyRewrite thmName then return some unfoldFuel
         -- 3b. Decidable propositions `decide P`
         if cName == ``Decidable.decide || cName == ``decide then
           if appArgs.size >= 1 then
@@ -1036,31 +1043,31 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
             if let some pName := prop.getAppFn.constName? then
               for (opName, thmName) in decideRewriteTable do
                 if pName == opName then
-                  if ← applyRewrite thmName then return some true
+                  if ← applyRewrite thmName then return some unfoldFuel
               let pArgs := prop.getAppArgs
               if pArgs.size >= 2 then
                 let g₁ ← mkLambdaFVars #[x] pArgs[pArgs.size - 2]!
                 let g₂ ← mkLambdaFVars #[x] pArgs[pArgs.size - 1]!
                 for (opName, relName) in decideBinTable do
                   if pName == opName then
-                    if ← applyDecideBin isComp relName g₁ g₂ then return some true
+                    if ← applyDecideBin isComp relName g₁ g₂ then return some unfoldFuel
         -- 3c. Higher-order & branching combinators
         for (opName, arity, primThm, compThm) in hoTable do
           if cName == opName then
-            if ← applyPaired isComp arity primThm compThm then return some true
+            if ← applyPaired isComp arity primThm compThm then return some unfoldFuel
         -- 3d. 3-argument `Code.evaln`
         if cName == ``Nat.Partrec.Code.evaln then
           let tac ← if isComp then
             `(tactic| refine Nat.Partrec.Code.primrec_evaln.to_comp.comp ((Computable.pair ?_ ?_).pair ?_))
           else
             `(tactic| refine Nat.Partrec.Code.primrec_evaln.comp ((Primrec.pair ?_ ?_).pair ?_))
-          if ← tryRunTactic tac then return some true
+          if ← tryRunTactic tac then return some unfoldFuel
         -- 3e. `Fin.val`: try explicit hints/context first before projecting `Fin n`
         if cName == ``Fin.val then
-          if ← tryHintsAndContext isComp x body hints then return some true
+          if ← tryHintsAndContext isComp x body hints then return some unfoldFuel
           if appArgs.size >= 1 then
             let g ← mkLambdaFVars #[x] appArgs.back!
-            if ← applyPrim1 isComp ``Primrec.fin_val g then return some true
+            if ← applyPrim1 isComp ``Primrec.fin_val g then return some unfoldFuel
         -- 3f. First-order binary `Primrec₂` table (polymorphic & concrete, both modes)
         if appArgs.size >= 2 then
           let a₁ := appArgs[appArgs.size - 2]!
@@ -1075,16 +1082,16 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
           let g₂ ← mkLambdaFVars #[x] a₂
           for (opName, thmName) in binTable do
             if cName == opName then
-              if ← applyPrim2 isComp thmName g₁ g₂ then return some true
+              if ← applyPrim2 isComp thmName g₁ g₂ then return some unfoldFuel
         -- 3g. First-order unary `Primrec` table (polymorphic & concrete, both modes)
         if appArgs.size >= 1 then
           let g ← mkLambdaFVars #[x] appArgs.back!
           for (opName, thmName) in unTable do
             if cName == opName then
-              if ← applyPrim1 isComp thmName g then return some true
+              if ← applyPrim1 isComp thmName g then return some unfoldFuel
         -- 3h. Explicit hints and local hypotheses before unfolding `cName`
         if ← tryHintsAndContext isComp x body hints then
-          return some true
+          return some unfoldFuel
         -- 3i. Controlled unfolding of non-stdlib user-defined functions
         let root := cName.getRoot
         let isStdPrimitive :=
@@ -1093,20 +1100,19 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
           root == `Decidable
         if unfoldFuel > 0 && !isStdPrimitive then
           if ← tryRunTactic (← `(tactic| delta $(mkIdent cName))) then
-            return some true
+            return some (unfoldFuel - 1)
           let saved ← saveState
           try
             let mvarId' ← Lean.Meta.unfoldTarget mvarId cName
             replaceMainGoal [mvarId']
-            return some true
+            return some (unfoldFuel - 1)
           catch _ =>
             saved.restore
-        return some false
+        return none
       else
         if ← tryHintsAndContext isComp x body hints then
-          return some true
-        return some false
-    return stepped?.getD false
+          return some unfoldFuel
+        return none
 
 /-- Recursively solve all `Primrec` / `Computable` subgoals up to bounded depth. -/
 partial def runComputabilityTac (hints : Array Term) (fuel : Nat := 160)
@@ -1117,13 +1123,12 @@ partial def runComputabilityTac (hints : Array Term) (fuel : Nat := 160)
   if goals.isEmpty then return
   for g in goals do
     setGoals [g]
-    let ok ← stepOneGoal hints unfoldFuel
-    if !ok then
+    let some remaining ← stepOneGoal hints unfoldFuel |
       throwError m!"computability tactic stuck on goal:\n{← g.getType}"
     let subgoals ← getUnsolvedGoals
     for sg in subgoals do
       setGoals [sg]
-      runComputabilityTac hints (fuel - 1) unfoldFuel
+      runComputabilityTac hints (fuel - 1) remaining
   setGoals []
 
 end MetaEngine
@@ -1168,6 +1173,18 @@ elab_rules : tactic
 
 section UnitTests
 
+namespace SOA.Solomonoff.Tactic
+
+private def lastOrZero (xs : List ℕ) := xs.getLastD 0
+private def lastPair (xs : List ℕ) := (lastOrZero xs, lastOrZero xs.tail)
+
+-- Each branch needs two unfoldings and a native getLastD step.
+example : Primrec lastPair := by
+  fail_if_success run_tac runComputabilityTac #[] (unfoldFuel := 1)
+  run_tac runComputabilityTac #[] (unfoldFuel := 2)
+
+end SOA.Solomonoff.Tactic
+
 -- Arithmetic, projections, `Nat.size`, `Nat.choose`, and constants
 example : Primrec (fun p : ℕ × ℕ => (p.1 * p.2 + p.1.size) / (p.2.pred + 2) + p.1.choose 2) := by
   primrec_tac
@@ -1193,7 +1210,7 @@ example : Primrec₂ (fun (n : ℕ) (xs : List Bool) =>
   primrec_tac
 
 -- Context hypotheses and `Computable` composition (`Primrec` + `Computable` mixing)
-theorem unitTest_computable_mix {f : ℕ → ℕ} {g : List Bool → ℕ}
+example {f : ℕ → ℕ} {g : List Bool → ℕ}
     (hf : Computable f) (hg : Primrec g) :
     Computable (fun p : List Bool × ℕ =>
       ((Nat.Partrec.Code.evaln p.2 Nat.Partrec.Code.id (f (g p.1))).map fun v => v + 1).getD 0) := by
@@ -1252,4 +1269,3 @@ end UnitTests
 #print axioms SOA.Solomonoff.Tactic.primrec_of_fintype
 #print axioms SOA.Solomonoff.Tactic.computable_of_fintype
 #print axioms SOA.Solomonoff.Tactic.computable_list_map
-#print axioms unitTest_computable_mix

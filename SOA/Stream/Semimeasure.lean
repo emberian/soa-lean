@@ -190,6 +190,29 @@ theorem apply_ne_top (κ : Kernel α) (h : List α) (a : α) : κ h a ≠ ⊤ :=
 /-- A kernel is *stochastic* when no mass is lost: the stream never ends. -/
 def IsStochastic (κ : Kernel α) : Prop := ∀ h, ∑ a, κ h a = 1
 
+/-- A stochastic kernel specified by its probabilities and the normalization equation. -/
+def ofStochastic
+    (p : List α → α → ℝ≥0∞) (hs : ∀ h, ∑ a, p h a = 1) : Kernel α :=
+  ⟨p, fun h => (hs h).le⟩
+
+theorem isStochastic_ofStochastic
+    (p : List α → α → ℝ≥0∞) (hs : ∀ h, ∑ a, p h a = 1) : (Kernel.ofStochastic p hs).IsStochastic :=
+  hs
+
+/-- A stochastic Bernoulli kernel from its history-dependent probability of `true`. -/
+noncomputable def bernoulli (p : List Bool → Set.Icc (0 : ℝ) 1) : Kernel Bool :=
+  Kernel.ofStochastic (fun h b => ENNReal.ofReal (if b then (p h : ℝ) else 1 - p h)) fun h => by
+    rw [Fintype.sum_bool, ite_eq_left rfl, ite_eq_right Bool.false_ne_true, ← ENNReal.ofReal_add (p h).property.1
+      (sub_nonneg.mpr (p h).property.2), add_sub_cancel, ENNReal.ofReal_one]
+
+@[simp] theorem bernoulli_apply (p : List Bool → Set.Icc (0 : ℝ) 1)
+    (h : List Bool) (b : Bool) : Kernel.bernoulli p h b =
+      (if b then ENNReal.ofReal (p h) else ENNReal.ofReal (1-p h)) := by cases b <;> rfl
+
+theorem isStochastic_bernoulli (p : List Bool → Set.Icc (0 : ℝ) 1) :
+    (Kernel.bernoulli p).IsStochastic :=
+  Kernel.isStochastic_ofStochastic _ _
+
 /-- The probability that the kernel, started after the history `pre`, next produces `t`. -/
 noncomputable def pathProbFrom (κ : Kernel α) : List α → List α → ℝ≥0∞
   | _, [] => 1

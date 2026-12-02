@@ -194,6 +194,87 @@ theorem tsum_programs_le_M (x : α) :
   obtain ⟨q, -, hωq, hx⟩ := hω
   exact V.describes_toMono hx ω hωq
 
+open Classical in
+/-- Total weight of the programs of `V` that halt with output `x`, each weighted by
+`2^{-|q|}` for its program length `|q|`. -/
+noncomputable def progWeight (x : α) : ℝ≥0∞ :=
+  ∑' q : List Bool, if x ∈ V.run q then (2⁻¹ : ℝ≥0∞) ^ q.length else 0
+
+theorem twoPowNeg_KP_le_progWeight (x : α) :
+    twoPowNeg (V.KP x) ≤ progWeight V x := by
+  classical
+  by_cases hK : V.KP x = ⊤
+  · rw [hK, twoPowNeg_top]
+    exact zero_le
+  · obtain ⟨q, hq, hql⟩ := V.exists_eq_KP hK
+    rw [← hql, twoPowNeg_coe, progWeight]
+    refine le_trans (le_of_eq ?_) (le_tsum (fun q' : List Bool =>
+      if x ∈ V.run q' then (2⁻¹ : ℝ≥0∞) ^ q'.length else 0) q)
+    rw [ite_eq_left hq]
+
+theorem tsum_progWeight_le_one : ∑' x, V.progWeight x ≤ 1 :=
+  (tsum_le_tsum V.tsum_programs_le_M).trans (tsum_M_singleton_le_one V.toMono)
+
+/-- The programs for an output all start with the same tag and then describe `y` on `W`. -/
+theorem progWeight_eq_of_prefix {β : Type} [Primcodable β] (W : PrefixMachine β)
+    (tag : List Bool) (x : α) (y : β)
+    (h : ∀ q, x ∈ V.run q ↔ ∃ r, q = tag ++ r ∧ y ∈ W.run r) :
+    V.progWeight x = (2⁻¹ : ℝ≥0∞) ^ tag.length * W.progWeight y := by
+  classical
+  unfold progWeight
+  rw [← (List.append_right_injective tag).tsum_eq (f := fun q =>
+    if x ∈ V.run q then (2⁻¹ : ℝ≥0∞) ^ q.length else 0), ← ENNReal.tsum_mul_left]
+  · refine tsum_congr fun q => ?_
+    simp [h, List.length_append, pow_add, mul_ite]
+  · intro q hq
+    by_contra hn
+    exact hq (ite_eq_right fun hx => (h q).1 hx |>.elim fun r hr => hn ⟨r, hr.1.symm⟩)
+
+theorem progWeight_eq_zero_of_forall {x : α} (h : ∀ q, x ∉ V.run q) : V.progWeight x = 0 := by
+  classical
+  simp [progWeight, h]
+
+/-- Two halting programs read from the same tape agree in both code and output. -/
+theorem eq_of_take {ω : Tape} {p q : List Bool} {x y : α} (hx : x ∈ V.run p) (hy : y ∈ V.run q)
+    (hp : ω.take p.length = p) (hq : ω.take q.length = q) : p = q ∧ x = y := by
+  have dp := Part.dom_iff_mem.2 ⟨_, hx⟩
+  have dq := Part.dom_iff_mem.2 ⟨_, hy⟩
+  have e : p = q := (Tape.take_eq_take_prefix hp hq).elim (V.prefixFree _ dp _ dq)
+    (fun h => (V.prefixFree _ dq _ dp h).symm)
+  subst q
+  exact ⟨rfl, Part.mem_unique hx hy⟩
+
+/-- After decoding a prefix program, the unread tape is again fair. -/
+theorem tapeMeasure_decode_then (S : α → Set Tape) (hS : ∀ x, MeasurableSet (S x)) :
+    tapeMeasure {ω | ∃ q x, x ∈ V.run q ∧ ω.take q.length = q ∧ Tape.shift q.length ω ∈ S x} =
+      ∑' x, V.progWeight x * tapeMeasure (S x) := by
+  classical
+  let D (x : α) : Set (List Bool) := {q | x ∈ V.run q}
+  let piece (x : α) (q : D x) := {ω : Tape | ω.take q.val.length = q.val ∧ Tape.shift q.val.length ω ∈ S x}
+  have hm (x) (q : D x) : MeasurableSet (piece x q) :=
+    (measurableSet_take_eq _ _).inter (measurable_shift _ (hS x))
+  have he : {ω | ∃ q x, x ∈ V.run q ∧ ω.take q.length = q ∧ Tape.shift q.length ω ∈ S x} =
+      ⋃ x, ⋃ q : D x, piece x q := by
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Subtype.exists, piece, D]
+    exact ⟨fun ⟨q,x,hq,ht,hs⟩ => ⟨x,q,hq,ht,hs⟩, fun ⟨x,q,hq,ht,hs⟩ => ⟨q,x,hq,ht,hs⟩⟩
+  rw [he, MeasureTheory.measure_iUnion]
+  · refine tsum_congr fun x => ?_
+    have hw : (∑' q : D x, (2⁻¹ : ℝ≥0∞) ^ q.val.length) = V.progWeight x := by
+      rw [tsum_subtype (D x) (fun q : List Bool => (2⁻¹ : ℝ≥0∞) ^ q.length)]
+      rfl
+    rw [← hw, ← ENNReal.tsum_mul_right, MeasureTheory.measure_iUnion]
+    · exact tsum_congr fun q => tapeMeasure_take_eq_shift_mem rfl (hS x)
+    · exact fun p q h => Set.disjoint_left.2 fun _ h₁ h₂ =>
+        h (Subtype.ext (V.eq_of_take p.2 q.2 h₁.1 h₂.1).1)
+    · exact hm x
+  · intro x y h
+    refine Set.disjoint_left.2 fun ω h₁ h₂ => ?_
+    obtain ⟨p,hp⟩ := Set.mem_iUnion.1 h₁
+    obtain ⟨q,hq⟩ := Set.mem_iUnion.1 h₂
+    exact h (V.eq_of_take p.2 q.2 hp.1 hq.1).2
+  · exact fun x => MeasurableSet.iUnion (hm x)
+
 end PrefixMachine
 
 /-! ### Universal semimeasures -/

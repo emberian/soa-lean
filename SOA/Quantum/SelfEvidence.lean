@@ -1,6 +1,8 @@
 import SOA.Quantum.Instrument
 import SOA.Quantum.QubitGates
 
+set_option autoImplicit false
+
 /-!
 # Quantum Reference Frames, Stinespring Bulk Isometries, and *There Is No Self-Evidence*
 
@@ -13,7 +15,7 @@ environments, following Sandved-Smith, Fields, Doctor, Laukkonen & Hohwy (2026, 
   `bornProb_liftLeft_eq_partialTraceRight`: reduced agent states and local Born probabilities.
 * **`no_self_evidence_quantum`** and **`entangling_boundary_witness`**: co-rotating `(ρ, U, instA)`
   by any global unitary `W` preserves `streamProb` at every horizon `h : List α` even when `W`
-  turns a pure product state (`purity = 1`) into a maximally entangled Bell state (`purity = 1/2`),
+  turns a pure product state into a Bell state, lowering the agent’s reduced purity from `1` to `1/2`,
   paired with the sharpness test `boundary_mismatch_distinguishable`.
 * **`fixed_agent_bulk_isometry_indistinguishability`**: with the agent's local Hilbert space `m`
   and local Kraus instrument `instA` held **strictly fixed and un-rotated**, any two external
@@ -129,13 +131,6 @@ noncomputable def DensityOp.partialTraceRight (ρ : DensityOp (m × k)) : Densit
   posSemidef := posSemidef_partialTraceRight ρ.posSemidef
   trace_eq_one := by rw [trace_partialTraceRight, ρ.trace_eq_one]
 
-/-- Lifting an internal agent POVM `E : POVM m α` to `E_a ⊗ I_k` on `m × k`. -/
-noncomputable def POVM.liftLeft (k : Type*) [Fintype k] [DecidableEq k] (E : POVM m α) :
-    POVM (m × k) α where
-  effect a := E a ⊗ₖ (1 : Matrix k k ℂ)
-  posSemidef a := (E.posSemidef a).kronecker PosSemidef.one
-  sum_eq_one := by rw [← sum_kronecker, E.sum_eq_one, one_kronecker_one]
-
 /-- Local Born probabilities on `E_a ⊗ I_k` coincide with Born probabilities on `Tr_E(ρ)`. -/
 theorem bornProb_liftLeft_eq_partialTraceRight (ρ : DensityOp (m × k)) (E : POVM m α) (a : α) :
     bornProb ρ (E.liftLeft k) a = bornProb ρ.partialTraceRight E a := by
@@ -155,6 +150,13 @@ theorem partialTraceRight_kronecker (ρA : DensityOp m) (ρE : DensityOp k) :
 noncomputable def purity (σ : DensityOp m) : ℝ :=
   ((σ.mat * σ.mat).trace).re
 
+/-- Purity is multiplicative on independent registers. -/
+theorem purity_kronecker (ρ : DensityOp m) (σ : DensityOp k) :
+    purity (ρ.kronecker σ) = purity ρ * purity σ := by
+  have him := (Complex.nonneg_iff.mp (trace_mul_posSemidef_nonneg ρ.posSemidef ρ.posSemidef)).2
+  simp only [purity, DensityOp.kronecker, ← mul_kronecker_mul, trace_kronecker, Complex.mul_re,
+    ← him, zero_mul, sub_zero]
+
 theorem purity_pureState (ψ : m → ℂ) (hψ : ∑ i, Complex.normSq (ψ i) = 1) :
     purity (DensityOp.pureState ψ hψ) = 1 := by
   have hsq : (DensityOp.pureState ψ hψ).mat * (DensityOp.pureState ψ hψ).mat =
@@ -173,57 +175,25 @@ theorem purity_pureState (ψ : m → ℂ) (hψ : ∑ i, Complex.normSq (ψ i) = 
     rw [h1, mul_one]
   rw [purity, hsq, (DensityOp.pureState ψ hψ).trace_re]
 
+@[simp] theorem purity_basisState (i : m) : purity (DensityOp.basisState i) = 1 :=
+  purity_pureState _ _
+
+@[simp] theorem purity_maximallyMixedQubit : purity maximallyMixedQubit = 1 / 2 := by
+  norm_num [purity, Matrix.trace, Matrix.mul_apply, Fin.sum_univ_two]
+
+/-- Either qubit of the Bell pair has the maximally mixed marginal. -/
+theorem partialTraceRight_phiPlusDensity : phiPlusDensity.partialTraceRight = maximallyMixedQubit := by
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    norm_num [DensityOp.partialTraceRight, partialTraceRight, phiPlusDensity_mat_eq_map, phiPlusMatReal,
+      Fin.sum_univ_two]
+
 end PartialTraceAndPurity
 
 section UnitaryBoundaryIndistinguishability
 
 variable {n m k α : Type*} [Fintype n] [DecidableEq n] [Fintype m] [DecidableEq m]
   [Fintype k] [DecidableEq k] [Fintype α]
-
-/-- Unitary conjugation `K_{a,j} ↦ W K_{a,j} Wᴴ` of any selective Kraus instrument. -/
-noncomputable def SelectiveInstrument.conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
-    (inst : SelectiveInstrument n α) : SelectiveInstrument n α where
-  krausRank := inst.krausRank
-  kraus a j := W * inst.kraus a j * Wᴴ
-  posSemidef_defect := by
-    have hW' : Wᴴ * W = 1 := mul_eq_one_comm.mp hW
-    have hterm : ∀ a j, (W * inst.kraus a j * Wᴴ)ᴴ * (W * inst.kraus a j * Wᴴ) =
-        W * ((inst.kraus a j)ᴴ * inst.kraus a j) * Wᴴ := fun a j => by
-      have hk : (W * inst.kraus a j * Wᴴ)ᴴ = W * (inst.kraus a j)ᴴ * Wᴴ := by
-        simp [conjTranspose_mul, Matrix.mul_assoc]
-      rw [hk]
-      calc W * (inst.kraus a j)ᴴ * Wᴴ * (W * inst.kraus a j * Wᴴ)
-          = W * ((inst.kraus a j)ᴴ * (Wᴴ * W) * inst.kraus a j) * Wᴴ := by noncomm_ring
-        _ = W * ((inst.kraus a j)ᴴ * inst.kraus a j) * Wᴴ := by rw [hW', mul_one]
-    have hdef : (1 : Matrix n n ℂ) -
-        ∑ a, ∑ j, (W * inst.kraus a j * Wᴴ)ᴴ * (W * inst.kraus a j * Wᴴ) =
-        W * (1 - ∑ a, ∑ j, (inst.kraus a j)ᴴ * inst.kraus a j) * Wᴴ := by
-      simp_rw [hterm, ← Finset.sum_mul, ← Finset.mul_sum]
-      rw [mul_sub, mul_one, sub_mul, hW]
-    rw [hdef]
-    exact inst.posSemidef_defect.mul_mul_conjTranspose_same W
-
-theorem SelectiveInstrument.applyMat_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
-    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (a : α) :
-    (inst.conjUnitary W hW).applyMat (W * M * Wᴴ) a = W * inst.applyMat M a * Wᴴ := by
-  have hW' : Wᴴ * W = 1 := mul_eq_one_comm.mp hW
-  simp only [applyMat, conjUnitary, Finset.mul_sum, Finset.sum_mul]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  have hk : (W * inst.kraus a j * Wᴴ)ᴴ = W * (inst.kraus a j)ᴴ * Wᴴ := by
-    simp [conjTranspose_mul, Matrix.mul_assoc]
-  rw [hk]
-  calc W * inst.kraus a j * Wᴴ * (W * M * Wᴴ) * (W * (inst.kraus a j)ᴴ * Wᴴ)
-      = W * (inst.kraus a j * (Wᴴ * W) * M * (Wᴴ * W) * (inst.kraus a j)ᴴ) * Wᴴ := by noncomm_ring
-    _ = W * (inst.kraus a j * M * (inst.kraus a j)ᴴ) * Wᴴ := by
-        rw [hW', mul_one, mul_one, Matrix.mul_assoc, Matrix.mul_assoc]
-
-theorem SelectiveInstrument.applyList_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
-    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (h : List α) :
-    (inst.conjUnitary W hW).applyList (W * M * Wᴴ) h = W * inst.applyList M h * Wᴴ := by
-  induction h generalizing M with
-  | nil => rfl
-  | cons a t ih =>
-    simp only [applyList_cons, applyMat_conjUnitary, ih]
 
 /-- One dynamical observation step on `m × k`: global unitary evolution `U` followed by local agent
 instrument `K_{a,j} ⊗ₖ I_k`. -/
@@ -284,22 +254,9 @@ theorem no_self_evidence_quantum (part : TensorPartition m k) (ρ : DensityOp (m
 /-- Single-step Born-rule covariance under any `TensorPartition m k`. -/
 theorem no_self_evidence_bornProb (part : TensorPartition m k) (ρ : DensityOp (m × k))
     (E : POVM m α) (a : α) :
-    let EW : POVM (m × k) α :=
-      ⟨fun b => part.W * (E.liftLeft k b) * part.Wᴴ,
-       fun b => ((E.liftLeft k).posSemidef b).mul_mul_conjTranspose_same part.W,
-       by simp only [← Finset.sum_mul, ← Finset.mul_sum, (E.liftLeft k).sum_eq_one, mul_one,
-            part.isUnitary]⟩
-    bornProb (ρ.conjUnitary part.W part.isUnitary) EW a = bornProb ρ (E.liftLeft k) a := by
-  intro EW
-  have hW' := part.conjTranspose_mul
-  simp only [bornProb, EW, DensityOp.conjUnitary_mat]
-  have htr : (part.W * ρ.mat * part.Wᴴ * (part.W * (E.liftLeft k) a * part.Wᴴ)).trace =
-      (ρ.mat * (E.liftLeft k) a).trace := by
-    have hmul : part.W * ρ.mat * part.Wᴴ * (part.W * (E.liftLeft k) a * part.Wᴴ) =
-        part.W * (ρ.mat * (part.Wᴴ * part.W) * (E.liftLeft k) a) * part.Wᴴ := by noncomm_ring
-    rw [hmul, hW', mul_one, Matrix.trace_mul_comm (part.W * _) part.Wᴴ, ← Matrix.mul_assoc,
-      hW', one_mul]
-  rw [htr]
+    bornProb (ρ.conjUnitary part.W part.isUnitary)
+      ((E.liftLeft k).conjUnitary part.W part.isUnitary) a = bornProb ρ (E.liftLeft k) a :=
+  bornProb_conjUnitary _ _ _ _ _
 
 end UnitaryBoundaryIndistinguishability
 
@@ -379,6 +336,15 @@ private lemma rhoW_bell_entry (a₁ b₁ a₂ b₂ : Fin 2) :
   rw [hρW_map, Matrix.map_apply, hR]
   split_ifs <;> simp
 
+/-- The Bell partition sends the two-qubit vacuum to the standard Bell pair. -/
+theorem bellPartition_zero_eq_phiPlusDensity :
+    ((DensityOp.basisState (0 : Fin 2)).kronecker (DensityOp.basisState (0 : Fin 2))).conjUnitary
+      bellPartition.W bellPartition.isUnitary = phiPlusDensity := by
+  apply DensityOp.ext
+  ext ⟨i, j⟩ ⟨r, s⟩
+  rw [rhoW_bell_entry, phiPlusDensity_mat_eq_map, Matrix.map_apply]
+  simp [phiPlusMatReal, apply_ite]
+
 /-- **Explicit `2 × 2` Entangling Boundary Witness**:
 starting from the pure product state `ρ₀ = |0⟩⟨0| ⊗ₖ |0⟩⟨0|`, conjugating by `bellPartition`
 1. drops the agent's reduced purity across the `Fin 2 × Fin 2` cut from `1` (pure) to `1/2`
@@ -404,12 +370,8 @@ theorem entangling_boundary_witness :
     no_self_evidence_quantum bellPartition ρ₀ U hU instA h⟩
   · rw [partialTraceRight_kronecker]
     exact purity_pureState _ _
-  · have hpt : ∀ i j : Fin 2, ρW.partialTraceRight.mat i j = if i = j then (1 / 2 : ℂ) else 0 := by
-      intro i j
-      dsimp only [ρW, ρ₀, DensityOp.partialTraceRight, partialTraceRight]
-      fin_cases i <;> fin_cases j <;>
-        simp [Fin.sum_univ_two, rhoW_bell_entry]
-    simp [purity, Matrix.trace, Matrix.mul_apply, hpt]
+  · rw [show ρW = phiPlusDensity from bellPartition_zero_eq_phiPlusDensity,
+      partialTraceRight_phiPlusDensity, purity_maximallyMixedQubit]
   · rintro ⟨ρA, ρE, hprod⟩
     have hentry : ∀ a₁ b₁ a₂ b₂ : Fin 2,
         ρW.mat (a₁, b₁) (a₂, b₂) = if a₁ = b₁ ∧ a₂ = b₂ then (1 / 2 : ℂ) else 0 :=
@@ -439,17 +401,11 @@ theorem boundary_mismatch_distinguishable :
   intro ρ₀ ρW E
   have h1 : bornProb ρ₀ (E.liftLeft (Fin 2)) 0 = 1 := by
     rw [bornProb_liftLeft_eq_partialTraceRight, partialTraceRight_kronecker]
-    simp [bornProb, E, POVM.computationalBasis, Matrix.trace, Matrix.mul_apply,
-      DensityOp.basisState_mat_apply, Matrix.diagonal_apply]
+    exact (bornProb_basisState_ofFunction id 0 0).trans (ite_eq_left rfl)
   have h2 : bornProb ρW (E.liftLeft (Fin 2)) 0 = 1 / 2 := by
-    rw [bornProb_liftLeft_eq_partialTraceRight]
-    have hpt : ∀ i j : Fin 2, ρW.partialTraceRight.mat i j = if i = j then (1 / 2 : ℂ) else 0 := by
-      intro i j
-      dsimp only [ρW, ρ₀, DensityOp.partialTraceRight, partialTraceRight]
-      fin_cases i <;> fin_cases j <;>
-        simp [Fin.sum_univ_two, rhoW_bell_entry]
-    simp [bornProb, E, POVM.computationalBasis, Matrix.trace, Matrix.mul_apply,
-      Matrix.diagonal_apply, hpt]
+    rw [bornProb_liftLeft_eq_partialTraceRight, show ρW = phiPlusDensity from bellPartition_zero_eq_phiPlusDensity,
+      partialTraceRight_phiPlusDensity]
+    simp [bornProb, E, POVM.ofFunction, Matrix.trace, Matrix.mul_diagonal]
   exact ⟨h1, h2, by rw [h1, h2]; norm_num⟩
 
 end EntanglingWitness
@@ -478,49 +434,62 @@ lemma kronecker_local_comm_bulk (K : Matrix m m ℂ) (V : Matrix k₂ k₁ ℂ) 
   rw [← mul_kronecker_mul, ← mul_kronecker_mul, Matrix.mul_one, Matrix.one_mul, Matrix.one_mul,
     Matrix.mul_one]
 
+omit [DecidableEq k₁] [DecidableEq k₂] in
+/-- Cyclicity of the partial trace for a map acting only on the traced register. -/
+theorem partialTraceRight_cycle_bulk (V : Matrix k₂ k₁ ℂ) (M : Matrix (m × k₁) (m × k₂) ℂ) :
+    partialTraceRight (((1 : Matrix m m ℂ) ⊗ₖ V) * M) =
+      partialTraceRight (M * ((1 : Matrix m m ℂ) ⊗ₖ V)) := by
+  ext i j
+  simp only [partialTraceRight, Matrix.mul_apply, Fintype.sum_prod_type, Matrix.kronecker_apply,
+    Matrix.one_apply, ite_mul, mul_ite, one_mul, zero_mul, mul_zero,
+    Finset.sum_ite_irrel, Finset.sum_const_zero, Finset.sum_ite_eq, Finset.sum_ite_eq',
+    Finset.mem_univ, ↓reduceIte]
+  rw [Finset.sum_comm]
+  simp only [mul_comm]
+
 omit [DecidableEq k₂] in
-/-- Partial trace over the bulk is invariant under any bulk isometry `V : Matrix k₂ k₁ ℂ`
-(`Vᴴ * V = 1`). -/
 theorem partialTraceRight_bulk_isometry {V : Matrix k₂ k₁ ℂ} (hV : Vᴴ * V = 1)
     (M : Matrix (m × k₁) (m × k₁) ℂ) :
     partialTraceRight (((1 : Matrix m m ℂ) ⊗ₖ V) * M * ((1 : Matrix m m ℂ) ⊗ₖ V)ᴴ) =
       partialTraceRight M := by
-  have hmulL : ∀ (i : m) (e₂ : k₂) (q : m × k₁),
-      (((1 : Matrix m m ℂ) ⊗ₖ V) * M) (i, e₂) q = ∑ b : k₁, V e₂ b * M (i, b) q := by
-    intro i e₂ q
-    rw [Matrix.mul_apply, Fintype.sum_prod_type]
-    rw [Finset.sum_eq_single i]
-    · simp
-    · intro a _ hai; simp [Ne.symm hai]
-    · intro hi; exact absurd (Finset.mem_univ i) hi
-  have hentry : ∀ (i j : m) (e₂ : k₂),
-      (((1 : Matrix m m ℂ) ⊗ₖ V) * M * ((1 : Matrix m m ℂ) ⊗ₖ V)ᴴ) (i, e₂) (j, e₂) =
-        ∑ b : k₁, ∑ b' : k₁, M (i, b) (j, b') * (Vᴴ b' e₂ * V e₂ b) := by
-    intro i j e₂
-    rw [Matrix.mul_apply, Fintype.sum_prod_type]
-    rw [Finset.sum_eq_single j]
-    · simp only [hmulL, conjTranspose_apply, Matrix.kronecker_apply, Matrix.one_apply, ↓reduceIte,
-        one_mul, RCLike.star_def, Finset.sum_mul]
-      rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl fun b _ => Finset.sum_congr rfl fun b' _ => ?_
-      ring
-    · intro a' _ haj
-      simp [conjTranspose_apply, Ne.symm haj]
-    · intro hj; exact absurd (Finset.mem_univ j) hj
-  ext i j
-  simp only [partialTraceRight, hentry]
-  rw [Finset.sum_comm]
-  conv_lhs => enter [2, b]; rw [Finset.sum_comm]
-  simp only [← Finset.mul_sum]
-  have hVV : ∀ b b' : k₁, ∑ e₂ : k₂, Vᴴ b' e₂ * V e₂ b = (1 : Matrix k₁ k₁ ℂ) b' b := by
-    intro b b'
-    rw [← hV, Matrix.mul_apply]
-  simp_rw [hVV]
-  refine Finset.sum_congr rfl fun b _ => ?_
-  rw [Finset.sum_eq_single b]
-  · simp
-  · intro b' _ hb'; simp [hb']
-  · intro hb; exact absurd (Finset.mem_univ b) hb
+  rw [Matrix.mul_assoc, partialTraceRight_cycle_bulk, Matrix.mul_assoc, kronecker_one_left_isometry hV, Matrix.mul_one]
+
+/-- Lifting an environment unitary `U_E * U_Eᴴ = 1` trivially across observer space `m` yields a
+global unitary `1_m ⊗ₖ U_E`. -/
+theorem kronecker_one_left_unitary {m k : Type*} [Fintype m] [DecidableEq m]
+    [Fintype k] [DecidableEq k]
+    {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
+    ((1 : Matrix m m ℂ) ⊗ₖ U_E) * ((1 : Matrix m m ℂ) ⊗ₖ U_E)ᴴ = 1 := mul_eq_one_comm.mpr (kronecker_one_left_isometry (mul_eq_one_comm.mp hU))
+
+/-- **Stinespring / Unitary Environment Gauge Invariance of `DensityOp.partialTraceRight`**:
+conjugating any bipartite state `ρ : DensityOp (m × k₁)` by `1_m ⊗ₖ V_E` along any bulk isometry
+`V_E : Matrix k₂ k₁ ℂ` (`V_Eᴴ * V_E = 1`) leaves the observer's reduced `DensityOp` strictly
+unchanged. -/
+theorem partialTraceRight_conjIsometry_env {m k₁ k₂ : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [Fintype k₂] [DecidableEq k₂]
+    (ρ : DensityOp (m × k₁)) {V_E : Matrix k₂ k₁ ℂ} (hV : V_Eᴴ * V_E = 1) :
+    (ρ.conjIsometry ((1 : Matrix m m ℂ) ⊗ₖ V_E) (kronecker_one_left_isometry hV)).partialTraceRight =
+      ρ.partialTraceRight := DensityOp.ext (partialTraceRight_bulk_isometry hV ρ.mat)
+
+/-- Unitary specialisation: local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave
+every observer's reduced `DensityOp` strictly invariant. -/
+theorem partialTraceRight_conjUnitary_env {m k : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k]
+    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
+    (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU)).partialTraceRight =
+      ρ.partialTraceRight :=
+  partialTraceRight_conjIsometry_env ρ (mul_eq_one_comm.mp hU)
+
+/-- Local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave every observer's
+`bornProb` strictly invariant for every observer `POVM`. -/
+theorem bornProb_conjUnitary_env {m k α : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k] [Fintype α]
+    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1)
+    (E : POVM m α) (a : α) :
+    bornProb (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU))
+      (E.liftLeft k) a = bornProb ρ (E.liftLeft k) a := by
+  rw [bornProb_liftLeft_eq_partialTraceRight, bornProb_liftLeft_eq_partialTraceRight,
+    partialTraceRight_conjUnitary_env ρ hU]
 
 omit [DecidableEq k₂] in
 /-- Bulk-isometry intertwining of reduced agent dynamics: if `(1_m ⊗ₖ V) * U₁ = U₂ * (1_m ⊗ₖ V)`
@@ -615,6 +584,13 @@ theorem fixed_agent_bulk_isometry_indistinguishability {V : Matrix k₂ k₁ ℂ
 def partialTraceFar (M : Matrix (m × (k₁ × k_far)) (m × (k₁ × k_far)) ℂ) :
     Matrix (m × k₁) (m × k₁) ℂ :=
   fun p q => ∑ f : k_far, M (p.1, (p.2, f)) (q.1, (q.2, f))
+
+omit [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [DecidableEq k_far] in
+/-- A spectator factor passes through the partial trace over the far register. -/
+lemma partialTraceFar_kronecker (A : Matrix m m ℂ) (B : Matrix (k₁ × k_far) (k₁ × k_far) ℂ) :
+    partialTraceFar (A ⊗ₖ B) = A ⊗ₖ partialTraceRight B := by
+  ext p q
+  simp [partialTraceFar, partialTraceRight, Finset.mul_sum]
 
 omit [DecidableEq m] [DecidableEq k₁] [DecidableEq k_far] in
 lemma trace_partialTraceFar (M : Matrix (m × (k₁ × k_far)) (m × (k₁ × k_far)) ℂ) :
@@ -735,80 +711,33 @@ theorem horizon_partialTrace_indistinguishability
   simp only [streamProb, streamProbReal]
   rw [← trace_partialTraceFar, partialTraceFar_applyList hU₁ instA ρ₂.mat h, hρ]
 
-/-- Maximally mixed single-qubit state `I₂ / 2 = (1/2)|0⟩⟨0| + (1/2)|1⟩⟨1|`. -/
-noncomputable def maximallyMixedQubit : DensityOp (Fin 2) :=
-  DensityOp.mix (p := 1 / 2) (q := 1 / 2) (by norm_num) (by norm_num) (by norm_num)
-    (DensityOp.basisState 0) (DensityOp.basisState 1)
-
 /-- **World 1 (`k₁ = Fin 2`, mixed classical bulk)**: `ρ₁ = |0⟩⟨0|_A ⊗ (I₂ / 2)_E`, a zero-entanglement
 classical 50-50 coin register in `E` (`purity = 1/2`). -/
 noncomputable def mixedCosmosState : DensityOp (Fin 2 × Fin 2) :=
   (DensityOp.basisState 0).kronecker maximallyMixedQubit
 
-/-- Amplitude vector of **World 2 (`k₂ = Fin 2 × Fin 2`, pure entangled bulk)**:
-`|0⟩_A ⊗ |Φ⁺⟩_{E_near × E_far}`. -/
-noncomputable def pureCosmosVec : Fin 2 × (Fin 2 × Fin 2) → ℂ
-  | (0, (0, 0)) => (1 / Real.sqrt 2 : ℝ)
-  | (0, (1, 1)) => (1 / Real.sqrt 2 : ℝ)
-  | _ => 0
-
-lemma pureCosmosVec_norm :
-    ∑ x : Fin 2 × (Fin 2 × Fin 2), Complex.normSq (pureCosmosVec x) = 1 := by
-  have hs : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
-  have hs0 : Real.sqrt 2 ≠ 0 := by positivity
-  simp only [Fintype.sum_prod_type, Fin.sum_univ_two, pureCosmosVec, Complex.normSq_ofReal,
-    Complex.normSq_zero, add_zero, zero_add]
-  field_simp
-  linarith
-
 /-- **World 2 (`k₂ = Fin 2 × Fin 2`, globally PURE entangled cosmos of bulk dimension `4 ≠ 2`)**:
 `|0⟩⟨0|_A ⊗ |Φ⁺⟩⟨Φ⁺|_{E_near × E_far}` (`purity = 1`). -/
 noncomputable def pureCosmosState : DensityOp (Fin 2 × (Fin 2 × Fin 2)) :=
-  DensityOp.pureState pureCosmosVec pureCosmosVec_norm
-
-/-- Environment-to-agent CNOT gate `|a, e⟩ ↦ |a + e, e⟩` flipping the agent qubit from the
-environment register `e`. -/
-def cnotEnvToAgent : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
-  fun p q => if p.1 = q.1 + q.2 ∧ p.2 = q.2 then 1 else 0
-
-lemma cnotEnvToAgent_unitary : cnotEnvToAgent * cnotEnvToAgentᴴ = 1 := by
-  ext ⟨a₁, e₁⟩ ⟨a₂, e₂⟩
-  fin_cases a₁ <;> fin_cases e₁ <;> fin_cases a₂ <;> fin_cases e₂ <;>
-    simp [cnotEnvToAgent, conjTranspose_apply, Matrix.mul_apply, Fintype.sum_prod_type,
-      Fin.sum_univ_two]
+  (DensityOp.basisState 0).kronecker phiPlusDensity
 
 /-- Un-rotated computational-basis Lüders instrument `K_a = |a⟩⟨a|` on the agent qubit `Fin 2`. -/
-noncomputable def qubitZInstrument : SelectiveInstrument (Fin 2) (Fin 2) where
-  krausRank := 1
-  kraus a _ := Matrix.diagonal fun i => if i = a then 1 else 0
-  posSemidef_defect := by
-    have hzero : (1 : Matrix (Fin 2) (Fin 2) ℂ) -
-        ∑ a : Fin 2, ∑ _j : Fin 1,
-          (Matrix.diagonal fun i : Fin 2 => if i = a then (1 : ℂ) else 0)ᴴ *
-            (Matrix.diagonal fun i : Fin 2 => if i = a then (1 : ℂ) else 0) = 0 := by
-      ext i j
-      fin_cases i <;> fin_cases j <;> simp [Fin.sum_univ_two]
-    rw [hzero]
-    exact PosSemidef.zero
+noncomputable def qubitZInstrument : QuantumInstrument (Fin 2) (Fin 2) :=
+  POVM.computationalBasis_isProjective.toInstrument
 
 lemma partialTraceFar_pureCosmosState :
     partialTraceFar pureCosmosState.mat = mixedCosmosState.mat := by
-  have hsq : ((Real.sqrt 2 : ℂ))⁻¹ * ((Real.sqrt 2 : ℂ))⁻¹ = 2⁻¹ := by
-    norm_cast
-    rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
-    norm_num
-  ext ⟨a₁, e₁⟩ ⟨a₂, e₂⟩
-  fin_cases a₁ <;> fin_cases e₁ <;> fin_cases a₂ <;> fin_cases e₂ <;>
-    simp [partialTraceFar, pureCosmosState, DensityOp.pureState, vecMulVec_apply, pureCosmosVec,
-      mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
-      DensityOp.basisState_mat_apply, Fin.sum_univ_two, Complex.real_smul, hsq]
+  change partialTraceFar (_ ⊗ₖ phiPlusDensity.mat) = _ ⊗ₖ maximallyMixedQubit.mat
+  rw [partialTraceFar_kronecker]
+  exact congrArg (_ ⊗ₖ ·) (congrArg DensityOp.mat partialTraceRight_phiPlusDensity)
 
 private lemma applyMat_cnotEnv_qubitZ (M : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ)
     (a : Fin 2) (p q : Fin 2 × Fin 2) :
     (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument).applyMat
       M a p q =
       if p.1 = a ∧ q.1 = a then M (a + p.2, p.2) (a + q.2, q.2) else 0 := by
-  dsimp only [SelectiveInstrument.applyMat, globalAgentInstrument, qubitZInstrument]
+  dsimp only [SelectiveInstrument.applyMat, globalAgentInstrument, qubitZInstrument,
+    POVM.IsProjective.toInstrument, QuantumInstrument.ofKraus, POVM.computationalBasis, POVM.ofFunction, id_eq]
   rw [Matrix.sum_apply, Fin.sum_univ_one]
   rcases p with ⟨a₁, e₁⟩
   rcases q with ⟨a₂, e₂⟩
@@ -827,7 +756,7 @@ private lemma streamProb_mixedCosmos_two (a b : Fin 2) :
       (simp only [streamProbReal, SelectiveInstrument.applyList_cons,
         SelectiveInstrument.applyList_nil, Matrix.trace, Matrix.diag_apply,
         Fintype.sum_prod_type, Fin.sum_univ_two, applyMat_cnotEnv_qubitZ,
-        mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
+        mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix_mat,
         DensityOp.basisState_mat_apply, Matrix.kronecker_apply, Matrix.add_apply,
         Matrix.smul_apply, Complex.real_smul, Fin.isValue, one_ne_zero];
        norm_num)
@@ -856,20 +785,16 @@ theorem mixed_vs_pure_cosmos_indistinguishable :
           streamProb mixedCosmosState (globalAgentInstrument U₁ hU₁ instA) h) ∧
       streamProb pureCosmosState
         (globalAgentInstrument (liftHorizon (Fin 2) cnotEnvToAgent)
-          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) [0, 0] = 1 / 2 ∧
+          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) ([0, 0] : List (Fin 2)) = 1 / 2 ∧
       streamProb pureCosmosState
         (globalAgentInstrument (liftHorizon (Fin 2) cnotEnvToAgent)
-          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) [0, 1] = 0 ∧
+          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) ([0, 1] : List (Fin 2)) = 0 ∧
       streamProb pureCosmosState
         (globalAgentInstrument (liftHorizon (Fin 2) cnotEnvToAgent)
-          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) [1, 0] = 1 / 2 := by
-  have hp1 : purity mixedCosmosState = 1 / 2 := by
-    simp only [purity, mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
-      Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, Fintype.sum_prod_type, Fin.sum_univ_two,
-      Matrix.kronecker_apply, Matrix.add_apply, Matrix.smul_apply, DensityOp.basisState_mat_apply,
-      Complex.real_smul]
-    norm_num
-  have hp2 : purity pureCosmosState = 1 := purity_pureState pureCosmosVec pureCosmosVec_norm
+          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) ([1, 0] : List (Fin 2)) = 1 / 2 := by
+  have hp1 : purity mixedCosmosState = 1 / 2 := by simp [mixedCosmosState, purity_kronecker]
+  have hp2 : purity pureCosmosState = 1 := by
+    simp [pureCosmosState, purity_kronecker, phiPlusDensity, purity_pureState]
   have hcard : Fintype.card (Fin 2) ≠ Fintype.card (Fin 2 × Fin 2) := by simp
   have hind : ∀ (α : Type) [Fintype α] (U₁ : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ)
       (hU₁ : U₁ * U₁ᴴ = 1) (instA : SelectiveInstrument (Fin 2) α) (h : List α),

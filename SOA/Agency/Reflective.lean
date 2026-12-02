@@ -8,8 +8,7 @@ set_option autoImplicit false
 /-!
 # Reflective Oracles, Reflective Solomonoff Induction, and Grain-of-Truth Equilibria (Index)
 
-Thin umbrella module assembling the four standalone AFP components of the reflective-oracle and
-grain-of-truth development:
+The development uses the following modules.
 
 1. `SOA.Topology.Brouwer`: combinatorial Kuhn–Sperner parity lemma, `m`-dimensional Brouwer
    fixed-point theorem on `[0, 1]^m` and finite products, and continuous probability-simplex
@@ -18,11 +17,13 @@ grain-of-truth development:
    equilibrium existence theorem (`exists_nashEquilibrium`).
 3. `SOA.Agency.ReflectiveOracle`: probabilistic oracle machines, Fallenstein–Taylor reflective
    oracles, Kleene liar diagonalization, unconditional existence, dyadic reflective completion,
-   `reflectiveM`, `reflectiveChronM`, Blackwell–Dubins merging, and Kusum's incomplete-model
-   interval projection theorem.
+   the universal oracle sampler `univReflectiveCode`, merging, and Kusum's interval bound for
+   computable rational endpoints. Machine semantics, completion, and sampling have separate
+   modules under `SOA.Agency.ReflectiveOracle`.
 4. `SOA.Agency.GrainOfTruth`: Matching Pennies computable obstructions, reflective CDT optimality,
    mutually quined reflective Nash equilibria, `subjEnv`, `reflectiveGrainPrior`, Kalai–Lehrer
-   repeated-game regret bounds, and almost-sure multi-step merging along play.
+   regret bounds, stage-Bayes-optimal oracle machines for binary games, and almost-sure
+   multi-step merging along finite-alphabet play.
 
 ## References
 
@@ -50,9 +51,9 @@ grain-of-truth development:
 #print axioms SOA.Agency.sum_expectedSqError_reflectiveM_le
 #print axioms SOA.Agency.sum_expectedSqBlockDist_reflectiveM_le
 #print axioms SOA.Agency.ae_mergesAlong_reflectiveM
+#print axioms SOA.Agency.exists_completedMeasure_intervalProj
 #print axioms SOA.Agency.sum_expectedSqIntervalDist_le
 #print axioms SOA.Agency.no_computable_matching_pennies_best_responder
-#print axioms SOA.Agency.no_computable_symmetric_grain_of_truth
 #print axioms SOA.Agency.no_deterministic_repeated_matching_pennies_equilibrium
 #print axioms SOA.Agency.exists_nashEquilibrium
 #print axioms SOA.Agency.reflective_cdt_optimal
@@ -65,5 +66,10 @@ grain-of-truth development:
 #print axioms SOA.Agency.grain_of_truth_in_reflectiveGrainPrior
 #print axioms SOA.Agency.kalai_lehrer_repeated_game_regret_le
 #print axioms SOA.Agency.sum_prob_not_epsBestResponse_le
+#print axioms SOA.Agency.oracleSemimeasure_univReflectiveCode
+#print axioms SOA.Agency.reflectiveOpponentPrior_component
+#print axioms SOA.Agency.completedMeasure_univReflectiveCode
+#print axioms SOA.Agency.sum_expectedSqIntervalDist_reflectiveM_le
+#print axioms SOA.Agency.exists_stageBayesOptimal_reflectiveOpponentPrior
 #print axioms SOA.Agency.reflective_grain_of_truth
 #print axioms SOA.Agency.ae_mergesAlong_reflective_game

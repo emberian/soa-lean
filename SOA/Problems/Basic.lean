@@ -1,3 +1,4 @@
+import Mathlib.Computability.Primrec.Basic
 import Mathlib.Data.Fintype.BigOperators
 
 set_option autoImplicit false
@@ -36,6 +37,16 @@ inductive Side
   /-- Room `B` / Boston. -/
   | B
   deriving DecidableEq, Repr
+
+/-- Equivalence `Side ≃ Bool` (`A ↦ true`, `B ↦ false`). -/
+def Side.equivBool : Side ≃ Bool where
+  toFun | .A => true | .B => false
+  invFun | true => .A | false => .B
+  left_inv s := by cases s <;> rfl
+  right_inv b := by cases b <;> rfl
+
+instance : Primcodable Side :=
+  Primcodable.ofEquiv Bool Side.equivBool
 
 /-- A world: the coin, and Stuart's independent fair auxiliary variable
 (where heads-Beauty is created / which port comes first in the guide). -/

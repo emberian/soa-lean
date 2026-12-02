@@ -116,7 +116,8 @@ constant bound (`eventually_lt_of_logBound`). The other side is the same argumen
   the leak and the exchange of quantifiers in Lattimore–Hutter's Theorem 3 (one random sequence
   for all universal machines) were also not found stated; both are short (Lattimore–Hutter's
   own proof already bounds the leak from below through the weight of one mixture component).
-* **What is not proved.** Lattimore–Hutter's on-sequence Theorem 4 (`M(αₙ|α₍<n₎) ↛ 1/2`).
+* `SOA.Solomonoff.Randomness.OnSequence` proves Lattimore–Hutter’s on-sequence Theorem 4
+  (`Universal.exists_universal_isMLRandom_not_tendsto_cond`).
   Whether the *convergence* set of `M U`'s predictions (not just the set where the leak
   vanishes) is the same for all universal `U` is open here: `M V` is a convex combination of
   `M U` and a residual with weights bounded below, and the residual's predictions are not
@@ -692,7 +693,7 @@ converge, their limit is the limiting frequency of `b` in `z` (which then exists
 or computability of `z` is assumed. -/
 theorem _root_.SOA.Solomonoff.Universal.tendsto_freq_of_tendsto_cond (hU : Universal U)
     (z : Tape) (b : Bool) {v : ℝ}
-    (hv : Tendsto (fun n => (cond U (z.take n) [b]).toReal) atTop (𝓝 v)) :
+    (hv : Tendsto (fun n => (Solomonoff.cond U (z.take n) [b]).toReal) atTop (𝓝 v)) :
     Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 v) :=
   SOA.Stream.Dichotomy.tendsto_freq_of_tendsto_cond (by simp) (M_append_false_add_true_le U)
     hU.dominatesCoins z b hv
@@ -710,8 +711,8 @@ theorem _root_.SOA.Solomonoff.Universal.tendsto_freq_of_tendsto_normCondBit (hU 
 converge along the same sequence, they converge to the same value. -/
 theorem _root_.SOA.Solomonoff.Universal.limit_unique (hU : Universal U) (hV : Universal V)
     (z : Tape) (b : Bool) {v w : ℝ}
-    (hv : Tendsto (fun n => (cond U (z.take n) [b]).toReal) atTop (𝓝 v))
-    (hw : Tendsto (fun n => (cond V (z.take n) [b]).toReal) atTop (𝓝 w)) : v = w :=
+    (hv : Tendsto (fun n => (Solomonoff.cond U (z.take n) [b]).toReal) atTop (𝓝 v))
+    (hw : Tendsto (fun n => (Solomonoff.cond V (z.take n) [b]).toReal) atTop (𝓝 w)) : v = w :=
   tendsto_nhds_unique (hU.tendsto_freq_of_tendsto_cond z b hv)
     (hV.tendsto_freq_of_tendsto_cond z b hw)
 
@@ -730,7 +731,7 @@ variable {U V : MonoMachine Bool}
 
 /-- The predictive mass that `M U` loses after `x`: `1 - M U (0 | x) - M U (1 | x)`. -/
 noncomputable def leak (U : MonoMachine Bool) (x : List Bool) : ℝ :=
-  1 - (cond U x [false]).toReal - (cond U x [true]).toReal
+  1 - (Solomonoff.cond U x [false]).toReal - (Solomonoff.cond U x [true]).toReal
 
 theorem leak_eq (hU : Universal U) (x : List Bool) :
     leak U x = ((M U x).toReal - (M U (x ++ [false])).toReal - (M U (x ++ [true])).toReal) /
@@ -813,8 +814,8 @@ theorem _root_.SOA.Solomonoff.Universal.not_tendsto_leak_hmSeq (hU : Universal U
   obtain ⟨k, hk⟩ := hU.frequently_cond_add_le
   have hpos : (0 : ℝ) < 2⁻¹ ^ k := by positivity
   obtain ⟨n, hle, hlt⟩ := (hk.and_eventually (h.eventually (gt_mem_nhds hpos))).exists
-  have hf := ne_top_of_le_ne_top ENNReal.one_ne_top (cond_le_one U ((hmSeq U).take n) [false])
-  have ht := ne_top_of_le_ne_top ENNReal.one_ne_top (cond_le_one U ((hmSeq U).take n) [true])
+  have hf := ne_top_of_le_ne_top ENNReal.one_ne_top (Solomonoff.cond_le_one U ((hmSeq U).take n) [false])
+  have ht := ne_top_of_le_ne_top ENNReal.one_ne_top (Solomonoff.cond_le_one U ((hmSeq U).take n) [true])
   have h1 := ENNReal.toReal_mono ENNReal.one_ne_top hle
   rw [ENNReal.toReal_add (ENNReal.add_ne_top.2 ⟨hf, ht⟩) (by simp), ENNReal.toReal_add hf ht,
     ENNReal.toReal_pow, ENNReal.toReal_inv, ENNReal.toReal_one, ENNReal.toReal_ofNat] at h1
@@ -838,8 +839,8 @@ if they did, by frequency forcing their limits would be the two limiting frequen
 to `1`, and the leak would tend to `0`. -/
 theorem _root_.SOA.Solomonoff.Universal.not_tendsto_both_hmSeq (hU : Universal U)
     (hV : Universal V) {v w : ℝ}
-    (hv : Tendsto (fun n => (cond V ((hmSeq U).take n) [false]).toReal) atTop (𝓝 v))
-    (hw : Tendsto (fun n => (cond V ((hmSeq U).take n) [true]).toReal) atTop (𝓝 w)) : False := by
+    (hv : Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [false]).toReal) atTop (𝓝 v))
+    (hw : Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [true]).toReal) atTop (𝓝 w)) : False := by
   have hf := hV.tendsto_freq_of_tendsto_cond (hmSeq U) false hv
   have ht := hV.tendsto_freq_of_tendsto_cond (hmSeq U) true hw
   have hsum : Tendsto (fun n => ((((hmSeq U).take n).count false : ℝ) / n +
@@ -940,8 +941,8 @@ prediction of the other bit diverges.** For universal `U` and `V`: if `M V (b | 
 converges, its limit is `1/2` and `M V (!b | α₁…αₙ)` has no limit. -/
 theorem _root_.SOA.Solomonoff.Universal.hmSeq_tendsto_cond {U V : MonoMachine Bool}
     (hU : Universal U) (hV : Universal V) (b : Bool) {v : ℝ}
-    (hv : Tendsto (fun n => (cond V ((hmSeq U).take n) [b]).toReal) atTop (𝓝 v)) :
-    v = 2⁻¹ ∧ ∀ w, ¬ Tendsto (fun n => (cond V ((hmSeq U).take n) [!b]).toReal) atTop (𝓝 w) := by
+    (hv : Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [b]).toReal) atTop (𝓝 v)) :
+    v = 2⁻¹ ∧ ∀ w, ¬ Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [!b]).toReal) atTop (𝓝 w) := by
   refine ⟨tendsto_nhds_unique (hV.tendsto_freq_of_tendsto_cond _ b hv)
     (hU.isMLRandom_hmSeq.tendsto_freq b), fun w hw => ?_⟩
   cases b
@@ -976,7 +977,7 @@ of the coin `M U (1 | z₁…zₙ) → θ`. (Solomonoff's theorem in the merging
 theorem _root_.SOA.Solomonoff.Universal.ae_tendsto_cond_ratCoin (hU : Universal U) {a b : ℕ}
     (ha : 0 < a) (hab : a < b) :
     ∀ᵐ z ∂seqMeasure (ratCoin a b),
-      Tendsto (fun n => (cond U (z.take n) [true]).toReal) atTop (𝓝 ((a : ℝ) / b)) := by
+      Tendsto (fun n => (Solomonoff.cond U (z.take n) [true]).toReal) atTop (𝓝 ((a : ℝ) / b)) := by
   have hb : 0 < b := ha.trans hab
   have h := Universal.ae_seqMeasure_mergesAlong (lowerSemicomputable_ratCoin a b)
     (ratCoin_nil a b) (ratCoin_add hab.le hb) (isBitSemimeasure_M U) (fun _ => le_rfl) hU
@@ -1008,9 +1009,9 @@ identification of these coins with the two kernels is by their one-step probabil
 not restated here. -/
 example {U : MonoMachine Bool} (hU : Universal U) :
     (∀ᵐ z ∂seqMeasure (ratCoin 1 2),
-      Tendsto (fun n => (cond U (z.take n) [true]).toReal) atTop (𝓝 (1 / 2))) ∧
+      Tendsto (fun n => (Solomonoff.cond U (z.take n) [true]).toReal) atTop (𝓝 (1 / 2))) ∧
     (∀ᵐ z ∂seqMeasure (ratCoin 1 3),
-      Tendsto (fun n => (cond U (z.take n) [true]).toReal) atTop (𝓝 (1 / 3))) := by
+      Tendsto (fun n => (Solomonoff.cond U (z.take n) [true]).toReal) atTop (𝓝 (1 / 3))) := by
   have h1 := hU.ae_tendsto_cond_ratCoin (a := 1) (b := 2) (by norm_num) (by norm_num)
   have h2 := hU.ae_tendsto_cond_ratCoin (a := 1) (b := 3) (by norm_num) (by norm_num)
   push_cast at h1 h2
@@ -1043,7 +1044,7 @@ predictions converge) holds for it on a set of streams of measure one under each
 coin. -/
 example : ∃ U : MonoMachine Bool, Universal U ∧
     ∀ᵐ z ∂seqMeasure (ratCoin 1 3), ∃ v : ℝ,
-      Tendsto (fun n => (cond U (z.take n) [true]).toReal) atTop (𝓝 v) := by
+      Tendsto (fun n => (Solomonoff.cond U (z.take n) [true]).toReal) atTop (𝓝 v) := by
   refine ⟨universalMachine Bool, universalMachine_universal Bool, ?_⟩
   filter_upwards [(universalMachine_universal Bool).ae_tendsto_cond_ratCoin (a := 1) (b := 3)
     (by norm_num) (by norm_num)] with z hz

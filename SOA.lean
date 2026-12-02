@@ -118,6 +118,9 @@ import SOA.Agency.Chronological
 import SOA.Agency.SelectedBits
 import SOA.Agency.JointAIXI
 import SOA.Agency.Nash
+import SOA.Agency.ReflectiveOracle.Machine
+import SOA.Agency.ReflectiveOracle.Completion
+import SOA.Agency.ReflectiveOracle.Sampling
 import SOA.Agency.ReflectiveOracle
 import SOA.Agency.GrainOfTruth
 import SOA.Agency.Reflective

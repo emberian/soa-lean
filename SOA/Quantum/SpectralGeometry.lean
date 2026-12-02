@@ -1,8 +1,8 @@
-import SOA.Bell.Tsirelson
 import SOA.LinearAlgebra.RankFactorization
-import SOA.Quantum.QubitGates
 import Mathlib.Analysis.SpecialFunctions.Log.Base
 import Mathlib.Data.Nat.Log
+
+set_option autoImplicit false
 
 /-!
 # Asymptotic Spectrum of Multipartite Quantum Tensors and Entanglement-Cut Rank
@@ -22,12 +22,12 @@ Euclidean Gaussian mean width / convex-hull rigidity live in `SOA.Quantum.Gaussi
 * `PartyTensor K J`: multipartite tensors over a field `K` indexed by a finite party set `J`, with
   `zero`, `one`, `tensorProd` (`⊗`), `directSum` (`⊕`), `sharedRecord S q` ($\Delta_S(q)$), and
   `wire a b q` ($E_{ab}(q) = \Delta_{\{a,b\}}(q)$, connected to `phiPlusVec` and `SOA.Bell.phiPlus`
-  via `wire_twoQubit_scaled_eq_phiPlusVec` and `wire_twoQubit_expectation_eq_phiPlus`).
+  by the two-qubit bridge lemmas in `SOA.Quantum.QuantumDarwinism`).
 * `PartyTensor.Restricts X Y`: local linear transformations (`L : ∀ j, Matrix _ _ K`), proved to be
   a preorder satisfying wire routing (`restricts_wire_trans`), subset marginalization
   (`restricts_wire_of_mem`), and coherent record broadcasting (`restricts_sharedRecord_insert`).
 * `SpectralPoint K J`: Strassen's asymptotic spectrum points, proved non-vacuous via bipartite
-  entanglement-cut matrix rank (`flatteningRank_isSpectralPoint`), with the general splitting rank
+  entanglement-cut matrix rank (`flatteningSpectralPoint`), with the general splitting rank
   theorem `flatteningRank_sharedRecord_of_split` specializing immediately to
   `flatteningRank_univ_diag` and `flatteningRank_wire_of_sep_left`.
 * **§1.1 Four-Site Square Counterexamples**: `cut_geomMean_not_additive` and
@@ -54,6 +54,9 @@ structure PartyTensor (K : Type*) (J : Type*) where
   /-- Tensor coefficients in the product basis `∀ j : J, Fin (dim j)`. -/
   coeff : (∀ j : J, Fin (dim j)) → K
 
+/-- Local dimensions of the minimal carrier of a shared record. -/
+@[simp] abbrev recordDim {J : Type*} [DecidableEq J] (S : Finset J) (q : ℕ) (j : J) := if j ∈ S then q else 1
+
 namespace PartyTensor
 
 section Operations
@@ -75,7 +78,7 @@ lemma one_dim [One K] (j : J) : (one (K := K) (J := J)).dim j = 1 := rfl
 
 /-- Tensor product `X ⊗ Y` of multipartite tensors, multiplying local dimensions at every party via
 `finProdFinEquiv`. -/
-def tensorProd [Mul K] (X Y : PartyTensor K J) : PartyTensor K J where
+@[implicit_reducible] def tensorProd [Mul K] (X Y : PartyTensor K J) : PartyTensor K J where
   dim j := X.dim j * Y.dim j
   coeff α :=
     X.coeff (fun j => (finProdFinEquiv.symm (α j)).1) *
@@ -88,7 +91,7 @@ lemma tensorProd_dim [Mul K] (X Y : PartyTensor K J) (j : J) :
 /-- Direct sum `X ⊕ Y` of multipartite tensors, placing `X` (indices `< X.dim j`, i.e.
 `finSumFinEquiv ∘ Sum.inl`) and `Y` (indices `≥ X.dim j`, i.e. `finSumFinEquiv ∘ Sum.inr`) in
 separate direct-sum blocks at every party. -/
-def directSum [AddCommMonoid K] [Fintype J] [DecidableEq J]
+@[implicit_reducible] def directSum [AddCommMonoid K] [Fintype J] [DecidableEq J]
     (X Y : PartyTensor K J) : PartyTensor K J where
   dim j := X.dim j + Y.dim j
   coeff α :=
@@ -137,9 +140,9 @@ theorem directSum_coeff_inr [AddCommMonoid K] [Fintype J] [DecidableEq J] [Nonem
 
 /-- The GHZ / Quantum-Darwinism shared classical record tensor $\Delta_S(q) = \sum_{s < q}
 \bigotimes_{j \in S} e_s$, with local dimension `q` on `S` and `1` off `S`. -/
-def sharedRecord [CommSemiring K] [Fintype J] [DecidableEq J]
+@[implicit_reducible] def sharedRecord [CommSemiring K] [Fintype J] [DecidableEq J]
     (S : Finset J) (q : ℕ) : PartyTensor K J where
-  dim j := if j ∈ S then q else 1
+  dim := recordDim S q
   coeff α :=
     ∑ s : Fin q, ∏ j : J,
       if _ : j ∈ S then (if (α j).1 = s.1 then (1 : K) else 0) else 1
@@ -221,29 +224,6 @@ theorem wire_twoQubit_coeff [CommSemiring K] (p : Fin 2 × Fin 2) :
       fin_cases j₁ <;> fin_cases j₂ <;> simp [h0, h1, hp]
   simp only [hiff]
 
-/-- Scaling `wire 0 1 2` over `ℂ` by `1 / √2` equals the shared Bell state vector `phiPlusVec`. -/
-theorem wire_twoQubit_scaled_eq_phiPlusVec (p : Fin 2 × Fin 2) :
-    ((1 / Real.sqrt 2 : ℝ) : ℂ) *
-        (wire (K := ℂ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p) =
-      phiPlusVec p := by
-  rcases p with ⟨a, b⟩
-  fin_cases a <;> fin_cases b <;> simp [wire_twoQubit_coeff, phiPlusVec, phiPlusVecReal]
-
-/-- **Bridge to `SOA.Bell.phiPlus`**: contracting a real two-qubit observable `M : SOA.Bell.Op4`
-against the normalized binary wire `(1/√2) wire 0 1 2` reproduces the maximally entangled Bell state
-functional `SOA.Bell.phiPlus M`. -/
-theorem wire_twoQubit_expectation_eq_phiPlus (M : SOA.Bell.Op4) :
-    (1 / 2 : ℝ) *
-      (∑ p : Fin 2 × Fin 2, ∑ q : Fin 2 × Fin 2,
-        (wire (K := ℝ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p) *
-          M p q *
-          (wire (K := ℝ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx q)) =
-      SOA.Bell.phiPlus M := by
-  simp only [wire_twoQubit_coeff, Fintype.sum_prod_type, Fin.sum_univ_two, SOA.Bell.phiPlus,
-    LinearMap.coe_mk, AddHom.coe_mk]
-  norm_num
-  ring
-
 end Operations
 
 /-! ### Local Linear Restrictions -/
@@ -284,6 +264,98 @@ theorem Restricts.trans {X Y Z : PartyTensor K J}
   simp_rw [Matrix.mul_apply, ← Finset.prod_mul_distrib]
   exact (Fintype.prod_sum fun j βj => L₁ j (α j) βj * L₂ j βj (γ j)).symm
 
+/-- Multiply the coefficient array by a scalar. -/
+@[implicit_reducible] def scale (k : K) (T : PartyTensor K J) : PartyTensor K J := ⟨T.dim, fun α => k * T.coeff α⟩
+
+/-- A scalar may be applied locally at any one party. -/
+theorem restricts_scale (j₀ : J) (k : K) (T : PartyTensor K J) : (scale k T).Restricts T := by
+  obtain ⟨L, hL⟩ := Restricts.refl T
+  refine ⟨fun j a b => (if j = j₀ then k else 1) * L j a b, fun α => ?_⟩
+  change k * T.coeff α = _
+  rw [hL, Finset.mul_sum]
+  dsimp only
+  simp_rw [Finset.prod_mul_distrib]
+  simp [mul_assoc]
+
+/-- Local maps on independent tensor factors act by their Kronecker product. -/
+theorem Restricts.tensorProd {X Y U V : PartyTensor K J} (h : Restricts X Y) (k : Restricts U V) :
+    Restricts (X.tensorProd U) (Y.tensorProd V) := by
+  obtain ⟨L, hL⟩ := h
+  obtain ⟨M, hM⟩ := k
+  let e : ((∀ j, Fin (Y.dim j)) × (∀ j, Fin (V.dim j))) ≃ (∀ j, Fin (Y.dim j * V.dim j)) :=
+    (Equiv.arrowProdEquivProdArrow J _ _).symm.trans (Equiv.piCongrRight fun _ => finProdFinEquiv)
+  refine ⟨fun j => ((L j) ⊗ₖ (M j)).submatrix finProdFinEquiv.symm finProdFinEquiv.symm, fun α => ?_⟩
+  refine Eq.trans ?_ (e.sum_comp (fun β => (∏ j,
+    (L j ⊗ₖ M j) (finProdFinEquiv.symm (α j)) (finProdFinEquiv.symm (β j))) * (Y.tensorProd V).coeff β))
+  simp only [PartyTensor.tensorProd, Fintype.sum_prod_type, e, Equiv.trans_apply,
+    Equiv.piCongrRight_apply, Pi.map_apply, Equiv.symm_apply_apply,
+    Equiv.arrowProdEquivProdArrow, Equiv.coe_fn_symm_mk, kroneckerMap_apply,
+    Finset.prod_mul_distrib]
+  rw [hL, hM, Finset.sum_mul]
+  refine sum_congr rfl fun β _ => ?_
+  rw [Finset.mul_sum]
+  exact sum_congr rfl fun γ _ => by ring
+
+/-- Summation against a direct sum visits its two homogeneous blocks. This also covers the
+empty party family, where both contributions occupy the scalar component. -/
+theorem sum_mul_directSum (X Y : PartyTensor K J)
+    (f : (∀ j, Fin (X.dim j + Y.dim j)) → K) :
+    ∑ z, f z * (X.directSum Y).coeff z =
+      (∑ x, f (fun j => (x j).castAdd (Y.dim j)) * X.coeff x) +
+      ∑ y, f (fun j => Fin.natAdd (X.dim j) (y j)) * Y.coeff y := by
+  classical
+  simp only [directSum, mul_add, sum_add_distrib]
+  congr 1
+  · symm
+    let e (x : ∀ j, Fin (X.dim j)) := fun j => (x j).castAdd (Y.dim j)
+    apply Fintype.sum_of_injective e (fun x y h => funext fun j => Fin.ext
+      (congrArg (fun z => (z j).val) h))
+    · intro z hz
+      have h : ¬∀ j, (z j).val < X.dim j := fun h => hz ⟨fun j => ⟨_,h j⟩, rfl⟩
+      simp [h]
+    · intro x; simp [e]
+  · symm
+    let e (y : ∀ j, Fin (Y.dim j)) := fun j => Fin.natAdd (X.dim j) (y j)
+    apply Fintype.sum_of_injective e (fun x y h => funext fun j => Fin.ext
+      (Nat.add_left_cancel (congrArg (fun z => (z j).val) h)))
+    · intro z hz
+      have h : ¬∀ j, X.dim j ≤ (z j).val := by
+        intro h
+        apply hz
+        exact ⟨fun j => ⟨_, Nat.sub_lt_left_of_lt_add (h j) (z j).isLt⟩,
+          funext fun j => Fin.ext (Nat.add_sub_of_le (h j))⟩
+      simp [h]
+    · intro x
+      simp [e]
+
+private lemma restrict_block {X Y : PartyTensor K J}
+    (L : ∀ j, Matrix (Fin (X.dim j)) (Fin (Y.dim j)) K)
+    (hL : ∀ α, X.coeff α = ∑ β, (∏ j, L j (α j) (β j)) * Y.coeff β)
+    (p : J → Prop) [DecidablePred p] (r : ∀ j, p j → Fin (X.dim j)) :
+    (∑ β, (∏ j, if h : p j then L j (r j h) (β j) else 0) * Y.coeff β) =
+      if h : ∀ j, p j then X.coeff (fun j => r j (h j)) else 0 := by
+  by_cases h : ∀ j, p j
+  · simp [h, hL]
+  · rw [dite_eq_right h]
+    obtain ⟨j,hj⟩ := Classical.not_forall.mp h
+    exact sum_eq_zero fun β _ => by rw [prod_eq_zero (mem_univ j) (by simp [hj]), zero_mul]
+
+/-- Block-diagonal local maps restrict both branches of a direct sum simultaneously. -/
+theorem Restricts.directSum {X Y U V : PartyTensor K J} (h : Restricts X Y) (k : Restricts U V) :
+    Restricts (X.directSum U) (Y.directSum V) := by
+  obtain ⟨L, hL⟩ := h
+  obtain ⟨M, hM⟩ := k
+  let B (j : J) (a : Fin (X.dim j + U.dim j)) (b : Fin (Y.dim j + V.dim j)) : K :=
+    Fin.addCases
+      (fun y => if h : a.val < X.dim j then L j ⟨a.val,h⟩ y else 0)
+      (fun v => if h : X.dim j ≤ a.val then
+        M j ⟨a.val - X.dim j, Nat.sub_lt_left_of_lt_add h a.isLt⟩ v else 0) b
+  refine ⟨B, fun α => ?_⟩
+  refine Eq.trans ?_ (sum_mul_directSum Y V (fun β => ∏ j, B j (α j) (β j))).symm
+  simp only [B, Fin.addCases_left, Fin.addCases_right]
+  rw [restrict_block L hL, restrict_block M hM]
+  rfl
+
 /-- Reindexing local basis coordinates by equivalences `e j` yields a restriction. -/
 theorem restricts_of_equiv {X Y : PartyTensor K J}
     (e : ∀ j : J, Fin (X.dim j) ≃ Fin (Y.dim j))
@@ -303,7 +375,7 @@ even in positive characteristic dividing $q$. -/
 theorem restricts_one_sharedRecord {S : Finset J} (hS : S.Nonempty) {q : ℕ} (hq : 1 ≤ q) :
     Restricts (one (K := K) (J := J)) (sharedRecord S q) := by
   have hpos : ∀ j : J, 0 < (sharedRecord (K := K) S q).dim j := fun j => by
-    simp only [sharedRecord]; split_ifs <;> omega
+    simp only [sharedRecord, recordDim]; split_ifs <;> omega
   let β₀ : ∀ j : J, Fin ((sharedRecord (K := K) S q).dim j) := fun j => ⟨0, hpos j⟩
   refine ⟨fun _ _ c => if c.1 = 0 then 1 else 0, fun _ => ?_⟩
   rw [Finset.sum_eq_single β₀]
@@ -364,7 +436,7 @@ theorem restricts_sharedRecord_subset {S₁ S₂ : Finset J}
     · have hpos₂ : ∀ j : J, (if j ∈ S₂ then (α a).1 else 0) <
           (sharedRecord (K := K) S₂ q).dim j := by
         intro j
-        simp only [sharedRecord]
+        simp only [sharedRecord, recordDim]
         split_ifs with hj₂
         · have hlt := (α a).2
           simpa [sharedRecord, ha₁] using hlt
@@ -456,128 +528,78 @@ theorem restricts_sharedRecord_insert {S : Finset J} {a : J}
   · have hS : S.Nonempty := ⟨a, ha⟩
     have hins : (insert b S).Nonempty := Finset.insert_nonempty b S
     have hwire : ({a, b} : Finset J).Nonempty := by simp
-    by_cases hb : b ∈ S
-    · have h_eq : insert b S = S := Finset.insert_eq_of_mem hb
-      rw [h_eq]
-      let X := sharedRecord (K := K) S q
-      let W := sharedRecord (K := K) {a, b} q
-      refine ⟨fun _ r c =>
-        let p := finProdFinEquiv.symm c
-        (if r = p.1 then 1 else 0) * (if p.2.1 = 0 then 1 else 0), fun α => ?_⟩
-      have hposW : ∀ j : J, 0 < W.dim j := fun j => by
-        simp only [W, sharedRecord]; split_ifs <;> omega
-      let β₀ : ∀ j : J, Fin ((tensorProd X W).dim j) :=
-        fun j => finProdFinEquiv (α j, ⟨0, hposW j⟩)
-      rw [Finset.sum_eq_single β₀]
-      · have hprod : (∏ j : J,
-            (if α j = (finProdFinEquiv.symm (β₀ j)).1 then (1 : K) else 0) *
-              (if (finProdFinEquiv.symm (β₀ j)).2.1 = 0 then 1 else 0)) = 1 := by
-          simp [β₀]
-        have hw0 : W.coeff (fun j => (finProdFinEquiv.symm (β₀ j)).2) = 1 := by
-          rw [sharedRecord_coeff_eq_ite hwire]
-          simp [β₀]
-        have hx0 : X.coeff (fun j => (finProdFinEquiv.symm (β₀ j)).1) = X.coeff α := by
-          congr 1; funext j; simp [β₀]
-        dsimp only [tensorProd]
-        rw [hprod, hx0, hw0, one_mul, mul_one]
-      · intro β _ hβ
-        have hnot : ¬ (∀ j, α j = (finProdFinEquiv.symm (β j)).1 ∧
-            (finProdFinEquiv.symm (β j)).2.1 = 0) := by
-          intro hall
-          apply hβ
-          funext j
-          obtain ⟨h1, h2⟩ := hall j
-          have hp : finProdFinEquiv.symm (β j) = (α j, ⟨0, hposW j⟩) :=
-            Prod.ext h1.symm (Fin.ext h2)
-          exact (finProdFinEquiv.apply_symm_apply (β j)).symm.trans (congrArg finProdFinEquiv hp)
-        push Not at hnot
-        obtain ⟨j, hj⟩ := hnot
-        have hfac0 :
-            ((if α j = (finProdFinEquiv.symm (β j)).1 then (1 : K) else 0) *
-              (if (finProdFinEquiv.symm (β j)).2.1 = 0 then 1 else 0)) = 0 := by
-          by_cases h1 : α j = (finProdFinEquiv.symm (β j)).1
-          · have h2 : (finProdFinEquiv.symm (β j)).2.1 ≠ 0 := hj h1
-            simp [h1, h2]
-          · simp [h1]
-        have h0 : (∏ j' : J,
-            (if α j' = (finProdFinEquiv.symm (β j')).1 then (1 : K) else 0) *
-              (if (finProdFinEquiv.symm (β j')).2.1 = 0 then 1 else 0)) = 0 :=
-          Finset.prod_eq_zero (Finset.mem_univ j) hfac0
-        dsimp only
-        rw [h0, zero_mul]
-      · intro habs; exact absurd (Finset.mem_univ β₀) habs
-    · let Z := sharedRecord (K := K) (insert b S) q
-      let X := sharedRecord (K := K) S q
-      let W := sharedRecord (K := K) {a, b} q
-      let map₁ : ∀ j : J, Fin (Z.dim j) → Fin (X.dim j) := fun j r =>
-        if hj : j ∈ S then
-          ⟨r.1, by
-            have hj' : j ∈ insert b S := Finset.mem_insert_of_mem hj
-            simpa [Z, X, sharedRecord, hj, hj'] using r.2⟩
-        else ⟨0, by simp [X, sharedRecord, hj]⟩
-      let map₂ : ∀ j : J, Fin (Z.dim j) → Fin (W.dim j) := fun j r =>
-        if hjw : j ∈ ({a, b} : Finset J) then
-          ⟨r.1, by
-            have hj' : j ∈ insert b S := by
-              rcases Finset.mem_insert.mp hjw with hja | hjb
-              · rw [hja]; exact Finset.mem_insert_of_mem ha
-              · rw [Finset.mem_singleton.mp hjb]; exact Finset.mem_insert_self b S
-            simpa [Z, W, sharedRecord, hjw, hj'] using r.2⟩
-        else ⟨0, by simp [W, sharedRecord, hjw]⟩
-      let pairTarget : ∀ j : J, Fin (Z.dim j) → Fin ((tensorProd X W).dim j) :=
-        fun j r => finProdFinEquiv (map₁ j r, map₂ j r)
-      refine ⟨fun j r c => if c = pairTarget j r then 1 else 0, fun α => ?_⟩
-      let β₀ : ∀ j : J, Fin ((tensorProd X W).dim j) := fun j => pairTarget j (α j)
-      rw [Finset.sum_eq_single β₀]
-      · have hprod : (∏ j : J, if β₀ j = pairTarget j (α j) then (1 : K) else 0) = 1 :=
-          Finset.prod_eq_one fun j _ => ite_eq_left rfl
-        rw [hprod, one_mul]
-        dsimp only [tensorProd]
-        have hx : (fun j => (finProdFinEquiv.symm (β₀ j)).1) = fun j => map₁ j (α j) := by
-          funext j; simp [β₀, pairTarget]
-        have hw : (fun j => (finProdFinEquiv.symm (β₀ j)).2) = fun j => map₂ j (α j) := by
-          funext j; simp [β₀, pairTarget]
-        rw [hx, hw]
-        rw [sharedRecord_coeff_eq_ite hins α,
-          sharedRecord_coeff_eq_ite hS (fun j => map₁ j (α j)),
-          sharedRecord_coeff_eq_ite hwire (fun j => map₂ j (α j))]
-        have hiff_both : (∀ j₁ ∈ insert b S, ∀ j₂ ∈ insert b S, (α j₁).1 = (α j₂).1) ↔
-            (∀ j₁ ∈ S, ∀ j₂ ∈ S, (map₁ j₁ (α j₁)).1 = (map₁ j₂ (α j₂)).1) ∧
-            (∀ j₁ ∈ ({a, b} : Finset J), ∀ j₂ ∈ ({a, b} : Finset J),
-              (map₂ j₁ (α j₁)).1 = (map₂ j₂ (α j₂)).1) := by
-          constructor
-          · intro hall
-            refine ⟨fun j₁ hj₁ j₂ hj₂ => ?_, fun j₁ hj₁ j₂ hj₂ => ?_⟩
-            · simp [map₁, hj₁, hj₂,
-                hall j₁ (Finset.mem_insert_of_mem hj₁) j₂ (Finset.mem_insert_of_mem hj₂)]
-            · have hj₁' : j₁ ∈ insert b S := by
-                rcases Finset.mem_insert.mp hj₁ with h1 | h1
-                · rw [h1]; exact Finset.mem_insert_of_mem ha
-                · rw [Finset.mem_singleton.mp h1]; exact Finset.mem_insert_self b S
-              have hj₂' : j₂ ∈ insert b S := by
-                rcases Finset.mem_insert.mp hj₂ with h2 | h2
-                · rw [h2]; exact Finset.mem_insert_of_mem ha
-                · rw [Finset.mem_singleton.mp h2]; exact Finset.mem_insert_self b S
-              simp only [map₂, hj₁, hj₂, ↓reduceDIte]
-              exact hall j₁ hj₁' j₂ hj₂'
-          · rintro ⟨hallS, hallW⟩ j₁ hj₁ j₂ hj₂
-            have hab : (α a).1 = (α b).1 := by
-              have h := hallW a (by simp) b (by simp)
-              simpa [map₂] using h
-            have h_to_a : ∀ j ∈ insert b S, (α j).1 = (α a).1 := by
-              intro j hj
-              rcases Finset.mem_insert.mp hj with hj_b | hjS
-              · rw [hj_b]; exact hab.symm
-              · have h := hallS j hjS a ha
-                simpa [map₁, hjS, ha] using h
-            exact (h_to_a j₁ hj₁).trans (h_to_a j₂ hj₂).symm
-        simp only [hiff_both, boole_mul, ite_and]
-      · intro β _ hβ
-        obtain ⟨j, hj⟩ : ∃ j, β j ≠ β₀ j := Function.ne_iff.mp hβ
-        have h0 : (∏ j' : J, if β j' = pairTarget j' (α j') then (1 : K) else 0) = 0 :=
-          Finset.prod_eq_zero (Finset.mem_univ j) (ite_eq_right hj)
-        rw [h0, zero_mul]
-      · intro habs; exact absurd (Finset.mem_univ β₀) habs
+    let Z := sharedRecord (K := K) (insert b S) q
+    let X := sharedRecord (K := K) S q
+    let W := sharedRecord (K := K) {a, b} q
+    let map₁ : ∀ j : J, Fin (Z.dim j) → Fin (X.dim j) := fun j r =>
+      if hj : j ∈ S then
+        ⟨r.1, by
+          have hj' : j ∈ insert b S := Finset.mem_insert_of_mem hj
+          simpa [Z, X, sharedRecord, hj, hj'] using r.2⟩
+      else ⟨0, by simp [X, sharedRecord, hj]⟩
+    let map₂ : ∀ j : J, Fin (Z.dim j) → Fin (W.dim j) := fun j r =>
+      if hjw : j ∈ ({a, b} : Finset J) then
+        ⟨r.1, by
+          have hj' : j ∈ insert b S := by
+            rcases Finset.mem_insert.mp hjw with hja | hjb
+            · rw [hja]; exact Finset.mem_insert_of_mem ha
+            · rw [Finset.mem_singleton.mp hjb]; exact Finset.mem_insert_self b S
+          simpa [Z, W, sharedRecord, hjw, hj'] using r.2⟩
+      else ⟨0, by simp [W, sharedRecord, hjw]⟩
+    let pairTarget : ∀ j : J, Fin (Z.dim j) → Fin ((tensorProd X W).dim j) :=
+      fun j r => finProdFinEquiv (map₁ j r, map₂ j r)
+    refine ⟨fun j r c => if c = pairTarget j r then 1 else 0, fun α => ?_⟩
+    let β₀ : ∀ j : J, Fin ((tensorProd X W).dim j) := fun j => pairTarget j (α j)
+    rw [Finset.sum_eq_single β₀]
+    · have hprod : (∏ j : J, if β₀ j = pairTarget j (α j) then (1 : K) else 0) = 1 :=
+        Finset.prod_eq_one fun j _ => ite_eq_left rfl
+      rw [hprod, one_mul]
+      dsimp only [tensorProd]
+      have hx : (fun j => (finProdFinEquiv.symm (β₀ j)).1) = fun j => map₁ j (α j) := by
+        funext j; simp [β₀, pairTarget]
+      have hw : (fun j => (finProdFinEquiv.symm (β₀ j)).2) = fun j => map₂ j (α j) := by
+        funext j; simp [β₀, pairTarget]
+      rw [hx, hw]
+      rw [sharedRecord_coeff_eq_ite hins α,
+        sharedRecord_coeff_eq_ite hS (fun j => map₁ j (α j)),
+        sharedRecord_coeff_eq_ite hwire (fun j => map₂ j (α j))]
+      have hiff_both : (∀ j₁ ∈ insert b S, ∀ j₂ ∈ insert b S, (α j₁).1 = (α j₂).1) ↔
+          (∀ j₁ ∈ S, ∀ j₂ ∈ S, (map₁ j₁ (α j₁)).1 = (map₁ j₂ (α j₂)).1) ∧
+          (∀ j₁ ∈ ({a, b} : Finset J), ∀ j₂ ∈ ({a, b} : Finset J),
+            (map₂ j₁ (α j₁)).1 = (map₂ j₂ (α j₂)).1) := by
+        constructor
+        · intro hall
+          refine ⟨fun j₁ hj₁ j₂ hj₂ => ?_, fun j₁ hj₁ j₂ hj₂ => ?_⟩
+          · simp [map₁, hj₁, hj₂,
+              hall j₁ (Finset.mem_insert_of_mem hj₁) j₂ (Finset.mem_insert_of_mem hj₂)]
+          · have hj₁' : j₁ ∈ insert b S := by
+              rcases Finset.mem_insert.mp hj₁ with h1 | h1
+              · rw [h1]; exact Finset.mem_insert_of_mem ha
+              · rw [Finset.mem_singleton.mp h1]; exact Finset.mem_insert_self b S
+            have hj₂' : j₂ ∈ insert b S := by
+              rcases Finset.mem_insert.mp hj₂ with h2 | h2
+              · rw [h2]; exact Finset.mem_insert_of_mem ha
+              · rw [Finset.mem_singleton.mp h2]; exact Finset.mem_insert_self b S
+            simp only [map₂, hj₁, hj₂, ↓reduceDIte]
+            exact hall j₁ hj₁' j₂ hj₂'
+        · rintro ⟨hallS, hallW⟩ j₁ hj₁ j₂ hj₂
+          have hab : (α a).1 = (α b).1 := by
+            have h := hallW a (by simp) b (by simp)
+            simpa [map₂] using h
+          have h_to_a : ∀ j ∈ insert b S, (α j).1 = (α a).1 := by
+            intro j hj
+            rcases Finset.mem_insert.mp hj with hj_b | hjS
+            · rw [hj_b]; exact hab.symm
+            · have h := hallS j hjS a ha
+              simpa [map₁, hjS, ha] using h
+          exact (h_to_a j₁ hj₁).trans (h_to_a j₂ hj₂).symm
+      simp only [hiff_both, boole_mul, ite_and]
+    · intro β _ hβ
+      obtain ⟨j, hj⟩ : ∃ j, β j ≠ β₀ j := Function.ne_iff.mp hβ
+      have h0 : (∏ j' : J, if β j' = pairTarget j' (α j') then (1 : K) else 0) = 0 :=
+        Finset.prod_eq_zero (Finset.mem_univ j) (ite_eq_right hj)
+      rw [h0, zero_mul]
+    · intro habs; exact absurd (Finset.mem_univ β₀) habs
 
 /-- **Teleportation / entanglement-swapping wire routing**: contracting two $q$-level wires
 $E_{ab}(q)$ and $E_{bc}(q)$ at their shared endpoint $b$ produces the end-to-end wire $E_{ac}(q)$,
@@ -608,7 +630,7 @@ theorem restricts_sharedRecord_mono_dim {S : Finset J} (hS : S.Nonempty)
     have hlt₂ : ∀ j : J, (α j).1 < (sharedRecord (K := K) S q₂).dim j := by
       intro j
       have h := (α j).2
-      simp only [sharedRecord] at h ⊢
+      simp only [sharedRecord, recordDim] at h ⊢
       split_ifs with hj
       · simp only [hj, ↓reduceIte] at h
         exact lt_of_lt_of_le h hle
@@ -629,7 +651,7 @@ theorem restricts_sharedRecord_mono_dim {S : Finset J} (hS : S.Nonempty)
 private def sharedRecordMulEquiv (S : Finset J) (q₁ q₂ : ℕ) (j : J) :
     Fin ((sharedRecord (K := K) S (q₁ * q₂)).dim j) ≃
       Fin ((tensorProd (sharedRecord (K := K) S q₁) (sharedRecord (K := K) S q₂)).dim j) :=
-  finCongr (by simp only [sharedRecord, tensorProd]; split_ifs <;> simp)
+  finCongr (by simp only [sharedRecord, recordDim, tensorProd]; split_ifs <;> simp)
 
 private lemma sharedRecord_mul_coeff_eq {S : Finset J} (hS : S.Nonempty) (q₁ q₂ : ℕ)
     (α : ∀ j : J, Fin ((sharedRecord (K := K) S (q₁ * q₂)).dim j)) :
@@ -746,6 +768,124 @@ def cutEquiv (C : Finset J) (d : J → ℕ) :
     funext j
     by_cases hj : j ∈ C <;> simp [mergeCutIndex, hj]
 
+abbrev RecordCut (C S : Finset J) (q : ℕ) := CutIndex C (recordDim S q)
+
+/-- Canonical global basis multi-index of `PartyTensor.sharedRecord S q` encoding classical pointer
+value `a : Fin q` at every site `j ∈ S` (and `0 : Fin 1` off `S`). -/
+def recordBasisIdx (S : Finset J) {q : ℕ} (a : Fin q) (j : J) :
+    Fin ((recordDim S q) j) :=
+  if hj : j ∈ S then
+    ⟨a.1, by simp [recordDim, hj]⟩
+  else
+    ⟨0, by simp [recordDim, hj]⟩
+
+omit [Fintype J] in
+@[simp]
+lemma recordBasisIdx_val_of_mem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∈ S) :
+    (recordBasisIdx S a j).1 = a.1 := by
+  simp [recordBasisIdx, hj]
+
+omit [Fintype J] in
+@[simp]
+lemma recordBasisIdx_val_of_notMem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∉ S) :
+    (recordBasisIdx S a j).1 = 0 := by
+  simp [recordBasisIdx, hj]
+
+omit [Fintype J] in
+/-- Whenever `S` is nonempty, distinct pointer values `a ≠ b` map to distinct global basis indices. -/
+theorem recordBasisIdx_injective {S : Finset J} (hS : S.Nonempty) {q : ℕ} :
+    Function.Injective (recordBasisIdx S (q := q)) := by
+  intro a b hab
+  obtain ⟨j₀, hj₀⟩ := hS
+  have hj := congrArg (fun f => (f j₀).1) hab
+  simp only [recordBasisIdx_val_of_mem _ hj₀] at hj
+  exact Fin.ext hj
+
+/-- Every summand of `(PartyTensor.sharedRecord (K := K) S q).coeff α` is the indicator of
+`α = recordBasisIdx S a`. -/
+theorem sharedRecord_coeff_eq_sum_recordBasisIdx {K : Type*} [CommSemiring K] (S : Finset J) (q : ℕ)
+    (α : ∀ j : J, Fin ((recordDim S q) j)) :
+    (PartyTensor.sharedRecord (K := K) S q).coeff α =
+      ∑ a : Fin q, if α = recordBasisIdx S a then 1 else 0 := by
+  change (∑ a : Fin q, ∏ j : J, if _ : j ∈ S then (if (α j).1 = a.1 then (1 : K) else 0) else 1) = _
+  refine Finset.sum_congr rfl fun a _ => ?_
+  by_cases hα : α = recordBasisIdx S a
+  · subst hα
+    simp only [↓reduceIte]
+    refine Finset.prod_eq_one fun j _ => ?_
+    by_cases hj : j ∈ S <;> simp [hj]
+  · simp only [hα, ↓reduceIte]
+    have hnot : ¬ ∀ j : J, α j = recordBasisIdx S a j := fun hall => hα (funext hall)
+    push Not at hnot
+    obtain ⟨j₀, hj₀⟩ := hnot
+    refine Finset.prod_eq_zero (Finset.mem_univ j₀) ?_
+    by_cases hjS : j₀ ∈ S
+    · have hne : (α j₀).1 ≠ a.1 := by
+        intro heq
+        apply hj₀
+        apply Fin.ext
+        simpa [hjS] using heq
+      simp [hjS, hne]
+    · exfalso
+      apply hj₀
+      apply Fin.ext
+      have hlt : (α j₀).1 < 1 := by
+        simpa [recordDim, hjS] using (α j₀).2
+      simp [hjS]
+      omega
+
+/-- Restriction of `recordBasisIdx S a` to any party subset / cut `C : Finset J`. -/
+def cutBasisIdx (C S : Finset J) {q : ℕ} (a : Fin q) :
+    RecordCut C S q :=
+  fun j => recordBasisIdx S a j.1
+
+omit [Fintype J] in
+@[simp]
+lemma cutBasisIdx_val_of_mem {C S : Finset J} {q : ℕ} (a : Fin q)
+    (j : C) (hjS : j.1 ∈ S) :
+    (cutBasisIdx C S a j).1 = a.1 :=
+  recordBasisIdx_val_of_mem a hjS
+
+/-- Splitting `recordBasisIdx S a` across `(I, complCut I)` via `mergeCutIndex` factors into exact
+agreement on `I` and on `complCut I`. -/
+theorem mergeCutIndex_eq_recordBasisIdx_iff (I S : Finset J) {q : ℕ} (a : Fin q)
+    (r : CutIndex I (recordDim S q))
+    (c : CutIndex (complCut I) (recordDim S q)) :
+    mergeCutIndex I r c = recordBasisIdx S a ↔
+      r = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a := by
+  constructor
+  · intro h
+    refine ⟨funext fun ⟨j, hj⟩ => ?_, funext fun ⟨j, hj⟩ => ?_⟩
+    · have hj_eq := congrFun h j
+      simpa [mergeCutIndex, hj, cutBasisIdx] using hj_eq
+    · have hj_eq := congrFun h j
+      have hj' : j ∉ I := Finset.mem_compl.mp hj
+      simpa [mergeCutIndex, hj', cutBasisIdx] using hj_eq
+  · rintro ⟨rfl, rfl⟩
+    funext j
+    by_cases hj : j ∈ I <;> simp [mergeCutIndex, hj, cutBasisIdx]
+
+omit [Fintype J] in
+/-- If `S ∩ C` is nonempty (at least one site in `C` holds the record), `cutBasisIdx C S` embeds
+`Fin q` injectively into computational basis states of `C`. -/
+theorem cutBasisIdx_injective {C S : Finset J} (hSC : (S ∩ C).Nonempty) {q : ℕ} :
+    Function.Injective (cutBasisIdx C S (q := q)) := by
+  intro a b hab
+  obtain ⟨j₀, hj₀⟩ := hSC
+  obtain ⟨hjS, hjC⟩ := Finset.mem_inter.mp hj₀
+  have hj := congrArg (fun f => (f ⟨j₀, hjC⟩).1) hab
+  simp only [cutBasisIdx, recordBasisIdx_val_of_mem _ hjS] at hj
+  exact Fin.ext hj
+
+/-- If `S \ I` is nonempty (at least one record copy resides in the environment `Iᶜ`), the
+environment pointer states `cutBasisIdx (complCut I) S a` are mutually distinct (hence orthogonal). -/
+theorem cutBasisIdx_compl_injective {S I : Finset J} (hEnv : (S \ I).Nonempty) {q : ℕ} :
+    Function.Injective (cutBasisIdx (complCut I) S (q := q)) := by
+  apply cutBasisIdx_injective
+  obtain ⟨e, he⟩ := hEnv
+  obtain ⟨heS, heI⟩ := Finset.mem_sdiff.mp he
+  exact ⟨e, Finset.mem_inter.mpr ⟨heS, Finset.mem_compl.mpr heI⟩⟩
+
 /-- Bipartite entanglement-cut flattening matrix of `T` across `(C, Cᶜ)`. -/
 def flatteningMatrix (C : Finset J) (T : PartyTensor K J) :
     Matrix (CutIndex C T.dim) (CutIndex (complCut C) T.dim) K :=
@@ -764,19 +904,10 @@ private def cutTensorEquiv (S : Finset J) (d₁ d₂ : J → ℕ) :
     funext j
     exact finProdFinEquiv.apply_symm_apply (r j)
 
-theorem flatteningRank_zero {C : Finset J} (hC : C.Nonempty) :
+theorem flatteningRank_zero (C : Finset J) :
     flatteningRank (K := K) C PartyTensor.zero = 0 := by
-  obtain ⟨j₀, hj₀⟩ := hC
-  have hempty : IsEmpty (CutIndex C (PartyTensor.zero (K := K) (J := J)).dim) :=
-    ⟨fun r => Fin.elim0 (r ⟨j₀, hj₀⟩)⟩
-  have hle : (flatteningMatrix C (PartyTensor.zero (K := K) (J := J))).rank ≤ 0 := by
-    calc (flatteningMatrix C (PartyTensor.zero (K := K) (J := J))).rank
-        ≤ Fintype.card (CutIndex C (PartyTensor.zero (K := K) (J := J)).dim) :=
-          Matrix.rank_le_card_height _
-      _ = 0 := Fintype.card_eq_zero
-  have hr0 : (flatteningMatrix C (PartyTensor.zero (K := K) (J := J))).rank = 0 :=
-    Nat.eq_zero_of_le_zero hle
-  simp [flatteningRank, hr0]
+  change ((0 : Matrix (CutIndex C _) (CutIndex (complCut C) _) K).rank : ℝ) = 0
+  simp
 
 theorem flatteningRank_one (C : Finset J) :
     flatteningRank (K := K) C PartyTensor.one = 1 := by
@@ -935,6 +1066,42 @@ private noncomputable def cutDirectSumEquiv {S : Finset J} (hS : S.Nonempty) (d�
         exact Nat.add_sub_of_le (hR j)
       · simp [hL, hR]
 
+private lemma forall_mergeCutIndex (C : Finset J) {d : J → ℕ}
+    (r : CutIndex C d) (c : CutIndex (complCut C) d) (p : ∀ j, Fin (d j) → Prop) :
+    (∀ j, p j (mergeCutIndex C r c j)) ↔ (∀ j : C, p j (r j)) ∧ (∀ j : complCut C, p j (c j)) := by
+  constructor
+  · intro h
+    exact ⟨fun j => by simpa [mergeCutIndex, j.property] using h j,
+      fun j => by simpa [mergeCutIndex, mem_compl.mp j.property] using h j⟩
+  · rintro ⟨hr,hc⟩ j
+    by_cases h : j ∈ C
+    · simpa [mergeCutIndex, h] using hr ⟨j,h⟩
+    · simpa [mergeCutIndex, h] using hc ⟨j,mem_compl.mpr h⟩
+
+private lemma mergeCutIndex_map (C : Finset J) {d d' : J → ℕ} (f : ∀ j, Fin (d j) → Fin (d' j))
+    (r : CutIndex C d) (c : CutIndex (complCut C) d) :
+    mergeCutIndex C (fun j => f j (r j)) (fun j => f j (c j)) = fun j => f j (mergeCutIndex C r c j) := by
+  funext j
+  by_cases h : j ∈ C <;> simp [mergeCutIndex, h]
+
+omit [Fintype J] [DecidableEq J] in
+private lemma cutDirectSumEquiv_allLeft {S : Finset J} (hs : S.Nonempty) (d u : J → ℕ) (x) :
+    cutAllLeft (cutDirectSumEquiv hs d u x) ↔ (match x with | .inl (.inl _) => True | _ => False) := by
+  obtain ⟨j,hj⟩ := id hs
+  rcases x with ((l | r) | ⟨m,hm⟩)
+  · exact iff_true_intro fun k => (l k).isLt
+  · exact iff_false_intro fun h => Nat.not_lt_of_ge (Nat.le_add_right _ _) (h ⟨j,hj⟩)
+  · exact iff_false_intro hm.1
+
+omit [Fintype J] [DecidableEq J] in
+private lemma cutDirectSumEquiv_allRight {S : Finset J} (hs : S.Nonempty) (d u : J → ℕ) (x) :
+    cutAllRight (cutDirectSumEquiv hs d u x) ↔ (match x with | .inl (.inr _) => True | _ => False) := by
+  obtain ⟨j,hj⟩ := id hs
+  rcases x with ((l | r) | ⟨m,hm⟩)
+  · exact iff_false_intro fun h => Nat.not_lt_of_ge (h ⟨j,hj⟩) (l ⟨j,hj⟩).isLt
+  · exact iff_true_intro fun _ => Nat.le_add_right _ _
+  · exact iff_false_intro hm.2
+
 theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.Nonempty)
     (X Y : PartyTensor K J) :
     flatteningRank C (PartyTensor.directSum X Y) =
@@ -949,151 +1116,33 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
   have hre : Matrix.reindex eR.symm eC.symm (flatteningMatrix C (PartyTensor.directSum X Y)) =
       Matrix.fromBlocks (Matrix.fromBlocks (flatteningMatrix C X) 0 0 (flatteningMatrix C Y))
         0 0 zeroMixed := by
-    obtain ⟨jC, hjC⟩ := id hC
-    obtain ⟨jCc, hjCc⟩ := id hCc
-    have hjCc' : jCc ∉ C := Finset.mem_compl.mp hjCc
-    ext row col
-    rcases row with ((rX | rY) | ⟨rM, hrM⟩) <;> rcases col with ((cX | cY) | ⟨cM, hcM⟩)
-    · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
-        Matrix.fromBlocks_apply₁₁, flatteningMatrix, PartyTensor.directSum]
-      change (if gL : ∀ j : J, (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inl (Sum.inl cX))) j).1 < X.dim j then _ else 0) +
-        (if gR : ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inl (Sum.inl cX))) j).1 then _ else 0) =
-        X.coeff (mergeCutIndex C rX cX)
-      have hL : ∀ j : J, (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inl (Sum.inl cX))) j).1 < X.dim j := by
-        intro j
-        by_cases hj : j ∈ C <;> simp [mergeCutIndex, hj, eR, eC, cutDirectSumEquiv]
-      have hnR : ¬ ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inl (Sum.inl cX))) j).1 :=
-        fun hR => Nat.not_lt_of_ge (hR jC) (hL jC)
-      rw [dite_eq_left hL, dite_eq_right hnR, add_zero]
-      congr 1
-      funext j
-      by_cases hj : j ∈ C <;> simp [mergeCutIndex, hj, eR, eC, cutDirectSumEquiv]
-    · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
-        Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₁₂, Matrix.zero_apply,
-        flatteningMatrix, PartyTensor.directSum]
-      have hnL : ¬ ∀ j : J, (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inl (Sum.inr cY))) j).1 < X.dim j := by
-        intro hL
-        have hge : X.dim jCc ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-            (eC (Sum.inl (Sum.inr cY))) jCc).1 := by
-          simp [mergeCutIndex, hjCc', eC, cutDirectSumEquiv]
-        exact Nat.not_lt_of_ge hge (hL jCc)
-      have hnR : ¬ ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inl (Sum.inr cY))) j).1 := by
-        intro hR
-        have hlt : (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-            (eC (Sum.inl (Sum.inr cY))) jC).1 < X.dim jC := by
-          simp [mergeCutIndex, hjC, eR, cutDirectSumEquiv]
-        exact Nat.not_lt_of_ge (hR jC) hlt
-      simp [hnL, hnR]
-    · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
-        Matrix.fromBlocks_apply₁₂, Matrix.zero_apply,
-        flatteningMatrix, PartyTensor.directSum]
-      have hnL : ¬ ∀ j : J, (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inr ⟨cM, hcM⟩)) j).1 < X.dim j := by
-        intro hL
-        apply hcM.1
-        intro ⟨j, hj⟩
-        have hj' : j ∉ C := Finset.mem_compl.mp hj
-        simpa [mergeCutIndex, hj', eC, cutDirectSumEquiv] using hL j
-      have hnR : ¬ ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
-          (eC (Sum.inr ⟨cM, hcM⟩)) j).1 := by
-        intro hR
-        apply hcM.2
-        intro ⟨j, hj⟩
-        have hj' : j ∉ C := Finset.mem_compl.mp hj
-        simpa [mergeCutIndex, hj', eC, cutDirectSumEquiv] using hR j
-      simp [hnL, hnR]
-    · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
-        Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₂₁, Matrix.zero_apply,
-        flatteningMatrix, PartyTensor.directSum]
-      have hnL : ¬ ∀ j : J, (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-          (eC (Sum.inl (Sum.inl cX))) j).1 < X.dim j := by
-        intro hL
-        have hge : X.dim jC ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-            (eC (Sum.inl (Sum.inl cX))) jC).1 := by
-          simp [mergeCutIndex, hjC, eR, cutDirectSumEquiv]
-        exact Nat.not_lt_of_ge hge (hL jC)
-      have hnR : ¬ ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-          (eC (Sum.inl (Sum.inl cX))) j).1 := by
-        intro hR
-        have hlt : (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-            (eC (Sum.inl (Sum.inl cX))) jCc).1 < X.dim jCc := by
-          simp [mergeCutIndex, hjCc', eC, cutDirectSumEquiv]
-        exact Nat.not_lt_of_ge (hR jCc) hlt
-      simp [hnL, hnR]
-    · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
-        Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₂₂,
-        flatteningMatrix, PartyTensor.directSum]
-      have hnL : ¬ ∀ j : J, (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-          (eC (Sum.inl (Sum.inr cY))) j).1 < X.dim j := by
-        intro hL
-        have hge : X.dim jC ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-            (eC (Sum.inl (Sum.inr cY))) jC).1 := by
-          simp [mergeCutIndex, hjC, eR, cutDirectSumEquiv]
-        exact Nat.not_lt_of_ge hge (hL jC)
-      have hR : ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-          (eC (Sum.inl (Sum.inr cY))) j).1 := by
-        intro j
-        by_cases hj : j ∈ C <;> simp [mergeCutIndex, hj, eR, eC, cutDirectSumEquiv]
-      rw [dite_eq_right hnL, dite_eq_left hR, zero_add]
-      congr 1
-      funext j
-      ext
-      by_cases hj : j ∈ C <;> simp [mergeCutIndex, hj, eR, eC, cutDirectSumEquiv]
-    · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
-        Matrix.fromBlocks_apply₁₂, Matrix.zero_apply,
-        flatteningMatrix, PartyTensor.directSum]
-      have hnL : ¬ ∀ j : J, (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-          (eC (Sum.inr ⟨cM, hcM⟩)) j).1 < X.dim j := by
-        intro hL
-        apply hcM.1
-        intro ⟨j, hj⟩
-        have hj' : j ∉ C := Finset.mem_compl.mp hj
-        simpa [mergeCutIndex, hj', eC, cutDirectSumEquiv] using hL j
-      have hnR : ¬ ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inr rY)))
-          (eC (Sum.inr ⟨cM, hcM⟩)) j).1 := by
-        intro hR
-        apply hcM.2
-        intro ⟨j, hj⟩
-        have hj' : j ∉ C := Finset.mem_compl.mp hj
-        simpa [mergeCutIndex, hj', eC, cutDirectSumEquiv] using hR j
-      simp [hnL, hnR]
-    all_goals
-      simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
-        Matrix.fromBlocks_apply₂₁, Matrix.fromBlocks_apply₂₂, zeroMixed, Matrix.zero_apply,
-        flatteningMatrix, PartyTensor.directSum]
-      have hnL : ∀ c : CutIndex (complCut C) dSum,
-          ¬ ∀ j : J, (mergeCutIndex C (eR (Sum.inr ⟨rM, hrM⟩)) c j).1 < X.dim j := by
-        intro c hL
-        apply hrM.1
-        intro ⟨j, hj⟩
-        simpa [mergeCutIndex, hj, eR, cutDirectSumEquiv] using hL j
-      have hnR : ∀ c : CutIndex (complCut C) dSum,
-          ¬ ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inr ⟨rM, hrM⟩)) c j).1 := by
-        intro c hR
-        apply hrM.2
-        intro ⟨j, hj⟩
-        simpa [mergeCutIndex, hj, eR, cutDirectSumEquiv] using hR j
-      simp [hnL, hnR]
-  have hzero_rank : zeroMixed.rank = 0 := Matrix.rank_zero
-  have hr : (flatteningMatrix C (PartyTensor.directSum X Y)).rank =
-      (flatteningMatrix C X).rank + (flatteningMatrix C Y).rank := by
-    calc (flatteningMatrix C (PartyTensor.directSum X Y)).rank
-        = (Matrix.reindex eR.symm eC.symm
-            (flatteningMatrix C (PartyTensor.directSum X Y))).rank :=
-          (Matrix.rank_reindex eR.symm eC.symm _).symm
-      _ = (Matrix.fromBlocks
-            (Matrix.fromBlocks (flatteningMatrix C X) 0 0 (flatteningMatrix C Y))
-              0 0 zeroMixed).rank := by
-          rw [hre]
-      _ = (flatteningMatrix C X).rank + (flatteningMatrix C Y).rank := by
-          rw [rank_fromBlocks_zero, rank_fromBlocks_zero, hzero_rank, add_zero]
-  simp [flatteningRank, hr]
+    let _ : Nonempty J := ⟨hC.choose⟩
+    have off (r c) (hl : ¬(cutAllLeft (eR r) ∧ cutAllLeft (eC c)))
+        (hr : ¬(cutAllRight (eR r) ∧ cutAllRight (eC c))) :
+        flatteningMatrix C (X.directSum Y) (eR r) (eC c) = 0 := by
+      have hL := hl ∘ (forall_mergeCutIndex C (eR r) (eC c) (fun j t => t.val < X.dim j)).mp
+      have hR := hr ∘ (forall_mergeCutIndex C (eR r) (eC c) (fun j t => X.dim j ≤ t.val)).mp
+      unfold flatteningMatrix PartyTensor.directSum
+      dsimp only
+      rw [dite_eq_right hL, dite_eq_right hR, add_zero]
+    ext r c
+    rcases r with ((rx | ry) | rm) <;> rcases c with ((cx | cy) | cm)
+    all_goals change flatteningMatrix C (X.directSum Y) (eR _) (eC _) = _
+    all_goals try
+      apply off <;> simp only [eR, eC, cutDirectSumEquiv_allLeft, cutDirectSumEquiv_allRight] <;> decide
+    · change (X.directSum Y).coeff (mergeCutIndex C (fun j => finSumFinEquiv (Sum.inl (rx j)))
+          (fun j => finSumFinEquiv (Sum.inl (cx j)))) = _
+      rw [mergeCutIndex_map C (fun j t => (finSumFinEquiv (Sum.inl t) : Fin (X.dim j + Y.dim j))),
+        PartyTensor.directSum_coeff_inl]
+      rfl
+    · change (X.directSum Y).coeff (mergeCutIndex C (fun j => finSumFinEquiv (Sum.inr (ry j)))
+          (fun j => finSumFinEquiv (Sum.inr (cy j)))) = _
+      rw [mergeCutIndex_map C (fun j t => (finSumFinEquiv (Sum.inr t) : Fin (X.dim j + Y.dim j))),
+        PartyTensor.directSum_coeff_inr]
+      rfl
+  unfold flatteningRank
+  rw [← Matrix.rank_reindex eR.symm eC.symm, hre, rank_fromBlocks_zero, rank_fromBlocks_zero,
+    show zeroMixed.rank = 0 from Matrix.rank_zero, add_zero, Nat.cast_add]
 
 /-- General entanglement-cut rank of `PartyTensor.sharedRecord S q` over any field `K`: whenever a
 cut `C` splits `S` (`(S ∩ C).Nonempty` and `(S \ C).Nonempty`), `flatteningRank C` equals `q`. -/
@@ -1101,98 +1150,29 @@ theorem flatteningRank_sharedRecord_of_split {C S : Finset J}
     (hIn : (S ∩ C).Nonempty) (hOut : (S \ C).Nonempty) (q : ℕ) :
     flatteningRank (K := K) C (PartyTensor.sharedRecord S q) = q := by
   classical
-  obtain ⟨j₁, hj₁⟩ := hIn
-  obtain ⟨hj₁S, hj₁C⟩ := Finset.mem_inter.mp hj₁
-  obtain ⟨j₂, hj₂⟩ := hOut
-  obtain ⟨hj₂S, hj₂C⟩ := Finset.mem_sdiff.mp hj₂
-  have hj₂Cc : j₂ ∈ complCut C := Finset.mem_compl.mpr hj₂C
-  let d := (PartyTensor.sharedRecord (K := K) S q).dim
-  have hd_mem : ∀ j ∈ S, d j = q := fun j hj => by simp [d, PartyTensor.sharedRecord, hj]
-  have hd_notMem : ∀ j ∉ S, d j = 1 := fun j hj => by simp [d, PartyTensor.sharedRecord, hj]
-  let pick (I : Finset J) (s : Fin q) : CutIndex I d := fun j =>
-    if hjS : j.1 ∈ S then ⟨s.1, by rw [hd_mem j.1 hjS]; exact s.2⟩
-    else ⟨0, by rw [hd_notMem j.1 hjS]; exact Nat.zero_lt_one⟩
-  have hpick_eq : ∀ {I : Finset J} {x : CutIndex I d} {s : Fin q},
-      x = pick I s ↔ ∀ j : I, j.1 ∈ S → (x j).1 = s.1 := by
-    intro I x s
-    constructor
-    · rintro rfl j hjS; simp [pick, hjS]
-    · intro hx
-      funext j
-      apply Fin.ext
-      by_cases hjS : j.1 ∈ S
-      · simp [pick, hjS, hx j hjS]
-      · have hlt : (x j).1 < 1 := hd_notMem j.1 hjS ▸ (x j).2
-        simp [pick, hjS, Nat.lt_one_iff.mp hlt]
-  have hrow_inj : Function.Injective (pick C) := fun s₁ s₂ h =>
-    Fin.ext (by simpa [pick, hj₁S] using congrArg (fun f => (f ⟨j₁, hj₁C⟩).1) h)
-  have hcol_inj : Function.Injective (pick (complCut C)) := fun s₁ s₂ h =>
-    Fin.ext (by simpa [pick, hj₂S] using congrArg (fun f => (f ⟨j₂, hj₂Cc⟩).1) h)
-  let V : Matrix (CutIndex C d) (Fin q) K := fun row s => if row = pick C s then 1 else 0
-  let W : Matrix (Fin q) (CutIndex (complCut C) d) K :=
-    fun s col => if col = pick (complCut C) s then 1 else 0
-  have hVW : flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) = V * W := by
-    ext row col
-    rw [Matrix.mul_apply, flatteningMatrix, PartyTensor.sharedRecord_coeff]
-    refine Finset.sum_congr rfl fun s _ => ?_
-    by_cases hrow : row = pick C s
-    · by_cases hcol : col = pick (complCut C) s
-      · subst hrow; subst hcol
-        simp only [V, W, ↓reduceIte, mul_one]
-        refine Finset.prod_eq_one fun j _ => ?_
-        by_cases hjS : j ∈ S
-        · by_cases hjC : j ∈ C <;> simp [mergeCutIndex, pick, hjS, hjC]
-        · simp [hjS]
-      · have hcol' := hcol
-        rw [hpick_eq] at hcol'
-        push Not at hcol'
-        obtain ⟨⟨j, hjCc⟩, hjS, hne⟩ := hcol'
-        have hjC : j ∉ C := Finset.mem_compl.mp hjCc
-        simp only [W, hcol, ↓reduceIte, mul_zero]
-        exact Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
-    · have hrow' := hrow
-      rw [hpick_eq] at hrow'
-      push Not at hrow'
-      obtain ⟨⟨j, hjC⟩, hjS, hne⟩ := hrow'
-      simp only [V, hrow, ↓reduceIte, zero_mul]
-      exact Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
-  have hTV : Vᵀ * V = 1 := by
-    ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (pick C s₁)]
-    · rw [Matrix.transpose_apply]
-      simp [V, hrow_inj.eq_iff, Matrix.one_apply]
-    · intro row _ hne
-      rw [Matrix.transpose_apply]
-      simp [V, hne]
-    · intro habs; exact absurd (Finset.mem_univ _) habs
-  have hWT : W * Wᵀ = 1 := by
-    ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (pick (complCut C) s₁)]
-    · rw [Matrix.transpose_apply]
-      simp [W, hcol_inj.eq_iff, Matrix.one_apply]
-    · intro col _ hne
-      simp [W, hne]
-    · intro habs; exact absurd (Finset.mem_univ _) habs
-  have hr : (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank = q := by
-    apply le_antisymm
-    · calc (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank
-          = (V * W).rank := by rw [hVW]
-        _ ≤ V.rank := Matrix.rank_mul_le_left _ _
-        _ ≤ Fintype.card (Fin q) := Matrix.rank_le_card_width _
-        _ = q := Fintype.card_fin q
-    · have hid : Vᵀ * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * Wᵀ = 1 := by
-        rw [hVW]
-        calc Vᵀ * (V * W) * Wᵀ = (Vᵀ * V) * (W * Wᵀ) := by simp [Matrix.mul_assoc]
-          _ = 1 := by rw [hTV, hWT, mul_one]
-      calc q = Fintype.card (Fin q) := (Fintype.card_fin q).symm
-        _ = (1 : Matrix (Fin q) (Fin q) K).rank := Matrix.rank_one.symm
-        _ = (Vᵀ * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * Wᵀ).rank := by
-            rw [hid]
-        _ ≤ (Vᵀ * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank :=
-            Matrix.rank_mul_le_left _ _
-        _ ≤ (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank :=
-            Matrix.rank_mul_le_right _ _
-  simp [flatteningRank, hr]
+  let row := cutBasisIdx C S (q := q)
+  let col := cutBasisIdx (complCut C) S (q := q)
+  have hrInj := cutBasisIdx_injective (q := q) hIn
+  have hcInj := cutBasisIdx_compl_injective (q := q) hOut
+  let A := flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)
+  let V : Matrix (RecordCut C S q) (Fin q) K := fun r a => if r = row a then 1 else 0
+  let W : Matrix (Fin q) (RecordCut (complCut C) S q) K := fun a c => if c = col a then 1 else 0
+  have hVW : A = V * W := by
+    ext r c
+    change A r c = ∑ a, V r a * W a c
+    simp only [A, flatteningMatrix, sharedRecord_coeff_eq_sum_recordBasisIdx,
+      mergeCutIndex_eq_recordBasisIdx_iff, V, W, row, col, boole_mul, ite_and]
+  have hid : A.submatrix row col = 1 := by
+    rw [hVW]
+    ext a b
+    change (V * W) (row a) (col b) = (1 : Matrix (Fin q) (Fin q) K) a b
+    change (∑ x, V (row a) x * W x (col b)) = if a = b then 1 else 0
+    simp [V, W, row, col, hrInj.eq_iff, hcInj.eq_iff]
+  change (A.rank : ℝ) = q
+  apply Nat.cast_inj.mpr
+  exact le_antisymm
+    (by simpa only [hVW, Fintype.card_fin] using (Matrix.rank_mul_le_left V W).trans (Matrix.rank_le_card_width V))
+    (by simpa [hid] using Matrix.rank_submatrix_le A row col)
 
 /-- Specialization of `flatteningRank_sharedRecord_of_split` to `S = Finset.univ`. -/
 theorem flatteningRank_univ_diag {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.Nonempty) (r : ℕ) :
@@ -1208,17 +1188,12 @@ noncomputable def flatteningSpectralPoint (C : Finset J)
     (hC : C.Nonempty) (hCc : Cᶜ.Nonempty) : SpectralPoint K J where
   toFun := flatteningRank C
   nonneg _ := Nat.cast_nonneg _
-  map_zero := flatteningRank_zero hC
+  map_zero := flatteningRank_zero C
   map_one := flatteningRank_one C
   mono := flatteningRank_mono C
   map_tensorProd := flatteningRank_tensorProd C
   map_directSum := flatteningRank_directSum hC hCc
   map_univ_diag := flatteningRank_univ_diag hC hCc
-
-theorem flatteningRank_isSpectralPoint {C : Finset J}
-    (hC : C.Nonempty) (hCc : Cᶜ.Nonempty) :
-    ∃ F : SpectralPoint K J, ∀ T, F T = flatteningRank C T :=
-  ⟨flatteningSpectralPoint C hC hCc, fun _ => rfl⟩
 
 /-- When a cut `C` separates endpoints `a ∈ C` and `b ∉ C`, the $q$-level wire `wire a b q` has
 entanglement-cut rank `q` (corollary of `flatteningRank_sharedRecord_of_split` for `S = {a, b}`). -/
@@ -1235,42 +1210,42 @@ theorem flatteningRank_wire_of_sep_right {C : Finset J} {a b : J}
   rw [PartyTensor.wire_comm]
   exact flatteningRank_wire_of_sep_left hb ha q
 
-/-- When a nontrivial cut `(C, Cᶜ)` does not separate `a` and `b`, the $q$-level wire ($q \ge 1$)
-has entanglement-cut rank `1`. -/
-theorem flatteningRank_wire_of_unsep {C : Finset J} (_ : C.Nonempty) (_ : Cᶜ.Nonempty)
-    {a b : J} (hunsep : (a ∈ C ∧ b ∈ C) ∨ (a ∉ C ∧ b ∉ C)) {q : ℕ} (hq : 1 ≤ q) :
+omit [Fintype J] in
+private lemma card_recordCut_of_disjoint {C S : Finset J} (h : Disjoint C S) (q : ℕ) :
+    Fintype.card (RecordCut C S q) = 1 := by
+  rw [Fintype.card_pi]
+  exact Finset.prod_eq_one fun j _ => by
+    simp [recordDim, Finset.disjoint_left.mp h j.property]
+
+theorem flatteningRank_sharedRecord_of_unsep {C S : Finset J} (hS : S.Nonempty)
+    (h : S ⊆ C ∨ Disjoint C S) {q : ℕ} (hq : 1 ≤ q) :
+    flatteningRank (K := K) C (PartyTensor.sharedRecord S q) = 1 := by
+  apply le_antisymm
+  · unfold flatteningRank
+    norm_cast
+    rcases h with h | h
+    · exact (Matrix.rank_le_card_width _).trans
+        (card_recordCut_of_disjoint (C := complCut C) (Finset.disjoint_left.mpr
+          fun _ hj hs => Finset.mem_compl.mp hj (h hs)) q).le
+    · exact (Matrix.rank_le_card_height _).trans (card_recordCut_of_disjoint h q).le
+  · rw [← flatteningRank_one (K := K) C]
+    exact flatteningRank_mono C (PartyTensor.restricts_one_sharedRecord hS hq)
+
+theorem flatteningRank_wire_of_unsep {C : Finset J} {a b : J}
+    (h : (a ∈ C ∧ b ∈ C) ∨ (a ∉ C ∧ b ∉ C)) {q : ℕ} (hq : 1 ≤ q) :
     flatteningRank (K := K) C (PartyTensor.wire a b q) = 1 := by
-  have hge : (1 : ℝ) ≤ flatteningRank (K := K) C (PartyTensor.wire a b q) := by
-    rw [← flatteningRank_one (K := K) C]
-    exact flatteningRank_mono C
-      (PartyTensor.restricts_one_sharedRecord (by simp) hq)
-  apply le_antisymm _ hge
-  rcases hunsep with ⟨ha, hb⟩ | ⟨ha, hb⟩
-  · have hdim : ∀ j : complCut C, (PartyTensor.wire (K := K) a b q).dim j.1 = 1 := by
-      rintro ⟨j, hj⟩
-      have hj' : j ∉ C := Finset.mem_compl.mp hj
-      have hja : j ≠ a := fun h => hj' (h ▸ ha)
-      have hjb : j ≠ b := fun h => hj' (h ▸ hb)
-      simp [PartyTensor.wire, PartyTensor.sharedRecord, hja, hjb]
-    have hcard : Fintype.card (CutIndex (complCut C) (PartyTensor.wire (K := K) a b q).dim) = 1 := by
-      rw [Fintype.card_pi]
-      exact Finset.prod_eq_one fun j _ => by rw [Fintype.card_fin, hdim j]
-    have hle : (flatteningMatrix C (PartyTensor.wire (K := K) a b q)).rank ≤ 1 :=
-      (Matrix.rank_le_card_width _).trans hcard.le
-    unfold flatteningRank
-    exact_mod_cast hle
-  · have hdim : ∀ j : C, (PartyTensor.wire (K := K) a b q).dim j.1 = 1 := by
-      rintro ⟨j, hj⟩
-      have hja : j ≠ a := fun h => ha (h ▸ hj)
-      have hjb : j ≠ b := fun h => hb (h ▸ hj)
-      simp [PartyTensor.wire, PartyTensor.sharedRecord, hja, hjb]
-    have hcard : Fintype.card (CutIndex C (PartyTensor.wire (K := K) a b q).dim) = 1 := by
-      rw [Fintype.card_pi]
-      exact Finset.prod_eq_one fun j _ => by rw [Fintype.card_fin, hdim j]
-    have hle : (flatteningMatrix C (PartyTensor.wire (K := K) a b q)).rank ≤ 1 :=
-      (Matrix.rank_le_card_height _).trans hcard.le
-    unfold flatteningRank
-    exact_mod_cast hle
+  apply flatteningRank_sharedRecord_of_unsep (by simp) _ hq
+  rcases h with ⟨ha, hb⟩ | ⟨ha, hb⟩
+  · exact Or.inl (Finset.insert_subset ha (Finset.singleton_subset_iff.mpr hb))
+  · exact Or.inr (Finset.disjoint_left.mpr (by simp_all only [Finset.mem_insert, Finset.mem_singleton]; grind))
+
+theorem flatteningRank_wire_two (C : Finset J) (a b : J) :
+    flatteningRank (K := K) C (PartyTensor.wire a b 2) = if (a ∈ C ↔ b ∈ C) then 1 else 2 := by
+  by_cases ha : a ∈ C <;> by_cases hb : b ∈ C
+  · simpa [ha, hb] using flatteningRank_wire_of_unsep (K := K) (Or.inl ⟨ha,hb⟩) (q := 2) (by decide)
+  · simpa [ha, hb] using flatteningRank_wire_of_sep_left (K := K) ha hb 2
+  · simpa [ha, hb] using flatteningRank_wire_of_sep_right (K := K) ha hb 2
+  · simpa [ha, hb] using flatteningRank_wire_of_unsep (K := K) (Or.inr ⟨ha,hb⟩) (q := 2) (by decide)
 
 end FlatteningRank
 
@@ -1314,39 +1289,15 @@ theorem cut_geomMean_not_additive (K : Type*) [Field K] :
         flatteningRank horizCut (PartyTensor.directSum U V)) ≠
         Real.sqrt (flatteningRank vertCut U * flatteningRank horizCut U) +
           Real.sqrt (flatteningRank vertCut V * flatteningRank horizCut V) := by
-  intro U V
-  have hUv : flatteningRank vertCut U = 2 := by
-    simpa using flatteningRank_wire_of_sep_left (K := K) (C := vertCut)
-      (a := (0, 0)) (b := (1, 0)) (by simp [vertCut]) (by simp [vertCut]) 2
-  have hUh : flatteningRank horizCut U = 1 :=
-    flatteningRank_wire_of_unsep horizCut_nonempty horizCut_compl_nonempty
-      (Or.inl ⟨by simp [horizCut], by simp [horizCut]⟩) (by omega)
-  have hVv : flatteningRank vertCut V = 1 :=
-    flatteningRank_wire_of_unsep vertCut_nonempty vertCut_compl_nonempty
-      (Or.inl ⟨by simp [vertCut], by simp [vertCut]⟩) (by omega)
-  have hVh : flatteningRank horizCut V = 2 := by
-    simpa using flatteningRank_wire_of_sep_left (K := K) (C := horizCut)
-      (a := (0, 0)) (b := (0, 1)) (by simp [horizCut]) (by simp [horizCut]) 2
-  have hSumV : flatteningRank vertCut (PartyTensor.directSum U V) = 3 := by
-    rw [flatteningRank_directSum vertCut_nonempty vertCut_compl_nonempty, hUv, hVv]
-    norm_num
-  have hSumH : flatteningRank horizCut (PartyTensor.directSum U V) = 3 := by
-    rw [flatteningRank_directSum horizCut_nonempty horizCut_compl_nonempty, hUh, hVh]
-    norm_num
-  have h1 : Real.sqrt (flatteningRank vertCut U * flatteningRank horizCut U) +
-      Real.sqrt (flatteningRank vertCut V * flatteningRank horizCut V) = 2 * Real.sqrt 2 := by
-    rw [hUv, hUh, hVv, hVh]
-    ring_nf
-  have h2 : Real.sqrt (flatteningRank vertCut (PartyTensor.directSum U V) *
-      flatteningRank horizCut (PartyTensor.directSum U V)) = 3 := by
-    rw [hSumV, hSumH]
-    norm_num
-  refine ⟨h1, h2, ?_⟩
-  rw [h1, h2]
-  intro heq
-  have hsq : (3 : ℝ) ^ 2 = (2 * Real.sqrt 2) ^ 2 := congrArg (· ^ 2) heq
-  rw [mul_pow, Real.sq_sqrt (by norm_num)] at hsq
-  norm_num at hsq
+  dsimp only
+  rw [flatteningRank_directSum vertCut_nonempty vertCut_compl_nonempty,
+    flatteningRank_directSum horizCut_nonempty horizCut_compl_nonempty]
+  norm_num [flatteningRank_wire_two, vertCut, horizCut]
+  have h9 := Real.sqrt_mul_self (by norm_num : (0 : ℝ) ≤ 3)
+  norm_num1 at h9
+  rw [h9]
+  refine ⟨by ring, rfl, fun h => ?_⟩
+  nlinarith only [congrArg (fun x : ℝ => x ^ 2) h, Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
 
 /-- **OpenAI §1.1 Counterexample (Part 2 — Failure of the $\mathrm{CAT}(0)$ Four-Point Inequality)**:
 the wire distance `twoCutDist` obtained by averaging the vertical and horizontal entanglement cuts
@@ -1359,66 +1310,8 @@ theorem cut_metric_violates_cat0 (K : Type*) [Field K] :
     twoCutDist K (0, 0) (1, 1) ^ 2 + twoCutDist K (1, 0) (0, 1) ^ 2 >
       twoCutDist K (0, 0) (1, 0) ^ 2 + twoCutDist K (1, 0) (1, 1) ^ 2 +
         twoCutDist K (1, 1) (0, 1) ^ 2 + twoCutDist K (0, 1) (0, 0) ^ 2 := by
-  have hlog2 : Real.logb 2 (2 : ℝ) = 1 := Real.logb_self_eq_one (by norm_num)
-  have hlog1 : Real.logb 2 (1 : ℝ) = 0 := Real.logb_one
-  have hd1 : twoCutDist K (0, 0) (1, 1) = 1 := by
-    unfold twoCutDist
-    rw [show flatteningRank vertCut (PartyTensor.wire (K := K) (0, 0) (1, 1) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_left (K := K) (C := vertCut)
-            (by simp [vertCut]) (by simp [vertCut]) 2,
-        show flatteningRank horizCut (PartyTensor.wire (K := K) (0, 0) (1, 1) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_left (K := K) (C := horizCut)
-            (by simp [horizCut]) (by simp [horizCut]) 2,
-        hlog2]
-    norm_num
-  have hd2 : twoCutDist K (1, 0) (0, 1) = 1 := by
-    unfold twoCutDist
-    rw [show flatteningRank vertCut (PartyTensor.wire (K := K) (1, 0) (0, 1) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_right (K := K) (C := vertCut)
-            (by simp [vertCut]) (by simp [vertCut]) 2,
-        show flatteningRank horizCut (PartyTensor.wire (K := K) (1, 0) (0, 1) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_left (K := K) (C := horizCut)
-            (by simp [horizCut]) (by simp [horizCut]) 2,
-        hlog2]
-    norm_num
-  have he1 : twoCutDist K (0, 0) (1, 0) = 1 / 2 := by
-    unfold twoCutDist
-    rw [show flatteningRank vertCut (PartyTensor.wire (K := K) (0, 0) (1, 0) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_left (K := K) (C := vertCut)
-            (by simp [vertCut]) (by simp [vertCut]) 2,
-        flatteningRank_wire_of_unsep horizCut_nonempty horizCut_compl_nonempty
-          (Or.inl ⟨by simp [horizCut], by simp [horizCut]⟩) (by omega),
-        hlog2, hlog1]
-    norm_num
-  have he2 : twoCutDist K (1, 0) (1, 1) = 1 / 2 := by
-    unfold twoCutDist
-    rw [flatteningRank_wire_of_unsep vertCut_nonempty vertCut_compl_nonempty
-          (Or.inr ⟨by simp [vertCut], by simp [vertCut]⟩) (by omega),
-        show flatteningRank horizCut (PartyTensor.wire (K := K) (1, 0) (1, 1) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_left (K := K) (C := horizCut)
-            (by simp [horizCut]) (by simp [horizCut]) 2,
-        hlog1, hlog2]
-    norm_num
-  have he3 : twoCutDist K (1, 1) (0, 1) = 1 / 2 := by
-    unfold twoCutDist
-    rw [show flatteningRank vertCut (PartyTensor.wire (K := K) (1, 1) (0, 1) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_right (K := K) (C := vertCut)
-            (by simp [vertCut]) (by simp [vertCut]) 2,
-        flatteningRank_wire_of_unsep horizCut_nonempty horizCut_compl_nonempty
-          (Or.inr ⟨by simp [horizCut], by simp [horizCut]⟩) (by omega),
-        hlog2, hlog1]
-    norm_num
-  have he4 : twoCutDist K (0, 1) (0, 0) = 1 / 2 := by
-    unfold twoCutDist
-    rw [flatteningRank_wire_of_unsep vertCut_nonempty vertCut_compl_nonempty
-          (Or.inl ⟨by simp [vertCut], by simp [vertCut]⟩) (by omega),
-        show flatteningRank horizCut (PartyTensor.wire (K := K) (0, 1) (0, 0) 2) = 2 by
-          simpa using flatteningRank_wire_of_sep_right (K := K) (C := horizCut)
-            (by simp [horizCut]) (by simp [horizCut]) 2,
-        hlog1, hlog2]
-    norm_num
-  rw [hd1, hd2, he1, he2, he3, he4]
-  norm_num
+  norm_num [twoCutDist, flatteningRank_wire_two, vertCut, horizCut,
+    Real.logb_self_eq_one (by norm_num : (1 : ℝ) < 2)]
 
 end SquareCounterexample
 
@@ -1440,6 +1333,30 @@ noncomputable def wireDist (F : SpectralPoint K J) (a b : J) : ℝ :=
 noncomputable def recordPrice (F : SpectralPoint K J) (S : Finset J) : ℝ :=
   price F (PartyTensor.sharedRecord S 2)
 
+@[simp] theorem price_one (F : SpectralPoint K J) : price F PartyTensor.one = 0 := by
+  simp [price, F.map_one]
+
+theorem price_scale [Nonempty J] (F : SpectralPoint K J) {k : K} (hk : k ≠ 0) (T : PartyTensor K J) :
+    price F (PartyTensor.scale k T) = price F T := by
+  obtain ⟨j⟩ := ‹Nonempty J›
+  have hinv : PartyTensor.scale k⁻¹ (PartyTensor.scale k T) = T := by
+    cases T; simp [PartyTensor.scale, hk]
+  have h := F.mono (PartyTensor.restricts_scale j k⁻¹ (PartyTensor.scale k T))
+  rw [hinv] at h
+  exact congrArg (Real.logb 2) (le_antisymm (F.mono (PartyTensor.restricts_scale j k T)) h)
+
+theorem price_tensorProd (F : SpectralPoint K J) {X Y : PartyTensor K J}
+    (hx : F X ≠ 0) (hy : F Y ≠ 0) :
+    price F (X.tensorProd Y) = price F X + price F Y := by
+  simp [price, F.map_tensorProd, Real.logb_mul hx hy]
+
+theorem price_mono (F : SpectralPoint K J) {X Y : PartyTensor K J}
+    (hx : 0 < F X) (h : X.Restricts Y) : price F X ≤ price F Y :=
+  Real.logb_le_logb_of_le (by norm_num) hx (F.mono h)
+
+@[simp] theorem recordPrice_univ (F : SpectralPoint K J) : recordPrice F univ = 1 := by
+  simp [recordPrice, price, F.map_univ_diag]
+
 lemma one_le_spectral_sharedRecord (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) {q : ℕ} (hq : 1 ≤ q) :
     1 ≤ F (PartyTensor.sharedRecord S q) := by
@@ -1450,6 +1367,10 @@ lemma pos_spectral_sharedRecord (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) {q : ℕ} (hq : 1 ≤ q) :
     0 < F (PartyTensor.sharedRecord S q) :=
   lt_of_lt_of_le zero_lt_one (one_le_spectral_sharedRecord F hS hq)
+
+theorem recordPrice_mono (F : SpectralPoint K J) {S T : Finset J} (hS : S.Nonempty) (h : S ⊆ T) :
+    recordPrice F S ≤ recordPrice F T :=
+  price_mono F (pos_spectral_sharedRecord F hS (by decide)) (PartyTensor.restricts_sharedRecord_subset hS h 2)
 
 theorem recordPrice_nonneg (F : SpectralPoint K J) {S : Finset J} (hS : S.Nonempty) :
     0 ≤ recordPrice F S :=
@@ -1483,53 +1404,36 @@ theorem wireDist_comm (F : SpectralPoint K J) (a b : J) :
 contraction at $b$ yields $d_F(a, c) \le d_F(a, b) + d_F(b, c)$. -/
 theorem wireDist_triangle (F : SpectralPoint K J) (a b c : J) :
     wireDist F a c ≤ wireDist F a b + wireDist F b c := by
-  have hac_pos : 0 < F (PartyTensor.wire a c 2) := pos_spectral_sharedRecord F (by simp) (by omega)
-  have hab_pos : 0 < F (PartyTensor.wire a b 2) := pos_spectral_sharedRecord F (by simp) (by omega)
-  have hbc_pos : 0 < F (PartyTensor.wire b c 2) := pos_spectral_sharedRecord F (by simp) (by omega)
-  have hmono : F (PartyTensor.wire a c 2) ≤
-      F (PartyTensor.wire a b 2) * F (PartyTensor.wire b c 2) := by
-    rw [← F.map_tensorProd]
-    exact F.mono (PartyTensor.restricts_wire_trans a b c 2)
-  unfold wireDist price
-  rw [← Real.logb_mul hab_pos.ne' hbc_pos.ne']
-  exact (Real.logb_le_logb (b := 2) (by norm_num) hac_pos (mul_pos hab_pos hbc_pos)).mpr hmono
+  calc wireDist F a c ≤ price F ((PartyTensor.wire a b 2).tensorProd (PartyTensor.wire b c 2)) :=
+         price_mono F (pos_spectral_sharedRecord F (by simp) (by decide)) (PartyTensor.restricts_wire_trans a b c 2)
+    _ = _ := price_tensorProd F (pos_spectral_sharedRecord F (by simp) (by decide)).ne'
+      (pos_spectral_sharedRecord F (by simp) (by decide)).ne'
 
 /-- **Diameter lower bound (OpenAI Eq. 2.1 left)**: the shared-bit price on $S$ is at least the wire
 distance between any pair of observers $a, b \in S$. -/
 theorem wireDist_le_recordPrice (F : SpectralPoint K J) {S : Finset J} {a b : J}
     (ha : a ∈ S) (hb : b ∈ S) :
     wireDist F a b ≤ recordPrice F S := by
-  have hw_pos : 0 < F (PartyTensor.wire a b 2) := pos_spectral_sharedRecord F (by simp) (by omega)
-  have hS_pos : 0 < F (PartyTensor.sharedRecord S 2) :=
-    pos_spectral_sharedRecord F ⟨a, ha⟩ (by omega)
-  have hmono : F (PartyTensor.wire a b 2) ≤ F (PartyTensor.sharedRecord S 2) :=
-    F.mono (PartyTensor.restricts_wire_of_mem ha hb 2)
-  exact (Real.logb_le_logb (b := 2) (by norm_num) hw_pos hS_pos).mpr hmono
+  exact recordPrice_mono F (by simp : ({a,b} : Finset J).Nonempty)
+    (Finset.insert_subset ha (Finset.singleton_subset_iff.mpr hb))
 
 /-- **Incremental leaf-broadcasting bound**: if $a \in S$, copying the shared bit to $b$ via wire
 $E_{ab}(2)$ costs at most $d_F(a, b)$: $\delta_F(S \cup \{b\}) \le \delta_F(S) + d_F(a, b)$. -/
 theorem recordPrice_insert_le (F : SpectralPoint K J) {S : Finset J} {a : J}
     (ha : a ∈ S) (b : J) :
     recordPrice F (insert b S) ≤ recordPrice F S + wireDist F a b := by
-  have hins_pos : 0 < F (PartyTensor.sharedRecord (insert b S) 2) :=
-    pos_spectral_sharedRecord F (Finset.insert_nonempty b S) (by omega)
-  have hS_pos : 0 < F (PartyTensor.sharedRecord S 2) :=
-    pos_spectral_sharedRecord F ⟨a, ha⟩ (by omega)
-  have hw_pos : 0 < F (PartyTensor.wire a b 2) := pos_spectral_sharedRecord F (by simp) (by omega)
-  have hmono : F (PartyTensor.sharedRecord (insert b S) 2) ≤
-      F (PartyTensor.sharedRecord S 2) * F (PartyTensor.wire a b 2) := by
-    rw [← F.map_tensorProd]
-    exact F.mono (PartyTensor.restricts_sharedRecord_insert ha b 2)
-  unfold recordPrice wireDist price
-  rw [← Real.logb_mul hS_pos.ne' hw_pos.ne']
-  exact (Real.logb_le_logb (b := 2) (by norm_num) hins_pos (mul_pos hS_pos hw_pos)).mpr hmono
+  calc recordPrice F (insert b S) ≤ price F ((PartyTensor.sharedRecord S 2).tensorProd (PartyTensor.wire a b 2)) :=
+         price_mono F (pos_spectral_sharedRecord F (insert_nonempty _ _) (by decide))
+           (PartyTensor.restricts_sharedRecord_insert ha b 2)
+    _ = _ := price_tensorProd F (pos_spectral_sharedRecord F ⟨a,ha⟩ (by decide)).ne'
+      (pos_spectral_sharedRecord F (by simp) (by decide)).ne'
 
 /-- Inductive tree of directed edges growing from `root` by attaching each edge `(u, v)` at an
 already-reached vertex `u`. -/
 inductive IsBroadcastTree (root : J) : List (J × J) → Finset J → Prop
   | nil : IsBroadcastTree root [] {root}
-  | snoc {edges : List (J × J)} {S : Finset J} {u v : J} :
-      IsBroadcastTree root edges S → u ∈ S → IsBroadcastTree root (edges ++ [(u, v)]) (insert v S)
+  | cons {edges : List (J × J)} {S : Finset J} {u v : J} :
+      IsBroadcastTree root edges S → u ∈ S → v ∉ S → IsBroadcastTree root ((u,v) :: edges) (insert v S)
 
 /-- **Spanning-tree upper bound (OpenAI Eq. 2.1 right)**: for any broadcast tree rooted in $S$,
 $\delta_F(S)$ is bounded above by the sum of its edge wire distances. -/
@@ -1538,10 +1442,26 @@ theorem recordPrice_le_sum_tree (F : SpectralPoint K J) {root : J}
     recordPrice F S ≤ (edges.map fun e => wireDist F e.1 e.2).sum := by
   induction htree with
   | nil => simp [recordPrice_singleton]
-  | @snoc edges S u v _ hu ih =>
-      simp only [List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons,
-        List.sum_nil, add_zero]
-      linarith [recordPrice_insert_le F hu v]
+  | @cons edges S u v _ hu _ ih =>
+      simpa [add_comm] using (recordPrice_insert_le F hu v).trans (add_le_add_left ih (wireDist F u v))
+
+omit [Fintype J] in
+theorem IsBroadcastTree.star (a : J) (leaves : List J) (hn : leaves.Nodup) (ha : a ∉ leaves) :
+    IsBroadcastTree a (leaves.map (Prod.mk a)) (insert a leaves.toFinset) := by
+  induction leaves with
+  | nil => simpa using IsBroadcastTree.nil (root := a)
+  | cons b bs ih =>
+    obtain ⟨hb, hn'⟩ := List.nodup_cons.mp hn
+    have hab : a ≠ b := fun e => ha (by simp [e])
+    have ht := ih hn' (fun h => ha (List.mem_cons_of_mem _ h))
+    simpa [Finset.insert_comm] using ht.cons (v := b) (Finset.mem_insert_self a _)
+      (by simp [hab.symm, hb])
+
+theorem recordPrice_le_sum_star (F : SpectralPoint K J) {S : Finset J} {a : J} (ha : a ∈ S) :
+    recordPrice F S ≤ ∑ b ∈ S.erase a, wireDist F a b := by
+  classical
+  have ht := IsBroadcastTree.star a (S.erase a).toList (Finset.nodup_toList _) (by simp)
+  simpa [List.map_map, Function.comp_def, Finset.insert_erase ha] using recordPrice_le_sum_tree F ht
 
 lemma spectral_sharedRecord_mul (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) (q₁ q₂ : ℕ) :
@@ -1552,25 +1472,18 @@ lemma spectral_sharedRecord_mul (F : SpectralPoint K J) {S : Finset J}
     (F.mono (PartyTensor.restricts_sharedRecord_mul_tensorProd hS q₁ q₂))
     (F.mono (PartyTensor.restricts_tensorProd_sharedRecord_mul hS q₁ q₂))
 
+lemma spectral_sharedRecord_one (F : SpectralPoint K J) {S : Finset J} (hS : S.Nonempty) :
+    F (PartyTensor.sharedRecord S 1) = 1 := by
+  apply mul_left_cancel₀ (pos_spectral_sharedRecord F hS (by decide : 1 ≤ 1)).ne'
+  simpa only [Nat.mul_one, mul_one] using (spectral_sharedRecord_mul F hS 1 1).symm
+
 lemma spectral_sharedRecord_pow (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) (q n : ℕ) :
     F (PartyTensor.sharedRecord S (q ^ n)) = F (PartyTensor.sharedRecord S q) ^ n := by
   induction n with
   | zero =>
       simp only [pow_zero]
-      apply le_antisymm
-      · rw [← F.map_one]
-        exact F.mono
-          (PartyTensor.restricts_of_equiv
-            (fun j => finCongr (by simp [PartyTensor.sharedRecord, PartyTensor.one]))
-            fun α => by
-              rw [PartyTensor.sharedRecord_coeff_eq_ite hS α]
-              have h0 : ∀ j, (α j).1 = 0 := fun j => by
-                have hlt := (α j).2
-                simp [PartyTensor.sharedRecord] at hlt
-                omega
-              simp [h0, PartyTensor.one])
-      · exact one_le_spectral_sharedRecord F hS (by omega)
+      exact spectral_sharedRecord_one F hS
   | succ n ih =>
       rw [pow_succ, spectral_sharedRecord_mul F hS, ih, pow_succ]
 
@@ -1580,9 +1493,7 @@ theorem price_sharedRecord_eq (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) {q : ℕ} (hq : 1 ≤ q) :
     price F (PartyTensor.sharedRecord S q) = recordPrice F S * Real.logb 2 q := by
   rcases eq_or_lt_of_le hq with rfl | hq2
-  · have h1 : F (PartyTensor.sharedRecord S 1) = 1 := by
-      simpa using spectral_sharedRecord_pow F hS 1 0
-    simp [price, h1]
+  · simp [price, spectral_sharedRecord_one F hS]
   · set x := price F (PartyTensor.sharedRecord S q)
     set y := recordPrice F S
     have hy_nonneg : 0 ≤ y := recordPrice_nonneg F hS
@@ -1654,13 +1565,11 @@ end PriceCalculus
 
 end SOA.Quantum
 
-#print axioms SOA.Quantum.PartyTensor.wire_twoQubit_scaled_eq_phiPlusVec
-#print axioms SOA.Quantum.PartyTensor.wire_twoQubit_expectation_eq_phiPlus
 #print axioms SOA.Quantum.PartyTensor.restricts_wire_trans
 #print axioms SOA.Quantum.PartyTensor.restricts_wire_of_mem
 #print axioms SOA.Quantum.PartyTensor.restricts_sharedRecord_insert
 #print axioms SOA.Quantum.flatteningRank_sharedRecord_of_split
-#print axioms SOA.Quantum.flatteningRank_isSpectralPoint
+#print axioms SOA.Quantum.flatteningSpectralPoint
 #print axioms SOA.Quantum.cut_geomMean_not_additive
 #print axioms SOA.Quantum.cut_metric_violates_cat0
 #print axioms SOA.Quantum.wireDist_triangle

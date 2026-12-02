@@ -1,3 +1,4 @@
+import SOA.Solomonoff.Merging.Density
 import SOA.Solomonoff.Muller.SeqMeasure
 import SOA.Solomonoff.Muller.OutputStream
 import SOA.Solomonoff.Tactic
@@ -210,5 +211,16 @@ theorem ComputableApprox.exists_monoMachine {μ : List Bool → ℝ≥0∞} (hμ
     ∃ T : MonoMachine Bool, M T = μ ∧ T.law = seqMeasure μ :=
   let ⟨T, h₁, _, h₂⟩ := exists_monoMachine_law_eq_seqMeasure hμ.lowerSemicomputable hnil hadd
   ⟨T, h₁, h₂⟩
+
+open ProbabilityTheory in
+/-- One-step conditional cylinder identity for `algPriorMeasure U`. -/
+theorem algPriorMeasure_cond_cyl_singleton {U : MonoMachine Bool} (hU : Universal U)
+    (x : List Bool) (b : Bool) :
+    (algPriorMeasure U)[|cyl x] (cyl (x ++ [b])) = normCond U x b := by
+  have hx0 : algPrior U x ≠ 0 := (hU.M_pos x).trans_le (M_le_algPrior U x) |>.ne'
+  have hxtop : algPrior U x ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (algPrior_le_one U x)
+  rw [cond_apply (measurableSet_cyl x), Set.inter_eq_right.2 (cyl_append_subset x [b]),
+    hU.algPriorMeasure_cyl, hU.algPriorMeasure_cyl, algPrior_append_singleton,
+    ← mul_assoc, ENNReal.inv_mul_cancel hx0 hxtop, one_mul]
 
 end SOA.Solomonoff

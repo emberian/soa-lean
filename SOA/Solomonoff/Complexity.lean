@@ -241,6 +241,15 @@ theorem exists_eq_KP {x : α} (hK : V.KP x ≠ ⊤) :
   obtain ⟨q, hq, hql⟩ := csInf_mem hne
   exact ⟨q, hq, hql⟩
 
+/-- Compiling descriptions by prepending a fixed word costs its length. -/
+theorem KP_le_of_prefix (W : PrefixMachine β) (tag : List Bool) {x : α} {y : β}
+    (h : ∀ q, y ∈ W.run q → x ∈ V.run (tag ++ q)) :
+    V.KP x ≤ W.KP y + tag.length := by
+  by_cases ht : W.KP y = ⊤
+  · simp [ht]
+  obtain ⟨q, hq, hl⟩ := W.exists_eq_KP ht
+  simpa [← hl, add_comm] using V.KP_le (h q hq)
+
 theorem exists_code : ∃ c : Code, ∀ q, Code.eval c (encode q) = (V.run q).map encode := by
   have hp : Partrec fun n : ℕ => (V.run ((decode (α := List Bool) n).getD [])).map encode :=
     Partrec.map (V.comp.comp (Computable.option_getD Computable.decode (Computable.const [])))
@@ -304,13 +313,16 @@ noncomputable def idx (p : List Bool) : ℕ :=
 within the number of bits read. -/
 noncomputable def toMonoRun (p : List Bool) : List α := (V.cand p (V.idx p)).toList
 
+theorem idx_eq_of_cand {p : List Bool} {j : ℕ} {y : α} (hj : j ≤ p.length)
+    (h : V.cand p j = some y) : V.idx p = j := by
+  have hs : (V.cand p (V.idx p)).isSome := Nat.findGreatest_spec
+    (P := fun k => (V.cand p k).isSome) hj (by simp [h])
+  obtain ⟨_, hy⟩ := Option.isSome_iff_exists.1 hs
+  exact V.cand_unique (Nat.findGreatest_le _) hj hy h
+
 theorem toMonoRun_of_cand {p : List Bool} {j : ℕ} {y : α} (hj : j ≤ p.length)
     (h : V.cand p j = some y) : V.toMonoRun p = [y] := by
-  have hs : (V.cand p (V.idx p)).isSome := Nat.findGreatest_spec (P := fun j =>
-    (V.cand p j).isSome) hj (by simp [h])
-  obtain ⟨y', hy'⟩ := Option.isSome_iff_exists.1 hs
-  have hidx : V.idx p = j := V.cand_unique (Nat.findGreatest_le _) hj hy' h
-  rw [toMonoRun, hidx, h]
+  rw [toMonoRun, V.idx_eq_of_cand hj h, h]
   rfl
 
 theorem toMonoRun_mono (p p' : List Bool) (hpp : p <+: p') :
@@ -368,6 +380,30 @@ def pure (a : α) : PrefixMachine α where
 
 theorem KP_pure (a : α) : (pure a).KP a = 0 :=
   le_antisymm ((pure a).KP_le (q := []) (by simp [pure])) bot_le
+
+/-- Binary prefix sum: the first bit chooses which machine reads the remaining program. -/
+def tagged (L R : PrefixMachine α) : PrefixMachine α where
+  run
+    | [] => Part.none
+    | false :: r => L.run r
+    | true :: r => R.run r
+  prefixFree := by
+    rintro (_ | ⟨b, p⟩) hp (_ | ⟨b', q⟩) hq h
+    · rfl
+    · exact False.elim hp
+    · exact False.elim hq
+    · obtain ⟨rfl, htail⟩ := List.cons_prefix_cons.1 h
+      cases b <;> congr 1
+      · exact L.prefixFree _ hp _ hq htail
+      · exact R.prefixFree _ hp _ hq htail
+  comp := by
+    refine (Partrec.cond (c := fun p : List Bool => decide (1 ≤ p.length)) (by computable_tac)
+      (Partrec.cond (c := fun p : List Bool => p.getD 0 false) (by computable_tac)
+        (R.comp.comp (by computable_tac : Computable (List.drop 1)))
+        (L.comp.comp (by computable_tac : Computable (List.drop 1)))) Partrec.none).of_eq ?_
+    rintro (_ | ⟨b, p⟩)
+    · rfl
+    · cases b <;> rfl
 
 end PrefixMachine
 

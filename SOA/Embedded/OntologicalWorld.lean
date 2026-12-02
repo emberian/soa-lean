@@ -1,3 +1,4 @@
+import Mathlib.Probability.ConditionalExpectation
 import SOA.Solomonoff.Combinators
 import SOA.Solomonoff.Muller.Emergence
 import SOA.Solomonoff.Tactic
@@ -48,7 +49,7 @@ ontological model and proves both the emergence theorem and its finite-age obstr
   (`condVariation`); moreover, under `algPriorMeasure U` itself, merging occurs with probability at
   least `2⁻¹ ^ w.length * tapeMeasure O.SurvivesB`.
 * `OntologicalWorld.ae_joint_world_sharing`: on `tapeMeasure`-almost every world trajectory in
-  `O.SurvivesA ∩ O.SurvivesB` (when non-null), Alice's and Bob's first-person universal priors
+  `O.SurvivesA ∩ O.SurvivesB` (when each survival event has positive probability), Alice's and Bob's first-person universal priors
   simultaneously merge with their respective third-person laws induced by the shared world `O`.
 * `OntologicalWorld.exists_simulates_bobMachine_le`: world-plus-locator subadditivity: if `U_Ω`
   simulates `O.world` with program `wW` and `cB : Code` computes `O.locateB`, then `U` simulates
@@ -57,8 +58,9 @@ ontological model and proves both the emergence theorem and its finite-age obstr
   universal changeling lower bound**): for every universal `U` and prefix machine `V` on
   `List Bool`, there is `c : ℕ` independent of the ontological world `O` such that at *every*
   finite observer state `x` and bit `b`, even when `O` forbids `b` (`P₃ʳᵈ(b | x) = 0`), Bob's
-  first-person chance satisfies `2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ normCond U x b`. Objective-reality
-  agreement to within `ε` therefore forces `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal ≤ ε`.
+  unnormalized predictive probability satisfies the sharp lower bound
+  `2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ cond U x [b]` (`probabilistic_zombie_ratio`). Objective-reality
+  agreement to within `ε` therefore forces `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal ≤ ε`.
 * `one_step_zombie_breakdown`, `horizon_zombie_breakdown` (**Observation 5.3, sharpness**): for
   every universal `U` and every `ε > 0`, there exist ontological worlds `O` with
   `tapeMeasure O.SurvivesB = 1` (so Theorem 5.2 holds asymptotically!) and reachable states `x`
@@ -71,12 +73,13 @@ ontological model and proves both the emergence theorem and its finite-age obstr
   `locateB` on `SurvivesPublic`, Alice's and Bob's first-person universal priors `algPrior U_A`,
   `algPrior U_B` both merge with the third-person public report law and merge with **each other**
   in total variation (`condVariation`), with concrete witness `meteoritePublicChannel`.
-* `ae_shared_reports_no_i_o_disagreement`, `l2_disagreement_le_of_bounded_precision_reports`,
-  `ae_no_i_o_disagreement_of_refining_reports`, `private_filtrations_disagree_without_reports`:
-  asymptotic intersubjective agreement of `algPriorMeasure`-dominating and private-filtration
-  Bayesian observers exchanging bounded-precision posterior reports of an event `E` (neither pair
-  can disagree by `≥ ε` infinitely often along almost every trajectory), contrasted with permanent
-  `|p_A - p_B| = 1/2` disagreement when no reports are exchanged.
+* `l2_disagreement_le_of_bounded_precision_reports` bounds the limiting squared disagreement
+  for two private filtrations exchanging reports of any bounded real random variable.
+  `OntologicalWorld.ae_agreement_dyadicReports` constructs the exchange from both observers'
+  finite private readings and their public dyadic reports. In `splitSignalWorld`, Alice reads the
+  first world bit and Bob reads its tail. Their private signals distinguish different worlds,
+  and their posterior disagreement tends to zero almost surely. Without reports their
+  posteriors for the first bit differ by exactly `1/2` at every round.
 
 ## References
 
@@ -122,6 +125,137 @@ structure OntologicalWorld (Ω : Type) [Primcodable Ω] where
   /-- Bob's locator is computable. -/
   locateB_comp : Computable locateB
 
+/-- A computation observed on a measurable event on which its output grows forever. -/
+structure SurvivingReadout where
+  machine : MonoMachine Bool
+  event : Set Tape
+  measurable_event : MeasurableSet event
+  survives : ∀ ω ∈ event, machine.OutputsForever ω
+
+namespace SurvivingReadout
+
+variable (R : SurvivingReadout)
+
+def ofMachine (T : MonoMachine Bool) : SurvivingReadout :=
+  ⟨T, {ω | T.OutputsForever ω}, measurableSet_outputsForever T, fun _ h => h⟩
+
+noncomputable def law : Measure Tape := (tapeMeasure[|R.event]).map R.machine.outSeq
+
+theorem isProbabilityMeasure_law (h : tapeMeasure R.event ≠ 0) : IsProbabilityMeasure R.law := by
+  let := cond_isProbabilityMeasure h
+  exact (Measure.isProbabilityMeasure_map_iff (measurable_outSeq R.machine).aemeasurable).2 inferInstance
+
+theorem inter_preimage_cyl (x : List Bool) :
+    R.event ∩ R.machine.outSeq ⁻¹' cyl x = R.event ∩ Produces R.machine x := by
+  ext ω
+  apply and_congr_right
+  intro hω
+  obtain ⟨m, hm⟩ := R.survives ω hω x.length
+  exact ⟨mem_produces_of_take_outSeq hm, take_outSeq_of_mem_produces⟩
+
+theorem law_cyl (x : List Bool) :
+    R.law (cyl x) = (tapeMeasure R.event)⁻¹ * tapeMeasure (R.event ∩ Produces R.machine x) := by
+  rw [law, Measure.map_apply (measurable_outSeq _) (measurableSet_cyl x),
+    cond_apply R.measurable_event, R.inter_preimage_cyl]
+
+theorem mul_law_cyl_le_M (hSurv : tapeMeasure R.event ≠ 0) (x : List Bool) :
+    tapeMeasure R.event * R.law (cyl x) ≤ M R.machine x := by
+  rw [law_cyl, ← mul_assoc,
+    ENNReal.mul_inv_cancel hSurv (measure_ne_top _ _), one_mul, M]
+  exact measure_mono Set.inter_subset_right
+
+theorem dominates_law_cyl {U : MonoMachine Bool} {w : List Bool}
+    (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) (x : List Bool) :
+    2⁻¹ ^ w.length * tapeMeasure R.event * R.law (cyl x) ≤ M U x := by
+  calc 2⁻¹ ^ w.length * tapeMeasure R.event * R.law (cyl x)
+      = 2⁻¹ ^ w.length * (tapeMeasure R.event * R.law (cyl x)) := mul_assoc _ _ _
+    _ ≤ 2⁻¹ ^ w.length * M R.machine x :=
+      mul_le_mul_right (R.mul_law_cyl_le_M hSurv x) _
+    _ ≤ M U x := hs.dominates x
+
+theorem toReal_dominates_law {U : MonoMachine Bool} {w : List Bool}
+    (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) (x : List Bool) :
+    ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real R.event) * prefixMass R.law x ≤
+      (M U x).toReal := by
+  have := R.isProbabilityMeasure_law hSurv
+  have h := ENNReal.toReal_mono (M_ne_top U x) (R.dominates_law_cyl hs hSurv x)
+  simpa [prefixMass_eq, measureReal_def, ENNReal.toReal_mul, ENNReal.toReal_pow,
+    ENNReal.toReal_inv] using h
+
+theorem smul_law_le_algPriorMeasure {U : MonoMachine Bool} (hU : Universal U)
+    {w : List Bool} (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) :
+    (2⁻¹ ^ w.length * tapeMeasure R.event) • R.law ≤ algPriorMeasure U := by
+  have := R.isProbabilityMeasure_law hSurv
+  refine smul_le_of_cyl_le (ENNReal.mul_ne_top (by finiteness) (measure_ne_top _ _)) fun x => ?_
+  rw [hU.algPriorMeasure_cyl]
+  exact (R.dominates_law_cyl hs hSurv x).trans (M_le_algPrior U x)
+
+theorem law_absolutelyContinuous {U : MonoMachine Bool} (hU : Universal U)
+    (hSurv : tapeMeasure R.event ≠ 0) :
+    R.law ≪ algPriorMeasure U := by
+  obtain ⟨w, hw⟩ := hU R.machine
+  have hc : (2⁻¹ : ℝ≥0∞) ^ w.length * tapeMeasure R.event ≠ 0 :=
+    mul_ne_zero (by simp) hSurv
+  exact (Measure.absolutelyContinuous_smul hc).trans
+    (Measure.absolutelyContinuous_of_le (R.smul_law_le_algPriorMeasure hU hw hSurv))
+
+/-- On survival the simulated law merges with both universal predictions. The prior itself
+assigns at least the simulation weight times the survival probability to these trajectories. -/
+theorem emergence {U : MonoMachine Bool} (hU : Universal U)
+    {w : List Bool} (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) :
+    (∀ᵐ z ∂R.law,
+      MergesAlong (fun x => (M U x).toReal) (prefixMass R.law) z ∧
+      MergesAlong (fun x => (algPrior U x).toReal) (prefixMass R.law) z ∧
+      Tendsto (fun n => condVariation R.law (algPriorMeasure U) (z.take n))
+        atTop (𝓝 0)) ∧
+    (∃ S : Set Tape, MeasurableSet S ∧
+      2⁻¹ ^ w.length * tapeMeasure R.event ≤ algPriorMeasure U S ∧
+      ∀ z ∈ S,
+        MergesAlong (fun x => (M U x).toReal) (prefixMass R.law) z ∧
+        MergesAlong (fun x => (algPrior U x).toReal) (prefixMass R.law) z ∧
+        Tendsto (fun n => condVariation R.law (algPriorMeasure U) (z.take n))
+          atTop (𝓝 0)) := by
+  have := R.isProbabilityMeasure_law hSurv
+  have hSpos : 0 < tapeMeasure.real R.event :=
+    ENNReal.toReal_pos hSurv (measure_ne_top _ _)
+  have hc : 0 < (2⁻¹ : ℝ) ^ w.length * tapeMeasure.real R.event :=
+    mul_pos (by positivity) hSpos
+  have hdomM : ∀ x, ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real R.event) *
+      prefixMass R.law x ≤ (M U x).toReal :=
+    R.toReal_dominates_law hs hSurv
+  have hdomP : ∀ x, ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real R.event) *
+      prefixMass R.law x ≤ (algPrior U x).toReal :=
+    fun x => (hdomM x).trans (toReal_M_le_algPrior U x)
+  have hmM := ae_mergesAlong (isBitSemimeasure_M U) hc hdomM
+  have hmP := ae_mergesAlong (isBitSemimeasure_algPrior U) hc hdomP
+  have htv := ae_tendsto_condVariation (R.law_absolutelyContinuous hU hSurv)
+  have hae := hmM.and (hmP.and htv)
+  refine ⟨hae, ?_⟩
+  obtain ⟨N, hN, hNm, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 hae)
+  refine ⟨Nᶜ, hNm.compl, ?_, fun z hz => not_not.1 fun h => hz (hN h)⟩
+  have h1 : R.law Nᶜ = 1 := by
+    rw [measure_compl hNm (measure_ne_top _ _), hN0, measure_univ, tsub_zero]
+  have hle := R.smul_law_le_algPriorMeasure hU hs hSurv Nᶜ
+  rwa [smul_apply, smul_eq_mul, h1, mul_one] at hle
+
+theorem ae_on_event {P : Tape → Prop} (h : ∀ᵐ z ∂R.law, P z) :
+    ∀ᵐ ω ∂tapeMeasure, ω ∈ R.event → P (R.machine.outSeq ω) := by
+  have hp := ae_of_ae_map (measurable_outSeq R.machine).aemeasurable h
+  rw [ae_iff, cond_apply R.measurable_event, mul_eq_zero] at hp
+  rw [ae_iff]
+  refine measure_mono_null (fun ω hω => ?_) (hp.resolve_left (ENNReal.inv_ne_zero.2 (measure_ne_top _ _)))
+  simpa only [Set.mem_ofPred_eq, not_imp, Set.mem_inter_iff] using hω
+
+theorem ae_merging_on_event {U : MonoMachine Bool} (hU : Universal U) (h : tapeMeasure R.event ≠ 0) :
+    ∀ᵐ ω ∂tapeMeasure, ω ∈ R.event →
+      MergesAlong (fun x => (algPrior U x).toReal) (prefixMass R.law) (R.machine.outSeq ω) ∧
+      Tendsto (fun n => condVariation R.law (algPriorMeasure U) ((R.machine.outSeq ω).take n))
+        atTop (𝓝 0) := by
+  obtain ⟨w, hw⟩ := hU R.machine
+  exact R.ae_on_event ((R.emergence hU hw h).1.mono fun _ hz => hz.2)
+
+end SurvivingReadout
+
 namespace OntologicalWorld
 
 variable {Ω : Type} [Primcodable Ω] (O : OntologicalWorld Ω)
@@ -156,25 +290,6 @@ theorem mem_survivesA {ω : Tape} : ω ∈ O.SurvivesA ↔ O.aliceMachine.Output
 @[simp]
 theorem mem_survivesB {ω : Tape} : ω ∈ O.SurvivesB ↔ O.bobMachine.OutputsForever ω := Iff.rfl
 
-/-- For any monotone machine `T : MonoMachine Bool`, the infinite-output event
-`{ω | T.OutputsForever ω}` equals `⋂ m, ⋃ x ∈ words Bool m, Produces T x` and is measurable. -/
-theorem measurableSet_outputsForever (T : MonoMachine Bool) :
-    MeasurableSet {ω : Tape | T.OutputsForever ω} := by
-  have heq : {ω : Tape | T.OutputsForever ω} =
-      ⋂ m : ℕ, ⋃ x ∈ words Bool m, Produces T x := by
-    ext ω
-    simp only [Set.mem_ofPred_eq, Set.mem_iInter, Set.mem_iUnion, exists_prop]
-    constructor
-    · intro h m
-      obtain ⟨x, hxl, hx⟩ := h.exists_mem_produces m
-      exact ⟨x, mem_words.2 hxl, hx⟩
-    · intro h m
-      obtain ⟨x, hx, k, hk⟩ := h m
-      exact ⟨k, (mem_words.1 hx).symm.le.trans hk.length_le⟩
-  rw [heq]
-  exact MeasurableSet.iInter fun m =>
-    Finset.measurableSet_biUnion _ fun x _ => measurableSet_produces T x
-
 theorem measurableSet_survivesA : MeasurableSet O.SurvivesA :=
   measurableSet_outputsForever O.aliceMachine
 
@@ -183,54 +298,22 @@ theorem measurableSet_survivesB : MeasurableSet O.SurvivesB :=
 
 /-- Alice's third-person conditional stream law on `Tape`, conditioned on `O.SurvivesA`. -/
 noncomputable def aliceThirdPersonLaw : Measure Tape :=
-  (tapeMeasure[|O.SurvivesA]).map O.aliceMachine.outSeq
+  (SurvivingReadout.ofMachine O.aliceMachine).law
 
 /-- **Bob's third-person conditional stream law `P₃ʳᵈ`** on `Tape`: the distribution of Bob's
 infinite observer stream `O.bobMachine.outSeq ω` conditioned on the positive-probability world
 event `O.SurvivesB` where Bob's memory grows forever. -/
 noncomputable def thirdPersonLaw : Measure Tape :=
-  (tapeMeasure[|O.SurvivesB]).map O.bobMachine.outSeq
+  (SurvivingReadout.ofMachine O.bobMachine).law
 
-/-- Whenever Bob survives forever with positive probability in `O`, `O.thirdPersonLaw` is a
-probability measure on infinite bit sequences. -/
 theorem isProbabilityMeasure_thirdPersonLaw (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
-    IsProbabilityMeasure O.thirdPersonLaw := by
-  have : IsProbabilityMeasure (tapeMeasure[|O.SurvivesB]) := cond_isProbabilityMeasure hSurv
-  exact ⟨by
-    rw [thirdPersonLaw, Measure.map_apply (measurable_outSeq O.bobMachine) MeasurableSet.univ,
-      Set.preimage_univ, measure_univ]⟩
+    IsProbabilityMeasure O.thirdPersonLaw :=
+  (SurvivingReadout.ofMachine O.bobMachine).isProbabilityMeasure_law hSurv
 
-theorem isProbabilityMeasure_aliceThirdPersonLaw (hSurv : tapeMeasure O.SurvivesA ≠ 0) :
-    IsProbabilityMeasure O.aliceThirdPersonLaw := by
-  have : IsProbabilityMeasure (tapeMeasure[|O.SurvivesA]) := cond_isProbabilityMeasure hSurv
-  exact ⟨by
-    rw [aliceThirdPersonLaw, Measure.map_apply (measurable_outSeq O.aliceMachine) MeasurableSet.univ,
-      Set.preimage_univ, measure_univ]⟩
-
-/-- On `O.SurvivesB`, the infinite output stream begins with `x` iff `O.bobMachine` produces `x`. -/
-theorem survivesB_inter_preimage_cyl (x : List Bool) :
-    O.SurvivesB ∩ O.bobMachine.outSeq ⁻¹' cyl x = O.SurvivesB ∩ Produces O.bobMachine x := by
-  ext ω
-  simp only [Set.mem_inter_iff, Set.mem_preimage, cyl, Set.mem_ofPred_eq]
-  refine and_congr_right fun hω => ?_
-  obtain ⟨m, hm⟩ := hω x.length
-  exact ⟨mem_produces_of_take_outSeq hm, take_outSeq_of_mem_produces⟩
-
-theorem survivesA_inter_preimage_cyl (x : List Bool) :
-    O.SurvivesA ∩ O.aliceMachine.outSeq ⁻¹' cyl x = O.SurvivesA ∩ Produces O.aliceMachine x := by
-  ext ω
-  simp only [Set.mem_inter_iff, Set.mem_preimage, cyl, Set.mem_ofPred_eq]
-  refine and_congr_right fun hω => ?_
-  obtain ⟨m, hm⟩ := hω x.length
-  exact ⟨mem_produces_of_take_outSeq hm, take_outSeq_of_mem_produces⟩
-
-/-- Exact cylinder formula for `O.thirdPersonLaw`: the conditional probability given `O.SurvivesB`
-that `O.bobMachine` produces `x`. -/
 theorem thirdPersonLaw_cyl (x : List Bool) :
     O.thirdPersonLaw (cyl x) =
-      (tapeMeasure O.SurvivesB)⁻¹ * tapeMeasure (O.SurvivesB ∩ Produces O.bobMachine x) := by
-  rw [thirdPersonLaw, Measure.map_apply (measurable_outSeq O.bobMachine) (measurableSet_cyl x),
-    cond_apply O.measurableSet_survivesB, survivesB_inter_preimage_cyl]
+      (tapeMeasure O.SurvivesB)⁻¹ * tapeMeasure (O.SurvivesB ∩ Produces O.bobMachine x) :=
+  (SurvivingReadout.ofMachine O.bobMachine).law_cyl x
 
 /-- When Bob survives almost everywhere (`tapeMeasure O.SurvivesB = 1`, Müller's Assumption 5.1),
 `O.thirdPersonLaw` coincides with the unconditional machine law `O.bobMachine.law`. -/
@@ -246,69 +329,11 @@ theorem thirdPersonLaw_eq_law_of_survives_ae (h1 : tapeMeasure O.SurvivesB = 1) 
     have := measure_inter_add_sdiff S O.measurableSet_survivesB (μ := tapeMeasure)
     rw [hdiff, add_zero] at this
     exact this
-  rw [thirdPersonLaw, hcond, MonoMachine.law]
+  change (tapeMeasure[|O.SurvivesB]).map O.bobMachine.outSeq = _
+  rw [hcond, MonoMachine.law]
 
 /-! ### Dominance and Multi-Observer Theorem 5.2 -/
 
-/-- Cylinder upper bound: `tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x) ≤ M O.bobMachine x`. -/
-theorem mul_thirdPersonLaw_cyl_le_M (hSurv : tapeMeasure O.SurvivesB ≠ 0) (x : List Bool) :
-    tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x) ≤ M O.bobMachine x := by
-  rw [thirdPersonLaw_cyl, ← mul_assoc,
-    ENNReal.mul_inv_cancel hSurv (measure_ne_top _ _), one_mul, M]
-  exact measure_mono Set.inter_subset_right
-
-/-- If `U` simulates `O.bobMachine` after `w`, then `M U` dominates `O.thirdPersonLaw` on all
-cylinders with constant `2⁻¹ ^ |w| * P(SurvivesB)`. -/
-theorem dominates_thirdPersonLaw_cyl {U : MonoMachine Bool} {w : List Bool}
-    (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) (x : List Bool) :
-    2⁻¹ ^ w.length * tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x) ≤ M U x := by
-  calc 2⁻¹ ^ w.length * tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x)
-      = 2⁻¹ ^ w.length * (tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x)) := mul_assoc _ _ _
-    _ ≤ 2⁻¹ ^ w.length * M O.bobMachine x :=
-      mul_le_mul_right (O.mul_thirdPersonLaw_cyl_le_M hSurv x) _
-    _ ≤ M U x := hs.dominates x
-
-/-- Real-valued cylinder dominance of `prefixMass O.thirdPersonLaw` by `M U`. -/
-theorem toReal_dominates_thirdPersonLaw {U : MonoMachine Bool} {w : List Bool}
-    (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) (x : List Bool) :
-    ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real O.SurvivesB) * prefixMass O.thirdPersonLaw x ≤
-      (M U x).toReal := by
-  have := O.isProbabilityMeasure_thirdPersonLaw hSurv
-  have h := ENNReal.toReal_mono (M_ne_top U x) (O.dominates_thirdPersonLaw_cyl hs hSurv x)
-  simpa [prefixMass_eq, measureReal_def, ENNReal.toReal_mul, ENNReal.toReal_pow,
-    ENNReal.toReal_inv] using h
-
-/-- Measure-level dominance: `(2⁻¹ ^ |w| * tapeMeasure O.SurvivesB) • O.thirdPersonLaw ≤ algPriorMeasure U`. -/
-theorem smul_thirdPersonLaw_le_algPriorMeasure {U : MonoMachine Bool} (hU : Universal U)
-    {w : List Bool} (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
-    (2⁻¹ ^ w.length * tapeMeasure O.SurvivesB) • O.thirdPersonLaw ≤ algPriorMeasure U := by
-  have := O.isProbabilityMeasure_thirdPersonLaw hSurv
-  refine smul_le_of_cyl_le (ENNReal.mul_ne_top (by finiteness) (measure_ne_top _ _)) fun x => ?_
-  rw [hU.algPriorMeasure_cyl]
-  exact (O.dominates_thirdPersonLaw_cyl hs hSurv x).trans (M_le_algPrior U x)
-
-/-- Absolute continuity of Bob's conditional third-person law with respect to `algPriorMeasure U`. -/
-theorem thirdPersonLaw_absolutelyContinuous {U : MonoMachine Bool} (hU : Universal U)
-    (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
-    O.thirdPersonLaw ≪ algPriorMeasure U := by
-  obtain ⟨w, hw⟩ := hU O.bobMachine
-  have hc : (2⁻¹ : ℝ≥0∞) ^ w.length * tapeMeasure O.SurvivesB ≠ 0 :=
-    mul_ne_zero (by simp) hSurv
-  exact (Measure.absolutelyContinuous_smul hc).trans
-    (Measure.absolutelyContinuous_of_le (O.smul_thirdPersonLaw_le_algPriorMeasure hU hw hSurv))
-
-/-- **Real Multi-Observer Theorem 5.2 (`ae_emergent_objective_reality`)** (Müller 2020, §5.1,
-generalised to positive-probability survival events `tapeMeasure O.SurvivesB ≠ 0`).
-Let `O : OntologicalWorld Ω` be an evolving computational world with Alice's perspective `O.alice`
-and Bob's observer-locator `O.locateB`, and let `U` be a universal monotone machine simulating
-`O.bobMachine` after a program `w`. Whenever `tapeMeasure O.SurvivesB ≠ 0`:
-1. Along `O.thirdPersonLaw`-almost every Bob trajectory `z`, both `(M U ·).toReal` and Bob's
-   first-person algorithmic prior `(algPrior U ·).toReal` merge with `prefixMass O.thirdPersonLaw`
-   uniformly over continuations of *every* horizon `k` (`MergesAlong`), and `algPriorMeasure U`
-   merges with `O.thirdPersonLaw` in conditional total variation (`condVariation`);
-2. Under Bob's first-person measure `algPriorMeasure U` itself, there is a measurable set `S` of
-   streams of probability at least `2⁻¹ ^ w.length * tapeMeasure O.SurvivesB` on every element of
-   which both uniform multi-horizon merging and total-variation merging hold. -/
 theorem ae_emergent_objective_reality {U : MonoMachine Bool} (hU : Universal U)
     {w : List Bool} (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
     (∀ᵐ z ∂O.thirdPersonLaw,
@@ -322,86 +347,27 @@ theorem ae_emergent_objective_reality {U : MonoMachine Bool} (hU : Universal U)
         MergesAlong (fun x => (M U x).toReal) (prefixMass O.thirdPersonLaw) z ∧
         MergesAlong (fun x => (algPrior U x).toReal) (prefixMass O.thirdPersonLaw) z ∧
         Tendsto (fun n => condVariation O.thirdPersonLaw (algPriorMeasure U) (z.take n))
-          atTop (𝓝 0)) := by
-  have := O.isProbabilityMeasure_thirdPersonLaw hSurv
-  have hSpos : 0 < tapeMeasure.real O.SurvivesB :=
-    ENNReal.toReal_pos hSurv (measure_ne_top _ _)
-  have hc : 0 < (2⁻¹ : ℝ) ^ w.length * tapeMeasure.real O.SurvivesB :=
-    mul_pos (by positivity) hSpos
-  have hdomM : ∀ x, ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real O.SurvivesB) *
-      prefixMass O.thirdPersonLaw x ≤ (M U x).toReal :=
-    O.toReal_dominates_thirdPersonLaw hs hSurv
-  have hdomP : ∀ x, ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real O.SurvivesB) *
-      prefixMass O.thirdPersonLaw x ≤ (algPrior U x).toReal :=
-    fun x => (hdomM x).trans (toReal_M_le_algPrior U x)
-  have hmM := ae_mergesAlong (isBitSemimeasure_M U) hc hdomM
-  have hmP := ae_mergesAlong (isBitSemimeasure_algPrior U) hc hdomP
-  have htv := ae_tendsto_condVariation (O.thirdPersonLaw_absolutelyContinuous hU hSurv)
-  have hae := hmM.and (hmP.and htv)
-  refine ⟨hae, ?_⟩
-  obtain ⟨N, hN, hNm, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 hae)
-  refine ⟨Nᶜ, hNm.compl, ?_, fun z hz => not_not.1 fun h => hz (hN h)⟩
-  have h1 : O.thirdPersonLaw Nᶜ = 1 := by
-    rw [measure_compl hNm (measure_ne_top _ _), hN0, measure_univ, tsub_zero]
-  have hle := O.smul_thirdPersonLaw_le_algPriorMeasure hU hs hSurv Nᶜ
-  rwa [smul_apply, smul_eq_mul, h1, mul_one] at hle
+          atTop (𝓝 0)) := (SurvivingReadout.ofMachine O.bobMachine).emergence hU hs hSurv
 
 /-- **Joint World Sharing (`ae_joint_world_sharing`)**: on `tapeMeasure`-almost every world
 trajectory `ω ∈ O.SurvivesA ∩ O.SurvivesB` (assuming both survival events have positive measure),
 Alice's first-person universal prior along `O.aliceMachine.outSeq ω` merges with
 `O.aliceThirdPersonLaw` AND Bob's first-person universal prior along `O.bobMachine.outSeq ω`
 merges with `O.thirdPersonLaw` simultaneously on the same world trajectory `ω`. -/
-theorem ae_joint_world_sharing {U : MonoMachine Bool} (hU : Universal U)
+theorem ae_joint_world_sharing {U_A U_B : MonoMachine Bool} (hA : Universal U_A) (hB : Universal U_B)
     (hSurvA : tapeMeasure O.SurvivesA ≠ 0) (hSurvB : tapeMeasure O.SurvivesB ≠ 0) :
     ∀ᵐ ω ∂tapeMeasure, ω ∈ O.SurvivesA ∩ O.SurvivesB →
-      (MergesAlong (fun x => (algPrior U x).toReal)
+      (MergesAlong (fun x => (algPrior U_A x).toReal)
         (prefixMass O.aliceThirdPersonLaw) (O.aliceMachine.outSeq ω) ∧
-       Tendsto (fun n => condVariation O.aliceThirdPersonLaw (algPriorMeasure U)
+       Tendsto (fun n => condVariation O.aliceThirdPersonLaw (algPriorMeasure U_A)
         ((O.aliceMachine.outSeq ω).take n)) atTop (𝓝 0)) ∧
-      (MergesAlong (fun x => (algPrior U x).toReal)
+      (MergesAlong (fun x => (algPrior U_B x).toReal)
         (prefixMass O.thirdPersonLaw) (O.bobMachine.outSeq ω) ∧
-       Tendsto (fun n => condVariation O.thirdPersonLaw (algPriorMeasure U)
+       Tendsto (fun n => condVariation O.thirdPersonLaw (algPriorMeasure U_B)
         ((O.bobMachine.outSeq ω).take n)) atTop (𝓝 0)) := by
-  obtain ⟨wB, hwB⟩ := hU O.bobMachine
-  have hB := (O.ae_emergent_objective_reality hU hwB hSurvB).1
-  let swapO : OntologicalWorld Ω :=
-    { world := O.world
-      alice := O.locateB
-      alice_mono := O.locateB_mono
-      alice_comp := O.locateB_comp
-      locateB := O.alice
-      locateB_mono := O.alice_mono
-      locateB_comp := O.alice_comp }
-  obtain ⟨wA, hwA⟩ := hU swapO.bobMachine
-  have hA := (swapO.ae_emergent_objective_reality hU hwA hSurvA).1
-  have pull : ∀ (E : Set Tape) (hE : MeasurableSet E)
-      (T : MonoMachine Bool) (P : Tape → Prop),
-      (∀ᵐ z ∂((tapeMeasure[|E]).map T.outSeq), P z) →
-      ∀ᵐ ω ∂tapeMeasure, ω ∈ E → P (T.outSeq ω) := by
-    intro E hE T P hp
-    have hp' : ∀ᵐ ω ∂(tapeMeasure[|E]), P (T.outSeq ω) :=
-      ae_of_ae_map (measurable_outSeq T).aemeasurable hp
-    rw [ae_iff, cond_apply hE, mul_eq_zero] at hp'
-    have hinter : tapeMeasure (E ∩ {ω | ¬ P (T.outSeq ω)}) = 0 :=
-      hp'.resolve_left (ENNReal.inv_ne_zero.2 (measure_ne_top _ _))
-    rw [ae_iff]
-    refine measure_mono_null (fun ω hω => ?_) hinter
-    simp only [Set.mem_ofPred_eq, not_imp] at hω
-    exact hω
-  have hA_goal : ∀ᵐ z ∂((tapeMeasure[|O.SurvivesA]).map O.aliceMachine.outSeq),
-      MergesAlong (fun x => (algPrior U x).toReal) (prefixMass O.aliceThirdPersonLaw) z ∧
-      Tendsto (fun n => condVariation O.aliceThirdPersonLaw (algPriorMeasure U) (z.take n))
-        atTop (𝓝 0) :=
-    hA.mono fun z hz => ⟨hz.2.1, hz.2.2⟩
-  have hB_goal : ∀ᵐ z ∂((tapeMeasure[|O.SurvivesB]).map O.bobMachine.outSeq),
-      MergesAlong (fun x => (algPrior U x).toReal) (prefixMass O.thirdPersonLaw) z ∧
-      Tendsto (fun n => condVariation O.thirdPersonLaw (algPriorMeasure U) (z.take n))
-        atTop (𝓝 0) :=
-    hB.mono fun z hz => ⟨hz.2.1, hz.2.2⟩
-  have hA' := pull O.SurvivesA O.measurableSet_survivesA O.aliceMachine _ hA_goal
-  have hB' := pull O.SurvivesB O.measurableSet_survivesB O.bobMachine _ hB_goal
-  filter_upwards [hA', hB'] with ω hωA hωB hmem
-  exact ⟨hωA hmem.1, hωB hmem.2⟩
+  filter_upwards [(SurvivingReadout.ofMachine O.aliceMachine).ae_merging_on_event hA hSurvA,
+    (SurvivingReadout.ofMachine O.bobMachine).ae_merging_on_event hB hSurvB] with ω h₁ h₂ hω
+  exact ⟨h₁ hω.1, h₂ hω.2⟩
 
 end OntologicalWorld
 
@@ -412,34 +378,34 @@ section WorldLocatorAdapter
 variable {Ω : Type} [Primcodable Ω]
 
 /-- Evaluate locator code `cB` for `|r|` steps on `U_Ω.run (r.take (unpair |r|).1)`. -/
-def locatorCand (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : Option (List Bool) :=
+private def locatorCand (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : Option (List Bool) :=
   (Code.evaln r.length cB (encode (U_Ω.run (r.take r.length.unpair.1)))).bind
     (decode (α := List Bool))
 
 /-- Monotonically adopt a new locator output only if it extends `out`. -/
-def locatorSimStep (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) (out : List Bool) :
+private def locatorSimStep (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) (out : List Bool) :
     List Bool :=
   Option.casesOn (locatorCand U_Ω cB r) out fun y =>
     bif (decide (y.take out.length = out) && decide (out.length ≤ y.length)) then y else out
 
 /-- Run `locatorSimStep` on prefixes `r.take 1, …, r.take k`. -/
-def locatorStreamAux (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : ℕ → List Bool
+private def locatorStreamAux (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : ℕ → List Bool
   | 0 => []
   | k + 1 => locatorSimStep U_Ω cB (r.take (k + 1)) (locatorStreamAux U_Ω cB r k)
 
 /-- Run `locatorStreamAux` across all prefixes of `r`. -/
-def locatorStream (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : List Bool :=
+private def locatorStream (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : List Bool :=
   locatorStreamAux U_Ω cB r r.length
 
 /-- Adapter run function: first decode a locator `Code` from `p` via `V`, then stream
 `locatorStream U_Ω cB` on the remaining bits `p.drop (V.idx p)`. -/
-noncomputable def adapterRun (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p : List Bool) :
+private noncomputable def adapterRun (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p : List Bool) :
     List Bool :=
   match V.cand p (V.idx p) with
   | none => []
   | some cB => locatorStream U_Ω cB (p.drop (V.idx p))
 
-theorem locatorSimStep_extends (U_Ω : MonoMachine Ω) (cB : Code) (r out : List Bool) :
+private theorem locatorSimStep_extends (U_Ω : MonoMachine Ω) (cB : Code) (r out : List Bool) :
     out <+: locatorSimStep U_Ω cB r out := by
   unfold locatorSimStep
   rcases locatorCand U_Ω cB r with - | y
@@ -451,27 +417,27 @@ theorem locatorSimStep_extends (U_Ω : MonoMachine Ω) (cB : Code) (r out : List
       rw [← h.1]
       exact List.take_prefix _ _
 
-theorem locatorStreamAux_mono (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) {k m : ℕ}
+private theorem locatorStreamAux_mono (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) {k m : ℕ}
     (hkm : k ≤ m) : locatorStreamAux U_Ω cB r k <+: locatorStreamAux U_Ω cB r m := by
   induction m, hkm using Nat.le_induction with
   | base => exact List.prefix_rfl
   | succ m _ ih => exact ih.trans (locatorSimStep_extends U_Ω cB _ _)
 
-theorem locatorStreamAux_append (U_Ω : MonoMachine Ω) (cB : Code) (r t : List Bool) :
+private theorem locatorStreamAux_append (U_Ω : MonoMachine Ω) (cB : Code) (r t : List Bool) :
     ∀ {k : ℕ}, k ≤ r.length → locatorStreamAux U_Ω cB (r ++ t) k = locatorStreamAux U_Ω cB r k
   | 0, _ => rfl
   | k + 1, hk => by
     simp only [locatorStreamAux, List.take_append_of_le_length hk,
       locatorStreamAux_append U_Ω cB r t (Nat.le_of_succ_le hk)]
 
-theorem locatorStream_mono (U_Ω : MonoMachine Ω) (cB : Code) {r r' : List Bool} (h : r <+: r') :
+private theorem locatorStream_mono (U_Ω : MonoMachine Ω) (cB : Code) {r r' : List Bool} (h : r <+: r') :
     locatorStream U_Ω cB r <+: locatorStream U_Ω cB r' := by
   obtain ⟨t, rfl⟩ := h
   unfold locatorStream
   rw [← locatorStreamAux_append U_Ω cB r t le_rfl, List.length_append]
   exact locatorStreamAux_mono U_Ω cB (r ++ t) (Nat.le_add_right _ _)
 
-theorem locatorStream_concat (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) (b : Bool) :
+private theorem locatorStream_concat (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) (b : Bool) :
     locatorStream U_Ω cB (r ++ [b]) =
       locatorSimStep U_Ω cB (r ++ [b]) (locatorStream U_Ω cB r) := by
   unfold locatorStream
@@ -479,19 +445,14 @@ theorem locatorStream_concat (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool)
   rw [hlen, locatorStreamAux, ← hlen, List.take_length,
     locatorStreamAux_append U_Ω cB r [b] le_rfl]
 
-theorem adapterRun_mono (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p p' : List Bool)
+private theorem adapterRun_mono (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p p' : List Bool)
     (hpp : p <+: p') : adapterRun U_Ω V p <+: adapterRun U_Ω V p' := by
   unfold adapterRun
   rcases h : V.cand p (V.idx p) with - | cB
   · exact List.nil_prefix
   · have hj : V.idx p ≤ p.length := Nat.findGreatest_le _
     have hcand' : V.cand p' (V.idx p) = some cB := V.cand_mono hj hpp h
-    have hs' : (V.cand p' (V.idx p')).isSome :=
-      Nat.findGreatest_spec (P := fun j => (V.cand p' j).isSome) (hj.trans hpp.length_le)
-        (by simp [hcand'])
-    obtain ⟨cB', hcB'⟩ := Option.isSome_iff_exists.1 hs'
-    have hidx : V.idx p' = V.idx p :=
-      V.cand_unique (Nat.findGreatest_le _) (hj.trans hpp.length_le) hcB' hcand'
+    have hidx := V.idx_eq_of_cand (hj.trans hpp.length_le) hcand'
     have hcand'' : V.cand p' (V.idx p') = some cB := hidx ▸ hcand'
     rw [hcand'', hidx]
     obtain ⟨t, rfl⟩ := hpp
@@ -527,7 +488,7 @@ private theorem locatorStream_computable (U_Ω : MonoMachine Ω) :
   | zero => rfl
   | succ k ih => simp only [locatorStreamAux, ← ih]
 
-theorem adapterRun_computable (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) :
+private theorem adapterRun_computable (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) :
     Computable (adapterRun U_Ω V) := by
   computable_tac [V.cand_primrec, locatorStream_computable U_Ω]
 
@@ -649,13 +610,7 @@ theorem worldLocatorAdapter_simulates {U_Ω : MonoMachine Ω} {V : PrefixMachine
     have hj : q.length ≤ ((Tape.prepend q θ).take (q.length + m)).length := by
       rw [Tape.length_take]
       exact Nat.le_add_right _ _
-    have hs : (V.cand ((Tape.prepend q θ).take (q.length + m))
-        (V.idx ((Tape.prepend q θ).take (q.length + m)))).isSome :=
-      Nat.findGreatest_spec (P := fun j =>
-        (V.cand ((Tape.prepend q θ).take (q.length + m)) j).isSome) hj (by simp [hc])
-    obtain ⟨y', hy'⟩ := Option.isSome_iff_exists.1 hs
-    have hidx : V.idx ((Tape.prepend q θ).take (q.length + m)) = q.length :=
-      V.cand_unique (Nat.findGreatest_le _) hj hy' hc
+    have hidx := V.idx_eq_of_cand hj hc
     rw [worldLocatorAdapter_run, adapterRun, hidx, hc, Tape.take_prepend_add, List.drop_left]
   constructor
   · rintro ⟨n, hn⟩
@@ -677,19 +632,21 @@ theorem worldLocatorAdapter_simulates {U_Ω : MonoMachine Ω} {V : PrefixMachine
 /-- **World + Locator Complexity Subadditivity (`exists_simulates_bobMachine_le`)**.
 For any universal `U : MonoMachine Bool`, world machine `U_Ω : MonoMachine Ω`, and prefix machine
 `V : PrefixMachine Code`, there is a machine constant `C : ℕ` independent of the ontological world
-such that whenever `U_Ω` simulates `O.world` with program `wW` and `cB : Code` computes `O.locateB`
-with finite `V`-complexity, `U` simulates `O.bobMachine` with a program `w` satisfying
+such that whenever `U_Ω` simulates `O.world` with program `wW` and `cB : Code` computes `O.locateB`,
+`U` simulates `O.bobMachine` with a program `w` satisfying
 `(w.length : ℕ∞) ≤ wW.length + V.KP cB + C`. -/
 theorem OntologicalWorld.exists_simulates_bobMachine_le {U : MonoMachine Bool} (hU : Universal U)
     (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) :
     ∃ C : ℕ, ∀ (O : OntologicalWorld Ω) (wW : List Bool) (cB : Code),
       Simulates U_Ω O.world wW →
       (∀ u : List Ω, cB.eval (encode u) = Part.some (encode (O.locateB u))) →
-      V.KP cB ≠ ⊤ →
       ∃ w : List Bool, Simulates U O.bobMachine w ∧
         (w.length : ℕ∞) ≤ (wW.length : ℕ∞) + V.KP cB + C := by
   obtain ⟨c₀, hc₀⟩ := hU (worldLocatorAdapter U_Ω V)
-  refine ⟨c₀.length, fun O wW cB hwW hcB hKP => ?_⟩
+  refine ⟨c₀.length, fun O wW cB hwW hcB => ?_⟩
+  by_cases hKP : V.KP cB = ⊤
+  · obtain ⟨w, hw⟩ := hU O.bobMachine
+    exact ⟨w, hw, by simp [hKP]⟩
   obtain ⟨q, hq, hql⟩ := V.exists_eq_KP hKP
   refine ⟨c₀ ++ (q ++ wW), Simulates.trans hc₀ (worldLocatorAdapter_simulates hq hcB hwW), ?_⟩
   simp only [List.length_append]
@@ -751,59 +708,40 @@ theorem twoPowNeg_KP_le_M_changelingMachine (V : PrefixMachine (List Bool)) (x :
         twoPowNeg_antitone (Km_le_of_describes hdesc)
       _ ≤ M (changelingMachine V b) (x ++ [b]) := twoPowNeg_Km_le_M _ _
 
-/-- One-step conditional cylinder identity for `algPriorMeasure U`. -/
-theorem algPriorMeasure_cond_cyl_singleton {U : MonoMachine Bool} (hU : Universal U)
-    (x : List Bool) (b : Bool) :
-    (algPriorMeasure U)[|cyl x] (cyl (x ++ [b])) = normCond U x b := by
-  have hx0 : algPrior U x ≠ 0 := (hU.M_pos x).trans_le (M_le_algPrior U x) |>.ne'
-  have hxtop : algPrior U x ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (algPrior_le_one U x)
-  rw [cond_apply (measurableSet_cyl x), Set.inter_eq_right.2 (cyl_append_subset x [b]),
-    hU.algPriorMeasure_cyl, hU.algPriorMeasure_cyl, algPrior_append_singleton,
-    ← mul_assoc, ENNReal.inv_mul_cancel hx0 hxtop, one_mul]
+/-- Müller's Observation 5.3. Dividing the changeling mass by the mass of the
+observed history sharpens the bound for unlikely histories. -/
+theorem probabilistic_zombie_ratio {U : MonoMachine Bool} (hU : Universal U)
+    (V : PrefixMachine (List Bool)) :
+    ∃ c : ℕ, ∀ x b, 2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ SOA.Solomonoff.cond U x [b] := by
+  choose w hw using fun b => hU (changelingMachine V b)
+  refine ⟨max (w false).length (w true).length, fun x b => ENNReal.div_le_div_right ?_ _⟩
+  have hb : (w b).length ≤ max (w false).length (w true).length := by
+    cases b <;> simp
+  exact ((mul_le_mul_left (pow_le_pow_right_of_le_one' (by norm_num) hb) _).trans
+    (mul_le_mul_right (twoPowNeg_KP_le_M_changelingMachine V x b) _)).trans ((hw b).dominates _)
 
 /-- **Observation 5.3a: Universal Changeling Lower Bound (`probabilistic_zombie_lower_bound`)**.
 For every universal machine `U : MonoMachine Bool` and prefix machine `V : PrefixMachine (List Bool)`,
 there is a constant `c : ℕ` (depending ONLY on `U` and `V`, completely independent of any external
 world `O`) such that for every observer state `x : List Bool` and every continuation bit `b : Bool`:
-`2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ SOA.Solomonoff.cond U x [b]` and
-`2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ normCond U x b`.
+`2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ SOA.Solomonoff.cond U x [b]` and
+`2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ normCond U x b`.
 In particular, if an ontological world `O` forbids `b` after `x`
 (`O.thirdPersonLaw[|cyl x] (cyl (x ++ [b])) = 0`), Bob's conditional total-variation divergence
-from `O.thirdPersonLaw` at state `x` is at least `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal`. -/
+from `O.thirdPersonLaw` at state `x` is at least `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal`. -/
 theorem probabilistic_zombie_lower_bound {U : MonoMachine Bool} (hU : Universal U)
     (V : PrefixMachine (List Bool)) :
     ∃ c : ℕ, ∀ (x : List Bool) (b : Bool),
-      2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ SOA.Solomonoff.cond U x [b] ∧
-      2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ normCond U x b ∧
+      2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ SOA.Solomonoff.cond U x [b] ∧
+      2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ normCond U x b ∧
       ∀ {Ω : Type} [Primcodable Ω] (O : OntologicalWorld Ω),
         O.thirdPersonLaw[|cyl x] (cyl (x ++ [b])) = 0 →
-        (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal ≤
+        (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal ≤
           condVariation O.thirdPersonLaw (algPriorMeasure U) x := by
-  obtain ⟨w₀, hw₀⟩ := hU (changelingMachine V false)
-  obtain ⟨w₁, hw₁⟩ := hU (changelingMachine V true)
-  refine ⟨max w₀.length w₁.length, fun x b => ?_⟩
-  have hM : 2⁻¹ ^ max w₀.length w₁.length * twoPowNeg (V.KP x) ≤ M U (x ++ [b]) := by
-    cases b
-    · calc 2⁻¹ ^ max w₀.length w₁.length * twoPowNeg (V.KP x)
-          ≤ 2⁻¹ ^ w₀.length * twoPowNeg (V.KP x) :=
-            mul_le_mul_left (pow_le_pow_right_of_le_one' (by norm_num) (le_max_left _ _)) _
-        _ ≤ 2⁻¹ ^ w₀.length * M (changelingMachine V false) (x ++ [false]) :=
-            mul_le_mul_right (twoPowNeg_KP_le_M_changelingMachine V x false) _
-        _ ≤ M U (x ++ [false]) := hw₀.dominates _
-    · calc 2⁻¹ ^ max w₀.length w₁.length * twoPowNeg (V.KP x)
-          ≤ 2⁻¹ ^ w₁.length * twoPowNeg (V.KP x) :=
-            mul_le_mul_left (pow_le_pow_right_of_le_one' (by norm_num) (le_max_right _ _)) _
-        _ ≤ 2⁻¹ ^ w₁.length * M (changelingMachine V true) (x ++ [true]) :=
-            mul_le_mul_right (twoPowNeg_KP_le_M_changelingMachine V x true) _
-        _ ≤ M U (x ++ [true]) := hw₁.dominates _
-  have hcond : 2⁻¹ ^ max w₀.length w₁.length * twoPowNeg (V.KP x) ≤
-      SOA.Solomonoff.cond U x [b] := by
-    rw [SOA.Solomonoff.cond]
-    calc 2⁻¹ ^ max w₀.length w₁.length * twoPowNeg (V.KP x)
-        = (2⁻¹ ^ max w₀.length w₁.length * twoPowNeg (V.KP x)) / 1 := (div_one _).symm
-      _ ≤ M U (x ++ [b]) / 1 := ENNReal.div_le_div_right hM 1
-      _ ≤ M U (x ++ [b]) / M U x := ENNReal.div_le_div_left (M_le_one U x) _
-  have hnorm : 2⁻¹ ^ max w₀.length w₁.length * twoPowNeg (V.KP x) ≤ normCond U x b :=
+  obtain ⟨c, hc⟩ := probabilistic_zombie_ratio hU V
+  refine ⟨c, fun x b => ?_⟩
+  have hcond : 2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ SOA.Solomonoff.cond U x [b] := hc x b
+  have hnorm : 2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ normCond U x b :=
     hcond.trans (cond_singleton_le_normCond U x b)
   refine ⟨hcond, hnorm, fun O hzero => ?_⟩
   have htv := abs_cond_sub_le_condVariation (P := O.thirdPersonLaw) (Q := algPriorMeasure U)
@@ -815,19 +753,19 @@ theorem probabilistic_zombie_lower_bound {U : MonoMachine Bool} (hU : Universal 
   rw [hP0, hQ, zero_sub, abs_neg, abs_of_nonneg ENNReal.toReal_nonneg] at htv
   have hreal := ENNReal.toReal_mono
     (ne_top_of_le_ne_top ENNReal.one_ne_top (normCond_le_one U x b)) hnorm
-  simpa [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_inv] using hreal.trans htv
+  simpa [ENNReal.toReal_div, ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_inv] using hreal.trans htv
 
 /-- **Complexity Necessary Condition for Objective Reality (`complexity_lower_bound_of_agreement`)**.
 If an ontological world `O` forbids a bit `b` at observer state `x` and `condVariation` between
 `O.thirdPersonLaw` and `algPriorMeasure U` at `x` is at most `ε`, then `x`'s prefix complexity
-must be large enough that `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal ≤ ε`. -/
+must be large enough that `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal ≤ ε`. -/
 theorem complexity_lower_bound_of_agreement {U : MonoMachine Bool} (hU : Universal U)
     (V : PrefixMachine (List Bool)) :
     ∃ c : ℕ, ∀ {Ω : Type} [Primcodable Ω] (O : OntologicalWorld Ω) (x : List Bool) (b : Bool)
       (ε : ℝ),
       O.thirdPersonLaw[|cyl x] (cyl (x ++ [b])) = 0 →
       condVariation O.thirdPersonLaw (algPriorMeasure U) x ≤ ε →
-      (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal ≤ ε := by
+      (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal ≤ ε := by
   obtain ⟨c, hc⟩ := probabilistic_zombie_lower_bound hU V
   exact ⟨c, fun O x b ε h0 hε => ((hc x b).2.2 O h0).trans hε⟩
 
@@ -1123,7 +1061,7 @@ theorem meteoriteWorld_nonvacuous :
         atTop (𝓝 0) := by
   obtain ⟨hA, hB⟩ := meteoriteWorld_survival_probs
   refine ⟨by rw [hB]; norm_num, by rw [hB]; norm_num, ?_⟩
-  have hjoint := meteoriteWorld.ae_joint_world_sharing (universalMachine_universal Bool)
+  have hjoint := meteoriteWorld.ae_joint_world_sharing (universalMachine_universal Bool) (universalMachine_universal Bool)
     (by rw [hA]; exact one_ne_zero) (by rw [hB]; simp)
   filter_upwards [hjoint] with ω hω hmem
   exact (hω hmem).2.2
@@ -1148,7 +1086,8 @@ theorem thirdPersonLaw_eq_zero_of_never_survives :
       not_forall]
     exact ⟨1, fun m => by omega⟩
   refine ⟨O, by rw [hempty, measure_empty], ?_⟩
-  rw [OntologicalWorld.thirdPersonLaw, hempty, cond_empty, Measure.map_zero]
+  change ((tapeMeasure[|O.SurvivesB]).map O.bobMachine.outSeq) Set.univ = 0
+  rw [hempty, cond_empty, Measure.map_zero]
   simp
 
 end NonVacuity
@@ -1156,29 +1095,6 @@ end NonVacuity
 /-! ### Interactive Physical Communication & Intersubjective Agreement -/
 
 section IntersubjectiveCommunication
-
-/-- Symmetry of conditional total variation `condVariation`. -/
-theorem condVariation_symm (P Q : Measure Tape) (x : List Bool) :
-    condVariation P Q x = condVariation Q P x := by
-  unfold condVariation
-  refine congrArg sSup (Set.ext fun r => ?_)
-  simp only [Set.mem_range]
-  exact ⟨fun ⟨A, hA⟩ => ⟨A, by rw [← hA, abs_sub_comm]⟩,
-    fun ⟨A, hA⟩ => ⟨A, by rw [← hA, abs_sub_comm]⟩⟩
-
-/-- Triangle inequality for conditional total variation `condVariation`. -/
-theorem condVariation_triangle (P Q₁ Q₂ : Measure Tape) (x : List Bool) :
-    condVariation Q₁ Q₂ x ≤ condVariation P Q₁ x + condVariation P Q₂ x := by
-  have hnonneg : 0 ≤ condVariation P Q₁ x + condVariation P Q₂ x :=
-    add_nonneg (condVariation_nonneg P Q₁ x) (condVariation_nonneg P Q₂ x)
-  refine Real.iSup_le (fun A => ?_) hnonneg
-  calc |Q₁[|cyl x].real A.1 - Q₂[|cyl x].real A.1|
-      ≤ |P[|cyl x].real A.1 - Q₁[|cyl x].real A.1| +
-          |P[|cyl x].real A.1 - Q₂[|cyl x].real A.1| := by
-        rw [abs_sub_comm (P[|cyl x].real A.1) (Q₁[|cyl x].real A.1)]
-        exact abs_sub_le _ _ _
-    _ ≤ condVariation P Q₁ x + condVariation P Q₂ x :=
-        add_le_add (abs_cond_sub_le_condVariation A.2) (abs_cond_sub_le_condVariation A.2)
 
 /-- **Asymptotic Agreement Along Shared Public Reports (`ae_shared_reports_no_i_o_disagreement`)**:
 Let `P` be a finite measure on public binary report sequences (e.g. a stream of encoded
@@ -1283,39 +1199,14 @@ theorem measurableSet_survivesPublic : MeasurableSet C.SurvivesPublic :=
   ((measurableSet_survivesA O).inter (measurableSet_survivesB O)).inter
     (measurableSet_outputsForever C.publicMachine)
 
-/-- Third-person conditional law of the public communication/report stream given `SurvivesPublic`. -/
-noncomputable def publicLaw : Measure Tape :=
-  Measure.map C.publicMachine.outSeq (tapeMeasure[|C.SurvivesPublic])
+def readout : SurvivingReadout :=
+  ⟨C.publicMachine, C.SurvivesPublic, C.measurableSet_survivesPublic, fun _ h => h.2⟩
+
+/-- The law of the public stream conditioned on joint survival. -/
+noncomputable def publicLaw : Measure Tape := C.readout.law
 
 theorem isProbabilityMeasure_publicLaw (hSurv : tapeMeasure C.SurvivesPublic ≠ 0) :
-    IsProbabilityMeasure C.publicLaw := by
-  have : IsProbabilityMeasure (tapeMeasure[|C.SurvivesPublic]) :=
-    cond_isProbabilityMeasure hSurv
-  exact ⟨by
-    rw [publicLaw, Measure.map_apply (measurable_outSeq C.publicMachine) MeasurableSet.univ,
-      Set.preimage_univ, measure_univ]⟩
-
-theorem outSeq_eq_of_forall_run_take {T₁ T₂ : MonoMachine Bool} {ω : Tape}
-    (hrun : ∀ n, T₁.run (ω.take n) = T₂.run (ω.take n)) :
-    T₁.outSeq ω = T₂.outSeq ω := by
-  funext k
-  unfold MonoMachine.outSeq
-  have hex : (∃ n, k < (T₁.run (ω.take n)).length) ↔ (∃ n, k < (T₂.run (ω.take n)).length) :=
-    exists_congr fun n => by rw [hrun n]
-  split_ifs with h₁ h₂ h₂
-  · have hfind : Nat.find h₁ = Nat.find h₂ := by
-      refine le_antisymm (Nat.find_min' h₁ ?_) (Nat.find_min' h₂ ?_)
-      · rw [hrun]; exact Nat.find_spec h₂
-      · rw [← hrun]; exact Nat.find_spec h₁
-    have hp₁ := Nat.find_spec h₁
-    change (T₁.run (ω.take (Nat.find h₁)))[k]'hp₁ = _
-    revert hp₁
-    rw [hfind, hrun]
-    intro _
-    rfl
-  · exact absurd (hex.1 h₁) h₂
-  · exact absurd (hex.2 h₂) h₁
-  · rfl
+    IsProbabilityMeasure C.publicLaw := C.readout.isProbabilityMeasure_law hSurv
 
 theorem outSeq_alice_eq_public {ω : Tape} (hω : ω ∈ C.SurvivesPublic) :
     C.alicePublicMachine.outSeq ω = C.publicMachine.outSeq ω :=
@@ -1325,33 +1216,9 @@ theorem outSeq_bob_eq_public {ω : Tape} (hω : ω ∈ C.SurvivesPublic) :
     C.bobPublicMachine.outSeq ω = C.publicMachine.outSeq ω :=
   outSeq_eq_of_forall_run_take fun n => C.bob_reads_public ω hω.1 n
 
-theorem survivesPublic_inter_preimage_cyl (x : List Bool) :
-    C.SurvivesPublic ∩ C.publicMachine.outSeq ⁻¹' cyl x =
-      C.SurvivesPublic ∩ Produces C.publicMachine x := by
-  ext ω
-  simp only [Set.mem_inter_iff, Set.mem_preimage, cyl, Set.mem_ofPred_eq]
-  refine and_congr_right fun hω => ?_
-  obtain ⟨m, hm⟩ := hω.2 x.length
-  exact ⟨mem_produces_of_take_outSeq hm, take_outSeq_of_mem_produces⟩
-
 theorem publicLaw_absolutelyContinuous {U : MonoMachine Bool} (hU : Universal U)
-    (hSurv : tapeMeasure C.SurvivesPublic ≠ 0) :
-    C.publicLaw ≪ algPriorMeasure U := by
-  have := C.isProbabilityMeasure_publicLaw hSurv
-  obtain ⟨w, hw⟩ := hU C.publicMachine
-  have hsmul : (2⁻¹ ^ w.length * tapeMeasure C.SurvivesPublic) • C.publicLaw ≤
-      algPriorMeasure U := by
-    refine smul_le_of_cyl_le (ENNReal.mul_ne_top (by finiteness) (measure_ne_top _ _)) fun x => ?_
-    rw [hU.algPriorMeasure_cyl, publicLaw,
-      Measure.map_apply (measurable_outSeq C.publicMachine) (measurableSet_cyl x),
-      cond_apply C.measurableSet_survivesPublic, C.survivesPublic_inter_preimage_cyl,
-      mul_assoc, ← mul_assoc (tapeMeasure C.SurvivesPublic),
-      ENNReal.mul_inv_cancel hSurv (measure_ne_top _ _), one_mul]
-    exact (mul_le_mul_of_nonneg_left (measure_mono Set.inter_subset_right) zero_le).trans
-      ((hw.dominates x).trans (M_le_algPrior U x))
-  have hc : (2⁻¹ : ℝ≥0∞) ^ w.length * tapeMeasure C.SurvivesPublic ≠ 0 :=
-    mul_ne_zero (by simp) hSurv
-  exact (Measure.absolutelyContinuous_smul hc).trans (Measure.absolutelyContinuous_of_le hsmul)
+    (hSurv : tapeMeasure C.SurvivesPublic ≠ 0) : C.publicLaw ≪ algPriorMeasure U :=
+  C.readout.law_absolutelyContinuous hU hSurv
 
 /-- **Intersubjective Public Prediction & Universal-Prior Agreement
 (`ae_intersubjective_public_prediction`)**:
@@ -1378,67 +1245,12 @@ theorem ae_intersubjective_public_prediction {U_A U_B : MonoMachine Bool}
       Tendsto (fun n => condVariation (algPriorMeasure U_A) (algPriorMeasure U_B)
         ((C.alicePublicMachine.outSeq ω).take n)) atTop (𝓝 0) := by
   have := C.isProbabilityMeasure_publicLaw hSurv
-  obtain ⟨wA, hwA⟩ := hUA C.publicMachine
-  have hSpos : 0 < tapeMeasure.real C.SurvivesPublic :=
-    ENNReal.toReal_pos hSurv (measure_ne_top _ _)
-  have hc : 0 < (2⁻¹ : ℝ) ^ wA.length * tapeMeasure.real C.SurvivesPublic :=
-    mul_pos (by positivity) hSpos
-  have hdomA : ∀ x, ((2⁻¹ : ℝ) ^ wA.length * tapeMeasure.real C.SurvivesPublic) *
-      prefixMass C.publicLaw x ≤ (algPrior U_A x).toReal := by
-    intro x
-    have hcyl : 2⁻¹ ^ wA.length * tapeMeasure C.SurvivesPublic * C.publicLaw (cyl x) ≤
-        algPrior U_A x := by
-      rw [publicLaw, Measure.map_apply (measurable_outSeq C.publicMachine) (measurableSet_cyl x),
-        cond_apply C.measurableSet_survivesPublic, C.survivesPublic_inter_preimage_cyl,
-        mul_assoc, ← mul_assoc (tapeMeasure C.SurvivesPublic),
-        ENNReal.mul_inv_cancel hSurv (measure_ne_top _ _), one_mul]
-      exact (mul_le_mul_of_nonneg_left (measure_mono Set.inter_subset_right) zero_le).trans
-        ((hwA.dominates x).trans (M_le_algPrior U_A x))
-    have hr := ENNReal.toReal_mono (algPrior_le_one U_A x |>.trans_lt ENNReal.one_lt_top).ne hcyl
-    simpa [prefixMass_eq, measureReal_def, ENNReal.toReal_mul, ENNReal.toReal_pow,
-      ENNReal.toReal_inv] using hr
-  have hmA := ae_mergesAlong (isBitSemimeasure_algPrior U_A) hc hdomA
-  have hacA := C.publicLaw_absolutelyContinuous hUA hSurv
-  have hacB := C.publicLaw_absolutelyContinuous hUB hSurv
-  have htvA := ae_tendsto_condVariation hacA
-  have htvB := ae_tendsto_condVariation hacB
-  have hag := ae_shared_reports_no_i_o_disagreement hacA hacB
-  have hall : ∀ᵐ z ∂C.publicLaw,
-      MergesAlong (fun x => (algPrior U_A x).toReal) (prefixMass C.publicLaw) z ∧
-      Tendsto (fun n => condVariation C.publicLaw (algPriorMeasure U_A) (z.take n)) atTop (𝓝 0) ∧
-      Tendsto (fun n => condVariation C.publicLaw (algPriorMeasure U_B) (z.take n)) atTop (𝓝 0) ∧
-      Tendsto (fun n => condVariation (algPriorMeasure U_A) (algPriorMeasure U_B) (z.take n))
-        atTop (𝓝 0) := by
-    filter_upwards [hmA, htvA, htvB, hag] with z h1 h2 h3 h4
-    exact ⟨h1, h2, h3, h4.1⟩
-  have hpull : ∀ᵐ ω ∂(tapeMeasure[|C.SurvivesPublic]),
-      MergesAlong (fun x => (algPrior U_A x).toReal) (prefixMass C.publicLaw)
-        (C.publicMachine.outSeq ω) ∧
-      Tendsto (fun n => condVariation C.publicLaw (algPriorMeasure U_A)
-        ((C.publicMachine.outSeq ω).take n)) atTop (𝓝 0) ∧
-      Tendsto (fun n => condVariation C.publicLaw (algPriorMeasure U_B)
-        ((C.publicMachine.outSeq ω).take n)) atTop (𝓝 0) ∧
-      Tendsto (fun n => condVariation (algPriorMeasure U_A) (algPriorMeasure U_B)
-        ((C.publicMachine.outSeq ω).take n)) atTop (𝓝 0) :=
-    ae_of_ae_map (measurable_outSeq C.publicMachine).aemeasurable hall
-  rw [ae_iff, cond_apply C.measurableSet_survivesPublic, mul_eq_zero] at hpull
-  have hinter := hpull.resolve_left (ENNReal.inv_ne_zero.2 (measure_ne_top _ _))
-  have hae : ∀ᵐ ω ∂tapeMeasure, ω ∈ C.SurvivesPublic →
-      MergesAlong (fun x => (algPrior U_A x).toReal) (prefixMass C.publicLaw)
-        (C.publicMachine.outSeq ω) ∧
-      Tendsto (fun n => condVariation C.publicLaw (algPriorMeasure U_A)
-        ((C.publicMachine.outSeq ω).take n)) atTop (𝓝 0) ∧
-      Tendsto (fun n => condVariation C.publicLaw (algPriorMeasure U_B)
-        ((C.publicMachine.outSeq ω).take n)) atTop (𝓝 0) ∧
-      Tendsto (fun n => condVariation (algPriorMeasure U_A) (algPriorMeasure U_B)
-        ((C.publicMachine.outSeq ω).take n)) atTop (𝓝 0) := by
-    rw [ae_iff]
-    refine measure_mono_null (fun ω hω => ?_) hinter
-    simp only [Set.mem_ofPred_eq, not_imp] at hω
-    exact hω
-  filter_upwards [hae] with ω hω hmem
-  rw [C.outSeq_alice_eq_public hmem, C.outSeq_bob_eq_public hmem]
-  exact hω hmem
+  have hag := ae_shared_reports_no_i_o_disagreement
+    (C.publicLaw_absolutelyContinuous hUA hSurv) (C.publicLaw_absolutelyContinuous hUB hSurv)
+  filter_upwards [C.readout.ae_merging_on_event hUA hSurv,
+    C.readout.ae_merging_on_event hUB hSurv, C.readout.ae_on_event hag] with ω hA hB hAB hω
+  rw [C.outSeq_alice_eq_public hω, C.outSeq_bob_eq_public hω]
+  exact ⟨(hA hω).1, (hA hω).2, (hB hω).2, (hAB hω).1⟩
 
 end PublicChannel
 
@@ -1508,38 +1320,32 @@ theorem integrable_sq_sub_of_ae_bdd {X : Type*} {mX : MeasurableSpace X} {μ : M
   nlinarith [abs_nonneg (f ω - g ω)]
 
 /-- **Pythagorean Identity for Conditional Expectation (`pythagoras_condExp_bounded`)**:
-For any sub-σ-algebra `m ≤ mX`, bounded random variable `Y` (`|Y| ≤ 1` a.e.), and `m`-strongly
-measurable bounded `Z` (`|Z| ≤ 2` a.e.), `Y - μ[Y | m]` is orthogonal in `L²(μ)` to `μ[Y | m] - Z`:
+For any sub-σ-algebra `m ≤ mX`, bounded random variable `Y` (`|Y| ≤ B` a.e.), and `m`-strongly
+measurable bounded `Z` (`|Z| ≤ D` a.e.), `Y - μ[Y | m]` is orthogonal in `L²(μ)` to `μ[Y | m] - Z`:
 `∫ (Y - Z)² dμ = ∫ (Y - μ[Y | m])² dμ + ∫ (μ[Y | m] - Z)² dμ`. -/
 theorem pythagoras_condExp_bounded {X : Type*} {m mX : MeasurableSpace X} {μ : Measure X}
     [IsProbabilityMeasure μ] (hm : m ≤ mX)
-    {Y Z : X → ℝ} (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1)
-    (hZ_meas : StronglyMeasurable[m] Z) (hZ_bdd : ∀ᵐ ω ∂μ, ‖Z ω‖ ≤ 2) :
+    {Y Z : X → ℝ} {B D : ℝ} (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B)
+    (hZ_meas : StronglyMeasurable[m] Z) (hZ_bdd : ∀ᵐ ω ∂μ, ‖Z ω‖ ≤ D) :
     ∫ ω, (Y ω - Z ω) ^ 2 ∂μ =
       ∫ ω, (Y ω - μ[Y | m] ω) ^ 2 ∂μ + ∫ ω, (μ[Y | m] ω - Z ω) ^ 2 ∂μ := by
   set p := μ[Y | m]
   have hp_meas : StronglyMeasurable[m] p := stronglyMeasurable_condExp
   have hp_ae : AEStronglyMeasurable p μ := (hp_meas.mono hm).aestronglyMeasurable
   have hZ_ae : AEStronglyMeasurable Z μ := (hZ_meas.mono hm).aestronglyMeasurable
-  have hp_bdd : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
-  have hY_int : Integrable Y μ := Integrable.of_bound hY_meas 1 hY_bdd
+  have hp_bdd : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ B := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
+  have hY_int : Integrable Y μ := Integrable.of_bound hY_meas B hY_bdd
   have hp_int : Integrable p μ := integrable_condExp
   have hdiff_meas : StronglyMeasurable[m] (p - Z) := hp_meas.sub hZ_meas
-  have hdiff_bdd : ∀ᵐ ω ∂μ, ‖(p - Z) ω‖ ≤ 3 := by
+  have hdiff_bdd : ∀ᵐ ω ∂μ, ‖(p - Z) ω‖ ≤ B + D := by
     filter_upwards [hp_bdd, hZ_bdd] with ω h1 h2
     exact (norm_sub_le (p ω) (Z ω)).trans (by linarith)
   have h1_int := integrable_sq_sub_of_ae_bdd hY_meas hp_ae hY_bdd hp_bdd
   have h2_int := integrable_sq_sub_of_ae_bdd hp_ae hZ_ae hp_bdd hZ_bdd
   have hcross_int : Integrable (fun ω => 2 * ((p ω - Z ω) * (Y ω - p ω))) μ := by
-    refine Integrable.of_bound
-      (aestronglyMeasurable_const.mul ((hp_ae.sub hZ_ae).mul (hY_meas.sub hp_ae))) 12 ?_
-    filter_upwards [hdiff_bdd, hY_bdd, hp_bdd] with ω hd hy hp'
-    change ‖p ω - Z ω‖ ≤ 3 at hd
-    have hYp : ‖Y ω - p ω‖ ≤ 2 := (norm_sub_le _ _).trans (by linarith)
-    rw [norm_mul, norm_mul, Real.norm_ofNat]
-    nlinarith [norm_nonneg (p ω - Z ω), norm_nonneg (Y ω - p ω)]
+    exact ((hY_int.sub hp_int).bdd_mul (hp_ae.sub hZ_ae) hdiff_bdd).const_mul 2
   have horth : ∫ ω, (p ω - Z ω) * (Y ω - p ω) ∂μ = 0 := by
-    have hpull := condExp_stronglyMeasurable_mul_of_bound hm hdiff_meas (hY_int.sub hp_int) 3 hdiff_bdd
+    have hpull := condExp_stronglyMeasurable_mul_of_bound hm hdiff_meas (hY_int.sub hp_int) (B + D) hdiff_bdd
     have hsub : μ[Y - p | m] =ᵐ[μ] p - μ[p | m] := condExp_sub hY_int hp_int m
     have hidem : μ[p | m] = p := condExp_of_stronglyMeasurable hm hp_meas hp_int
     have hzero : μ[(p - Z) * (Y - p) | m] =ᵐ[μ] 0 := by
@@ -1567,13 +1373,13 @@ section BoundedPrecisionBayesianAgreement
 variable {X : Type*} {mX : MeasurableSpace X} {μ : Measure X} [IsProbabilityMeasure μ]
 
 /-- **L² Upward Martingale Convergence for Bounded Random Variables (`tendsto_l2_condExp_filtration`)**:
-for any filtration `ℱ : Filtration ℕ mX` and bounded `Y` (`‖Y‖ ≤ 1` a.e.), the mean-square residual
+for any filtration `ℱ : Filtration ℕ mX` and bounded `Y` (`‖Y‖ ≤ B` a.e.), the mean-square residual
 `∫ (μ[Y | ⨆ k, ℱ k] - μ[Y | ℱ n])² dμ` converges to `0` as `n → ∞`. -/
-theorem tendsto_l2_condExp_filtration (ℱ : Filtration ℕ mX) {Y : X → ℝ}
-    (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1) :
+theorem tendsto_l2_condExp_filtration (ℱ : Filtration ℕ mX) {Y : X → ℝ} {B : ℝ}
+    (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B) :
     Tendsto (fun n => ∫ ω, (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2 ∂μ) atTop (𝓝 0) := by
   have hm : (⨆ k, ℱ k) ≤ mX := iSup_le fun k => ℱ.le k
-  have hp_bdd : ∀ᵐ ω ∂μ, ‖μ[Y | ⨆ k, ℱ k] ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
+  have hp_bdd : ∀ᵐ ω ∂μ, ‖μ[Y | ⨆ k, ℱ k] ω‖ ≤ B := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
   have hconv : ∀ᵐ ω ∂μ,
       Tendsto (fun n => (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2) atTop (𝓝 0) := by
     filter_upwards [tendsto_ae_condExp (ℱ := ℱ) Y] with ω hω
@@ -1582,48 +1388,38 @@ theorem tendsto_l2_condExp_filtration (ℱ : Filtration ℕ mX) {Y : X → ℝ}
       (fun ω => (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2) μ :=
     fun n => (((stronglyMeasurable_condExp.mono hm).sub
       (stronglyMeasurable_condExp.mono (ℱ.le n))).pow 2).aestronglyMeasurable
-  have hbound_n : ∀ n, ∀ᵐ ω ∂μ, ‖(μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2‖ ≤ 4 := fun n => by
+  have hbound_n : ∀ n, ∀ᵐ ω ∂μ, ‖(μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2‖ ≤ (B + B) ^ 2 := fun n => by
     filter_upwards [hp_bdd, ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ n) hY_bdd] with ω h1 h2
-    have hd : |μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω| ≤ 2 := by
+    have hd : |μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω| ≤ B + B := by
       rw [← Real.norm_eq_abs]; exact (norm_sub_le _ _).trans (by linarith)
     rw [Real.norm_eq_abs, abs_pow]
-    nlinarith [abs_nonneg (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω)]
-  simpa using tendsto_integral_of_dominated_convergence (fun _ => (4 : ℝ)) hmeas_n
-    (integrable_const 4) hbound_n hconv
+    exact pow_le_pow_left₀ (abs_nonneg _) hd 2
+  simpa using tendsto_integral_of_dominated_convergence (fun _ => (B + B) ^ 2) hmeas_n
+    (integrable_const _) hbound_n hconv
 
-private theorem integral_sq_sub_le_of_ae_abs_le {f g : X → ℝ} {δ : ℝ} (hδ1 : δ ≤ 1)
+private theorem integral_sq_sub_le_of_ae_abs_le {f g : X → ℝ} {δ : ℝ}
     (hf : AEStronglyMeasurable f μ) (hg : AEStronglyMeasurable g μ)
     (herr : ∀ᵐ ω ∂μ, |g ω - f ω| ≤ δ) :
     ∫ ω, (f ω - g ω) ^ 2 ∂μ ≤ δ ^ 2 := by
-  calc ∫ ω, (f ω - g ω) ^ 2 ∂μ
-      ≤ ∫ _ : X, δ ^ 2 ∂μ := by
-        refine integral_mono_ae ?_ (integrable_const _) ?_
-        · refine Integrable.of_bound ((hf.sub hg).pow 2) 1 ?_
-          filter_upwards [herr] with ω h
-          have h1 : |g ω - f ω| ≤ 1 := h.trans hδ1
-          rw [Real.norm_eq_abs, abs_pow, abs_sub_comm]
-          nlinarith [abs_nonneg (g ω - f ω)]
-        · filter_upwards [herr] with ω h
-          rw [← sq_abs, abs_sub_comm]
-          nlinarith [abs_nonneg (g ω - f ω)]
-    _ = δ ^ 2 := by simp
+  have hsq : ∀ᵐ ω ∂μ, ‖(f ω - g ω) ^ 2‖ ≤ δ ^ 2 := by
+    filter_upwards [herr] with ω h
+    rw [Real.norm_eq_abs, abs_pow, abs_sub_comm]
+    exact pow_le_pow_left₀ (abs_nonneg _) h 2
+  exact le_trans (integral_mono_ae (Integrable.of_bound ((hf.sub hg).pow 2) _ hsq)
+    (integrable_const (δ ^ 2)) (hsq.mono fun _ h => (le_abs_self _).trans h)) (by simp)
 
 omit [IsProbabilityMeasure μ] in
-private theorem ae_norm_le_two_of_err {p q : X → ℝ} {δ : ℝ} (hδ1 : δ ≤ 1)
-    (hp : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ 1) (herr : ∀ᵐ ω ∂μ, |q ω - p ω| ≤ δ) :
-    ∀ᵐ ω ∂μ, ‖q ω‖ ≤ 2 := by
-  filter_upwards [herr, hp] with ω he h1
-  have he1 : ‖q ω - p ω‖ ≤ 1 := by rw [Real.norm_eq_abs]; exact he.trans hδ1
-  calc ‖q ω‖ = ‖(q ω - p ω) + p ω‖ := by ring_nf
-    _ ≤ ‖q ω - p ω‖ + ‖p ω‖ := norm_add_le _ _
-    _ ≤ 1 + 1 := add_le_add he1 h1
-    _ = 2 := by norm_num
+private theorem ae_norm_le_of_error {p q : X → ℝ} {B δ : ℝ}
+    (hp : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ B) (herr : ∀ᵐ ω ∂μ, |q ω - p ω| ≤ δ) :
+    ∀ᵐ ω ∂μ, ‖q ω‖ ≤ δ + B := by
+  filter_upwards [herr, hp] with ω he h
+  simpa using (norm_add_le (q ω - p ω) (p ω)).trans (add_le_add he h)
 
-private theorem integral_sq_sub_le_three_mul {a b p q : X → ℝ}
+private theorem integral_sq_sub_le_three_mul {a b p q : X → ℝ} {B D : ℝ}
     (ha : AEStronglyMeasurable a μ) (hb : AEStronglyMeasurable b μ)
     (hp : AEStronglyMeasurable p μ) (hq : AEStronglyMeasurable q μ)
-    (ha_bdd : ∀ᵐ ω ∂μ, ‖a ω‖ ≤ 1) (hb_bdd : ∀ᵐ ω ∂μ, ‖b ω‖ ≤ 1)
-    (hp_bdd : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ 1) (hq_bdd : ∀ᵐ ω ∂μ, ‖q ω‖ ≤ 2) :
+    (ha_bdd : ∀ᵐ ω ∂μ, ‖a ω‖ ≤ B) (hb_bdd : ∀ᵐ ω ∂μ, ‖b ω‖ ≤ B)
+    (hp_bdd : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ B) (hq_bdd : ∀ᵐ ω ∂μ, ‖q ω‖ ≤ D) :
     ∫ ω, (a ω - b ω) ^ 2 ∂μ ≤
       3 * (∫ ω, (b ω - q ω) ^ 2 ∂μ + ∫ ω, (p ω - q ω) ^ 2 ∂μ + ∫ ω, (a ω - p ω) ^ 2 ∂μ) := by
   have hint_ab := integrable_sq_sub_of_ae_bdd ha hb ha_bdd hb_bdd
@@ -1645,57 +1441,54 @@ private theorem integral_sq_sub_le_three_mul {a b p q : X → ℝ}
 
 /-- **Quantitative Bounded-Precision Bayesian Agreement (`l2_disagreement_le_of_bounded_precision_reports`)**:
 Let `ℱ_A, ℱ_B : Filtration ℕ mX` be two Bayesian observers' growing information filtrations on a
-probability space `(X, mX, μ)`, and let `E : Set X` be a measurable event (`Y = E.indicator 1`).
+probability space `(X, mX, μ)`, and let `Y` be a bounded real random variable.
 Suppose at each round `n`, Alice broadcasts a bounded-precision posterior report `q_A n` (`ℱ_A n`-measurable,
 heard by Bob at `ℱ_B (n + 1)`) and Bob broadcasts `q_B n` (`ℱ_B n`-measurable, heard by Alice at
-`ℱ_A (n + 1)`), with quantization error `|q_A n - μ[Y | ℱ_A n]| ≤ δ` and `|q_B n - μ[Y | ℱ_B n]| ≤ δ`
-(`0 ≤ δ ≤ 1`). Then their asymptotic posteriors `p_A_∞ = μ[Y | ⨆ n, ℱ_A n]` and
+`ℱ_A (n + 1)`), with quantization error `|q_A n - μ[Y | ℱ_A n]| ≤ δ` and `|q_B n - μ[Y | ℱ_B n]| ≤ δ`.
+Then their asymptotic posteriors `p_A_∞ = μ[Y | ⨆ n, ℱ_A n]` and
 `p_B_∞ = μ[Y | ⨆ n, ℱ_B n]` satisfy:
 `∫ ω, (p_A_∞ ω - p_B_∞ ω) ^ 2 ∂μ ≤ 9 * δ ^ 2`. -/
 theorem l2_disagreement_le_of_bounded_precision_reports
-    (ℱ_A ℱ_B : Filtration ℕ mX) {E : Set X} (hE : MeasurableSet E)
-    (q_A q_B : ℕ → X → ℝ) {δ : ℝ} (hδ1 : δ ≤ 1)
+    (ℱ_A ℱ_B : Filtration ℕ mX) {Y : X → ℝ} {B : ℝ}
+    (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B)
+    (q_A q_B : ℕ → X → ℝ) {δ : ℝ}
     (hqA_self : ∀ n, StronglyMeasurable[ℱ_A n] (q_A n))
     (hqA_hear : ∀ n, StronglyMeasurable[ℱ_B (n + 1)] (q_A n))
     (hqB_self : ∀ n, StronglyMeasurable[ℱ_B n] (q_B n))
     (hqB_hear : ∀ n, StronglyMeasurable[ℱ_A (n + 1)] (q_B n))
-    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω| ≤ δ)
-    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω| ≤ δ) :
-    ∫ ω, (μ[E.indicator (1 : X → ℝ) | ⨆ n, ℱ_A n] ω -
-        μ[E.indicator (1 : X → ℝ) | ⨆ n, ℱ_B n] ω) ^ 2 ∂μ ≤
+    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[Y | ℱ_A n] ω| ≤ δ)
+    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[Y | ℱ_B n] ω| ≤ δ) :
+    ∫ ω, (μ[Y | ⨆ n, ℱ_A n] ω -
+        μ[Y | ⨆ n, ℱ_B n] ω) ^ 2 ∂μ ≤
       9 * δ ^ 2 := by
-  set Y : X → ℝ := E.indicator (1 : X → ℝ)
   have hmA : (⨆ n, ℱ_A n) ≤ mX := iSup_le fun n => ℱ_A.le n
   have hmB : (⨆ n, ℱ_B n) ≤ mX := iSup_le fun n => ℱ_B.le n
   set pA_inf := μ[Y | ⨆ n, ℱ_A n]
   set pB_inf := μ[Y | ⨆ n, ℱ_B n]
-  have hY_meas : AEStronglyMeasurable Y μ :=
-    ((stronglyMeasurable_const (b := (1 : ℝ))).indicator hE).aestronglyMeasurable
-  have hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1 := ae_of_all _ fun ω => by by_cases h : ω ∈ E <;> simp [Y, h]
   let e : ℕ → ℝ := fun n =>
     ∫ ω, (pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2 ∂μ + ∫ ω, (pB_inf ω - μ[Y | ℱ_B n] ω) ^ 2 ∂μ
   have he_tendsto : Tendsto e atTop (𝓝 0) := by
     simpa [e, pA_inf, pB_inf] using
       (tendsto_l2_condExp_filtration ℱ_A hY_bdd).add (tendsto_l2_condExp_filtration ℱ_B hY_bdd)
   have hstep : ∀ n : ℕ, ∫ ω, (pA_inf ω - pB_inf ω) ^ 2 ∂μ ≤ 6 * e n + 9 * δ ^ 2 := fun n => by
-    have hpAn_bdd1 : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_A n] ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
-    have hpBn_bdd1 : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_B n] ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
-    have hqA_bdd := ae_norm_le_two_of_err hδ1 hpAn_bdd1 (hqA_err n)
-    have hqB_bdd := ae_norm_le_two_of_err hδ1 hpBn_bdd1 (hqB_err n)
+    have hpAn_bdd1 : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_A n] ω‖ ≤ B := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
+    have hpBn_bdd1 : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_B n] ω‖ ≤ B := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
+    have hqA_bdd := ae_norm_le_of_error hpAn_bdd1 (hqA_err n)
+    have hqB_bdd := ae_norm_le_of_error hpBn_bdd1 (hqB_err n)
     have hPyth1 := pythagoras_condExp_bounded hmB hY_meas hY_bdd
       ((hqA_hear n).mono (le_iSup ℱ_B (n + 1))) hqA_bdd
     have hPyth2 := pythagoras_condExp_bounded (ℱ_A.le n) hY_meas hY_bdd (hqA_self n) hqA_bdd
     have hPyth3 := pythagoras_condExp_bounded hmA hY_meas hY_bdd
-      (stronglyMeasurable_condExp.mono (le_iSup ℱ_A n)) (hpAn_bdd1.mono fun _ h => by linarith)
+      (stronglyMeasurable_condExp.mono (le_iSup ℱ_A n)) hpAn_bdd1
     have hPyth4 := pythagoras_condExp_bounded hmA hY_meas hY_bdd
       ((hqB_hear n).mono (le_iSup ℱ_A (n + 1))) hqB_bdd
     have hPyth5 := pythagoras_condExp_bounded (ℱ_B.le n) hY_meas hY_bdd (hqB_self n) hqB_bdd
     have hPyth6 := pythagoras_condExp_bounded hmB hY_meas hY_bdd
-      (stronglyMeasurable_condExp.mono (le_iSup ℱ_B n)) (hpBn_bdd1.mono fun _ h => by linarith)
-    have herrA_sq := integral_sq_sub_le_of_ae_abs_le hδ1
+      (stronglyMeasurable_condExp.mono (le_iSup ℱ_B n)) hpBn_bdd1
+    have herrA_sq := integral_sq_sub_le_of_ae_abs_le
       (stronglyMeasurable_condExp.mono (ℱ_A.le n)).aestronglyMeasurable
       ((hqA_self n).mono (ℱ_A.le n)).aestronglyMeasurable (hqA_err n)
-    have herrB_sq := integral_sq_sub_le_of_ae_abs_le hδ1
+    have herrB_sq := integral_sq_sub_le_of_ae_abs_le
       (stronglyMeasurable_condExp.mono (ℱ_B.le n)).aestronglyMeasurable
       ((hqB_self n).mono (ℱ_B.le n)).aestronglyMeasurable (hqB_err n)
     have hnonneg_B : 0 ≤ ∫ ω, (pA_inf ω - q_B n ω) ^ 2 ∂μ := integral_nonneg fun _ => sq_nonneg _
@@ -1718,30 +1511,29 @@ theorem l2_disagreement_le_of_bounded_precision_reports
 (`ae_no_i_o_disagreement_of_refining_reports`)**:
 If at round `n` Alice and Bob exchange finite-bit posterior reports of precision `δ n → 0`
 (for example, `(n + 1)`-bit dyadic truncations `⌊2^{n+1} p⌋ / 2^{n+1}` with `δ n = 2^{-(n+1)}`),
-then for `μ`-almost every `ω`, `|μ[E.indicator 1 | ℱ_A n] ω - μ[E.indicator 1 | ℱ_B n] ω| → 0`,
+then for `μ`-almost every `ω`, `|μ[Y | ℱ_A n] ω - μ[Y | ℱ_B n] ω| → 0`,
 and for every `ε > 0`, they **cannot disagree by `≥ ε` infinitely often**. -/
 theorem ae_no_i_o_disagreement_of_refining_reports
-    (ℱ_A ℱ_B : Filtration ℕ mX) {E : Set X} (hE : MeasurableSet E)
+    (ℱ_A ℱ_B : Filtration ℕ mX) {Y : X → ℝ} {B : ℝ}
+    (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B)
     (q_A q_B : ℕ → X → ℝ) (δ : ℕ → ℝ) (hδ_lim : Tendsto δ atTop (𝓝 0))
     (hqA_self : ∀ n, StronglyMeasurable[ℱ_A n] (q_A n))
     (hqA_hear : ∀ n, StronglyMeasurable[ℱ_B (n + 1)] (q_A n))
     (hqB_self : ∀ n, StronglyMeasurable[ℱ_B n] (q_B n))
     (hqB_hear : ∀ n, StronglyMeasurable[ℱ_A (n + 1)] (q_B n))
-    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω| ≤ δ n)
-    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω| ≤ δ n) :
+    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[Y | ℱ_A n] ω| ≤ δ n)
+    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[Y | ℱ_B n] ω| ≤ δ n) :
     ∀ᵐ ω ∂μ,
       Tendsto (fun n =>
-        |μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω|)
+        |μ[Y | ℱ_A n] ω - μ[Y | ℱ_B n] ω|)
         atTop (𝓝 0) ∧
       ∀ {ε : ℝ}, 0 < ε →
         ¬ ∃ᶠ n in atTop,
-          ε ≤ |μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω| := by
-  set Y : X → ℝ := E.indicator (1 : X → ℝ)
+          ε ≤ |μ[Y | ℱ_A n] ω - μ[Y | ℱ_B n] ω| := by
   have hmA : (⨆ n, ℱ_A n) ≤ mX := iSup_le fun n => ℱ_A.le n
   have hmB : (⨆ n, ℱ_B n) ≤ mX := iSup_le fun n => ℱ_B.le n
   set pA_inf := μ[Y | ⨆ n, ℱ_A n]
   set pB_inf := μ[Y | ⨆ n, ℱ_B n]
-  have hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1 := ae_of_all _ fun ω => by by_cases h : ω ∈ E <;> simp [Y, h]
   have hint_sq := integrable_sq_sub_of_ae_bdd
     ((stronglyMeasurable_condExp (m := ⨆ n, ℱ_A n)).mono hmA).aestronglyMeasurable
     ((stronglyMeasurable_condExp (m := ⨆ n, ℱ_B n)).mono hmB).aestronglyMeasurable
@@ -1750,9 +1542,8 @@ theorem ae_no_i_o_disagreement_of_refining_reports
     refine le_antisymm ?_ (integral_nonneg fun _ => sq_nonneg _)
     refine le_of_forall_pos_lt_add fun η hη => ?_
     rw [zero_add]
-    set r := min 1 (Real.sqrt (η / 10))
-    have hr_pos : 0 < r := lt_min zero_lt_one (Real.sqrt_pos.2 (by positivity))
-    have hr1 : r ≤ 1 := min_le_left _ _
+    set r := Real.sqrt (η / 10)
+    have hr_pos : 0 < r := Real.sqrt_pos.2 (by positivity)
     obtain ⟨N, hN⟩ := (hδ_lim.eventually (gt_mem_nhds hr_pos)).exists_forall_of_atTop
     let shiftA : Filtration ℕ mX :=
       { seq := fun k => ℱ_A (N + k)
@@ -1768,8 +1559,8 @@ theorem ae_no_i_o_disagreement_of_refining_reports
     have hiSupB' : (⨆ k, shiftB k) = ⨆ n, ℱ_B n :=
       le_antisymm (iSup_le fun k => le_iSup ℱ_B (N + k))
         (iSup_le fun n => (ℱ_B.mono (Nat.le_add_left n N)).trans (le_iSup shiftB n))
-    have hle := l2_disagreement_le_of_bounded_precision_reports (μ := μ) shiftA shiftB hE
-      (fun k => q_A (N + k)) (fun k => q_B (N + k)) hr1
+    have hle := l2_disagreement_le_of_bounded_precision_reports (μ := μ) shiftA shiftB hY_meas hY_bdd
+      (fun k => q_A (N + k)) (fun k => q_B (N + k)) (δ := r)
       (fun k => hqA_self (N + k))
       (fun k => by simpa [shiftB, Nat.add_assoc] using hqA_hear (N + k))
       (fun k => hqB_self (N + k))
@@ -1777,10 +1568,7 @@ theorem ae_no_i_o_disagreement_of_refining_reports
       (fun k => (hqA_err (N + k)).mono fun ω h => h.trans (hN (N + k) (Nat.le_add_right N k)).le)
       (fun k => (hqB_err (N + k)).mono fun ω h => h.trans (hN (N + k) (Nat.le_add_right N k)).le)
     rw [hiSupA', hiSupB'] at hle
-    have hr_sq : r ^ 2 ≤ η / 10 := by
-      calc r ^ 2 ≤ Real.sqrt (η / 10) ^ 2 :=
-            pow_le_pow_left₀ hr_pos.le (min_le_right _ _) 2
-        _ = η / 10 := Real.sq_sqrt (by positivity)
+    have hr_sq : r ^ 2 = η / 10 := Real.sq_sqrt (by positivity)
     linarith
   have hae_eq : (fun ω => (pA_inf ω - pB_inf ω) ^ 2) =ᵐ[μ] 0 :=
     (integral_eq_zero_iff_of_nonneg (fun _ => sq_nonneg _) hint_sq).1 hL2_zero
@@ -1796,44 +1584,207 @@ theorem ae_no_i_o_disagreement_of_refining_reports
 
 end BoundedPrecisionBayesianAgreement
 
-/-- **Negative Test (`private_filtrations_disagree_without_reports`)**: without public report
+namespace OntologicalWorld
+
+/-- Round `n` reveals the integer part of the posterior in units of `2^(-(n+1))`. -/
+noncomputable def dyadicReport (n : ℕ) (p : ℝ) : ℝ :=
+  ⌊(2 : ℝ) ^ (n + 1) * p⌋ / (2 : ℝ) ^ (n + 1)
+
+private theorem measurable_dyadicReport (n : ℕ) : Measurable (dyadicReport n) := by
+  unfold dyadicReport
+  fun_prop
+
+theorem dyadicReport_error (n : ℕ) (p : ℝ) :
+    |dyadicReport n p - p| ≤ (2⁻¹ : ℝ) ^ (n + 1) := by
+  let d := (2 : ℝ) ^ (n + 1)
+  have hd : 0 < d := by positivity
+  change |(⌊d * p⌋ : ℝ) / d - p| ≤ _
+  rw [inv_pow, abs_sub_comm, abs_of_nonneg (sub_nonneg.2 ((div_le_iff₀ hd).2 (by
+    simpa [mul_comm] using Int.floor_le (d * p)))), ← one_div,
+    sub_div' hd.ne', div_le_div_iff_of_pos_right hd]
+  linarith [Int.lt_floor_add_one (d * p), mul_comm d p]
+
+private abbrev Information := Set.Iic (inferInstance : MeasurableSpace Tape)
+
+/-- The σ-algebra generated by the finite private readout after `n` input bits. -/
+def signalInformation (T : MonoMachine Bool) (n : ℕ) : Set.Iic (inferInstance : MeasurableSpace Tape) :=
+  ⟨MeasurableSpace.comap (fun ω : Tape => T.run (ω.take n)) ⊤,
+    fun _ ⟨s, _, hs⟩ => hs ▸ measurableSet_take_mem n (T.run ⁻¹' s)⟩
+
+private noncomputable def report (Y : Tape → ℝ) (n : ℕ) (m : Information) : Tape → ℝ :=
+  dyadicReport n ∘ tapeMeasure[Y | m.val]
+
+private theorem report_measurable (Y : Tape → ℝ) (n : ℕ) (m : Information) :
+    Measurable[m.val] (report Y n m) :=
+  (measurable_dyadicReport n).comp stronglyMeasurable_condExp.measurable
+
+private noncomputable def heard (Y : Tape → ℝ) (n : ℕ) (m : Information) : Information :=
+  ⟨MeasurableSpace.comap (report Y n m) inferInstance,
+    (report_measurable Y n m).comap_le.trans m.2⟩
+
+variable {Ω : Type} [Primcodable Ω] (O : OntologicalWorld Ω)
+
+/-- Each observer retains its past, reads its next private machine output and hears the other's
+previous dyadic report. The common state space is the driving tape. -/
+private noncomputable def information (Y : Tape → ℝ) : ℕ → Bool → Information
+  | 0, b => signalInformation (if b then O.aliceMachine else O.bobMachine) 1
+  | n + 1, b => (information Y n b ⊔
+      signalInformation (if b then O.aliceMachine else O.bobMachine) (n + 2)) ⊔
+      heard Y n (information Y n (!b))
+
+/-- Information available after each private reading and public exchange. -/
+noncomputable def reportFiltration (Y : Tape → ℝ) (b : Bool) : Filtration ℕ (inferInstance : MeasurableSpace Tape) where
+  seq n := (O.information Y n b).val
+  mono' := monotone_nat_of_le_succ fun _ => (le_sup_left.trans le_sup_left)
+  le' n := (O.information Y n b).2
+
+/-- Agreement with both private readouts and an explicit exchange protocol. -/
+theorem ae_agreement_dyadicReports {Y : Tape → ℝ} {B : ℝ}
+    (hY : AEStronglyMeasurable Y tapeMeasure) (hb : ∀ᵐ ω ∂tapeMeasure, ‖Y ω‖ ≤ B) :
+    ∀ᵐ ω ∂tapeMeasure, Tendsto (fun n =>
+      |tapeMeasure[Y | O.reportFiltration Y true n] ω -
+        tapeMeasure[Y | O.reportFiltration Y false n] ω|) atTop (𝓝 0) := by
+  let q := fun b n => report Y n (O.information Y n b)
+  have self (b n) : StronglyMeasurable[O.reportFiltration Y b n] (q b n) :=
+    (report_measurable _ _ _).stronglyMeasurable
+  have hear (b : Bool) (n : ℕ) : StronglyMeasurable[O.reportFiltration Y (!b) (n+1)] (q b n) := by
+    apply Measurable.stronglyMeasurable
+    apply Measurable.of_comap_le
+    change (heard Y n (O.information Y n b)).val ≤ (_ ⊔ _) ⊔ (heard Y n (O.information Y n (!(!b)))).val
+    simp only [Bool.not_not]
+    exact le_sup_right
+  have err (b n) : ∀ᵐ ω ∂tapeMeasure,
+      |q b n ω - tapeMeasure[Y | O.reportFiltration Y b n] ω| ≤ (2⁻¹ : ℝ) ^ (n+1) :=
+    ae_of_all _ fun _ => dyadicReport_error n _
+  have lim : Tendsto (fun n : ℕ => (2⁻¹ : ℝ) ^ (n+1)) atTop (𝓝 0) := by
+    simpa [pow_succ] using (tendsto_pow_atTop_nhds_zero_of_lt_one
+      (by norm_num : 0 ≤ (2⁻¹ : ℝ)) (by norm_num)).mul_const (2⁻¹ : ℝ)
+  exact (ae_no_i_o_disagreement_of_refining_reports _ _ hY hb (q true) (q false) _ lim
+    (self true) (hear true) (self false) (hear false) (err true) (err false)).mono fun _ h => h.1
+
+end OntologicalWorld
+
+/-- Alice observes the first bit repeatedly. Bob observes the independent tail of the driving tape. -/
+def splitSignalWorld : OntologicalWorld Bool where
+  world := ⟨id, fun _ _ h => h, Computable.id⟩
+  alice p := p.map fun _ => p.headD false
+  alice_mono := by
+    rintro (_ | ⟨b,p⟩) _ ⟨t,rfl⟩
+    · exact List.nil_prefix
+    · simp [List.map_append]
+      rw [List.replicate_add]
+      exact List.prefix_append _ _
+  alice_comp := by computable_tac
+  locateB := List.drop 1
+  locateB_mono := fun _ _ h => h.drop 1
+  locateB_comp := by computable_tac
+
+/-- Each private channel distinguishes a pair of histories the other identifies. -/
+theorem splitSignalWorld_private_signals :
+    splitSignalWorld.alice [false,false] = splitSignalWorld.alice [false,true] ∧
+    splitSignalWorld.locateB [false,false] ≠ splitSignalWorld.locateB [false,true] ∧
+    splitSignalWorld.locateB [false,false] = splitSignalWorld.locateB [true,false] ∧
+    splitSignalWorld.alice [false,false] ≠ splitSignalWorld.alice [true,false] := by decide
+
+theorem splitSignalWorld_dyadic_agreement {Y : Tape → ℝ} {B : ℝ}
+    (hY : AEStronglyMeasurable Y tapeMeasure) (hb : ∀ᵐ ω ∂tapeMeasure, ‖Y ω‖ ≤ B) :
+    ∀ᵐ ω ∂tapeMeasure, Tendsto (fun n =>
+      |tapeMeasure[Y | splitSignalWorld.reportFiltration Y true n] ω -
+        tapeMeasure[Y | splitSignalWorld.reportFiltration Y false n] ω|) atTop (𝓝 0) :=
+  splitSignalWorld.ae_agreement_dyadicReports hY hb
+
+open OntologicalWorld (signalInformation)
+
+private theorem splitSignalWorld_take (ω : Tape) (n : ℕ) :
+    ω.take (n + 1) = ω 0 :: (Tape.shift 1 ω).take n := by
+  rw [Nat.add_comm, Tape.take_add]
+  rfl
+
+/-- Bob's finite tail reading is independent of the first bit, at every round. -/
+private theorem splitSignalWorld_bob_indep (n : ℕ) :
+    Indep (prefixFiltration 1) (signalInformation splitSignalWorld.bobMachine (n + 1)).val tapeMeasure := by
+  rw [Indep_iff]
+  rintro A _ hA ⟨Q, _, rfl⟩
+  obtain ⟨P, rfl⟩ := measurableSet_prefixFiltration_iff.1 hA
+  let S := {ω : Tape | ω.take n ∈ Q}
+  have hS : MeasurableSet S := measurableSet_take_mem n Q
+  have hb : (fun ω : Tape => splitSignalWorld.bobMachine.run (ω.take (n + 1))) ⁻¹' Q =
+      Tape.shift 1 ⁻¹' S := by
+    ext ω
+    change (ω.take (n + 1)).drop 1 ∈ Q ↔ _
+    rw [splitSignalWorld_take]
+    rfl
+  rw [hb, (measurePreserving_shift 1).measure_preimage hS.nullMeasurableSet]
+  exact tapeMeasure_take_mem_and_shift_mem 1 P hS
+
+/-- Every realized finite signal has positive probability. Two measurable versions of a
+posterior on this information therefore agree everywhere if they agree almost surely. -/
+private theorem eq_of_ae_eq_signalInformation (T : MonoMachine Bool) (n : ℕ) {f g : Tape → ℝ}
+    (hf : StronglyMeasurable[(signalInformation T n).val] f)
+    (hg : StronglyMeasurable[(signalInformation T n).val] g) (h : f =ᵐ[tapeMeasure] g) : f = g := by
+  have hd : MeasurableSet[(signalInformation T n).val] {v | f v ≠ g v} := (hf.measurableSet_eq_fun hg).compl
+  obtain ⟨S, _, he⟩ := hd
+  funext ω
+  by_contra hn
+  have hc : {v : Tape | v.take n = ω.take n} ⊆ {v | f v ≠ g v} := by
+    change ω ∈ {v | f v ≠ g v} at hn
+    rw [← he] at hn ⊢
+    intro v hv
+    change T.run (v.take n) ∈ S
+    rwa [show v.take n = ω.take n from hv]
+  have hnull := measure_mono_null hc (ae_iff.1 h)
+  rw [tapeMeasure_take_eq (Tape.length_take ω n)] at hnull
+  exact pow_ne_zero n (by simp) hnull
+
+/-- Without the reports, Alice knows the first bit and Bob retains its fair prior.
+Their posterior gap is exactly one half simultaneously at all rounds. -/
+theorem splitSignalWorld_disagreement_without_reports :
+    let Y := (cyl [true]).indicator (1 : Tape → ℝ)
+    ∀ (ω : Tape) (n : ℕ),
+      |tapeMeasure[Y | (signalInformation splitSignalWorld.aliceMachine (n + 1)).val] ω -
+        tapeMeasure[Y | (signalInformation splitSignalWorld.bobMachine (n + 1)).val] ω| = 1 / 2 := by
+  intro Y ω n
+  let A := signalInformation splitSignalWorld.aliceMachine (n + 1)
+  let B := signalInformation splitSignalWorld.bobMachine (n + 1)
+  have ha : MeasurableSet[A.val] (cyl [true]) := by
+    refine ⟨{xs | xs.head? = some true}, trivial, ?_⟩
+    ext ω
+    change ((ω.take (n + 1)).map (fun _ => (ω.take (n + 1)).headD false)).head? = some true ↔
+      ω.take 1 = [true]
+    rw [splitSignalWorld_take]
+    change some (ω 0) = some true ↔ [ω 0] = [true]
+    simp
+  have hE := measurableSet_cyl [true]
+  have hA : tapeMeasure[Y | A.val] = Y := condExp_of_stronglyMeasurable A.2
+    (stronglyMeasurable_const.indicator ha) ((integrable_const _).indicator hE)
+  have hp : MeasurableSet[prefixFiltration 1] (cyl [true]) :=
+    measurableSet_prefixFiltration_iff.2 ⟨{[true]}, rfl⟩
+  have hB := condExp_indep_eq (prefixFiltration.le 1) B.2
+    (f := Y) (stronglyMeasurable_const.indicator hp) (splitSignalWorld_bob_indep n)
+  have hmean : ∫ ω, Y ω ∂tapeMeasure = 1 / 2 := by
+    change ∫ ω, (cyl [true]).indicator (1 : Tape → ℝ) ω ∂tapeMeasure = _
+    rw [integral_indicator_one hE, measureReal_def, cyl, tapeMeasure_take_eq (p := [true]) rfl]
+    norm_num
+  have hb := eq_of_ae_eq_signalInformation _ _ stronglyMeasurable_condExp stronglyMeasurable_const hB
+  change |tapeMeasure[Y | A.val] ω - tapeMeasure[Y | B.val] ω| = _
+  rw [hA, hb]
+  change |Y ω - ∫ x, Y x ∂tapeMeasure| = _
+  rw [hmean]
+  by_cases hω : ω ∈ cyl [true] <;> norm_num [Y, hω]
+
+/-- **Persistent disagreement (`private_filtrations_disagree_without_reports`)**: without public report
 exchange, two Bayesian observers sharing the exact same prior `tapeMeasure` can permanently disagree
-by `1 / 2` at *every* round `n` along `tapeMeasure`-almost every trajectory. -/
+by `1 / 2` at *every* round `n` along every trajectory. -/
 theorem private_filtrations_disagree_without_reports :
     ∃ (ℱ_A ℱ_B : Filtration ℕ (inferInstance : MeasurableSpace Tape)) (E : Set Tape),
       MeasurableSet E ∧
       ∀ ω : Tape, ∀ n : ℕ,
         |tapeMeasure[E.indicator (1 : Tape → ℝ) | ℱ_A n] ω -
             tapeMeasure[E.indicator (1 : Tape → ℝ) | ℱ_B n] ω| = 1 / 2 := by
-  let ℱ_A : Filtration ℕ (inferInstance : MeasurableSpace Tape) :=
-    { seq := fun _ => prefixFiltration 1
-      mono' := fun _ _ _ => le_rfl
-      le' := fun _ => prefixFiltration.le 1 }
-  let ℱ_B : Filtration ℕ (inferInstance : MeasurableSpace Tape) :=
-    { seq := fun _ => ⊥
-      mono' := fun _ _ _ => le_rfl
-      le' := fun _ => bot_le }
-  let E : Set Tape := cyl [true]
-  have hEm : MeasurableSet E := measurableSet_cyl [true]
-  have hE_f1 : MeasurableSet[prefixFiltration 1] E :=
-    measurableSet_prefixFiltration_iff.2 ⟨{[true]}, rfl⟩
-  have hY_sm : StronglyMeasurable[prefixFiltration 1] (E.indicator (1 : Tape → ℝ)) :=
-    (stronglyMeasurable_const (b := (1 : ℝ))).indicator hE_f1
-  have hY_int : Integrable (E.indicator (1 : Tape → ℝ)) tapeMeasure :=
-    (integrable_const (1 : ℝ)).indicator hEm
-  have hE_prob : tapeMeasure.real E = 1 / 2 := by
-    rw [measureReal_def, show E = {ω : Tape | ω.take 1 = [true]} from rfl,
-      tapeMeasure_take_eq (by simp)]
-    norm_num
-  refine ⟨ℱ_A, ℱ_B, E, hEm, fun ω n => ?_⟩
-  have hA : tapeMeasure[E.indicator (1 : Tape → ℝ) | ℱ_A n] = E.indicator (1 : Tape → ℝ) :=
-    condExp_of_stronglyMeasurable (prefixFiltration.le 1) hY_sm hY_int
-  have hB : tapeMeasure[E.indicator (1 : Tape → ℝ) | ℱ_B n] = fun _ => (1 / 2 : ℝ) := by
-    rw [show ℱ_B n = ⊥ from rfl, condExp_bot, integral_indicator_one hEm, hE_prob]
-  rw [congrFun hA ω, congrFun hB ω]
-  by_cases hω : ω ∈ E
-  · simp [hω]; norm_num
-  · simp [hω]
+  let first (T : MonoMachine Bool) : Filtration ℕ (inferInstance : MeasurableSpace Tape) :=
+    ⟨fun _ => (signalInformation T 1).val, monotone_const, fun _ => (signalInformation T 1).2⟩
+  exact ⟨first splitSignalWorld.aliceMachine, first splitSignalWorld.bobMachine, cyl [true],
+    measurableSet_cyl _, fun ω _ => splitSignalWorld_disagreement_without_reports ω 0⟩
 
 end IntersubjectiveCommunication
 
@@ -1856,3 +1807,6 @@ end SOA.Embedded
 #print axioms SOA.Embedded.l2_disagreement_le_of_bounded_precision_reports
 #print axioms SOA.Embedded.ae_no_i_o_disagreement_of_refining_reports
 #print axioms SOA.Embedded.private_filtrations_disagree_without_reports
+#print axioms SOA.Embedded.OntologicalWorld.ae_agreement_dyadicReports
+#print axioms SOA.Embedded.splitSignalWorld_disagreement_without_reports
+#print axioms SOA.Embedded.splitSignalWorld_dyadic_agreement

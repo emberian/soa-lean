@@ -75,6 +75,19 @@ convergence statement commonly use (one or another of them).
 
 open Finset Filter Topology
 
+/-- Dividing each coordinate by the total cancels a common nonzero asymptotic scale. -/
+theorem tendsto_proportions_of_scaled {T : Type*} [Fintype T] {z : ℕ → T → ℝ} {w : T → ℝ} {r c : ℝ}
+    (hr : r ≠ 0) (hc : c ≠ 0) (hw : ∑ s, w s ≠ 0)
+    (hz : ∀ s, Tendsto (fun n => z n s / r ^ n) atTop (𝓝 (c * w s))) (t : T) :
+    Tendsto (fun n => z n t / ∑ s, z n s) atTop (𝓝 (w t / ∑ s, w s)) := by
+  have hden := tendsto_finsetSum univ fun s _ => hz s
+  rw [← mul_sum] at hden
+  have hdiv := (hz t).div hden (mul_ne_zero hc hw)
+  rw [mul_div_mul_left _ _ hc] at hdiv
+  exact hdiv.congr fun n => by
+    simp only [Pi.div_apply, ← sum_div]
+    exact div_div_div_cancel_right₀ (pow_ne_zero n hr) _ _
+
 namespace Matrix
 
 variable {n : Type*} [Fintype n] [DecidableEq n] {A : Matrix n n ℝ}
@@ -569,6 +582,15 @@ theorem IsPrimitive.tendsto_pow [Nonempty n] (hA : A.IsPrimitive) (h : A.IsPerro
   have : vecMulVec v w = vecMulVec v₀ w₀ := by
     rw [hv, hw, smul_vecMulVec, vecMulVec_smul, smul_smul, mul_comm, h1, one_smul]
   rwa [this]
+
+/-- A scaled row-vector orbit converges to the left Perron vector with amplitude
+given by its pairing with the right Perron vector. -/
+theorem IsPrimitive.tendsto_smul_vecMul_pow [Nonempty n] (hA : A.IsPrimitive)
+    (h : A.IsPerronTriple r v w) (x : n → ℝ) :
+    Tendsto (fun k : ℕ => (r ^ k)⁻¹ • (x ᵥ* A ^ k)) atTop (𝓝 ((x ⬝ᵥ v) • w)) := by
+  simpa only [Function.comp_def, id, vecMul_vecMulVec, vecMul_smul] using
+    (((continuous_const : Continuous fun _ : Matrix n n ℝ => x).matrix_vecMul continuous_id).tendsto _).comp
+      (hA.tendsto_pow h)
 
 /-- **Geometric simplicity**: every eigenvector of a primitive matrix for its Perron root is a
 multiple of the Perron vector. -/

@@ -1,6 +1,5 @@
 import SOA.Agency.Chronological
 import SOA.Agency.SelectedBits
-import SOA.Solomonoff.Tactic
 
 set_option autoImplicit false
 
@@ -23,20 +22,19 @@ et al. (*Self-Predictive Universal AI*, NeurIPS 2023) and Meulemans, Nasser, Hut
      `chronDominates_envMixture_ξAI`).
 
 2. **Solomonoff Normalisation Rescues Deterministic Embedded Learning (`2505.17882` Theorem 11)**:
-   * `Universal.tendsto_normJointEnv_det_env`: for *every* universal monotone machine `U`, *every*
-     deterministic lower-semicomputable chronological measure `μ` on `Bool`, and *every* infinite
-     action stream `a : ℕ → Bool` (including uncomputable or adversarial action streams), the
-     one-step percept prediction of `normJointEnv U` along the `μ`-generated trajectory converges
-     to `1` as `t → ∞`.
+   * `tendsto_normJointEnv_det_env`: for *every* universal monotone machine `U`, *every*
+     deterministic lower-semicomputable chronological measure `μ` over a nonempty finite
+     encodable alphabet, and every action stream, there is a unique percept trajectory of
+     mass one. The normalised one-step prediction along it converges to one.
 
 3. **Adversarial & ML-Random Failure of Unnormalised Joint AIXI (`2505.17882` Theorems 6, 7, 8)**:
-   * `Universal.exists_echo_not_tendsto_cond` (**Theorem 6**): for *every* universal `U`, along the
+   * `exists_echo_not_tendsto_cond` (**Theorem 6**): for *every* universal `U`, along the
      echo-doubled tape `echoTape (hmSeq U)` (`ω (2*n + 1) = ω (2*n)` with Martin-Löf random action
      stream `hmSeq U`), `cond U (ω.take (2*n + 1)) [ω (2*n + 1)]` fails to converge to `1`.
-   * `Universal.exists_mlRandom_tendsto_jointEnv_echo_zero` (**Theorem 7**): for *every* universal
+   * `exists_mlRandom_tendsto_jointEnv_echo_zero` (**Theorem 7**): for *every* universal
      `U`, there exists a Martin-Löf random action stream `a : Tape` such that
      `(jointEnv U (a.take t) (a.take t)).toReal → 0` as `t → ∞` (whereas `echoEnv` assigns `1`).
-   * `Universal.not_chronDominates_jointEnv_ξAI` (**Theorem 8**): `¬ ChronDominates (jointEnv U) (ξAI Bool Bool)`
+   * `not_chronDominates_jointEnv_ξAI` (**Theorem 8**): `¬ ChronDominates (jointEnv U) (ξAI Bool Bool)`
      for *every* universal `U`.
 
 4. **Non-Lower-Semicomputability of `env (M T)` (`2505.17882` p. 5, Footnote 2)**:
@@ -51,10 +49,12 @@ et al. (*Self-Predictive Universal AI*, NeurIPS 2023) and Meulemans, Nasser, Hut
      when universe weights factor as `w_env i * w_pol j` (as in decoupled AIXI / Self-AIXI),
      `decoupledUniverse = dualSeq (envMix w_env ν) (polMix w_pol π)` and
      `env (decoupledUniverse ...) = envMix w_env ν` wherever `polMix ≠ 0`.
+   * `env_mixture_block_of_agreement` gives the extracted probability of a block of any length
+     when all components supporting each action agree on the next percept probability.
    * `twin_prisoners_dilemma_separation` (`2511.22226` Example 3.15): in the Twin Prisoner's
-     Dilemma, coupled joint prediction cooperates (achieving payoff `2`) while decoupled prediction
+     Dilemma at the one-shot horizon `m = 1`, coupled joint prediction cooperates (achieving payoff `2`) while decoupled prediction
      with identical `(1/2, 1/2)` marginals defects (achieving Nash payoff `1 < 2`).
-   * `self_dogmatic_grain_of_truth_trap`: a joint universe mixture `ρ` with strict grain of truth
+   * `self_dogmatic_grain_of_truth_trap`: at the one-shot horizon `m = 1`, a joint universe mixture `ρ` with strict grain of truth
      (`(2/3) * dualSeq ν_true π_dogma ≤ ρ`) traps `optPolicy (env ρ) = π_dogma` at suboptimal true
      return `1/2 < 1` because off-policy actions falsify `π_dogma` and collapse belief onto a
      delusional hypothesis, whereas decoupled `envMix` with identical `(2/3, 1/3)` marginals
@@ -89,6 +89,13 @@ noncomputable def jointAIXIPolicy [Fintype α] [Nonempty α] (U : MonoMachine α
     (γ : ℕ → ℝ) (r : List α → List α → ℝ) (m : ℕ) : List α → List α → ℝ≥0∞ :=
   optPolicy (jointEnv U) γ r m
 
+/-- Finite-horizon optimality of Joint AIXI under its extracted belief environment. -/
+theorem policyValue_le_jointAIXIPolicy [Fintype α] [Nonempty α] (U : MonoMachine α)
+    (γ : ℕ → ℝ) (r : List α → List α → ℝ) (m : ℕ)
+    {π : List α → List α → ℝ≥0∞} (hπ : IsPolicyMeasure π) :
+    policyValue (jointEnv U) γ r m π ≤ policyValue (jointEnv U) γ r m (jointAIXIPolicy U γ r m) :=
+  policyValue_le_optPolicy_of_measure _ _ _ _ hπ
+
 /-- **Solomonoff-normalised Joint AIXI belief environment** `env(normalize (M U))` (`2505.17882` §5,
 eq. (11)): extracts a chronological environment from Müller/Solomonoff's normalised measure
 `normalize (M U) = algPrior U`. -/
@@ -97,17 +104,7 @@ noncomputable def normJointEnv [Fintype α] (U : MonoMachine α) : List α → L
 
 theorem normalize_M_pos [Fintype α] {U : MonoMachine α} (hU : Universal U) :
     ∀ x : List α, 0 < normalize (M U) x ∧ normalize (M U) x ≠ ⊤ := by
-  intro x
-  refine ⟨?_, (isSemimeasure_normalize (M U)).ne_top x⟩
-  induction x using List.reverseRecOn with
-  | nil => simp
-  | append_singleton x b ih =>
-    rw [normalize_append_singleton, normPred_eq_div (isSemimeasure_M U)]
-    refine ENNReal.mul_pos ih.ne' ?_
-    have hnum : M U (x ++ [b]) ≠ 0 := (hU.M_pos (x ++ [b])).ne'
-    have hden : (∑ b' : α, M U (x ++ [b'])) ≠ ⊤ :=
-      ne_top_of_le_ne_top (M_ne_top U x) (sum_M_append_singleton_le U x Finset.univ)
-    exact ENNReal.div_ne_zero.2 ⟨hnum, hden⟩
+  exact fun x => ⟨(hU.M_pos x).trans_le (by rw [normalize_M]; exact M_le_algPrior U x), (isSemimeasure_normalize _).ne_top x⟩
 
 theorem sum_normalize_M_append_singleton [Fintype α] [Nonempty α] {U : MonoMachine α}
     (hU : Universal U) (x : List α) :
@@ -260,339 +257,204 @@ end Definitions
 
 namespace DetEnv
 
-/-- Extract the action subsequence `[x_0, x_2, x_4, ...]` at even `0`-based positions. -/
-def oddActions : List Bool → List Bool
-  | [] => []
-  | [a] => [a]
-  | a :: _ :: rest => a :: oddActions rest
+variable {α : Type}
 
-theorem primrec_oddActions : Primrec oddActions := by
-  have heq : ∀ x : List Bool,
-      oddActions x = ((List.range ((x.length + 1) / 2)).map fun i => x.getD (2 * i) false) := by
-    intro x
-    induction x using oddActions.induct with
-    | case1 => rfl
-    | case2 a => simp [oddActions]
-    | case3 a b rest ih =>
-      have hdiv : ((a :: b :: rest).length + 1) / 2 = (rest.length + 1) / 2 + 1 := by
-        simp; omega
-      rw [oddActions, hdiv, List.range_succ_eq_map, List.map_cons, List.map_map, ih]
-      rfl
-  have haux : Primrec fun x : List Bool =>
-      ((List.range ((x.length + 1) / 2)).map fun i => (x[2 * i]?).getD false) := by
-    primrec_tac
-  refine haux.of_eq fun x => ?_
-  rw [heq x]
-  simp only [List.getD_eq_getElem?_getD]
-
-theorem oddActions_interleave_append_action {as es : List Bool} (hlen : as.length = es.length)
-    (a : Bool) : oddActions (interleave as es ++ [a]) = as ++ [a] := by
-  induction as generalizing es with
-  | nil =>
-    have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
-    subst hes; rfl
-  | cons a₀ as ih =>
-    cases es with
-    | nil => simp at hlen
-    | cons e₀ es =>
-      simp only [List.length_cons] at hlen
-      simpa [interleave, oddActions] using ih (by omega)
-
-/-- Interleave two infinite streams `a, e : ℕ → Bool` into a single `Tape`. -/
-def interleaveTape (a e : ℕ → Bool) : Tape :=
+/-- Interleave two infinite streams `a, e : ℕ → α` into a single stream. -/
+def interleaveTape (a e : ℕ → α) : ℕ → α :=
   fun n => if n % 2 = 0 then a (n / 2) else e (n / 2)
 
-@[simp] theorem interleaveTape_even (a e : ℕ → Bool) (t : ℕ) :
+@[simp] theorem interleaveTape_even (a e : ℕ → α) (t : ℕ) :
     interleaveTape a e (2 * t) = a t := by
   have hmod : (2 * t) % 2 = 0 := by omega
   have hdiv : (2 * t) / 2 = t := by omega
   simp [interleaveTape, hmod, hdiv]
 
-@[simp] theorem interleaveTape_odd (a e : ℕ → Bool) (t : ℕ) :
+@[simp] theorem interleaveTape_odd (a e : ℕ → α) (t : ℕ) :
     interleaveTape a e (2 * t + 1) = e t := by
   have hmod : (2 * t + 1) % 2 = 1 := by omega
   have hdiv : (2 * t + 1) / 2 = t := by omega
   simp [interleaveTape, hmod, hdiv]
 
-theorem interleaveTape_take_even (a e : ℕ → Bool) (t : ℕ) :
-    (interleaveTape a e).take (2 * t) = interleave (streamTake a t) (streamTake e t) := by
+theorem interleaveTape_take_even (a e : ℕ → α) (t : ℕ) :
+    seqTake (interleaveTape a e) (2 * t) = interleave (seqTake a t) (seqTake e t) := by
   induction t with
   | zero => rfl
   | succ t ih =>
     have h2 : 2 * (t + 1) = (2 * t + 1) + 1 := by omega
-    have hstream : ∀ (f : ℕ → Bool) (k : ℕ), streamTake f (k + 1) = streamTake f k ++ [f k] :=
-      fun f k => Tape.take_succ f k
-    rw [h2, Tape.take_succ, Tape.take_succ, ih, interleaveTape_even, interleaveTape_odd,
-      hstream a t, hstream e t,
+    rw [h2, seqTake_succ, seqTake_succ, ih, interleaveTape_even, interleaveTape_odd,
+      seqTake_succ a t, seqTake_succ e t,
       interleave_append_singleton (by simp), List.append_assoc, List.singleton_append]
 
-theorem interleaveTape_take_odd (a e : ℕ → Bool) (t : ℕ) :
-    (interleaveTape a e).take (2 * t + 1) =
-      interleave (streamTake a t) (streamTake e t) ++ [a t] := by
-  rw [Tape.take_succ, interleaveTape_take_even, interleaveTape_even]
+theorem interleaveTape_take_odd (a e : ℕ → α) (t : ℕ) :
+    seqTake (interleaveTape a e) (2 * t + 1) =
+      interleave (seqTake a t) (seqTake e t) ++ [a t] := by
+  rw [seqTake_succ, interleaveTape_take_even, interleaveTape_even]
 
-/-- One-step causal percept lookup via `Nat.rfind` for a deterministic lower-semicomputable
-chronological measure `μ` on `Bool`. -/
-private theorem exists_detStep_partrec {μ : List Bool → List Bool → ℝ≥0∞}
-    (hμ : IsChronMeasure μ)
-    (hlsc : LowerSemicomputable fun p : List Bool × List Bool => μ p.1 p.2)
-    (hdet : ∀ as es, μ as es = 0 ∨ μ as es = 1) :
-    ∃ stepPart : List Bool × List Bool → Part (List Bool),
-      Partrec stepPart ∧
-      ∀ (as es : List Bool) (a : Bool), as.length = es.length → μ as es = 1 →
-        ∃ e : Bool, stepPart (as ++ [a], es) = Part.some (es ++ [e]) ∧
-          μ (as ++ [a]) (es ++ [e]) = 1 := by
-  obtain ⟨q, hq, hq_pos, _, hq_sup⟩ := hlsc.standard
-  have hq_sup' : ∀ as es, μ as es = ⨆ n, ((q (as, es) n).1 : ℝ≥0∞) / (q (as, es) n).2 :=
-    fun as es => hq_sup (as, es)
-  let gtHalf (p : List Bool × List Bool) (b : Bool) (s : ℕ) : Bool :=
-    decide ((q (p.1, p.2 ++ [b]) s).2 < 2 * (q (p.1, p.2 ++ [b]) s).1)
-  have hgtHalf_iff : ∀ p b s,
-      gtHalf p b s = true ↔
-        (2⁻¹ : ℝ≥0∞) < ((q (p.1, p.2 ++ [b]) s).1 : ℝ≥0∞) / (q (p.1, p.2 ++ [b]) s).2 := by
-    intro p b s
-    simp only [gtHalf, decide_eq_true_eq]
-    set n := (q (p.1, p.2 ++ [b]) s).1
-    set d := (q (p.1, p.2 ++ [b]) s).2
-    have hd0 : (d : ℝ≥0∞) ≠ 0 := by exact_mod_cast hq_pos (p.1, p.2 ++ [b]) s
-    have hdt : (d : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top d
-    rw [show (2⁻¹ : ℝ≥0∞) = (1 : ℝ≥0∞) / 2 by norm_num,
-      ENNReal.div_lt_iff (Or.inl (by norm_num)) (Or.inl (by norm_num)),
-      div_eq_mul_inv, mul_right_comm, ← div_eq_mul_inv,
-      ENNReal.lt_div_iff_mul_lt (Or.inl hd0) (Or.inl hdt), one_mul, mul_comm]
-    norm_cast
-  let found (p : List Bool × List Bool) (s : ℕ) : Bool :=
-    gtHalf p false s || gtHalf p true s
-  have hgtHalf_comp : ∀ b : Bool, Computable₂ fun p s => gtHalf p b s := fun b => by
-    have hqcall : Computable fun u : (List Bool × List Bool) × ℕ =>
-        q (u.1.1, u.1.2 ++ [b]) u.2 :=
-      hq.comp (show Computable fun u : (List Bool × List Bool) × ℕ => (u.1.1, u.1.2 ++ [b]) by
-        computable_tac) Computable.snd
-    exact (Primrec.nat_lt.decide.to_comp.comp
-      (Computable.snd.comp hqcall)
-      (Primrec.nat_mul.to_comp.comp (Computable.const 2) (Computable.fst.comp hqcall))).to₂
-  have hfound_comp : Computable₂ found :=
-    (Primrec.or.to_comp.comp (hgtHalf_comp false) (hgtHalf_comp true)).to₂
-  let stepPart (p : List Bool × List Bool) : Part (List Bool) :=
-    (Nat.rfind (fun s => Part.some (found p s) : ℕ →. Bool)).map fun s => p.2 ++ [gtHalf p true s]
-  have hstep_partrec : Partrec stepPart :=
-    (Partrec.rfind hfound_comp.partrec₂).map
-      (Computable.list_concat.comp (Computable.snd.comp Computable.fst)
-        ((hgtHalf_comp true).comp Computable.fst Computable.snd)).to₂
-  have hgtHalf_zero_false : ∀ (as' es : List Bool) (b : Bool) (s : ℕ),
-      μ as' (es ++ [b]) = 0 → gtHalf (as', es) b s = false := by
-    intro as' es b s h0
-    by_contra htr
-    simp only [Bool.not_eq_false] at htr
-    have hlt := (hgtHalf_iff (as', es) b s).1 htr
-    have hle : ((q (as', es ++ [b]) s).1 : ℝ≥0∞) / (q (as', es ++ [b]) s).2 ≤ μ as' (es ++ [b]) := by
-      rw [hq_sup']; exact le_iSup (fun s => ((q _ s).1 : ℝ≥0∞) / (q _ s).2) s
-    have hcontra := hlt.trans_le (hle.trans_eq h0)
-    norm_num at hcontra
-  refine ⟨stepPart, hstep_partrec, fun as es a hlen hμ1 => ?_⟩
-  have hadd := hμ.chron_additive as es hlen a
-  rw [Fintype.sum_bool, hμ1] at hadd
-  have hstep_from : ∀ (e : Bool), μ (as ++ [a]) (es ++ [e]) = 1 →
-      μ (as ++ [a]) (es ++ [!e]) = 0 →
-      stepPart (as ++ [a], es) = Part.some (es ++ [e]) := by
-    intro e he1 hne0
-    have hlt : (2⁻¹ : ℝ≥0∞) < μ (as ++ [a]) (es ++ [e]) := by rw [he1]; norm_num
-    rw [hq_sup' (as ++ [a]) (es ++ [e]), lt_iSup_iff] at hlt
-    obtain ⟨s₁, hs₁⟩ := hlt
-    have hfound₁ : found (as ++ [a], es) s₁ = true := by
-      cases e
-      · exact Bool.or_eq_true_iff.2 (.inl ((hgtHalf_iff _ false s₁).2 hs₁))
-      · exact Bool.or_eq_true_iff.2 (.inr ((hgtHalf_iff _ true s₁).2 hs₁))
-    have hdom : (Nat.rfind (fun s => Part.some (found (as ++ [a], es) s) : ℕ →. Bool)).Dom :=
-      Nat.rfind_dom.2 ⟨s₁, Part.mem_some_iff.2 hfound₁.symm, fun _ => trivial⟩
-    let s₀ := (Nat.rfind (fun s => Part.some (found (as ++ [a], es) s) : ℕ →. Bool)).get hdom
-    have hfound_s₀ : found (as ++ [a], es) s₀ = true :=
-      (Part.mem_some_iff.1 (Nat.rfind_spec (Part.get_mem hdom))).symm
-    have hgt_eq : gtHalf (as ++ [a], es) true s₀ = e := by
-      cases e
-      · exact hgtHalf_zero_false (as ++ [a]) es true s₀ hne0
-      · have hf0 := hgtHalf_zero_false (as ++ [a]) es false s₀ hne0
-        simpa [found, hf0] using hfound_s₀
-    rw [Part.eq_some_iff]
-    simp only [stepPart, Part.mem_map_iff]
-    exact ⟨s₀, Part.get_mem hdom, by rw [hgt_eq]⟩
-  rcases hdet (as ++ [a]) (es ++ [true]) with ht0 | ht1 <;>
-    rcases hdet (as ++ [a]) (es ++ [false]) with hf0 | hf1
-  · rw [ht0, hf0, add_zero] at hadd; norm_num at hadd
-  · exact ⟨false, hstep_from false hf1 ht0, hf1⟩
-  · exact ⟨true, hstep_from true ht1 hf0, ht1⟩
-  · rw [ht1, hf1] at hadd
-    exact absurd hadd (by norm_num)
+/-- A deterministic chronological measure has exactly one percept history of unit mass for
+each fixed action history. -/
+theorem existsUnique_detTrace [Fintype α] {μ : List α → List α → ℝ≥0∞}
+    (hμ : IsChronMeasure μ) (hdet : ∀ as es, μ as es = 0 ∨ μ as es = 1) (as : List α) :
+    ∃! es, μ as es = 1 := by
+  classical
+  have length_eq {u v : List α} (h : μ u v = 1) : u.length = v.length :=
+    by_contra fun hn => zero_ne_one ((hμ.length_ne hn).symm.trans h)
+  induction as using List.reverseRecOn with
+  | nil =>
+    exact ⟨[], hμ.nil, fun es h => List.length_eq_zero_iff.mp (length_eq h).symm⟩
+  | append_singleton as a ih =>
+    obtain ⟨es, hes, hu⟩ := ih
+    let f := fun e => μ (as ++ [a]) (es ++ [e])
+    have hs : ∑ e, f e = 1 := (hμ.chron_additive as es (length_eq hes) a).trans hes
+    obtain ⟨e, he⟩ : ∃ e, f e = 1 := by
+      by_contra! hn
+      have hz b : f b = 0 := (hdet _ _).resolve_right (hn b)
+      simp [hz] at hs
+    refine ⟨es ++ [e], he, fun v hv => ?_⟩
+    obtain rfl | ⟨pre, b, rfl⟩ := List.eq_nil_or_concat' v
+    · simpa using length_eq hv
+    have hle := hμ.isChronSemimeasure.append_singleton_le as pre a b
+    have hpre := hu pre ((hdet as pre).resolve_left (by rw [hv] at hle; exact fun h => by simp [h] at hle))
+    subst pre
+    obtain rfl | hne := eq_or_ne b e
+    · rfl
+    · have hle : f b + f e ≤ ∑ x, f x := by
+        rw [← Finset.sum_pair hne]
+        exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+      rw [hs, he, show f b = 1 from hv] at hle
+      norm_num at hle
 
-/-- Every deterministic lower-semicomputable chronological measure `μ` on `Bool` admits a total
-computable causal trajectory map `detTrace : List Bool → List Bool` with `(detTrace as).length = as.length`,
-`detTrace (as ++ [a]) = detTrace as ++ [e]`, and `μ as (detTrace as) = 1`. -/
-theorem exists_computable_detTrace {μ : List Bool → List Bool → ℝ≥0∞}
-    (hμ : IsChronMeasure μ)
-    (hlsc : LowerSemicomputable fun p : List Bool × List Bool => μ p.1 p.2)
+private theorem half_lt_ratio_iff (n d : ℕ) (hd : d ≠ 0) :
+    (2⁻¹ : ℝ≥0∞) < n / d ↔ d < 2 * n := by
+  have hd0 : (d : ℝ≥0∞) ≠ 0 := by exact_mod_cast hd
+  rw [show (2⁻¹ : ℝ≥0∞) = 1 / 2 by norm_num,
+    ENNReal.div_lt_iff (Or.inl (by norm_num)) (Or.inl (by norm_num)), div_eq_mul_inv,
+    mul_right_comm, ← div_eq_mul_inv,
+    ENNReal.lt_div_iff_mul_lt (Or.inl hd0) (Or.inl (ENNReal.natCast_ne_top _)), one_mul, mul_comm]
+  norm_cast
+
+/-- Search jointly over percept words and approximation stages. A half-mass certificate
+identifies the unique deterministic percept word without a running-time bound. -/
+theorem exists_computable_detTrace [Primcodable α] [Fintype α] {μ : List α → List α → ℝ≥0∞}
+    (hμ : IsChronMeasure μ) (hlsc : LowerSemicomputable fun p : List α × List α => μ p.1 p.2)
     (hdet : ∀ as es, μ as es = 0 ∨ μ as es = 1) :
-    ∃ detTrace : List Bool → List Bool,
-      Computable detTrace ∧
-      detTrace [] = [] ∧
-      (∀ as, (detTrace as).length = as.length) ∧
-      (∀ as, μ as (detTrace as) = 1) ∧
-      (∀ as a, detTrace as <+: detTrace (as ++ [a])) := by
-  obtain ⟨stepPart, hstep_partrec, hstep_spec⟩ := exists_detStep_partrec hμ hlsc hdet
-  let traceK (as : List Bool) : ℕ → Part (List Bool) :=
-    Nat.rec (Part.some []) fun j prev => prev.bind fun es => stepPart (as.take (j + 1), es)
-  let tracePart (as : List Bool) : Part (List Bool) := traceK as as.length
-  have htrace_partrec : Partrec tracePart := by
-    refine (Partrec.nat_rec (show Computable fun as : List Bool => as.length by computable_tac)
-      (Computable.const ([] : List Bool)).partrec
-      (hstep_partrec.comp (show Computable fun p : List Bool × ℕ × List Bool =>
-        (p.1.take (p.2.1 + 1), p.2.2) by computable_tac)).to₂).of_eq fun as => ?_
-    dsimp only [tracePart, traceK]
-    generalize as.length = n
-    induction n with
-    | zero => rfl
-    | succ n ih => simp only [← ih]
-  have htraceK_congr : ∀ (u v : List Bool) (k : ℕ),
-      u.take k = v.take k → traceK u k = traceK v k := by
-    intro u v k huv
-    induction k with
-    | zero => rfl
-    | succ k ih =>
-      have huv_k : u.take k = v.take k := by
-        simpa [List.take_take, Nat.min_eq_left (Nat.le_succ k)] using congrArg (List.take k) huv
-      change (traceK u k).bind (fun es => stepPart (u.take (k + 1), es)) =
-        (traceK v k).bind (fun es => stepPart (v.take (k + 1), es))
-      rw [ih huv_k, huv]
-  have htraceK_prefix : ∀ (as : List Bool) (k : ℕ), k ≤ as.length →
-      traceK as k = tracePart (as.take k) := by
-    intro as k hk
-    dsimp only [tracePart]
-    rw [List.length_take_of_le hk]
-    exact htraceK_congr as (as.take k) k (by rw [List.take_take, min_self])
-  have hbind_some : ∀ {α β : Type} (x : α) (g : α → Part β), (Part.some x).bind g = g x :=
-    fun _ _ => by ext; simp
-  have htrace_step : ∀ (as es : List Bool) (a : Bool) (e : Bool),
-      tracePart as = Part.some es → stepPart (as ++ [a], es) = Part.some (es ++ [e]) →
-      tracePart (as ++ [a]) = Part.some (es ++ [e]) := by
-    intro as es a e hcur hst
-    have hlen_succ : (as ++ [a]).length = as.length + 1 := by simp
-    dsimp only [tracePart]
-    rw [hlen_succ]
-    change (traceK (as ++ [a]) as.length).bind _ = _
-    have hprev := htraceK_prefix (as ++ [a]) as.length (by simp)
-    rw [List.take_left] at hprev
-    rw [hprev, hcur, hbind_some, List.take_of_length_le (by simp), hst]
-  have htrace_spec : ∀ as : List Bool,
-      ∃ es : List Bool, tracePart as = Part.some es ∧ es.length = as.length ∧ μ as es = 1 ∧
-        ∀ a : Bool, ∃ e : Bool, tracePart (as ++ [a]) = Part.some (es ++ [e]) := by
-    intro as
-    induction as using List.reverseRecOn with
-    | nil =>
-      refine ⟨[], rfl, rfl, hμ.nil, fun a => ?_⟩
-      obtain ⟨e, he, _⟩ := hstep_spec [] [] a rfl hμ.nil
-      exact ⟨e, htrace_step [] [] a e rfl he⟩
-    | append_singleton as₀ a₀ ih =>
-      obtain ⟨es₀, hes₀, hlen₀, hμ₀, _⟩ := ih
-      obtain ⟨e₀, hstep₀, hμ₁⟩ := hstep_spec as₀ es₀ a₀ hlen₀.symm hμ₀
-      have hcur := htrace_step as₀ es₀ a₀ e₀ hes₀ hstep₀
-      refine ⟨es₀ ++ [e₀], hcur, by simp [hlen₀], hμ₁, fun a => ?_⟩
-      obtain ⟨e, hstep₁, _⟩ := hstep_spec (as₀ ++ [a₀]) (es₀ ++ [e₀]) a (by simp [hlen₀]) hμ₁
-      exact ⟨e, htrace_step (as₀ ++ [a₀]) (es₀ ++ [e₀]) a e hcur hstep₁⟩
-  have hdom_all : ∀ as : List Bool, (tracePart as).Dom := fun as => by
-    obtain ⟨es, hes, _⟩ := htrace_spec as
-    rw [hes]; trivial
-  let detTrace (as : List Bool) : List Bool := (tracePart as).get (hdom_all as)
-  have hsome_eq : ∀ as : List Bool, tracePart as = Part.some (detTrace as) :=
-    fun as => Part.eq_some_iff.2 (Part.get_mem (hdom_all as))
-  have hcomp_trace : Computable detTrace := by
-    rw [Computable]
-    exact htrace_partrec.of_eq fun as => hsome_eq as
-  refine ⟨detTrace, hcomp_trace, ?_, ?_, ?_, ?_⟩
-  · have h0 : tracePart [] = Part.some [] := rfl
-    rw [hsome_eq []] at h0
-    exact Part.some_injective h0.symm
-  · intro as
-    obtain ⟨es, hes, hlen, _, _⟩ := htrace_spec as
-    rw [hsome_eq as] at hes
-    exact Part.some_injective hes ▸ hlen
-  · intro as
-    obtain ⟨es, hes, _, hμ1, _⟩ := htrace_spec as
-    rw [hsome_eq as] at hes
-    exact Part.some_injective hes ▸ hμ1
-  · intro as a
-    obtain ⟨es, hes, _, _, hnext⟩ := htrace_spec as
-    obtain ⟨e, he⟩ := hnext a
-    rw [hsome_eq as] at hes
-    rw [hsome_eq (as ++ [a])] at he
-    rw [Part.some_injective hes, Part.some_injective he]
-    exact List.prefix_append es [e]
+    ∃ trace : List α → List α, Computable trace ∧ trace [] = [] ∧
+      (∀ as, (trace as).length = as.length) ∧ (∀ as, μ as (trace as) = 1) ∧
+      (∀ as a, trace as <+: trace (as ++ [a])) := by
+  obtain ⟨q, hq, hpos, _, hsup⟩ := hlsc.standard
+  let trial (as : List α) (k : ℕ) : Option (List α) :=
+    let p := (Encodable.decode (α := List α × ℕ) k).getD ([], 0)
+    let r := q (as, p.1) p.2
+    if r.2 < 2 * r.1 then some p.1 else none
+  have hc : Computable₂ trial := by unfold trial; computable_tac
+  have hcert (as es : List α) : (∃ k, trial as k = some es) ↔ μ as es = 1 := by
+    constructor
+    · rintro ⟨k, hk⟩
+      let p := (Encodable.decode (α := List α × ℕ) k).getD ([], 0)
+      change (if (q (as, p.1) p.2).2 < _ then some p.1 else none) = some es at hk
+      split at hk <;> simp_all only [reduceCtorEq, Option.some.injEq]
+      rename_i hlt
+      subst es
+      have hhalf := (half_lt_ratio_iff _ _ (hpos (as, p.1) p.2)).2 hlt
+      have hle := le_iSup (fun n => ((q (as, p.1) n).1 : ℝ≥0∞) / (q (as, p.1) n).2) p.2
+      rw [← hsup (as, p.1)] at hle
+      exact (hdet _ _).resolve_left (fun h => by rw [h] at hle; exact (not_lt_of_ge (by positivity : (0 : ℝ≥0∞) ≤ 2⁻¹)) (hhalf.trans_le hle))
+    · intro h
+      have hlt : (2⁻¹ : ℝ≥0∞) < μ as es := by rw [h]; norm_num
+      change (2⁻¹ : ℝ≥0∞) < (fun p : List α × List α => μ p.1 p.2) (as, es) at hlt
+      rw [hsup, lt_iSup_iff] at hlt
+      obtain ⟨k, hk⟩ := hlt
+      exact ⟨Encodable.encode (es, k), by simp [trial, (half_lt_ratio_iff _ _ (hpos _ k)).1 hk]⟩
+  let search as := Nat.rfindOpt (trial as)
+  have hd as : (search as).Dom := by
+    obtain ⟨es, he, _⟩ := existsUnique_detTrace hμ hdet as
+    obtain ⟨k, hk⟩ := (hcert _ _).2 he
+    exact Nat.rfindOpt_dom.2 ⟨k, es, hk⟩
+  let trace as := (search as).get (hd as)
+  have hone as : μ as (trace as) = 1 := (hcert _ _).1 (Nat.rfindOpt_spec (Part.get_mem (hd as)))
+  have hlen as : (trace as).length = as.length := by
+    by_contra hn
+    exact zero_ne_one ((hμ.length_ne (Ne.symm hn)).symm.trans (hone as))
+  refine ⟨trace, (Partrec.rfindOpt hc).of_eq (fun as => Part.eq_some_iff.2 (Part.get_mem (hd as))),
+    List.length_eq_zero_iff.mp (hlen []), hlen, hone, fun as a => ?_⟩
+  obtain h | ⟨es, e, he⟩ := List.eq_nil_or_concat' (trace (as ++ [a]))
+  · simpa [h] using hlen (as ++ [a])
+  have h₁ := hone (as ++ [a])
+  rw [he] at h₁
+  have hle := hμ.isChronSemimeasure.append_singleton_le as es a e
+  have h₂ := (hdet as es).resolve_left (fun h => by simp [h, h₁] at hle)
+  rw [he, (existsUnique_detTrace hμ hdet as).unique (hone as) h₂]
+  exact List.prefix_append _ _
 
 end DetEnv
 
 /-- **Wyeth–Hutter Theorem 11 (`2505.17882` §5, *Adversarially learning environments*)**:
-For *every* universal monotone machine `U : MonoMachine Bool`, *every* deterministic
-lower-semicomputable chronological probability measure `μ` on `Bool`, and *every* infinite action
-stream `a : ℕ → Bool` (even uncomputable or adversarial), there is a unique infinite percept stream
-`e : ℕ → Bool` with `μ (streamTake a t) (streamTake e t) = 1` for all `t`, and along `(a, e)` the
+For *every* universal monotone machine `U : MonoMachine α`, *every* deterministic
+lower-semicomputable chronological probability measure `μ` on a finite alphabet `α`, and *every* infinite action
+stream `a : ℕ → α` (even uncomputable or adversarial), there is a unique infinite percept stream
+`e : ℕ → α` with `μ (seqTake a t) (seqTake e t) = 1` for all `t`, and along `(a, e)` the
 1-step percept prediction of `normJointEnv U` converges to `1` as `t → ∞`. -/
 theorem tendsto_normJointEnv_det_env
-    {U : MonoMachine Bool} (hU : Universal U)
-    {μ : List Bool → List Bool → ℝ≥0∞} (hμ : IsChronMeasure μ)
-    (hlsc : LowerSemicomputable fun p : List Bool × List Bool => μ p.1 p.2)
+    {α : Type} [Primcodable α] [Fintype α] [Nonempty α] [DecidableEq α]
+    {U : MonoMachine α} (hU : Universal U)
+    {μ : List α → List α → ℝ≥0∞} (hμ : IsChronMeasure μ)
+    (hlsc : LowerSemicomputable fun p : List α × List α => μ p.1 p.2)
     (hdet : ∀ as es, μ as es = 0 ∨ μ as es = 1)
-    (a : ℕ → Bool) :
-    ∃ e : ℕ → Bool,
-      (∀ t, μ (streamTake a t) (streamTake e t) = 1) ∧
+    (a : ℕ → α) :
+    ∃! e : ℕ → α,
+      (∀ t, μ (seqTake a t) (seqTake e t) = 1) ∧
       Tendsto (fun t =>
-        (normJointEnv U (streamTake a (t + 1)) (streamTake e (t + 1)) /
-          normJointEnv U (streamTake a t) (streamTake e t)).toReal)
+        (normJointEnv U (seqTake a (t + 1)) (seqTake e (t + 1)) /
+          normJointEnv U (seqTake a t) (seqTake e t)).toReal)
         atTop (𝓝 1) := by
   obtain ⟨detTrace, hcomp, hnil, hlen_tr, hμ_tr, hpre_tr⟩ :=
     DetEnv.exists_computable_detTrace hμ hlsc hdet
-  let e : ℕ → Bool := fun t => (detTrace (streamTake a (t + 1))).getLastD false
-  have he_take : ∀ t, streamTake e t = detTrace (streamTake a t) := by
+  let e : ℕ → α := fun t => (detTrace (seqTake a (t + 1))).getLastD (a 0)
+  have he_take : ∀ t, seqTake e t = detTrace (seqTake a t) := by
     intro t
     induction t with
-    | zero => simp [streamTake, hnil]
+    | zero => simp [seqTake, hnil]
     | succ t ih =>
-      have ha_succ : streamTake a (t + 1) = streamTake a t ++ [a t] := Tape.take_succ a t
-      have he_succ : streamTake e (t + 1) = streamTake e t ++ [e t] := Tape.take_succ e t
-      obtain ⟨rest, hrest⟩ := hpre_tr (streamTake a t) (a t)
+      have ha_succ : seqTake a (t + 1) = seqTake a t ++ [a t] := seqTake_succ a t
+      have he_succ : seqTake e (t + 1) = seqTake e t ++ [e t] := seqTake_succ e t
+      obtain ⟨rest, hrest⟩ := hpre_tr (seqTake a t) (a t)
       have hlen_rest : rest.length = 1 := by
         have := congrArg List.length hrest
-        simp only [List.length_append, List.length_singleton, hlen_tr, length_streamTake] at this
+        simp only [List.length_append, List.length_singleton, hlen_tr, length_seqTake] at this
         omega
       rcases rest with _ | ⟨b, _ | _⟩
       · simp at hlen_rest
-      · have hcat : detTrace (streamTake a (t + 1)) = detTrace (streamTake a t) ++ [b] := by
+      · have hcat : detTrace (seqTake a (t + 1)) = detTrace (seqTake a t) ++ [b] := by
           rw [ha_succ, ← hrest]
         have heb : e t = b := by
           dsimp only [e]
           rw [hcat, List.getLastD_concat]
         rw [he_succ, ih, heb, hcat]
       · simp at hlen_rest
-  refine ⟨e, fun t => by rw [he_take t]; exact hμ_tr _, ?_⟩
-  -- Build the total computable partial predictor `f` on `List Bool`:
-  let f : List Bool → Option Bool := fun x =>
-    if x.length % 2 = 1 then some ((detTrace (DetEnv.oddActions x)).getLastD false) else none
+  refine ⟨e, ⟨fun t => by rw [he_take t]; exact hμ_tr _, ?_⟩, ?_⟩
+  case refine_2 =>
+    rintro e' ⟨h', _⟩
+    funext t
+    have heq := (DetEnv.existsUnique_detTrace hμ hdet (seqTake a (t + 1))).unique
+      (h' (t + 1)) (he_take (t + 1) ▸ hμ_tr _)
+    rw [seqTake_succ, seqTake_succ] at heq
+    exact (List.append_singleton_inj.mp heq).2
+  -- Build the total computable partial predictor `f` on `List α`:
+  let f : List α → Option α := fun x =>
+    if x.length % 2 = 1 then some ((detTrace (splitAlt x).1).getLastD (a 0)) else none
   have hf_comp : Computable f := by
-    have hlast : Primrec fun l : List Bool => l.getLastD false :=
-      (show Primrec fun l : List Bool => (l[l.length - 1]?).getD false by primrec_tac).of_eq fun z => by
-        rcases List.eq_nil_or_concat' z with rfl | ⟨xs, b, rfl⟩ <;> simp
-    have hf_eq : Computable fun x : List Bool =>
-        if x.length % 2 = 1 then some ((detTrace (DetEnv.oddActions x)).getLastD false) else none := by
-      computable_tac [hlast, hcomp, DetEnv.primrec_oddActions]
-    exact hf_eq
-  let ω : Tape := DetEnv.interleaveTape a e
-  have hsel_odd : ∀ t, f (ω.take (2 * t + 1)) = some (ω (2 * t + 1)) := by
+    unfold f
+    computable_tac [primrec_splitAlt]
+  let ω : ℕ → α := DetEnv.interleaveTape a e
+  have hsel_odd : ∀ t, f (seqTake ω (2 * t + 1)) = some (ω (2 * t + 1)) := by
     intro t
     have htake := DetEnv.interleaveTape_take_odd a e t
-    have hodd_len : (ω.take (2 * t + 1)).length % 2 = 1 := by rw [Tape.length_take]; omega
+    have hodd_len : (seqTake ω (2 * t + 1)).length % 2 = 1 := by rw [length_seqTake]; omega
     simp only [f, hodd_len, ↓reduceIte, Option.some.injEq]
-    rw [htake, DetEnv.oddActions_interleave_append_action (by simp) (a t)]
-    have ha_succ : streamTake a t ++ [a t] = streamTake a (t + 1) := (Tape.take_succ a t).symm
+    rw [htake, splitAlt_interleave_append_action (by simp) (a t)]
+    have ha_succ : seqTake a t ++ [a t] = seqTake a (t + 1) := (seqTake_succ a t).symm
     rw [ha_succ]
     exact (DetEnv.interleaveTape_odd a e t).symm
-  have hcons : ∀ n b, f (ω.take n) = some b → ω n = b := by
+  have hcons : ∀ n b, f (seqTake ω n) = some b → ω n = b := by
     intro n b hfn
     by_cases hmod : n % 2 = 1
     · obtain ⟨t, rfl⟩ : ∃ t, n = 2 * t + 1 := ⟨n / 2, by omega⟩
@@ -602,8 +464,8 @@ theorem tendsto_normJointEnv_det_env
   have hmono_idx : StrictMono fun t => 2 * t + 1 := fun i j hij => by dsimp; omega
   have hconv := hU.tendsto_normPred_selected_bits hf_comp hcons hmono_idx hsel_odd
   refine hconv.congr fun t => ?_
-  have ha_succ : streamTake a (t + 1) = streamTake a t ++ [a t] := Tape.take_succ a t
-  have he_succ : streamTake e (t + 1) = streamTake e t ++ [e t] := Tape.take_succ e t
+  have ha_succ : seqTake a (t + 1) = seqTake a t ++ [a t] := seqTake_succ a t
+  have he_succ : seqTake e (t + 1) = seqTake e t ++ [e t] := seqTake_succ e t
   dsimp only [ω]
   rw [DetEnv.interleaveTape_take_odd, DetEnv.interleaveTape_odd, ha_succ, he_succ,
     normJointEnv_cond_eq_normPred hU (by simp) (a t) (e t)]
@@ -637,38 +499,12 @@ theorem echoTape_take_odd (a : Tape) (n : ℕ) :
   rw [echoTape_eq_interleaveTape]
   exact DetEnv.interleaveTape_take_odd a a n
 
-theorem oddActions_mono {p q : List Bool} (h : p <+: q) :
-    DetEnv.oddActions p <+: DetEnv.oddActions q := by
-  induction p using DetEnv.oddActions.induct generalizing q with
-  | case1 => exact List.nil_prefix
-  | case2 a =>
-    rcases q with _ | ⟨a', _ | ⟨b', rest⟩⟩
-    · simp at h
-    · obtain ⟨t, ht⟩ := h
-      rcases t with _ | _
-      · simp at ht; subst ht; exact List.prefix_rfl
-      · simp at ht
-    · have ha : a = a' := by
-        obtain ⟨t, ht⟩ := h
-        injection ht
-      subst ha
-      exact List.cons_prefix_cons.2 ⟨rfl, List.nil_prefix⟩
-  | case3 a b rest ih =>
-    rcases q with _ | ⟨a', _ | ⟨b', qrest⟩⟩
-    · simp at h
-    · obtain ⟨t, ht⟩ := h; simp at ht
-    · obtain ⟨t, ht⟩ := h
-      injection ht with ha ht'
-      injection ht' with hb hrest
-      subst ha; subst hb
-      exact List.cons_prefix_cons.2 ⟨rfl, ih ⟨t, hrest⟩⟩
-
 /-- Monotone machine extracting odd-indexed positions `y_1 y_3 y_5 ...` of `U`'s output
 (`LHG11` Theorem 12, first helper machine). -/
 def oddBitsMachine (U : MonoMachine Bool) : MonoMachine Bool where
-  run p := DetEnv.oddActions (U.run p)
-  mono _ _ hpq := oddActions_mono (U.mono _ _ hpq)
-  comp := DetEnv.primrec_oddActions.to_comp.comp U.comp
+  run p := (splitAlt (U.run p)).1
+  mono _ _ hpq := splitAlt_fst_mono (U.mono _ _ hpq)
+  comp := (Primrec.fst.comp primrec_splitAlt).to_comp.comp U.comp
 
 /-- Duplicate every symbol of a list except keep the final symbol single:
 `dupInit [y_1, ..., y_{k-1}, y_k] = [y_1, y_1, ..., y_{k-1}, y_{k-1}, y_k]`
@@ -695,9 +531,6 @@ theorem primrec_dupInit : Primrec dupInit := by
         cases rest <;> rfl
       rw [hdl, hgl, interleave]
       rfl
-  have hlast : Primrec fun y : List Bool => y.getLastD false :=
-    (show Primrec fun y : List Bool => (y[y.length - 1]?).getD false by primrec_tac).of_eq fun z => by
-      rcases List.eq_nil_or_concat' z with rfl | ⟨xs, b, rfl⟩ <;> simp
   have hinter : Primrec fun l : List Bool => interleave l l :=
     (show Primrec fun l : List Bool => l.flatMap fun a => [a, a] by primrec_tac).of_eq fun l => by
       induction l with
@@ -705,7 +538,7 @@ theorem primrec_dupInit : Primrec dupInit := by
       | cons a l ih => simp [interleave, ih]
   exact (show Primrec fun y : List Bool =>
       if y = [] then [] else interleave y.dropLast y.dropLast ++ [y.getLastD false] by
-    primrec_tac [hinter, Levin.primrec_dropLast (α := Bool), hlast]).of_eq fun y => (heq y).symm
+    primrec_tac [hinter, Levin.primrec_dropLast (α := Bool)]).of_eq fun y => (heq y).symm
 
 theorem dupInit_append_singleton (x : List Bool) (a : Bool) :
     dupInit (x ++ [a]) = interleave x x ++ [a] := by
@@ -860,8 +693,8 @@ theorem exists_echo_hmSeq_leak
     apply measure_mono
     rintro ω ⟨m, hm⟩
     refine ⟨m, ?_⟩
-    have h1 := EchoFailure.oddActions_mono hm
-    rw [hz_eq, DetEnv.oddActions_interleave_append_action (by simp), ← hx_eq] at h1
+    have h1 := splitAlt_fst_mono hm
+    rw [hz_eq, splitAlt_interleave_append_action (by simp), ← hx_eq] at h1
     exact h1
   -- 2. `2⁻¹ ^ k * M U x ≤ tapeMeasure (Dead U x)` at `hmSeq U (n + 1) = false`:
   have hdead_x : 2⁻¹ ^ k * M U x ≤ tapeMeasure (EchoFailure.Dead U x) := by
@@ -938,6 +771,13 @@ theorem exists_echo_hmSeq_leak
         rw [ENNReal.add_div, ENNReal.add_div, mul_div_assoc, ENNReal.div_self hz0 hzt, mul_one]
     _ ≤ 1 := ENNReal.div_le_of_le_mul (by rw [one_mul]; exact hsum_z)
 
+private theorem frequently_succ_of_frequently {p : ℕ → Prop} (h : ∃ᶠ n in atTop, p n) :
+    ∃ᶠ n in atTop, p (n+1) := by
+  rw [Filter.frequently_atTop]
+  intro N
+  obtain ⟨m, hm, hp⟩ := Filter.frequently_atTop.1 h (N+1)
+  exact ⟨m-1, by omega, by rwa [show m-1+1=m by omega]⟩
+
 /-- **Wyeth–Hutter Theorem 6 (`2505.17882` §5, *Adversarial non-convergence of `ξ_U`*)**:
 For *every* universal monotone machine `U`, there exists an infinite binary sequence `ω : Tape`
 whose action stream `n ↦ ω (2 * n)` is Martin-Löf random for `tapeMeasure` and whose percepts satisfy
@@ -954,12 +794,7 @@ theorem exists_echo_not_tendsto_cond
   have hact : (fun n => ω (2 * n)) = hmSeq U := by funext n; simp [ω]
   refine ⟨ω, hact ▸ hU.isMLRandom_hmSeq, fun n => by simp [ω], fun hconv => ?_⟩
   obtain ⟨K, hK⟩ := exists_echo_hmSeq_leak hU
-  have hfreq : ∃ᶠ n in atTop, hmSeq U (n + 1) = false := by
-    rw [Filter.frequently_atTop]
-    intro N
-    have hf := Filter.frequently_atTop.1 hU.frequently_hmSeq_eq_false (N + 1)
-    obtain ⟨m, hm_ge, hm_false⟩ := hf
-    exact ⟨m - 1, by omega, by rwa [show m - 1 + 1 = m by omega]⟩
+  have hfreq : ∃ᶠ n in atTop, hmSeq U (n + 1) = false := frequently_succ_of_frequently hU.frequently_hmSeq_eq_false
   have hpos : (0 : ℝ) < (2⁻¹ : ℝ) ^ K := by positivity
   have hev := hconv.eventually (lt_mem_nhds (sub_lt_self 1 hpos))
   obtain ⟨n, hn_false, hgt⟩ := (hfreq.and_eventually hev).exists
@@ -1046,11 +881,7 @@ theorem exists_mlRandom_tendsto_jointEnv_echo_zero
         exact (mul_le_mul ih hc_real_le1 ENNReal.toReal_nonneg (pow_nonneg hr_nonneg _)).trans
           (by rw [mul_one])
   -- Show `(hits t).card → ∞` as `t → ∞`:
-  have hfreq : ∃ᶠ n in atTop, a (n + 1) = false := by
-    rw [Filter.frequently_atTop]
-    intro N
-    obtain ⟨m, hm_ge, hm_false⟩ := Filter.frequently_atTop.1 hU.frequently_hmSeq_eq_false (N + 1)
-    exact ⟨m - 1, by omega, by rwa [show m - 1 + 1 = m by omega]⟩
+  have hfreq : ∃ᶠ n in atTop, a (n + 1) = false := frequently_succ_of_frequently hU.frequently_hmSeq_eq_false
   have hcard_atTop : Tendsto (fun t => (hits t).card) atTop atTop := by
     rw [Filter.tendsto_atTop]
     intro M
@@ -1522,8 +1353,7 @@ theorem produces_tfPairs_false_false (k : ℕ) :
     change tfPairs k ++ [false, false] <+: haltRun (ω.take (k + 2))
     rw [hω, haltRun_header_append]
 
-open Classical in
-theorem produces_tfPairs_false (k : ℕ) :
+theorem produces_tfPairs_false (k : ℕ) [Decidable (Code.eval (Denumerable.ofNat Code k) 0).Dom] :
     Produces haltEnvMachine (tfPairs k ++ [false]) =
       if (Code.eval (Denumerable.ofNat Code k) 0).Dom then
         {ω : Tape | ω.take (k + 1) = UMachine.header k}
@@ -1584,10 +1414,9 @@ theorem produces_tfPairs_false (k : ℕ) :
       rw [hω, haltRun_header_append]
       exact ⟨[false], by simp [List.append_assoc]⟩
 
-open Classical in
 /-- Exact formula for `env (M haltEnvMachine)` on `(1^k ++ [0], 0^{k+1})`: `1/2` if code `k` halts
 on `0`, and `1` if code `k` diverges on `0`. -/
-theorem env_M_haltEnvMachine_halt_iff (k : ℕ) :
+theorem env_M_haltEnvMachine_halt_iff (k : ℕ) [Decidable (Code.eval (Denumerable.ofNat Code k) 0).Dom] :
     env (M haltEnvMachine) (List.replicate k true ++ [false])
       (List.replicate k false ++ [false]) =
       if (Code.eval (Denumerable.ofNat Code k) 0).Dom then 2⁻¹ else 1 := by
@@ -1636,12 +1465,7 @@ theorem exists_monoMachine_not_lowerSemicomputable_env_M :
           (Computable.const false))
     let gtHalf (c : Code) (s : ℕ) : Bool :=
       decide ((q (pairOf c) s).2 < 2 * (q (pairOf c) s).1)
-    have hgt_comp : Computable₂ gtHalf := by
-      have hqc : Computable fun cs : Code × ℕ => q (pairOf cs.1) cs.2 :=
-        hq.comp (hpair_comp.comp Computable.fst) Computable.snd
-      exact (Primrec.nat_lt.decide.to_comp.comp
-        (Computable.snd.comp hqc)
-        (Primrec.nat_mul.to_comp.comp (Computable.const 2) (Computable.fst.comp hqc))).to₂
+    have hgt_comp : Computable₂ gtHalf := by unfold gtHalf; computable_tac
     have hrfind : Partrec fun c : Code =>
         Nat.rfind (fun s => Part.some (gtHalf c s) : ℕ →. Bool) :=
       Partrec.rfind hgt_comp.partrec₂
@@ -1658,15 +1482,7 @@ theorem exists_monoMachine_not_lowerSemicomputable_env_M :
             (2⁻¹ : ℝ≥0∞) < ((q (pairOf c) s).1 : ℝ≥0∞) / (q (pairOf c) s).2 := by
         intro s
         simp only [gtHalf, decide_eq_true_eq]
-        set n := (q (pairOf c) s).1
-        set d := (q (pairOf c) s).2
-        have hd0 : (d : ℝ≥0∞) ≠ 0 := by exact_mod_cast hq_pos (pairOf c) s
-        have hdt : (d : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top d
-        rw [show (2⁻¹ : ℝ≥0∞) = (1 : ℝ≥0∞) / 2 by norm_num,
-          ENNReal.div_lt_iff (Or.inl (by norm_num)) (Or.inl (by norm_num)),
-          div_eq_mul_inv, mul_right_comm, ← div_eq_mul_inv,
-          ENNReal.lt_div_iff_mul_lt (Or.inl hd0) (Or.inl hdt), one_mul, mul_comm]
-        norm_cast
+        exact (DetEnv.half_lt_ratio_iff _ _ (hq_pos _ s)).symm
       refine (Nat.rfind_dom (p := fun s => Part.some (gtHalf c s))).trans ?_
       calc (∃ n, true ∈ Part.some (gtHalf c n) ∧ ∀ {m : ℕ}, m < n → (Part.some (gtHalf c m)).Dom)
           ↔ ∃ n, gtHalf c n = true := by
@@ -1837,22 +1653,99 @@ def pdReward (as es : List Bool) : ℝ :=
   | [false], [false] => 1
   | _, _ => 0
 
-/-- **Twin Prisoner's Dilemma Separation (`2511.22226` Example 3.15 & §3.6–4)**:
-Consider two agent-environment hypotheses indexed by `Bool` (`true` = cooperating twin `(ν_C, π_C)`,
-`false` = defecting twin `(ν_D, π_D)`), both with uniform `(1/2, 1/2)` marginals:
-* Under the **coupled embedded prior** `ρ_coupled = 2⁻¹ * dualSeq ν_C π_C + 2⁻¹ * dualSeq ν_D π_D`
-  encoding functional similarity (`a_ego = a_twin`), embedded Joint AIXI `optPolicy (env ρ_coupled)`
-  cooperates (`[true]`) and achieves mutual-cooperation return `2` against its twin `echoEnv`.
-* Under the **decoupled prior** `decoupledUniverse` with the *exact same* `(1/2, 1/2)` environment
-  and policy marginals, `optPolicy (env ρ_dec)` defects (`[false]`) and achieves only the Nash
-  defection return `1 < 2` against `echoEnv`. -/
+/-- Posterior collapse after an action, at any history. If every policy supporting this
+action has the same conditional percept probability `p`, extraction uses exactly `p`
+at this step. Policies assigning the action probability zero impose no constraint. -/
+theorem env_mixture_step_of_agreement {I α : Type*} [Fintype α]
+    (w : I → ℝ≥0∞) (ν π : I → List α → List α → ℝ≥0∞) (hπ : ∀ i, IsPolicy (π i))
+    {as es : List α} (hlen : as.length = es.length) (a e : α) (p : ℝ≥0∞)
+    (hagree : ∀ i, π i (as ++ [a]) es ≠ 0 →
+      ν i (as ++ [a]) (es ++ [e]) = ν i as es * p)
+    (h0 : mixture w (fun i => dualSeq (ν i) (π i)) (interleave as es ++ [a]) ≠ 0)
+    (ht : mixture w (fun i => dualSeq (ν i) (π i)) (interleave as es ++ [a]) ≠ ⊤) :
+    let ρ := mixture w (fun i => dualSeq (ν i) (π i))
+    env ρ (as ++ [a]) (es ++ [e]) = env ρ as es * p := by
+  intro ρ
+  rw [env_append_singleton ρ hlen]
+  congr 1
+  suffices h : ρ (interleave as es ++ [a,e]) = p * ρ (interleave as es ++ [a]) by
+    rw [h, ENNReal.mul_div_cancel_right h0 ht]
+  have hlen' : (as ++ [a]).length = (es ++ [e]).length := by simp [hlen]
+  simp only [ρ, mixture, ← ENNReal.tsum_mul_left,
+    ← interleave_append_singleton hlen a e, dualSeq_interleave hlen',
+    dualSeq_interleave_append_action hlen a, (hπ _).percept_invariant _ _ hlen a e]
+  apply tsum_congr
+  intro i
+  by_cases hz : π i (as ++ [a]) es = 0
+  · simp [hz]
+  · rw [hagree i hz]; ring
+
+/-- Along a block of any length, the extracted environment uses the product of the
+conditional forecasts shared by the components supporting each successive action. -/
+theorem env_mixture_block_of_agreement {I α : Type*} [Fintype α]
+    (w : I → ℝ≥0∞) (ν π : I → List α → List α → ℝ≥0∞) (hπ : ∀ i, IsPolicy (π i))
+    {as es : List α} (hlen : as.length = es.length) (a e : ℕ → α) (p : ℕ → ℝ≥0∞) (m : ℕ) :
+    let ρ := mixture w (fun i => dualSeq (ν i) (π i))
+    let A k := as ++ seqTake a k
+    let E k := es ++ seqTake e k
+    (∀ k < m, ∀ i, π i (A k ++ [a k]) (E k) ≠ 0 →
+      ν i (A k ++ [a k]) (E k ++ [e k]) = ν i (A k) (E k) * p k) →
+    (∀ k < m, ρ (interleave (A k) (E k) ++ [a k]) ≠ 0) →
+    (∀ k < m, ρ (interleave (A k) (E k) ++ [a k]) ≠ ⊤) →
+    env ρ (A m) (E m) = env ρ as es * ∏ k ∈ Finset.range m, p k := by
+  intro ρ A E agree pos fin
+  have step (k : ℕ) (hk : k < m) : env ρ (A (k+1)) (E (k+1)) = env ρ (A k) (E k) * p k := by
+    have len : (A k).length = (E k).length := by simp [A, E, hlen]
+    simpa only [A, E, seqTake_succ, List.append_assoc] using
+      env_mixture_step_of_agreement w ν π hπ len (a k) (e k) (p k) (agree k hk) (pos k hk) (fin k hk)
+  suffices ∀ n ≤ m, env ρ (A n) (E n) = env ρ as es * ∏ k ∈ Finset.range n, p k from this m le_rfl
+  intro n
+  induction n with
+  | zero => simp [A, E, seqTake]
+  | succ n ih =>
+    intro hn
+    rw [step n hn, ih (Nat.le_of_lt hn), Finset.prod_range_succ, mul_assoc]
+
+private theorem isSemimeasure_add_weighted {α : Type*} {f g : List α → ℝ≥0∞}
+    (hf : IsSemimeasure f) (hg : IsSemimeasure g) {a b : ℝ≥0∞} (hab : a + b ≤ 1) :
+    IsSemimeasure (fun x => a*f x + b*g x) where
+  nil_le := (add_le_add (mul_le_of_le_one_right' hf.nil_le) (mul_le_of_le_one_right' hg.nil_le)).trans hab
+  superadditive x s := by
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
+    exact add_le_add (mul_le_mul_right (hf.superadditive x s) _) (mul_le_mul_right (hg.superadditive x s) _)
+
+/-- The initial percept distribution when every hypothesis consistent with the first
+action predicts the same outcome. -/
+private theorem env_two_models_first {ν₁ ν₂ π₁ π₂ : List Bool → List Bool → ℝ≥0∞}
+    (hp₁ : IsPolicy π₁) (hp₂ : IsPolicy π₂) (hn₁ : ν₁ [] [] = 1) (hn₂ : ν₂ [] [] = 1)
+    (w₁ w₂ : ℝ≥0∞) (a e : Bool) (p : ℝ≥0∞)
+    (h₁ : π₁ [a] [] ≠ 0 → ν₁ [a] [e] = p) (h₂ : π₂ [a] [] ≠ 0 → ν₂ [a] [e] = p)
+    (h0 : w₁ * π₁ [a] [] + w₂ * π₂ [a] [] ≠ 0) (ht : w₁ * π₁ [a] [] + w₂ * π₂ [a] [] ≠ ⊤) :
+    env (fun x => w₁ * dualSeq ν₁ π₁ x + w₂ * dualSeq ν₂ π₂ x) [a] [e] = p := by
+  let w : Bool → ℝ≥0∞ := fun b => bif b then w₁ else w₂
+  let ν : Bool → List Bool → List Bool → ℝ≥0∞ := fun b => bif b then ν₁ else ν₂
+  let π : Bool → List Bool → List Bool → ℝ≥0∞ := fun b => bif b then π₁ else π₂
+  have hπ (b : Bool) : IsPolicy (π b) := by cases b <;> assumption
+  have hd : mixture w (fun i => dualSeq (ν i) (π i)) (interleave [] [] ++ [a]) =
+      w₁ * π₁ [a] [] + w₂ * π₂ [a] [] := by
+    simp only [mixture, tsum_fintype, Fintype.sum_bool, dualSeq_interleave_append_action rfl,
+      List.nil_append, w, ν, π, Bool.cond_true, Bool.cond_false, hn₁, hn₂, mul_one]
+  have H := env_mixture_step_of_agreement w ν π hπ (as := []) (es := []) rfl a e p
+    (fun b => by cases b <;> simpa [ν, π, hn₁, hn₂] using (by first | exact h₁ | exact h₂))
+    (hd ▸ h0) (hd ▸ ht)
+  have heq : mixture w (fun i => dualSeq (ν i) (π i)) =
+      fun x => w₁ * dualSeq ν₁ π₁ x + w₂ * dualSeq ν₂ π₂ x := by
+    funext x
+    simp only [mixture, tsum_fintype, Fintype.sum_bool, w, ν, π, Bool.cond_true, Bool.cond_false]
+  simpa only [heq, List.nil_append, env_nil, one_mul] using H
+
 private theorem optAct_one_eq_of_lt {ν : List Bool → List Bool → ℝ≥0∞}
     {γ : ℕ → ℝ} {r : List Bool → List Bool → ℝ} {b₀ : Bool}
     (hlt : ∑ e : Bool, γ 1 * r [!b₀] [e] * (ν [!b₀] [e]).toReal <
            ∑ e : Bool, γ 1 * r [b₀] [e] * (ν [b₀] [e]).toReal) :
     optAct ν γ r 1 [] [] = b₀ := by
   by_contra hne
-  have hother : optAct ν γ r 1 [] [] = !b₀ := by cases b₀ <;> cases h : optAct ν γ r 1 [] [] <;> simp_all
+  have hother := Bool.eq_not_of_ne hne
   have hspec := optActStep_spec ν γ r [] [] 0
   have hopt0 : optActStep ν γ r [] [] 0 = !b₀ := by simpa [optAct] using hother
   rw [hopt0] at hspec
@@ -1879,6 +1772,15 @@ private theorem policyValue_one_optPolicy_bool {ν_true ν_bel : List Bool → L
     rw [policyValue, policyValueFrom]
     simp [policyValueFrom, hT, hF]
 
+/-- **Twin Prisoner's Dilemma Separation (`2511.22226` Example 3.15 & §3.6–4)**:
+Consider two agent-environment hypotheses indexed by `Bool` (`true` = cooperating twin `(ν_C, π_C)`,
+`false` = defecting twin `(ν_D, π_D)`), both with uniform `(1/2, 1/2)` marginals:
+* Under the **coupled embedded prior** `ρ_coupled = 2⁻¹ * dualSeq ν_C π_C + 2⁻¹ * dualSeq ν_D π_D`
+  encoding functional similarity (`a_ego = a_twin`), embedded Joint AIXI `optPolicy (env ρ_coupled)`
+  cooperates (`[true]`) and achieves mutual-cooperation return `2` against its twin `echoEnv`.
+* Under the **decoupled prior** `decoupledUniverse` with the *exact same* `(1/2, 1/2)` environment
+  and policy marginals, `optPolicy (env ρ_dec)` defects (`[false]`) and achieves only the Nash
+  defection return `1 < 2` against `echoEnv`. -/
 theorem twin_prisoners_dilemma_separation :
     let ν : Bool → List Bool → List Bool → ℝ≥0∞ := fun i => constPerceptEnv i
     let π : Bool → List Bool → List Bool → ℝ≥0∞ := fun j => detPolicy (fun _ _ => j)
@@ -1900,33 +1802,11 @@ theorem twin_prisoners_dilemma_separation :
   have hhalf_sum : (2⁻¹ : ℝ≥0∞) + 2⁻¹ = 1 := by
     simpa only [one_div] using ENNReal.add_halves (1 : ℝ≥0∞)
   have hsemi_coupled : IsSemimeasure ρ_coupled :=
-    { nil_le := by
-        dsimp [ρ_coupled, ν, π, constPerceptEnv, detPolicy]
-        simp only [mul_one, hhalf_sum, le_rfl]
-      superadditive := fun x s => by
-        dsimp [ρ_coupled]
-        rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
-        exact add_le_add (mul_le_mul_right (hsemi_C.superadditive x s) _)
-          (mul_le_mul_right (hsemi_D.superadditive x s) _) }
-  have henv_coupled_eq : ∀ a e : Bool, env ρ_coupled [a] [e] = if a = e then 1 else 0 := by
-    intro a e
-    have hstep := env_append_singleton ρ_coupled (as := []) (es := []) rfl a e
-    simp only [List.nil_append, env_nil, one_mul, interleave] at hstep
-    rw [hstep]
-    have hnum : ρ_coupled [a, e] = if a = e then 2⁻¹ else 0 := by
-      have hint : ([a, e] : List Bool) = interleave [a] [e] := rfl
-      dsimp only [ρ_coupled]
-      rw [hint, dualSeq_interleave (by rfl), dualSeq_interleave (by rfl)]
-      cases a <;> cases e <;> simp [ν, π, constPerceptEnv, detPolicy]
-    have hden : ρ_coupled [a] = 2⁻¹ := by
-      have hint : ([a] : List Bool) = interleave [] [] ++ [a] := rfl
-      dsimp only [ρ_coupled]
-      rw [hint, dualSeq_interleave_append_action rfl, dualSeq_interleave_append_action rfl]
-      cases a <;> simp [ν, π, constPerceptEnv, detPolicy]
-    rw [hnum, hden]
-    by_cases h : a = e
-    · simp [h, ENNReal.div_self]
-    · simp [h]
+    isSemimeasure_add_weighted hsemi_C hsemi_D hhalf_sum.le
+  have henv_coupled_eq (a e : Bool) : env ρ_coupled [a] [e] = if a = e then 1 else 0 := by
+    apply env_two_models_first (isPolicyMeasure_detPolicy _).isPolicy (isPolicyMeasure_detPolicy _).isPolicy
+      rfl rfl
+    all_goals cases a <;> cases e <;> simp [ν, constPerceptEnv, detPolicy]
   have hact_coupled : optAct (env ρ_coupled) γ pdReward 1 [] [] = true :=
     optAct_one_eq_of_lt (by simp [γ, pdReward, henv_coupled_eq])
   have hw_sum : ∑' i : Bool, w i = 1 := by
@@ -2003,40 +1883,12 @@ private theorem env_trap_step :
     (∀ e : Bool, env ρ_trap [false] [e] = constPerceptEnv true [false] [e]) ∧
     env ρ_trap [true] [true] = 0 := by
   intro ρ_trap
-  have h_f_denom : ρ_trap [false] = (2 / 3 : ℝ≥0∞) + (1 / 3 : ℝ≥0∞) * 2⁻¹ := by
-    have hint : ([false] : List Bool) = interleave [] [] ++ [false] := rfl
-    dsimp only [ρ_trap]
-    rw [hint, dualSeq_interleave_append_action rfl, dualSeq_interleave_append_action rfl]
-    simp [constPerceptEnv, antiEchoEnv, detPolicy, uniformPolicy]
-  have h_f_denom_pos : ρ_trap [false] ≠ 0 ∧ ρ_trap [false] ≠ ⊤ := by
-    rw [h_f_denom]
-    exact ⟨ne_of_gt (add_pos_of_pos_of_nonneg (ENNReal.div_pos (by norm_num) (by norm_num)) zero_le),
-      ENNReal.add_ne_top.2 ⟨ENNReal.div_ne_top (by norm_num) (by norm_num),
-        ENNReal.mul_ne_top (ENNReal.div_ne_top (by norm_num) (by norm_num)) (by norm_num)⟩⟩
-  refine ⟨fun e => ?_, ?_⟩
-  · have hstep := env_append_singleton ρ_trap (as := []) (es := []) rfl false e
-    simp only [List.nil_append, env_nil, one_mul, interleave] at hstep
-    rw [hstep]
-    cases e
-    · have hnum0 : ρ_trap [false, false] = 0 := by
-        have hint : ([false, false] : List Bool) = interleave [false] [false] := rfl
-        dsimp only [ρ_trap]
-        rw [hint, dualSeq_interleave rfl, dualSeq_interleave rfl]
-        simp [constPerceptEnv, antiEchoEnv]
-      simp [hnum0, constPerceptEnv]
-    · have hnum1 : ρ_trap [false, true] = ρ_trap [false] := by
-        have hint : ([false, true] : List Bool) = interleave [false] [true] := rfl
-        rw [h_f_denom]; dsimp only [ρ_trap]
-        rw [hint, dualSeq_interleave (by rfl), dualSeq_interleave (by rfl)]
-        simp [constPerceptEnv, antiEchoEnv, detPolicy, uniformPolicy]
-      rw [hnum1, ENNReal.div_self h_f_denom_pos.1 h_f_denom_pos.2]
-      simp [constPerceptEnv]
-  · have hnum0 : ρ_trap [true, true] = 0 := by
-      have hint : ([true, true] : List Bool) = interleave [true] [true] := rfl
-      dsimp only [ρ_trap]
-      rw [hint, dualSeq_interleave rfl, dualSeq_interleave rfl]
-      simp [constPerceptEnv, antiEchoEnv, detPolicy]
-    simpa [hnum0] using env_append_singleton ρ_trap (as := []) (es := []) rfl true true
+  have hstep (a e : Bool) : env ρ_trap [a] [e] = antiEchoEnv [a] [e] := by
+    apply env_two_models_first (isPolicyMeasure_detPolicy _).isPolicy
+      (isPolicyMeasure_uniformPolicy (A := Bool) (E := Bool)).isPolicy rfl rfl
+    all_goals cases a <;> cases e <;> simp [constPerceptEnv, antiEchoEnv, detPolicy, uniformPolicy]
+    all_goals norm_num [ENNReal.add_ne_top, ENNReal.mul_ne_top, ENNReal.div_ne_top]
+  exact ⟨fun e => (hstep false e).trans (by cases e <;> rfl), (hstep true true).trans rfl⟩
 
 theorem self_dogmatic_grain_of_truth_trap :
     let ν_true := constPerceptEnv true
@@ -2071,18 +1923,7 @@ theorem self_dogmatic_grain_of_truth_trap :
     rw [← ENNReal.add_div, show (2 : ℝ≥0∞) + 1 = 3 by norm_num]
     exact ENNReal.div_self (by norm_num) (by norm_num)
   have hsemi_trap : IsSemimeasure ρ_trap :=
-    { nil_le := by
-        have h1 : dualSeq ν_true π_dogma [] = 1 := by
-          simp [ν_true, π_dogma, constPerceptEnv, detPolicy]
-        have h2 : dualSeq ν_scary π_unif [] = 1 := by
-          simp [ν_scary, π_unif, antiEchoEnv, uniformPolicy]
-        dsimp only [ρ_trap]
-        rw [h1, h2, mul_one, mul_one, hw23]
-      superadditive := fun x s => by
-        dsimp [ρ_trap]
-        rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
-        exact add_le_add (mul_le_mul_right (hsemi1.superadditive x s) _)
-          (mul_le_mul_right (hsemi2.superadditive x s) _) }
+    isSemimeasure_add_weighted hsemi1 hsemi2 hw23.le
   have henv_onpol : ∀ e : Bool, env ρ_trap [false] [e] = ν_true [false] [e] := env_trap_step.1
   have henv_off_T : env ρ_trap [true] [true] = 0 := env_trap_step.2
   have hact_trap : optAct (env ρ_trap) γ trapReward 1 [] [] = false :=
@@ -2166,9 +2007,9 @@ theorem jointAIXI_embeddedness_witness :
   obtain ⟨a, ha_ml, ha_zero⟩ := exists_mlRandom_tendsto_jointEnv_echo_zero hU
   have hecho_det : ∀ as es : List Bool, echoEnv Bool as es = 0 ∨ echoEnv Bool as es = 1 := by
     intro as es; by_cases h : as = es <;> simp [echoEnv, h]
-  obtain ⟨e, he_one, he_conv⟩ := tendsto_normJointEnv_det_env hU
+  obtain ⟨e, ⟨he_one, he_conv⟩, _⟩ := tendsto_normJointEnv_det_env hU
     (isChronMeasure_echoEnv (A := Bool)) lowerSemicomputable_echoEnv hecho_det a
-  -- Since `echoEnv Bool (streamTake a t) (streamTake e t) = 1`, `e = a` everywhere:
+  -- Since `echoEnv Bool (seqTake a t) (seqTake e t) = 1`, `e = a` everywhere:
   have hea : e = a := by
     funext t
     have h1 := he_one (t + 1)

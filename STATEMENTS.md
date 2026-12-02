@@ -526,6 +526,15 @@ theorem isChronSemimeasure_tsum {ι : Type*} [Fintype E] {w : ι → ℝ≥0∞}
 ```
 
 ```lean
+/-- A probability mixture of chronological measures preserves chronological additivity. -/
+theorem isChronMeasure_tsum {ι : Type*} [Fintype E] {w : ι → ℝ≥0∞}
+    {ν : ι → List A → List E → ℝ≥0∞} (hw : ∑' i, w i = 1)
+    (hν : ∀ i, IsChronMeasure (ν i)) :
+    IsChronMeasure (fun as es => ∑' i, w i * ν i as es) where
+  nil
+```
+
+```lean
 /-- The canonical dyadic prior weights `2^{-(i + 1)}` sum to `1`. -/
 theorem tsum_geometric_two_inv_succ : (∑' i : ℕ, (2⁻¹ : ℝ≥0∞) ^ (i + 1)) = 1
 ```
@@ -694,6 +703,13 @@ noncomputable def dual (ν : List A → List E → ℝ≥0∞) (π : List A → 
 ```
 
 ```lean
+/-- Chronological dominance by a real constant persists after coupling to a common policy. -/
+theorem dual_toReal_dominates {μ ξ : List A → List E → ℝ≥0∞} {c : ℝ} (policy : List A → List E → ℝ≥0∞)
+    (hd : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal) (h : List (A × E)) :
+    c * (dual μ policy h).toReal ≤ (dual ξ policy h).toReal
+```
+
+```lean
 /-- Telescoping factorization of `dual ν π` into step-by-step action and percept conditionals
 `∏_{i < t} (π(a_{≤i} ‖ e_{<i}) / π(a_{<i} ‖ e_{<i})) * (ν(e_{≤i} ‖ a_{≤i}) / ν(e_{<i} ‖ a_{<i}))`. -/
 theorem dual_eq_prod_cond [Fintype A] [Fintype E] {ν π : List A → List E → ℝ≥0∞}
@@ -742,6 +758,11 @@ def splitAlt : List α → List α × List α
   | [] => ([], [])
   | [a] => ([a], [])
   | a :: e :: rest => (a :: (splitAlt rest).1, e :: (splitAlt rest).2)
+```
+
+```lean
+theorem splitAlt_fst_mono {p q : List α} (h : p <+: q) :
+    (splitAlt p).1 <+: (splitAlt q).1
 ```
 
 ```lean
@@ -900,135 +921,6 @@ theorem env_dualSeq [Fintype α] {ν π : List α → List α → ℝ≥0∞}
     (hν : IsChronSemimeasure ν) (hν1 : ν [] [] = 1) (hπ : IsPolicy π)
     {as es : List α} (hlen : as.length = es.length) (hπpos : π as es ≠ 0) :
     env (dualSeq ν π) as es = ν as es
-```
-
-```lean
-/-- Interleave `as : List A` and `es : List E` into `List (A ⊕ E)`. -/
-def interleaveSum : List A → List E → List (A ⊕ E)
-  | [], [] => []
-  | a :: as, e :: es => Sum.inl a :: Sum.inr e :: interleaveSum as es
-  | _, _ => []
-```
-
-```lean
-/-- Parse a well-formed alternating prefix in `List (A ⊕ E)` into either an even history
-`some (as, es, none)` or an odd history `some (as, es, some a)` with `|as| = |es|`. -/
-def parseAlt : List (A ⊕ E) → Option (List A × List E × Option A)
-  | [] => some ([], [], none)
-  | [Sum.inl a] => some ([], [], some a)
-  | [Sum.inr _] => none
-  | Sum.inl a :: Sum.inr e :: rest =>
-    (parseAlt rest).map fun p => (a :: p.1, e :: p.2.1, p.2.2)
-  | _ => none
-```
-
-```lean
-theorem parseAlt_interleaveSum {as : List A} {es : List E} (hlen : as.length = es.length) :
-    parseAlt (interleaveSum as es) = some (as, es, none)
-```
-
-```lean
-theorem parseAlt_interleaveSum_append_inl {as : List A} {es : List E}
-    (hlen : as.length = es.length) (a : A) :
-    parseAlt (interleaveSum as es ++ [Sum.inl a]) = some (as, es, some a)
-```
-
-```lean
-theorem interleaveSum_append_singleton {as : List A} {es : List E}
-    (hlen : as.length = es.length) (a : A) (e : E) :
-    interleaveSum (as ++ [a]) (es ++ [e]) = interleaveSum as es ++ [Sum.inl a, Sum.inr e]
-```
-
-```lean
-theorem parseAlt_spec :
-    ∀ x : List (A ⊕ E),
-      (parseAlt x = none ∧ ∀ s : A ⊕ E, parseAlt (x ++ [s]) = none) ∨
-      (∃ as es, as.length = es.length ∧ x = interleaveSum as es) ∨
-      (∃ as es a, as.length = es.length ∧ x = interleaveSum as es ++ [Sum.inl a])
-  | [] => .inr (.inl ⟨[], [], rfl, rfl⟩)
-  | [Sum.inl a] => .inr (.inr ⟨[], [], a, rfl, rfl⟩)
-  | [Sum.inr _] => .inl ⟨rfl, fun s => by cases s <;> rfl⟩
-  | Sum.inr _ :: _ :: _ => .inl ⟨rfl, fun _ => rfl⟩
-  | Sum.inl _ :: Sum.inl _ :: _ => .inl ⟨rfl, fun _ => rfl⟩
-  | Sum.inl a₀ :: Sum.inr e₀ :: rest => by
-    rcases parseAlt_spec rest with ⟨hnone, hnone_ext⟩ | ⟨as, es, hlen, rfl⟩ | ⟨as, es, a, hlen, rfl⟩
-    · refine .inl ⟨by simp [parseAlt, hnone], fun s => ?_⟩
-      show Option.map _ (parseAlt (rest ++ [s])) = none
-      rw [hnone_ext s]; rfl
-    · exact .inr (.inl ⟨a₀ :: as, e₀ :: es, by simp [hlen], rfl⟩)
-    · exact .inr (.inr ⟨a₀ :: as, e₀ :: es, a, by simp [hlen], rfl⟩)
-```
-
-```lean
-/-- Alternating-stream dualistic coupling over arbitrary distinct alphabets `A` and `E`. -/
-noncomputable def dualAlt (ν π : List A → List E → ℝ≥0∞) (x : List (A ⊕ E)) : ℝ≥0∞
-```
-
-```lean
-theorem isSemimeasure_dualAlt [Fintype A] [Fintype E] {ν π : List A → List E → ℝ≥0∞}
-    (hν : IsChronSemimeasure ν) (hπ : IsPolicy π) : IsSemimeasure (dualAlt ν π) where
-  nil_le
-```
-
-```lean
-/-- Environment extraction from a distribution over `List (A ⊕ E)`. -/
-noncomputable def envAltAt (ξ : List (A ⊕ E) → ℝ≥0∞) :
-    List (A ⊕ E) → List A → List E → ℝ≥0∞
-  | _, [], [] => 1
-  | pre, a :: as, e :: es =>
-    (ξ (pre ++ [Sum.inl a, Sum.inr e]) / ξ (pre ++ [Sum.inl a])) *
-      envAltAt ξ (pre ++ [Sum.inl a, Sum.inr e]) as es
-  | _, _, _ => 0
-```
-
-```lean
-noncomputable def envAlt (ξ : List (A ⊕ E) → ℝ≥0∞) (as : List A) (es : List E) : ℝ≥0∞
-```
-
-```lean
-theorem envAltAt_length_ne (ξ : List (A ⊕ E) → ℝ≥0∞) :
-    ∀ pre (as : List A) (es : List E), as.length ≠ es.length → envAltAt ξ pre as es = 0
-  | _, [], [] => fun h => absurd rfl h
-  | _, [], _ :: _ => fun _ => rfl
-  | _, _ :: _, [] => fun _ => rfl
-  | pre, a :: as, e :: es => fun hlen => by
-    simp only [List.length_cons] at hlen
-    simp [envAltAt, envAltAt_length_ne ξ (pre ++ [Sum.inl a, Sum.inr e]) as es (by omega)]
-```
-
-```lean
-theorem envAltAt_append_singleton (ξ : List (A ⊕ E) → ℝ≥0∞) :
-    ∀ pre (as : List A) (es : List E), as.length = es.length → ∀ (a : A) (e : E),
-      envAltAt ξ pre (as ++ [a]) (es ++ [e]) =
-        envAltAt ξ pre as es *
-          (ξ (pre ++ interleaveSum as es ++ [Sum.inl a, Sum.inr e]) /
-            ξ (pre ++ interleaveSum as es ++ [Sum.inl a]))
-  | pre, [], [], _, a, e => by simp [envAltAt, interleaveSum]
-  | pre, a₀ :: as, e₀ :: es, hlen, a, e => by
-    simp only [List.length_cons] at hlen
-    have ih
-```
-
-```lean
-theorem envAlt_append_singleton (ξ : List (A ⊕ E) → ℝ≥0∞) {as : List A} {es : List E}
-    (hlen : as.length = es.length) (a : A) (e : E) :
-    envAlt ξ (as ++ [a]) (es ++ [e]) =
-      envAlt ξ as es *
-        (ξ (interleaveSum as es ++ [Sum.inl a, Sum.inr e]) /
-          ξ (interleaveSum as es ++ [Sum.inl a]))
-```
-
-```lean
-theorem isChronSemimeasure_envAlt [Fintype E] {ξ : List (A ⊕ E) → ℝ≥0∞} (hξ : IsSemimeasure ξ) :
-    IsChronSemimeasure (envAlt ξ) where
-  nil_le
-```
-
-```lean
-theorem envAlt_dualAlt [Fintype A] [Fintype E] {ν π : List A → List E → ℝ≥0∞}
-    (hν : IsChronSemimeasure ν) (hν1 : ν [] [] = 1) (hπ : IsPolicy π)
-    {as : List A} {es : List E} (hlen : as.length = es.length) (hπpos : π as es ≠ 0) :
-    envAlt (dualAlt ν π) as es = ν as es
 ```
 
 
@@ -2059,17 +1951,29 @@ noncomputable def condValue [Nonempty A] (ν : List A → List E → ℝ≥0∞)
 ```
 
 ```lean
-/-- Conditional Bellman recursion: when `ν as es ≠ 0` (and `≠ ⊤`), `condValue` satisfies the
-standard Bayesian Bellman equation weighted by `ν(as ++ [a], es ++ [e]) / ν(as, es)`. -/
-theorem condValue_succ [Nonempty A] {ν : List A → List E → ℝ≥0∞}
-    (γ : ℕ → ℝ) (r : List A → List E → ℝ) {as : List A} {es : List E}
-    (h0 : ν as es ≠ 0) (htop : ν as es ≠ ⊤) (k : ℕ) :
-    condValue ν γ r as es (k + 1) =
-      Finset.univ.sup' Finset.univ_nonempty fun a =>
-        ∑ e : E,
-          ((ν (as ++ [a]) (es ++ [e])).toReal / (ν as es).toReal *
-              (γ (as.length + 1) * r (as ++ [a]) (es ++ [e])) +
-            value ν γ r (as ++ [a]) (es ++ [e]) k / (ν as es).toReal)
+/-- A zero-mass history and all its extensions have zero unnormalised expectimax value. -/
+theorem value_eq_zero_of_eq_zero [Nonempty A] {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (k : ℕ) {as : List A} {es : List E} (hz : ν as es = 0) :
+    value ν γ r as es k = 0
+```
+
+```lean
+/-- Multiplying a conditional value by the history mass recovers its unnormalised value,
+including at zero-mass histories. -/
+theorem mass_mul_condValue [Nonempty A] {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (as : List A) (es : List E) (k : ℕ) :
+    (ν as es).toReal * condValue ν γ r as es k = value ν γ r as es k
+```
+
+```lean
+/-- Conditional Bellman recursion under a chronological semimeasure. Each percept's conditional
+probability weights both its immediate reward and its conditional continuation value. -/
+theorem condValue_succ [Nonempty A] {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (as : List A) (es : List E) (k : ℕ) :
+    condValue ν γ r as es (k + 1) = Finset.univ.sup' Finset.univ_nonempty fun a =>
+      ∑ e : E, ((ν (as ++ [a]) (es ++ [e])).toReal / (ν as es).toReal) *
+        (γ (as.length + 1) * r (as ++ [a]) (es ++ [e]) +
+          condValue ν γ r (as ++ [a]) (es ++ [e]) k)
 ```
 
 ```lean
@@ -2195,6 +2099,19 @@ theorem defective_policy_beats_measure_of_neg_reward :
 ```
 
 ```lean
+theorem policyValueFrom_eq_zero_of_env_eq_zero
+    {ν : List A → List E → ℝ≥0∞} (hν : IsChronSemimeasure ν)
+    (γ : ℕ → ℝ) (r : List A → List E → ℝ) (π : List A → List E → ℝ≥0∞) :
+    ∀ (k : ℕ) {as : List A} {es : List E}, ν as es = 0 →
+      policyValueFrom ν γ r π as es k = 0
+  | 0, _, _, _ => rfl
+  | k + 1, as, es, h0 => by
+    rw [policyValueFrom]
+    refine Finset.sum_eq_zero fun a _ => Finset.sum_eq_zero fun e _ => ?_
+    have hae0 : ν (as ++ [a]) (es ++ [e]) = 0
+```
+
+```lean
 /-- Non-vacuity witness: `ξAI Bool Bool` dominates `echoEnv Bool` with a strictly positive finite
 weight, while `echoEnv Bool` violates ordinary action-subadditivity (`∑_a μ_id [a] [a] = 2 > 1`),
 and `optPolicy` on `echoEnv Bool` with reward `[[e = true]]` achieves exact value `1` at horizon `1`
@@ -2290,19 +2207,6 @@ theorem no_computable_matching_pennies_best_responder {br₂ : Code → Bool}
 ```
 
 ```lean
-/-- **Symmetric Computable Grain-of-Truth Impossibility (`1609.05058` §1)**: there is no pair of
-computable predictors `(pred₁, pred₂ : Code → Bool)` and halting deterministic machines `(c₁, c₂)`
-that accurately predict each other and play best responses in Matching Pennies. -/
-theorem no_computable_symmetric_grain_of_truth :
-    ¬ ∃ (pred₁ pred₂ : Code → Bool) (c₁ c₂ : Code) (a₁ a₂ : Bool),
-      Code.eval c₁ 0 = Part.some (encode a₁) ∧
-      Code.eval c₂ 0 = Part.some (encode a₂) ∧
-      pred₁ c₁ = a₁ ∧ pred₂ c₂ = a₂ ∧
-      (∀ a₁' : Bool, mpPayoff₁ a₁' (pred₂ c₂) ≤ mpPayoff₁ a₁ (pred₂ c₂)) ∧
-      (∀ a₂' : Bool, mpPayoff₂ (pred₁ c₁) a₂' ≤ mpPayoff₂ (pred₁ c₁) a₂)
-```
-
-```lean
 /-- Deterministic trajectory cumulative return from `(as₁, as₂)` over `k` rounds when Player 1 uses
 `act₁` and Player 2 uses `act₂`. -/
 def detGameReturn {A₁ A₂ : Type} (γ : ℕ → ℝ) (r : List A₁ → List A₂ → ℝ)
@@ -2348,7 +2252,7 @@ def payoffDiffThresh (r₁ r₀ : RatThresh) : RatThresh
 
 ```lean
 theorem threshVal_payoffDiffThresh {r₁ r₀ : RatThresh}
-    (hr₁ : r₁.1 ≤ r₁.2 + 1) (hr₀ : r₀.1 ≤ r₀.2 + 1) :
+    (hr₁ : threshVal r₁ ∈ Set.Icc (0 : ℝ) 1) (hr₀ : threshVal r₀ ∈ Set.Icc (0 : ℝ) 1) :
     threshVal (payoffDiffThresh r₁ r₀) = (threshVal r₁ - threshVal r₀ + 1) / 2 ∧
     threshVal (payoffDiffThresh r₁ r₀) ∈ Set.Icc (0 : ℝ) 1
 ```
@@ -2359,10 +2263,10 @@ Suppose a binary-action agent evaluates causal outcomes via two halting oracle m
 (representing expected utilities `P(W₁^O(0) = 1), P(W₀^O(0) = 1) ∈ [0, 1]` of actions `true` and
 `false`), constructs an evaluator `E` with `acceptProb E 0 O = (P(W₁^O = 1) - P(W₀^O = 1) + 1) / 2`
 and `acceptProb E 0 O + rejectProb E 0 O = 1`, and chooses `true` with probability
-`p = O (E, 0, halfThresh)`. Under any oracle reflective on `{(E, 0, halfThresh)}`, `p` maximizes
+`p = O ⟨E, 0, halfThresh⟩`. Under any oracle reflective on `{⟨E, 0, halfThresh⟩}`, `p` maximizes
 causal expected utility `q * u₁ + (1 - q) * u₀` over all `q ∈ [0, 1]`. -/
 theorem reflective_cdt_optimal {E : Code} {O : Query → ℝ} {u₁ u₀ : ℝ}
-    (hO : IsReflectiveOracleOn {(E, 0, halfThresh)} O)
+    (hO : IsReflectiveOracleOn {⟨E, 0, halfThresh⟩} O)
     (hacc : acceptProb E 0 O = (u₁ - u₀ + 1) / 2)
     (hhalts : acceptProb E 0 O + rejectProb E 0 O = 1) :
     let p
@@ -2371,7 +2275,7 @@ theorem reflective_cdt_optimal {E : Code} {O : Query → ℝ} {u₁ u₀ : ℝ}
 ```lean
 /-- Step specification of player `i_val`'s evaluator machine `E_i` in an `n`-player `[0, 1]`
 rational normal-form game `u : (Fin n → Bool) → Fin n → RatThresh` (`1508.04145` §4):
-* For `trace.length = t < n`: queries `(Code.curry c t, 0, halfThresh)` when `t ≠ i_val` and flips a
+* For `trace.length = t < n`: queries `⟨Code.curry c t, 0, halfThresh⟩` when `t ≠ i_val` and flips a
   dummy fair coin `halfThresh` when `t = i_val`;
 * At `trace.length = n`: flips `payoffDiffThresh (u (update a i true) i) (u (update a i false) i)`;
 * At `trace.length > n`: halts and outputs `trace[n]`. -/
@@ -2413,13 +2317,13 @@ noncomputable def ratThreshGame (n : ℕ) (u : (Fin n → Bool) → Fin n → Ra
 
 ```lean
 /-- Exact expected-utility acceptance formula for `reflectiveGamePlayer n u i` (`1508.04145` §4):
-for any oracle `O` valued in `[0, 1]`, letting `σ j b := if b then O (E j, 0, halfThresh) else ...`,
+for any oracle `O` valued in `[0, 1]`, letting `σ j b := if b then O ⟨E j, 0, halfThresh⟩ else ...`,
 `acceptProb (reflectiveGamePlayer n u i) 0 O = (u_i(true, σ_{-i}) - u_i(false, σ_{-i}) + 1) / 2`
 and `acceptProb + rejectProb = 1`. -/
 theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
+    (hu : ∀ a i, threshVal (u a i) ∈ Set.Icc (0 : ℝ) 1)
     {O : Query → ℝ}
-    (hO : ∀ j : Fin n, O (reflectiveGamePlayer n u j, 0, halfThresh) ∈ Set.Icc (0 : ℝ) 1)
+    (hO : ∀ j : Fin n, O ⟨reflectiveGamePlayer n u j, 0, halfThresh⟩ ∈ Set.Icc (0 : ℝ) 1)
     (i : Fin n) :
     let σ : Fin n → Bool → ℝ
 ```
@@ -2427,11 +2331,11 @@ theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → F
 ```lean
 /-- **Fallenstein–Taylor Embedded Reflective Nash Theorem (`1508.04145` Theorem 4.1)**:
 In any `n`-player `[0, 1]` rational normal-form game `u`, an oracle `O` valued in `[0, 1]` is
-reflective on the finite set of player queries `{(reflectiveGamePlayer n u i, 0, halfThresh) | i}`
+reflective on the finite set of player queries `{⟨reflectiveGamePlayer n u i, 0, halfThresh⟩ | i}`
 **if and only if** the induced mixed-strategy profile
 `σ i b = if b then O (E_i, 0, 1/2) else 1 - O (E_i, 0, 1/2)` is a Nash equilibrium of `ratThreshGame n u`. -/
 theorem reflective_agents_play_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
+    (hu : ∀ a i, threshVal (u a i) ∈ Set.Icc (0 : ℝ) 1)
     {O : Query → ℝ} (hO_mem : ∀ q, O q ∈ Set.Icc (0 : ℝ) 1) :
     let R : Set Query
 ```
@@ -2442,12 +2346,12 @@ there exists a globally reflective oracle `O` under which the mutually quined pr
 `reflectiveGamePlayer n u` play an exact Nash equilibrium of `ratThreshGame n u` (and in fact
 *every* reflective oracle `O` induces a Nash equilibrium). -/
 theorem exists_reflective_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1) :
+    (hu : ∀ a i, threshVal (u a i) ∈ Set.Icc (0 : ℝ) 1) :
     ∃ O : Query → ℝ, IsReflectiveOracle O ∧
       IsNashEquilibrium (ratThreshGame n u)
         (fun i b =>
-          if b then O (reflectiveGamePlayer n u i, 0, halfThresh)
-          else 1 - O (reflectiveGamePlayer n u i, 0, halfThresh))
+          if b then O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩
+          else 1 - O ⟨reflectiveGamePlayer n u i, 0, halfThresh⟩)
 ```
 
 ```lean
@@ -2461,8 +2365,8 @@ reflective agents play Matching Pennies by mutually querying each other through 
 oracle `O`, both players are forced to randomize `50 / 50` (`O (E_0, 0, 1/2) = 1/2` and
 `O (E_1, 0, 1/2) = 1/2`). -/
 theorem reflective_matching_pennies_eq_half {O : Query → ℝ} (hO : IsReflectiveOracle O) :
-    O (reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh) = 1 / 2 ∧
-    O (reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh) = 1 / 2
+    O ⟨reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh⟩ = 1 / 2 ∧
+    O ⟨reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh⟩ = 1 / 2
 ```
 
 ```lean
@@ -2490,6 +2394,12 @@ noncomputable def completedPolicy {A E : Type} [Fintype A] [Nonempty A] [Fintype
 ```
 
 ```lean
+theorem RealizesCompletion.policy_eq {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    {C M : Code} {O : Query → ℝ} (h : RealizesCompletion C M O) (hO : IsReflectiveOracle O) :
+    completedPolicy (A := A) (E := E) C O = completedPolicy M O
+```
+
+```lean
 @[simp] theorem completedPolicy_nil {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
     (M : Code) (O : Query → ℝ) (es : List E) :
     completedPolicy (A := A) (E := E) M O [] es = 1
@@ -2503,27 +2413,15 @@ theorem isPolicyMeasure_completedPolicy {A E : Type} [Fintype A] [Nonempty A] [F
 ```
 
 ```lean
-/-- Two oracle machines whose step evaluations `Code.eval M (encode (x, trace))` agree on every
-transcript `trace` induce identical asymptotic `acceptProb` and `rejectProb`. -/
-theorem acceptProb_rejectProb_eq_of_eval_eq {M₁ M₂ : Code} {x₁ x₂ : ℕ}
-    (heq : ∀ trace : List Bool, Code.eval M₁ (encode (x₁, trace)) =
-      Code.eval M₂ (encode (x₂, trace)))
-    (O : Query → ℝ) :
-    acceptProb M₁ x₁ O = acceptProb M₂ x₂ O ∧
-    rejectProb M₁ x₁ O = rejectProb M₂ x₂ O
-```
-
-```lean
-/-- **Grain of Truth Directly Inside `reflectiveChronM` (`grain_of_truth_in_reflectiveM`,
-`1609.05058` Theorem 4 for 2-player simultaneous games)**:
-For any reflective oracle `O` and any halting `O`-oracle opponent machine `M₂ : Code`, the
-unmodified universal reflective chronological prior `reflectiveChronM A₁ A₂ O` from Section 3
+/-- The grain-of-truth hypothesis for two-player simultaneous games (arXiv:1609.05058).
+For any reflective oracle `O` and any `O`-oracle opponent machine `M₂ : Code`, the
+unmodified universal reflective chronological prior `reflectiveChronM A₁ A₂ O`
 realizes `opponentAsEnv (completedPolicy M₂ O)` as an exact `completedChronEnv M_env O` component
 and multiplicatively dominates it with positive weight `2^{-(encode M_env + 1)} > 0`. -/
 theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
     [Fintype A₁] [Fintype A₂] [Nonempty A₂]
     {O : Query → ℝ} (hO : IsReflectiveOracle O)
-    (M₂ : Code) (hhalts : ∀ y : ℕ, acceptProb M₂ y O + rejectProb M₂ y O = 1) :
+    (M₂ : Code) :
     (∃ M_env : Code,
       opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O) =
         completedChronEnv (A := A₁) (E := A₂) M_env O) ∧
@@ -2549,7 +2447,7 @@ theorem isPolicyMeasure_jointPolicy {n : ℕ} {A E : Type} [Fintype A]
 /-- **Player `i`'s Subjective Chronological Environment `subjEnv σ π i`** (`1609.05058` eq. (2)):
 marginalizes the multi-agent environment `σ` against the other players' policies `π_{-i}` over all
 joint action/percept histories consistent with `(as_i, es_i)`. -/
-noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A] [Fintype E] [DecidableEq E]
     (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
     (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n)
     (as_i : List A) (es_i : List E) : ℝ≥0∞
@@ -2558,7 +2456,7 @@ noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
 ```lean
 /-- **`subjEnv σ π i` is a proper `IsChronMeasure`** (`1609.05058` §3.1): causal percept
 invariance of `π_{-i}` and chronological additivity of `σ` make `subjEnv σ π i` causal in `as_i`. -/
-theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A] [Fintype E] [DecidableEq E]
     {σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞} (hσ : IsChronMeasure σ)
     {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n) :
     IsChronMeasure (subjEnv σ π i) where
@@ -2569,7 +2467,7 @@ theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
 /-- **Coupled Trajectory Marginal Identity (`1609.05058` §3.1)**:
 coupling player `i`'s subjective environment `subjEnv σ π i` with player `i`'s own policy `π i`
 yields the exact `i`-th player marginal of the full multi-agent trajectory `dual σ (jointPolicy π)`. -/
-theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A] [Fintype E] [DecidableEq E]
     (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
     (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n) (h_i : List (A × E)) :
     dual (subjEnv σ π i) (π i) h_i =
@@ -2596,35 +2494,61 @@ theorem isChronMeasure_completedJointEnv {n : ℕ} {A E : Type}
 ```
 
 ```lean
+/-- Decode one description of a joint environment and a profile of opponent policies. -/
+noncomputable def subjectiveModel (n : ℕ) (A E : Type)
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
+    (O : Query → ℝ) (i : Fin n) (m : ℕ) : List A → List E → ℝ≥0∞
+```
+
+```lean
 /-- **Multi-Agent `O`-Reflective Grain-of-Truth Prior (`reflectiveGrainPrior`, `1609.05058` §3.2)**:
 countable Bayesian mixture over all `(c_σ : Code)` and `(c_π : Fin n → Code)` (including partial /
 non-halting machines completed by `completedProb`) of player `i`'s subjective environment
 `subjEnv (completedJointEnv c_σ O) (fun j => completedPolicy (c_π j) O) i`. -/
 noncomputable def reflectiveGrainPrior (n : ℕ) (A E : Type)
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (O : Query → ℝ) (i : Fin n) (as_i : List A) (es_i : List E) : ℝ≥0∞
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
+    (O : Query → ℝ) (i : Fin n) : List A → List E → ℝ≥0∞
 ```
 
 ```lean
 theorem isChronMeasure_reflectiveGrainPrior (n : ℕ) (A E : Type)
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
     (O : Query → ℝ) (i : Fin n) :
-    IsChronMeasure (reflectiveGrainPrior n A E O i) where
-  nil
+    IsChronMeasure (reflectiveGrainPrior n A E O i)
 ```
 
 ```lean
-/-- **`n`-Player Reflective Grain-of-Truth Theorem (`1609.05058` Theorem 4)**:
-for *every* `O`-completed multi-agent environment `completedJointEnv c_σ O` and *every* profile of
-`O`-completed policies `fun j => completedPolicy (c_π j) O` (including `O`-reflective Bayesian /
-Thompson agents that simulate one another), `reflectiveGrainPrior n A E O i` multiplicatively
-dominates player `i`'s exact subjective environment with positive prior weight. -/
-theorem grain_of_truth_in_reflectiveGrainPrior {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+/-- Every specified world and policy profile occurs in the mixture of subjective models. -/
+theorem reflectiveGrainPrior_dominates {n : ℕ} {A E : Type}
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
     (O : Query → ℝ) (i : Fin n) (c_σ : Code) (c_π : Fin n → Code) :
     ChronDominates (reflectiveGrainPrior n A E O i)
       (subjEnv (completedJointEnv (n := n) (A := A) (E := E) c_σ O)
         (fun j => completedPolicy (c_π j) O) i)
+```
+
+```lean
+/-- A reflective oracle supplies halting realizations of both the world and every player's
+policy. The resulting subjective law agrees with the original completed game. -/
+structure RealizesGame {n : ℕ} (A E : Type) [Fintype A] [DecidableEq A] [Nonempty A]
+    [Fintype E] [DecidableEq E] [Nonempty E] (O : Query → ℝ)
+    (world : Code) (players : Fin n → Code) (W : Code) (P : Fin n → Code) : Prop where
+  world_realizes : RealizesCompletion W world O
+  players_realize : ∀ j, RealizesCompletion (P j) (players j) O
+  subjective_eq : ∀ i, subjEnv (completedJointEnv (n := n) (A := A) (E := E) W O)
+      (fun j => completedPolicy (P j) O) i =
+    subjEnv (completedJointEnv world O) (fun j => completedPolicy (players j) O) i
+```
+
+```lean
+/-- Each completed game has an almost surely halting realization in the reflective prior.
+The same machines realize the game at every reflective oracle. -/
+theorem grain_of_truth_in_reflectiveGrainPrior {n : ℕ} {A E : Type}
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E] [Nonempty E]
+    (world : Code) (players : Fin n → Code) :
+    ∃ W P, ∀ {O}, IsReflectiveOracle O → RealizesGame A E O world players W P ∧
+      ∀ i, ChronDominates (reflectiveGrainPrior n A E O i)
+        (subjEnv (completedJointEnv W O) (fun j => completedPolicy (P j) O) i)
 ```
 
 ```lean
@@ -2645,14 +2569,13 @@ theorem isSimultaneousEnv_opponentAsEnv {A₁ A₂ : Type*} [Fintype A₂]
 simultaneous-move Bayesian prior for Player 1. -/
 noncomputable def reflectiveOpponentPrior (A₁ A₂ : Type)
     [Fintype A₂] [Nonempty A₂] [Fintype A₁]
-    (O : Query → ℝ) (as : List A₁) (es : List A₂) : ℝ≥0∞
+    (O : Query → ℝ) : List A₁ → List A₂ → ℝ≥0∞
 ```
 
 ```lean
 theorem isChronMeasure_reflectiveOpponentPrior (A₁ A₂ : Type)
     [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) :
-    IsChronMeasure (reflectiveOpponentPrior A₁ A₂ O) where
-  nil
+    IsChronMeasure (reflectiveOpponentPrior A₁ A₂ O)
 ```
 
 ```lean
@@ -2676,7 +2599,7 @@ noncomputable def simStepCond
 ```
 
 ```lean
-/-- Expected stage-game payoff of action `a' : A` against `ν`'s predicted opponent distribution at `h`. -/
+/-- Expected immediate payoff (`γ = 0`) of action `a' : A` against `ν`'s predicted opponent distribution at `h`. -/
 noncomputable def stageExpectedPayoff
     (u : A → E → ℝ) (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (a' : A) : ℝ
 ```
@@ -2684,13 +2607,40 @@ noncomputable def stageExpectedPayoff
 ```lean
 /-- A causal policy `π` is **stage-game Bayesian optimal** for `(u, ξ)` when at every history `h`
 of positive `(dual ξ π)`-mass, `π`'s conditional action distribution achieves at least the stage
-expected payoff of every pure action `a' : A` under `ξ`. -/
+expected payoff of every pure action `a' : A` under `ξ`. This is optimality for the current round (`γ = 0`). -/
 def IsStageBayesOptimal
     (u : A → E → ℝ) (ξ π : List A → List E → ℝ≥0∞) : Prop
 ```
 
 ```lean
-/-- True stage-game regret of policy `π` against simultaneous-move environment `μ` at history `h`:
+/-- The universal opponent mixture is itself the law of a single oracle opponent. Its
+action is sampled from the posterior odds of the two child histories. -/
+theorem exists_policy_reflectiveOpponentPrior :
+    ∃ M : Code, ∀ {O}, IsReflectiveOracle O →
+      opponentAsEnv (completedPolicy M O) = reflectiveOpponentPrior Bool Bool O
+```
+
+```lean
+/-- For binary simultaneous games, the prior used by the Bayes-optimal agents and the
+regret and merging theorems occurs as an exact component of the universal chronological prior. -/
+theorem reflectiveOpponentPrior_component {O : Query → ℝ} (hO : IsReflectiveOracle O) :
+    (∃ C : Code, completedChronEnv C O = reflectiveOpponentPrior Bool Bool O) ∧
+      ChronDominates (reflectiveChronM Bool Bool O) (reflectiveOpponentPrior Bool Bool O)
+```
+
+```lean
+/-- A rational-payoff binary stage game has a uniform reflective Bayesian best responder
+to the universal opponent prior. The machine halts almost surely and compares the two unnormalised posterior payoff sums,
+so it also works at histories of arbitrarily small positive mass. -/
+theorem exists_stageBayesOptimal_reflectiveOpponentPrior (u : Bool → Bool → RatThresh)
+    (hu : ∀ a e, threshVal (u a e) ∈ Set.Icc (0 : ℝ) 1) :
+    ∃ M : Code, ∀ {O}, IsReflectiveOracle O → RealizesCompletion M M O ∧
+      IsStageBayesOptimal (fun a e => threshVal (u a e)) (reflectiveOpponentPrior Bool Bool O)
+        (completedPolicy M O)
+```
+
+```lean
+/-- True one-round regret (`γ = 0`) of policy `π` against simultaneous-move environment `μ` at history `h`:
 `max_{a' : A} U_μ(a', h) - E_{a ~ π(·|h)}[U_μ(a, h)]` on positive-`(dual μ π)` histories, `0` otherwise. -/
 noncomputable def stageRegret
     (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞) (h : List (A × E)) : ℝ
@@ -2717,22 +2667,40 @@ theorem blockL1Dist_dual_simultaneous_eq
 ```
 
 ```lean
-/-- **Kalai–Lehrer / Grain-of-Truth Cumulative Squared Regret Bound (`1609.05058` §§1, 4)**:
+/-- A bounded simultaneous stage game, with a best response to a prior that dominates
+the actual environment by the positive factor `c`. -/
+structure DominatedStageGame (u : A → E → ℝ) (μ ξ π : List A → List E → ℝ≥0∞)
+    (B c : ℝ) : Prop where
+  bound_nonneg : 0 ≤ B
+  payoff_bound : ∀ a e, |u a e| ≤ B
+  trueMeasure : IsChronMeasure μ
+  trueSimultaneous : IsSimultaneousEnv μ
+  priorSemimeasure : IsChronSemimeasure ξ
+  priorSimultaneous : IsSimultaneousEnv ξ
+  policyMeasure : IsPolicyMeasure π
+  optimal : IsStageBayesOptimal u ξ π
+  weight_pos : 0 < c
+  dominates : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal
+```
+
+```lean
+/-- Cumulative squared stage regret in the myopic specialization (`γ = 0`) of
+Leike–Taylor–Fallenstein (arXiv:1609.05058, Theorems 1 and 4).
 In any simultaneous-move repeated game with stage payoff `|u a e| ≤ B` (`0 ≤ B`), if player `i`'s
 prior `ξ` dominates the true opponent environment `μ` (`c * μ ≤ ξ` with `0 < c`) and player `i`
 plays a stage-game Bayesian best-response policy `π`, then across *every* horizon `T : ℕ`,
 `∑_{t < T} E[stageRegret_t^2] ≤ 8 * B^2 * log (1 / c)`. -/
-theorem kalai_lehrer_repeated_game_regret_le (T : ℕ) :
+theorem kalai_lehrer_repeated_game_regret_le (G : DominatedStageGame u μ ξ π B c) (T : ℕ) :
     ∑ t ∈ Finset.range T,
       ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2 ≤
       8 * B ^ 2 * Real.log (1 / c)
 ```
 
 ```lean
-/-- **Finite `ε`-Best-Response Violation Bound Across All Horizons (`1609.05058` Theorem 1)**:
+/-- In the stage-game specialization (`γ = 0`) of arXiv:1609.05058, Theorem 1,
 for any `ε > 0`, the expected number of rounds `t < T` at which `stageRegret u μ π h > ε` is
 uniformly bounded by `(8 * B^2 * log (1 / c)) / ε^2` for all `T : ℕ`. -/
-theorem sum_prob_not_epsBestResponse_le {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
+theorem sum_prob_not_epsBestResponse_le (G : DominatedStageGame u μ ξ π B c) {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
     ∑ t ∈ Finset.range T,
       ∑ h ∈ (words (A × E) t).filter (fun h => ε < stageRegret u μ π h),
         (dual μ π h).toReal ≤
@@ -2740,12 +2708,22 @@ theorem sum_prob_not_epsBestResponse_le {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
 ```
 
 ```lean
-/-- **Mutual Reflective Grain-of-Truth & Simultaneous Regret Convergence (`1609.05058` Theorems 1 & 4)**:
-When two `O`-reflective agents `(M₁, M₂ : Code)` interact in any repeated simultaneous-move game
-`(u₁, u₂)` with bounded payoffs `≤ B` by playing stage-game Bayesian best responses under
-`reflectiveOpponentPrior`, *both* agents assign positive prior weight to each other's exact
-reflective policies and achieve simultaneously bounded cumulative squared regret across all time `T`. -/
-theorem reflective_grain_of_truth {A₁ A₂ : Type}
+/-- Against any completed opponent, the stage-optimal policy's cumulative squared regret
+is bounded by its opponent's description length. -/
+theorem regret_reflectiveOpponentPrior {A₁ A₂ : Type}
+    [Fintype A₁] [DecidableEq A₁] [Nonempty A₁] [Fintype A₂] [DecidableEq A₂] [Nonempty A₂]
+    (O : Query → ℝ) (M₁ M₂ : Code) {u : A₁ → A₂ → ℝ} {B : ℝ} (hB0 : 0 ≤ B)
+    (hu : ∀ a e, |u a e| ≤ B)
+    (hopt : IsStageBayesOptimal u (reflectiveOpponentPrior A₁ A₂ O) (completedPolicy M₁ O)) (T : ℕ) :
+    let π₁
+```
+
+```lean
+/-- Mutual dominance and bounded cumulative squared stage regret in the myopic
+specialization (`γ = 0`) of arXiv:1609.05058, Theorems 1 and 4. In a two-player finite
+simultaneous-move game, if both completed policies maximize immediate Bayesian payoff under
+their opponent priors, each player's bound holds at every horizon. -/
+theorem reflective_grain_of_truth_of_stageBayesOptimal {A₁ A₂ : Type}
     [Fintype A₁] [DecidableEq A₁] [Nonempty A₁]
     [Fintype A₂] [DecidableEq A₂] [Nonempty A₂]
     (O : Query → ℝ) (M₁ M₂ : Code)
@@ -2757,15 +2735,48 @@ theorem reflective_grain_of_truth {A₁ A₂ : Type}
 ```
 
 ```lean
-/-- **Almost-Sure Multi-Step Merging Along Play in Reflective Multi-Agent Interaction
-(`1609.05058` §3–4)**:
-In any binary-alphabet `n`-player `O`-reflective game `(c_σ, c_π)`, along
-`seqMeasure (dualSeq (subjEnv ...) (π i))`-almost every infinite interaction trajectory `z : Tape`,
-the coupled multi-step predictions of `dualSeq (reflectiveGrainPrior n Bool Bool O i) (π i)` merge
-uniformly over all horizons `k` with the true interaction trajectory. -/
-theorem ae_mergesAlong_reflective_game {n : ℕ} (O : Query → ℝ) (i : Fin n)
-    (c_σ : Code) (c_π : Fin n → Code) :
-    let μ_i
+/-- Reflective agents for a rational-payoff binary repeated game. Both machines halt almost surely, maximize
+immediate payoff (`γ = 0`) at every positive-probability history, and incur bounded cumulative
+squared stage regret against one another under every reflective oracle. -/
+theorem reflective_grain_of_truth (u₁ u₂ : Bool → Bool → RatThresh)
+    (hu₁ : ∀ a e, threshVal (u₁ a e) ∈ Set.Icc (0 : ℝ) 1)
+    (hu₂ : ∀ a e, threshVal (u₂ a e) ∈ Set.Icc (0 : ℝ) 1) :
+    ∃ M₁ M₂ : Code, ∀ {O}, IsReflectiveOracle O →
+      let ξ
+```
+
+```lean
+/-- Chronological dominance implies almost-sure predictive merging of the full paired
+action-percept trajectory under any common policy. -/
+theorem ChronDominates.ae_mergesAlong_dual {A E : Type} [Fintype A] [Nonempty A] [DecidableEq A]
+    [Fintype E] [Nonempty E] [DecidableEq E] {μ ξ π : List A → List E → ℝ≥0∞}
+    (hd : ChronDominates ξ μ) (hm : IsChronMeasure μ) (hx : IsChronMeasure ξ) (hp : IsPolicyMeasure π) :
+    letI : MeasurableSpace (A × E)
+```
+
+```lean
+/-- The opponent prior used in the regret bound merges with the actual opponent along
+almost every play sequence, for any finite action alphabets. -/
+theorem ae_mergesAlong_reflectiveOpponentPrior {A E : Type} [Fintype A] [Nonempty A] [DecidableEq A]
+    [Fintype E] [Nonempty E] [DecidableEq E] (O : Query → ℝ) (agent opponent : Code) :
+    letI : MeasurableSpace (A × E)
+```
+
+```lean
+/-- Every completed finite-alphabet game admits an almost surely halting realization
+along whose play the subjective prior merges, for every player and every reflective oracle. -/
+theorem ae_mergesAlong_reflective_game {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [DecidableEq A] [Fintype E] [Nonempty E] [DecidableEq E]
+    (world : Code) (players : Fin n → Code) :
+    letI : MeasurableSpace (A × E)
+```
+
+```lean
+/-- Under the completed game itself, each player's subjective prior merges along play. -/
+theorem ae_mergesAlong_reflective_game_completed {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [DecidableEq A] [Fintype E] [Nonempty E] [DecidableEq E]
+    (world : Code) (players : Fin n → Code) {O : Query → ℝ} (hO : IsReflectiveOracle O) (i : Fin n) :
+    letI : MeasurableSpace (A × E)
 ```
 
 
@@ -2786,6 +2797,14 @@ theorem isChronSemimeasure_jointEnv [Fintype α] (U : MonoMachine α) :
 /-- **Joint AIXI finite-horizon optimal policy** `π^{JAIXI} = π^*_{ξ^U}` (`2505.17882` eq. (9)). -/
 noncomputable def jointAIXIPolicy [Fintype α] [Nonempty α] (U : MonoMachine α)
     (γ : ℕ → ℝ) (r : List α → List α → ℝ) (m : ℕ) : List α → List α → ℝ≥0∞
+```
+
+```lean
+/-- Finite-horizon optimality of Joint AIXI under its extracted belief environment. -/
+theorem policyValue_le_jointAIXIPolicy [Fintype α] [Nonempty α] (U : MonoMachine α)
+    (γ : ℕ → ℝ) (r : List α → List α → ℝ) (m : ℕ)
+    {π : List α → List α → ℝ≥0∞} (hπ : IsPolicyMeasure π) :
+    policyValue (jointEnv U) γ r m π ≤ policyValue (jointEnv U) γ r m (jointAIXIPolicy U γ r m)
 ```
 
 ```lean
@@ -2874,82 +2893,69 @@ theorem chronDominates_envMixture_ξAI (α : Type) [Primcodable α] [Fintype α]
 ```
 
 ```lean
-/-- Extract the action subsequence `[x_0, x_2, x_4, ...]` at even `0`-based positions. -/
-def oddActions : List Bool → List Bool
-  | [] => []
-  | [a] => [a]
-  | a :: _ :: rest => a :: oddActions rest
+/-- Interleave two infinite streams `a, e : ℕ → α` into a single stream. -/
+def interleaveTape (a e : ℕ → α) : ℕ → α
 ```
 
 ```lean
-theorem primrec_oddActions : Primrec oddActions
-```
-
-```lean
-theorem oddActions_interleave_append_action {as es : List Bool} (hlen : as.length = es.length)
-    (a : Bool) : oddActions (interleave as es ++ [a]) = as ++ [a]
-```
-
-```lean
-/-- Interleave two infinite streams `a, e : ℕ → Bool` into a single `Tape`. -/
-def interleaveTape (a e : ℕ → Bool) : Tape
-```
-
-```lean
-@[simp] theorem interleaveTape_even (a e : ℕ → Bool) (t : ℕ) :
+@[simp] theorem interleaveTape_even (a e : ℕ → α) (t : ℕ) :
     interleaveTape a e (2 * t) = a t
 ```
 
 ```lean
-@[simp] theorem interleaveTape_odd (a e : ℕ → Bool) (t : ℕ) :
+@[simp] theorem interleaveTape_odd (a e : ℕ → α) (t : ℕ) :
     interleaveTape a e (2 * t + 1) = e t
 ```
 
 ```lean
-theorem interleaveTape_take_even (a e : ℕ → Bool) (t : ℕ) :
-    (interleaveTape a e).take (2 * t) = interleave (streamTake a t) (streamTake e t)
+theorem interleaveTape_take_even (a e : ℕ → α) (t : ℕ) :
+    seqTake (interleaveTape a e) (2 * t) = interleave (seqTake a t) (seqTake e t)
 ```
 
 ```lean
-theorem interleaveTape_take_odd (a e : ℕ → Bool) (t : ℕ) :
-    (interleaveTape a e).take (2 * t + 1) =
-      interleave (streamTake a t) (streamTake e t) ++ [a t]
+theorem interleaveTape_take_odd (a e : ℕ → α) (t : ℕ) :
+    seqTake (interleaveTape a e) (2 * t + 1) =
+      interleave (seqTake a t) (seqTake e t) ++ [a t]
 ```
 
 ```lean
-/-- Every deterministic lower-semicomputable chronological measure `μ` on `Bool` admits a total
-computable causal trajectory map `detTrace : List Bool → List Bool` with `(detTrace as).length = as.length`,
-`detTrace (as ++ [a]) = detTrace as ++ [e]`, and `μ as (detTrace as) = 1`. -/
-theorem exists_computable_detTrace {μ : List Bool → List Bool → ℝ≥0∞}
-    (hμ : IsChronMeasure μ)
-    (hlsc : LowerSemicomputable fun p : List Bool × List Bool => μ p.1 p.2)
+/-- A deterministic chronological measure has exactly one percept history of unit mass for
+each fixed action history. -/
+theorem existsUnique_detTrace [Fintype α] {μ : List α → List α → ℝ≥0∞}
+    (hμ : IsChronMeasure μ) (hdet : ∀ as es, μ as es = 0 ∨ μ as es = 1) (as : List α) :
+    ∃! es, μ as es = 1
+```
+
+```lean
+/-- Search jointly over percept words and approximation stages. A half-mass certificate
+identifies the unique deterministic percept word without a running-time bound. -/
+theorem exists_computable_detTrace [Primcodable α] [Fintype α] {μ : List α → List α → ℝ≥0∞}
+    (hμ : IsChronMeasure μ) (hlsc : LowerSemicomputable fun p : List α × List α => μ p.1 p.2)
     (hdet : ∀ as es, μ as es = 0 ∨ μ as es = 1) :
-    ∃ detTrace : List Bool → List Bool,
-      Computable detTrace ∧
-      detTrace [] = [] ∧
-      (∀ as, (detTrace as).length = as.length) ∧
-      (∀ as, μ as (detTrace as) = 1) ∧
-      (∀ as a, detTrace as <+: detTrace (as ++ [a]))
+    ∃ trace : List α → List α, Computable trace ∧ trace [] = [] ∧
+      (∀ as, (trace as).length = as.length) ∧ (∀ as, μ as (trace as) = 1) ∧
+      (∀ as a, trace as <+: trace (as ++ [a]))
 ```
 
 ```lean
 /-- **Wyeth–Hutter Theorem 11 (`2505.17882` §5, *Adversarially learning environments*)**:
-For *every* universal monotone machine `U : MonoMachine Bool`, *every* deterministic
-lower-semicomputable chronological probability measure `μ` on `Bool`, and *every* infinite action
-stream `a : ℕ → Bool` (even uncomputable or adversarial), there is a unique infinite percept stream
-`e : ℕ → Bool` with `μ (streamTake a t) (streamTake e t) = 1` for all `t`, and along `(a, e)` the
+For *every* universal monotone machine `U : MonoMachine α`, *every* deterministic
+lower-semicomputable chronological probability measure `μ` on a finite alphabet `α`, and *every* infinite action
+stream `a : ℕ → α` (even uncomputable or adversarial), there is a unique infinite percept stream
+`e : ℕ → α` with `μ (seqTake a t) (seqTake e t) = 1` for all `t`, and along `(a, e)` the
 1-step percept prediction of `normJointEnv U` converges to `1` as `t → ∞`. -/
 theorem tendsto_normJointEnv_det_env
-    {U : MonoMachine Bool} (hU : Universal U)
-    {μ : List Bool → List Bool → ℝ≥0∞} (hμ : IsChronMeasure μ)
-    (hlsc : LowerSemicomputable fun p : List Bool × List Bool => μ p.1 p.2)
+    {α : Type} [Primcodable α] [Fintype α] [Nonempty α] [DecidableEq α]
+    {U : MonoMachine α} (hU : Universal U)
+    {μ : List α → List α → ℝ≥0∞} (hμ : IsChronMeasure μ)
+    (hlsc : LowerSemicomputable fun p : List α × List α => μ p.1 p.2)
     (hdet : ∀ as es, μ as es = 0 ∨ μ as es = 1)
-    (a : ℕ → Bool) :
-    ∃ e : ℕ → Bool,
-      (∀ t, μ (streamTake a t) (streamTake e t) = 1) ∧
+    (a : ℕ → α) :
+    ∃! e : ℕ → α,
+      (∀ t, μ (seqTake a t) (seqTake e t) = 1) ∧
       Tendsto (fun t =>
-        (normJointEnv U (streamTake a (t + 1)) (streamTake e (t + 1)) /
-          normJointEnv U (streamTake a t) (streamTake e t)).toReal)
+        (normJointEnv U (seqTake a (t + 1)) (seqTake e (t + 1)) /
+          normJointEnv U (seqTake a t) (seqTake e t)).toReal)
         atTop (𝓝 1)
 ```
 
@@ -2978,11 +2984,6 @@ theorem echoTape_take_even (a : Tape) (n : ℕ) :
 ```lean
 theorem echoTape_take_odd (a : Tape) (n : ℕ) :
     (echoTape a).take (2 * n + 1) = interleave (a.take n) (a.take n) ++ [a n]
-```
-
-```lean
-theorem oddActions_mono {p q : List Bool} (h : p <+: q) :
-    DetEnv.oddActions p <+: DetEnv.oddActions q
 ```
 
 ```lean
@@ -3233,7 +3234,7 @@ theorem produces_tfPairs_false_false (k : ℕ) :
 ```
 
 ```lean
-theorem produces_tfPairs_false (k : ℕ) :
+theorem produces_tfPairs_false (k : ℕ) [Decidable (Code.eval (Denumerable.ofNat Code k) 0).Dom] :
     Produces haltEnvMachine (tfPairs k ++ [false]) =
       if (Code.eval (Denumerable.ofNat Code k) 0).Dom then
         {ω : Tape | ω.take (k + 1) = UMachine.header k}
@@ -3244,7 +3245,7 @@ theorem produces_tfPairs_false (k : ℕ) :
 ```lean
 /-- Exact formula for `env (M haltEnvMachine)` on `(1^k ++ [0], 0^{k+1})`: `1/2` if code `k` halts
 on `0`, and `1` if code `k` diverges on `0`. -/
-theorem env_M_haltEnvMachine_halt_iff (k : ℕ) :
+theorem env_M_haltEnvMachine_halt_iff (k : ℕ) [Decidable (Code.eval (Denumerable.ofNat Code k) 0).Dom] :
     env (M haltEnvMachine) (List.replicate k true ++ [false])
       (List.replicate k false ++ [false]) =
       if (Code.eval (Denumerable.ofNat Code k) 0).Dom then 2⁻¹ else 1
@@ -3360,6 +3361,38 @@ def pdReward (as es : List Bool) : ℝ
 ```
 
 ```lean
+/-- Posterior collapse after an action, at any history. If every policy supporting this
+action has the same conditional percept probability `p`, extraction uses exactly `p`
+at this step. Policies assigning the action probability zero impose no constraint. -/
+theorem env_mixture_step_of_agreement {I α : Type*} [Fintype α]
+    (w : I → ℝ≥0∞) (ν π : I → List α → List α → ℝ≥0∞) (hπ : ∀ i, IsPolicy (π i))
+    {as es : List α} (hlen : as.length = es.length) (a e : α) (p : ℝ≥0∞)
+    (hagree : ∀ i, π i (as ++ [a]) es ≠ 0 →
+      ν i (as ++ [a]) (es ++ [e]) = ν i as es * p)
+    (h0 : mixture w (fun i => dualSeq (ν i) (π i)) (interleave as es ++ [a]) ≠ 0)
+    (ht : mixture w (fun i => dualSeq (ν i) (π i)) (interleave as es ++ [a]) ≠ ⊤) :
+    let ρ
+```
+
+```lean
+/-- Along a block of any length, the extracted environment uses the product of the
+conditional forecasts shared by the components supporting each successive action. -/
+theorem env_mixture_block_of_agreement {I α : Type*} [Fintype α]
+    (w : I → ℝ≥0∞) (ν π : I → List α → List α → ℝ≥0∞) (hπ : ∀ i, IsPolicy (π i))
+    {as es : List α} (hlen : as.length = es.length) (a e : ℕ → α) (p : ℕ → ℝ≥0∞) (m : ℕ) :
+    let ρ
+```
+
+```lean
+/-- **Twin Prisoner's Dilemma Separation (`2511.22226` Example 3.15 & §3.6–4)**:
+Consider two agent-environment hypotheses indexed by `Bool` (`true` = cooperating twin `(ν_C, π_C)`,
+`false` = defecting twin `(ν_D, π_D)`), both with uniform `(1/2, 1/2)` marginals:
+* Under the **coupled embedded prior** `ρ_coupled = 2⁻¹ * dualSeq ν_C π_C + 2⁻¹ * dualSeq ν_D π_D`
+  encoding functional similarity (`a_ego = a_twin`), embedded Joint AIXI `optPolicy (env ρ_coupled)`
+  cooperates (`[true]`) and achieves mutual-cooperation return `2` against its twin `echoEnv`.
+* Under the **decoupled prior** `decoupledUniverse` with the *exact same* `(1/2, 1/2)` environment
+  and policy marginals, `optPolicy (env ρ_dec)` defects (`[false]`) and achieves only the Nash
+  defection return `1 < 2` against `echoEnv`. -/
 theorem twin_prisoners_dilemma_separation :
     let ν : Bool → List Bool → List Bool → ℝ≥0∞
 ```
@@ -3770,20 +3803,20 @@ noncomputable def variationalFreeEnergy (P : Ext → Sens → ℝ) (q : Ext → 
 ```
 
 ```lean
-lemma modelEvidence_pos {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
-    {q : Ext → ℝ} (hq_sum : ∑ e : Ext, q e = 1) (s : Sens) :
+lemma modelEvidence_pos [Nonempty Ext] {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
+    (s : Sens) :
     0 < modelEvidence P s
 ```
 
 ```lean
-lemma bayesPosterior_pos {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
-    {q : Ext → ℝ} (hq_sum : ∑ e : Ext, q e = 1) (s : Sens) (e : Ext) :
+lemma bayesPosterior_pos [Nonempty Ext] {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
+    (s : Sens) (e : Ext) :
     0 < bayesPosterior P s e
 ```
 
 ```lean
-lemma bayesPosterior_sum_one {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
-    {q : Ext → ℝ} (hq_sum : ∑ e : Ext, q e = 1) (s : Sens) :
+lemma bayesPosterior_sum_one [Nonempty Ext] {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
+    (s : Sens) :
     ∑ e : Ext, bayesPosterior P s e = 1
 ```
 
@@ -3911,419 +3944,7 @@ theorem exists_nashEquilibrium {n : ℕ} {Act : Fin n → Type*}
 ## `SOA/Agency/Reflective.lean`
 
 
-## `SOA/Agency/ReflectiveOracle.lean`
-
-```lean
-/-- Nonnegative rational threshold `num / (den + 1)` represented as `ℕ × ℕ` so that `Query`
-inherits `Primcodable` and `Denumerable` directly without zero-denominator corner cases. -/
-abbrev RatThresh
-```
-
-```lean
-/-- Real threshold value `(p.1 : ℝ) / (p.2 + 1)`. -/
-noncomputable def threshVal (p : RatThresh) : ℝ
-```
-
-```lean
-/-- The threshold `1 / 2`, represented by `(1, 1)` (`1 / (1 + 1) = 1 / 2`). -/
-def halfThresh : RatThresh
-```
-
-```lean
-@[simp] theorem threshVal_halfThresh : threshVal halfThresh = 1 / 2
-```
-
-```lean
-/-- An oracle query `(M, x, p)` asks whether probabilistic oracle machine `M : Code` on encoded
-input `x : ℕ` outputs `true` (`1`) with probability exceeding `threshVal p` (`1508.04145` §2,
-`1609.05058` Def. 1). -/
-abbrev Query
-```
-
-```lean
-/-- One-step command emitted by an interactive probabilistic oracle machine `M : Code` at a
-coin/oracle outcome transcript `trace : List Bool`:
-* `Sum.inl b`: halt immediately and output `b : Bool`;
-* `Sum.inr (Sum.inl r)`: flip a rational coin with bias `clamp01 (threshVal r)` and append the outcome;
-* `Sum.inr (Sum.inr q)`: query the oracle on `q : Query` and append the `Bool` answer. -/
-abbrev OracleCmd
-```
-
-```lean
-/-- Clamp a real number into `[0, 1]`. -/
-noncomputable def clamp01 (t : ℝ) : ℝ
-```
-
-```lean
-theorem clamp01_mem_Icc (t : ℝ) : clamp01 t ∈ Set.Icc (0 : ℝ) 1
-```
-
-```lean
-theorem continuous_clamp01 : Continuous clamp01
-```
-
-```lean
-@[simp] theorem clamp01_of_mem_Icc {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) : clamp01 t = t
-```
-
-```lean
-/-- Finite-horizon evaluation of `M : Code` on input `x` with step fuel `fuel` and interaction
-tree depth `d` against oracle `O : Query → ℝ`, returning `(P(output = true), P(output = false))`. -/
-noncomputable def evalTree (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) :
-    ℕ → List Bool → ℝ × ℝ
-  | 0, _ => (0, 0)
-  | d + 1, trace =>
-    match Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
-    | none => (0, 0)
-    | some (Sum.inl true) => (1, 0)
-    | some (Sum.inl false) => (0, 1)
-    | some (Sum.inr (Sum.inl r)) =>
-      let p
-```
-
-```lean
-@[simp] theorem evalTree_zero (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) (trace : List Bool) :
-    evalTree fuel M x O 0 trace = (0, 0)
-```
-
-```lean
-@[simp] theorem evalTree_succ (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) (d : ℕ)
-    (trace : List Bool) :
-    evalTree fuel M x O (d + 1) trace =
-      match Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
-      | none => (0, 0)
-      | some (Sum.inl true) => (1, 0)
-      | some (Sum.inl false) => (0, 1)
-      | some (Sum.inr (Sum.inl r)) =>
-        let p
-```
-
-```lean
-theorem evalTree_bounds (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) :
-    ∀ (d : ℕ) (trace : List Bool),
-      0 ≤ (evalTree fuel M x O d trace).1 ∧
-      0 ≤ (evalTree fuel M x O d trace).2 ∧
-      (evalTree fuel M x O d trace).1 + (evalTree fuel M x O d trace).2 ≤ 1
-  | 0, _ => by simp [evalTree]
-  | d + 1, trace => by
-    simp only [evalTree]
-    rcases Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
-      _ | (b | r | q)
-    · simp
-    · cases b <;> simp
-    · obtain ⟨ht1, ht2, hts⟩
-```
-
-```lean
-theorem evalTree_mono {fuel₁ fuel₂ : ℕ} (hf : fuel₁ ≤ fuel₂) (M : Code) (x : ℕ) (O : Query → ℝ) :
-    ∀ {d₁ d₂ : ℕ}, d₁ ≤ d₂ → ∀ (trace : List Bool),
-      (evalTree fuel₁ M x O d₁ trace).1 ≤ (evalTree fuel₂ M x O d₂ trace).1 ∧
-      (evalTree fuel₁ M x O d₁ trace).2 ≤ (evalTree fuel₂ M x O d₂ trace).2
-  | 0, d₂, _, trace => by
-    obtain ⟨h1, h2, _⟩
-```
-
-```lean
-/-- Horizon-`n` probability that `M` on `x` halts with `true` (`1`) against oracle `O`. -/
-noncomputable def haltProbTrue (M : Code) (x : ℕ) (O : Query → ℝ) (n : ℕ) : ℝ
-```
-
-```lean
-/-- Horizon-`n` probability that `M` on `x` halts with `false` (`0`) against oracle `O`. -/
-noncomputable def haltProbFalse (M : Code) (x : ℕ) (O : Query → ℝ) (n : ℕ) : ℝ
-```
-
-```lean
-theorem monotone_haltProbTrue (M : Code) (x : ℕ) (O : Query → ℝ) :
-    Monotone (haltProbTrue M x O)
-```
-
-```lean
-theorem monotone_haltProbFalse (M : Code) (x : ℕ) (O : Query → ℝ) :
-    Monotone (haltProbFalse M x O)
-```
-
-```lean
-theorem haltProb_bounds (M : Code) (x : ℕ) (O : Query → ℝ) (n : ℕ) :
-    0 ≤ haltProbTrue M x O n ∧ 0 ≤ haltProbFalse M x O n ∧
-    haltProbTrue M x O n + haltProbFalse M x O n ≤ 1
-```
-
-```lean
-theorem continuous_evalTree_icc (fuel : ℕ) (M : Code) (x : ℕ) :
-    ∀ (d : ℕ) (trace : List Bool),
-      Continuous (fun O : Query → Set.Icc (0 : ℝ) 1 =>
-        evalTree fuel M x (fun q => (O q : ℝ)) d trace)
-  | 0, _ => continuous_const
-  | d + 1, trace => by
-    simp only [evalTree]
-    rcases Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
-      _ | (b | r | q)
-    · exact continuous_const
-    · cases b <;> exact continuous_const
-    · have ht
-```
-
-```lean
-theorem continuous_haltProbTrue_icc (M : Code) (x : ℕ) (n : ℕ) :
-    Continuous (fun O : Query → Set.Icc (0 : ℝ) 1 =>
-      haltProbTrue M x (fun q => (O q : ℝ)) n)
-```
-
-```lean
-theorem continuous_haltProbFalse_icc (M : Code) (x : ℕ) (n : ℕ) :
-    Continuous (fun O : Query → Set.Icc (0 : ℝ) 1 =>
-      haltProbFalse M x (fun q => (O q : ℝ)) n)
-```
-
-```lean
-/-- Asymptotic probability `P(M^O(x) = 1)` (`1508.04145` §2, `1609.05058` §2.2). -/
-noncomputable def acceptProb (M : Code) (x : ℕ) (O : Query → ℝ) : ℝ
-```
-
-```lean
-/-- Asymptotic probability `P(M^O(x) = 0)`. -/
-noncomputable def rejectProb (M : Code) (x : ℕ) (O : Query → ℝ) : ℝ
-```
-
-```lean
-theorem bddAbove_haltProbTrue (M : Code) (x : ℕ) (O : Query → ℝ) :
-    BddAbove (Set.range (haltProbTrue M x O))
-```
-
-```lean
-theorem bddAbove_haltProbFalse (M : Code) (x : ℕ) (O : Query → ℝ) :
-    BddAbove (Set.range (haltProbFalse M x O))
-```
-
-```lean
-theorem acceptProb_nonneg (M : Code) (x : ℕ) (O : Query → ℝ) :
-    0 ≤ acceptProb M x O
-```
-
-```lean
-theorem rejectProb_nonneg (M : Code) (x : ℕ) (O : Query → ℝ) :
-    0 ≤ rejectProb M x O
-```
-
-```lean
-theorem acceptProb_add_rejectProb_le_one (M : Code) (x : ℕ) (O : Query → ℝ) :
-    acceptProb M x O + rejectProb M x O ≤ 1
-```
-
-```lean
-theorem acceptProb_le_one (M : Code) (x : ℕ) (O : Query → ℝ) :
-    acceptProb M x O ≤ 1
-```
-
-```lean
-theorem rejectProb_le_one (M : Code) (x : ℕ) (O : Query → ℝ) :
-    rejectProb M x O ≤ 1
-```
-
-```lean
-/-- Denotational tree evaluation of a total command specification `cmd : List Bool → OracleCmd`
-at depth `d`. -/
-noncomputable def specTree (cmd : List Bool → OracleCmd) (O : Query → ℝ) :
-    ℕ → List Bool → ℝ × ℝ
-  | 0, _ => (0, 0)
-  | d + 1, trace =>
-    match cmd trace with
-    | Sum.inl true => (1, 0)
-    | Sum.inl false => (0, 1)
-    | Sum.inr (Sum.inl r) =>
-      let p
-```
-
-```lean
-@[simp] theorem specTree_zero (cmd : List Bool → OracleCmd) (O : Query → ℝ) (trace : List Bool) :
-    specTree cmd O 0 trace = (0, 0)
-```
-
-```lean
-@[simp] theorem specTree_succ (cmd : List Bool → OracleCmd) (O : Query → ℝ) (d : ℕ)
-    (trace : List Bool) :
-    specTree cmd O (d + 1) trace =
-      match cmd trace with
-      | Sum.inl true => (1, 0)
-      | Sum.inl false => (0, 1)
-      | Sum.inr (Sum.inl r) =>
-        let p
-```
-
-```lean
-/-- `cmd` halts on every branch within remaining tree depth `D` starting from `trace`. -/
-inductive IsBoundedCmd : ℕ → (List Bool → OracleCmd) → List Bool → Prop
-  | halt {D : ℕ} {cmd : List Bool → OracleCmd} {trace : List Bool} (b : Bool) :
-      cmd trace = Sum.inl b → IsBoundedCmd (D + 1) cmd trace
-  | step_coin {D : ℕ} {cmd : List Bool → OracleCmd} {trace : List Bool} (r : RatThresh) :
-      cmd trace = Sum.inr (Sum.inl r) →
-      IsBoundedCmd D cmd (trace ++ [true]) →
-      IsBoundedCmd D cmd (trace ++ [false]) →
-      IsBoundedCmd (D + 1) cmd trace
-  | step_query {D : ℕ} {cmd : List Bool → OracleCmd} {trace : List Bool} (q : Query) :
-      cmd trace = Sum.inr (Sum.inr q) →
-      IsBoundedCmd D cmd (trace ++ [true]) →
-      IsBoundedCmd D cmd (trace ++ [false]) →
-      IsBoundedCmd (D + 1) cmd trace
-```
-
-```lean
-theorem evalTree_le_specTree {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
-    (O : Query → ℝ) :
-    ∀ {D : ℕ} {trace : List Bool}, IsBoundedCmd D cmd trace →
-      (∀ t, Code.eval M (encode (x, t)) = Part.some (encode (cmd t))) →
-      ∀ (fuel d : ℕ),
-        (evalTree fuel M x O d trace).1 ≤ (specTree cmd O D trace).1 ∧
-        (evalTree fuel M x O d trace).2 ≤ (specTree cmd O D trace).2 ∧
-        (specTree cmd O D trace).1 + (specTree cmd O D trace).2 = 1
-```
-
-```lean
-theorem exists_fuel_evalTree_eq_specTree {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
-    (O : Query → ℝ) :
-    ∀ {D : ℕ} {trace : List Bool}, IsBoundedCmd D cmd trace →
-      (∀ t, Code.eval M (encode (x, t)) = Part.some (encode (cmd t))) →
-      ∃ F : ℕ, ∀ fuel ≥ F, ∀ d ≥ D, evalTree fuel M x O d trace = specTree cmd O D trace
-```
-
-```lean
-/-- Acceptance probability of a bounded-depth probabilistic oracle machine equals
-`(specTree cmd O D []).1`. -/
-theorem acceptProb_of_bounded {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
-    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
-    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
-    acceptProb M x O = (specTree cmd O D []).1
-```
-
-```lean
-/-- Rejection probability of a bounded-depth probabilistic oracle machine equals
-`(specTree cmd O D []).2`. -/
-theorem rejectProb_of_bounded {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
-    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
-    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
-    rejectProb M x O = (specTree cmd O D []).2
-```
-
-```lean
-/-- Every bounded-depth probabilistic oracle machine halts almost surely. -/
-theorem acceptProb_add_rejectProb_eq_one_of_bounded {M : Code} {x : ℕ}
-    {cmd : List Bool → OracleCmd}
-    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
-    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
-    acceptProb M x O + rejectProb M x O = 1
-```
-
-```lean
-/-- **Fallenstein–Taylor / Leike–Taylor–Fallenstein Reflective Consistency**
-(`1508.04145` Def. 2.2 & §7, `1609.05058` Def. 2) on a query subset `R : Set Query`:
-* Every oracle probability `O q` lies in `[0, 1]`;
-* For `(M, x, p) ∈ R`, if `P(M^O(x) = 1) > threshVal p`, then `O (M, x, p) = 1`;
-* For `(M, x, p) ∈ R`, if `P(M^O(x) = 0) > 1 - threshVal p` (equivalently `1 - rejectProb < p`,
-  so even assigning all non-halting mass to `1` stays below `p`), then `O (M, x, p) = 0`. -/
-structure IsReflectiveOracleOn (R : Set Query) (O : Query → ℝ) : Prop where
-  mem_Icc : ∀ q : Query, O q ∈ Set.Icc (0 : ℝ) 1
-  gt_imp_one : ∀ ⦃q : Query⦄, q ∈ R →
-    threshVal q.2.2 < acceptProb q.1 q.2.1 O → O q = 1
-  lt_imp_zero : ∀ ⦃q : Query⦄, q ∈ R →
-    1 - threshVal q.2.2 < rejectProb q.1 q.2.1 O → O q = 0
-```
-
-```lean
-/-- An oracle `O : Query → ℝ` is **reflective** when it is reflective on `Set.univ` (all queries). -/
-def IsReflectiveOracle (O : Query → ℝ) : Prop
-```
-
-```lean
-theorem isReflectiveOracle_iff (O : Query → ℝ) :
-    IsReflectiveOracle O ↔
-      (∀ q, O q ∈ Set.Icc (0 : ℝ) 1) ∧
-      (∀ M x p, threshVal p < acceptProb M x O → O (M, x, p) = 1) ∧
-      (∀ M x p, 1 - threshVal p < rejectProb M x O → O (M, x, p) = 0)
-```
-
-```lean
-/-- Step specification of the self-referential liar machine parameterized by its own `Code` `c`:
-at `[]`, queries `(c, 0, 1/2)`; at `b :: _`, halts and outputs `!b`. -/
-def liarCmd (c : Code) : List Bool → OracleCmd
-  | [] => Sum.inr (Sum.inr (c, 0, halfThresh))
-  | b :: _ => Sum.inl (!b)
-```
-
-```lean
-theorem computable_liarStep :
-    Computable₂ fun (c : Code) (n : ℕ) =>
-      let xt
-```
-
-```lean
-/-- Existence of the Kleene-quined self-referential `liarMachine : Code` via Kleene's Second
-Recursion Theorem (`Nat.Partrec.Code.fixed_point₂`). -/
-theorem exists_liarMachine :
-    ∃ c : Code, ∀ (x : ℕ) (trace : List Bool),
-      Code.eval c (encode (x, trace)) = Part.some (encode (liarCmd c trace))
-```
-
-```lean
-/-- Concrete Kleene-quined liar machine `M^O() = 1 - O(M, 0, 1/2)` (`1508.04145` §2, `1609.05058` Ex. 3). -/
-noncomputable def liarMachine : Code
-```
-
-```lean
-/-- The self-referential query `(liarMachine, 0, 1/2)`. -/
-noncomputable def liarQuery : Query
-```
-
-```lean
-theorem liarMachine_accept_reject {O : Query → ℝ} (hO : O liarQuery ∈ Set.Icc (0 : ℝ) 1) :
-    acceptProb liarMachine 0 O = 1 - O liarQuery ∧
-    rejectProb liarMachine 0 O = O liarQuery ∧
-    acceptProb liarMachine 0 O + rejectProb liarMachine 0 O = 1
-```
-
-```lean
-/-- **Diagonal Fixed-Point Characterization (`1508.04145` §2, `1609.05058` Example 3)**:
-every oracle reflective on `{liarQuery}` (and in particular every reflective oracle) MUST assign
-probability `1 / 2` to `liarQuery`. -/
-theorem reflectiveOn_liar_eq_half {O : Query → ℝ}
-    (hO : IsReflectiveOracleOn {liarQuery} O) :
-    O liarQuery = 1 / 2
-```
-
-```lean
-theorem reflective_liar_eq_half {O : Query → ℝ} (hO : IsReflectiveOracle O) :
-    O liarQuery = 1 / 2
-```
-
-```lean
-/-- **Deterministic Self-Referential Impossibility (`1508.04145` §§1–2)**: no `{0, 1}`-valued
-deterministic oracle `D : Query → Bool` can be reflective. -/
-theorem no_deterministic_reflective_oracle (D : Query → Bool) :
-    ¬ IsReflectiveOracle (fun q => if D q then (1 : ℝ) else 0)
-```
-
-```lean
-/-- Pure `Nat.Partrec.Code` Turing diagonalization: no total computable `{false, true}` predictor
-`pred : Code → Bool` can faithfully decide whether `c` on `0` halts and outputs `encode true`. -/
-theorem no_computable_self_flip_predictor {pred : Code → Bool} (hpred : Computable pred) :
-    ∃ c : Code, (∃ b : Bool, Code.eval c 0 = Part.some (encode b)) ∧
-      (Code.eval c 0 = Part.some (encode true) ↔ pred c = false)
-```
-
-```lean
-/-- **Fallenstein–Taylor Existence & Extension Theorem (`1508.04145` Theorem 2.1(ii))**:
-for every base oracle `O₀ : Query → ℝ` with values in `[0, 1]` and every query set `R : Set Query`,
-there exists an oracle `O` that is reflective on `R` and agrees with `O₀` on `Rᶜ`. -/
-theorem exists_reflectiveOracleOn_extending (R : Set Query) {O₀ : Query → ℝ}
-    (hO₀ : ∀ q, O₀ q ∈ Set.Icc (0 : ℝ) 1) :
-    ∃ O : Query → ℝ, IsReflectiveOracleOn R O ∧ ∀ q, q ∉ R → O q = O₀ q
-```
-
-```lean
-/-- **Fallenstein–Taylor Reflective Oracle Existence Theorem (`1508.04145` Theorem 2.1(i),
-`1609.05058` Theorem 4)**: there exists a reflective oracle `O : Query → ℝ`. -/
-theorem exists_reflectiveOracle : ∃ O : Query → ℝ, IsReflectiveOracle O
-```
+## `SOA/Agency/ReflectiveOracle/Completion.lean`
 
 ```lean
 /-- Depth-`k` dyadic binary search over threshold intervals `[num / 2^s, (num + 1) / 2^s]`
@@ -4400,6 +4021,13 @@ theorem completedProb_eq_acceptProb_of_halts {O : Query → ℝ} (hO : IsReflect
 ```
 
 ```lean
+theorem OracleDraw.completedProb_sampleCmd (d : OracleDraw) {M : Code} {x : ℕ} {O : Query → ℝ}
+    (hO : IsReflectiveOracle O)
+    (hm : ∀ tr, Code.eval M (encode (x, tr)) = Part.some (encode (d.sampleCmd tr))) :
+    completedProb M x O = d.prob O
+```
+
+```lean
 /-- Sub-probability kernel induced directly by `M`'s raw acceptance/rejection probabilities. -/
 noncomputable def rawOracleKernel (M : Code) (O : Query → ℝ) : Kernel Bool where
   toFun h b
@@ -4416,14 +4044,12 @@ theorem isSemimeasure_oracleSemimeasure (M : Code) (O : Query → ℝ) :
 ```
 
 ```lean
-/-- Stochastic kernel induced by `M`'s reflectively completed probabilities `completedProb`. -/
-noncomputable def completedKernel (M : Code) (O : Query → ℝ) : Kernel Bool where
-  toFun h b
+/-- Stochastic kernel induced by the machine's completed acceptance probability. -/
+noncomputable def completedKernel (M : Code) (O : Query → ℝ) : Kernel Bool
 ```
 
 ```lean
-theorem isStochastic_completedKernel (M : Code) (O : Query → ℝ) :
-    (completedKernel M O).IsStochastic
+theorem isStochastic_completedKernel (M : Code) (O : Query → ℝ) : (completedKernel M O).IsStochastic
 ```
 
 ```lean
@@ -4508,8 +4134,6 @@ theorem reflectiveM_dominates_semimeasure {O : Query → ℝ} (hO : IsReflective
 ```lean
 /-- Step command of the fair-coin oracle machine: flips a `1/2` coin and outputs its result. -/
 def fairCoinCmd : List Bool → OracleCmd
-  | [] => Sum.inr (Sum.inl halfThresh)
-  | b :: _ => Sum.inl b
 ```
 
 ```lean
@@ -4547,8 +4171,6 @@ theorem reflectiveM_pos {O : Query → ℝ} (hO : IsReflectiveOracle O) (h : Lis
 /-- Concrete `O`-oracle environment embedding the self-referential reflective agent `liarMachine`
 at every step: queries `liarQuery` and emits its answer as the stream bit. -/
 noncomputable def liarStreamCmd : List Bool → OracleCmd
-  | [] => Sum.inr (Sum.inr liarQuery)
-  | b :: _ => Sum.inl b
 ```
 
 ```lean
@@ -4660,17 +4282,34 @@ theorem isChronMeasure_completedChronEnv {A E : Type} [Fintype A] [Fintype E] [N
 ```
 
 ```lean
+/-- Geometric description-length prior on a family of chronological models. The model
+interpreter determines whether a description denotes an environment, an opponent, or a game. -/
+noncomputable def reflectiveChronPrior {A E : Type} (model : ℕ → List A → List E → ℝ≥0∞)
+    (as : List A) (es : List E) : ℝ≥0∞
+```
+
+```lean
+theorem reflectiveChronPrior_component_le {A E : Type} (model : ℕ → List A → List E → ℝ≥0∞)
+    (i : ℕ) (as : List A) (es : List E) :
+    reflectiveWeight i * model i as es ≤ reflectiveChronPrior model as es
+```
+
+```lean
+theorem reflectiveChronPrior_dominates {A E : Type} (model : ℕ → List A → List E → ℝ≥0∞)
+    (i : ℕ) : ChronDominates (reflectiveChronPrior model) (model i)
+```
+
+```lean
 /-- **Universal `O`-Reflective Chronological Prior `reflectiveChronM O`** (`1609.05058` §3.2, `ξ`):
 mixture over all `O`-completed chronological environments `completedChronEnv (ofNat Code i) O`. -/
 noncomputable def reflectiveChronM (A E : Type) [Fintype A] [Fintype E] [Nonempty E]
-    (O : Query → ℝ) (as : List A) (es : List E) : ℝ≥0∞
+    (O : Query → ℝ) : List A → List E → ℝ≥0∞
 ```
 
 ```lean
 theorem isChronMeasure_reflectiveChronM (A E : Type) [Fintype A] [Fintype E] [Nonempty E]
     (O : Query → ℝ) :
-    IsChronMeasure (reflectiveChronM A E O) where
-  nil
+    IsChronMeasure (reflectiveChronM A E O)
 ```
 
 ```lean
@@ -4689,15 +4328,720 @@ theorem reflectiveChronM_dominates {A E : Type} [Fintype A] [Fintype E] [Nonempt
 
 ```lean
 theorem isBitMeasure_completedMeasure (M : Code) (O : Query → ℝ) :
-    IsBitMeasure (fun x => (completedMeasure M O x).toReal) where
-  nonneg _
+    IsBitMeasure (fun x => (completedMeasure M O x).toReal)
 ```
 
 ```lean
 theorem isBitMeasure_reflectiveM (O : Query → ℝ) :
-    IsBitMeasure (fun x => (reflectiveM O x).toReal) where
-  nonneg _
+    IsBitMeasure (fun x => (reflectiveM O x).toReal)
 ```
+
+
+## `SOA/Agency/ReflectiveOracle/Machine.lean`
+
+```lean
+/-- A nonnegative rational with denominator `denPred + 1`. -/
+structure RatThresh where
+  num : ℕ
+  denPred : ℕ
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+def RatThresh.equivPair : RatThresh ≃ ℕ × ℕ where
+  toFun t
+```
+
+```lean
+/-- Interpret the encoded threshold as a real number. -/
+noncomputable def threshVal (p : RatThresh) : ℝ
+```
+
+```lean
+@[simp] theorem threshVal_mem_Icc_iff (t : RatThresh) :
+    threshVal t ∈ Set.Icc (0 : ℝ) 1 ↔ t.num ≤ t.denPred + 1
+```
+
+```lean
+def halfThresh : RatThresh
+```
+
+```lean
+@[simp] theorem threshVal_halfThresh : threshVal halfThresh = 1 / 2
+```
+
+```lean
+/-- Ask whether the machine accepts its input with probability above a rational threshold. -/
+structure Query where
+  machine : Code
+  input : ℕ
+  threshold : RatThresh
+  deriving Inhabited
+```
+
+```lean
+def Query.equivProd : Query ≃ Code × ℕ × RatThresh where
+  toFun q
+```
+
+```lean
+/-- A primitive Bernoulli draw uses a rational coin or an oracle query. -/
+inductive OracleDraw
+  | coin (bias : RatThresh)
+  | query (question : Query)
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+def OracleDraw.equivSum : OracleDraw ≃ RatThresh ⊕ Query where
+  toFun | .coin r => .inl r | .query q => .inr q
+  invFun | .inl r => .coin r | .inr q => .query q
+  left_inv d
+```
+
+```lean
+/-- One instruction returned by a machine after reading its transcript. -/
+inductive OracleCmd
+  | halt (result : Bool)
+  | draw (source : OracleDraw)
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+def OracleCmd.equivSum : OracleCmd ≃ Bool ⊕ OracleDraw where
+  toFun | .halt b => .inl b | .draw d => .inr d
+  invFun | .inl b => .halt b | .inr d => .draw d
+  left_inv c
+```
+
+```lean
+theorem RatThresh.primrec_mk : Primrec₂ RatThresh.mk
+```
+
+```lean
+theorem Query.primrec_mk : Primrec fun p : Code × ℕ × RatThresh => Query.mk p.1 p.2.1 p.2.2
+```
+
+```lean
+theorem OracleDraw.primrec_coin : Primrec OracleDraw.coin
+```
+
+```lean
+theorem OracleDraw.primrec_query : Primrec OracleDraw.query
+```
+
+```lean
+theorem OracleCmd.primrec_halt : Primrec OracleCmd.halt
+```
+
+```lean
+theorem OracleCmd.primrec_draw : Primrec OracleCmd.draw
+```
+
+```lean
+/-- Clamp a real number into `[0, 1]`. -/
+noncomputable def clamp01 (t : ℝ) : ℝ
+```
+
+```lean
+theorem clamp01_mem_Icc (t : ℝ) : clamp01 t ∈ Set.Icc (0 : ℝ) 1
+```
+
+```lean
+theorem continuous_clamp01 : Continuous clamp01
+```
+
+```lean
+@[simp] theorem clamp01_of_mem_Icc {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) : clamp01 t = t
+```
+
+```lean
+noncomputable def OracleDraw.prob (O : Query → ℝ) : OracleDraw → ℝ
+  | .coin r => clamp01 (threshVal r)
+  | .query q => clamp01 (O q)
+```
+
+```lean
+theorem OracleDraw.prob_mem_Icc (O : Query → ℝ) (d : OracleDraw) :
+    d.prob O ∈ Set.Icc (0 : ℝ) 1
+```
+
+```lean
+/-- One Bernoulli draw mixes the joint accept/reject masses of its two continuations. -/
+def mixPair (p : ℝ) (t f : ℝ × ℝ) : ℝ × ℝ
+```
+
+```lean
+/-- Finite-horizon evaluation of `M : Code` on input `x` with step fuel `fuel` and interaction
+tree depth `d` against oracle `O : Query → ℝ`, returning `(P(output = true), P(output = false))`. -/
+noncomputable def evalTree (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) :
+    ℕ → List Bool → ℝ × ℝ
+  | 0, _ => (0, 0)
+  | d + 1, trace =>
+    match Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
+    | none => (0, 0)
+    | some (OracleCmd.halt true) => (1, 0)
+    | some (OracleCmd.halt false) => (0, 1)
+    | some (.draw d₀) =>
+      mixPair (d₀.prob O) (evalTree fuel M x O d (trace ++ [true]))
+        (evalTree fuel M x O d (trace ++ [false]))
+```
+
+```lean
+@[simp] theorem evalTree_zero (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) (trace : List Bool) :
+    evalTree fuel M x O 0 trace = (0, 0)
+```
+
+```lean
+@[simp] theorem evalTree_succ (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) (d : ℕ)
+    (trace : List Bool) :
+    evalTree fuel M x O (d + 1) trace =
+      match Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
+      | none => (0, 0)
+      | some (OracleCmd.halt true) => (1, 0)
+      | some (OracleCmd.halt false) => (0, 1)
+      | some (.draw d₀) =>
+        mixPair (d₀.prob O) (evalTree fuel M x O d (trace ++ [true]))
+          (evalTree fuel M x O d (trace ++ [false]))
+```
+
+```lean
+theorem evalTree_bounds (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) :
+    ∀ (d : ℕ) (trace : List Bool),
+      0 ≤ (evalTree fuel M x O d trace).1 ∧
+      0 ≤ (evalTree fuel M x O d trace).2 ∧
+      (evalTree fuel M x O d trace).1 + (evalTree fuel M x O d trace).2 ≤ 1
+  | 0, _ => by simp [evalTree]
+  | d + 1, trace => by
+    simp only [evalTree]
+    rcases Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
+      _ | (b | draw)
+    · simp
+    · cases b <;> simp
+    · obtain ⟨ht1, ht2, hts⟩
+```
+
+```lean
+theorem evalTree_mono {fuel₁ fuel₂ : ℕ} (hf : fuel₁ ≤ fuel₂) (M : Code) (x : ℕ) (O : Query → ℝ) :
+    ∀ {d₁ d₂ : ℕ}, d₁ ≤ d₂ → ∀ (trace : List Bool),
+      (evalTree fuel₁ M x O d₁ trace).1 ≤ (evalTree fuel₂ M x O d₂ trace).1 ∧
+      (evalTree fuel₁ M x O d₁ trace).2 ≤ (evalTree fuel₂ M x O d₂ trace).2
+  | 0, d₂, _, trace => by
+    obtain ⟨h1, h2, _⟩
+```
+
+```lean
+/-- Horizon-`n` probability that `M` on `x` halts with `true` (`1`) against oracle `O`. -/
+noncomputable def haltProbTrue (M : Code) (x : ℕ) (O : Query → ℝ) (n : ℕ) : ℝ
+```
+
+```lean
+/-- Horizon-`n` probability that `M` on `x` halts with `false` (`0`) against oracle `O`. -/
+noncomputable def haltProbFalse (M : Code) (x : ℕ) (O : Query → ℝ) (n : ℕ) : ℝ
+```
+
+```lean
+theorem monotone_haltProbTrue (M : Code) (x : ℕ) (O : Query → ℝ) :
+    Monotone (haltProbTrue M x O)
+```
+
+```lean
+theorem monotone_haltProbFalse (M : Code) (x : ℕ) (O : Query → ℝ) :
+    Monotone (haltProbFalse M x O)
+```
+
+```lean
+theorem haltProb_bounds (M : Code) (x : ℕ) (O : Query → ℝ) (n : ℕ) :
+    0 ≤ haltProbTrue M x O n ∧ 0 ≤ haltProbFalse M x O n ∧
+    haltProbTrue M x O n + haltProbFalse M x O n ≤ 1
+```
+
+```lean
+theorem continuous_evalTree_icc (fuel : ℕ) (M : Code) (x : ℕ) :
+    ∀ (d : ℕ) (trace : List Bool),
+      Continuous (fun O : Query → Set.Icc (0 : ℝ) 1 =>
+        evalTree fuel M x (fun q => (O q : ℝ)) d trace)
+  | 0, _ => continuous_const
+  | d + 1, trace => by
+    simp only [evalTree]
+    rcases Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
+      _ | (b | draw)
+    · exact continuous_const
+    · cases b <;> exact continuous_const
+    · have ht
+```
+
+```lean
+theorem continuous_haltProbTrue_icc (M : Code) (x : ℕ) (n : ℕ) :
+    Continuous (fun O : Query → Set.Icc (0 : ℝ) 1 =>
+      haltProbTrue M x (fun q => (O q : ℝ)) n)
+```
+
+```lean
+theorem continuous_haltProbFalse_icc (M : Code) (x : ℕ) (n : ℕ) :
+    Continuous (fun O : Query → Set.Icc (0 : ℝ) 1 =>
+      haltProbFalse M x (fun q => (O q : ℝ)) n)
+```
+
+```lean
+/-- Asymptotic probability `P(M^O(x) = 1)` (`1508.04145` §2, `1609.05058` §2.2). -/
+noncomputable def acceptProb (M : Code) (x : ℕ) (O : Query → ℝ) : ℝ
+```
+
+```lean
+/-- Asymptotic probability `P(M^O(x) = 0)`. -/
+noncomputable def rejectProb (M : Code) (x : ℕ) (O : Query → ℝ) : ℝ
+```
+
+```lean
+theorem bddAbove_haltProbTrue (M : Code) (x : ℕ) (O : Query → ℝ) :
+    BddAbove (Set.range (haltProbTrue M x O))
+```
+
+```lean
+theorem bddAbove_haltProbFalse (M : Code) (x : ℕ) (O : Query → ℝ) :
+    BddAbove (Set.range (haltProbFalse M x O))
+```
+
+```lean
+theorem acceptProb_nonneg (M : Code) (x : ℕ) (O : Query → ℝ) :
+    0 ≤ acceptProb M x O
+```
+
+```lean
+theorem rejectProb_nonneg (M : Code) (x : ℕ) (O : Query → ℝ) :
+    0 ≤ rejectProb M x O
+```
+
+```lean
+theorem acceptProb_add_rejectProb_le_one (M : Code) (x : ℕ) (O : Query → ℝ) :
+    acceptProb M x O + rejectProb M x O ≤ 1
+```
+
+```lean
+theorem acceptProb_le_one (M : Code) (x : ℕ) (O : Query → ℝ) :
+    acceptProb M x O ≤ 1
+```
+
+```lean
+theorem rejectProb_le_one (M : Code) (x : ℕ) (O : Query → ℝ) :
+    rejectProb M x O ≤ 1
+```
+
+```lean
+/-- Denotational tree evaluation of a total command specification `cmd : List Bool → OracleCmd`
+at depth `d`. -/
+noncomputable def specTree (cmd : List Bool → OracleCmd) (O : Query → ℝ) :
+    ℕ → List Bool → ℝ × ℝ
+  | 0, _ => (0, 0)
+  | d + 1, trace =>
+    match cmd trace with
+    | OracleCmd.halt true => (1, 0)
+    | OracleCmd.halt false => (0, 1)
+    | .draw d₀ =>
+      mixPair (d₀.prob O) (specTree cmd O d (trace ++ [true]))
+        (specTree cmd O d (trace ++ [false]))
+```
+
+```lean
+@[simp] theorem specTree_zero (cmd : List Bool → OracleCmd) (O : Query → ℝ) (trace : List Bool) :
+    specTree cmd O 0 trace = (0, 0)
+```
+
+```lean
+@[simp] theorem specTree_succ (cmd : List Bool → OracleCmd) (O : Query → ℝ) (d : ℕ)
+    (trace : List Bool) :
+    specTree cmd O (d + 1) trace =
+      match cmd trace with
+      | OracleCmd.halt true => (1, 0)
+      | OracleCmd.halt false => (0, 1)
+      | .draw d₀ =>
+        mixPair (d₀.prob O) (specTree cmd O d (trace ++ [true]))
+          (specTree cmd O d (trace ++ [false]))
+```
+
+```lean
+/-- `cmd` halts on every branch within remaining tree depth `D` starting from `trace`. -/
+inductive IsBoundedCmd : ℕ → (List Bool → OracleCmd) → List Bool → Prop
+  | halt {D : ℕ} {cmd : List Bool → OracleCmd} {trace : List Bool} (b : Bool) :
+      cmd trace = OracleCmd.halt b → IsBoundedCmd (D + 1) cmd trace
+  | draw {D : ℕ} {cmd : List Bool → OracleCmd} {trace : List Bool} (d : OracleDraw) :
+      cmd trace = .draw d →
+      IsBoundedCmd D cmd (trace ++ [true]) → IsBoundedCmd D cmd (trace ++ [false]) →
+      IsBoundedCmd (D + 1) cmd trace
+```
+
+```lean
+theorem evalTree_le_specTree {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
+    (O : Query → ℝ) :
+    ∀ {D : ℕ} {trace : List Bool}, IsBoundedCmd D cmd trace →
+      (∀ t, Code.eval M (encode (x, t)) = Part.some (encode (cmd t))) →
+      ∀ (fuel d : ℕ),
+        (evalTree fuel M x O d trace).1 ≤ (specTree cmd O D trace).1 ∧
+        (evalTree fuel M x O d trace).2 ≤ (specTree cmd O D trace).2 ∧
+        (specTree cmd O D trace).1 + (specTree cmd O D trace).2 = 1
+```
+
+```lean
+theorem exists_fuel_evalTree_eq_specTree {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
+    (O : Query → ℝ) :
+    ∀ {D : ℕ} {trace : List Bool}, IsBoundedCmd D cmd trace →
+      (∀ t, Code.eval M (encode (x, t)) = Part.some (encode (cmd t))) →
+      ∃ F : ℕ, ∀ fuel ≥ F, ∀ d ≥ D, evalTree fuel M x O d trace = specTree cmd O D trace
+```
+
+```lean
+/-- Acceptance probability of a bounded-depth probabilistic oracle machine equals
+`(specTree cmd O D []).1`. -/
+theorem acceptProb_of_bounded {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
+    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
+    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
+    acceptProb M x O = (specTree cmd O D []).1
+```
+
+```lean
+/-- Rejection probability of a bounded-depth probabilistic oracle machine equals
+`(specTree cmd O D []).2`. -/
+theorem rejectProb_of_bounded {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
+    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
+    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
+    rejectProb M x O = (specTree cmd O D []).2
+```
+
+```lean
+/-- Every bounded-depth probabilistic oracle machine halts almost surely. -/
+theorem acceptProb_add_rejectProb_eq_one_of_bounded {M : Code} {x : ℕ}
+    {cmd : List Bool → OracleCmd}
+    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
+    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
+    acceptProb M x O + rejectProb M x O = 1
+```
+
+```lean
+/-- Two oracle machines whose step evaluations `Code.eval M (encode (x, trace))` agree on every
+transcript `trace` induce identical asymptotic `acceptProb` and `rejectProb`. -/
+theorem acceptProb_rejectProb_eq_of_eval_eq {M₁ M₂ : Code} {x₁ x₂ : ℕ}
+    (heq : ∀ trace : List Bool, Code.eval M₁ (encode (x₁, trace)) =
+      Code.eval M₂ (encode (x₂, trace)))
+    (O : Query → ℝ) :
+    acceptProb M₁ x₁ O = acceptProb M₂ x₂ O ∧
+    rejectProb M₁ x₁ O = rejectProb M₂ x₂ O
+```
+
+```lean
+/-- **Fallenstein–Taylor / Leike–Taylor–Fallenstein Reflective Consistency**
+(`1508.04145` Def. 2.2 & §7, `1609.05058` Def. 2) on a query subset `R : Set Query`:
+* Every oracle probability `O q` lies in `[0, 1]`;
+* For `⟨M, x, p⟩ ∈ R`, if `P(M^O(x) = 1) > threshVal p`, then `O ⟨M, x, p⟩ = 1`;
+* For `⟨M, x, p⟩ ∈ R`, if `P(M^O(x) = 0) > 1 - threshVal p` (equivalently `1 - rejectProb < p`,
+  so even assigning all non-halting mass to `1` stays below `p`), then `O ⟨M, x, p⟩ = 0`. -/
+structure IsReflectiveOracleOn (R : Set Query) (O : Query → ℝ) : Prop where
+  mem_Icc : ∀ q : Query, O q ∈ Set.Icc (0 : ℝ) 1
+  gt_imp_one : ∀ ⦃q : Query⦄, q ∈ R →
+    threshVal q.threshold < acceptProb q.machine q.input O → O q = 1
+  lt_imp_zero : ∀ ⦃q : Query⦄, q ∈ R →
+    1 - threshVal q.threshold < rejectProb q.machine q.input O → O q = 0
+```
+
+```lean
+/-- An oracle `O : Query → ℝ` is **reflective** when it is reflective on `Set.univ` (all queries). -/
+def IsReflectiveOracle (O : Query → ℝ) : Prop
+```
+
+```lean
+theorem IsReflectiveOracle.on {O : Query → ℝ} (hO : IsReflectiveOracle O) (R : Set Query) :
+    IsReflectiveOracleOn R O
+```
+
+```lean
+theorem isReflectiveOracle_iff (O : Query → ℝ) :
+    IsReflectiveOracle O ↔
+      (∀ q, O q ∈ Set.Icc (0 : ℝ) 1) ∧
+      (∀ M x p, threshVal p < acceptProb M x O → O ⟨M, x, p⟩ = 1) ∧
+      (∀ M x p, 1 - threshVal p < rejectProb M x O → O ⟨M, x, p⟩ = 0)
+```
+
+```lean
+/-- Reflective threshold comparison for an almost-surely halting Bernoulli sampler. -/
+theorem IsReflectiveOracle.compare {O : Query → ℝ} (hO : IsReflectiveOracle O) {M : Code} {x : ℕ}
+    (hh : acceptProb M x O + rejectProb M x O = 1) (a : RatThresh) :
+    (acceptProb M x O < threshVal a → O ⟨M, x, a⟩ = 0) ∧
+    (threshVal a < acceptProb M x O → O ⟨M, x, a⟩ = 1)
+```
+
+```lean
+/-- Compile a computable command interpreter on an input and its answer transcript. -/
+theorem exists_oneStepCode {cmd : ℕ → List Bool → OracleCmd} (hc : Computable₂ cmd) :
+    ∃ M : Code, ∀ x tr, Code.eval M (encode (x, tr)) = Part.some (encode (cmd x tr))
+```
+
+```lean
+/-- Compile a command interpreter with access to its own code by Kleene's recursion theorem. -/
+theorem exists_selfStepCode {cmd : Code × ℕ × List Bool → OracleCmd} (hc : Computable cmd) :
+    ∃ C : Code, ∀ (x : ℕ) (tr : List Bool),
+      Code.eval C (encode (x, tr)) = Part.some (encode (cmd (C, x, tr)))
+```
+
+```lean
+/-- Return the outcome of a single draw. -/
+def OracleDraw.sampleCmd (d : OracleDraw) (tr : List Bool) : OracleCmd
+```
+
+```lean
+theorem exists_drawCode (d : ℕ → OracleDraw) (hd : Computable d) :
+    ∃ M : Code, ∀ x tr, Code.eval M (encode (x, tr)) = Part.some (encode ((d x).sampleCmd tr))
+```
+
+```lean
+theorem OracleDraw.sampleCmd_spec (d : OracleDraw) {M : Code} {x : ℕ}
+    (hm : ∀ tr, Code.eval M (encode (x, tr)) = Part.some (encode (d.sampleCmd tr))) (O : Query → ℝ) :
+    acceptProb M x O = d.prob O ∧ acceptProb M x O + rejectProb M x O = 1
+```
+
+```lean
+/-- A single oracle call, returned unchanged, provides a Bernoulli sampler of its answer. -/
+theorem exists_querySampler (q : ℕ → Query) (hq : Computable q) :
+    ∃ M : Code, ∀ (O : Query → ℝ) (x : ℕ),
+      acceptProb M x O = clamp01 (O (q x)) ∧ acceptProb M x O + rejectProb M x O = 1
+```
+
+```lean
+/-- Step specification of the self-referential liar machine parameterized by its own `Code` `c`:
+at `[]`, queries `(c, 0, 1/2)`; at `b :: _`, halts and outputs `!b`. -/
+def liarCmd (c : Code) (tr : List Bool) : OracleCmd
+```
+
+```lean
+/-- The liar queries its own code at the halfway threshold. -/
+theorem exists_liarMachine :
+    ∃ c : Code, ∀ (x : ℕ) (trace : List Bool),
+      Code.eval c (encode (x, trace)) = Part.some (encode (liarCmd c trace))
+```
+
+```lean
+/-- Concrete Kleene-quined liar machine `M^O() = 1 - O(M, 0, 1/2)` (`1508.04145` §2, `1609.05058` Ex. 3). -/
+noncomputable def liarMachine : Code
+```
+
+```lean
+/-- The self-referential query `(liarMachine, 0, 1/2)`. -/
+noncomputable def liarQuery : Query
+```
+
+```lean
+theorem liarMachine_accept_reject {O : Query → ℝ} (hO : O liarQuery ∈ Set.Icc (0 : ℝ) 1) :
+    acceptProb liarMachine 0 O = 1 - O liarQuery ∧
+    rejectProb liarMachine 0 O = O liarQuery ∧
+    acceptProb liarMachine 0 O + rejectProb liarMachine 0 O = 1
+```
+
+```lean
+/-- **Diagonal Fixed-Point Characterization (`1508.04145` §2, `1609.05058` Example 3)**:
+every oracle reflective on `{liarQuery}` (and in particular every reflective oracle) MUST assign
+probability `1 / 2` to `liarQuery`. -/
+theorem reflectiveOn_liar_eq_half {O : Query → ℝ}
+    (hO : IsReflectiveOracleOn {liarQuery} O) :
+    O liarQuery = 1 / 2
+```
+
+```lean
+theorem reflective_liar_eq_half {O : Query → ℝ} (hO : IsReflectiveOracle O) :
+    O liarQuery = 1 / 2
+```
+
+```lean
+/-- **Deterministic Self-Referential Impossibility (`1508.04145` §§1–2)**: no `{0, 1}`-valued
+deterministic oracle `D : Query → Bool` can be reflective. -/
+theorem no_deterministic_reflective_oracle (D : Query → Bool) :
+    ¬ IsReflectiveOracle (fun q => if D q then (1 : ℝ) else 0)
+```
+
+```lean
+/-- **Fallenstein–Taylor Existence & Extension Theorem (`1508.04145` Theorem 2.1(ii))**:
+for every base oracle `O₀ : Query → ℝ` with values in `[0, 1]` and every query set `R : Set Query`,
+there exists an oracle `O` that is reflective on `R` and agrees with `O₀` on `Rᶜ`. -/
+theorem exists_reflectiveOracleOn_extending (R : Set Query) {O₀ : Query → ℝ}
+    (hO₀ : ∀ q, O₀ q ∈ Set.Icc (0 : ℝ) 1) :
+    ∃ O : Query → ℝ, IsReflectiveOracleOn R O ∧ ∀ q, q ∉ R → O q = O₀ q
+```
+
+```lean
+/-- **Fallenstein–Taylor Reflective Oracle Existence Theorem (`1508.04145` Theorem 2.1(i),
+`1609.05058` Theorem 4)**: there exists a reflective oracle `O : Query → ℝ`. -/
+theorem exists_reflectiveOracle : ∃ O : Query → ℝ, IsReflectiveOracle O
+```
+
+
+## `SOA/Agency/ReflectiveOracle/Sampling.lean`
+
+```lean
+/-- The probability of accepting a Bernoulli draw, optionally reversing its two outcomes. -/
+def signedBias (neg : Bool) (p : ℝ) : ℝ
+```
+
+```lean
+/-- Realize a system of simultaneous Bernoulli equations by reflective queries. At state
+`x` the right side first draws a selector, then a possibly complemented child. Each of the
+three draws may query any state of the same system, including `x` itself. -/
+theorem exists_reflective_mux {α : Type} [Primcodable α] [Inhabited α]
+    (sel : Code × α → OracleDraw) (branch : Code × α × Bool → OracleDraw)
+    (neg : α × Bool → Bool) (hs : Computable sel) (hb : Computable branch) (hn : Computable neg) :
+    ∃ C : Code, ∀ {O : Query → ℝ}, IsReflectiveOracle O → ∀ x : α,
+      O ⟨C, encode x, halfThresh⟩ =
+        (sel (C, x)).prob O * signedBias (neg (x, true)) ((branch (C, x, true)).prob O) +
+        (1 - (sel (C, x)).prob O) * signedBias (neg (x, false)) ((branch (C, x, false)).prob O)
+```
+
+```lean
+/-- The completed acceptance probability is uniformly Bernoulli-samplable, including
+machines whose raw execution diverges. -/
+theorem exists_completedProb_query :
+    ∃ q : Code × ℕ → Query, Computable q ∧ ∀ {O : Query → ℝ}, IsReflectiveOracle O →
+      ∀ M x, O (q (M, x)) = completedProb M x O
+```
+
+```lean
+/-- Uniform Bernoulli sampling from a reflective oracle. A single computable family of
+queries must work for all reflective oracles and every input. -/
+def OracleSamplable {α : Type} [Primcodable α] (f : (Query → ℝ) → α → ℝ) : Prop
+```
+
+```lean
+theorem comp {f : (Query → ℝ) → α → ℝ} (hf : OracleSamplable f) {g : β → α}
+    (hg : Computable g) : OracleSamplable fun O x => f O (g x)
+```
+
+```lean
+theorem completed : OracleSamplable fun O (x : Code × ℕ) => completedProb x.1 x.2 O
+```
+
+```lean
+/-- Prefix products of oracle-samplable transition probabilities are samplable. A transition
+may use the complement when the observed symbol encodes a negative outcome. -/
+theorem prefixProduct [Inhabited α] [Inhabited β] (F : (Query → ℝ) → α × List β → ℝ)
+    (step : (Query → ℝ) → α × List β × β → ℝ) (neg : α × List β × β → Bool)
+    (hn : Computable neg) (hs : OracleSamplable step)
+    (h0 : ∀ {O}, IsReflectiveOracle O → ∀ x, F O (x, []) = 1)
+    (hstep : ∀ {O}, IsReflectiveOracle O → ∀ x h b, F O (x, h ++ [b]) =
+      F O (x, h) * signedBias (neg (x, h, b)) (step O (x, h, b))) : OracleSamplable F
+```
+
+```lean
+theorem cylinders : OracleSamplable fun O (x : Code × List Bool) => (completedMeasure x.1 O x.2).toReal
+```
+
+```lean
+/-- Sampling from the geometric prior on a countable family. The probability of deferring
+past the first `n` components is exactly `2⁻ⁿ`. -/
+theorem geometricMixture [Inhabited α] {f : (Query → ℝ) → ℕ × α → ℝ} (hf : OracleSamplable f) :
+    OracleSamplable fun O x => ∑' n : ℕ, (1 / 2 : ℝ) ^ (n+1) * f O (n,x)
+```
+
+```lean
+/-- A Bernoulli race between two samplable masses. The fixed-point equation remains valid
+even on histories at which both masses vanish. -/
+theorem odds [Inhabited α] {a b : (Query → ℝ) → α → ℝ} (ha : OracleSamplable a)
+    (hb : OracleSamplable b) :
+    ∃ q : α → Query, Computable q ∧ ∀ {O}, IsReflectiveOracle O → ∀ x,
+      O (q x) * (a O x + b O x) = a O x
+```
+
+```lean
+/-- Multiply a samplable mass by a rational payoff in the unit interval. -/
+theorem timesRational [Inhabited α] {f : (Query → ℝ) → α → ℝ} (hf : OracleSamplable f)
+    (r : α → RatThresh) (hr : Computable r) (hunit : ∀ x, threshVal (r x) ∈ Set.Icc (0 : ℝ) 1) :
+    OracleSamplable fun O x => f O x * threshVal (r x)
+```
+
+```lean
+/-- A fair mixture of two oracle experiments. -/
+theorem average [Inhabited α] {f g : (Query → ℝ) → α → ℝ}
+    (hf : OracleSamplable f) (hg : OracleSamplable g) :
+    OracleSamplable fun O x => (f O x + g O x) / 2
+```
+
+```lean
+/-- Compare two samplable scores. The resulting oracle query selects the strictly better
+score with probability one and permits arbitrary randomisation at ties. -/
+theorem compareScores [Inhabited α] {f g : (Query → ℝ) → α → ℝ} (hf : OracleSamplable f)
+    (hg : OracleSamplable g) :
+    ∃ q : α → Query, Computable q ∧ ∀ {O}, IsReflectiveOracle O → ∀ x,
+      (f O x < g O x → O (q x) = 0) ∧ (g O x < f O x → O (q x) = 1)
+```
+
+```lean
+/-- Each cylinder mass of the universal reflective mixture is uniformly oracle-samplable. -/
+theorem reflectiveM_cylinders_samplable : OracleSamplable fun O h => (reflectiveM O h).toReal
+```
+
+```lean
+/-- One oracle query samples the Bayesian next-bit forecast at every history. -/
+theorem reflectiveM_forecasts_samplable : OracleSamplable fun O h =>
+    (reflectiveM O (h ++ [true])).toReal / (reflectiveM O h).toReal
+```
+
+```lean
+/-- A computable family of Bernoulli queries produces a machine halting after one draw. -/
+theorem OracleSamplable.machine {f : (Query → ℝ) → ℕ → ℝ} (hf : OracleSamplable f) :
+    ∃ M : Code, ∀ {O}, IsReflectiveOracle O → ∀ x,
+      completedProb M x O = f O x ∧ acceptProb M x O + rejectProb M x O = 1
+```
+
+```lean
+/-- An almost surely halting machine whose raw acceptance probability samples the
+reflective completion of another machine, including its divergent computations. -/
+structure RealizesCompletion (C M : Code) (O : Query → ℝ) : Prop where
+  halts : ∀ x, acceptProb C x O + rejectProb C x O = 1
+  accepts : ∀ x, acceptProb C x O = completedProb M x O
+```
+
+```lean
+theorem RealizesCompletion.self_of_halts {M : Code} {O : Query → ℝ} (hO : IsReflectiveOracle O)
+    (hh : ∀ x, acceptProb M x O + rejectProb M x O = 1) : RealizesCompletion M M O
+```
+
+```lean
+theorem exists_realizesCompletion (M : Code) :
+    ∃ C : Code, ∀ {O}, IsReflectiveOracle O → RealizesCompletion C M O
+```
+
+```lean
+theorem RealizesCompletion.completed {C M : Code} {O : Query → ℝ} (h : RealizesCompletion C M O)
+    (hO : IsReflectiveOracle O) (x : ℕ) : completedProb C x O = completedProb M x O
+```
+
+```lean
+theorem RealizesCompletion.chronEnv_eq {A E : Type} [Fintype A] [Fintype E] [Nonempty E]
+    {C M : Code} {O : Query → ℝ} (h : RealizesCompletion C M O) (hO : IsReflectiveOracle O) :
+    completedChronEnv (A := A) (E := E) C O = completedChronEnv M O
+```
+
+```lean
+/-- A single machine generates the universal reflective mixture. Its conditional draw at a
+history uses the two child cylinder masses of the mixture, including their posterior weights. -/
+theorem exists_univReflectiveCode :
+    ∃ M : Code, ∀ {O}, IsReflectiveOracle O →
+      (∀ x, acceptProb M x O + rejectProb M x O = 1) ∧ completedMeasure M O = reflectiveM O
+```
+
+```lean
+/-- A universal one-step sampler for the completed reflective Solomonoff prior. -/
+noncomputable def univReflectiveCode : Code
+```
+
+```lean
+theorem completedMeasure_univReflectiveCode {O : Query → ℝ} (hO : IsReflectiveOracle O) :
+    completedMeasure univReflectiveCode O = reflectiveM O
+```
+
+```lean
+/-- Raw execution of the halting sampler generates the entire universal prior. -/
+theorem oracleSemimeasure_univReflectiveCode {O : Query → ℝ} (hO : IsReflectiveOracle O) :
+    oracleSemimeasure univReflectiveCode O = reflectiveM O
+```
+
+
+## `SOA/Agency/ReflectiveOracle.lean`
 
 ```lean
 /-- **One-Step Solomonoff–Pinsker Regret Bound for `reflectiveM O`**: against any `O`-completed
@@ -4757,8 +5101,7 @@ theorem two_mul_sq_intervalDist_le_kl_diff {m p a b : ℝ}
 /-- Projected comparison measure `ν_I` (`2611.14454` Proof of Theorem 2.6) clamping `ξ`'s next-bit
 forecast `ξ(x ++ [true]) / ξ x` onto `[l x, u x]` at every history `x`. -/
 noncomputable def intervalProjKernel (ξ l u : List Bool → ℝ)
-    (hl0 : ∀ x, 0 ≤ l x) (hlu : ∀ x, l x ≤ u x) (hu1 : ∀ x, u x ≤ 1) : Kernel Bool where
-  toFun x b
+    (hl0 : ∀ x, 0 ≤ l x) (hlu : ∀ x, l x ≤ u x) (hu1 : ∀ x, u x ≤ 1) : Kernel Bool
 ```
 
 ```lean
@@ -4792,13 +5135,54 @@ theorem sum_expectedSqIntervalDist_le {ξ μ l u : List Bool → ℝ}
       Real.log (1 / c)
 ```
 
-
-## `SOA/Agency/SelectedBits.lean`
+```lean
+/-- A reflective comparison between two possible Bernoulli samplers picks their larger
+success probability. At equality every oracle randomisation gives the same value. -/
+theorem mix_eq_max_of_comparison {p a t : ℝ}
+    (hlt : p < a → t = 0) (hgt : a < p → t = 1) :
+    t * p + (1 - t) * a = max a p
+```
 
 ```lean
-theorem lowerSemicomputable_congr_fn {f g : β → ℝ≥0∞}
-    (hf : LowerSemicomputable f) (h : ∀ b, f b = g b) : LowerSemicomputable g
+/-- Project an oracle-sampled conditional probability onto a computable rational interval.
+The same compiled machine works for every reflective oracle. It compares the forecast to
+both endpoints and samples the selected endpoint or the original forecast. -/
+theorem exists_intervalProjCode (q : ℕ → Query) (l u : ℕ → RatThresh)
+    (hq : Computable q) (hl : Computable l) (hu : Computable u)
+    (hl0 : ∀ x, 0 ≤ threshVal (l x)) (hlu : ∀ x, threshVal (l x) ≤ threshVal (u x))
+    (hu1 : ∀ x, threshVal (u x) ≤ 1) :
+    ∃ M : Code, ∀ {O : Query → ℝ}, IsReflectiveOracle O → ∀ x,
+      completedProb M x O = (Set.projIcc _ _ (hlu x) (O (q x)) : ℝ)
 ```
+
+```lean
+/-- The projected cylinder law is a component of the reflective mixture whenever its input
+forecasts can be sampled by a computable family of oracle queries. -/
+theorem exists_completedMeasure_intervalProj (q : List Bool → Query) (l u : List Bool → RatThresh)
+    (hq : Computable q) (hl : Computable l) (hu : Computable u)
+    (hl0 : ∀ x, 0 ≤ threshVal (l x)) (hlu : ∀ x, threshVal (l x) ≤ threshVal (u x))
+    (hu1 : ∀ x, threshVal (u x) ≤ 1) :
+    ∃ M : Code, ∀ {O : Query → ℝ}, IsReflectiveOracle O → ∀ ξ : List Bool → ℝ,
+      (∀ x, O (q x) = ξ (x ++ [true]) / ξ x) → ∀ x,
+      (completedMeasure M O x).toReal = intervalProjMeasure ξ
+        (fun h => threshVal (l h)) (fun h => threshVal (u h))
+        hl0 hlu hu1 x
+```
+
+```lean
+/-- Kusum's interval calibration bound for the universal reflective predictor. The single
+description-length constant depends on the computable endpoints and works for every
+reflective oracle, compatible measure, and finite horizon. -/
+theorem sum_expectedSqIntervalDist_reflectiveM_le (l u : List Bool → RatThresh)
+    (hl : Computable l) (hu : Computable u)
+    (hl0 : ∀ x, 0 ≤ threshVal (l x)) (hlu : ∀ x, threshVal (l x) ≤ threshVal (u x))
+    (hu1 : ∀ x, threshVal (u x) ≤ 1) :
+    ∃ M : Code, ∀ {O : Query → ℝ}, IsReflectiveOracle O →
+      let ξ
+```
+
+
+## `SOA/Agency/SelectedBits.lean`
 
 ```lean
 /-- Rational `(num, den)` pair for stage `t` of `M U`: at `t = 0`, `1` on `[]` and `0` on nonempty
@@ -4807,16 +5191,8 @@ def approxMPair (U : MonoMachine α) (t : ℕ) (x : List α) : ℕ × ℕ
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 theorem approxMPair_snd_ne_zero (U : MonoMachine α) (t : ℕ) (x : List α) :
     (approxMPair U t x).2 ≠ 0
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -4830,15 +5206,7 @@ noncomputable def approxM (U : MonoMachine α) (t : ℕ) (x : List α) : ℝ≥0
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 @[simp] theorem approxM_zero_nil (U : MonoMachine α) : approxM U 0 [] = 1
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -4847,16 +5215,8 @@ theorem approxM_zero_of_ne_nil (U : MonoMachine α) {x : List α} (hx : x ≠ []
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 theorem approxM_succ (U : MonoMachine α) (s : ℕ) (x : List α) :
     approxM U (s + 1) x = (prefixCount U x s : ℝ≥0∞) * 2⁻¹ ^ s
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -4865,16 +5225,8 @@ theorem approxM_succ_eq_tapeMeasure (U : MonoMachine α) (s : ℕ) (x : List α)
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 theorem monotone_approxM (U : MonoMachine α) (x : List α) :
     Monotone fun t => approxM U t x
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -4883,16 +5235,12 @@ theorem approxM_le_M (U : MonoMachine α) (t : ℕ) (x : List α) :
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 theorem iSup_approxM (U : MonoMachine α) (x : List α) :
     (⨆ t, approxM U t x) = M U x
 ```
 
 ```lean
-theorem sum_approxM_append_le (U : MonoMachine α) (t : ℕ) (x : List α) :
+theorem sum_approxM_append_le [Fintype α] (U : MonoMachine α) (t : ℕ) (x : List α) :
     ∑ a : α, approxM U t (x ++ [a]) ≤ approxM U t x
 ```
 
@@ -4900,10 +5248,6 @@ theorem sum_approxM_append_le (U : MonoMachine α) (t : ℕ) (x : List α) :
 /-- Stage `t` is admissible for `y` at outer horizon `T` when `approxM U t y ≤ B * mApprox T y`. -/
 def stageOK (U : MonoMachine α) (qm : List α → ℕ → ℕ × ℕ) (B : ℕ)
     (y : List α) (T t : ℕ) : Bool
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -4920,17 +5264,9 @@ def activeStage (U : MonoMachine α) (qm : List α → ℕ → ℕ × ℕ) (B : 
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 theorem computable_activeStage (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
     (hqm : Computable₂ qm) (B : ℕ) :
     Computable₂ (activeStage U qm B)
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -4940,19 +5276,11 @@ theorem approxM_activeStage_le (U : MonoMachine α) {qm : List α → ℕ → �
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 theorem monotone_activeStage (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
     (hqm_pos : ∀ y T, (qm y T).2 ≠ 0)
     (hqm_mono : ∀ y, Monotone fun T => ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
     (B : ℕ) (y : List α) :
     Monotone (activeStage U qm B y)
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -4977,19 +5305,11 @@ noncomputable def credit (U : MonoMachine α) (qm : List α → ℕ → ℕ × �
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 theorem monotone_creditStage (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
     (hqm_pos : ∀ y T, (qm y T).2 ≠ 0)
     (hqm_mono : ∀ y, Monotone fun T => ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
     (B : ℕ) (y z : List α) :
     Monotone (creditStage U qm B y z)
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -5002,7 +5322,7 @@ theorem credit_eq_M_div_of_lt (U : MonoMachine α) {m : List α → ℝ≥0∞}
 ```
 
 ```lean
-theorem sum_credit_self_append_le (U : MonoMachine α) {m : List α → ℝ≥0∞}
+theorem sum_credit_self_append_le [Fintype α] (U : MonoMachine α) {m : List α → ℝ≥0∞}
     {qm : List α → ℕ → ℕ × ℕ} (hqm_pos : ∀ y T, (qm y T).2 ≠ 0)
     (hqm_mono : ∀ y, Monotone fun T => ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
     (hqm_sup : ∀ y, m y = ⨆ T, ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
@@ -5011,7 +5331,7 @@ theorem sum_credit_self_append_le (U : MonoMachine α) {m : List α → ℝ≥0�
 ```
 
 ```lean
-theorem sum_credit_append_le (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
+theorem sum_credit_append_le [Fintype α] (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
     (hqm_pos : ∀ y T, (qm y T).2 ≠ 0)
     (hqm_mono : ∀ y, Monotone fun T => ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
     (B : ℕ) (y z : List α) :
@@ -5025,27 +5345,19 @@ noncomputable def cascade (U : MonoMachine α) (m : List α → ℝ≥0∞)
 ```
 
 ```lean
-omit [Fintype α] in
-```
-
-```lean
 @[simp] theorem cascade_nil (U : MonoMachine α) (m : List α → ℝ≥0∞)
     (qm : List α → ℕ → ℕ × ℕ) (B : ℕ) :
     cascade U m qm B [] = 1
 ```
 
 ```lean
-theorem sum_cascade_append_le (U : MonoMachine α) {m : List α → ℝ≥0∞}
+theorem sum_cascade_append_le [Fintype α] (U : MonoMachine α) {m : List α → ℝ≥0∞}
     (hm_sum : ∑' x : List α, m x ≤ 1)
     {qm : List α → ℕ → ℕ × ℕ} (hqm_pos : ∀ y T, (qm y T).2 ≠ 0)
     (hqm_mono : ∀ y, Monotone fun T => ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
     (hqm_sup : ∀ y, m y = ⨆ T, ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
     {B : ℕ} (hB : B ≠ 0) (z : List α) :
     ∑ a : α, cascade U m qm B (z ++ [a]) ≤ cascade U m qm B z
-```
-
-```lean
-omit [Fintype α] in
 ```
 
 ```lean
@@ -5058,31 +5370,15 @@ theorem lowerSemicomputable_cascade (U : MonoMachine α) {m : List α → ℝ≥
 ```
 
 ```lean
-/-- Prefix of length `n` of an infinite stream `ω : ℕ → α`. On `Tape = ℕ → Bool`, this is
-definitionally `Tape.take ω n`. -/
-def streamTake {α : Type*} (ω : ℕ → α) (n : ℕ) : List α
-```
-
-```lean
-@[simp] theorem length_streamTake {α : Type*} (ω : ℕ → α) (n : ℕ) :
-    (streamTake ω n).length = n
-```
-
-```lean
-theorem streamTake_take {α : Type*} (ω : ℕ → α) {k n : ℕ} (h : k ≤ n) :
-    (streamTake ω n).take k = streamTake ω k
-```
-
-```lean
 /-- **Lempp–Miller–Ng–Turetsky Theorem (LHG11 Theorem 9)**: for every universal monotone machine
 `U` over a finite alphabet `α`, every lower-semicomputable discrete semimeasure `m : List α → ℝ≥0∞`
 (`∑' x, m x ≤ 1`), and every infinite stream `ω : ℕ → α`,
-`(m (streamTake ω n)).toReal / (M U (streamTake ω n)).toReal → 0` as `n → ∞`. -/
+`(m (seqTake ω n)).toReal / (M U (seqTake ω n)).toReal → 0` as `n → ∞`. -/
 theorem _root_.SOA.Solomonoff.Universal.tendsto_discrete_div_M_zero
     {α : Type} [Primcodable α] [Fintype α]
     {U : MonoMachine α} (hU : Universal U) {m : List α → ℝ≥0∞}
     (hm : LowerSemicomputable m) (hm_sum : ∑' x : List α, m x ≤ 1) (ω : ℕ → α) :
-    Tendsto (fun n => (m (streamTake ω n)).toReal / (M U (streamTake ω n)).toReal)
+    Tendsto (fun n => (m (seqTake ω n)).toReal / (M U (seqTake ω n)).toReal)
       atTop (𝓝 0)
 ```
 
@@ -5096,87 +5392,58 @@ theorem _root_.SOA.Solomonoff.Universal.tendsto_discrete_div_M_tape_zero
 ```
 
 ```lean
-/-- Flip the last bit of a binary string (`[]` stays `[]`). -/
-def flipLast : List Bool → List Bool
-  | [] => []
-  | [b] => [!b]
-  | a :: b :: xs => a :: flipLast (b :: xs)
+/-- All predictions made on the strict prefixes of a word agree with its symbols. -/
+def noErrBefore (f : List α → Option α) (x : List α) : Bool
 ```
 
 ```lean
-@[simp] theorem flipLast_nil : flipLast [] = []
+/-- A word ends in the first erroneous prediction of `f`. -/
+def isFirstErr (f : List α → Option α) (z : List α) : Bool
 ```
 
 ```lean
-theorem flipLast_append_singleton (x : List Bool) (b : Bool) :
-    flipLast (x ++ [b]) = x ++ [!b]
+@[simp] theorem isFirstErr_nil (f : List α → Option α) : isFirstErr f [] = false
 ```
 
 ```lean
-theorem flipLast_involutive : Function.Involutive flipLast
+theorem isFirstErr_append_singleton (f : List α → Option α) (x : List α) (a : α) :
+    isFirstErr f (x ++ [a]) = (noErrBefore f x &&
+      (f x).elim false (fun b => decide (a ≠ b)))
 ```
 
 ```lean
-theorem primrec_getLastD : Primrec₂ (@List.getLastD Bool)
-```
-
-```lean
-theorem primrec_flipLast : Primrec flipLast
-```
-
-```lean
-/-- `noErrBefore f x` holds when `f` makes no prediction error on any prefix of `x`:
-for every `j < x.length`, if `f (x.take j) = some b`, then `x.getI j = b`. -/
-def noErrBefore (f : List Bool → Option Bool) (x : List Bool) : Bool
-```
-
-```lean
-/-- `isFirstErr f z` holds when `z = x ++ [b]` makes its very first `f`-prediction mistake at its
-final bit (`noErrBefore f x` and `f x = some (!b)`). -/
-def isFirstErr (f : List Bool → Option Bool) (z : List Bool) : Bool
-```
-
-```lean
-theorem isFirstErr_nil (f : List Bool → Option Bool) : isFirstErr f [] = false
-```
-
-```lean
-theorem isFirstErr_append_singleton (f : List Bool → Option Bool) (x : List Bool) (b : Bool) :
-    isFirstErr f (x ++ [b]) = (noErrBefore f x && decide (f x = some (!b)))
-```
-
-```lean
-theorem computable_isFirstErr {f : List Bool → Option Bool} (hf : Computable f) :
+theorem computable_isFirstErr [Primcodable α] {f : List α → Option α} (hf : Computable f) :
     Computable (isFirstErr f)
 ```
 
 ```lean
 /-- Minimal `f`-error strings form a prefix-free set. -/
-theorem isPrefixFree_isFirstErr (f : List Bool → Option Bool) :
-    InformationTheory.IsPrefixFree {z : List Bool | isFirstErr f z = true}
+theorem isPrefixFree_isFirstErr (f : List α → Option α) :
+    InformationTheory.IsPrefixFree {z : List α | isFirstErr f z = true}
 ```
 
 ```lean
 /-- Total `M U` mass over all minimal `f`-error strings is at most `1`. -/
-theorem tsum_M_isFirstErr_le_one (U : MonoMachine Bool) (f : List Bool → Option Bool) :
-    (∑' z : List Bool, if isFirstErr f z = true then M U z else 0) ≤ 1
+theorem tsum_M_isFirstErr_le_one [Primcodable α] (U : MonoMachine α) (f : List α → Option α) :
+    (∑' z : List α, if isFirstErr f z = true then M U z else 0) ≤ 1
 ```
 
 ```lean
-/-- **Selected-Bits Convergence Theorem (`LHG11 Theorem 10` / `Wyeth–Hutter Theorem 10`)**:
-Let `f : List Bool → Option Bool` be a total computable partial prediction rule, and let `ω : Tape`
-satisfy `ω n = b` whenever `f (ω.take n) = some b`. Along any strictly increasing sequence of
-indices `idx : ℕ → ℕ` where `f (ω.take (idx i)) = some (ω (idx i))`, the Solomonoff-normalised
-predictor `normPred (M U) (ω.take (idx i)) (ω (idx i))` converges to `1` as `i → ∞` for every
-universal monotone machine `U`. -/
+/-- At a predicting prefix, put the total mass of its first-error children on the
+predicted child. Each erroneous cylinder is charged exactly once. -/
+noncomputable def mErr [Primcodable α] [Fintype α] (U : MonoMachine α) (f : List α → Option α)
+    (z : List α) : ℝ≥0∞
+```
+
+```lean
+/-- For a computable selector that is correct along a sequence over a finite alphabet,
+normalised universal prediction converges to one at its selected indices. -/
 theorem _root_.SOA.Solomonoff.Universal.tendsto_normPred_selected_bits
-    {U : MonoMachine Bool} (hU : Universal U)
-    {f : List Bool → Option Bool} (hf : Computable f) {ω : Tape}
-    (hcons : ∀ n b, f (ω.take n) = some b → ω n = b)
-    {idx : ℕ → ℕ} (hmono : StrictMono idx)
-    (hsel : ∀ i, f (ω.take (idx i)) = some (ω (idx i))) :
-    Tendsto (fun i => (normPred (M U) (ω.take (idx i)) (ω (idx i))).toReal)
-      atTop (𝓝 1)
+    {α : Type} [Primcodable α] [Fintype α] [DecidableEq α]
+    {U : MonoMachine α} (hU : Universal U) {f : List α → Option α} (hf : Computable f)
+    {ω : ℕ → α} (hcons : ∀ n b, f (seqTake ω n) = some b → ω n = b)
+    {idx : ℕ → ℕ} (hmono : StrictMono idx) (hsel : ∀ i, f (seqTake ω (idx i)) = some (ω (idx i))) :
+    Tendsto (fun i => (normPred (M U) (seqTake ω (idx i)) (ω (idx i))).toReal) atTop (𝓝 1)
 ```
 
 ```lean
@@ -5186,8 +5453,8 @@ all-`true` tape, showing `normPred` converges to `1` at all odd indices `2 * i +
 theorem selectedBits_echo_witness :
     ∃ (U : MonoMachine Bool) (f : List Bool → Option Bool) (ω : Tape) (idx : ℕ → ℕ),
       Universal U ∧ Computable f ∧ StrictMono idx ∧
-      (∀ i, f (ω.take (idx i)) = some (ω (idx i))) ∧
-      Tendsto (fun i => (normPred (M U) (ω.take (idx i)) (ω (idx i))).toReal) atTop (𝓝 1)
+      (∀ i, f (seqTake ω (idx i)) = some (ω (idx i))) ∧
+      Tendsto (fun i => (normPred (M U) (seqTake ω (idx i)) (ω (idx i))).toReal) atTop (𝓝 1)
 ```
 
 ```lean
@@ -6917,6 +7184,12 @@ def bitVecEquivFin (n : ℕ) : BitVec n ≃ Fin (2 ^ n) where
 ```
 
 ```lean
+/-- Summing a function over the diagonal of a finite square counts each index once. -/
+theorem sum_diag_filter {α : Type*} [Fintype α] [DecidableEq α] {R : Type*} [AddCommMonoid R] (f : α × α → R) :
+    ∑ p ∈ (univ.filter fun p : α × α => p.1 = p.2), f p = ∑ a, f (a, a)
+```
+
+```lean
 /-- A probability mass function on a finite type `α`. -/
 structure Dist (α : Type*) [Fintype α] where
   pmf : α → ℝ
@@ -6927,6 +7200,12 @@ structure Dist (α : Type*) [Fintype α] where
 ```lean
 /-- Probability of a finite event `S : Finset α` under `X`. -/
 def probSet (X : Dist α) (S : Finset α) : ℝ
+```
+
+```lean
+/-- Twice the signed difference on any event is bounded by the ℓ¹ distance. -/
+theorem two_mul_probSet_sub_le_l1 (P Q : Dist α) (S : Finset α) :
+    2 * (P.probSet S - Q.probSet S) ≤ ∑ x, |P.pmf x - Q.pmf x|
 ```
 
 ```lean
@@ -7179,19 +7458,32 @@ theorem mutualInfo2_nonneg {α β : Type*} [Fintype α] [Fintype β] (XY : Dist 
 ## `SOA/Bounded/SophisticationDepth.lean`
 
 ```lean
-/-- A `Nat.Partrec.Code` `p` is a *total model* over `α` if on every binary data string `d`, `p`
-halts and outputs a valid `encode y`. -/
-def IsTotalModelCode (α : Type) [Primcodable α] (p : Code) : Prop
+/-- A total model maps every data word into the specified output set. -/
+def IsTotalModelCode (α : Type) [Primcodable α] (p : Code) (outputs : Set α := Set.univ) : Prop
 ```
 
 ```lean
-/-- Unbounded **Koppel sophistication (`2601.03220`, Definition 27)** at significance `c`. -/
-noncomputable def soph (V : PrefixMachine α) (c : ℕ) (x : α) : ℕ∞
+/-- Least model complexity among two-part descriptions fitting a given total bit budget. -/
+noncomputable def twoPartSoph (M : PrefixMachine Code) (models : Code → Prop)
+    (budget : ℕ∞) (x : α) : ℕ∞
 ```
 
 ```lean
-/-- Partial (non-total) two-part model complexity: dropping `IsTotalModelCode` from `soph`. -/
-noncomputable def partialSoph (V : PrefixMachine α) (c : ℕ) (x : α) : ℕ∞
+/-- Koppel sophistication at significance `c`. Restricting the output set requires
+the model to produce a member of that set on every input. -/
+noncomputable def soph (M : PrefixMachine Code) (V : PrefixMachine α) (c : ℕ) (x : α)
+    (outputs : Set α := Set.univ) : ℕ∞
+```
+
+```lean
+/-- Restricting what a total model may output can only increase sophistication. -/
+theorem soph_le_of_subset (M : PrefixMachine Code) (V : PrefixMachine α) (c : ℕ) (x : α)
+    {A B : Set α} (h : A ⊆ B) : soph M V c x B ≤ soph M V c x A
+```
+
+```lean
+/-- Two-part complexity allowing partial models. -/
+noncomputable def partialSoph (M : PrefixMachine Code) (V : PrefixMachine α) (c : ℕ) (x : α) : ℕ∞
 ```
 
 ```lean
@@ -7204,139 +7496,41 @@ theorem KP_le_ktStep (V : PrefixMachine α) (t : ℕ) (x : α) : V.KP x ≤ ktSt
 ```
 
 ```lean
-/-- **Naive time-bounded sophistication (`2601.03220`, Definition 28)**: replacing `K(x)` by
-`ktStep V t x` (`K^t(x)`). -/
-noncomputable def timeSoph (V : PrefixMachine α) (t c : ℕ) (x : α) : ℕ∞
+/-- Naive time-bounded sophistication uses the clocked description budget `K^t(x) + c`. -/
+noncomputable def timeSoph (M : PrefixMachine Code) (V : PrefixMachine α) (t c : ℕ) (x : α) : ℕ∞
 ```
 
 ```lean
-/-- **`2601.03220`, Lemma 29 (`timeSoph_le_const`)**: naive time-bounded sophistication collapses
-to `O(1)`! For every prefix machine `V`, inhabited alphabet `α`, and fuel bound `t`, there is a
-constant `C_t` (the code length of a single total `t`-clocked universal interpreter plus `1`) such
-that for every `c ≥ C_t` and every `x : α`, `timeSoph V t c x ≤ C_t`. -/
-theorem timeSoph_le_const [Inhabited α] (V : PrefixMachine α) (t : ℕ) :
-    ∃ C_t : ℕ, ∀ c ≥ C_t, ∀ x : α, timeSoph V t c x ≤ C_t
+/-- Lemma 29. One interpreter serves every clock and every output. Its description
+costs at most the self-delimiting length of the clock plus a machine constant. -/
+theorem timeSoph_le_size_add_two_mul [Inhabited α] {M : PrefixMachine Code} (hM : M.Optimal)
+    (V : PrefixMachine α) : ∃ C : ℕ, ∀ t c : ℕ, t.size + 2 * t.size.size + C ≤ c →
+    ∀ x : α, timeSoph M V t c x ≤ (t.size + 2 * t.size.size + C : ℕ)
 ```
 
 ```lean
-/-- **Sharpness 1 (Why totality is crucial in unbounded `soph`, `2601.03220` §A.6)**: if totality
-is dropped (`partialSoph`), on any optimal prefix machine `V`, `V.code` itself acts as an
-`O(1)`-size non-total universal model for every `x : α`. -/
-theorem partialSoph_le_const {V : PrefixMachine α} (hV : V.Optimal) :
-    ∀ c ≥ codeLen V.code, ∀ x : α, partialSoph V c x ≤ codeLen V.code
+/-- A shortest description of `x` works as data for the partial interpreter `V.code`. -/
+theorem partialSoph_le_const (M : PrefixMachine Code) (V : PrefixMachine α) {c : ℕ} {x : α}
+    (hx : V.KP x ≠ ⊤) (hc : M.KP V.code ≤ c) : partialSoph M V c x ≤ M.KP V.code
 ```
 
 ```lean
-/-- **Sharpness 2 (Why `c ≥ |p_tl|` in `2601.03220` Lemma 29's proof cannot be dropped at `c = 0`)**:
-on `PrefixMachine.pure a` (`K^t(a) = 0`), since every `Nat.Partrec.Code` has `codeLen p ≥ 3 > 0`,
-no `(p, d)` satisfies `|p| + |d| ≤ K^t(a) + 0`, so `timeSoph (pure a) t 0 a = ⊤`. -/
-theorem timeSoph_zero_eq_top (a : α) :
-    ∃ t₀ : ℕ, ∀ t ≥ t₀, timeSoph (PrefixMachine.pure a) t 0 a = ⊤
+/-- At significance zero the empty description of the pure machine leaves no bits for
+a model. This applies to every model machine whose empty program diverges. -/
+theorem timeSoph_zero_eq_top (M : PrefixMachine Code) (hempty : ¬ (M.run []).Dom) (a : α) :
+    ∃ t₀ : ℕ, ∀ t ≥ t₀, timeSoph M (PrefixMachine.pure a) t 0 a = ⊤
 ```
 
 ```lean
-theorem computable_treeCode : Computable treeCode
+/-- Optimal code machines have a nontrivial output range and hence spend at least
+one bit on every model. -/
+theorem timeSoph_zero_eq_top_of_optimal {M : PrefixMachine Code} (hM : M.Optimal) (a : α) :
+    ∃ t₀ : ℕ, ∀ t ≥ t₀, timeSoph M (PrefixMachine.pure a) t 0 a = ⊤
 ```
 
 ```lean
-/-- Stage `k = ⟨idx, fuel⟩` of the Polish-code prefix machine on `q : List Bool`. -/
-def treeMachineStage (α : Type) [Primcodable α] (q : List Bool) (k : ℕ) : Option α
-```
-
-```lean
-theorem treeMachineStage_unique {α : Type} [Primcodable α] {q : List Bool} {k₁ k₂ : ℕ} {x₁ x₂ : α}
-    (h₁ : treeMachineStage α q k₁ = some x₁) (h₂ : treeMachineStage α q k₂ = some x₂) :
-    x₁ = x₂
-```
-
-```lean
-theorem computable₂_treeMachineStage (α : Type) [Primcodable α] :
-    Computable₂ (treeMachineStage α)
-```
-
-```lean
-/-- `PrefixMachine α` of Polish-encoded `Nat.Partrec.Code` programs executed on input `0`. -/
-def treePrefixMachine (α : Type) [Primcodable α] : PrefixMachine α where
-  run q
-```
-
-```lean
-theorem mem_treePrefixMachine_iff {α : Type} [Primcodable α] {q : List Bool} {x : α} :
-    x ∈ (treePrefixMachine α).run q ↔
-      ∃ c : Code, treeCode c = q ∧ encode x ∈ Code.eval c 0
-```
-
-```lean
-theorem KP_treePrefixMachine_le {α : Type} [Primcodable α] {c : Code} {x : α}
-    (h : encode x ∈ Code.eval c 0) :
-    (treePrefixMachine α).KP x ≤ codeLen c
-```
-
-```lean
-/-- **Bennett Logical Depth (`logicalDepth`)** on `Nat.Partrec.Code.evaln` at significance `s`:
-the minimum `evaln` fuel required by any Polish-encoded code `p` of length `≤ KP(x) + s` to
-output `encode x` on input `0`. -/
-noncomputable def logicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞
-```
-
-```lean
-theorem logicalDepth_anti {α : Type} [Primcodable α] {s₁ s₂ : ℕ} (hs : s₁ ≤ s₂) (x : α) :
-    logicalDepth s₂ x ≤ logicalDepth s₁ x
-```
-
-```lean
-theorem logicalDepth_lt_top {α : Type} [Primcodable α] (s : ℕ) (x : α) :
-    logicalDepth s x < ⊤
-```
-
-```lean
-/-- **Bennett's Deterministic Slow-Growth Law (`logicalDepth_map_le`)**:
-if `c_f` deterministically maps `x` to `y` within `Code.evaln` fuel `t_f` and `KP(x) ≤ KP(y) + d`
-(for example `d = 0` when `KP(x) ≤ KP(y)`, or `d = codeLen c_inv + 3` whenever `f` has any
-computable left-inverse `c_inv`), then
-`logicalDepth (s + d + codeLen c_f + 3) y ≤ max (logicalDepth s x) t_f`. -/
-theorem logicalDepth_map_le {α β : Type} [Primcodable α] [Primcodable β]
-    {x : α} {y : β} {c_f : Code} {t_f s d : ℕ}
-    (hf : Code.evaln t_f c_f (encode x) = some (encode y))
-    (hKP : (treePrefixMachine α).KP x ≤ (treePrefixMachine β).KP y + d) :
-    logicalDepth (s + d + codeLen c_f + 3) y ≤ max (logicalDepth s x) (t_f : ℕ∞)
-```
-
-```lean
-/-- **Slow-Growth Contrapositive (`logicalDepth_slow_growth`)**: fast deterministic computation
-cannot create large logical depth in one step — if `y` has depth `> T` at significance
-`s + d + codeLen c_f + 3`, then either `x` already had depth `> T` at significance `s` or `t_f > T`. -/
-theorem logicalDepth_slow_growth {α β : Type} [Primcodable α] [Primcodable β]
-    {x : α} {y : β} {c_f : Code} {t_f s d T : ℕ}
-    (hf : Code.evaln t_f c_f (encode x) = some (encode y))
-    (hKP : (treePrefixMachine α).KP x ≤ (treePrefixMachine β).KP y + d)
-    (hdeep : (T : ℕ∞) < logicalDepth (s + d + codeLen c_f + 3) y) :
-    (T : ℕ∞) < logicalDepth s x ∨ T < t_f
-```
-
-```lean
-/-- Self-delimiting bitstring encoding `0^{|bits(|w|)|} 1 ++ bits(|w|) ++ w`, of exact length
-`w.length + 2 * w.length.size + 1`. -/
-def selfDelimBits (w : List Bool) : List Bool
-```
-
-```lean
-theorem length_selfDelimBits (w : List Bool) :
-    (selfDelimBits w).length = w.length + 2 * w.length.size + 1
-```
-
-```lean
-theorem selfDelimBits_append_inj (w₁ w₂ r₁ r₂ : List Bool)
-    (h : selfDelimBits w₁ ++ r₁ = selfDelimBits w₂ ++ r₂) : w₁ = w₂ ∧ r₁ = r₂
-```
-
-```lean
-/-- Two-mode self-delimiting program `Prog := Bool × Code × List Bool`:
-* `(false, c, w)`: fast seeded mode (`0 ++ treeCode c ++ selfDelimBits w`), running `Code.evaln`
-  directly on `encode w`;
-* `(true, c, q)`: prefix-trimmed interpreter mode (`1 ++ treeCode c ++ q`), running
-  `CondPrefixMachine.Trim.stage` on `q` so that any prefix machine `V` is simulated with `O(1)`
-  additive description overhead. -/
+/-- An output code and its input, with an optional code recognizing a prefix-free
+domain. With no guard the input is self-delimiting. -/
 abbrev Prog
 ```
 
@@ -7350,12 +7544,7 @@ def progLen (p : Prog) : ℕ
 
 ```lean
 theorem progLen_seeded (c : Code) (w : List Bool) :
-    progLen (false, c, w) = codeLen c + w.length + 2 * w.length.size + 2
-```
-
-```lean
-theorem progLen_trimmed (c : Code) (q : List Bool) :
-    progLen (true, c, q) = codeLen c + q.length + 1
+    progLen (none, c, w) = codeLen c + w.length + 2 * w.length.size + 2
 ```
 
 ```lean
@@ -7363,21 +7552,32 @@ theorem encodeProg_injective : Function.Injective encodeProg
 ```
 
 ```lean
-theorem primrec_selfDelimBits : Primrec selfDelimBits
-```
-
-```lean
 theorem computable_encodeProg : Computable encodeProg
 ```
 
 ```lean
-/-- Step-bounded evaluation of `p : Prog` at fuel `fuel` producing an output in `α`. -/
+/-- Admission by time `t` persists even when a later trimming stage sees a clash. -/
+def guardAccepts (guard : Option Code) (t : ℕ) (w : List Bool) : Bool
+```
+
+```lean
 def progEvaln (α : Type) [Primcodable α] (fuel : ℕ) (p : Prog) : Option α
 ```
 
 ```lean
-theorem progEvaln_unique {α : Type} [Primcodable α] {fuel₁ fuel₂ : ℕ} {p : Prog} {x₁ x₂ : α}
-    (h₁ : progEvaln α fuel₁ p = some x₁) (h₂ : progEvaln α fuel₂ p = some x₂) : x₁ = x₂
+theorem progEvaln_eq_some {α : Type} [Primcodable α] {fuel : ℕ} {p : Prog} {x : α} :
+    progEvaln α fuel p = some x ↔ guardAccepts p.1 fuel p.2.2 = true ∧
+      Code.evaln fuel p.2.1 (encode p.2.2) = some (encode x)
+```
+
+```lean
+theorem progEvaln_mono {α : Type} [Primcodable α] {s t : ℕ} {p : Prog} {x : α}
+    (hst : s ≤ t) (h : progEvaln α s p = some x) : progEvaln α t p = some x
+```
+
+```lean
+theorem progEvaln_unique {α : Type} [Primcodable α] {s t : ℕ} {p : Prog} {x y : α}
+    (hx : progEvaln α s p = some x) (hy : progEvaln α t p = some y) : x = y
 ```
 
 ```lean
@@ -7414,7 +7614,7 @@ theorem mem_progPrefixMachine_iff {α : Type} [Primcodable α] {raw : List Bool}
 
 ```lean
 /-- **`progPrefixMachine α` is universal by simulation (`SimUniversal`)**: every prefix machine
-`G : PrefixMachine α` is simulated verbatim under the constant prefix `true :: treeCode c_G`. -/
+`G` is simulated under a fixed header specifying its output code and domain guard. -/
 theorem simUniversal_progPrefixMachine (α : Type) [Primcodable α] :
     (progPrefixMachine α).SimUniversal
 ```
@@ -7466,7 +7666,40 @@ theorem card_le_two_pow_of_progKP_le {α : Type} [Primcodable α] [DecidableEq �
 ```lean
 /-- Bennett logical depth over self-delimiting programs `Prog`, anchored to the optimal prefix
 complexity `progKP`. -/
-noncomputable def progLogicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞
+noncomputable def logicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞
+```
+
+```lean
+theorem logicalDepth_anti {α : Type} [Primcodable α] {s₁ s₂ : ℕ} (hs : s₁ ≤ s₂) (x : α) :
+    logicalDepth s₂ x ≤ logicalDepth s₁ x
+```
+
+```lean
+theorem exists_logicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) :
+    ∃ t : ℕ, (∃ p, progEvaln α t p = some x ∧ (progLen p : ℕ∞) ≤ progKP x + s) ∧
+      (t : ℕ∞) = logicalDepth s x
+```
+
+```lean
+theorem logicalDepth_lt_top {α : Type} [Primcodable α] (s : ℕ) (x : α) :
+    logicalDepth s x < ⊤
+```
+
+```lean
+/-- Composing the output code preserves the input domain. Both evaluations fit
+within the larger fuel bound. -/
+theorem logicalDepth_map_le {α β : Type} [Primcodable α] [Primcodable β]
+    {x : α} {y : β} {f : Code} {t s d : ℕ}
+    (hf : Code.evaln t f (encode x) = some (encode y)) (hK : progKP x ≤ progKP y + d) :
+    logicalDepth (s + d + codeLen f + 3) y ≤ max (logicalDepth s x) (t : ℕ∞)
+```
+
+```lean
+theorem logicalDepth_slow_growth {α β : Type} [Primcodable α] [Primcodable β]
+    {x : α} {y : β} {f : Code} {t s d T : ℕ}
+    (hf : Code.evaln t f (encode x) = some (encode y)) (hK : progKP x ≤ progKP y + d)
+    (hdeep : (T : ℕ∞) < logicalDepth (s + d + codeLen f + 3) y) :
+    (T : ℕ∞) < logicalDepth s x ∨ T < t
 ```
 
 ```lean
@@ -7480,16 +7713,90 @@ def bitVecToList {k : ℕ} (s : BitVec k) : List Bool
 ```
 
 ```lean
+theorem bitVecToList_injective (k : ℕ) : Function.Injective (bitVecToList (k := k))
+```
+
+```lean
+/-- Header cost of describing a generator together with the length of its seed. -/
+def seedOverhead (c : Code) (k : ℕ) : ℕ
+```
+
+```lean
 /-- **Bennett's Probabilistic / Seeded Slow-Growth Law (`card_deep_seeds_lt`)**:
 for any injective `k`-bit seeded generator `G : BitVec k → α` computed by `c_G : Code` within
 `Code.evaln` fuel `t_G` on `encode (bitVecToList s)` (with overhead
 `C_G = codeLen c_G + 2 * k.size + 2`), strictly fewer than `2 ^ (k - r)` seeds out of `2 ^ k`
 produce outputs of logical depth `> t_G` at significance `r + C_G` (probability `< 2^{-r}`). -/
-theorem card_deep_seeds_lt {α : Type} [Primcodable α] {k : ℕ} [Fintype (BitVec k)]
+theorem card_deep_seeds_lt {α : Type} [Primcodable α] {k : ℕ}
     {G : BitVec k → α} (hG_inj : Function.Injective G) {c_G : Code} {t_G : ℕ}
     (hG_eval : ∀ s : BitVec k, Code.evaln t_G c_G (encode (bitVecToList s)) = some (encode (G s)))
     (r : ℕ) :
     let C_G
+```
+
+```lean
+/-- Prefix probability contributed by programs that output `x` by fuel `t`. -/
+noncomputable def boundedProgWeight {α : Type} [Primcodable α] (t : ℕ) (x : α) : ℝ≥0∞
+```
+
+```lean
+theorem boundedProgWeight_le_progWeight {α : Type} [Primcodable α] (t : ℕ) (x : α) :
+    boundedProgWeight t x ≤ (progPrefixMachine α).progWeight x
+```
+
+```lean
+/-- Finite sets of halting programs have a common fuel bound, so the clocked masses
+exhaust the algorithmic probability of each output. -/
+theorem iSup_boundedProgWeight {α : Type} [Primcodable α] (x : α) :
+    ⨆ t, boundedProgWeight t x = (progPrefixMachine α).progWeight x
+```
+
+```lean
+/-- Bennett's probability depth at significance `s`: the least fuel by which
+a fraction at least `2⁻ˢ` of the algorithmic probability of `x` has arrived. -/
+noncomputable def probabilityDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞
+```
+
+```lean
+/-- Increasing significance can only decrease probability depth. -/
+theorem probabilityDepth_anti {α : Type} [Primcodable α] {s₁ s₂ : ℕ}
+    (hs : s₁ ≤ s₂) (x : α) : probabilityDepth s₂ x ≤ probabilityDepth s₁ x
+```
+
+```lean
+/-- One bit of significance suffices for finite probability depth: finite clocks
+eventually account for at least half the total mass of an output. -/
+theorem probabilityDepth_lt_top {α : Type} [Primcodable α] {s : ℕ}
+    (hs : 1 ≤ s) (x : α) : probabilityDepth s x < ⊤
+```
+
+```lean
+/-- Each seed in a fiber contributes a distinct fast program, including when many
+seeds produce the same value. -/
+theorem seed_mass_le_boundedProgWeight {α : Type} [Primcodable α] {k t : ℕ} {c : Code}
+    {x : α} (S : Finset (BitVec k))
+    (h : ∀ s ∈ S, Code.evaln t c (encode (bitVecToList s)) = some (encode x)) :
+    (S.card : ℝ≥0∞) * 2⁻¹ ^ (k + seedOverhead c k) ≤ boundedProgWeight t x
+```
+
+```lean
+/-- For any generator, the fraction of seeds producing probability depth greater
+than the running time at significance `r + seedOverhead c k` is strictly below `2⁻ʳ`. -/
+theorem card_probabilityDeep_seeds_lt {α : Type} [Primcodable α] {k t : ℕ} {c : Code}
+    {G : BitVec k → α} (h : ∀ s, Code.evaln t c (encode (bitVecToList s)) = some (encode (G s)))
+    (r : ℕ) :
+    (univ.filter fun s => (t : ℕ∞) < probabilityDepth (r + seedOverhead c k) (G s)).card * 2 ^ r <
+      2 ^ k
+```
+
+```lean
+/-- Under uniform random seeds, the probability of depth exceeding the generator's
+fuel at significance `r + seedOverhead c k` is strictly less than `2⁻ʳ`. -/
+theorem prob_probabilityDepth_gt_lt {α : Type} [Primcodable α] {k t : ℕ} {c : Code}
+    {G : BitVec k → α} (h : ∀ s, Code.evaln t c (encode (bitVecToList s)) = some (encode (G s)))
+    (r : ℕ) :
+    (Dist.uniform k).probSet (univ.filter fun s =>
+      (t : ℕ∞) < probabilityDepth (r + seedOverhead c k) (G s)) < (2 : ℝ)⁻¹ ^ r
 ```
 
 
@@ -7502,29 +7809,30 @@ noncomputable def basinMass (V : PrefixMachine α) (proj : α → β) (w : β) :
 ```
 
 ```lean
-/-- Kraft's inequality on `ℝ≥0∞` over the halting domain of any `PrefixMachine`. -/
-theorem tsum_dom_two_pow_le_one (V : PrefixMachine α) :
-    (open Classical in ∑' q : List Bool, if (V.run q).Dom then (2⁻¹ : ℝ≥0∞) ^ q.length else 0) ≤
-      1
+/-- Coarse graining preserves the total mass. -/
+theorem tsum_basinMass (V : PrefixMachine α) (proj : α → β) :
+    ∑' w, basinMass V proj w = ∑' x, V.progWeight x
 ```
 
 ```lean
-/-- Pooled attractor basin masses sum to at most `1` across all attractors `w : β`. -/
 theorem tsum_basinMass_le_one (V : PrefixMachine α) (proj : α → β) :
     ∑' w : β, basinMass V proj w ≤ 1
 ```
 
 ```lean
-/-- Single-trajectory complexity weight `2^{-KP(x)}` is bounded above by its attractor's `basinMass`. -/
+theorem progWeight_le_basinMass (V : PrefixMachine α) (proj : α → β) (x : α) :
+    V.progWeight x ≤ basinMass V proj (proj x)
+```
+
+```lean
 theorem twoPowNeg_KP_le_basinMass (V : PrefixMachine α) (proj : α → β) (x : α) :
     twoPowNeg (V.KP x) ≤ basinMass V proj (proj x)
 ```
 
 ```lean
-/-- **Basin pooling over distinct micro-trajectories**: for any finite set `S` of distinct
-realizations in the basin of `w` (`∀ x ∈ S, proj x = w`), `basinMass` dominates the sum of their
-individual `2^{-KP(x)}` weights. -/
-theorem sum_twoPowNeg_KP_le_basinMass [DecidableEq α] (V : PrefixMachine α) (proj : α → β)
+/-- A finite collection of distinct outputs in the same basin contributes at least
+the sum of their shortest-description weights. -/
+theorem sum_twoPowNeg_KP_le_basinMass (V : PrefixMachine α) (proj : α → β)
     (w : β) (S : Finset α) (hS : ∀ x ∈ S, proj x = w) :
     ∑ x ∈ S, twoPowNeg (V.KP x) ≤ basinMass V proj w
 ```
@@ -7587,7 +7895,7 @@ theorem cegisSearch_dom_of_complete {vSpore vCompat : Code} {z : ℕ}
 ```
 
 ```lean
-/-- **The CEGIS Product-to-Sum Bound (`cegis_cost_lt_add`)**: on any `ProgramSpace`, sequential
+/-- **Additive two-stage Levin bound**: on any `ProgramSpace`, sequential
 two-stage Levin search spends less than `4 · 2^{|p_spore|} · t_spore + 4 · 2^{|p_θ|} · t_verify`
 total fuel, decoupling `t_spore` from `2^{|p_θ|}`. -/
 theorem cegis_cost_lt_add {P W : Type*} (S : ProgramSpace P)
@@ -7642,27 +7950,31 @@ theorem path_locked_searchCost_ge {v : Code} {z L m : ℕ} (hL : 1 ≤ L)
 ```
 
 ```lean
-/-- Pure `Nat.Partrec.Code` delay gadget: `Code.comp Code.zero (Code.const t)` always halts with
-output `0`, yet `Code.evaln_bound` forces every `evaln` run to spend fuel `> t`. -/
-def delayCode (t : ℕ) : Code
+/-- A verifier that demands a large materialized answer incurs a fuel lower bound
+independently of how it checks the answer. -/
+theorem two_pow_le_searchCost_of_output_ge {v : Code} {z m : ℕ}
+    (hsol : ∃ y, 0 ∈ Code.eval v (Nat.pair z y))
+    (hsize : ∀ y, 0 ∈ Code.eval v (Nat.pair z y) → 2 ^ m ≤ y) :
+    2 ^ m ≤ searchCost gamma (codeTask v z)
 ```
 
 ```lean
-theorem eval_delayCode (t x : ℕ) : Code.eval (delayCode t) x = Part.some 0
-```
-
-```lean
-theorem lt_of_mem_evaln_delayCode {t b x y : ℕ} (h : y ∈ Code.evaln b (delayCode t) x) :
-    t < b
-```
-
-```lean
-/-- Unconditional **Exponential Product-to-Sum Separation (`cegis_exponential_separation`)** on
-real `Nat.Partrec.Code` verifiers: for every evolution exponent `m`, forward `delayCode (2 ^ m)`
-verification incurs `searchCost ≥ 2 ^ m`, whereas constant-cost CEGIS (`Code.zero` verifiers)
-spends a fixed `O(1)` fuel independent of `m` (strictly smaller for all `m ≥ 4`). -/
+/-- On the same instance `pair z m`, the local certificates are the initial state
+`w = z + 1` and its successor `θ = w + 1`. The forward certificate materializes
+the state after `m` doublings of `θ`. Two fixed candidate programs give a joint
+polynomial Levin bound for local search. The forward verifier costs at least
+`2 ^ m` in the numeric-input fuel model of `Code.evaln`. -/
 theorem cegis_exponential_separation :
-    let vSpore
+    ∃ (localStep compat forward : Code) (C : ℕ),
+      (∀ z m w, 0 ∈ localStep.eval (Nat.pair (Nat.pair z m) w) ↔ w = z + 1) ∧
+      (∀ u w θ, 0 ∈ compat.eval (Nat.pair (Nat.pair u w) θ) ↔ θ = w + 1) ∧
+      (∀ z m y, 0 ∈ forward.eval (Nat.pair (Nat.pair z m) y) ↔ y = (2 * ·)^[m] (z + 2)) ∧
+      (∀ z m, (z + 1, z + 2) ∈ cegisSearch localStep compat (Nat.pair z m) ∧
+        cegisCost localStep compat (Nat.pair z m) (z + 1) < C * (z + m + 4) ^ 8 ∧
+        2 ^ m ≤ searchCost gamma (codeTask forward (Nat.pair z m))) ∧
+      ∀ z, ∀ᶠ m in atTop, C * (z + m + 4) ^ 8 < 2 ^ m ∧
+        cegisCost localStep compat (Nat.pair z m) (z + 1) <
+          searchCost gamma (codeTask forward (Nat.pair z m))
 ```
 
 ```lean
@@ -7898,6 +8210,31 @@ def wordTape {n : ℕ} (x : BitVec n) (i : ℕ) : Bool
 ```
 
 ```lean
+/-- Tape-machine output command: halt returning `res` (`tag = 0`). -/
+def tapeHalt (res : ℕ) : ℕ
+```
+
+```lean
+/-- Tape-machine output command: query bit `idx` and pass continuation `next` (`tag = 4 * idx + 1`). -/
+def tapeQuery (idx next : ℕ) : ℕ
+```
+
+```lean
+/-- Emit one bit and continue at the given register. -/
+def tapeEmit (bit : Bool) (next : ℕ) : ℕ
+```
+
+```lean
+/-- Initial register tag for probability evaluation. -/
+abbrev evalMode : ℕ
+```
+
+```lean
+/-- Register tag for sampling from the coin tape. -/
+abbrev sampleMode : ℕ
+```
+
+```lean
 /-- Execute `c : Code` for up to `steps` rounds, each bounded by `Code.evaln fuel`, interacting
 with bit-tape `tape : ℕ → Bool` and output bit accumulator `acc : List Bool`:
 * `out.unpair.1 % 4 = 0`: halt and return `(acc, out.unpair.2)`;
@@ -7953,7 +8290,14 @@ def modelSample (b : TimeBudget) (n : ℕ) {m : ℕ} (c : Code) (u : BitVec m) :
 2. For some coin count `m ≤ b.sampleSteps`, `c` halts within `(b.sampleSteps, b.fuel)` on every
    `u : BitVec m` producing `y : BitVec n` whose exact pushforward under uniform `u ~ U_m` equals
    `modelProb b n c`. -/
-def IsTimeModel (b : TimeBudget) (n : ℕ) (c : Code) : Prop
+structure IsTimeModel (b : TimeBudget) (n : ℕ) (c : Code) : Prop where
+  eval_halts : ∀ x : BitVec n, (runTape b.evalSteps b.fuel c (wordTape x) (Nat.pair evalMode n) []).isSome
+  sum_eq_one : ∑ x : BitVec n, modelProb b n c x = 1
+  sampler : ∃ m ≤ b.sampleSteps,
+    (∀ u : BitVec m, (modelSample b n c u).isSome) ∧
+    ∀ x : BitVec n,
+      (((univ.filter fun u : BitVec m => modelSample b n c u = some x).card : ℝ) /
+        (2 : ℝ) ^ m) = modelProb b n c x
 ```
 
 ```lean
@@ -7979,53 +8323,32 @@ theorem IsTimeModel.mono {b₁ b₂ : TimeBudget} {n : ℕ} {c : Code}
 ```
 
 ```lean
-/-- Primitive recursive step transition implementing `Unif(BitVec n)` in both evaluation (`mode = 2`)
-and coin-tape sampling (`mode = 3`, query return `0` or `1`). -/
-def unifStepFn (reg : ℕ) : ℕ
-```
-
-```lean
-theorem primrec_unifStepFn : Primrec unifStepFn
-```
-
-```lean
-/-- Fixed constant-size `Nat.Partrec.Code` computing `unifStepFn`. -/
+/-- Fixed evaluator and sampler of the uniform source. -/
 noncomputable def unifCode : Code
 ```
 
 ```lean
-theorem eval_unifCode (r : ℕ) : Code.eval unifCode r = Part.some (unifStepFn r)
+/-- Fixed conditional uniform model. Its description is independent of both lengths. -/
+noncomputable def condUnifCode : Code
 ```
 
 ```lean
-/-- Constant prefix-free length `c_1` of the uniform distribution code (`O(1)`, independent of `n`). -/
 noncomputable def unifModelConst : ℕ
 ```
 
 ```lean
-/-- Reachable registers of `unifCode` on dimension `n`. -/
-def unifRegs (n : ℕ) : Finset ℕ
-```
-
-```lean
-/-- Uniform `Code.evaln` fuel bound for `unifCode` across all registers in `unifRegs n`. -/
 noncomputable def unifFuelBound (n : ℕ) : ℕ
 ```
 
 ```lean
-theorem evaln_unifCode_of_mem_regs {n r fuel : ℕ} (hr : r ∈ unifRegs n)
-    (hf : unifFuelBound n ≤ fuel) :
-    Code.evaln fuel unifCode r = some (unifStepFn r)
-```
-
-```lean
-/-- Canonical polynomial-step budget on which `unifCode` implements `Unif(BitVec n)`. -/
 noncomputable def unifBudget (n : ℕ) : TimeBudget
 ```
 
 ```lean
-/-- **`unifCode` is a valid `b`-time probabilistic model on `BitVec n`** whenever
-`unifBudget n ≤ b`, evaluating `modelProb b n unifCode x = 2^{-n}` and sampling `u ↦ u`. -/
+noncomputable def condUnifBudget (m n : ℕ) : TimeBudget
+```
+
+```lean
 theorem isTimeModel_unifCode {n : ℕ} {b : TimeBudget} (hb : unifBudget n ≤ b) :
     IsTimeModel b n unifCode ∧ ∀ x : BitVec n, modelProb b n unifCode x = (2 : ℝ)⁻¹ ^ n
 ```
@@ -8295,16 +8618,6 @@ def decode : ℕ → ParityState
 ```
 
 ```lean
-/-- Tape-machine output command: halt returning `res` (`tag = 0`). -/
-def tapeHalt (res : ℕ) : ℕ
-```
-
-```lean
-/-- Tape-machine output command: query bit `idx` and pass continuation `next` (`tag = 4 * idx + 1`). -/
-def tapeQuery (idx next : ℕ) : ℕ
-```
-
-```lean
 /-- Encoded register `(lastBit, state)` matching `runTape`'s query continuation
 `Nat.pair bit.toNat next`. -/
 def parityReg (b : Bool) (st : ParityState) : ℕ
@@ -8397,7 +8710,15 @@ def condModelSample (b : TimeBudget) (m n : ℕ) {r : ℕ} (c : Code)
 
 ```lean
 /-- **`b`-time conditional probabilistic model `P(Y | X)` (`2601.03220`, Definition 11)**. -/
-def IsCondTimeModel (b : TimeBudget) (m n : ℕ) (c : Code) : Prop
+structure IsCondTimeModel (b : TimeBudget) (m n : ℕ) (c : Code) : Prop where
+  eval_halts : ∀ (x : BitVec m) (y : BitVec n),
+    (runTape b.evalSteps b.fuel c (pairTape x y) (Nat.pair evalMode (Nat.pair m n)) []).isSome
+  sum_eq_one : ∀ x : BitVec m, ∑ y : BitVec n, condModelProb b m n c x y = 1
+  sampler : ∃ r ≤ b.sampleSteps,
+    (∀ (x : BitVec m) (u : BitVec r), (condModelSample b m n c x u).isSome) ∧
+    ∀ (x : BitVec m) (y : BitVec n),
+      (((univ.filter fun u : BitVec r => condModelSample b m n c x u = some y).card : ℝ) /
+        (2 : ℝ) ^ r) = condModelProb b m n c x y
 ```
 
 ```lean
@@ -8417,6 +8738,20 @@ def AdmissibleCondModel (b : TimeBudget) {m n : ℕ} (XY : Dist (BitVec m × Bit
 ```
 
 ```lean
+/-- Every condition induces the uniform output distribution once the budget suffices
+to read and emit its coin block. -/
+theorem isCondTimeModel_condUnifCode {m n : ℕ} {b : TimeBudget} (hb : condUnifBudget m n ≤ b) :
+    IsCondTimeModel b m n condUnifCode ∧
+      ∀ x y, condModelProb b m n condUnifCode x y = (2 : ℝ)⁻¹ ^ n
+```
+
+```lean
+theorem admissibleCondModel_condUnifCode {m n : ℕ} {b : TimeBudget}
+    (hb : condUnifBudget m n ≤ b) (XY : Dist (BitVec m × BitVec n)) :
+    AdmissibleCondModel b XY condUnifCode
+```
+
+```lean
 /-- Conditional cross-entropy `E_{(x, y) ~ XY}[-log₂ P(y | x)]`. -/
 noncomputable def condCrossEntropy {m n : ℕ} (XY : Dist (BitVec m × BitVec n))
     (P : BitVec m → BitVec n → ℝ) : ℝ
@@ -8429,10 +8764,13 @@ noncomputable def condMdlScore (b : TimeBudget) {m n : ℕ} (XY : Dist (BitVec m
 ```
 
 ```lean
+/-- An admissible conditional model minimizes MDL, with ties resolved by shortest code. -/
 theorem exists_condMdlMinimizer {m n : ℕ} {b : TimeBudget} (XY : Dist (BitVec m × BitVec n))
     (hne : ∃ c₀, AdmissibleCondModel b XY c₀) :
     ∃ cStar : Code, AdmissibleCondModel b XY cStar ∧
-      ∀ c, AdmissibleCondModel b XY c → condMdlScore b XY cStar ≤ condMdlScore b XY c
+      (∀ c, AdmissibleCondModel b XY c → condMdlScore b XY cStar ≤ condMdlScore b XY c) ∧
+      (∀ c, AdmissibleCondModel b XY c → condMdlScore b XY c ≤ condMdlScore b XY cStar →
+        codeLen cStar ≤ codeLen c)
 ```
 
 ```lean
@@ -8457,8 +8795,11 @@ noncomputable def condTimeEntropy (b : TimeBudget) {m n : ℕ}
 theorem condMdlOptModel_spec {m n : ℕ} {b : TimeBudget} (XY : Dist (BitVec m × BitVec n))
     (hne : ∃ c₀, AdmissibleCondModel b XY c₀) :
     AdmissibleCondModel b XY (condMdlOptModel b XY) ∧
-      ∀ c, AdmissibleCondModel b XY c →
-        condMdlScore b XY (condMdlOptModel b XY) ≤ condMdlScore b XY c
+      (∀ c, AdmissibleCondModel b XY c →
+        condMdlScore b XY (condMdlOptModel b XY) ≤ condMdlScore b XY c) ∧
+      (∀ c, AdmissibleCondModel b XY c →
+        condMdlScore b XY c ≤ condMdlScore b XY (condMdlOptModel b XY) →
+        condEpiplexity b XY ≤ codeLen c)
 ```
 
 ```lean
@@ -8481,7 +8822,6 @@ structure IsOWP (b : TimeBudget) (δ : ℝ) {n : ℕ} (f : BitVec n → BitVec n
   cFwd : Code
   fwd_model : IsCondTimeModel b n n cFwd
   fwd_exact : ∀ x : BitVec n, condModelProb b n n cFwd x (f x) = 1
-  rev_nonempty : ∃ c₀, AdmissibleCondModel b (reverseGraphDist f) c₀
   hard_invert : ∀ c : Code, IsCondTimeModel b n n c →
     (Dist.uniform n).expect (fun x => condModelProb b n n c (f x) x) ≤ δ
 ```
@@ -8489,10 +8829,11 @@ structure IsOWP (b : TimeBudget) (δ : ℝ) {n : ℕ} (f : BitVec n → BitVec n
 ```lean
 /-- **`2601.03220`, Theorem 25 (One-Way Permutations Break Time-Bounded Symmetry of Information)**:
 for a `(b, δ)`-one-way permutation `f : BitVec n → BitVec n` (`X = U_n`, `Y = f(X)`), whenever
-`log₂(1 / δ) > unifModelConst + codeLen f.cFwd + Δ`,
+`log₂(1 / δ) > unifModelConst + codeLen howp.cFwd + Δ`,
 `H_b(X | Y) + H_b(Y) > H_b(Y | X) + H_b(X) + Δ`. -/
 theorem owp_breaks_symmetry_of_information {n : ℕ} {b : TimeBudget} {δ Δ : ℝ}
-    {f : BitVec n → BitVec n} (hb : unifBudget n ≤ b) (howp : IsOWP b δ f)
+    {f : BitVec n → BitVec n} (hb : unifBudget n ≤ b) (hcond : condUnifBudget n n ≤ b)
+    (howp : IsOWP b δ f)
     (hgap : unifModelConst + codeLen howp.cFwd + Δ < Real.logb 2 (1 / δ)) :
     condTimeEntropy b (forwardGraphDist f) + timeEntropy b (Dist.uniform n) + Δ <
       condTimeEntropy b (reverseGraphDist f) + timeEntropy b ((Dist.uniform n).map f)
@@ -8504,7 +8845,7 @@ theorem owp_violates_bayes {n : ℕ} {b : TimeBudget} {δ ε : ℝ} {f : BitVec 
     (howp : IsOWP b δ f)
     {P₁ P₂ : BitVec n → ℝ} {P₂₁ : BitVec n → BitVec n → ℝ} {cRev : Code}
     (hP₁_pos : ∀ x, 0 < P₁ x)
-    (hP₂_nonneg : ∀ y, 0 ≤ P₂ y) (hP₂_sum : ∑ y, P₂ y = 1) (hP₂_pos : ∀ y, 0 < P₂ y)
+    (hP₂_sum : ∑ y, P₂ y = 1) (hP₂_pos : ∀ y, 0 < P₂ y)
     (hP₂₁_pos : ∀ x, 0 < P₂₁ x (f x))
     (hcRev : IsCondTimeModel b n n cRev)
     (hcRev_pos : ∀ x, 0 < condModelProb b n n cRev (f x) x)
@@ -8677,45 +9018,29 @@ theorem computable_symmetricConeModel_swap {α : Type} [Primcodable α] :
 ```
 
 ```lean
-/-- Observation alphabet with coin reveal: `Sum.inl a` is a pre-reveal observation `a : α`, and
-`Sum.inr b` is the coin reveal (`true` = Heads, `false` = Tails). -/
+/-- A completed pre-reveal cone is one observation, followed by the coin reveal. -/
 abbrev ConeObs (α : Type)
 ```
 
 ```lean
-/-- Embed a pre-reveal history `h : List α` into `List (ConeObs α)`. -/
 def obsPre {α : Type} (h : List α) : List (ConeObs α)
 ```
 
 ```lean
-/-- Full emitted stream of a realized cone `c` when the coin is `coin`: pre-reveal history
-followed by the coin reveal. -/
 def obsFull {α : Type} (c : List α) (coin : Bool) : List (ConeObs α)
 ```
 
 ```lean
-@[simp]
+@[simp] theorem obsPre_ne_nil {α : Type} (h : List α) : obsPre h ≠ []
 ```
 
 ```lean
-theorem obsPre_eq_nil_iff {α : Type} {h : List α} : obsPre h = [] ↔ h = []
+@[simp] theorem obsPre_prefix_obsFull_iff {α : Type} {h c : List α} {coin : Bool} :
+    obsPre h <+: obsFull c coin ↔ h = c
 ```
 
 ```lean
-@[simp]
-```
-
-```lean
-theorem obsPre_prefix_obsFull_iff {α : Type} {h c : List α} {coin : Bool} :
-    obsPre h <+: obsFull c coin ↔ h <+: c
-```
-
-```lean
-@[simp]
-```
-
-```lean
-theorem obsFull_prefix_obsFull_iff {α : Type} {h c : List α} {b coin : Bool} :
+@[simp] theorem obsFull_prefix_obsFull_iff {α : Type} {h c : List α} {b coin : Bool} :
     obsFull h b <+: obsFull c coin ↔ h = c ∧ b = coin
 ```
 
@@ -8747,25 +9072,6 @@ theorem coneMachineRun_computable (V : PrefixMachine (SymmetricConeModel α)) :
 noncomputable def coneMachine (V : PrefixMachine (SymmetricConeModel α)) :
     MonoMachine (ConeObs α) where
   run
-```
-
-```lean
-/-- **Sum-over-programs weight** of a generative causal-cone model `m` on `V`:
-`∑_{q : m ∈ V.run q} 2^{-|q|}`. -/
-noncomputable def progWeight {β : Type} [Primcodable β] (V : PrefixMachine β) (x : β) : ℝ≥0∞
-```
-
-```lean
-theorem twoPowNeg_KP_le_progWeight {β : Type} [Primcodable β] (V : PrefixMachine β) (x : β) :
-    twoPowNeg (V.KP x) ≤ progWeight V x
-```
-
-```lean
-/-- Coding theorem upper bound on `progWeight`: for an optimal `V₀`, the sum over *all* programs
-for `x` on any `V` is bounded by `2 ^ c * 2^{-V₀.KP x}`. -/
-theorem progWeight_le_twoPowNeg_KP {β : Type} [Primcodable β] {V₀ : PrefixMachine β}
-    (hV₀ : V₀.Optimal) (V : PrefixMachine β) :
-    ∃ c : ℕ, ∀ x, progWeight V x ≤ 2 ^ c * twoPowNeg (V₀.KP x)
 ```
 
 ```lean
@@ -8813,7 +9119,8 @@ theorem headsMass_add_tailsMass (V : PrefixMachine (SymmetricConeModel α))
 ```
 
 ```lean
-/-- Emission probability of a single model `m` on Heads (`coin = true`) and on Tails (`coin = false`). -/
+/-- Joint coin and observation mass. A single-cone model assigns the same stream to
+both possible orientations and uses the uniform slot selector. -/
 noncomputable def emitModel [DecidableEq α] (m : SymmetricConeModel α) (coin : Bool)
     (y : List (ConeObs α)) : ℝ≥0∞
 ```
@@ -8842,9 +9149,6 @@ theorem progWeight_map_swap (V : PrefixMachine (SymmetricConeModel α)) (m : Sym
 ```
 
 ```lean
-/-- **Generative Machine Permutation Invariance (`headsMass_coneMachine_swap`, `M_coneMachine_swap`)**:
-swapping internal site slots in every simulation leaves `headsMass`, `tailsMass`, `M`, and
-`credHeads` strictly invariant on every history. -/
 theorem headsMass_coneMachine_swap [DecidableEq α] (V : PrefixMachine (SymmetricConeModel α))
     {y : List (ConeObs α)} (hy : y ≠ []) :
     headsMass (V.map SymmetricConeModel.swap computable_symmetricConeModel_swap) y =
@@ -8867,7 +9171,7 @@ theorem M_coneMachine_swap [DecidableEq α] (V : PrefixMachine (SymmetricConeMod
 
 ```lean
 theorem credHeads_coneMachine_swap [DecidableEq α] (V : PrefixMachine (SymmetricConeModel α))
-    {h : List α} (hh : h ≠ []) :
+    (h : List α) :
     credHeads (V.map SymmetricConeModel.swap computable_symmetricConeModel_swap) h =
       credHeads V h
 ```
@@ -8888,10 +9192,15 @@ noncomputable def pairCensusWeight (V : PrefixMachine (SymmetricConeModel α)) (
 ```
 
 ```lean
+/-- With a complete cone token there is exactly one matching local model. -/
+theorem singleWeight_eq (V : PrefixMachine (SymmetricConeModel α)) (a : List α) :
+    singleWeight V a = V.progWeight (.single a)
+```
+
+```lean
 /-- Exact formula for `headsMass V (obsPre h)` in terms of `singleWeight`, `pairSlotWeight`, and
 `pairCensusWeight`. -/
-theorem headsMass_coneMachine_obsPre (V : PrefixMachine (SymmetricConeModel α)) {h : List α}
-    (hh : h ≠ []) :
+theorem headsMass_coneMachine_obsPre (V : PrefixMachine (SymmetricConeModel α)) (h : List α) :
     headsMass V (obsPre h) =
       8⁻¹ * ((2 * singleWeight V h + pairSlotWeight V h) + 2 * pairCensusWeight V h)
 ```
@@ -8899,37 +9208,25 @@ theorem headsMass_coneMachine_obsPre (V : PrefixMachine (SymmetricConeModel α))
 ```lean
 /-- Exact formula for `tailsMass V (obsPre h)` in terms of `singleWeight`, `pairSlotWeight`, and
 `pairCensusWeight`. -/
-theorem tailsMass_coneMachine_obsPre (V : PrefixMachine (SymmetricConeModel α)) {h : List α}
-    (hh : h ≠ []) :
+theorem tailsMass_coneMachine_obsPre (V : PrefixMachine (SymmetricConeModel α)) (h : List α) :
     tailsMass V (obsPre h) =
       8⁻¹ * (2 * (2 * singleWeight V h + pairSlotWeight V h) + 2 * pairCensusWeight V h)
 ```
 
 ```lean
 /-- **Master Generative Sum-Over-Programs Credence Formula (`credHeads_coneMachine_eq`)**:
-for any nonempty history `h`, with effective local/slot weight
+for any completed cone `h`, with effective local/slot weight
 `a = 2 * singleWeight V h + pairSlotWeight V h` and pair-census weight `c = pairCensusWeight V h`:
 `credHeads V h = (a + 2 * c) / (3 * a + 4 * c)`. -/
-theorem credHeads_coneMachine_eq (V : PrefixMachine (SymmetricConeModel α)) {h : List α}
-    (hh : h ≠ []) :
+theorem credHeads_coneMachine_eq (V : PrefixMachine (SymmetricConeModel α)) (h : List α) :
     let a
 ```
 
 ```lean
-/-- When every supported model has exact cone length `|h|` (`m` reveals the coin right after `h`),
-`credHeads V h` coincides with the literal Solomonoff predictive probability
-`SOA.Solomonoff.cond (coneMachine V) (obsPre h) [Sum.inr true]`. -/
+/-- The next observation after a completed cone reveals its coin, on every prefix machine. -/
 theorem cond_coneMachine_reveal_eq_credHeads (V : PrefixMachine (SymmetricConeModel α))
-    {h : List α} (hh : h ≠ [])
-    (hexact : ∀ m, progWeight V m ≠ 0 → match m with
-      | .single c => h <+: c → h = c
-      | .pair c0 c1 _ => (h <+: c0 → h = c0) ∧ (h <+: c1 → h = c1)) :
+    (h : List α) :
     SOA.Solomonoff.cond (coneMachine V) (obsPre h) [Sum.inr true] = credHeads V h
-```
-
-```lean
-theorem sum_progWeight_le_one {β : Type} [Primcodable β] (V : PrefixMachine β) :
-    ∑' x : β, progWeight V x ≤ 1
 ```
 
 ```lean
@@ -8949,7 +9246,7 @@ theorem pairCensusWeight_le_two (V : PrefixMachine (SymmetricConeModel α)) (h :
 
 ```lean
 /-- Real-valued formula `(credHeads V h).toReal = (a + 2c) / (3a + 4c)`. -/
-theorem toReal_credHeads_eq (V : PrefixMachine (SymmetricConeModel α)) {h : List α} (hh : h ≠ []) :
+theorem toReal_credHeads_eq (V : PrefixMachine (SymmetricConeModel α)) (h : List α) :
     let a
 ```
 
@@ -8960,7 +9257,7 @@ lies strictly inside `(1/3, 1/2)` with explicit complexity-independent margins:
 `1 / 3 + 2 / (9 * 2 ^ κ₁ + 12) ≤ (credHeads V hA).toReal` and
 `(credHeads V hA).toReal ≤ 1 / 2 - 1 / (6 + 8 * 2 ^ κ₂)`. -/
 theorem cloned_regime_cred_bounds (V : PrefixMachine (SymmetricConeModel α)) {hA : List α}
-    (hhA : hA ≠ []) {κ₁ κ₂ : ℕ}
+    {κ₁ κ₂ : ℕ}
     (ha0 : 2 * singleWeight V hA + pairSlotWeight V hA ≠ 0)
     (hc_lo : 2⁻¹ ^ κ₁ * (2 * singleWeight V hA + pairSlotWeight V hA) ≤ pairCensusWeight V hA)
     (ha_lo : 2⁻¹ ^ κ₂ * pairCensusWeight V hA ≤ 2 * singleWeight V hA + pairSlotWeight V hA) :
@@ -8969,18 +9266,18 @@ theorem cloned_regime_cred_bounds (V : PrefixMachine (SymmetricConeModel α)) {h
 ```
 
 ```lean
-/-- **Existence of an optimal shared-origin model machine (`exists_cloned_machine_strictly_between`)**:
-for any computable map `f : List α → List α` (modeling the incubator room relabeling `A ↦ B`),
-there exist a generative prefix machine `V : PrefixMachine (SymmetricConeModel α)` (built on an
-optimal prefix machine `V₀`) and constants `δ₁, δ₂ > 0` such that for *every* nonempty pre-reveal
-cone `coneA : List α` (of arbitrarily large complexity!), `credHeads V coneA` lies strictly inside
-`[1/3 + δ₁, 1/2 - δ₂]`. -/
-theorem exists_cloned_machine_strictly_between (f : List α → List α) (hf : Computable f) :
-    ∃ (V : PrefixMachine (SymmetricConeModel α)) (δ₁ δ₂ : ℝ),
-      0 < δ₁ ∧ 0 < δ₂ ∧
-      ∀ coneA : List α, coneA ≠ [] →
-        1 / 3 + δ₁ ≤ (credHeads V coneA).toReal ∧
-          (credHeads V coneA).toReal ≤ 1 / 2 - δ₂
+/-- A tag selects a local generator or one of two selection modes for a shared-origin pair. -/
+def clonedModelMachine (V₀ : PrefixMachine (List α)) (f : List α → List α) (hf : Computable f) :
+    PrefixMachine (SymmetricConeModel α)
+```
+
+```lean
+/-- Uniform interior credence bounds for the canonical shared-origin machine on an optimal base. -/
+theorem clonedModelMachine_strictly_between {V₀ : PrefixMachine (List α)} (hV₀ : V₀.Optimal)
+    (f : List α → List α) (hf : Computable f) :
+    ∃ δ₁ δ₂ : ℝ, 0 < δ₁ ∧ 0 < δ₂ ∧ ∀ coneA : List α,
+      1 / 3 + δ₁ ≤ (credHeads (clonedModelMachine V₀ f hf) coneA).toReal ∧
+      (credHeads (clonedModelMachine V₀ f hf) coneA).toReal ≤ 1 / 2 - δ₂
 ```
 
 ```lean
@@ -8996,60 +9293,27 @@ theorem computable_modelToPair {α : Type} [Primcodable α] :
 ```
 
 ```lean
-/-- **Coding + Symmetry of Information Bound on Pair-Census Sum-Weight
-(`pairCensusWeight_le_of_cond_complexity`)**.
-Let `V₀` be an optimal prefix machine on `List α` and `W` an optimal conditional prefix machine.
-There is a universal constant `C_code : ℕ` (depending ONLY on `V₀`, `W`, and `V`, independent of
-`coneA`, `coneB`, and `Δ`) such that whenever `V`'s pair-census models matching `hA` generate the
-unordered causal-cone pair `{coneA, coneB}` (`hA <+: coneA`, `¬ hA <+: coneB`) and `coneB` has
-conditional prefix complexity `Δ ≤ W.K (coneA, (V₀.KP coneA).toNat) coneB`, the **total sum over
-all programs** in `pairCensusWeight V hA` satisfies:
-`pairCensusWeight V hA ≤ 2 ^ C_code * twoPowNeg (V₀.KP coneA) * 2⁻¹ ^ Δ`. -/
-theorem pairCensusWeight_le_of_cond_complexity {V₀ : PrefixMachine (List α)} (hV₀ : V₀.Optimal)
-    {W : CondPrefixMachine (List α × ℕ) (List α)} (hW : W.Optimal)
-    (V : PrefixMachine (SymmetricConeModel α)) :
-    ∃ C_code : ℕ, ∀ (hA coneA coneB : List α) (Δ : ℕ),
-      hA <+: coneA → ¬ hA <+: coneB →
-      (∀ c0 c1, progWeight V (.pair c0 c1 .census) ≠ 0 →
-        (hA <+: c0 ∨ hA <+: c1) → (c0 = coneA ∧ c1 = coneB) ∨ (c0 = coneB ∧ c1 = coneA)) →
-      (Δ : ℕ∞) ≤ W.K (coneA, (V₀.KP coneA).toNat) coneB →
-      pairCensusWeight V hA ≤ 2 ^ C_code * twoPowNeg (V₀.KP coneA) * 2⁻¹ ^ Δ
-```
-
-```lean
 /-- **Regime 2: Untold Sailor's Child Exponential Convergence to `1/3` (`sailor_cred_sub_third_le`)**.
-Under the hypotheses of `pairCensusWeight_le_of_cond_complexity`, if `V` also contains optimal local
-single-cone descriptions for `coneA` (`2⁻¹ ^ c₀ * twoPowNeg (V₀.KP coneA) ≤ singleWeight V hA`),
-then `2^{-KP(coneA)}` cancels and `(credHeads V hA).toReal` converges exponentially to `1/3`
+If `V` also contains optimal local
+single-cone descriptions for `coneA` (`2⁻¹ ^ c₀ * twoPowNeg (V₀.KP coneA) ≤ singleWeight V coneA`),
+then `2^{-KP(coneA)}` cancels and `(credHeads V coneA).toReal` converges exponentially to `1/3`
 as `Δ → ∞`:
-`0 ≤ (credHeads V hA).toReal - 1 / 3 ≤ ((2 : ℝ) ^ (C_code + c₀) / 9) * (2⁻¹ : ℝ) ^ Δ`. -/
+`0 ≤ (credHeads V coneA).toReal - 1 / 3 ≤ ((2 : ℝ) ^ (C_code + c₀) / 9) * (2⁻¹ : ℝ) ^ Δ`. -/
 theorem sailor_cred_sub_third_le {V₀ : PrefixMachine (List α)} (hV₀ : V₀.Optimal)
-    (V : PrefixMachine (SymmetricConeModel α)) {hA coneA : List α} (hhA : hA ≠ [])
+    (V : PrefixMachine (SymmetricConeModel α)) {coneA : List α}
     {c₀ C_code Δ : ℕ}
-    (hloc : 2⁻¹ ^ c₀ * twoPowNeg (V₀.KP coneA) ≤ singleWeight V hA)
-    (hcens : pairCensusWeight V hA ≤ 2 ^ C_code * twoPowNeg (V₀.KP coneA) * 2⁻¹ ^ Δ) :
-    0 ≤ (credHeads V hA).toReal - 1 / 3 ∧
-      (credHeads V hA).toReal - 1 / 3 ≤
+    (hloc : 2⁻¹ ^ c₀ * twoPowNeg (V₀.KP coneA) ≤ singleWeight V coneA)
+    (hcens : pairCensusWeight V coneA ≤ 2 ^ C_code * twoPowNeg (V₀.KP coneA) * 2⁻¹ ^ Δ) :
+    0 ≤ (credHeads V coneA).toReal - 1 / 3 ∧
+      (credHeads V coneA).toReal - 1 / 3 ≤
         ((2 : ℝ) ^ (C_code + c₀) / 9) * (2⁻¹ : ℝ) ^ Δ
 ```
 
 ```lean
-/-- By Kraft's inequality (`tsum_twoPowNeg_KP_le_one`), any infinite injective family in a
-primcodable type `β` contains elements of arbitrarily high prefix complexity `≥ Δ`. -/
-theorem exists_KP_ge_of_injective {β : Type} [Primcodable β] (P : PrefixMachine β)
-    {fam : ℕ → β} (hinj : Function.Injective fam) (Δ : ℕ) :
-    ∃ n : ℕ, (Δ : ℕ∞) ≤ P.KP (fam n)
-```
-
-```lean
-/-- **Existence of High-Complexity Sibling Cones (`exists_high_complexity_sibling_cone`)**:
-for any optimal conditional prefix machine `W`, any `coneA : List Bool`, any nonempty prefix
-`hA <+: coneA`, and any complexity threshold `Δ : ℕ`, there exists a concrete sibling cone
-`coneB : List Bool` with `¬ hA <+: coneB` and `(Δ : ℕ∞) ≤ W.K (coneA, k) coneB`. -/
+/-- Even at a fixed conditional input, distinct longer cones have unbounded description length. -/
 theorem exists_high_complexity_sibling_cone
-    (W : CondPrefixMachine (List Bool × ℕ) (List Bool)) (hA coneA : List Bool) (hhA : hA ≠ [])
-    (k Δ : ℕ) :
-    ∃ coneB : List Bool, ¬ hA <+: coneB ∧ (Δ : ℕ∞) ≤ W.K (coneA, k) coneB
+    (W : CondPrefixMachine (List Bool × ℕ) (List Bool)) (coneA : List Bool) (k Δ : ℕ) :
+    ∃ coneB, coneA ≠ coneB ∧ (Δ : ℕ∞) ≤ W.K (coneA, k) coneB
 ```
 
 ```lean
@@ -9059,28 +9323,57 @@ def isSymmetricTargetPair (coneA coneB : List α) (p : List α × List α) : Boo
 ```
 
 ```lean
-/-- **Symmetric Sailor Pair Machine (`sailorPairMachine`)**:
-combines a single-cone prefix machine `V₀ : PrefixMachine (List α)` (`false :: r ↦ .single c`) with
-a pair prefix machine `P : PrefixMachine (List α × List α)` (`true :: mbit :: r ↦ .pair c0 c1 mode`
-restricted symmetrically to `{ (coneA, coneB), (coneB, coneA) }`). -/
-def sailorPairMachine (V₀ : PrefixMachine (List α)) (P : PrefixMachine (List α × List α))
-    (coneA coneB : List α) : PrefixMachine (SymmetricConeModel α) where
-  run q
+/-- A global generator prices both cones before accepting an orientation of the specified pair. -/
+def globalPairMachine (P : PrefixMachine (List α × List α)) (a b : List α) :
+    PrefixMachine (SymmetricConeModel α)
 ```
 
 ```lean
-theorem singleWeight_sailorPairMachine_ge
-    (V₀ : PrefixMachine (List α)) (P : PrefixMachine (List α × List α))
-    (coneA coneB : List α) :
-    2⁻¹ ^ 1 * twoPowNeg (V₀.KP coneA) ≤
-      singleWeight (sailorPairMachine V₀ P coneA coneB) coneA
+/-- A local description competes with a description of both cones under either selection mode. -/
+def sailorPairMachine (V₀ : PrefixMachine (List α)) (P : PrefixMachine (List α × List α))
+    (a b : List α) : PrefixMachine (SymmetricConeModel α)
+```
+
+```lean
+/-- Additive optimality on a physical hypothesis class. Competing descriptions may use
+arbitrary prefix machines, even ones that output models outside the class. -/
+def OptimalOn {β : Type} [Primcodable β] (V : PrefixMachine β) (S : Set β) : Prop
+```
+
+```lean
+/-- With a shared computable origin, every admissible model is within a fixed overhead
+of its complexity on any other machine. -/
+theorem clonedModelMachine_optimalOn {V₀ : PrefixMachine (List α)} (hV₀ : V₀.Optimal)
+    (f : List α → List α) (hf : Computable f) :
+    OptimalOn (clonedModelMachine V₀ f hf) {m | match m with
+      | .single _ => True | .pair a b _ => b = f a}
+```
+
+```lean
+/-- The same optimality holds on the class of all local cones and the two target
+orientations. The comparison constant can be chosen uniformly in both target cones. -/
+theorem sailorPairMachine_class_optimal {V₀ : PrefixMachine (List α)}
+    {P : PrefixMachine (List α × List α)} (hV : V₀.Optimal) (hP : P.Optimal)
+    (Q : PrefixMachine (SymmetricConeModel α)) :
+    ∃ k : ℕ, ∀ (a b : List α) (m : SymmetricConeModel α), (match m with
+      | .single _ => True
+      | .pair c d _ => isSymmetricTargetPair a b (c,d) = true) →
+      (sailorPairMachine V₀ P a b).KP m ≤ Q.KP m + k
+```
+
+```lean
+/-- Additive optimality for the local cones and either orientation of this pair. -/
+theorem sailorPairMachine_optimalOn {V₀ : PrefixMachine (List α)} {P : PrefixMachine (List α × List α)}
+    (hV : V₀.Optimal) (hP : P.Optimal) (a b : List α) :
+    OptimalOn (sailorPairMachine V₀ P a b) {m | match m with
+      | .single _ => True | .pair c d _ => isSymmetricTargetPair a b (c,d) = true}
 ```
 
 ```lean
 /-- **Quantitative Thirder Bound for `sailorPairMachine` (`credHeads_sailorPairMachine_sub_third_le`)**:
 for any optimal machines `V₀ : PrefixMachine (List α)`, `P : PrefixMachine (List α × List α)`, and
 `W : CondPrefixMachine (List α × ℕ) (List α)`, there exists a machine constant `C : ℕ` such that for
-all nonempty `coneA` and `coneB` with `¬ coneA <+: coneB` and
+all `coneA` and `coneB` with `coneA ≠ coneB` and
 `(Δ : ℕ∞) ≤ W.K (coneA, (V₀.KP coneA).toNat) coneB`:
 `0 ≤ (credHeads (sailorPairMachine V₀ P coneA coneB) coneA).toReal - 1 / 3 ≤ (2 ^ C / 9) * 2⁻¹ ^ Δ`. -/
 theorem credHeads_sailorPairMachine_sub_third_le
@@ -9088,7 +9381,7 @@ theorem credHeads_sailorPairMachine_sub_third_le
     {W : CondPrefixMachine (List α × ℕ) (List α)}
     (hV₀ : V₀.Optimal) (hP : P.Optimal) (hW : W.Optimal) :
     ∃ C : ℕ, ∀ (coneA coneB : List α) (Δ : ℕ),
-      coneA ≠ [] → ¬ coneA <+: coneB →
+      coneA ≠ coneB →
       (Δ : ℕ∞) ≤ W.K (coneA, (V₀.KP coneA).toNat) coneB →
       0 ≤ (credHeads (sailorPairMachine V₀ P coneA coneB) coneA).toReal - 1 / 3 ∧
       (credHeads (sailorPairMachine V₀ P coneA coneB) coneA).toReal - 1 / 3 ≤
@@ -9101,37 +9394,26 @@ def flipFirstBit (c : List Bool) : List Bool
 ```
 
 ```lean
-/-- **Strict Generative Separation: Untold Sailor's Child vs. Incubator Sleeping Beauty
-(`sailor_strictly_lt_cloned_beauty`)**.
-On the binary alphabet, for any nonempty `coneA : List Bool`, let `V_beauty` be the Incubator
-Sleeping Beauty generative machine (using `flipFirstBit`, flipping the initial room plaque) with
-lower margin `1/3 + δ₁ ≤ (credHeads V_beauty coneA).toReal` (`δ₁ > 0`). Then there exist a sibling
-Boston cone `coneB` (`¬ coneA <+: coneB`) and a symmetric Sailor's Child generative machine
-`V_sailor = sailorPairMachine V₀ P coneA coneB` such that:
-`(credHeads V_sailor coneA).toReal < 1 / 3 + δ₁ ≤ (credHeads V_beauty coneA).toReal`. -/
-theorem sailor_strictly_lt_cloned_beauty (coneA : List Bool) (hne : coneA ≠ []) :
-    ∃ (V_beauty V_sailor : PrefixMachine (SymmetricConeModel Bool)) (δ₁ : ℝ),
-      0 < δ₁ ∧
-      (credHeads V_sailor coneA).toReal < 1 / 3 + δ₁ ∧
-      1 / 3 + δ₁ ≤ (credHeads V_beauty coneA).toReal
+theorem computable_flipFirstBit : Computable flipFirstBit
 ```
 
 ```lean
-/-- **Regime 3: Global Planet Re-Mixing Theorem (`global_planet_remixing`)**.
-Contrast with global planetary simulations: if localized `.single` causal-cone generators are
-excluded (`singleWeight V hA = 0`) so *every* simulation must generate the global planetary pair
-`(coneA, coneB)` at joint weight `w_earth` (`0 < w_earth < ⊤`, e.g. `2^{-KP(coneA, coneB)}`) on
-both Heads and Tails (`pairSlotWeight V hA = w_slot * w_earth`,
-`pairCensusWeight V hA = w_census * w_earth`), then `w_earth` **cancels identically**, recovering
-the bridge mixture `(w_slot + 2 * w_census) / (3 * w_slot + 4 * w_census)` strictly independent of
-the sibling environment's complexity `Δ`! -/
-theorem global_planet_remixing (V : PrefixMachine (SymmetricConeModel α)) {hA : List α}
-    (hhA : hA ≠ []) {w_slot w_census w_earth : ℝ≥0∞}
-    (hw0 : w_earth ≠ 0) (hwtop : w_earth ≠ ⊤)
-    (hno_local : singleWeight V hA = 0)
-    (hslot : pairSlotWeight V hA = w_slot * w_earth)
-    (hcens : pairCensusWeight V hA = w_census * w_earth) :
-    credHeads V hA = (w_slot + 2 * w_census) / (3 * w_slot + 4 * w_census)
+/-- For fixed optimal base machines and any requested conditional complexity, a sibling exists
+whose canonical Sailor credence lies strictly below the canonical Beauty credence. -/
+theorem sailor_strictly_lt_cloned_beauty {V₀ : PrefixMachine (List Bool)}
+    {P : PrefixMachine (List Bool × List Bool)} {W : CondPrefixMachine (List Bool × ℕ) (List Bool)}
+    (hV₀ : V₀.Optimal) (hP : P.Optimal) (hW : W.Optimal) (coneA : List Bool)
+    (K : ℕ) :
+    ∃ coneB, coneA ≠ coneB ∧ (K : ℕ∞) ≤ W.K (coneA, (V₀.KP coneA).toNat) coneB ∧
+      (credHeads (sailorPairMachine V₀ P coneA coneB) coneA).toReal <
+        (credHeads (clonedModelMachine V₀ flipFirstBit computable_flipFirstBit) coneA).toReal
+```
+
+```lean
+/-- Changing the sibling cone, including its conditional complexity, leaves the credence of the
+global-only generator exactly `3/7`. Both one-bit selection modes pay for the same pair programs. -/
+theorem global_planet_remixing {P : PrefixMachine (List α × List α)} (hP : P.Optimal)
+    (a b : List α) : credHeads (globalPairMachine P a b) a = 3 / 7
 ```
 
 ```lean
@@ -9181,26 +9463,6 @@ theorem siteEmit_sailor_eq_beautyEarly (w : SOA.Problems.World)
 ```
 
 ```lean
-/-- Equivalence `SOA.Problems.Side ≃ Bool` (`A ↦ true`, `B ↦ false`). -/
-def sideEquivBool : SOA.Problems.Side ≃ Bool where
-  toFun | .A => true | .B => false
-  invFun | true => .A | false => .B
-  left_inv s
-```
-
-```lean
-/-- Equivalence `SOA.Problems.BeautySailor.Obs ≃ Option SOA.Problems.Side`. -/
-def beautyObsEquivOptionSide : SOA.Problems.BeautySailor.Obs ≃ Option SOA.Problems.Side where
-  toFun
-    | .setup => none
-    | .place r => some r
-  invFun
-    | none => .setup
-    | some r => .place r
-  left_inv o
-```
-
-```lean
 /-- Swap `.place .A ↔ .place .B` in a `BeautySailor.Obs` token. -/
 def swapBeautyObs : SOA.Problems.BeautySailor.Obs → SOA.Problems.BeautySailor.Obs
   | .place .A => .place .B
@@ -9209,18 +9471,15 @@ def swapBeautyObs : SOA.Problems.BeautySailor.Obs → SOA.Problems.BeautySailor.
 ```
 
 ```lean
-/-- **`BeautySailor` Collapse as the `Δ = 0` Boundary Case (`beautySailor_bare_tokens_cloned_regime`)**:
-in `SOA.Problems.BeautySailor`, the Boston stream `[.place .B, .setup]` is a fixed `O(1)` computable
-relabeling `(hEarly).map swapBeautyObs` of Amsterdam's `hEarly = [.place .A, .setup]` (`Δ = 0`),
-placing the bare 2-token `Obs` model inside the cloned `(1/3, 1/2)` regime alongside Incubator
-Sleeping Beauty. -/
-theorem beautySailor_bare_tokens_cloned_regime :
-    SOA.Problems.BeautySailor.hEarly.map swapBeautyObs =
-      [.place .B, .setup] ∧
-    ∃ (V_bare : PrefixMachine (SymmetricConeModel SOA.Problems.BeautySailor.Obs)) (δ₁ δ₂ : ℝ),
-      0 < δ₁ ∧ 0 < δ₂ ∧
-      1 / 3 + δ₁ ≤ (credHeads V_bare SOA.Problems.BeautySailor.hEarly).toReal ∧
-      (credHeads V_bare SOA.Problems.BeautySailor.hEarly).toReal ≤ 1 / 2 - δ₂
+theorem computable_swapBeautyObs : Computable (List.map swapBeautyObs)
+```
+
+```lean
+/-- The bare Boston cone is a fixed computable relabeling of Amsterdam's. For every optimal
+base machine, the resulting shared-origin generator gives an interior posterior. -/
+theorem beautySailor_bare_tokens_cloned_regime
+    {V₀ : PrefixMachine (List SOA.Problems.BeautySailor.Obs)} (hV₀ : V₀.Optimal) :
+    let h
 ```
 
 ```lean
@@ -9290,16 +9549,6 @@ theorem add (hf : BoundedMeasurable f) (hg : BoundedMeasurable g) :
 ```
 
 ```lean
-theorem sub (hf : BoundedMeasurable f) (hg : BoundedMeasurable g) :
-    BoundedMeasurable (fun x => f x - g x)
-```
-
-```lean
-theorem const_mul (c : ℝ) (hf : BoundedMeasurable f) :
-    BoundedMeasurable (fun x => c * f x)
-```
-
-```lean
 theorem of_unitInterval (hf_meas : Measurable f) (hf0 : ∀ x, 0 ≤ f x) (hf1 : ∀ x, f x ≤ 1) :
     BoundedMeasurable f
 ```
@@ -9315,16 +9564,12 @@ theorem integrable (hf : BoundedMeasurable f) (μ : Measure X) [IsFiniteMeasure 
 structure InfraPair (X : Type*) [MeasurableSpace X] where
   /-- Subprobability measure component. -/
   m : Measure X
-  /-- Finiteness witness for `m`. -/
-  finite : IsFiniteMeasure m := by infer_instance
   /-- Subprobability bound `m(univ) ≤ 1`. -/
   subprob : m Set.univ ≤ 1
   /-- Nonnegative Nirvāṇa utility offset. -/
   b : ℝ
   /-- Nonnegativity of `b`. -/
   b_nonneg : 0 ≤ b
-
-attribute [instance] InfraPair.finite
 ```
 
 ```lean
@@ -9333,9 +9578,9 @@ noncomputable def eval (p : InfraPair X) (f : X → ℝ) : ℝ
 ```
 
 ```lean
-@[simp] theorem eval_mk (m : Measure X) (hfin : IsFiniteMeasure m) (hsub : m Set.univ ≤ 1)
+@[simp] theorem eval_mk (m : Measure X) (hsub : m Set.univ ≤ 1)
     (b : ℝ) (hb : 0 ≤ b) (f : X → ℝ) :
-    (⟨m, hfin, hsub, b, hb⟩ : InfraPair X).eval f = ∫ x, f x ∂m + b
+    (⟨m, hsub, b, hb⟩ : InfraPair X).eval f = ∫ x, f x ∂m + b
 ```
 
 ```lean
@@ -9344,6 +9589,11 @@ theorem real_univ_le_one (p : InfraPair X) : p.m.real Set.univ ≤ 1
 
 ```lean
 theorem real_univ_nonneg (p : InfraPair X) : 0 ≤ p.m.real Set.univ
+```
+
+```lean
+theorem abs_integral_le (p : InfraPair X) {f : X → ℝ} {M : ℝ}
+    (hM : 0 ≤ M) (h : ∀ x, |f x| ≤ M) : |∫ x, f x ∂p.m| ≤ M
 ```
 
 ```lean
@@ -9541,53 +9791,59 @@ theorem nirvana_not_shift_equivariant (X : Type*) [MeasurableSpace X] :
 ```
 
 ```lean
-/-- **Legendre–Fenchel Dual Penalty (`dualPenalty`)**: for an infra-measure `H` and measure `μ`,
-`H.dualPenalty μ = ⨆ f : BoundedMeasurable, (H.eval f - ∫ f dμ)` is the minimal offset `b`
-compatible with `(μ, b)` dominating `H.eval`. -/
-noncomputable def dualPenalty (H : InfraDist X) (μ : Measure X) : ℝ
+/-- The least extended-real offset making integration against `μ` dominate the lower expectation. -/
+noncomputable def dualPenalty (H : InfraDist X) (μ : Measure X) [IsFiniteMeasure μ] : EReal
 ```
 
 ```lean
-theorem bddAbove_dualPenalty_range (H : InfraDist X) {p : InfraPair X} (hp : p ∈ H.carrier) :
-    BddAbove (Set.range fun f : {f : X → ℝ // BoundedMeasurable f} =>
-      H.eval f.1 - ∫ x, f.1 x ∂p.m)
+theorem eval_sub_integral_le_dualPenalty (H : InfraDist X) (μ : Measure X) [IsFiniteMeasure μ]
+    {f : X → ℝ} (hf : BoundedMeasurable f) :
+    ((H.eval f - ∫ x, f x ∂μ : ℝ) : EReal) ≤ H.dualPenalty μ
 ```
 
 ```lean
-/-- **Weak Fenchel Duality**: for every `(m, b) ∈ H.carrier`, `H.dualPenalty m ≤ b`. -/
+theorem dualPenalty_le_iff (H : InfraDist X) (μ : Measure X) [IsFiniteMeasure μ] (C : ℝ) :
+    H.dualPenalty μ ≤ C ↔ ∀ f : X → ℝ, BoundedMeasurable f → H.eval f - ∫ x, f x ∂μ ≤ C
+```
+
+```lean
+/-- Unbounded discrepancies force infinite penalty. -/
+theorem dualPenalty_eq_top_iff (H : InfraDist X) (μ : Measure X) [IsFiniteMeasure μ] :
+    H.dualPenalty μ = ⊤ ↔ ∀ C : ℝ, ∃ f : X → ℝ, BoundedMeasurable f ∧ C < H.eval f - ∫ x, f x ∂μ
+```
+
+```lean
 theorem dualPenalty_le_offset (H : InfraDist X) {p : InfraPair X} (hp : p ∈ H.carrier) :
     H.dualPenalty p.m ≤ p.b
 ```
 
 ```lean
-theorem eval_sub_integral_le_dualPenalty (H : InfraDist X) {p : InfraPair X} (hp : p ∈ H.carrier)
-    {f : X → ℝ} (hf : BoundedMeasurable f) :
-    H.eval f - ∫ x, f x ∂p.m ≤ H.dualPenalty p.m
-```
-
-```lean
-/-- **Exact Legendre–Fenchel Biconjugation (`eval_eq_iInf_dualPenalty`)**: every bounded measurable
-payoff `f` satisfies `H.eval f = ⨅ p ∈ H.carrier, (∫ f dp.m + H.dualPenalty p.m)`. -/
+/-- Fenchel biconjugation over all finite measures. A carrier point supplies an affine
+majorant, while every test payoff supplies the reverse inequality for every measure. -/
 theorem eval_eq_iInf_dualPenalty (H : InfraDist X) {f : X → ℝ} (hf : BoundedMeasurable f) :
-    H.eval f = ⨅ p : H.carrier, (∫ x, f x ∂p.1.m + H.dualPenalty p.1.m)
+    (H.eval f : EReal) = ⨅ μ : FiniteMeasure X, ((∫ x, f x ∂(μ : Measure X) : ℝ) : EReal) +
+      H.dualPenalty μ
 ```
 
 ```lean
-/-- Exact offset recovery on singleton infra-measures: `(singleton p).dualPenalty p.m = p.b`. -/
 theorem dualPenalty_singleton_eq (p : InfraPair X) :
     (singleton p).dualPenalty p.m = p.b
 ```
 
 ```lean
-/-- **Lower Semicontinuity / Closed Epigraph of `dualPenalty`**: as a pointwise supremum of affine
-functionals `μ ↦ H.eval f - ∫ f dμ`, the sublevel sets `{μ | H.dualPenalty μ ≤ C}` are closed under
-bounded-measurable convergence of integrals. -/
+/-- For a singleton, every other finite measure has infinite penalty. Scaling the indicator
+of a distinguishing measurable set separates the two affine expectations. -/
+theorem dualPenalty_singleton_of_ne (p : InfraPair X) {μ : Measure X} [IsFiniteMeasure μ]
+    (hne : p.m ≠ μ) : (singleton p).dualPenalty μ = ⊤
+```
+
+```lean
+/-- Each real sublevel set is sequentially closed under convergence on bounded measurable tests. -/
 theorem dualPenalty_closed_epigraph (H : InfraDist X) (μ_seq : ℕ → Measure X) (μ : Measure X)
-    {C : ℝ}
-    (hlevel : ∀ n (f : {f : X → ℝ // BoundedMeasurable f}),
-      H.eval f.1 - ∫ x, f.1 x ∂(μ_seq n) ≤ C)
-    (hconv : ∀ f : {f : X → ℝ // BoundedMeasurable f},
-      Tendsto (fun n => ∫ x, f.1 x ∂(μ_seq n)) atTop (𝓝 (∫ x, f.1 x ∂μ))) :
+    [∀ n, IsFiniteMeasure (μ_seq n)] [IsFiniteMeasure μ]
+    {C : ℝ} (hlevel : ∀ n, H.dualPenalty (μ_seq n) ≤ C)
+    (hconv : ∀ f : X → ℝ, BoundedMeasurable f →
+      Tendsto (fun n => ∫ x, f x ∂(μ_seq n)) atTop (𝓝 (∫ x, f x ∂μ))) :
     H.dualPenalty μ ≤ C
 ```
 
@@ -9621,12 +9877,6 @@ theorem mix_isUnitSum {H₁ H₂ : InfraDist X} (h₁ : H₁.IsUnitSum) (h₂ : 
 theorem eval_mix (H₁ H₂ : InfraDist X) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1)
     {f : X → ℝ} (hf : BoundedMeasurable f) :
     (H₁.mix H₂ t ht0 ht1).eval f = t * H₁.eval f + (1 - t) * H₂.eval f
-```
-
-```lean
-/-- **Kraft's Inequality for `PrefixMachine`**: `∑' i, 2^{-KP_V(i)} ≤ 1`. -/
-theorem tsum_twoPowNeg_KP_le_one {α : Type} [Primcodable α] (V : PrefixMachine α) :
-    ∑' i, twoPowNeg (V.KP i) ≤ 1
 ```
 
 ```lean
@@ -9674,25 +9924,26 @@ theorem tsum_kpWeight_add_kraftSlack {α : Type} [Primcodable α] (V : PrefixMac
 /-- Countable prefix-weighted mixture of a family of `InfraPair`s with Kraft slack routed to `b`. -/
 noncomputable def countableMixPair {LawIdx : Type} [Primcodable LawIdx]
     {X : Type*} [MeasurableSpace X]
-    (V : PrefixMachine LawIdx) (p : LawIdx → InfraPair X) : InfraPair X
+    (V : PrefixMachine LawIdx) (p : LawIdx → InfraPair X)
+    (hb : Summable fun i => kpWeight V i * (p i).b) : InfraPair X
 ```
 
 ```lean
 theorem eval_countableMixPair {LawIdx : Type} [Primcodable LawIdx]
     {X : Type*} [MeasurableSpace X]
     (V : PrefixMachine LawIdx) (p : LawIdx → InfraPair X)
-    (hb_le : ∀ i, (p i).b ≤ 1)
+    (hsum_b : Summable fun i => kpWeight V i * (p i).b)
     {f : X → ℝ} (hf : BoundedMeasurable f) :
-    (countableMixPair V p).eval f =
+    (countableMixPair V p hsum_b).eval f =
       (∑' i, kpWeight V i * (p i).eval f) + kraftSlack V
 ```
 
 ```lean
-/-- **Universal Infra-Prior (`universalInfraPrior V Φ`)**: countable prefix-complexity mixture over
+/-- **Universal Infra-Prior (`universalInfraPrior V Φ hU`)**: countable prefix-complexity mixture over
 an indexed family of physical infra-hypotheses `Φ : LawIdx → InfraDist X`. -/
 noncomputable def universalInfraPrior {LawIdx : Type} [Primcodable LawIdx]
     {X : Type*} [MeasurableSpace X]
-    (V : PrefixMachine LawIdx) (Φ : LawIdx → InfraDist X) : InfraDist X where
+    (V : PrefixMachine LawIdx) (Φ : LawIdx → InfraDist X) (hU : ∀ i, (Φ i).IsUnitSum) : InfraDist X where
   carrier
 ```
 
@@ -9700,7 +9951,7 @@ noncomputable def universalInfraPrior {LawIdx : Type} [Primcodable LawIdx]
 theorem universalInfraPrior_isUnitSum {LawIdx : Type} [Primcodable LawIdx]
     {X : Type*} [MeasurableSpace X]
     (V : PrefixMachine LawIdx) {Φ : LawIdx → InfraDist X} (hU : ∀ i, (Φ i).IsUnitSum) :
-    (universalInfraPrior V Φ).IsUnitSum
+    (universalInfraPrior V Φ hU).IsUnitSum
 ```
 
 ```lean
@@ -9712,22 +9963,20 @@ theorem summable_kpWeight_mul_eval {LawIdx : Type} [Primcodable LawIdx]
 ```
 
 ```lean
-theorem summable_kpWeight_mul_pair_eval {LawIdx : Type} [Primcodable LawIdx]
-    {X : Type*} [MeasurableSpace X]
-    (V : PrefixMachine LawIdx) (p : LawIdx → InfraPair X)
-    (hb_le : ∀ i, (p i).b ≤ 1) {f : X → ℝ} (hf : BoundedMeasurable f) :
-    Summable (fun i => kpWeight V i * (p i).eval f)
+theorem summable_kpWeight_mul_pair_eval {ι : Type} [Primcodable ι] {X : Type*} [MeasurableSpace X]
+    (V : PrefixMachine ι) (p : ι → InfraPair X) (hb : ∀ i, (p i).b ≤ 1)
+    {f : X → ℝ} (hf : BoundedMeasurable f) : Summable fun i => kpWeight V i * (p i).eval f
 ```
 
 ```lean
 /-- **Exact Countable Mixture Evaluation**: because choice profiles vary independently across
 `i : LawIdx`, the lower envelope of the countable sum equals the countable sum of lower envelopes:
-`(universalInfraPrior V Φ).eval f = (∑' i, kpWeight V i * (Φ i).eval f) + kraftSlack V`. -/
+`(universalInfraPrior V Φ hU).eval f = (∑' i, kpWeight V i * (Φ i).eval f) + kraftSlack V`. -/
 theorem eval_universalInfraPrior {LawIdx : Type} [Primcodable LawIdx]
     {X : Type*} [MeasurableSpace X]
     (V : PrefixMachine LawIdx) {Φ : LawIdx → InfraDist X} (hU : ∀ i, (Φ i).IsUnitSum)
     {f : X → ℝ} (hf : BoundedMeasurable f) :
-    (universalInfraPrior V Φ).eval f =
+    (universalInfraPrior V Φ hU).eval f =
       (∑' i, kpWeight V i * (Φ i).eval f) + kraftSlack V
 ```
 
@@ -9842,17 +10091,10 @@ theorem nirvana_invariant {H : InfraMeasure PhysState} (hU : H.IsUnitSum)
 ```
 
 ```lean
-/-- Top-level alias for `Bridge.transform`. -/
-noncomputable abbrev bridgeTransform {PhysState Comp Inp Out : Type*} [MeasurableSpace PhysState]
-    (B : Bridge PhysState Comp Inp Out) (H : InfraMeasure PhysState) (G : Comp) (π : Inp → Out) :
-    InfraMeasure PhysState
-```
-
-```lean
 /-- **Zero Bridge-Complexity Penalty (`dominance_without_locator_cost`)**:
 For any `[0, 1]`-valued world utility `u`, prefix machine `V : PrefixMachine LawIdx`, and family of
 unit-sum physical infra-hypotheses `Φ : LawIdx → InfraMeasure PhysState`, the universal infra-prior
-`universalInfraPrior V Φ` dominates every candidate law `i_true` after `bridgeTransform` with weight
+`universalInfraPrior V Φ hU` dominates every candidate law `i_true` after `Bridge.transform` with weight
 `(twoPowNeg (V.KP i_true)).toReal = 2^{-KP(i_true)}` — **paying zero bits to locate the agent inside
 the world**, regardless of how many `2^L` physical subsystems `PhysState` contains! -/
 theorem dominance_without_locator_cost
@@ -9863,7 +10105,7 @@ theorem dominance_without_locator_cost
     {u : PhysState → ℝ} (hu_meas : Measurable u)
     (hu0 : ∀ w, 0 ≤ u w) (hu1 : ∀ w, u w ≤ 1) :
     (twoPowNeg (V.KP i_true)).toReal * (B.transform (Φ i_true) G π).eval u ≤
-      (B.transform (universalInfraPrior V Φ) G π).eval u
+      (B.transform (universalInfraPrior V Φ hU) G π).eval u
 ```
 
 ```lean
@@ -9877,10 +10119,10 @@ theorem loss_bridgeTransform_universalInfraPrior
     (i_true : LawIdx) (G : Comp) (π : Inp → Out)
     {u : PhysState → ℝ} (hu_meas : Measurable u)
     (hu0 : ∀ w, 0 ≤ u w) (hu1 : ∀ w, u w ≤ 1) :
-    1 - (B.transform (universalInfraPrior V Φ) G π).eval u =
+    1 - (B.transform (universalInfraPrior V Φ hU) G π).eval u =
       ∑' i, (twoPowNeg (V.KP i)).toReal * (1 - (B.transform (Φ i) G π).eval u) ∧
     (twoPowNeg (V.KP i_true)).toReal * (1 - (B.transform (Φ i_true) G π).eval u) ≤
-      1 - (B.transform (universalInfraPrior V Φ) G π).eval u
+      1 - (B.transform (universalInfraPrior V Φ hU) G π).eval u
 ```
 
 ```lean
@@ -9906,44 +10148,53 @@ theorem zero_copies_zero_leverage {PhysState Comp Inp Out : Type*} [MeasurableSp
 ```
 
 ```lean
-/-- Canonical single-input causal world space `Bool × Out`: `(false, _)` means no copy of `G`
-exists in the universe; `(true, out)` means `G` executes at `inp₀` with output `out`. -/
-def causalExistenceBridge (Inp Out : Type*) [MeasurableSpace Out] [MeasurableSingletonClass Out]
-    (inp₀ : Inp) :
-    Bridge (Bool × Out) Unit Inp Out where
-  executes w _ inp out
+/-- Replicate each execution on a finite set of identical copies. The support assumption
+only concerns worlds in which an execution takes place. -/
+def Bridge.withCopies {W G I A : Type*} [MeasurableSpace W] (B : Bridge W G I A)
+    (copies : W → ℕ) (h : ∀ w g i a, B.executes w g i a → 0 < copies w) : Bridge W G I A where
+  executes w g i a
 ```
 
 ```lean
-/-- Causal infra-hypothesis with existence probability `p_exist ∈ [0, 1]` and logical uncertainty
-over `G`'s functional behavior `g : Inp → Out`. Whether `(true, g inp₀)` physically corresponds to
-one copy or `10^{500}` identical deterministic copies of `G`, the induced execution relation and
-infra-measure are identical. -/
-noncomputable def causalExistenceInfra (Inp Out : Type*) [MeasurableSpace Out]
-    (inp₀ : Inp) (o_abs : Out) (p_exist : ℝ) (hp0 : 0 ≤ p_exist) (hp1 : p_exist ≤ 1) :
-    InfraMeasure (Bool × Out) where
+@[simp] theorem Bridge.withCopies_eq {W G I A : Type*} [MeasurableSpace W] (B : Bridge W G I A)
+    (copies : W → ℕ) (h) : B.withCopies copies h = B
+```
+
+```lean
+/-- The existence flag enables a single deterministic computation on every one of its copies. -/
+def causalExistenceBridge (Inp Out : Type*) [MeasurableSpace Out] [MeasurableSingletonClass Out]
+    (inp₀ : Inp) (copies : Bool × Out → ℕ) (h : ∀ o, 0 < copies (true, o)) :
+    Bridge (Bool × Out) Unit Inp Out
+```
+
+```lean
+theorem causalExistenceBridge_copies_eq {Inp Out : Type*} [MeasurableSpace Out]
+    [MeasurableSingletonClass Out] (inp₀ : Inp) (c d : Bool × Out → ℕ) (hc hd) :
+    causalExistenceBridge Inp Out inp₀ c hc = causalExistenceBridge Inp Out inp₀ d hd
+```
+
+```lean
+/-- Logical uncertainty ranges over all possible outputs when the agent exists. -/
+noncomputable def causalExistenceInfra {Out : Type*} [MeasurableSpace Out] (absent : Out)
+    (p : unitInterval) : InfraMeasure (Bool × Out) where
   carrier
 ```
 
 ```lean
-theorem causalExistenceInfra_isUnitSum (Inp Out : Type*) [MeasurableSpace Out]
-    (inp₀ : Inp) (o_abs : Out) (p_exist : ℝ) (hp0 : 0 ≤ p_exist) (hp1 : p_exist ≤ 1) :
-    (causalExistenceInfra Inp Out inp₀ o_abs p_exist hp0 hp1).IsUnitSum
+theorem causalExistenceInfra_isUnitSum {Out : Type*} [MeasurableSpace Out] (absent : Out)
+    (p : unitInterval) : (causalExistenceInfra absent p).IsUnitSum
 ```
 
 ```lean
-/-- **Existence-Weighted Leverage (`existence_weighted_leverage`)**:
-Under `causalExistenceInfra`, logical refutation sends every `g` with `g inp₀ ≠ π inp₀` to Nirvāṇa
-`1 ≥ payoff (π inp₀)`, pinning the concave `⨅` at `g = π`. Thus:
-1. `(B.transform H_causal () π).eval u = (1 - p_exist) * u_abs + p_exist * payoff (π inp₀)`, and
-2. strategic leverage between `π₁` and `π₂` equals `p_exist * (payoff (π₁ inp₀) - payoff (π₂ inp₀))`
-   — proportional to the **probability `p_exist` that `G` exists**, NOT copy count! -/
-theorem existence_weighted_leverage {Inp Out : Type*} [MeasurableSpace Out]
-    [MeasurableSingletonClass Out]
-    (inp₀ : Inp) (o_abs : Out) {p_exist : ℝ} (hp0 : 0 ≤ p_exist) (hp1 : p_exist ≤ 1)
-    {u_abs : ℝ} (hu_abs0 : 0 ≤ u_abs) (hu_abs1 : u_abs ≤ 1)
-    {payoff : Out → ℝ} (hpay_meas : Measurable payoff)
-    (hpay0 : ∀ o, 0 ≤ payoff o) (hpay1 : ∀ o, payoff o ≤ 1) :
+/-- A consistent execution attains the lower envelope. Every refuted output receives utility one. -/
+theorem causalExistence_eval (π : Inp → Out) :
+    ((causalExistenceBridge Inp Out i copies hc).transform (causalExistenceInfra absent p) () π).eval u =
+      (1 - (p : ℝ)) * u (false, absent) + p * u (true, π i)
+```
+
+```lean
+/-- Policy leverage is the payoff difference on execution, weighted by the probability of existence. -/
+theorem existence_weighted_leverage (π₁ π₂ : Inp → Out) :
     let B
 ```
 
@@ -9986,7 +10237,7 @@ theorem Bridge.eval_transform_pumped_eq {PhysState Comp Inp Out : Type*}
 ```lean
 /-- Mixing `H` with an exhaustive copy-pumped world `w_spam` scales strategic policy differences by
 `1 - p_spam` with zero distortion. -/
-theorem Bridge.eval_transform_pumped_sub_eq {PhysState Comp Inp Out : Type*}
+theorem pumping_zero_leverage {PhysState Comp Inp Out : Type*}
     [MeasurableSpace PhysState] [Nontrivial Out]
     (B : Bridge PhysState Comp Inp Out) (G : Comp) (inp₀ : Inp) (w_spam : PhysState)
     (hspam : ∀ out : Out, B.executes w_spam G inp₀ out)
@@ -9999,48 +10250,6 @@ theorem Bridge.eval_transform_pumped_sub_eq {PhysState Comp Inp Out : Type*}
         (H.mix (InfraDist.singleton (InfraPair.dirac w_spam))
           (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π₂).eval u =
       (1 - p_spam) * ((B.transform H G π₁).eval u - (B.transform H G π₂).eval u)
-```
-
-```lean
-/-- **Exhaustive Multiplicity Pumping Has Zero Leverage (`pumping_zero_leverage`)**:
-If an adversarial or Bubble-Chamber world `w_spam` executes copies of `G` at `inp₀` realizing *every*
-possible output `out : Out` (`[Nontrivial Out]`), then `w_spam` is logically inconsistent with
-*every* policy `π`, evaluates identically to Nirvāṇa `1`, and imparts **zero** strategic distortion
-when mixed with any physical hypothesis `H`. -/
-theorem pumping_zero_leverage {PhysState Comp Inp Out : Type*} [MeasurableSpace PhysState]
-    [Nontrivial Out]
-    (B : Bridge PhysState Comp Inp Out) (G : Comp) (inp₀ : Inp) (w_spam : PhysState)
-    (hspam : ∀ out : Out, B.executes w_spam G inp₀ out) :
-    (∀ π : Inp → Out, w_spam ∉ B.consistentSet G π) ∧
-    (∀ (π : Inp → Out) {u : PhysState → ℝ}, BoundedMeasurable u →
-      (B.transform (InfraDist.singleton (InfraPair.dirac w_spam)) G π).eval u = 1) ∧
-    (∀ (H : InfraMeasure PhysState) {p_spam : ℝ} (hp0 : 0 ≤ p_spam) (hp1 : p_spam ≤ 1)
-      (π₁ π₂ : Inp → Out) {u : PhysState → ℝ}, BoundedMeasurable u →
-      (B.transform
-          (H.mix (InfraDist.singleton (InfraPair.dirac w_spam))
-            (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π₁).eval u -
-        (B.transform
-          (H.mix (InfraDist.singleton (InfraPair.dirac w_spam))
-            (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π₂).eval u =
-      (1 - p_spam) * ((B.transform H G π₁).eval u - (B.transform H G π₂).eval u))
-```
-
-```lean
-/-- Uniform probability measure on a nonempty finite type `α` built as a finite sum of scaled Dirac
-masses. -/
-noncomputable def finUniformMeasure (α : Type*) [Fintype α] [Nonempty α] [MeasurableSpace α] :
-    Measure α
-```
-
-```lean
-theorem finUniformMeasure_univ (α : Type*) [Fintype α] [Nonempty α] [MeasurableSpace α] :
-    finUniformMeasure α Set.univ = 1
-```
-
-```lean
-theorem isFiniteMeasure_finset_sum_dirac {α : Type*} [MeasurableSpace α]
-    (s : Finset α) {c : ℝ≥0∞} (hc : c ≠ ⊤) :
-    IsFiniteMeasure (∑ a ∈ s, c • Measure.dirac a)
 ```
 
 ```lean
@@ -10110,12 +10319,6 @@ theorem NewcombProblem.payoff_bounds (N : NewcombProblem) (pred act : Bool) :
 ```
 
 ```lean
-/-- Concrete non-vacuous `NewcombProblem` instance (`boxB = 2 / 3`, `bonus = 1 / 6`). -/
-noncomputable def canonicalNewcomb : NewcombProblem where
-  boxB
-```
-
-```lean
 /-- Holding the predictor's state `pred` fixed, two-boxing strictly beats one-boxing whenever
 `0 < N.bonus`. -/
 theorem newcomb_cdt_oneBox_lt_twoBox (N : NewcombProblem) (pred : Bool) (hpos : 0 < N.bonus) :
@@ -10123,12 +10326,8 @@ theorem newcomb_cdt_oneBox_lt_twoBox (N : NewcombProblem) (pred : Bool) (hpos : 
 ```
 
 ```lean
-/-- **Naive Fixed-Prediction / CDT Dominance (`newcomb_cdt_pointwise_twoBox`)**:
-Holding the predictor's state `pred : Bool` fixed, two-boxing (`act = false`) beats one-boxing
-(`act = true`) by `+ N.bonus` in **every** state `pred ∈ {true, false}`. -/
 theorem newcomb_cdt_pointwise_twoBox (N : NewcombProblem) (pred : Bool) :
-    N.payoff pred false - N.payoff pred true = N.bonus ∧
-    (0 < N.bonus → N.payoff pred true < N.payoff pred false)
+    N.payoff pred false - N.payoff pred true = N.bonus
 ```
 
 ```lean
@@ -10151,61 +10350,19 @@ theorem newcombInfraDist_isUnitSum : newcombInfraDist.IsUnitSum
 ```
 
 ```lean
-theorem eval_pair_eq_min {X : Type*} [MeasurableSpace X] (p₁ p₂ : InfraPair X) (f : X → ℝ) :
-    (⟨{p₁, p₂}, ⟨p₁, Set.mem_insert _ _⟩⟩ : InfraDist X).eval f =
-      min (p₁.eval f) (p₂.eval f)
+/-- With an exact predictor the unique consistent diagonal world realizes the policy. -/
+theorem newcomb_udt_eval (N : NewcombProblem) (π : Unit → Bool) :
+    (newcombBridge.transform newcombInfraDist () π).eval (fun w => N.payoff w.1 w.2) =
+      N.payoff (π ()) (π ())
 ```
 
 ```lean
-/-- Updateless physicalist bridge evaluation of one-boxing (`fun _ => true`) equals `N.boxB`. -/
-theorem newcomb_udt_eval_oneBox (N : NewcombProblem) :
-    (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval
-        (fun w => N.payoff w.1 w.2) = N.boxB
-```
-
-```lean
-/-- Updateless physicalist bridge evaluation of two-boxing (`fun _ => false`) equals `N.bonus`. -/
-theorem newcomb_udt_eval_twoBox (N : NewcombProblem) :
-    (newcombBridge.transform newcombInfraDist () (fun _ => false)).eval
-        (fun w => N.payoff w.1 w.2) = N.bonus
-```
-
-```lean
-/-- Under `newcombBridge`, one-boxing strictly beats two-boxing. -/
-theorem newcomb_udt_twoBox_lt_oneBox (N : NewcombProblem) :
-    (newcombBridge.transform newcombInfraDist () (fun _ => false)).eval
-        (fun w => N.payoff w.1 w.2) <
-      (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval
-        (fun w => N.payoff w.1 w.2)
-```
-
-```lean
-/-- Under `newcombBridge`, one-boxing globally maximizes expected utility over all policies. -/
-theorem newcomb_udt_le_oneBox (N : NewcombProblem) (π : Unit → Bool) :
+/-- One-boxing is strictly preferable to two-boxing under every exact-predictor problem. -/
+theorem newcomb_udt_oneBox_optimal (N : NewcombProblem) (π : Unit → Bool) :
     (newcombBridge.transform newcombInfraDist () π).eval (fun w => N.payoff w.1 w.2) ≤
-      (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval
-        (fun w => N.payoff w.1 w.2)
-```
-
-```lean
-/-- **Updateless Physicalist (`UDT`) Optimality (`newcomb_udt_oneBox_optimal`)**:
-Under `newcombBridge.transform newcombInfraDist`, off-diagonal counterfactuals are logically refuted
-and receive Nirvāṇa `1`, evaluating one-boxing (`fun _ => true`) to `N.boxB` and two-boxing
-(`fun _ => false`) to `N.bonus`. Consequently, `bridgeTransform` **strictly prefers one-boxing** and
-one-boxing globally maximizes expected utility across **all** policies `π : Unit → Bool`. -/
-theorem newcomb_udt_oneBox_optimal (N : NewcombProblem) :
-    let u : Bool × Bool → ℝ
-```
-
-```lean
-/-- Non-vacuous concrete numerical check on `canonicalNewcomb`: CDT strictly prefers two-boxing in
-every state (`+1/6`), whereas `bridgeTransform` strictly prefers one-boxing (`2/3 > 1/6`). -/
-theorem canonicalNewcomb_nonvacuous :
-    (∀ pred : Bool, canonicalNewcomb.payoff pred true < canonicalNewcomb.payoff pred false) ∧
-    (newcombBridge.transform newcombInfraDist ()
-        (fun _ => false)).eval (fun w => canonicalNewcomb.payoff w.1 w.2) = 1 / 6 ∧
-    (newcombBridge.transform newcombInfraDist ()
-        (fun _ => true)).eval (fun w => canonicalNewcomb.payoff w.1 w.2) = 2 / 3
+      (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval (fun w => N.payoff w.1 w.2) ∧
+    ((newcombBridge.transform newcombInfraDist () π).eval (fun w => N.payoff w.1 w.2) =
+      N.boxB ↔ π () = true)
 ```
 
 ```lean
@@ -10232,46 +10389,45 @@ theorem ofSolomonoffSupport_scale_invariant {W O Inp Out : Type*} [MeasurableSpa
     (mult : W → O → ℝ≥0∞) (hmult : ∀ w o, mult w o ≠ 0)
     (runs : W → O → Inp → Out → Prop)
     (hmeas : ∀ π : Inp → Out,
-      MeasurableSet {w : W | ∀ inp out, (∃ o, b.sel w o ≠ 0 ∧ runs w o inp out) → π inp = out})
-    (H : InfraMeasure W) (π : Inp → Out) {u : W → ℝ} (hu : BoundedMeasurable u) :
+      MeasurableSet {w : W | ∀ inp out, (∃ o, b.sel w o ≠ 0 ∧ runs w o inp out) → π inp = out}) :
     let b_scaled : SOA.Solomonoff.Bridge W O
 ```
 
 ```lean
-/-- Crisp infra-measure on `Bool × Bool` (`(attractive, duplicated)`) induced directly by the world
-prior `SOA.Stream.Example.pumped.priorMeasure` from `SOA.Papers.Mariven.MultiplicityPumping`. -/
-noncomputable def marivenPumpedInfra : InfraMeasure (Bool × Bool)
+/-- The stochastic world has a common prior across all Knightian action hypotheses. -/
+noncomputable def marivenPumpedInfra (Act : Type*) [MeasurableSpace Act] [Nonempty Act] :
+    InfraMeasure ((Bool × Bool) × Act) where
+  carrier
 ```
 
 ```lean
-/-- Physical execution bridge on `Bool × Bool` where `duplicated = true` worlds pump exhaustive
-copies realizing every `Bool` action (`executes w () () out ↔ w.2 = true`). -/
-def marivenPumpedSpamBridge : Bridge (Bool × Bool) Unit Unit Bool where
-  executes w _ _ _
+/-- All copies execute the action coordinate. Duplication depends only on the physical world. -/
+def marivenCopyBridge (Act : Type*) [MeasurableSpace Act] [MeasurableSingletonClass Act]
+    (k : ℕ) (hk : 0 < k) : Bridge ((Bool × Bool) × Act) Unit Unit Act
 ```
 
 ```lean
-/-- **SIA Multiplicity Pumping (`SOA.Papers.Mariven.MultiplicityPumping`) vs. Infra-Bayesian
-`bridgeTransform` Immunity (`sia_pumping_vs_infra_immunity`)**:
-On the exact world space `Bool × Bool` and prior `SOA.Stream.Example.pumped` from
-`SOA.Papers.Mariven.MultiplicityPumping` (where `address_shift` shifts posterior credence by
-`cov[1_X, count | e] / E[count | e]`):
-1. **SIA / Address Bridge Pumping**: duplication strictly inflates posterior credence in
-   `SOA.Stream.Example.X` from `1 / 2` to `6 / 11`;
-2. **Updateless `bridgeTransform` Immunity**: under `marivenPumpedSpamBridge`, every duplicated
-   exhaustive-copy world `(attr, true)` is logically refuted for all `π` (by `pumping_zero_leverage`)
-   and routed to Nirvāṇa, yielding **zero** strategic policy difference across all payoffs `u`. -/
-theorem sia_pumping_vs_infra_immunity :
-    (SOA.Stream.Example.pumped.priorMeasure.real SOA.Stream.Example.X = 1 / 2 ∧
-      (SOA.Stream.Example.pumped.addressBridge.worldPosterior ()).real SOA.Stream.Example.X =
-        6 / 11 ∧
-      SOA.Stream.Example.pumped.priorMeasure.real SOA.Stream.Example.X <
-        (SOA.Stream.Example.pumped.addressBridge.worldPosterior ()).real SOA.Stream.Example.X) ∧
-    (∀ (attr : Bool) (π : Unit → Bool),
-      (attr, true) ∉ marivenPumpedSpamBridge.consistentSet () π) ∧
-    (∀ (π₁ π₂ : Unit → Bool) (u : Bool × Bool → ℝ),
-      (marivenPumpedSpamBridge.transform marivenPumpedInfra () π₁).eval u =
-        (marivenPumpedSpamBridge.transform marivenPumpedInfra () π₂).eval u)
+@[simp] theorem marivenCopyBridge_consistent (k : ℕ) (hk : 0 < k) (π : Unit → Act) (s) :
+    s ∈ (marivenCopyBridge Act k hk).consistentSet () π ↔ π () = s.2
+```
+
+```lean
+/-- The policy selects its own action hypothesis. The physical prior is unchanged for every
+positive copy count, including when utility depends jointly on the world and the action. -/
+theorem marivenPumpedInfra_eval (k : ℕ) (hk : 0 < k) (π : Unit → Act) (u : (Bool × Bool) × Act → ℝ)
+    (hu : ∀ s, u s ≤ 1) :
+    ((marivenCopyBridge Act k hk).transform (marivenPumpedInfra Act) () π).eval u =
+      ∫ w, u (w, π ()) ∂pumped.priorMeasure
+```
+
+```lean
+/-- On the attractiveness event, SIA assigns the two-copy posterior `6/11`. The physicalist
+evaluation equals the world prior `1/2` for every positive copy count and every policy. -/
+theorem sia_pumping_vs_infra_immunity (k : ℕ) (hk : 0 < k) (π : Unit → Act) :
+    pumped.priorMeasure.real X = 1 / 2 ∧
+    (pumped.addressBridge.worldPosterior ()).real X = 6 / 11 ∧
+    ((marivenCopyBridge Act k hk).transform (marivenPumpedInfra Act) () π).eval
+      (fun s => X.indicator (1 : (Bool × Bool) → ℝ) s.1) = 1 / 2
 ```
 
 
@@ -10299,6 +10455,99 @@ structure OntologicalWorld (Ω : Type) [Primcodable Ω] where
   locateB_mono : ∀ u v : List Ω, u <+: v → locateB u <+: locateB v
   /-- Bob's locator is computable. -/
   locateB_comp : Computable locateB
+```
+
+```lean
+/-- A computation observed on a measurable event on which its output grows forever. -/
+structure SurvivingReadout where
+  machine : MonoMachine Bool
+  event : Set Tape
+  measurable_event : MeasurableSet event
+  survives : ∀ ω ∈ event, machine.OutputsForever ω
+```
+
+```lean
+def ofMachine (T : MonoMachine Bool) : SurvivingReadout
+```
+
+```lean
+noncomputable def law : Measure Tape
+```
+
+```lean
+theorem isProbabilityMeasure_law (h : tapeMeasure R.event ≠ 0) : IsProbabilityMeasure R.law
+```
+
+```lean
+theorem inter_preimage_cyl (x : List Bool) :
+    R.event ∩ R.machine.outSeq ⁻¹' cyl x = R.event ∩ Produces R.machine x
+```
+
+```lean
+theorem law_cyl (x : List Bool) :
+    R.law (cyl x) = (tapeMeasure R.event)⁻¹ * tapeMeasure (R.event ∩ Produces R.machine x)
+```
+
+```lean
+theorem mul_law_cyl_le_M (hSurv : tapeMeasure R.event ≠ 0) (x : List Bool) :
+    tapeMeasure R.event * R.law (cyl x) ≤ M R.machine x
+```
+
+```lean
+theorem dominates_law_cyl {U : MonoMachine Bool} {w : List Bool}
+    (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) (x : List Bool) :
+    2⁻¹ ^ w.length * tapeMeasure R.event * R.law (cyl x) ≤ M U x
+```
+
+```lean
+theorem toReal_dominates_law {U : MonoMachine Bool} {w : List Bool}
+    (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) (x : List Bool) :
+    ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real R.event) * prefixMass R.law x ≤
+      (M U x).toReal
+```
+
+```lean
+theorem smul_law_le_algPriorMeasure {U : MonoMachine Bool} (hU : Universal U)
+    {w : List Bool} (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) :
+    (2⁻¹ ^ w.length * tapeMeasure R.event) • R.law ≤ algPriorMeasure U
+```
+
+```lean
+theorem law_absolutelyContinuous {U : MonoMachine Bool} (hU : Universal U)
+    (hSurv : tapeMeasure R.event ≠ 0) :
+    R.law ≪ algPriorMeasure U
+```
+
+```lean
+/-- On survival the simulated law merges with both universal predictions. The prior itself
+assigns at least the simulation weight times the survival probability to these trajectories. -/
+theorem emergence {U : MonoMachine Bool} (hU : Universal U)
+    {w : List Bool} (hs : Simulates U R.machine w) (hSurv : tapeMeasure R.event ≠ 0) :
+    (∀ᵐ z ∂R.law,
+      MergesAlong (fun x => (M U x).toReal) (prefixMass R.law) z ∧
+      MergesAlong (fun x => (algPrior U x).toReal) (prefixMass R.law) z ∧
+      Tendsto (fun n => condVariation R.law (algPriorMeasure U) (z.take n))
+        atTop (𝓝 0)) ∧
+    (∃ S : Set Tape, MeasurableSet S ∧
+      2⁻¹ ^ w.length * tapeMeasure R.event ≤ algPriorMeasure U S ∧
+      ∀ z ∈ S,
+        MergesAlong (fun x => (M U x).toReal) (prefixMass R.law) z ∧
+        MergesAlong (fun x => (algPrior U x).toReal) (prefixMass R.law) z ∧
+        Tendsto (fun n => condVariation R.law (algPriorMeasure U) (z.take n))
+          atTop (𝓝 0))
+```
+
+```lean
+theorem ae_on_event {P : Tape → Prop} (h : ∀ᵐ z ∂R.law, P z) :
+    ∀ᵐ ω ∂tapeMeasure, ω ∈ R.event → P (R.machine.outSeq ω)
+```
+
+```lean
+theorem ae_merging_on_event {U : MonoMachine Bool} (hU : Universal U) (h : tapeMeasure R.event ≠ 0) :
+    ∀ᵐ ω ∂tapeMeasure, ω ∈ R.event →
+      MergesAlong (fun x => (algPrior U x).toReal) (prefixMass R.law) (R.machine.outSeq ω) ∧
+      Tendsto (fun n => condVariation R.law (algPriorMeasure U) ((R.machine.outSeq ω).take n))
+        atTop (𝓝 0)
 ```
 
 ```lean
@@ -10356,13 +10605,6 @@ theorem mem_survivesB {ω : Tape} : ω ∈ O.SurvivesB ↔ O.bobMachine.OutputsF
 ```
 
 ```lean
-/-- For any monotone machine `T : MonoMachine Bool`, the infinite-output event
-`{ω | T.OutputsForever ω}` equals `⋂ m, ⋃ x ∈ words Bool m, Produces T x` and is measurable. -/
-theorem measurableSet_outputsForever (T : MonoMachine Bool) :
-    MeasurableSet {ω : Tape | T.OutputsForever ω}
-```
-
-```lean
 theorem measurableSet_survivesA : MeasurableSet O.SurvivesA
 ```
 
@@ -10383,31 +10625,11 @@ noncomputable def thirdPersonLaw : Measure Tape
 ```
 
 ```lean
-/-- Whenever Bob survives forever with positive probability in `O`, `O.thirdPersonLaw` is a
-probability measure on infinite bit sequences. -/
 theorem isProbabilityMeasure_thirdPersonLaw (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
     IsProbabilityMeasure O.thirdPersonLaw
 ```
 
 ```lean
-theorem isProbabilityMeasure_aliceThirdPersonLaw (hSurv : tapeMeasure O.SurvivesA ≠ 0) :
-    IsProbabilityMeasure O.aliceThirdPersonLaw
-```
-
-```lean
-/-- On `O.SurvivesB`, the infinite output stream begins with `x` iff `O.bobMachine` produces `x`. -/
-theorem survivesB_inter_preimage_cyl (x : List Bool) :
-    O.SurvivesB ∩ O.bobMachine.outSeq ⁻¹' cyl x = O.SurvivesB ∩ Produces O.bobMachine x
-```
-
-```lean
-theorem survivesA_inter_preimage_cyl (x : List Bool) :
-    O.SurvivesA ∩ O.aliceMachine.outSeq ⁻¹' cyl x = O.SurvivesA ∩ Produces O.aliceMachine x
-```
-
-```lean
-/-- Exact cylinder formula for `O.thirdPersonLaw`: the conditional probability given `O.SurvivesB`
-that `O.bobMachine` produces `x`. -/
 theorem thirdPersonLaw_cyl (x : List Bool) :
     O.thirdPersonLaw (cyl x) =
       (tapeMeasure O.SurvivesB)⁻¹ * tapeMeasure (O.SurvivesB ∩ Produces O.bobMachine x)
@@ -10421,54 +10643,6 @@ theorem thirdPersonLaw_eq_law_of_survives_ae (h1 : tapeMeasure O.SurvivesB = 1) 
 ```
 
 ```lean
-/-- Cylinder upper bound: `tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x) ≤ M O.bobMachine x`. -/
-theorem mul_thirdPersonLaw_cyl_le_M (hSurv : tapeMeasure O.SurvivesB ≠ 0) (x : List Bool) :
-    tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x) ≤ M O.bobMachine x
-```
-
-```lean
-/-- If `U` simulates `O.bobMachine` after `w`, then `M U` dominates `O.thirdPersonLaw` on all
-cylinders with constant `2⁻¹ ^ |w| * P(SurvivesB)`. -/
-theorem dominates_thirdPersonLaw_cyl {U : MonoMachine Bool} {w : List Bool}
-    (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) (x : List Bool) :
-    2⁻¹ ^ w.length * tapeMeasure O.SurvivesB * O.thirdPersonLaw (cyl x) ≤ M U x
-```
-
-```lean
-/-- Real-valued cylinder dominance of `prefixMass O.thirdPersonLaw` by `M U`. -/
-theorem toReal_dominates_thirdPersonLaw {U : MonoMachine Bool} {w : List Bool}
-    (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) (x : List Bool) :
-    ((2⁻¹ : ℝ) ^ w.length * tapeMeasure.real O.SurvivesB) * prefixMass O.thirdPersonLaw x ≤
-      (M U x).toReal
-```
-
-```lean
-/-- Measure-level dominance: `(2⁻¹ ^ |w| * tapeMeasure O.SurvivesB) • O.thirdPersonLaw ≤ algPriorMeasure U`. -/
-theorem smul_thirdPersonLaw_le_algPriorMeasure {U : MonoMachine Bool} (hU : Universal U)
-    {w : List Bool} (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
-    (2⁻¹ ^ w.length * tapeMeasure O.SurvivesB) • O.thirdPersonLaw ≤ algPriorMeasure U
-```
-
-```lean
-/-- Absolute continuity of Bob's conditional third-person law with respect to `algPriorMeasure U`. -/
-theorem thirdPersonLaw_absolutelyContinuous {U : MonoMachine Bool} (hU : Universal U)
-    (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
-    O.thirdPersonLaw ≪ algPriorMeasure U
-```
-
-```lean
-/-- **Real Multi-Observer Theorem 5.2 (`ae_emergent_objective_reality`)** (Müller 2020, §5.1,
-generalised to positive-probability survival events `tapeMeasure O.SurvivesB ≠ 0`).
-Let `O : OntologicalWorld Ω` be an evolving computational world with Alice's perspective `O.alice`
-and Bob's observer-locator `O.locateB`, and let `U` be a universal monotone machine simulating
-`O.bobMachine` after a program `w`. Whenever `tapeMeasure O.SurvivesB ≠ 0`:
-1. Along `O.thirdPersonLaw`-almost every Bob trajectory `z`, both `(M U ·).toReal` and Bob's
-   first-person algorithmic prior `(algPrior U ·).toReal` merge with `prefixMass O.thirdPersonLaw`
-   uniformly over continuations of *every* horizon `k` (`MergesAlong`), and `algPriorMeasure U`
-   merges with `O.thirdPersonLaw` in conditional total variation (`condVariation`);
-2. Under Bob's first-person measure `algPriorMeasure U` itself, there is a measurable set `S` of
-   streams of probability at least `2⁻¹ ^ w.length * tapeMeasure O.SurvivesB` on every element of
-   which both uniform multi-horizon merging and total-variation merging hold. -/
 theorem ae_emergent_objective_reality {U : MonoMachine Bool} (hU : Universal U)
     {w : List Bool} (hs : Simulates U O.bobMachine w) (hSurv : tapeMeasure O.SurvivesB ≠ 0) :
     (∀ᵐ z ∂O.thirdPersonLaw,
@@ -10491,87 +10665,17 @@ trajectory `ω ∈ O.SurvivesA ∩ O.SurvivesB` (assuming both survival events h
 Alice's first-person universal prior along `O.aliceMachine.outSeq ω` merges with
 `O.aliceThirdPersonLaw` AND Bob's first-person universal prior along `O.bobMachine.outSeq ω`
 merges with `O.thirdPersonLaw` simultaneously on the same world trajectory `ω`. -/
-theorem ae_joint_world_sharing {U : MonoMachine Bool} (hU : Universal U)
+theorem ae_joint_world_sharing {U_A U_B : MonoMachine Bool} (hA : Universal U_A) (hB : Universal U_B)
     (hSurvA : tapeMeasure O.SurvivesA ≠ 0) (hSurvB : tapeMeasure O.SurvivesB ≠ 0) :
     ∀ᵐ ω ∂tapeMeasure, ω ∈ O.SurvivesA ∩ O.SurvivesB →
-      (MergesAlong (fun x => (algPrior U x).toReal)
+      (MergesAlong (fun x => (algPrior U_A x).toReal)
         (prefixMass O.aliceThirdPersonLaw) (O.aliceMachine.outSeq ω) ∧
-       Tendsto (fun n => condVariation O.aliceThirdPersonLaw (algPriorMeasure U)
+       Tendsto (fun n => condVariation O.aliceThirdPersonLaw (algPriorMeasure U_A)
         ((O.aliceMachine.outSeq ω).take n)) atTop (𝓝 0)) ∧
-      (MergesAlong (fun x => (algPrior U x).toReal)
+      (MergesAlong (fun x => (algPrior U_B x).toReal)
         (prefixMass O.thirdPersonLaw) (O.bobMachine.outSeq ω) ∧
-       Tendsto (fun n => condVariation O.thirdPersonLaw (algPriorMeasure U)
+       Tendsto (fun n => condVariation O.thirdPersonLaw (algPriorMeasure U_B)
         ((O.bobMachine.outSeq ω).take n)) atTop (𝓝 0))
-```
-
-```lean
-/-- Evaluate locator code `cB` for `|r|` steps on `U_Ω.run (r.take (unpair |r|).1)`. -/
-def locatorCand (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : Option (List Bool)
-```
-
-```lean
-/-- Monotonically adopt a new locator output only if it extends `out`. -/
-def locatorSimStep (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) (out : List Bool) :
-    List Bool
-```
-
-```lean
-/-- Run `locatorSimStep` on prefixes `r.take 1, …, r.take k`. -/
-def locatorStreamAux (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : ℕ → List Bool
-  | 0 => []
-  | k + 1 => locatorSimStep U_Ω cB (r.take (k + 1)) (locatorStreamAux U_Ω cB r k)
-```
-
-```lean
-/-- Run `locatorStreamAux` across all prefixes of `r`. -/
-def locatorStream (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) : List Bool
-```
-
-```lean
-/-- Adapter run function: first decode a locator `Code` from `p` via `V`, then stream
-`locatorStream U_Ω cB` on the remaining bits `p.drop (V.idx p)`. -/
-noncomputable def adapterRun (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p : List Bool) :
-    List Bool
-```
-
-```lean
-theorem locatorSimStep_extends (U_Ω : MonoMachine Ω) (cB : Code) (r out : List Bool) :
-    out <+: locatorSimStep U_Ω cB r out
-```
-
-```lean
-theorem locatorStreamAux_mono (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) {k m : ℕ}
-    (hkm : k ≤ m) : locatorStreamAux U_Ω cB r k <+: locatorStreamAux U_Ω cB r m
-```
-
-```lean
-theorem locatorStreamAux_append (U_Ω : MonoMachine Ω) (cB : Code) (r t : List Bool) :
-    ∀ {k : ℕ}, k ≤ r.length → locatorStreamAux U_Ω cB (r ++ t) k = locatorStreamAux U_Ω cB r k
-  | 0, _ => rfl
-  | k + 1, hk => by
-    simp only [locatorStreamAux, List.take_append_of_le_length hk,
-      locatorStreamAux_append U_Ω cB r t (Nat.le_of_succ_le hk)]
-```
-
-```lean
-theorem locatorStream_mono (U_Ω : MonoMachine Ω) (cB : Code) {r r' : List Bool} (h : r <+: r') :
-    locatorStream U_Ω cB r <+: locatorStream U_Ω cB r'
-```
-
-```lean
-theorem locatorStream_concat (U_Ω : MonoMachine Ω) (cB : Code) (r : List Bool) (b : Bool) :
-    locatorStream U_Ω cB (r ++ [b]) =
-      locatorSimStep U_Ω cB (r ++ [b]) (locatorStream U_Ω cB r)
-```
-
-```lean
-theorem adapterRun_mono (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p p' : List Bool)
-    (hpp : p <+: p') : adapterRun U_Ω V p <+: adapterRun U_Ω V p'
-```
-
-```lean
-theorem adapterRun_computable (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) :
-    Computable (adapterRun U_Ω V)
 ```
 
 ```lean
@@ -10605,15 +10709,14 @@ theorem worldLocatorAdapter_simulates {U_Ω : MonoMachine Ω} {V : PrefixMachine
 /-- **World + Locator Complexity Subadditivity (`exists_simulates_bobMachine_le`)**.
 For any universal `U : MonoMachine Bool`, world machine `U_Ω : MonoMachine Ω`, and prefix machine
 `V : PrefixMachine Code`, there is a machine constant `C : ℕ` independent of the ontological world
-such that whenever `U_Ω` simulates `O.world` with program `wW` and `cB : Code` computes `O.locateB`
-with finite `V`-complexity, `U` simulates `O.bobMachine` with a program `w` satisfying
+such that whenever `U_Ω` simulates `O.world` with program `wW` and `cB : Code` computes `O.locateB`,
+`U` simulates `O.bobMachine` with a program `w` satisfying
 `(w.length : ℕ∞) ≤ wW.length + V.KP cB + C`. -/
 theorem OntologicalWorld.exists_simulates_bobMachine_le {U : MonoMachine Bool} (hU : Universal U)
     (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) :
     ∃ C : ℕ, ∀ (O : OntologicalWorld Ω) (wW : List Bool) (cB : Code),
       Simulates U_Ω O.world wW →
       (∀ u : List Ω, cB.eval (encode u) = Part.some (encode (O.locateB u))) →
-      V.KP cB ≠ ⊤ →
       ∃ w : List Bool, Simulates U O.bobMachine w ∧
         (w.length : ℕ∞) ≤ (wW.length : ℕ∞) + V.KP cB + C
 ```
@@ -10633,10 +10736,11 @@ theorem twoPowNeg_KP_le_M_changelingMachine (V : PrefixMachine (List Bool)) (x :
 ```
 
 ```lean
-/-- One-step conditional cylinder identity for `algPriorMeasure U`. -/
-theorem algPriorMeasure_cond_cyl_singleton {U : MonoMachine Bool} (hU : Universal U)
-    (x : List Bool) (b : Bool) :
-    (algPriorMeasure U)[|cyl x] (cyl (x ++ [b])) = normCond U x b
+/-- Müller's Observation 5.3. Dividing the changeling mass by the mass of the
+observed history sharpens the bound for unlikely histories. -/
+theorem probabilistic_zombie_ratio {U : MonoMachine Bool} (hU : Universal U)
+    (V : PrefixMachine (List Bool)) :
+    ∃ c : ℕ, ∀ x b, 2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ SOA.Solomonoff.cond U x [b]
 ```
 
 ```lean
@@ -10644,19 +10748,19 @@ theorem algPriorMeasure_cond_cyl_singleton {U : MonoMachine Bool} (hU : Universa
 For every universal machine `U : MonoMachine Bool` and prefix machine `V : PrefixMachine (List Bool)`,
 there is a constant `c : ℕ` (depending ONLY on `U` and `V`, completely independent of any external
 world `O`) such that for every observer state `x : List Bool` and every continuation bit `b : Bool`:
-`2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ SOA.Solomonoff.cond U x [b]` and
-`2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ normCond U x b`.
+`2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ SOA.Solomonoff.cond U x [b]` and
+`2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ normCond U x b`.
 In particular, if an ontological world `O` forbids `b` after `x`
 (`O.thirdPersonLaw[|cyl x] (cyl (x ++ [b])) = 0`), Bob's conditional total-variation divergence
-from `O.thirdPersonLaw` at state `x` is at least `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal`. -/
+from `O.thirdPersonLaw` at state `x` is at least `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal`. -/
 theorem probabilistic_zombie_lower_bound {U : MonoMachine Bool} (hU : Universal U)
     (V : PrefixMachine (List Bool)) :
     ∃ c : ℕ, ∀ (x : List Bool) (b : Bool),
-      2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ SOA.Solomonoff.cond U x [b] ∧
-      2⁻¹ ^ c * twoPowNeg (V.KP x) ≤ normCond U x b ∧
+      2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ SOA.Solomonoff.cond U x [b] ∧
+      2⁻¹ ^ c * twoPowNeg (V.KP x) / M U x ≤ normCond U x b ∧
       ∀ {Ω : Type} [Primcodable Ω] (O : OntologicalWorld Ω),
         O.thirdPersonLaw[|cyl x] (cyl (x ++ [b])) = 0 →
-        (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal ≤
+        (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal ≤
           condVariation O.thirdPersonLaw (algPriorMeasure U) x
 ```
 
@@ -10664,14 +10768,14 @@ theorem probabilistic_zombie_lower_bound {U : MonoMachine Bool} (hU : Universal 
 /-- **Complexity Necessary Condition for Objective Reality (`complexity_lower_bound_of_agreement`)**.
 If an ontological world `O` forbids a bit `b` at observer state `x` and `condVariation` between
 `O.thirdPersonLaw` and `algPriorMeasure U` at `x` is at most `ε`, then `x`'s prefix complexity
-must be large enough that `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal ≤ ε`. -/
+must be large enough that `(2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal ≤ ε`. -/
 theorem complexity_lower_bound_of_agreement {U : MonoMachine Bool} (hU : Universal U)
     (V : PrefixMachine (List Bool)) :
     ∃ c : ℕ, ∀ {Ω : Type} [Primcodable Ω] (O : OntologicalWorld Ω) (x : List Bool) (b : Bool)
       (ε : ℝ),
       O.thirdPersonLaw[|cyl x] (cyl (x ++ [b])) = 0 →
       condVariation O.thirdPersonLaw (algPriorMeasure U) x ≤ ε →
-      (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal ≤ ε
+      (2⁻¹ : ℝ) ^ c * (twoPowNeg (V.KP x)).toReal / (M U x).toReal ≤ ε
 ```
 
 ```lean
@@ -10755,18 +10859,6 @@ theorem meteoriteWorld_nonvacuous :
 `O.thirdPersonLaw = 0` is the zero measure, not a probability measure. -/
 theorem thirdPersonLaw_eq_zero_of_never_survives :
     ∃ O : OntologicalWorld Bool, tapeMeasure O.SurvivesB = 0 ∧ O.thirdPersonLaw Set.univ = 0
-```
-
-```lean
-/-- Symmetry of conditional total variation `condVariation`. -/
-theorem condVariation_symm (P Q : Measure Tape) (x : List Bool) :
-    condVariation P Q x = condVariation Q P x
-```
-
-```lean
-/-- Triangle inequality for conditional total variation `condVariation`. -/
-theorem condVariation_triangle (P Q₁ Q₂ : Measure Tape) (x : List Bool) :
-    condVariation Q₁ Q₂ x ≤ condVariation P Q₁ x + condVariation P Q₂ x
 ```
 
 ```lean
@@ -10880,19 +10972,17 @@ theorem measurableSet_survivesPublic : MeasurableSet C.SurvivesPublic
 ```
 
 ```lean
-/-- Third-person conditional law of the public communication/report stream given `SurvivesPublic`. -/
+def readout : SurvivingReadout
+```
+
+```lean
+/-- The law of the public stream conditioned on joint survival. -/
 noncomputable def publicLaw : Measure Tape
 ```
 
 ```lean
 theorem isProbabilityMeasure_publicLaw (hSurv : tapeMeasure C.SurvivesPublic ≠ 0) :
     IsProbabilityMeasure C.publicLaw
-```
-
-```lean
-theorem outSeq_eq_of_forall_run_take {T₁ T₂ : MonoMachine Bool} {ω : Tape}
-    (hrun : ∀ n, T₁.run (ω.take n) = T₂.run (ω.take n)) :
-    T₁.outSeq ω = T₂.outSeq ω
 ```
 
 ```lean
@@ -10906,15 +10996,8 @@ theorem outSeq_bob_eq_public {ω : Tape} (hω : ω ∈ C.SurvivesPublic) :
 ```
 
 ```lean
-theorem survivesPublic_inter_preimage_cyl (x : List Bool) :
-    C.SurvivesPublic ∩ C.publicMachine.outSeq ⁻¹' cyl x =
-      C.SurvivesPublic ∩ Produces C.publicMachine x
-```
-
-```lean
 theorem publicLaw_absolutelyContinuous {U : MonoMachine Bool} (hU : Universal U)
-    (hSurv : tapeMeasure C.SurvivesPublic ≠ 0) :
-    C.publicLaw ≪ algPriorMeasure U
+    (hSurv : tapeMeasure C.SurvivesPublic ≠ 0) : C.publicLaw ≪ algPriorMeasure U
 ```
 
 ```lean
@@ -10969,47 +11052,48 @@ theorem integrable_sq_sub_of_ae_bdd {X : Type*} {mX : MeasurableSpace X} {μ : M
 
 ```lean
 /-- **Pythagorean Identity for Conditional Expectation (`pythagoras_condExp_bounded`)**:
-For any sub-σ-algebra `m ≤ mX`, bounded random variable `Y` (`|Y| ≤ 1` a.e.), and `m`-strongly
-measurable bounded `Z` (`|Z| ≤ 2` a.e.), `Y - μ[Y | m]` is orthogonal in `L²(μ)` to `μ[Y | m] - Z`:
+For any sub-σ-algebra `m ≤ mX`, bounded random variable `Y` (`|Y| ≤ B` a.e.), and `m`-strongly
+measurable bounded `Z` (`|Z| ≤ D` a.e.), `Y - μ[Y | m]` is orthogonal in `L²(μ)` to `μ[Y | m] - Z`:
 `∫ (Y - Z)² dμ = ∫ (Y - μ[Y | m])² dμ + ∫ (μ[Y | m] - Z)² dμ`. -/
 theorem pythagoras_condExp_bounded {X : Type*} {m mX : MeasurableSpace X} {μ : Measure X}
     [IsProbabilityMeasure μ] (hm : m ≤ mX)
-    {Y Z : X → ℝ} (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1)
-    (hZ_meas : StronglyMeasurable[m] Z) (hZ_bdd : ∀ᵐ ω ∂μ, ‖Z ω‖ ≤ 2) :
+    {Y Z : X → ℝ} {B D : ℝ} (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B)
+    (hZ_meas : StronglyMeasurable[m] Z) (hZ_bdd : ∀ᵐ ω ∂μ, ‖Z ω‖ ≤ D) :
     ∫ ω, (Y ω - Z ω) ^ 2 ∂μ =
       ∫ ω, (Y ω - μ[Y | m] ω) ^ 2 ∂μ + ∫ ω, (μ[Y | m] ω - Z ω) ^ 2 ∂μ
 ```
 
 ```lean
 /-- **L² Upward Martingale Convergence for Bounded Random Variables (`tendsto_l2_condExp_filtration`)**:
-for any filtration `ℱ : Filtration ℕ mX` and bounded `Y` (`‖Y‖ ≤ 1` a.e.), the mean-square residual
+for any filtration `ℱ : Filtration ℕ mX` and bounded `Y` (`‖Y‖ ≤ B` a.e.), the mean-square residual
 `∫ (μ[Y | ⨆ k, ℱ k] - μ[Y | ℱ n])² dμ` converges to `0` as `n → ∞`. -/
-theorem tendsto_l2_condExp_filtration (ℱ : Filtration ℕ mX) {Y : X → ℝ}
-    (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1) :
+theorem tendsto_l2_condExp_filtration (ℱ : Filtration ℕ mX) {Y : X → ℝ} {B : ℝ}
+    (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B) :
     Tendsto (fun n => ∫ ω, (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2 ∂μ) atTop (𝓝 0)
 ```
 
 ```lean
 /-- **Quantitative Bounded-Precision Bayesian Agreement (`l2_disagreement_le_of_bounded_precision_reports`)**:
 Let `ℱ_A, ℱ_B : Filtration ℕ mX` be two Bayesian observers' growing information filtrations on a
-probability space `(X, mX, μ)`, and let `E : Set X` be a measurable event (`Y = E.indicator 1`).
+probability space `(X, mX, μ)`, and let `Y` be a bounded real random variable.
 Suppose at each round `n`, Alice broadcasts a bounded-precision posterior report `q_A n` (`ℱ_A n`-measurable,
 heard by Bob at `ℱ_B (n + 1)`) and Bob broadcasts `q_B n` (`ℱ_B n`-measurable, heard by Alice at
-`ℱ_A (n + 1)`), with quantization error `|q_A n - μ[Y | ℱ_A n]| ≤ δ` and `|q_B n - μ[Y | ℱ_B n]| ≤ δ`
-(`0 ≤ δ ≤ 1`). Then their asymptotic posteriors `p_A_∞ = μ[Y | ⨆ n, ℱ_A n]` and
+`ℱ_A (n + 1)`), with quantization error `|q_A n - μ[Y | ℱ_A n]| ≤ δ` and `|q_B n - μ[Y | ℱ_B n]| ≤ δ`.
+Then their asymptotic posteriors `p_A_∞ = μ[Y | ⨆ n, ℱ_A n]` and
 `p_B_∞ = μ[Y | ⨆ n, ℱ_B n]` satisfy:
 `∫ ω, (p_A_∞ ω - p_B_∞ ω) ^ 2 ∂μ ≤ 9 * δ ^ 2`. -/
 theorem l2_disagreement_le_of_bounded_precision_reports
-    (ℱ_A ℱ_B : Filtration ℕ mX) {E : Set X} (hE : MeasurableSet E)
-    (q_A q_B : ℕ → X → ℝ) {δ : ℝ} (hδ1 : δ ≤ 1)
+    (ℱ_A ℱ_B : Filtration ℕ mX) {Y : X → ℝ} {B : ℝ}
+    (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B)
+    (q_A q_B : ℕ → X → ℝ) {δ : ℝ}
     (hqA_self : ∀ n, StronglyMeasurable[ℱ_A n] (q_A n))
     (hqA_hear : ∀ n, StronglyMeasurable[ℱ_B (n + 1)] (q_A n))
     (hqB_self : ∀ n, StronglyMeasurable[ℱ_B n] (q_B n))
     (hqB_hear : ∀ n, StronglyMeasurable[ℱ_A (n + 1)] (q_B n))
-    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω| ≤ δ)
-    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω| ≤ δ) :
-    ∫ ω, (μ[E.indicator (1 : X → ℝ) | ⨆ n, ℱ_A n] ω -
-        μ[E.indicator (1 : X → ℝ) | ⨆ n, ℱ_B n] ω) ^ 2 ∂μ ≤
+    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[Y | ℱ_A n] ω| ≤ δ)
+    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[Y | ℱ_B n] ω| ≤ δ) :
+    ∫ ω, (μ[Y | ⨆ n, ℱ_A n] ω -
+        μ[Y | ⨆ n, ℱ_B n] ω) ^ 2 ∂μ ≤
       9 * δ ^ 2
 ```
 
@@ -11018,30 +11102,91 @@ theorem l2_disagreement_le_of_bounded_precision_reports
 (`ae_no_i_o_disagreement_of_refining_reports`)**:
 If at round `n` Alice and Bob exchange finite-bit posterior reports of precision `δ n → 0`
 (for example, `(n + 1)`-bit dyadic truncations `⌊2^{n+1} p⌋ / 2^{n+1}` with `δ n = 2^{-(n+1)}`),
-then for `μ`-almost every `ω`, `|μ[E.indicator 1 | ℱ_A n] ω - μ[E.indicator 1 | ℱ_B n] ω| → 0`,
+then for `μ`-almost every `ω`, `|μ[Y | ℱ_A n] ω - μ[Y | ℱ_B n] ω| → 0`,
 and for every `ε > 0`, they **cannot disagree by `≥ ε` infinitely often**. -/
 theorem ae_no_i_o_disagreement_of_refining_reports
-    (ℱ_A ℱ_B : Filtration ℕ mX) {E : Set X} (hE : MeasurableSet E)
+    (ℱ_A ℱ_B : Filtration ℕ mX) {Y : X → ℝ} {B : ℝ}
+    (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ B)
     (q_A q_B : ℕ → X → ℝ) (δ : ℕ → ℝ) (hδ_lim : Tendsto δ atTop (𝓝 0))
     (hqA_self : ∀ n, StronglyMeasurable[ℱ_A n] (q_A n))
     (hqA_hear : ∀ n, StronglyMeasurable[ℱ_B (n + 1)] (q_A n))
     (hqB_self : ∀ n, StronglyMeasurable[ℱ_B n] (q_B n))
     (hqB_hear : ∀ n, StronglyMeasurable[ℱ_A (n + 1)] (q_B n))
-    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω| ≤ δ n)
-    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω| ≤ δ n) :
+    (hqA_err : ∀ n, ∀ᵐ ω ∂μ, |q_A n ω - μ[Y | ℱ_A n] ω| ≤ δ n)
+    (hqB_err : ∀ n, ∀ᵐ ω ∂μ, |q_B n ω - μ[Y | ℱ_B n] ω| ≤ δ n) :
     ∀ᵐ ω ∂μ,
       Tendsto (fun n =>
-        |μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω|)
+        |μ[Y | ℱ_A n] ω - μ[Y | ℱ_B n] ω|)
         atTop (𝓝 0) ∧
       ∀ {ε : ℝ}, 0 < ε →
         ¬ ∃ᶠ n in atTop,
-          ε ≤ |μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω|
+          ε ≤ |μ[Y | ℱ_A n] ω - μ[Y | ℱ_B n] ω|
 ```
 
 ```lean
-/-- **Negative Test (`private_filtrations_disagree_without_reports`)**: without public report
+/-- Round `n` reveals the integer part of the posterior in units of `2^(-(n+1))`. -/
+noncomputable def dyadicReport (n : ℕ) (p : ℝ) : ℝ
+```
+
+```lean
+theorem dyadicReport_error (n : ℕ) (p : ℝ) :
+    |dyadicReport n p - p| ≤ (2⁻¹ : ℝ) ^ (n + 1)
+```
+
+```lean
+/-- The σ-algebra generated by the finite private readout after `n` input bits. -/
+def signalInformation (T : MonoMachine Bool) (n : ℕ) : Set.Iic (inferInstance : MeasurableSpace Tape)
+```
+
+```lean
+/-- Information available after each private reading and public exchange. -/
+noncomputable def reportFiltration (Y : Tape → ℝ) (b : Bool) : Filtration ℕ (inferInstance : MeasurableSpace Tape) where
+  seq n
+```
+
+```lean
+/-- Agreement with both private readouts and an explicit exchange protocol. -/
+theorem ae_agreement_dyadicReports {Y : Tape → ℝ} {B : ℝ}
+    (hY : AEStronglyMeasurable Y tapeMeasure) (hb : ∀ᵐ ω ∂tapeMeasure, ‖Y ω‖ ≤ B) :
+    ∀ᵐ ω ∂tapeMeasure, Tendsto (fun n =>
+      |tapeMeasure[Y | O.reportFiltration Y true n] ω -
+        tapeMeasure[Y | O.reportFiltration Y false n] ω|) atTop (𝓝 0)
+```
+
+```lean
+/-- Alice observes the first bit repeatedly. Bob observes the independent tail of the driving tape. -/
+def splitSignalWorld : OntologicalWorld Bool where
+  world
+```
+
+```lean
+/-- Each private channel distinguishes a pair of histories the other identifies. -/
+theorem splitSignalWorld_private_signals :
+    splitSignalWorld.alice [false,false] = splitSignalWorld.alice [false,true] ∧
+    splitSignalWorld.locateB [false,false] ≠ splitSignalWorld.locateB [false,true] ∧
+    splitSignalWorld.locateB [false,false] = splitSignalWorld.locateB [true,false] ∧
+    splitSignalWorld.alice [false,false] ≠ splitSignalWorld.alice [true,false]
+```
+
+```lean
+theorem splitSignalWorld_dyadic_agreement {Y : Tape → ℝ} {B : ℝ}
+    (hY : AEStronglyMeasurable Y tapeMeasure) (hb : ∀ᵐ ω ∂tapeMeasure, ‖Y ω‖ ≤ B) :
+    ∀ᵐ ω ∂tapeMeasure, Tendsto (fun n =>
+      |tapeMeasure[Y | splitSignalWorld.reportFiltration Y true n] ω -
+        tapeMeasure[Y | splitSignalWorld.reportFiltration Y false n] ω|) atTop (𝓝 0)
+```
+
+```lean
+/-- Without the reports, Alice knows the first bit and Bob retains its fair prior.
+Their posterior gap is exactly one half simultaneously at all rounds. -/
+theorem splitSignalWorld_disagreement_without_reports :
+    let Y
+```
+
+```lean
+/-- **Persistent disagreement (`private_filtrations_disagree_without_reports`)**: without public report
 exchange, two Bayesian observers sharing the exact same prior `tapeMeasure` can permanently disagree
-by `1 / 2` at *every* round `n` along `tapeMeasure`-almost every trajectory. -/
+by `1 / 2` at *every* round `n` along every trajectory. -/
 theorem private_filtrations_disagree_without_reports :
     ∃ (ℱ_A ℱ_B : Filtration ℕ (inferInstance : MeasurableSpace Tape)) (E : Set Tape),
       MeasurableSet E ∧
@@ -11052,6 +11197,14 @@ theorem private_filtrations_disagree_without_reports :
 
 
 ## `SOA/LinearAlgebra/PerronFrobenius.lean`
+
+```lean
+/-- Dividing each coordinate by the total cancels a common nonzero asymptotic scale. -/
+theorem tendsto_proportions_of_scaled {T : Type*} [Fintype T] {z : ℕ → T → ℝ} {w : T → ℝ} {r c : ℝ}
+    (hr : r ≠ 0) (hc : c ≠ 0) (hw : ∑ s, w s ≠ 0)
+    (hz : ∀ s, Tendsto (fun n => z n s / r ^ n) atTop (𝓝 (c * w s))) (t : T) :
+    Tendsto (fun n => z n t / ∑ s, z n s) atTop (𝓝 (w t / ∑ s, w s))
+```
 
 ```lean
 /-- The Collatz–Wielandt function `y ↦ min_i (A y)_i / y_i`. -/
@@ -11287,6 +11440,14 @@ theorem eq_smul_of_tendsto_left (hr : r ≠ 0)
 `A ^ m / r ^ m → v wᵀ`. -/
 theorem IsPrimitive.tendsto_pow [Nonempty n] (hA : A.IsPrimitive) (h : A.IsPerronTriple r v w) :
     Tendsto (fun m : ℕ => (r ^ m)⁻¹ • A ^ m) atTop (𝓝 (vecMulVec v w))
+```
+
+```lean
+/-- A scaled row-vector orbit converges to the left Perron vector with amplitude
+given by its pairing with the right Perron vector. -/
+theorem IsPrimitive.tendsto_smul_vecMul_pow [Nonempty n] (hA : A.IsPrimitive)
+    (h : A.IsPerronTriple r v w) (x : n → ℝ) :
+    Tendsto (fun k : ℕ => (r ^ k)⁻¹ • (x ᵥ* A ^ k)) atTop (𝓝 ((x ⬝ᵥ v) • w))
 ```
 
 ```lean
@@ -15239,14 +15400,36 @@ theorem variety_lt_max_two (G : SimpleGraph (Fin 2)) : variety G < (2 : ℕ).cho
 ```
 
 ```lean
-/-- Labelled simple graphs on `V` are the subsets of the non-diagonal unordered pairs. -/
-def simpleGraphEquivSet (V : Type*) :
-    SimpleGraph V ≃ Set {e : Sym2 V // ¬ e.IsDiag} where
-  toFun G
+/-- Non-diagonal unordered vertex pairs on `Fin N`, the edge slots of a simple graph. -/
+abbrev EdgeSlot (N : ℕ)
 ```
 
 ```lean
-/-- There are `2 ^ (N choose 2)` labelled simple graphs on `N` vertices. -/
+theorem card_edgeSlot (N : ℕ) : Fintype.card (EdgeSlot N) = N.choose 2
+```
+
+```lean
+/-- The adjacency bit at an unordered pair, including the zero diagonal. -/
+noncomputable def edgeBit {V : Type*} (G : SimpleGraph V) (e : Sym2 V) : Bool
+```
+
+```lean
+@[simp] theorem edgeBit_mk {V : Type*} (G : SimpleGraph V) (a b : V) :
+    edgeBit G s(a, b) = @decide (G.Adj a b) (Classical.propDecidable _)
+```
+
+```lean
+/-- The independent coordinates of a labelled simple graph are its non-diagonal bits. -/
+noncomputable def graphEquivFun (N : ℕ) : SimpleGraph (Fin N) ≃ (EdgeSlot N → Bool) where
+  toFun G e
+```
+
+```lean
+theorem graphEquivFun_adj {N : ℕ} (G : SimpleGraph (Fin N)) {a b : Fin N} (hab : a ≠ b) :
+    graphEquivFun N G ⟨s(a, b), by simpa using hab⟩ = true ↔ G.Adj a b
+```
+
+```lean
 theorem card_simpleGraph_fin (N : ℕ) : Fintype.card (SimpleGraph (Fin N)) = 2 ^ N.choose 2
 ```
 
@@ -15283,25 +15466,6 @@ theorem example6_distinguishable (i j : Fin 6) (hij : i ≠ j) : Distinguishable
 ```lean
 /-- **Non-vacuity**: the maximum `N(N-1)/2` of the variety is attained, by `example6` (`N = 6`). -/
 theorem variety_example6_eq_max : variety example6 = (6 : ℕ).choose 2
-```
-
-```lean
-/-- Non-diagonal unordered vertex pairs on `Fin N`, the edge slots of a simple graph. -/
-abbrev EdgeSlot (N : ℕ)
-```
-
-```lean
-theorem card_edgeSlot (N : ℕ) : Fintype.card (EdgeSlot N) = N.choose 2
-```
-
-```lean
-/-- Bijection between labelled graphs on `Fin N` and Boolean assignments to edge slots. -/
-noncomputable def graphEquivFun (N : ℕ) : SimpleGraph (Fin N) ≃ (EdgeSlot N → Bool)
-```
-
-```lean
-theorem graphEquivFun_adj {N : ℕ} (G : SimpleGraph (Fin N)) {a b : Fin N} (hab : a ≠ b) :
-    graphEquivFun N G ⟨s(a, b), by simpa using hab⟩ = true ↔ G.Adj a b
 ```
 
 ```lean
@@ -15398,11 +15562,6 @@ theorem maxVarietyFraction_le_one (N : ℕ) : maxVarietyFraction N ≤ 1
 ```
 
 ```lean
-theorem one_sub_maxVarietyFraction_le {N : ℕ} (hN : 370 ≤ N) :
-    let k
-```
-
-```lean
 /-- **Asymptotically almost all labelled graphs attain maximal Barbour–Smolin variety.**
 For `G(N, 1/2)`, the fraction of graphs whose closed first neighbourhoods are pairwise
 non-isomorphic (hence `variety G = N.choose 2`) tends to `1` as `N → ∞`. -/
@@ -15439,18 +15598,6 @@ theorem encodeGraph_injective (N : ℕ) :
 ```
 
 ```lean
-/-- **Sophisticated (complexity-budgeted) variety**: Barbour–Smolin variety gated by prefix
-Kolmogorov complexity budget `B` (`if KP(encodeGraph G) ≤ B then variety G else 0`).
-
-Note: this functional is *complexity-budgeted variety* (`variety` restricted to descriptions of
-length `≤ B`), distinct from Koppel–Mota two-part sophistication (`soph` / `timeSoph` in
-`SOA.Bounded.SophisticationDepth`), which measures the length of the minimal *total* model half of a
-two-part code. -/
-noncomputable def sophisticatedVariety (V : PrefixMachine (List Bool)) (B : ℕ) {N : ℕ}
-    (G : SimpleGraph (Fin N)) : ℝ
-```
-
-```lean
 /-- Fraction of labelled graphs on `Fin N` that are `d`-incompressible (`KP(G) + d ≥ N.choose 2`). -/
 noncomputable def incompressibleGraphFraction (V : PrefixMachine (List Bool)) (d N : ℕ) : ℝ
 ```
@@ -15471,27 +15618,16 @@ theorem incompressible_graph_fraction_ge (V : PrefixMachine (List Bool)) (d N : 
 
 ```lean
 /-- **Naive maximal variety is dominated by algorithmically incompressible white noise.**
-For every prefix machine `V` and slack `d ≥ 1`, eventually more than `1 - 2 * 2^{-d}` of all
+For every prefix machine `V` and slack `d`, eventually more than `1 - 2 * 2^{-d}` of all
 labelled graphs on `Fin N` *simultaneously* achieve maximal Barbour–Smolin variety
 (`variety G = N.choose 2`) and require `KP(encodeGraph G) ≥ N.choose 2 - d` bits to describe. -/
 theorem eventually_maxVariety_incompressible_fraction_gt (V : PrefixMachine (List Bool))
-    {d : ℕ} (hd : 1 ≤ d) :
+    {d : ℕ} :
     ∀ᶠ N in atTop,
       1 - 2 * (2 : ℝ)⁻¹ ^ d <
         (((univ.filter fun G : SimpleGraph (Fin N) =>
             variety G = N.choose 2 ∧ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d).card : ℝ) /
           (Fintype.card (SimpleGraph (Fin N)) : ℝ))
-```
-
-```lean
-/-- **Under sub-quadratic complexity budgets `B(N)` (`N.choose 2 - B(N) → ∞`), random graphs have
-zero sophisticated variety asymptotically almost surely**, contrasting `maxVarietyFraction → 1`. -/
-theorem tendsto_sophisticatedVariety_pos_fraction_zero (V : PrefixMachine (List Bool))
-    (B : ℕ → ℕ) (hB : Tendsto (fun N => N.choose 2 - B N) atTop atTop) :
-    Tendsto (fun N =>
-      (((univ.filter fun G : SimpleGraph (Fin N) =>
-          0 < sophisticatedVariety V (B N) G).card : ℝ) /
-        (Fintype.card (SimpleGraph (Fin N)) : ℝ))) atTop (𝓝 0)
 ```
 
 ```lean
@@ -15541,45 +15677,36 @@ theorem variety_pathGraph_pos (N : ℕ) : 0 < variety (pathGraph (N + 3))
 ```
 
 ```lean
-/-- `Nat.Partrec.Code.id` (`codeLen = 9`) is a total two-part Koppel model over `List Bool`. -/
-theorem isTotalModelCode_listBool_id :
-    SOA.Bounded.IsTotalModelCode (List Bool) Nat.Partrec.Code.id
+theorem isTotalModelCode_listBool_id : IsTotalModelCode (List Bool) Code.id
 ```
 
 ```lean
-/-- **Incompressible graphs have `O(1)` untyped Koppel sophistication**: whenever
-`KP(encodeGraph G) + d ≥ N.choose 2` and `d + 9 ≤ c`, the raw pass-through model `Code.id`
-(`codeLen = 9`) plus `N.choose 2` verbatim edge bits is `c`-optimal, so
-`soph V c (encodeGraph G) ≤ 9` (hence also `≤ N.size + 9`). -/
-theorem soph_encodeGraph_le_nine_of_incompressible (V : PrefixMachine (List Bool))
+/-- The identity model describes an incompressible graph by its edge bits. -/
+theorem soph_encodeGraph_le_of_incompressible (M : PrefixMachine Code) (V : PrefixMachine (List Bool))
     {N d c : ℕ} {G : SimpleGraph (Fin N)}
-    (hinc : (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d) (hc : d + 9 ≤ c) :
-    SOA.Bounded.soph V c (encodeGraph G) ≤ 9
+    (hinc : (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d) (hc : (d : ℕ∞) + M.KP Code.id ≤ c) :
+    soph M V c (encodeGraph G) ≤ M.KP Code.id
 ```
 
 ```lean
-/-- **Parameter-free low Koppel sophistication of random graphs (`low_soph_graph_fraction_ge`)**:
-for every prefix machine `V`, slack `d`, significance `c ≥ d + 9`, and vertex count `N`, at least
-`1 - 2^{-d}` of all labelled graphs on `Fin N` satisfy `soph V c (encodeGraph G) ≤ 9`. -/
-theorem low_soph_graph_fraction_ge (V : PrefixMachine (List Bool)) {d c : ℕ} (hc : d + 9 ≤ c)
+/-- Fraction of labelled graphs described within significance by the identity model. -/
+theorem low_soph_graph_fraction_ge (M : PrefixMachine Code) (V : PrefixMachine (List Bool))
+    {d c : ℕ} (hc : (d : ℕ∞) + M.KP Code.id ≤ c)
     (N : ℕ) :
     1 - (2 : ℝ)⁻¹ ^ d ≤
       (((univ.filter fun G : SimpleGraph (Fin N) =>
-          SOA.Bounded.soph V c (encodeGraph G) ≤ 9).card : ℝ) /
+          soph M V c (encodeGraph G) ≤ M.KP Code.id).card : ℝ) /
         (Fintype.card (SimpleGraph (Fin N)) : ℝ))
 ```
 
 ```lean
-/-- **Naive maximal variety selects lawless `O(1)`-sophistication noise (`eventually_maxVariety_low_soph_fraction_gt`)**:
-without any user-chosen budget `B`, at fixed significance `c ≥ d + 9` (`d ≥ 1`), eventually more
-than `1 - 2 * 2^{-d}` of all `N`-vertex graphs simultaneously achieve maximal Barbour–Smolin
-variety `variety G = N.choose 2` and have `soph V c (encodeGraph G) ≤ 9`. -/
-theorem eventually_maxVariety_low_soph_fraction_gt (V : PrefixMachine (List Bool))
-    {d c : ℕ} (hd : 1 ≤ d) (hc : d + 9 ≤ c) :
+/-- Joint frequency of maximum variety and constant sophistication. -/
+theorem eventually_maxVariety_low_soph_fraction_gt (M : PrefixMachine Code) (V : PrefixMachine (List Bool))
+    {d c : ℕ} (hc : (d : ℕ∞) + M.KP Code.id ≤ c) :
     ∀ᶠ N in atTop,
       1 - 2 * (2 : ℝ)⁻¹ ^ d <
         (((univ.filter fun G : SimpleGraph (Fin N) =>
-            variety G = N.choose 2 ∧ SOA.Bounded.soph V c (encodeGraph G) ≤ 9).card : ℝ) /
+            variety G = N.choose 2 ∧ soph M V c (encodeGraph G) ≤ M.KP Code.id).card : ℝ) /
           (Fintype.card (SimpleGraph (Fin N)) : ℝ))
 ```
 
@@ -15590,30 +15717,30 @@ theorem surjective_encodeGraph (N : ℕ) :
 ```
 
 ```lean
-/-- A `Nat.Partrec.Code` `p` is a **total `N`-vertex graph ensemble model** if on *every* binary
-data string `d : List Bool`, `p` halts and outputs `encode (encodeGraph G')` for some genuine
-`N`-vertex graph `G' : SimpleGraph (Fin N)`. -/
-def IsTotalGraphModel (N : ℕ) (p : Nat.Partrec.Code) : Prop
+/-- Binary descriptions of labelled graphs of a given order. -/
+noncomputable def graphWords (N : ℕ) : Set (List Bool)
 ```
 
 ```lean
-/-- **Parameter-free typed `N`-graph Koppel sophistication**: minimal prefix-code description length
-`M.KP p` of a total `N`-vertex graph ensemble model `p` (`IsTotalGraphModel N p`) participating in a
-`c`-optimal two-part description `(p, d)` of `G`. -/
-noncomputable def typedGraphSoph (M : PrefixMachine Nat.Partrec.Code)
-    (V : PrefixMachine (List Bool)) (c : ℕ) {N : ℕ} (G : SimpleGraph (Fin N)) : ℕ∞
+@[simp] theorem mem_graphWords {N : ℕ} {w : List Bool} :
+    w ∈ graphWords N ↔ w.length = N.choose 2
 ```
 
 ```lean
-/-- **Sharpness 1**: `Nat.Partrec.Code.id` is *never* a total `N`-vertex graph model, because raw
+/-- Totality in the output range of the fixed-order graph encoding. -/
+abbrev IsTotalGraphModel (N : ℕ) (p : Code) : Prop
+```
+
+```lean
+/-- **Sharpness 1**: `Code.id` is *never* a total `N`-vertex graph model, because raw
 pass-through fails on inputs of length `N.choose 2 + 1`. -/
-theorem not_isTotalGraphModel_id (N : ℕ) : ¬ IsTotalGraphModel N Nat.Partrec.Code.id
+theorem not_isTotalGraphModel_id (N : ℕ) : ¬ IsTotalGraphModel N Code.id
 ```
 
 ```lean
 /-- Disjointness of typed graph models across vertex counts `N ≥ 1`: a single `Code` cannot be a
 total `N₁`-graph model and a total `N₂`-graph model for distinct `N₁, N₂ ≥ 1`. -/
-theorem isTotalGraphModel_eq_of_ge_one {N₁ N₂ : ℕ} {p : Nat.Partrec.Code}
+theorem isTotalGraphModel_eq_of_ge_one {N₁ N₂ : ℕ} {p : Code}
     (h₁ : 1 ≤ N₁) (h₂ : 1 ≤ N₂)
     (hm₁ : IsTotalGraphModel N₁ p) (hm₂ : IsTotalGraphModel N₂ p) : N₁ = N₂
 ```
@@ -15622,8 +15749,8 @@ theorem isTotalGraphModel_eq_of_ge_one {N₁ N₂ : ℕ} {p : Nat.Partrec.Code}
 /-- **Sharpness 2 (`unbounded_KP_of_isTotalGraphModel`)**: any family of total `N`-vertex graph
 models `p : ℕ → Code` (`∀ N ≥ 1, IsTotalGraphModel N (p N)`) has unbounded prefix complexity as
 `N → ∞`, showing that `O(log N)` typed graph sophistication cannot collapse to `O(1)`. -/
-theorem unbounded_KP_of_isTotalGraphModel (M : PrefixMachine Nat.Partrec.Code)
-    {p : ℕ → Nat.Partrec.Code} (hp : ∀ N ≥ 1, IsTotalGraphModel N (p N)) (B : ℕ) :
+theorem unbounded_KP_of_isTotalGraphModel (M : PrefixMachine Code)
+    {p : ℕ → Code} (hp : ∀ N ≥ 1, IsTotalGraphModel N (p N)) (B : ℕ) :
     ∃ N ≥ 1, (B : ℕ∞) < M.KP (p N)
 ```
 
@@ -15655,19 +15782,19 @@ theorem computable_clampWordNat : Computable clampWordNat
 ```
 
 ```lean
-/-- Fixed `Nat.Partrec.Code` implementing `clampWordNat`. -/
-noncomputable def cClampWord : Nat.Partrec.Code
+/-- Fixed `Code` implementing `clampWordNat`. -/
+noncomputable def cClampWord : Code
 ```
 
 ```lean
 theorem eval_cClampWord (m : ℕ) (d : List Bool) :
-    Nat.Partrec.Code.eval cClampWord (Nat.pair m (Encodable.encode d)) =
+    Code.eval cClampWord (Nat.pair m (Encodable.encode d)) =
       Part.some (Encodable.encode (clampWord m d))
 ```
 
 ```lean
 /-- Uniform `m`-bit word model currying `m` into `cClampWord`. -/
-noncomputable def unifWordModel (m : ℕ) : Nat.Partrec.Code
+noncomputable def unifWordModel (m : ℕ) : Code
 ```
 
 ```lean
@@ -15676,13 +15803,13 @@ theorem primrec_unifWordModel : Primrec unifWordModel
 
 ```lean
 theorem eval_unifWordModel (m : ℕ) (d : List Bool) :
-    Nat.Partrec.Code.eval (unifWordModel m) (Encodable.encode d) =
+    Code.eval (unifWordModel m) (Encodable.encode d) =
       Part.some (Encodable.encode (clampWord m d))
 ```
 
 ```lean
 /-- Uniform `N`-vertex graph ensemble model (`O(log N)` prefix complexity + `N.choose 2` data bits). -/
-noncomputable def unifGraphCode (N : ℕ) : Nat.Partrec.Code
+noncomputable def unifGraphCode (N : ℕ) : Code
 ```
 
 ```lean
@@ -15692,7 +15819,7 @@ theorem isTotalGraphModel_unifGraphCode (N : ℕ) : IsTotalGraphModel N (unifGra
 ```lean
 theorem eval_unifGraphCode_encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) :
     Encodable.encode (encodeGraph G) ∈
-      Nat.Partrec.Code.eval (unifGraphCode N) (Encodable.encode (encodeGraph G))
+      Code.eval (unifGraphCode N) (Encodable.encode (encodeGraph G))
 ```
 
 ```lean
@@ -15700,30 +15827,23 @@ theorem primrec_choose_two : Primrec (fun N : ℕ => N.choose 2)
 ```
 
 ```lean
-/-- **Parameter-free `O(log N)` typed Koppel sophistication of random & maximal-variety graphs**:
-for any optimal model prefix machine `M : PrefixMachine Code` and any string prefix machine `V`,
-there exist universal machine constants `c_base, C_model : ℕ` (independent of `N`, `d`, and free of
-any user-chosen budget `B`) such that for every slack `d : ℕ` and fixed significance
-`c ≥ d + c_base`:
-1. at least `1 - 2^{-d}` of all `G : SimpleGraph (Fin N)` satisfy
-   `typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model`; and
-2. if `1 ≤ d`, eventually as `N → ∞`, strictly more than `1 - 2 * 2^{-d}` of all `N`-vertex graphs
-   *simultaneously* achieve maximal Barbour–Smolin variety (`variety G = N.choose 2`) and satisfy
-   `typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model`. -/
-theorem eventually_maxVariety_low_typedGraphSoph_fraction_gt
-    {M : PrefixMachine Nat.Partrec.Code} (hM : M.Optimal) (V : PrefixMachine (List Bool)) :
+/-- At fixed significance above the deficiency, total models with output range
+`graphWords N` have logarithmic sophistication on a fraction at least `1 - 2⁻ᵈ`.
+The second bound counts their intersection with the maximum-variety graphs. -/
+theorem eventually_maxVariety_low_graphModel_soph_fraction_gt
+    {M : PrefixMachine Code} (hM : M.Optimal) (V : PrefixMachine (List Bool)) :
     ∃ c_base C_model : ℕ,
       (∀ (d c : ℕ), d + c_base ≤ c → ∀ N : ℕ,
         1 - (2 : ℝ)⁻¹ ^ d ≤
           (((univ.filter fun G : SimpleGraph (Fin N) =>
-              typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
+              soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
             (Fintype.card (SimpleGraph (Fin N)) : ℝ))) ∧
-      (∀ (d c : ℕ), 1 ≤ d → d + c_base ≤ c →
+      (∀ (d c : ℕ), d + c_base ≤ c →
         ∀ᶠ N in atTop,
           1 - 2 * (2 : ℝ)⁻¹ ^ d <
             (((univ.filter fun G : SimpleGraph (Fin N) =>
                 variety G = N.choose 2 ∧
-                  typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
+                  soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
               (Fintype.card (SimpleGraph (Fin N)) : ℝ)))
 ```
 
@@ -21515,6 +21635,14 @@ inductive Side
 ```
 
 ```lean
+/-- Equivalence `Side ≃ Bool` (`A ↦ true`, `B ↦ false`). -/
+def Side.equivBool : Side ≃ Bool where
+  toFun | .A => true | .B => false
+  invFun | true => .A | false => .B
+  left_inv s
+```
+
+```lean
 /-- A world: the coin, and Stuart's independent fair auxiliary variable
 (where heads-Beauty is created / which port comes first in the guide). -/
 structure World where
@@ -21877,6 +22005,18 @@ theorem cred_birthOrder :
 tails worlds that `collapseWorld` identifies. -/
 theorem birthOrder_not_comp :
     ¬ ∃ φ : BWorld → Stage → Bool, birthOrder = fun w => φ (collapseWorld w)
+```
+
+```lean
+/-- Equivalence `Obs ≃ Option Side`. -/
+def Obs.equivOptionSide : Obs ≃ Option Side where
+  toFun
+    | .setup => none
+    | .place r => some r
+  invFun
+    | none => .setup
+    | some r => .place r
+  left_inv o
 ```
 
 
@@ -25981,6 +26121,14 @@ theorem meanWidth_insert_eq_iff_mem_convexHull {D : ℕ}
 ## `SOA/Quantum/Instrument.lean`
 
 ```lean
+lemma conjTranspose_sqrt (_h : A.PosSemidef) : (CFC.sqrt A)ᴴ = CFC.sqrt A
+```
+
+```lean
+lemma sqrt_mul_sqrt (h : A.PosSemidef) : CFC.sqrt A * CFC.sqrt A = A
+```
+
+```lean
 theorem sum_kronecker {ι l m n p : Type*} (s : Finset ι) (f : ι → Matrix l m ℂ)
     (B : Matrix n p ℂ) : (∑ i ∈ s, f i) ⊗ₖ B = ∑ i ∈ s, (f i ⊗ₖ B)
 ```
@@ -26001,20 +26149,10 @@ theorem kronecker_sub {l m n p : Type*} (A : Matrix l m ℂ) (B₁ B₂ : Matrix
 ```
 
 ```lean
-lemma complex_ofReal_nonneg {r : ℝ} (hr : 0 ≤ r) : (0 : ℂ) ≤ (r : ℂ)
-```
-
-```lean
 /-- The trace of a positive-semidefinite complex matrix has nonnegative real part and zero
 imaginary part. -/
 lemma posSemidef_trace_re_nonneg_and_im_zero {A : Matrix n n ℂ} (hA : A.PosSemidef) :
     0 ≤ A.trace.re ∧ A.trace.im = 0
-```
-
-```lean
-/-- For a positive-semidefinite complex matrix, `A.trace = 1` iff `A.trace.re = 1`. -/
-theorem posSemidef_trace_eq_one_iff_re {A : Matrix n n ℂ} (hA : A.PosSemidef) :
-    A.trace = 1 ↔ A.trace.re = 1
 ```
 
 ```lean
@@ -26027,49 +26165,6 @@ theorem trace_mul_posSemidef_nonneg {A B : Matrix n n ℂ} (hA : A.PosSemidef)
 ```lean
 lemma trace_mul_posSemidef_re_nonneg {A B : Matrix n n ℂ} (hA : A.PosSemidef)
     (hB : B.PosSemidef) : 0 ≤ (A * B).trace.re
-```
-
-```lean
-lemma trace_mul_posSemidef_im_zero {A B : Matrix n n ℂ} (hA : A.PosSemidef)
-    (hB : B.PosSemidef) : (A * B).trace.im = 0
-```
-
-```lean
-/-- A finite probability weight vector `w : α → ℝ` (`0 ≤ w a`, `∑ a, w a = 1`). -/
-structure ProbWeights (α : Type*) [Fintype α] where
-  /-- Probability weight assigned to each outcome `a : α`. -/
-  w : α → ℝ
-  /-- Every probability weight is nonnegative. -/
-  nonneg : ∀ a, 0 ≤ w a
-  /-- Total probability mass equals `1`. -/
-  sum_eq_one : ∑ a, w a = 1
-```
-
-```lean
-@[ext]
-```
-
-```lean
-theorem ext {α : Type*} [Fintype α] {p q : ProbWeights α} (h : ∀ a, p a = q a) : p = q
-```
-
-```lean
-/-- Uniform probability distribution `a ↦ 1 / |α|` on a nonempty finite type `α`. -/
-noncomputable def uniform (α : Type*) [Fintype α] [Nonempty α] : ProbWeights α where
-  w _
-```
-
-```lean
-@[simp]
-```
-
-```lean
-lemma uniform_apply {α : Type*} [Fintype α] [Nonempty α] (a : α) :
-    uniform α a = 1 / (Fintype.card α : ℝ)
-```
-
-```lean
-lemma le_one {α : Type*} [Fintype α] (p : ProbWeights α) (a : α) : p a ≤ 1
 ```
 
 ```lean
@@ -26133,17 +26228,48 @@ lemma basisState_mat_apply (i j k : n) :
 ```
 
 ```lean
-/-- Convex mixture `p ρ₁ + q ρ₂` of two density operators (`0 ≤ p`, `0 ≤ q`, `p + q = 1`). -/
-noncomputable def mix {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q) (hpq : p + q = 1)
-    (ρ₁ ρ₂ : DensityOp n) : DensityOp n where
+/-- Finite convex combination `∑ i, p.pmf i • ρ i` of density operators weighted by `p : Bounded.Dist ι`. -/
+noncomputable def convexSum {ι : Type*} [Fintype ι] (p : Bounded.Dist ι)
+    (ρ : ι → DensityOp n) : DensityOp n where
   mat
 ```
 
 ```lean
-/-- Finite convex combination `∑ i, p i • ρ i` of density operators weighted by `p : ProbWeights ι`. -/
-noncomputable def convexSum {ι : Type*} [Fintype ι] (p : ProbWeights ι)
-    (ρ : ι → DensityOp n) : DensityOp n where
-  mat
+/-- Binary convex combination, indexed by the two Boolean outcomes. -/
+noncomputable def mix {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q) (hpq : p + q = 1)
+    (ρ₁ ρ₂ : DensityOp n) : DensityOp n
+```
+
+```lean
+@[simp] theorem mix_mat {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q) (hpq : p + q = 1)
+    (ρ₁ ρ₂ : DensityOp n) : (mix hp hq hpq ρ₁ ρ₂).mat = p • ρ₁.mat + q • ρ₂.mat
+```
+
+```lean
+lemma basisState_mul_basisState (i j : n) :
+    (basisState i).mat * (basisState j).mat = if i = j then (basisState i).mat else 0
+```
+
+```lean
+/-- Include the computational basis along an embedding of its labels. -/
+def basisInclusion (e : n ↪ m) : Matrix m n ℂ
+```
+
+```lean
+omit [Fintype n] [DecidableEq n] in
+```
+
+```lean
+lemma basisInclusion_compress (e : n ↪ m) (A : Matrix m m ℂ) :
+    (basisInclusion e)ᴴ * A * basisInclusion e = A.submatrix e e
+```
+
+```lean
+omit [Fintype n] in
+```
+
+```lean
+lemma basisInclusion_isometry (e : n ↪ m) : (basisInclusion e)ᴴ * basisInclusion e = 1
 ```
 
 ```lean
@@ -26151,6 +26277,13 @@ noncomputable def convexSum {ι : Type*} [Fintype ι] (p : ProbWeights ι)
 noncomputable def conjIsometry (V : Matrix m n ℂ) (hV : Vᴴ * V = 1) (ρ : DensityOp n) :
     DensityOp m where
   mat
+```
+
+```lean
+/-- Pull an observable back along the state isometry inside a trace pairing. -/
+lemma trace_conjIsometry_mul (V : Matrix m n ℂ) (hV : Vᴴ * V = 1) (ρ : DensityOp n)
+    (A : Matrix m m ℂ) :
+    ((ρ.conjIsometry V hV).mat * A).trace = (ρ.mat * (Vᴴ * A * V)).trace
 ```
 
 ```lean
@@ -26211,9 +26344,18 @@ noncomputable def kronecker (E₁ : POVM n α) (E₂ : POVM m β) : POVM (n × m
 ```
 
 ```lean
-/-- Computational basis projective measurement on `n`: `E(i) = |i⟩⟨i|`. -/
-def computationalBasis : POVM n n where
-  effect i
+/-- Projective readout of a function on computational basis labels. -/
+def ofFunction [DecidableEq α] (f : n → α) : POVM n α where
+  effect a
+```
+
+```lean
+theorem ofFunction_isProjective [DecidableEq α] (f : n → α) : (ofFunction f).IsProjective
+```
+
+```lean
+/-- Measurement in the computational basis. -/
+abbrev computationalBasis : POVM n n
 ```
 
 ```lean
@@ -26221,9 +26363,59 @@ theorem computationalBasis_isProjective : (computationalBasis (n := n)).IsProjec
 ```
 
 ```lean
+/-- Transport all effects along a unitary change of basis. -/
+noncomputable def conjUnitary (U : Matrix n n ℂ) (hU : U * Uᴴ = 1) (E : POVM n α) :
+    POVM n α where
+  effect a
+```
+
+```lean
+/-- Lifting an internal agent POVM `E : POVM m α` to `E_a ⊗ I_k` on `m × k`. -/
+noncomputable def POVM.liftLeft (k : Type*) [Fintype k] [DecidableEq k] (E : POVM m α) :
+    POVM (m × k) α where
+  effect a
+```
+
+```lean
+@[simp] theorem POVM.liftLeft_ofFunction {k : Type*} [Fintype k] [DecidableEq k] [DecidableEq α]
+    (f : m → α) : (POVM.ofFunction f).liftLeft k = POVM.ofFunction (f ∘ Prod.fst)
+```
+
+```lean
+/-- Measure the right register of a bipartite system. -/
+noncomputable def POVM.liftRight (k : Type*) [Fintype k] [DecidableEq k] (E : POVM m α) :
+    POVM (k × m) α where
+  effect a
+```
+
+```lean
 /-- **The Born rule**: outcome probability `P(a | ρ, E) = Re Tr(ρ E_a)`. -/
 noncomputable def bornProb {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
     (ρ : DensityOp n) (E : POVM n α) (a : α) : ℝ
+```
+
+```lean
+theorem bornProb_convexSum {ι : Type*} [Fintype ι] (p : Bounded.Dist ι) (ρ : ι → DensityOp n)
+    (E : POVM n α) (a : α) :
+    bornProb (DensityOp.convexSum p ρ) E a = ∑ i, p.pmf i * bornProb (ρ i) E a
+```
+
+```lean
+theorem bornProb_basisState_ofFunction [DecidableEq α] (f : n → α) (i : n) (a : α) :
+    bornProb (DensityOp.basisState i) (POVM.ofFunction f) a = if f i = a then 1 else 0
+```
+
+```lean
+/-- Readout of a basis function pushes the squared amplitudes forward to the outcomes. -/
+theorem bornProb_pureState_ofFunction [DecidableEq α] (ψ : n → ℂ) (hψ : ∑ i, Complex.normSq (ψ i) = 1)
+    (f : n → α) (a : α) : bornProb (DensityOp.pureState ψ hψ) (POVM.ofFunction f) a =
+      ∑ i, Complex.normSq (ψ i) * (if f i = a then 1 else 0)
+```
+
+```lean
+theorem bornProb_conjUnitary (U : Matrix n n ℂ) (hU : U * Uᴴ = 1)
+    (ρ : DensityOp n) (E : POVM n α) (a : α) :
+    bornProb (ρ.conjUnitary U hU) (E.conjUnitary U hU) a = bornProb ρ E a
 ```
 
 ```lean
@@ -26234,6 +26426,11 @@ theorem bornProb_nonneg (ρ : DensityOp n) (E : POVM n α) (a : α) :
 ```lean
 theorem sum_bornProb (ρ : DensityOp n) (E : POVM n α) :
     ∑ a, bornProb ρ E a = 1
+```
+
+```lean
+/-- The finite outcome distribution of a measurement. -/
+noncomputable def bornDist (ρ : DensityOp n) (E : POVM n α) : Bounded.Dist α
 ```
 
 ```lean
@@ -26346,10 +26543,10 @@ theorem corr_bipartitePOVMProb (ρ : DensityOp (nA × nB))
 
 ```lean
 /-- **Contraction sum-of-squares identity**: for commuting observables `A₀, A₁` and `B₀, B₁` on any
-complex matrix ring, adding the contraction defects `2(1 - A_x²)` and `2(1 - B_y²)` to the
+real algebra, adding the contraction defects `2(1 - A_x²)` and `2(1 - B_y²)` to the
 Tsirelson squares yields `8·I - 2√2 · CHSH` without assuming `A_x² = 1` or `B_y² = 1`. -/
-theorem sos_contraction_identity {m : Type*} [Fintype m] [DecidableEq m]
-    {A₀ A₁ B₀ B₁ : Matrix m m ℂ}
+theorem sos_contraction_identity {R : Type*} [Ring R] [Algebra ℝ R]
+    {A₀ A₁ B₀ B₁ : R}
     (c00 : B₀ * A₀ = A₀ * B₀) (c01 : B₁ * A₀ = A₀ * B₁)
     (c10 : B₀ * A₁ = A₁ * B₀) (c11 : B₁ * A₁ = A₁ * B₁) :
     let X
@@ -26380,13 +26577,6 @@ theorem abs_chsh_bipartitePOVM_le (ρ : DensityOp (nA × nB))
 ```
 
 ```lean
-/-- Explicit `Fin d_A × Fin d_B` specialisation of `abs_chsh_bipartitePOVM_le`. -/
-theorem abs_chsh_fin_bipartitePOVM_le {dA dB : ℕ} (ρ : DensityOp (Fin dA × Fin dB))
-    (EA : Bool → POVM (Fin dA) Bool) (EB : Bool → POVM (Fin dB) Bool) (x₀ y₀ : Bool) :
-    |SOA.Bell.chsh (bipartitePOVMProb ρ EA EB) x₀ y₀| ≤ 2 * Real.sqrt 2
-```
-
-```lean
 /-- **Negative test**: the Popescu–Rohrlich box (`chsh = 4`) cannot be realised by any
 finite-dimensional complex mixed state and binary POVMs. -/
 theorem prBox_not_bipartitePOVM :
@@ -26411,18 +26601,16 @@ structure SelectiveInstrument (n α : Type*) [Fintype n] [DecidableEq n] [Fintyp
 ```lean
 /-- A trace-preserving (CPTP sum) Kraus quantum instrument on `n` with outcome alphabet `α`:
 `∑ a, ∑ j, K_{a,j}ᴴ K_{a,j} = I`. -/
-structure QuantumInstrument (n α : Type*) [Fintype n] [DecidableEq n] [Fintype α] where
-  /-- Number of Kraus operators per classical outcome. -/
-  krausRank : ℕ
-  /-- Kraus operator `K a j : Matrix n n ℂ`. -/
-  kraus : α → Fin krausRank → Matrix n n ℂ
+structure QuantumInstrument (n α : Type*) [Fintype n] [DecidableEq n] [Fintype α]
+    extends SelectiveInstrument n α where
   /-- Trace-preservation condition `∑_{a,j} K_{a,j}ᴴ K_{a,j} = I`. -/
   sum_kraus : ∑ a, ∑ j, (kraus a j)ᴴ * kraus a j = 1
 ```
 
 ```lean
-/-- Every trace-preserving `QuantumInstrument` is a `SelectiveInstrument` with zero defect. -/
-def toSelective (inst : QuantumInstrument n α) : SelectiveInstrument n α where
+/-- Construct a normalized instrument directly from its Kraus completeness relation. -/
+def ofKraus {r : ℕ} (K : α → Fin r → Matrix n n ℂ) (h : ∑ a, ∑ j, (K a j)ᴴ * K a j = 1) :
+    QuantumInstrument n α where
   krausRank
 ```
 
@@ -26433,8 +26621,20 @@ noncomputable def toPOVM (inst : QuantumInstrument n α) : POVM n α where
 ```
 
 ```lean
+/-- The Lüders instrument of a projective measurement has one Kraus operator per outcome. -/
+noncomputable def POVM.IsProjective.toInstrument {n α : Type*} [Fintype n] [DecidableEq n]
+    [Fintype α] [DecidableEq α] {E : POVM n α} (h : E.IsProjective) : QuantumInstrument n α
+```
+
+```lean
 /-- The defect operator `Δ = I - ∑_{a,j} K_{a,j}ᴴ K_{a,j}` measuring one-step termination probability. -/
 noncomputable def defect (inst : SelectiveInstrument n α) : Matrix n n ℂ
+```
+
+```lean
+/-- Complete the measurement by reporting termination as the outcome `none`. -/
+noncomputable def toCompletionPOVM (inst : SelectiveInstrument n α) : POVM n (Option α) where
+  effect
 ```
 
 ```lean
@@ -26495,6 +26695,44 @@ theorem sum_trace_applyMat_add_defect (inst : SelectiveInstrument n α) (M : Mat
 ```
 
 ```lean
+/-- Transport a selective instrument by a unitary change of basis. -/
+noncomputable def SelectiveInstrument.conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : SelectiveInstrument n α) : SelectiveInstrument n α where
+  krausRank
+```
+
+```lean
+/-- The same change of basis preserves Kraus completeness. -/
+@[implicit_reducible] noncomputable def QuantumInstrument.conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : QuantumInstrument n α) : QuantumInstrument n α where
+  toSelectiveInstrument
+```
+
+```lean
+@[simp] theorem SelectiveInstrument.conjUnitary_kraus (inst : SelectiveInstrument n α)
+    (W : Matrix n n ℂ) (hW : W * Wᴴ = 1) (a : α) (j : Fin inst.krausRank) :
+    (inst.conjUnitary W hW).kraus a j = W * inst.kraus a j * Wᴴ
+```
+
+```lean
+@[simp] theorem QuantumInstrument.conjUnitary_kraus (inst : QuantumInstrument n α)
+    (W : Matrix n n ℂ) (hW : W * Wᴴ = 1) (a : α) (j : Fin inst.krausRank) :
+    (inst.conjUnitary W hW).kraus a j = W * inst.kraus a j * Wᴴ
+```
+
+```lean
+theorem SelectiveInstrument.applyMat_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (a : α) :
+    (inst.conjUnitary W hW).applyMat (W * M * Wᴴ) a = W * inst.applyMat M a * Wᴴ
+```
+
+```lean
+theorem SelectiveInstrument.applyList_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
+    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (h : List α) :
+    (inst.conjUnitary W hW).applyList (W * M * Wᴴ) h = W * inst.applyList M h * Wᴴ
+```
+
+```lean
 /-- Sequential trace probability (as `ℝ`) of observing history `h : List α` from state `ρ` under
 instrument `inst`. -/
 noncomputable def streamProbReal {n α : Type*} [Fintype n] [DecidableEq n] [Fintype α]
@@ -26535,7 +26773,7 @@ theorem streamProb_nil (ρ : DensityOp n) (inst : SelectiveInstrument n α) :
 /-- One-step probabilities of a trace-preserving `QuantumInstrument` match the Born rule of its
 induced POVM. -/
 theorem streamProbReal_singleton_eq_bornProb (ρ : DensityOp n) (inst : QuantumInstrument n α)
-    (a : α) : streamProbReal ρ inst.toSelective [a] = bornProb ρ inst.toPOVM a
+    (a : α) : streamProbReal ρ inst [a] = bornProb ρ inst.toPOVM a
 ```
 
 ```lean
@@ -26554,15 +26792,15 @@ theorem isSemimeasure_streamProb (ρ : DensityOp n) (inst : SelectiveInstrument 
 ```lean
 theorem sum_streamProbReal_append_singleton_eq (ρ : DensityOp n)
     (inst : QuantumInstrument n α) (h : List α) :
-    ∑ a, streamProbReal ρ inst.toSelective (h ++ [a]) =
-      streamProbReal ρ inst.toSelective h
+    ∑ a, streamProbReal ρ inst (h ++ [a]) =
+      streamProbReal ρ inst h
 ```
 
 ```lean
 /-- **Every trace-preserving Kraus instrument generates a genuine stream probability measure
 (`SOA.Stream.IsMeasure`).** -/
 theorem isMeasure_streamProb (ρ : DensityOp n) (inst : QuantumInstrument n α) :
-    SOA.Stream.IsMeasure (streamProb ρ inst.toSelective) where
+    SOA.Stream.IsMeasure (streamProb (α := α) ρ inst) where
   nil
 ```
 
@@ -26578,12 +26816,12 @@ theorem normPred_streamProb_eq (ρ : DensityOp n) (inst : SelectiveInstrument n 
 
 ```lean
 /-- Lüders projector `I_{nQ} ⊗ |a⟩⟨a|` onto computational basis state `a` of the output register. -/
-def ludersProj (nQ : Type*) [DecidableEq nQ] {α : Type*} [DecidableEq α] (a : α) :
+def ludersProj (nQ : Type*) [DecidableEq nQ] {α : Type*} [Fintype α] [DecidableEq α] (a : α) :
     Matrix (nQ × α) (nQ × α) ℂ
 ```
 
 ```lean
-omit [Fintype nQ] [Fintype α] in
+omit [Fintype nQ] in
 ```
 
 ```lean
@@ -26607,8 +26845,7 @@ lemma sum_ludersProj : ∑ a : α, ludersProj nQ a = 1
 by projective measurement of the output cell `α` in its computational basis with Lüders update
 `K_a = (I_Q ⊗ |a⟩⟨a|) U`. -/
 noncomputable def ludersInstrument (U : Matrix (nQ × α) (nQ × α) ℂ) (hU : U * Uᴴ = 1) :
-    QuantumInstrument (nQ × α) α where
-  krausRank
+    QuantumInstrument (nQ × α) α
 ```
 
 ```lean
@@ -26617,7 +26854,7 @@ output-register decoherence generates a classical probability measure `SOA.Strea
 output streams `List α`. -/
 theorem isMeasure_ludersStreamProb (ρ : DensityOp (nQ × α))
     (U : Matrix (nQ × α) (nQ × α) ℂ) (hU : U * Uᴴ = 1) :
-    SOA.Stream.IsMeasure (streamProb ρ (ludersInstrument U hU).toSelective)
+    SOA.Stream.IsMeasure (streamProb (α := α) ρ (ludersInstrument U hU))
 ```
 
 ```lean
@@ -26626,7 +26863,7 @@ state with `b₁ ≠ a` or `b₂ ≠ a` vanishes (in particular all off-diagonal
 are zero). -/
 theorem luders_applyMat_decohered (U : Matrix (nQ × α) (nQ × α) ℂ) (hU : U * Uᴴ = 1)
     (M : Matrix (nQ × α) (nQ × α) ℂ) (a b₁ b₂ : α) (q₁ q₂ : nQ) (hb : b₁ ≠ a ∨ b₂ ≠ a) :
-    (ludersInstrument U hU).toSelective.applyMat M a (q₁, b₁) (q₂, b₂) = 0
+    (ludersInstrument U hU).applyMat M a (q₁, b₁) (q₂, b₂) = 0
 ```
 
 ```lean
@@ -26714,23 +26951,20 @@ theorem marg_cd_indep (x x' : X) (y y' : Y) (c d : Bool) :
 ```
 
 ```lean
-/-- Conditional probability form of Alice-side Local Agency: `P(a | c, d, x, y) = P(a | c, d, x, y')`. -/
-theorem cond_alice_indep (x : X) (y y' : Y) (a c d : Bool) :
-    (∑ b, M.P x y a b c d) / (∑ a', ∑ b, M.P x y a' b c d) =
-      (∑ b, M.P x y' a b c d) / (∑ a', ∑ b, M.P x y' a' b c d)
-```
-
-```lean
-/-- Conditional probability form of Bob-side Local Agency: `P(b | c, d, x, y) = P(b | c, d, x', y)`. -/
-theorem cond_bob_indep (x x' : X) (y : Y) (b c d : Bool) :
-    (∑ a, M.P x y a b c d) / (∑ a, ∑ b', M.P x y a b' c d) =
-      (∑ a, M.P x' y a b c d) / (∑ a, ∑ b', M.P x' y a b' c d)
+/-- The observed marginals inherit local agency after summing out the friends. -/
+theorem noSignalling (M : LFModel x₀ y₀ p) :
+    (∀ x y y' a, ∑ b, p x y a b = ∑ b, p x y' a b) ∧
+      ∀ x x' y b, ∑ a, p x y a b = ∑ a, p x' y a b
 ```
 
 ```lean
 /-- Restricting an `EWFSTable X Y` to a pair of Alice settings `(x₀, x₁)` and Bob settings
 `(y₀, y₁)` gives a `(2, 2)` `SOA.Bell.Table`. -/
 def subtable (p : EWFSTable X Y) (x₀ x₁ : X) (y₀ y₁ : Y) : SOA.Bell.Table
+```
+
+```lean
+@[simp] theorem subtable_bool (p : SOA.Bell.Table) : subtable p false true false true = p
 ```
 
 ```lean
@@ -26762,21 +26996,37 @@ theorem localFriendliness22_chsh_le_two {p : SOA.Bell.Table} (hLF : LocalFriendl
 ```
 
 ```lean
-/-- Multi-setting Bell-local (factorisable, measurement-independent) hidden-variable behaviour on
-arbitrary setting alphabets `X, Y`. -/
+/-- A factorisable hidden-variable realization on a measured space. -/
+structure BellLocalModel {X Y : Type*} (p : EWFSTable X Y) (Λ : Type*) [MeasurableSpace Λ] where
+  μ : Measure Λ
+  ρ : Λ → ℝ
+  A : X → Λ → Bool → ℝ
+  B : Y → Λ → Bool → ℝ
+  nonneg : ∀ l, 0 ≤ ρ l
+  integrable : Integrable ρ μ
+  total : ∫ l, ρ l ∂μ = 1
+  left_nonneg : ∀ x l a, 0 ≤ A x l a
+  left_total : ∀ x l, ∑ a, A x l a = 1
+  left_measurable : ∀ x a, Measurable fun l => A x l a
+  right_nonneg : ∀ y l b, 0 ≤ B y l b
+  right_total : ∀ y l, ∑ b, B y l b = 1
+  right_measurable : ∀ y b, Measurable fun l => B y l b
+  represents : ∀ x y a b, p x y a b = ∫ l, ρ l * (A x l a * B y l b) ∂μ
+```
+
+```lean
 def IsBellLocal {X Y : Type*} (p : EWFSTable X Y) : Prop
 ```
 
 ```lean
 /-- **Bell Locality implies Local Friendliness (`IsBellLocal p → LocalFriendliness x₀ y₀ p`)** for
 every setting pair `(X, Y)` and every choice of friend settings `(x₀, y₀)`. -/
-theorem isBellLocal_implies_localFriendliness {X Y : Type*} [DecidableEq X] [DecidableEq Y]
+theorem isBellLocal_implies_localFriendliness {X Y : Type*}
     (x₀ : X) (y₀ : Y) {p : EWFSTable X Y} (hL : IsBellLocal p) :
     LocalFriendliness x₀ y₀ p
 ```
 
 ```lean
-/-- **`SOA.Bell.IsLocal p` implies `LocalFriendliness22 p`** (and in `(2, 2)` they are equivalent!). -/
 theorem isLocal_implies_localFriendliness22 {p : SOA.Bell.Table} (hL : SOA.Bell.IsLocal p) :
     LocalFriendliness22 p
 ```
@@ -26791,6 +27041,11 @@ theorem localFriendliness22_iff_isLocal {p : SOA.Bell.Table} :
 ```
 
 ```lean
+/-- On binary setting tables the two hidden-variable definitions of Bell locality agree. -/
+theorem isBellLocal_bool_iff_isLocal {p : SOA.Bell.Table} : IsBellLocal p ↔ SOA.Bell.IsLocal p
+```
+
+```lean
 /-- Restricting a multi-setting `IsBellLocal` behaviour to any `(2, 2)` subtable produces a
 `SOA.Bell.IsLocal` behaviour (hence obeying `|chsh| ≤ 2`). -/
 theorem isBellLocal_subtable_chsh_le_two {X Y : Type*} {p : EWFSTable X Y} (hL : IsBellLocal p)
@@ -26799,12 +27054,19 @@ theorem isBellLocal_subtable_chsh_le_two {X Y : Type*} {p : EWFSTable X Y} (hL :
 ```
 
 ```lean
-/-- **Strict Hierarchy Theorem in `(3, 3)` (Bong et al. 2020; Walleghem & Catani 2026, p. 11)**:
-in the `(3, 3)` Extended Wigner's Friend scenario (`Fin 3 × Fin 3`, where `0` asks the friend and
-`1, 2` undo the friend and measure two external observables), there exists an explicitly
-quantum-realised correlation (`ρ : DensityOp (Fin 2 × Fin 2)` and local qubit POVMs `EA, EB`, with
-uniform `1/2` marginals at every setting) that satisfies `LocalFriendliness 0 0 p` while violating
-`IsBellLocal p`. -/
+/-- Uniform binary marginals extend to friend variables by coupling each distinguished
+setting to its reported outcome and sampling the other friend outcomes independently. -/
+theorem localFriendliness_of_coin_settings {X Y : Type*} (x₀ : X) (y₀ : Y) (p : EWFSTable X Y)
+    (hp : ∀ x y a b, 0 ≤ p x y a b)
+    (hl : ∀ y a b, p x₀ y a b = 1/4) (hr : ∀ x a b, p x y₀ a b = 1/4)
+    (ha : ∀ x y a, ∑ b, p x y a b = 1/2) (hb : ∀ x y b, ∑ a, p x y a b = 1/2) :
+    LocalFriendliness x₀ y₀ p
+```
+
+```lean
+/-- A two-qubit Bell pair with an independent fair-coin setting on each wing separates
+the three-setting Local Friendliness and Bell-local polytopes. The four-qubit friend-memory
+experiment is formalized separately in `quantum_violates_localFriendliness`. -/
 theorem strict_hierarchy_localFriendliness :
     ∃ (p : EWFSTable (Fin 3) (Fin 3)) (ρ : DensityOp (Fin 2 × Fin 2))
       (EA EB : Fin 3 → POVM (Fin 2) Bool),
@@ -26833,8 +27095,7 @@ abbrev Lab
 * `u = false` (`0`): ask the friend by measuring Memory in the computational basis `I_S ⊗ Z_M`.
 * `u = true` (`1`): reverse the friend's measurement via `cnotᴴ` and measure System in the `X`
   basis (`cnot * (X_S ⊗ I_M) * cnotᴴ`). -/
-noncomputable def superobserverPOVM (u : Bool) : POVM Lab Bool where
-  effect a
+noncomputable def superobserverPOVM (u : Bool) : POVM Lab Bool
 ```
 
 ```lean
@@ -26869,12 +27130,13 @@ lemma ewfsSpinVec_norm : ∑ p : Fin 2 × Fin 2, Complex.normSq (ewfsSpinVec p) 
 ```
 
 ```lean
-/-- Initial 4-qubit vector `ψ_RS ⊗ |0⟩_C ⊗ |0⟩_D` before Charlie and Debbie measure. -/
-noncomputable def ewfsInitVec : Lab × Lab → ℂ
+/-- Initialize both quantum memories in their computational zero states. -/
+def initMemories : (Fin 2 × Fin 2) ↪ (Lab × Lab) where
+  toFun rs
 ```
 
 ```lean
-lemma ewfsInitVec_norm : ∑ pq : Lab × Lab, Complex.normSq (ewfsInitVec pq) = 1
+noncomputable def ewfsInitState : DensityOp (Lab × Lab)
 ```
 
 ```lean
@@ -26936,6 +27198,11 @@ theorem quantum_violates_localFriendliness :
 ```
 
 ```lean
+/-- Operational equivalence of the two procedures as tested by Bob's measurements. -/
+def OperationalEquivalence (p : SOA.Bell.Table) : Prop
+```
+
+```lean
 /-- Single-friend **Noncontextual Friendliness** model (`2502.02461`, §IV, Theorem 2):
 Alice prepares `a : Bool` on qubit `S`, internal observer Charlie measures `c : Bool` unitarily on
 `S ⊗ C`; for `x = false` Alice reports `c`, for `x = true` Alice reverses `U_Cᴴ` and reports `a`,
@@ -26953,7 +27220,7 @@ structure NFModel (p : SOA.Bell.Table) where
   no_superdet : ∀ x y x' y' a c, ∑ b, Q x y a c b = ∑ b, Q x' y' a c b
   /-- Noncontextual Agency (`2502.02461`, Eq. 5): operational equivalence of `x = false` and
   `x = true` lifts to `P(c, b | x = false, y) = P(c, b | x = true, y)`. -/
-  nc_agency : ∀ y c b, ∑ a, Q false y a c b = ∑ a, Q true y a c b
+  nc_agency : OperationalEquivalence p → ∀ y c b, ∑ a, Q false y a c b = ∑ a, Q true y a c b
 ```
 
 ```lean
@@ -26966,14 +27233,26 @@ def NoncontextualFriendliness (p : SOA.Bell.Table) : Prop
 /-- **Gluing theorem for single-friend Noncontextual Friendliness**: via Fine's Proposition (1)
 (`SOA.Bell.glue`), `Q(a, c, b | 1, 0)` and `Q(a, c, b | 1, 1)` glue along their common `(c, a)`
 marginal to yield a global joint distribution `SOA.Bell.IsGlobalJoint p J`. -/
-theorem noncontextualFriendliness_isGlobalJoint {p : SOA.Bell.Table} (M : NFModel p) :
+theorem noncontextualFriendliness_isGlobalJoint {p : SOA.Bell.Table} (M : NFModel p) (he : OperationalEquivalence p) :
     ∃ J, SOA.Bell.IsGlobalJoint p J ∧ SOA.Bell.IsBehaviour p
 ```
 
 ```lean
-/-- **Single-friend Noncontextual Friendliness implies all eight CHSH inequalities `|chsh| ≤ 2`.** -/
+/-- For operationally equivalent binary procedures, a joint law of the four potential
+outcomes gives the single-friend model by marginalizing the unused Bob outcome. -/
+theorem noncontextualFriendliness_iff_isLocal {p : SOA.Bell.Table} (he : OperationalEquivalence p) :
+    NoncontextualFriendliness p ↔ SOA.Bell.IsLocal p
+```
+
+```lean
+theorem noncontextualFriendliness_iff_localFriendliness22 {p : SOA.Bell.Table} (he : OperationalEquivalence p) :
+    NoncontextualFriendliness p ↔ LocalFriendliness22 p
+```
+
+```lean
+/-- With two settings on each side the single-friend model obeys every CHSH bound. -/
 theorem noncontextualFriendliness_chsh_le_two {p : SOA.Bell.Table}
-    (hNF : NoncontextualFriendliness p) (u v : Bool) : |SOA.Bell.chsh p u v| ≤ 2
+    (he : OperationalEquivalence p) (hNF : NoncontextualFriendliness p) (u v : Bool) : |SOA.Bell.chsh p u v| ≤ 2
 ```
 
 ```lean
@@ -27050,7 +27329,7 @@ operational equivalence of `x = 0` and `x = 1` yet achieves `chsh = 2√2 > 2`, 
 `NoncontextualFriendliness`. -/
 theorem quantum_violates_noncontextualFriendliness :
     SOA.Bell.IsBehaviour nfQuantumProb ∧
-      (∀ y b, ∑ outA, nfQuantumProb false y outA b = ∑ outA, nfQuantumProb true y outA b) ∧
+      OperationalEquivalence nfQuantumProb ∧
       SOA.Bell.chsh nfQuantumProb true true = 2 * Real.sqrt 2 ∧
       ¬ NoncontextualFriendliness nfQuantumProb
 ```
@@ -27059,425 +27338,400 @@ theorem quantum_violates_noncontextualFriendliness :
 ## `SOA/Quantum/QuantumDarwinism.lean`
 
 ```lean
-/-- Canonical global basis multi-index of `PartyTensor.sharedRecord S q` encoding classical pointer
-value `a : Fin q` at every site `j ∈ S` (and `0 : Fin 1` off `S`). -/
-def recordBasisIdx (S : Finset J) {q : ℕ} (a : Fin q) (j : J) :
-    Fin ((PartyTensor.sharedRecord (K := ℂ) S q).dim j)
+/-- Scaling `wire 0 1 2` over `ℂ` by `1 / √2` equals the shared Bell state vector `phiPlusVec`. -/
+theorem wire_twoQubit_scaled_eq_phiPlusVec (p : Fin 2 × Fin 2) :
+    ((1 / Real.sqrt 2 : ℝ) : ℂ) *
+        (wire (K := ℂ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p) =
+      phiPlusVec p
 ```
 
 ```lean
-@[simp]
+/-- **Bridge to `SOA.Bell.phiPlus`**: contracting a real two-qubit observable `M : SOA.Bell.Op4`
+against the normalized binary wire `(1/√2) wire 0 1 2` reproduces the maximally entangled Bell state
+functional `SOA.Bell.phiPlus M`. -/
+theorem wire_twoQubit_expectation_eq_phiPlus (M : SOA.Bell.Op4) :
+    (1 / 2 : ℝ) *
+      (∑ p : Fin 2 × Fin 2, ∑ q : Fin 2 × Fin 2,
+        (wire (K := ℝ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p) *
+          M p q *
+          (wire (K := ℝ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx q)) =
+      SOA.Bell.phiPlus M
 ```
 
 ```lean
-lemma recordBasisIdx_val_of_mem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∈ S) :
-    (recordBasisIdx S a j).1 = a.1
+/-- Place the square-root weights at the basis indices `e a`. -/
+noncomputable def recordAmplitude (p : Bounded.Dist α) (e : α → n) (x : n) : ℂ
 ```
 
 ```lean
-@[simp]
+omit [Fintype n] in
 ```
 
 ```lean
-lemma recordBasisIdx_val_of_notMem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∉ S) :
-    (recordBasisIdx S a j).1 = 0
+lemma recordAmplitude_image (p : Bounded.Dist α) {e : α → n} (he : Function.Injective e) (a : α) :
+    recordAmplitude p e (e a) = Real.sqrt (p.pmf a)
 ```
 
 ```lean
-/-- Whenever `S` is nonempty, distinct pointer values `a ≠ b` map to distinct global basis indices. -/
-theorem recordBasisIdx_injective {S : Finset J} (hS : S.Nonempty) {q : ℕ} :
-    Function.Injective (recordBasisIdx S (q := q))
+omit [Fintype n] in
 ```
 
 ```lean
-/-- Every summand of `(PartyTensor.sharedRecord (K := ℂ) S q).coeff α` is the indicator of
-`α = recordBasisIdx S a`. -/
-theorem sharedRecord_coeff_eq_sum_recordBasisIdx (S : Finset J) (q : ℕ)
-    (α : ∀ j : J, Fin ((PartyTensor.sharedRecord (K := ℂ) S q).dim j)) :
-    (PartyTensor.sharedRecord (K := ℂ) S q).coeff α =
-      ∑ a : Fin q, if α = recordBasisIdx S a then 1 else 0
+lemma recordAmplitude_outside (p : Bounded.Dist α) {e : α → n} {x : n} (hx : x ∉ Set.range e) :
+    recordAmplitude p e x = 0
 ```
 
 ```lean
-/-- Restriction of `recordBasisIdx S a` to any party subset / cut `C : Finset J`. -/
-def cutBasisIdx (C S : Finset J) {q : ℕ} (a : Fin q) :
-    CutIndex C (PartyTensor.sharedRecord (K := ℂ) S q).dim
+/-- The Born weights on the embedded basis integrate a test function against the pointer law. -/
+lemma sum_recordAmplitude_normSq_mul (p : Bounded.Dist α) {e : α → n} (he : Function.Injective e)
+    (g : n → ℝ) : ∑ x, Complex.normSq (recordAmplitude p e x) * g x = ∑ a, p.pmf a * g (e a)
 ```
 
 ```lean
-@[simp]
+lemma recordAmplitude_norm (p : Bounded.Dist α) {e : α → n} (he : Function.Injective e) :
+    ∑ x, Complex.normSq (recordAmplitude p e x) = 1
 ```
 
 ```lean
-lemma cutBasisIdx_val_of_mem {C S : Finset J} {q : ℕ} (a : Fin q)
-    (j : C) (hjS : j.1 ∈ S) :
-    (cutBasisIdx C S a j).1 = a.1
+/-- An ambient product space containing the record levels at sites of `S` and a vacuum elsewhere. -/
+structure RecordSpace (S : Finset J) (q : ℕ) where
+  dim : J → ℕ
+  capacity : ∀ j, recordDim S q j ≤ dim j
 ```
 
 ```lean
-/-- Splitting `recordBasisIdx S a` across `(I, complCut I)` via `mergeCutIndex` factors into exact
-agreement on `I` and on `complCut I`. -/
-theorem mergeCutIndex_eq_recordBasisIdx_iff (I S : Finset J) {q : ℕ} (a : Fin q)
-    (r : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
-    (c : CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
-    mergeCutIndex I r c = recordBasisIdx S a ↔
-      r = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a
+def minimal (S : Finset J) (q : ℕ) : RecordSpace S q
 ```
 
 ```lean
-/-- If `S ∩ C` is nonempty (at least one site in `C` holds the record), `cutBasisIdx C S` embeds
-`Fin q` injectively into computational basis states of `C`. -/
-theorem cutBasisIdx_injective {C S : Finset J} (hSC : (S ∩ C).Nonempty) {q : ℕ} :
-    Function.Injective (cutBasisIdx C S (q := q))
+/-- On the recording sites it suffices to fit the alphabet, and on spectators to fit one level. -/
+def ofDims (d : J → ℕ) (hs : ∀ j ∈ S, q ≤ d j) (hv : ∀ j ∉ S, 0 < d j) : RecordSpace S q
 ```
 
 ```lean
-/-- If `S \ I` is nonempty (at least one record copy resides in the environment `Iᶜ`), the
-environment pointer states `cutBasisIdx (complCut I) S a` are mutually distinct (hence orthogonal). -/
-theorem cutBasisIdx_compl_injective {S I : Finset J} (hEnv : (S \ I).Nonempty) {q : ℕ} :
-    Function.Injective (cutBasisIdx (complCut I) S (q := q))
+def cut (I : Finset J) (a : Fin q) : CutIndex I H.dim
 ```
 
 ```lean
-/-- If `S ⊆ I` (no record copy resides in `Iᶜ`), all environment basis states coincide. -/
-theorem cutBasisIdx_compl_subsingleton_of_subset {S I : Finset J} (hsub : S ⊆ I) {q : ℕ} :
-    Subsingleton (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+def pair (I : Finset J) (a : Fin q)
 ```
 
 ```lean
-/-- Amplitude vector of the Quantum Darwinism broadcast state $|\Psi\rangle = \sum_{a < q}
-\sqrt{p_a}\,|a\rangle_I \otimes |a\rangle_{I^c}$ on `CutIndex I d × CutIndex (complCut I) d`,
-built directly from the computational-basis support of `PartyTensor.sharedRecord S q`. -/
-noncomputable def broadcastVec (S I : Finset J) {q : ℕ} (p : ProbWeights (Fin q))
-    (rc : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim ×
-          CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) : ℂ
+omit [Fintype J] in
 ```
 
 ```lean
-/-- Factored form of `broadcastVec` separating observer fragment `I` and environment `complCut I`. -/
-lemma broadcastVec_eq_sum_cutBasisIdx (S I : Finset J) {q : ℕ} (p : ProbWeights (Fin q))
-    (r : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
-    (c : CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
-    broadcastVec S I p (r, c) =
-      ∑ a : Fin q, (Real.sqrt (p a) : ℂ) *
-        if r = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a then 1 else 0
+theorem cut_injective (h : (S ∩ I).Nonempty) : Function.Injective (H.cut I)
 ```
 
 ```lean
-/-- **Bridge to `SpectralGeometry.flatteningMatrix`**: for uniform pointer weights
-`ProbWeights.uniform (Fin q)`, `broadcastVec` equals `(1 / √q)` times the bipartite flattening
-matrix of `PartyTensor.sharedRecord S q` across `(I, Iᶜ)`. -/
-theorem broadcastVec_uniform_eq_flatteningMatrix (S I : Finset J) {q : ℕ} [NeZero q]
-    (r : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
-    (c : CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
-    broadcastVec S I (ProbWeights.uniform (Fin q)) (r, c) =
-      ((1 / Real.sqrt q : ℝ) : ℂ) *
-        flatteningMatrix I (PartyTensor.sharedRecord (K := ℂ) S q) r c
+theorem pair_injective (hS : S.Nonempty) (I : Finset J) : Function.Injective (H.pair I)
 ```
 
 ```lean
-/-- Whenever `S` is nonempty and `p : ProbWeights (Fin q)`, `broadcastVec` is a unit vector in
-$\mathcal{H}_I \otimes \mathcal{H}_{I^c}$. -/
-theorem broadcastVec_normSq_sum {S : Finset J} (hS : S.Nonempty) (I : Finset J)
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    ∑ rc : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim ×
-           CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim,
-      Complex.normSq (broadcastVec S I p rc) = 1
+def vacuum (hs : S ⊆ I) : CutIndex (complCut I) H.dim
 ```
 
 ```lean
-/-- **Quantum Darwinism Pure Broadcast State (`broadcastState`)**: the pure entangled density
-operator $|\Psi\rangle\langle\Psi|$ on $\mathcal{H}_I \otimes \mathcal{H}_{I^c}$ carrying redundant
-copies of the $q$-outcome pointer distribution `p` across all parties in `S`. -/
-noncomputable def broadcastState (S : Finset J) (hS : S.Nonempty) (I : Finset J)
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    DensityOp (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim ×
-               CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+lemma cut_eq_vacuum (hs : S ⊆ I) (a : Fin q) : H.cut (complCut I) a = H.vacuum hs
 ```
 
 ```lean
-/-- The global broadcast state is pure (`purity = 1`). -/
-theorem purity_broadcastState (S : Finset J) (hS : S.Nonempty) (I : Finset J)
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    purity (broadcastState S hS I p) = 1
+noncomputable def broadcastVec (I : Finset J) (p : Bounded.Dist (Fin q))
 ```
 
 ```lean
-/-- **Classical Diagonal Pointer Mixture (`pointerMixture`)**: the completely decohered classical
-ensemble $\sum_{a < q} p_a \,|a\rangle_I\langle a|_I$ on observer fragment `I`. -/
-noncomputable def pointerMixture (S I : Finset J) {q : ℕ} (p : ProbWeights (Fin q)) :
-    DensityOp (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+noncomputable def broadcastState (hS : S.Nonempty) (I : Finset J) (p : Bounded.Dist (Fin q)) :
+    DensityOp (CutIndex I H.dim × CutIndex (complCut I) H.dim)
 ```
 
 ```lean
-@[simp]
+theorem purity_broadcastState (hS : S.Nonempty) (I : Finset J) (p : Bounded.Dist (Fin q)) :
+    purity (broadcastState H hS I p) = 1
 ```
 
 ```lean
-lemma pointerMixture_mat_apply (S I : Finset J) {q : ℕ} (p : ProbWeights (Fin q))
-    (r₁ r₂ : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
-    (pointerMixture S I p).mat r₁ r₂ =
-      ∑ a : Fin q, if r₁ = cutBasisIdx I S a ∧ r₂ = cutBasisIdx I S a then (p a : ℂ) else 0
+noncomputable def pointerMixture (I : Finset J) (p : Bounded.Dist (Fin q)) :
+    DensityOp (CutIndex I H.dim)
 ```
 
 ```lean
-/-- **Pointer-Basis Decoherence Theorem (`partialTraceRight_broadcastState_eq_pointerMixture`)**:
-whenever `(S \ I).Nonempty` (at least one orthogonal copy of the record resides in the traced-out
-environment `complCut I`), tracing out `complCut I` via `DensityOp.partialTraceRight` eliminates
-all off-diagonal coherences $a \neq b$ and reduces `broadcastState` to the exact classical diagonal
-pointer mixture `pointerMixture S I p`. -/
-theorem partialTraceRight_broadcastState_eq_pointerMixture
-    {S I : Finset J} (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    (broadcastState S hS I p).partialTraceRight = pointerMixture S I p
+/-- An environment copy distinguishes the pointer labels and removes exactly the cross terms. -/
+theorem partialTraceRight_broadcastState_eq_pointerMixture (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    (p : Bounded.Dist (Fin q)) : (broadcastState H hS I p).partialTraceRight = pointerMixture H I p
 ```
 
 ```lean
-/-- **Exact Off-Diagonal Decoherence**: when `(S \ I).Nonempty`, every off-diagonal entry `r₁ ≠ r₂`
-of `(broadcastState S hS I p).partialTraceRight` vanishes identically. -/
-theorem broadcastState_partialTraceRight_offDiag_zero
-    {S I : Finset J} (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q))
-    {r₁ r₂ : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim} (hne : r₁ ≠ r₂) :
-    ((broadcastState S hS I p).partialTraceRight).mat r₁ r₂ = 0
+theorem broadcastState_partialTraceRight_offDiag_zero (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    (p : Bounded.Dist (Fin q)) {r t : CutIndex I H.dim} (h : r ≠ t) :
+    ((broadcastState H hS I p).partialTraceRight).mat r t = 0
 ```
 
 ```lean
-/-- When `(S ∩ I).Nonempty` and `(S \ I).Nonempty`, the reduced purity on observer fragment `I`
-equals the classical collision purity $\sum_a p_a^2$. -/
-theorem purity_partialTraceRight_broadcastState
-    {S I : Finset J} (hS : S.Nonempty) (hObs : (S ∩ I).Nonempty) (hEnv : (S \ I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    purity ((broadcastState S hS I p).partialTraceRight) = ∑ a : Fin q, p a ^ 2
+theorem purity_convexSum_basis {α n : Type*} [Fintype α] [Fintype n] [DecidableEq n]
+    (p : Bounded.Dist α) {e : α → n} (he : Function.Injective e) :
+    purity (DensityOp.convexSum p (fun a => DensityOp.basisState (e a))) = ∑ a, p.pmf a ^ 2
 ```
 
 ```lean
-/-- **Sharpness / Negative Counterpart (`purity_partialTraceRight_broadcastState_eq_one_of_subset`)**:
-if `S ⊆ I` (no copy of the record escapes into `complCut I`), tracing out `complCut I` does **not**
-decohere the superposition: the reduced state on `I` remains pure (`purity = 1`). -/
-theorem purity_partialTraceRight_broadcastState_eq_one_of_subset
-    {S I : Finset J} (hS : S.Nonempty) (hsub : S ⊆ I)
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    purity ((broadcastState S hS I p).partialTraceRight) = 1
+theorem purity_partialTraceRight_broadcastState (hS : S.Nonempty) (hObs : (S ∩ I).Nonempty)
+    (hEnv : (S \ I).Nonempty) (p : Bounded.Dist (Fin q)) :
+    purity (broadcastState H hS I p).partialTraceRight = ∑ a, p.pmf a ^ 2
 ```
 
 ```lean
-/-- **Off-Diagonal Quantum Coherence Persists Without Environment Record**: when `S ⊆ I`, for any
-two distinct outcomes `a ≠ b` with positive weights `0 < p a` and `0 < p b`, the off-diagonal
-matrix element between `cutBasisIdx I S a` and `cutBasisIdx I S b` is $\sqrt{p_a p_b} \neq 0$. -/
-theorem broadcastState_coherence_persists_of_subset
-    {S I : Finset J} (hS : S.Nonempty) (hsub : S ⊆ I)
-    {q : ℕ} (p : ProbWeights (Fin q))
-    {a b : Fin q} (hpa : 0 < p a) (hpb : 0 < p b) :
-    ((broadcastState S hS I p).partialTraceRight).mat
-        (cutBasisIdx I S a) (cutBasisIdx I S b) =
-      (Real.sqrt (p a * p b) : ℂ) ∧
-    ((broadcastState S hS I p).partialTraceRight).mat
-        (cutBasisIdx I S a) (cutBasisIdx I S b) ≠ 0
+/-- The wavefunction factors through the environment vacuum when the cut retains every copy. -/
+theorem broadcastVec_factor_of_subset (hs : S ⊆ I) (p : Bounded.Dist (Fin q))
+    (r : CutIndex I H.dim) (c : CutIndex (complCut I) H.dim) :
+    broadcastVec H I p (r,c) = if c = H.vacuum hs then recordAmplitude p (H.cut I) r else 0
 ```
 
 ```lean
-/-- Local computational-basis pointer `POVM` read by observer `j ∈ I` (`j ∈ S`) on fragment `I`. -/
-def observerPointerPOVM {S I : Finset J} {q : ℕ} {j : J} (hjI : j ∈ I) (_hjS : j ∈ S) :
-    POVM (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim) (Fin q) where
-  effect a
+/-- With all copies retained the environment is in its vacuum, regardless of its dimension. -/
+theorem broadcastState_factor_of_subset (hS : S.Nonempty) (hs : S ⊆ I) (p : Bounded.Dist (Fin q)) :
+    broadcastState H hS I p =
+      (DensityOp.pureState (recordAmplitude p (H.cut I))
+        (recordAmplitude_norm p (observer_injective_of_subset H hS hs))).kronecker
+          (DensityOp.basisState (H.vacuum hs))
 ```
 
 ```lean
-theorem observerPointerPOVM_isProjective {S I : Finset J} {q : ℕ} {j : J}
-    (hjI : j ∈ I) (hjS : j ∈ S) :
-    (observerPointerPOVM (q := q) hjI hjS).IsProjective
+theorem purity_partialTraceRight_broadcastState_eq_one_of_subset (hS : S.Nonempty) (hs : S ⊆ I)
+    (p : Bounded.Dist (Fin q)) : purity (broadcastState H hS I p).partialTraceRight = 1
 ```
 
 ```lean
-/-- Joint pointer `POVM` simultaneously measuring observers `j₁ ∈ I ∩ S` and `j₂ ∈ I ∩ S` in their
-computational pointer bases. -/
-def jointPointerPOVM {S I : Finset J} {q : ℕ} {j₁ j₂ : J}
-    (hj₁I : j₁ ∈ I) (_hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (_hj₂S : j₂ ∈ S) :
-    POVM (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim) (Fin q × Fin q) where
-  effect ab
+theorem broadcastState_coherence_persists_of_subset (hS : S.Nonempty) (hs : S ⊆ I)
+    (p : Bounded.Dist (Fin q)) (a b : Fin q) :
+    (broadcastState H hS I p).partialTraceRight.mat (H.cut I a) (H.cut I b) =
+      (Real.sqrt (p.pmf a) : ℂ) * Real.sqrt (p.pmf b)
 ```
 
 ```lean
-theorem jointPointerPOVM_isProjective {S I : Finset J} {q : ℕ} {j₁ j₂ : J}
-    (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S) :
-    (jointPointerPOVM (q := q) hj₁I hj₁S hj₂I hj₂S).IsProjective
+/-- For distinct occupied labels, keeping every record copy is necessary and sufficient
+for their coherence to survive the partial trace. -/
+theorem broadcastState_coherence_iff_subset (hObs : (S ∩ I).Nonempty) (p : Bounded.Dist (Fin q))
+    {a b : Fin q} (hab : a ≠ b) (ha : 0 < p.pmf a) (hb : 0 < p.pmf b) :
+    (broadcastState H (hObs.mono inter_subset_left) I p).partialTraceRight.mat (H.cut I a) (H.cut I b) ≠ 0 ↔
+      S ⊆ I
 ```
 
 ```lean
-/-- Every observer `j ∈ I ∩ S` measuring `pointerMixture S I p` in the pointer basis observes the
-exact marginal distribution `p a`. -/
-theorem bornProb_pointerMixture_observer {S I : Finset J} {q : ℕ} (p : ProbWeights (Fin q))
-    {j : J} (hjI : j ∈ I) (hjS : j ∈ S) (a : Fin q) :
-    bornProb (pointerMixture S I p) (observerPointerPOVM hjI hjS) a = p a
+/-- Decode the pointer at one site. Extra local levels carry zero broadcast probability. -/
+def readPointer [NeZero q] {j : J} (hj : j ∈ I) (r : CutIndex I H.dim) : Fin q
 ```
 
 ```lean
-/-- **Pairwise Intersubjective Pointer Agreement on `pointerMixture`**: any two observers
-`j₁, j₂ ∈ I ∩ S` jointly observe `(a, b)` with probability `p a` when `a = b` and `0` when
-`a ≠ b`. -/
-theorem bornProb_pointerMixture_joint {S I : Finset J} {q : ℕ} (p : ProbWeights (Fin q))
-    {j₁ j₂ : J} (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S)
+omit [Fintype J] in
+```
+
+```lean
+@[simp] theorem readPointer_cut [NeZero q] {j : J} (hj : j ∈ I) (hs : j ∈ S) (a : Fin q) :
+    readPointer H hj (H.cut I a) = a
+```
+
+```lean
+def observerPointerPOVM [NeZero q] {j : J} (hj : j ∈ I) : POVM (CutIndex I H.dim) (Fin q)
+```
+
+```lean
+def jointPointerPOVM [NeZero q] {j k : J} (hj : j ∈ I) (hk : k ∈ I) :
+    POVM (CutIndex I H.dim) (Fin q × Fin q)
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem observerPointerPOVM_isProjective [NeZero q] {j : J} (hj : j ∈ I) :
+    (observerPointerPOVM H hj).IsProjective
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem jointPointerPOVM_isProjective [NeZero q] {j k : J} (hj : j ∈ I) (hk : k ∈ I) :
+    (jointPointerPOVM H hj hk).IsProjective
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem bornProb_pointerMixture_observer [NeZero q] (p : Bounded.Dist (Fin q)) {j : J}
+    (hj : j ∈ I) (hs : j ∈ S) (a : Fin q) :
+    bornProb (pointerMixture H I p) (observerPointerPOVM H hj) a = p.pmf a
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem bornProb_pointerMixture_joint [NeZero q] (p : Bounded.Dist (Fin q)) {j k : J}
+    (hj : j ∈ I) (hjs : j ∈ S) (hk : k ∈ I) (hks : k ∈ S) (a b : Fin q) :
+    bornProb (pointerMixture H I p) (jointPointerPOVM H hj hk) (a,b) = if a = b then p.pmf a else 0
+```
+
+```lean
+/-- Every classical readout of the observed coordinates has the pushforward pointer law,
+including cuts whose reduced state is coherent. -/
+theorem bornProb_broadcastState_ofFunction {α : Type*} [Fintype α] [DecidableEq α]
+    (hS : S.Nonempty) (p : Bounded.Dist (Fin q)) (f : CutIndex I H.dim → α) (a : α) :
+    bornProb (broadcastState H hS I p) ((POVM.ofFunction f).liftLeft _) a =
+      ∑ b, p.pmf b * (if f (H.cut I b) = a then 1 else 0)
+```
+
+```lean
+theorem bornProb_broadcastState_observer [NeZero q] (hS : S.Nonempty)
+    (p : Bounded.Dist (Fin q)) {j : J} (hj : j ∈ I) (hs : j ∈ S) (a : Fin q) :
+    bornProb (broadcastState H hS I p) ((observerPointerPOVM H hj).liftLeft _) a = p.pmf a
+```
+
+```lean
+theorem bornProb_broadcastState_joint [NeZero q] (hS : S.Nonempty)
+    (p : Bounded.Dist (Fin q)) {j k : J}
+    (hj : j ∈ I) (hjs : j ∈ S) (hk : k ∈ I) (hks : k ∈ S) (a b : Fin q) :
+    bornProb (broadcastState H hS I p) ((jointPointerPOVM H hj hk).liftLeft _) (a,b) =
+      if a = b then p.pmf a else 0
+```
+
+```lean
+/-- Fair weights on a nonempty record alphabet. -/
+noncomputable def uniformPointer (q : ℕ) [NeZero q] : Bounded.Dist (Fin q) where
+  pmf _
+```
+
+```lean
+theorem broadcastVec_uniform_eq_flatteningMatrix (S I : Finset J) (q : ℕ) [NeZero q]
+    (r : RecordCut I S q) (c : RecordCut (complCut I) S q) :
+    broadcastVec (.minimal S q) I (uniformPointer q) (r,c) =
+      ((1 / Real.sqrt q : ℝ) : ℂ) * flatteningMatrix I (PartyTensor.sharedRecord S q) r c
+```
+
+```lean
+/-- The actual amplitude tensor of the uniform binary broadcast, read in cut coordinates. -/
+noncomputable def broadcastTensor (S I : Finset J) : PartyTensor ℂ J where
+  dim
+```
+
+```lean
+/-- The density matrix is the outer product of the normalized tensor coefficients on the cut. -/
+theorem broadcastState_uniform_mat (hS : S.Nonempty) (I : Finset J) :
+    (broadcastState (.minimal S 2) hS I (uniformPointer 2)).mat =
+      let ψ
+```
+
+```lean
+theorem broadcastTensor_eq_scaled_sharedRecord (S I : Finset J) :
+    broadcastTensor S I = PartyTensor.scale ((1 / Real.sqrt 2 : ℝ) : ℂ) (PartyTensor.sharedRecord S 2)
+```
+
+```lean
+theorem price_broadcastTensor (F : SpectralPoint ℂ J) (hS : S.Nonempty) (I : Finset J) :
+    price F (broadcastTensor S I) = recordPrice F S
+```
+
+```lean
+/-- A spectral point realizes a site geometry when its binary record prices agree with the
+Gaussian mean widths on the nonempty subsets. Its normalization fixes the full-set width. -/
+def RealizesRecordGeometry {D : ℕ} (F : SpectralPoint ℂ J) (pos : J → EuclideanSpace ℝ (Fin D))
+```
+
+```lean
+theorem RealizesRecordGeometry.meanWidth_univ {D : ℕ} [Nonempty J] {F : SpectralPoint ℂ J}
+    {pos : J → EuclideanSpace ℝ (Fin D)} (h : RealizesRecordGeometry F pos) :
+    meanWidth (univ.image pos) (univ_nonempty.image pos) = 1
+```
+
+```lean
+theorem recordPrice_insert_eq_iff_mem_convexHull {D : ℕ} {F : SpectralPoint ℂ J}
+    {pos : J → EuclideanSpace ℝ (Fin D)} (h : RealizesRecordGeometry F pos) (hI : I.Nonempty) (j : J) :
+    recordPrice F (insert j I) = recordPrice F I ↔ pos j ∈ convexHull ℝ (pos '' (I : Set J))
+```
+
+```lean
+/-- Duplicating a binary broadcast has zero marginal spectral price exactly on the convex hull.
+The tensors priced on both sides are reconstructed from the two physical wavefunctions at
+the same, arbitrary, observer–environment cut. -/
+theorem euclidean_quantum_darwinism_duplication {D : ℕ} {F : SpectralPoint ℂ J}
+    {pos : J → EuclideanSpace ℝ (Fin D)} (h : RealizesRecordGeometry F pos) (hI : I.Nonempty)
+    (j : J) (C : Finset J) :
+    price F (broadcastTensor (insert j I) C) = price F (broadcastTensor I C) ↔
+      pos j ∈ convexHull ℝ (pos '' (I : Set J))
+```
+
+```lean
+/-- An observer outside the old convex hull strictly increases the price of the physical tensor. -/
+theorem price_broadcastTensor_lt_insert_iff {D : ℕ} {F : SpectralPoint ℂ J}
+    {pos : J → EuclideanSpace ℝ (Fin D)} (h : RealizesRecordGeometry F pos) (hI : I.Nonempty)
+    (j : J) (C : Finset J) :
+    price F (broadcastTensor I C) < price F (broadcastTensor (insert j I) C) ↔
+      pos j ∉ convexHull ℝ (pos '' (I : Set J))
+```
+
+```lean
+theorem euclidean_quantum_darwinism_range {D : ℕ} {F : SpectralPoint ℂ J}
+    {pos : J → EuclideanSpace ℝ (Fin D)} (h : RealizesRecordGeometry F pos)
+    {ι : Type*} [Fintype ι] [Nonempty ι] (sites : ι → J) (j : J) (C : Finset J) :
+    price F (broadcastTensor (insert j (univ.image sites)) C) = price F (broadcastTensor (univ.image sites) C) ↔
+      pos j ∈ convexHull ℝ (Set.range (pos ∘ sites))
+```
+
+```lean
+/-- A midpoint costs no extra broadcast price in a realizing geometry. For distinct
+endpoints, realizing their interior midpoint requires a spectral point beyond a single
+cut rank, whose binary wire prices take only the values zero and one. -/
+theorem price_broadcastTensor_insert_of_midpoint {D : ℕ} {F : SpectralPoint ℂ J}
+    {pos : J → EuclideanSpace ℝ (Fin D)} (h : RealizesRecordGeometry F pos)
+    (a b j : J) (hm : pos j = midpoint ℝ (pos a) (pos b)) (C : Finset J) :
+    price F (broadcastTensor (insert j {a,b}) C) = price F (broadcastTensor {a,b} C)
+```
+
+```lean
+/-- The recorded substrate can remain coherent while a full qubit is traced out. -/
+theorem coherence_with_qubit_environment :
+    let S : Finset Bool
+```
+
+```lean
+/-- The observer statistics after any unitary on the discarded environment. -/
+theorem bornProb_broadcastState_joint_conjUnitary_env [NeZero q]
+    (hS : S.Nonempty) (p : Bounded.Dist (Fin q))
+    {j k : J} (hj : j ∈ I) (hjs : j ∈ S) (hk : k ∈ I) (hks : k ∈ S)
+    {U : Matrix (CutIndex (complCut I) H.dim) (CutIndex (complCut I) H.dim) ℂ} (hu : U * Uᴴ = 1)
     (a b : Fin q) :
-    bornProb (pointerMixture S I p) (jointPointerPOVM hj₁I hj₁S hj₂I hj₂S) (a, b) =
-      if a = b then p a else 0
+    bornProb ((broadcastState H hS I p).conjUnitary (1 ⊗ₖ U) (kronecker_one_left_unitary hu))
+        ((jointPointerPOVM H hj hk).liftLeft _) (a,b) = if a = b then p.pmf a else 0
 ```
 
 ```lean
-/-- **Single-Observer Marginal on `broadcastState`**: when `(S \ I).Nonempty`, every observer
-`j ∈ I ∩ S` measuring the global broadcast state observes `p a`. -/
-theorem bornProb_broadcastState_observer {S I : Finset J}
-    (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q))
-    {j : J} (hjI : j ∈ I) (hjS : j ∈ S) (a : Fin q) :
-    bornProb (broadcastState S hS I p)
-      ((observerPointerPOVM hjI hjS).liftLeft
-        (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)) a = p a
+theorem bornProb_broadcastState_disagreement_zero [NeZero q] (hS : S.Nonempty)
+    (p : Bounded.Dist (Fin q)) {j k : J}
+    (hj : j ∈ I) (hjs : j ∈ S) (hk : k ∈ I) (hks : k ∈ S) {a b : Fin q} (hab : a ≠ b) :
+    bornProb (broadcastState H hS I p) ((jointPointerPOVM H hj hk).liftLeft _) (a,b) = 0
 ```
 
 ```lean
-/-- **Intersubjective Pointer Agreement on `broadcastState`**: when `(S \ I).Nonempty`, any two
-observers `j₁, j₂ ∈ I ∩ S` measuring `broadcastState` agree with probability `1` (`bornProb = p a`
-for `a = b`, and `0` for `a ≠ b`). -/
-theorem bornProb_broadcastState_joint {S I : Finset J}
-    (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q))
-    {j₁ j₂ : J} (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S)
-    (a b : Fin q) :
-    bornProb (broadcastState S hS I p)
-      ((jointPointerPOVM hj₁I hj₁S hj₂I hj₂S).liftLeft
-        (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)) (a, b) =
-      if a = b then p a else 0
+/-- The classical mutual information of two pointer readouts is the entire pointer entropy,
+including distributions with zero weights. -/
+theorem mutualInfo_broadcastState_joint [NeZero q] (hS : S.Nonempty)
+    (p : Bounded.Dist (Fin q)) {j k : J}
+    (hj : j ∈ I) (hjs : j ∈ S) (hk : k ∈ I) (hks : k ∈ S) :
+    Bounded.mutualInfo2 (bornDist (broadcastState H hS I p) ((jointPointerPOVM H hj hk).liftLeft _)) =
+      Bounded.shannonEntropy p
 ```
 
 ```lean
-/-- Explicit zero-disagreement corollary (`a ≠ b → bornProb = 0`). -/
-theorem bornProb_broadcastState_disagreement_zero {S I : Finset J}
-    (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q))
-    {j₁ j₂ : J} (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S)
-    {a b : Fin q} (hne : a ≠ b) :
-    bornProb (broadcastState S hS I p)
-      ((jointPointerPOVM hj₁I hj₁S hj₂I hj₂S).liftLeft
-        (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)) (a, b) = 0
-```
-
-```lean
-/-- Lifting an environment unitary `U_E * U_Eᴴ = 1` trivially across observer space `m` yields a
-global unitary `1_m ⊗ₖ U_E`. -/
-theorem kronecker_one_left_unitary {m k : Type*} [Fintype m] [DecidableEq m]
-    [Fintype k] [DecidableEq k]
-    {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
-    ((1 : Matrix m m ℂ) ⊗ₖ U_E) * ((1 : Matrix m m ℂ) ⊗ₖ U_E)ᴴ = 1
-```
-
-```lean
-/-- **Stinespring / Unitary Environment Gauge Invariance of `DensityOp.partialTraceRight`**:
-conjugating any bipartite state `ρ : DensityOp (m × k₁)` by `1_m ⊗ₖ V_E` along any bulk isometry
-`V_E : Matrix k₂ k₁ ℂ` (`V_Eᴴ * V_E = 1`) leaves the observer's reduced `DensityOp` strictly
-unchanged. -/
-theorem partialTraceRight_conjIsometry_env {m k₁ k₂ : Type*}
-    [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [Fintype k₂] [DecidableEq k₂]
-    (ρ : DensityOp (m × k₁)) {V_E : Matrix k₂ k₁ ℂ} (hV : V_Eᴴ * V_E = 1) :
-    (ρ.conjIsometry ((1 : Matrix m m ℂ) ⊗ₖ V_E) (kronecker_one_left_isometry hV)).partialTraceRight =
-      ρ.partialTraceRight
-```
-
-```lean
-/-- Unitary specialisation: local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave
-every observer's reduced `DensityOp` strictly invariant. -/
-theorem partialTraceRight_conjUnitary_env {m k : Type*}
-    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k]
-    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
-    (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU)).partialTraceRight =
-      ρ.partialTraceRight
-```
-
-```lean
-/-- Local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave every observer's
-`bornProb` strictly invariant for every observer `POVM`. -/
-theorem bornProb_conjUnitary_env {m k α : Type*}
-    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k] [Fintype α]
-    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1)
-    (E : POVM m α) (a : α) :
-    bornProb (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU))
-      (E.liftLeft k) a = bornProb ρ (E.liftLeft k) a
-```
-
-```lean
-/-- **Environment Basis-Rotation Invariance of Quantum Darwinism
-(`broadcastState_env_unitary_decoherence_and_agreement`)**:
-even after scrambling the unrecorded environment `complCut I` by an *arbitrary* unitary `U_E`,
-the observers in `I` still obtain the exact diagonal `pointerMixture S I p` and exact
-intersubjective `bornProb` consensus. -/
-theorem broadcastState_env_unitary_decoherence_and_agreement
-    {S I : Finset J} (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q))
-    (U_E : Matrix (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)
-                  (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) ℂ)
-    (hU : U_E * U_Eᴴ = 1) :
-    let ρ'
-```
-
-```lean
-/-- **Euclidean Convex-Hull Redundant-Record Theorem (`euclidean_quantum_darwinism_duplication`)**:
-given existing observers `I : Finset J` (`I.Nonempty`, `I ⊆ S`) at Euclidean sites
-`pos : J → EuclideanSpace ℝ (Fin D)`, a new observer `j_new ∈ S` at `pos j_new`, and at least one
-unrecorded environment copy `(S \ insert j_new I).Nonempty`:
-1. **Zero marginal Euclidean record cost iff convex-hull interpolation**:
-   `meanWidth ((insert j_new I).image pos) = meanWidth (I.image pos)` iff
-   `pos j_new ∈ convexHull ℝ (pos '' (I : Set J))`;
-2. **Pointer-basis decoherence**: tracing out the remaining environment reduces the broadcast state
-   on `insert j_new I` to the classical diagonal mixture `pointerMixture S (insert j_new I) p`;
-3. **Marginal & intersubjective agreement**: the new observer `j_new` observes `bornProb = p a` and
-   agrees (`bornProb = 0` for `a ≠ b`) with *every* existing observer `j ∈ I`;
-4. **Environment gauge invariance**: all of the above are strictly invariant under arbitrary local
-   unitaries `1 ⊗ U_E` on the unrecorded environment. -/
-theorem euclidean_quantum_darwinism_duplication
-    {D : ℕ} {J : Type*} [Fintype J] [DecidableEq J]
-    (pos : J → EuclideanSpace ℝ (Fin D))
-    {S I : Finset J} (hI : I.Nonempty) (hIS : I ⊆ S)
-    {j_new : J} (hj_new : j_new ∈ S)
-    (hEnv : (S \ insert j_new I).Nonempty)
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    let hS : S.Nonempty
-```
-
-```lean
-/-- Canonical party space `(Option ι) ⊕ Unit` for `ι`-indexed existing observers (`Sum.inl (some i)`
-at `x i`), a new observer (`Sum.inl none` at `z`), and an unrecorded environment (`Sum.inr ()`). -/
-abbrev DuplicationParty (ι : Type*)
-```
-
-```lean
-/-- Observer cut `{Sum.inl o | o : Option ι}` containing both the existing observers `ι` and the
-new observer `none`, excluding the environment `Sum.inr ()`. -/
-def dupObserverCut (ι : Type*) [Fintype ι] [DecidableEq ι] : Finset (DuplicationParty ι)
-```
-
-```lean
-/-- **Parametric `Set.range` Synthesis (`euclidean_quantum_darwinism_range`)**:
-for any nonempty finite family of existing observer sites `x : ι → EuclideanSpace ℝ (Fin D)` and any
-candidate new observer location `z : EuclideanSpace ℝ (Fin D)`, redundant copying onto `z` incurs
-zero additional Gaussian mean width (`meanWidth (insert z X) = meanWidth X`) iff
-`z ∈ convexHull ℝ (Set.range x)`, while tracing out the unrecorded environment `Sum.inr ()` yields
-pointer-basis decoherence and exact `bornProb` consensus between `z` and every `i : ι`. -/
-theorem euclidean_quantum_darwinism_range
-    {D : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
-    (x : ι → EuclideanSpace ℝ (Fin D)) (z : EuclideanSpace ℝ (Fin D))
-    {q : ℕ} (p : ProbWeights (Fin q)) :
-    let X : Finset (EuclideanSpace ℝ (Fin D))
-```
-
-```lean
-/-- **Concrete 2D Non-Vacuity & Sharpness Witness (`midpoint_duplication_witness`)**:
-for two existing observers in `ℝ²` at `0` and `2 e₀` (`meanWidth = 2`), placing a third observer at
-the midpoint `e₀ ∈ convexHull ℝ {0, 2 e₀}` incurs **zero** marginal Euclidean record cost
-(`meanWidth = 2`), whereas placing a third observer outside the segment at `3 e₀` strictly increases
-the record cost (`meanWidth = 3 > 2`), while a biased `(1/3, 2/3)` binary broadcast state decoheres
-to `purity = 5/9 < 1` with zero intersubjective disagreement. -/
-theorem midpoint_duplication_witness :
-    let e₀ : EuclideanSpace ℝ (Fin 2)
+/-- A cut spectral point realizes the geometry with one site at each end of a unit segment
+and arbitrary multiplicity at either end. -/
+theorem flatteningSpectralPoint_realizes_segment {D : ℕ} (v : EuclideanSpace ℝ (Fin D))
+    (hv : ‖v‖ = 1) (C : Finset J) (hc : C.Nonempty) (hcc : Cᶜ.Nonempty) :
+    RealizesRecordGeometry (flatteningSpectralPoint C hc hcc) (fun j => if j ∈ C then 0 else v)
 ```
 
 
@@ -27706,6 +27960,26 @@ lemma trace_phiPlusMatReal_kronecker (σ τ : Matrix (Fin 2) (Fin 2) ℝ) :
     (phiPlusMatReal * (σ ⊗ₖ τ)).trace = SOA.Bell.phiPlus (σ ⊗ₖ τ)
 ```
 
+```lean
+/-- Maximally mixed single-qubit state `I₂ / 2 = (1/2)|0⟩⟨0| + (1/2)|1⟩⟨1|`. -/
+noncomputable def maximallyMixedQubit : DensityOp (Fin 2)
+```
+
+```lean
+@[simp] lemma maximallyMixedQubit_mat_apply (i j : Fin 2) :
+    maximallyMixedQubit.mat i j = if i = j then 1 / 2 else 0
+```
+
+```lean
+/-- Environment-to-agent CNOT gate `|a, e⟩ ↦ |a + e, e⟩` flipping the agent qubit from the
+environment register `e`. -/
+def cnotEnvToAgent : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ
+```
+
+```lean
+lemma cnotEnvToAgent_unitary : cnotEnvToAgent * cnotEnvToAgentᴴ = 1
+```
+
 
 ## `SOA/Quantum/SelfEvidence.lean`
 
@@ -27786,13 +28060,6 @@ noncomputable def DensityOp.partialTraceRight (ρ : DensityOp (m × k)) : Densit
 ```
 
 ```lean
-/-- Lifting an internal agent POVM `E : POVM m α` to `E_a ⊗ I_k` on `m × k`. -/
-noncomputable def POVM.liftLeft (k : Type*) [Fintype k] [DecidableEq k] (E : POVM m α) :
-    POVM (m × k) α where
-  effect a
-```
-
-```lean
 /-- Local Born probabilities on `E_a ⊗ I_k` coincide with Born probabilities on `Tr_E(ρ)`. -/
 theorem bornProb_liftLeft_eq_partialTraceRight (ρ : DensityOp (m × k)) (E : POVM m α) (a : α) :
     bornProb ρ (E.liftLeft k) a = bornProb ρ.partialTraceRight E a
@@ -27810,27 +28077,27 @@ noncomputable def purity (σ : DensityOp m) : ℝ
 ```
 
 ```lean
+/-- Purity is multiplicative on independent registers. -/
+theorem purity_kronecker (ρ : DensityOp m) (σ : DensityOp k) :
+    purity (ρ.kronecker σ) = purity ρ * purity σ
+```
+
+```lean
 theorem purity_pureState (ψ : m → ℂ) (hψ : ∑ i, Complex.normSq (ψ i) = 1) :
     purity (DensityOp.pureState ψ hψ) = 1
 ```
 
 ```lean
-/-- Unitary conjugation `K_{a,j} ↦ W K_{a,j} Wᴴ` of any selective Kraus instrument. -/
-noncomputable def SelectiveInstrument.conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
-    (inst : SelectiveInstrument n α) : SelectiveInstrument n α where
-  krausRank
+@[simp] theorem purity_basisState (i : m) : purity (DensityOp.basisState i) = 1
 ```
 
 ```lean
-theorem SelectiveInstrument.applyMat_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
-    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (a : α) :
-    (inst.conjUnitary W hW).applyMat (W * M * Wᴴ) a = W * inst.applyMat M a * Wᴴ
+@[simp] theorem purity_maximallyMixedQubit : purity maximallyMixedQubit = 1 / 2
 ```
 
 ```lean
-theorem SelectiveInstrument.applyList_conjUnitary (W : Matrix n n ℂ) (hW : W * Wᴴ = 1)
-    (inst : SelectiveInstrument n α) (M : Matrix n n ℂ) (h : List α) :
-    (inst.conjUnitary W hW).applyList (W * M * Wᴴ) h = W * inst.applyList M h * Wᴴ
+/-- Either qubit of the Bell pair has the maximally mixed marginal. -/
+theorem partialTraceRight_phiPlusDensity : phiPlusDensity.partialTraceRight = maximallyMixedQubit
 ```
 
 ```lean
@@ -27868,7 +28135,8 @@ theorem no_self_evidence_quantum (part : TensorPartition m k) (ρ : DensityOp (m
 /-- Single-step Born-rule covariance under any `TensorPartition m k`. -/
 theorem no_self_evidence_bornProb (part : TensorPartition m k) (ρ : DensityOp (m × k))
     (E : POVM m α) (a : α) :
-    let EW : POVM (m × k) α
+    bornProb (ρ.conjUnitary part.W part.isUnitary)
+      ((E.liftLeft k).conjUnitary part.W part.isUnitary) a = bornProb ρ (E.liftLeft k) a
 ```
 
 ```lean
@@ -27881,6 +28149,13 @@ noncomputable def bellPartitionReal : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) �
 state `|00⟩` to the maximally entangled Bell pair `(|00⟩ + |11⟩)/√2`. -/
 noncomputable def bellPartition : TensorPartition (Fin 2) (Fin 2) where
   W
+```
+
+```lean
+/-- The Bell partition sends the two-qubit vacuum to the standard Bell pair. -/
+theorem bellPartition_zero_eq_phiPlusDensity :
+    ((DensityOp.basisState (0 : Fin 2)).kronecker (DensityOp.basisState (0 : Fin 2))).conjUnitary
+      bellPartition.W bellPartition.isUnitary = phiPlusDensity
 ```
 
 ```lean
@@ -27920,12 +28195,63 @@ lemma kronecker_local_comm_bulk (K : Matrix m m ℂ) (V : Matrix k₂ k₁ ℂ) 
 ```
 
 ```lean
-/-- Partial trace over the bulk is invariant under any bulk isometry `V : Matrix k₂ k₁ ℂ`
-(`Vᴴ * V = 1`). -/
+/-- Cyclicity of the partial trace for a map acting only on the traced register. -/
+theorem partialTraceRight_cycle_bulk (V : Matrix k₂ k₁ ℂ) (M : Matrix (m × k₁) (m × k₂) ℂ) :
+    partialTraceRight (((1 : Matrix m m ℂ) ⊗ₖ V) * M) =
+      partialTraceRight (M * ((1 : Matrix m m ℂ) ⊗ₖ V))
+```
+
+```lean
+omit [DecidableEq k₂] in
+```
+
+```lean
 theorem partialTraceRight_bulk_isometry {V : Matrix k₂ k₁ ℂ} (hV : Vᴴ * V = 1)
     (M : Matrix (m × k₁) (m × k₁) ℂ) :
     partialTraceRight (((1 : Matrix m m ℂ) ⊗ₖ V) * M * ((1 : Matrix m m ℂ) ⊗ₖ V)ᴴ) =
       partialTraceRight M
+```
+
+```lean
+/-- Lifting an environment unitary `U_E * U_Eᴴ = 1` trivially across observer space `m` yields a
+global unitary `1_m ⊗ₖ U_E`. -/
+theorem kronecker_one_left_unitary {m k : Type*} [Fintype m] [DecidableEq m]
+    [Fintype k] [DecidableEq k]
+    {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
+    ((1 : Matrix m m ℂ) ⊗ₖ U_E) * ((1 : Matrix m m ℂ) ⊗ₖ U_E)ᴴ = 1
+```
+
+```lean
+/-- **Stinespring / Unitary Environment Gauge Invariance of `DensityOp.partialTraceRight`**:
+conjugating any bipartite state `ρ : DensityOp (m × k₁)` by `1_m ⊗ₖ V_E` along any bulk isometry
+`V_E : Matrix k₂ k₁ ℂ` (`V_Eᴴ * V_E = 1`) leaves the observer's reduced `DensityOp` strictly
+unchanged. -/
+theorem partialTraceRight_conjIsometry_env {m k₁ k₂ : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [Fintype k₂] [DecidableEq k₂]
+    (ρ : DensityOp (m × k₁)) {V_E : Matrix k₂ k₁ ℂ} (hV : V_Eᴴ * V_E = 1) :
+    (ρ.conjIsometry ((1 : Matrix m m ℂ) ⊗ₖ V_E) (kronecker_one_left_isometry hV)).partialTraceRight =
+      ρ.partialTraceRight
+```
+
+```lean
+/-- Unitary specialisation: local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave
+every observer's reduced `DensityOp` strictly invariant. -/
+theorem partialTraceRight_conjUnitary_env {m k : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k]
+    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
+    (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU)).partialTraceRight =
+      ρ.partialTraceRight
+```
+
+```lean
+/-- Local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave every observer's
+`bornProb` strictly invariant for every observer `POVM`. -/
+theorem bornProb_conjUnitary_env {m k α : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k] [Fintype α]
+    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1)
+    (E : POVM m α) (a : α) :
+    bornProb (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU))
+      (E.liftLeft k) a = bornProb ρ (E.liftLeft k) a
 ```
 
 ```lean
@@ -27987,6 +28313,12 @@ theorem fixed_agent_bulk_isometry_indistinguishability {V : Matrix k₂ k₁ ℂ
 /-- Partial trace `Tr_{E_far}` over an inaccessible horizon factor `k_far` in `m × (k₁ × k_far)`. -/
 def partialTraceFar (M : Matrix (m × (k₁ × k_far)) (m × (k₁ × k_far)) ℂ) :
     Matrix (m × k₁) (m × k₁) ℂ
+```
+
+```lean
+/-- A spectator factor passes through the partial trace over the far register. -/
+lemma partialTraceFar_kronecker (A : Matrix m m ℂ) (B : Matrix (k₁ × k_far) (k₁ × k_far) ℂ) :
+    partialTraceFar (A ⊗ₖ B) = A ⊗ₖ partialTraceRight B
 ```
 
 ```lean
@@ -28104,28 +28436,9 @@ theorem horizon_partialTrace_indistinguishability
 ```
 
 ```lean
-/-- Maximally mixed single-qubit state `I₂ / 2 = (1/2)|0⟩⟨0| + (1/2)|1⟩⟨1|`. -/
-noncomputable def maximallyMixedQubit : DensityOp (Fin 2)
-```
-
-```lean
 /-- **World 1 (`k₁ = Fin 2`, mixed classical bulk)**: `ρ₁ = |0⟩⟨0|_A ⊗ (I₂ / 2)_E`, a zero-entanglement
 classical 50-50 coin register in `E` (`purity = 1/2`). -/
 noncomputable def mixedCosmosState : DensityOp (Fin 2 × Fin 2)
-```
-
-```lean
-/-- Amplitude vector of **World 2 (`k₂ = Fin 2 × Fin 2`, pure entangled bulk)**:
-`|0⟩_A ⊗ |Φ⁺⟩_{E_near × E_far}`. -/
-noncomputable def pureCosmosVec : Fin 2 × (Fin 2 × Fin 2) → ℂ
-  | (0, (0, 0)) => (1 / Real.sqrt 2 : ℝ)
-  | (0, (1, 1)) => (1 / Real.sqrt 2 : ℝ)
-  | _ => 0
-```
-
-```lean
-lemma pureCosmosVec_norm :
-    ∑ x : Fin 2 × (Fin 2 × Fin 2), Complex.normSq (pureCosmosVec x) = 1
 ```
 
 ```lean
@@ -28135,19 +28448,8 @@ noncomputable def pureCosmosState : DensityOp (Fin 2 × (Fin 2 × Fin 2))
 ```
 
 ```lean
-/-- Environment-to-agent CNOT gate `|a, e⟩ ↦ |a + e, e⟩` flipping the agent qubit from the
-environment register `e`. -/
-def cnotEnvToAgent : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ
-```
-
-```lean
-lemma cnotEnvToAgent_unitary : cnotEnvToAgent * cnotEnvToAgentᴴ = 1
-```
-
-```lean
 /-- Un-rotated computational-basis Lüders instrument `K_a = |a⟩⟨a|` on the agent qubit `Fin 2`. -/
-noncomputable def qubitZInstrument : SelectiveInstrument (Fin 2) (Fin 2) where
-  krausRank
+noncomputable def qubitZInstrument : QuantumInstrument (Fin 2) (Fin 2)
 ```
 
 ```lean
@@ -28178,13 +28480,13 @@ theorem mixed_vs_pure_cosmos_indistinguishable :
           streamProb mixedCosmosState (globalAgentInstrument U₁ hU₁ instA) h) ∧
       streamProb pureCosmosState
         (globalAgentInstrument (liftHorizon (Fin 2) cnotEnvToAgent)
-          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) [0, 0] = 1 / 2 ∧
+          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) ([0, 0] : List (Fin 2)) = 1 / 2 ∧
       streamProb pureCosmosState
         (globalAgentInstrument (liftHorizon (Fin 2) cnotEnvToAgent)
-          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) [0, 1] = 0 ∧
+          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) ([0, 1] : List (Fin 2)) = 0 ∧
       streamProb pureCosmosState
         (globalAgentInstrument (liftHorizon (Fin 2) cnotEnvToAgent)
-          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) [1, 0] = 1 / 2
+          (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) ([1, 0] : List (Fin 2)) = 1 / 2
 ```
 
 
@@ -28199,6 +28501,11 @@ structure PartyTensor (K : Type*) (J : Type*) where
   dim : J → ℕ
   /-- Tensor coefficients in the product basis `∀ j : J, Fin (dim j)`. -/
   coeff : (∀ j : J, Fin (dim j)) → K
+```
+
+```lean
+/-- Local dimensions of the minimal carrier of a shared record. -/
+@[simp] abbrev recordDim {J : Type*} [DecidableEq J] (S : Finset J) (q : ℕ) (j : J)
 ```
 
 ```lean
@@ -28224,7 +28531,7 @@ lemma one_dim [One K] (j : J) : (one (K := K) (J := J)).dim j = 1
 ```lean
 /-- Tensor product `X ⊗ Y` of multipartite tensors, multiplying local dimensions at every party via
 `finProdFinEquiv`. -/
-def tensorProd [Mul K] (X Y : PartyTensor K J) : PartyTensor K J where
+@[implicit_reducible] def tensorProd [Mul K] (X Y : PartyTensor K J) : PartyTensor K J where
   dim j
 ```
 
@@ -28241,7 +28548,7 @@ lemma tensorProd_dim [Mul K] (X Y : PartyTensor K J) (j : J) :
 /-- Direct sum `X ⊕ Y` of multipartite tensors, placing `X` (indices `< X.dim j`, i.e.
 `finSumFinEquiv ∘ Sum.inl`) and `Y` (indices `≥ X.dim j`, i.e. `finSumFinEquiv ∘ Sum.inr`) in
 separate direct-sum blocks at every party. -/
-def directSum [AddCommMonoid K] [Fintype J] [DecidableEq J]
+@[implicit_reducible] def directSum [AddCommMonoid K] [Fintype J] [DecidableEq J]
     (X Y : PartyTensor K J) : PartyTensor K J where
   dim j
 ```
@@ -28263,9 +28570,9 @@ theorem directSum_coeff_inr [AddCommMonoid K] [Fintype J] [DecidableEq J] [Nonem
 ```lean
 /-- The GHZ / Quantum-Darwinism shared classical record tensor $\Delta_S(q) = \sum_{s < q}
 \bigotimes_{j \in S} e_s$, with local dimension `q` on `S` and `1` off `S`. -/
-def sharedRecord [CommSemiring K] [Fintype J] [DecidableEq J]
+@[implicit_reducible] def sharedRecord [CommSemiring K] [Fintype J] [DecidableEq J]
     (S : Finset J) (q : ℕ) : PartyTensor K J where
-  dim j
+  dim
 ```
 
 ```lean
@@ -28317,27 +28624,6 @@ theorem wire_twoQubit_coeff [CommSemiring K] (p : Fin 2 × Fin 2) :
 ```
 
 ```lean
-/-- Scaling `wire 0 1 2` over `ℂ` by `1 / √2` equals the shared Bell state vector `phiPlusVec`. -/
-theorem wire_twoQubit_scaled_eq_phiPlusVec (p : Fin 2 × Fin 2) :
-    ((1 / Real.sqrt 2 : ℝ) : ℂ) *
-        (wire (K := ℂ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p) =
-      phiPlusVec p
-```
-
-```lean
-/-- **Bridge to `SOA.Bell.phiPlus`**: contracting a real two-qubit observable `M : SOA.Bell.Op4`
-against the normalized binary wire `(1/√2) wire 0 1 2` reproduces the maximally entangled Bell state
-functional `SOA.Bell.phiPlus M`. -/
-theorem wire_twoQubit_expectation_eq_phiPlus (M : SOA.Bell.Op4) :
-    (1 / 2 : ℝ) *
-      (∑ p : Fin 2 × Fin 2, ∑ q : Fin 2 × Fin 2,
-        (wire (K := ℝ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p) *
-          M p q *
-          (wire (K := ℝ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx q)) =
-      SOA.Bell.phiPlus M
-```
-
-```lean
 /-- `Restricts X Y` ($X \le Y$ in Strassen's preorder) holds when local linear maps `L j` at each
 party `j : J` transform `Y` into `X`. -/
 def Restricts (X Y : PartyTensor K J) : Prop
@@ -28350,6 +28636,38 @@ theorem Restricts.refl (X : PartyTensor K J) : Restricts X X
 ```lean
 theorem Restricts.trans {X Y Z : PartyTensor K J}
     (hXY : Restricts X Y) (hYZ : Restricts Y Z) : Restricts X Z
+```
+
+```lean
+/-- Multiply the coefficient array by a scalar. -/
+@[implicit_reducible] def scale (k : K) (T : PartyTensor K J) : PartyTensor K J
+```
+
+```lean
+/-- A scalar may be applied locally at any one party. -/
+theorem restricts_scale (j₀ : J) (k : K) (T : PartyTensor K J) : (scale k T).Restricts T
+```
+
+```lean
+/-- Local maps on independent tensor factors act by their Kronecker product. -/
+theorem Restricts.tensorProd {X Y U V : PartyTensor K J} (h : Restricts X Y) (k : Restricts U V) :
+    Restricts (X.tensorProd U) (Y.tensorProd V)
+```
+
+```lean
+/-- Summation against a direct sum visits its two homogeneous blocks. This also covers the
+empty party family, where both contributions occupy the scalar component. -/
+theorem sum_mul_directSum (X Y : PartyTensor K J)
+    (f : (∀ j, Fin (X.dim j + Y.dim j)) → K) :
+    ∑ z, f z * (X.directSum Y).coeff z =
+      (∑ x, f (fun j => (x j).castAdd (Y.dim j)) * X.coeff x) +
+      ∑ y, f (fun j => Fin.natAdd (X.dim j) (y j)) * Y.coeff y
+```
+
+```lean
+/-- Block-diagonal local maps restrict both branches of a direct sum simultaneously. -/
+theorem Restricts.directSum {X Y U V : PartyTensor K J} (h : Restricts X Y) (k : Restricts U V) :
+    Restricts (X.directSum U) (Y.directSum V)
 ```
 
 ```lean
@@ -28470,6 +28788,102 @@ def cutEquiv (C : Finset J) (d : J → ℕ) :
 ```
 
 ```lean
+abbrev RecordCut (C S : Finset J) (q : ℕ)
+```
+
+```lean
+/-- Canonical global basis multi-index of `PartyTensor.sharedRecord S q` encoding classical pointer
+value `a : Fin q` at every site `j ∈ S` (and `0 : Fin 1` off `S`). -/
+def recordBasisIdx (S : Finset J) {q : ℕ} (a : Fin q) (j : J) :
+    Fin ((recordDim S q) j)
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+@[simp]
+```
+
+```lean
+lemma recordBasisIdx_val_of_mem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∈ S) :
+    (recordBasisIdx S a j).1 = a.1
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+@[simp]
+```
+
+```lean
+lemma recordBasisIdx_val_of_notMem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∉ S) :
+    (recordBasisIdx S a j).1 = 0
+```
+
+```lean
+/-- Whenever `S` is nonempty, distinct pointer values `a ≠ b` map to distinct global basis indices. -/
+theorem recordBasisIdx_injective {S : Finset J} (hS : S.Nonempty) {q : ℕ} :
+    Function.Injective (recordBasisIdx S (q := q))
+```
+
+```lean
+/-- Every summand of `(PartyTensor.sharedRecord (K := K) S q).coeff α` is the indicator of
+`α = recordBasisIdx S a`. -/
+theorem sharedRecord_coeff_eq_sum_recordBasisIdx {K : Type*} [CommSemiring K] (S : Finset J) (q : ℕ)
+    (α : ∀ j : J, Fin ((recordDim S q) j)) :
+    (PartyTensor.sharedRecord (K := K) S q).coeff α =
+      ∑ a : Fin q, if α = recordBasisIdx S a then 1 else 0
+```
+
+```lean
+/-- Restriction of `recordBasisIdx S a` to any party subset / cut `C : Finset J`. -/
+def cutBasisIdx (C S : Finset J) {q : ℕ} (a : Fin q) :
+    RecordCut C S q
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+@[simp]
+```
+
+```lean
+lemma cutBasisIdx_val_of_mem {C S : Finset J} {q : ℕ} (a : Fin q)
+    (j : C) (hjS : j.1 ∈ S) :
+    (cutBasisIdx C S a j).1 = a.1
+```
+
+```lean
+/-- Splitting `recordBasisIdx S a` across `(I, complCut I)` via `mergeCutIndex` factors into exact
+agreement on `I` and on `complCut I`. -/
+theorem mergeCutIndex_eq_recordBasisIdx_iff (I S : Finset J) {q : ℕ} (a : Fin q)
+    (r : CutIndex I (recordDim S q))
+    (c : CutIndex (complCut I) (recordDim S q)) :
+    mergeCutIndex I r c = recordBasisIdx S a ↔
+      r = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a
+```
+
+```lean
+/-- If `S ∩ C` is nonempty (at least one site in `C` holds the record), `cutBasisIdx C S` embeds
+`Fin q` injectively into computational basis states of `C`. -/
+theorem cutBasisIdx_injective {C S : Finset J} (hSC : (S ∩ C).Nonempty) {q : ℕ} :
+    Function.Injective (cutBasisIdx C S (q := q))
+```
+
+```lean
+/-- If `S \ I` is nonempty (at least one record copy resides in the environment `Iᶜ`), the
+environment pointer states `cutBasisIdx (complCut I) S a` are mutually distinct (hence orthogonal). -/
+theorem cutBasisIdx_compl_injective {S I : Finset J} (hEnv : (S \ I).Nonempty) {q : ℕ} :
+    Function.Injective (cutBasisIdx (complCut I) S (q := q))
+```
+
+```lean
 /-- Bipartite entanglement-cut flattening matrix of `T` across `(C, Cᶜ)`. -/
 def flatteningMatrix (C : Finset J) (T : PartyTensor K J) :
     Matrix (CutIndex C T.dim) (CutIndex (complCut C) T.dim) K
@@ -28481,7 +28895,7 @@ noncomputable def flatteningRank (C : Finset J) (T : PartyTensor K J) : ℝ
 ```
 
 ```lean
-theorem flatteningRank_zero {C : Finset J} (hC : C.Nonempty) :
+theorem flatteningRank_zero (C : Finset J) :
     flatteningRank (K := K) C PartyTensor.zero = 0
 ```
 
@@ -28533,12 +28947,6 @@ noncomputable def flatteningSpectralPoint (C : Finset J)
 ```
 
 ```lean
-theorem flatteningRank_isSpectralPoint {C : Finset J}
-    (hC : C.Nonempty) (hCc : Cᶜ.Nonempty) :
-    ∃ F : SpectralPoint K J, ∀ T, F T = flatteningRank C T
-```
-
-```lean
 /-- When a cut `C` separates endpoints `a ∈ C` and `b ∉ C`, the $q$-level wire `wire a b q` has
 entanglement-cut rank `q` (corollary of `flatteningRank_sharedRecord_of_split` for `S = {a, b}`). -/
 theorem flatteningRank_wire_of_sep_left {C : Finset J} {a b : J}
@@ -28553,11 +28961,20 @@ theorem flatteningRank_wire_of_sep_right {C : Finset J} {a b : J}
 ```
 
 ```lean
-/-- When a nontrivial cut `(C, Cᶜ)` does not separate `a` and `b`, the $q$-level wire ($q \ge 1$)
-has entanglement-cut rank `1`. -/
-theorem flatteningRank_wire_of_unsep {C : Finset J} (_ : C.Nonempty) (_ : Cᶜ.Nonempty)
-    {a b : J} (hunsep : (a ∈ C ∧ b ∈ C) ∨ (a ∉ C ∧ b ∉ C)) {q : ℕ} (hq : 1 ≤ q) :
+theorem flatteningRank_sharedRecord_of_unsep {C S : Finset J} (hS : S.Nonempty)
+    (h : S ⊆ C ∨ Disjoint C S) {q : ℕ} (hq : 1 ≤ q) :
+    flatteningRank (K := K) C (PartyTensor.sharedRecord S q) = 1
+```
+
+```lean
+theorem flatteningRank_wire_of_unsep {C : Finset J} {a b : J}
+    (h : (a ∈ C ∧ b ∈ C) ∨ (a ∉ C ∧ b ∉ C)) {q : ℕ} (hq : 1 ≤ q) :
     flatteningRank (K := K) C (PartyTensor.wire a b q) = 1
+```
+
+```lean
+theorem flatteningRank_wire_two (C : Finset J) (a b : J) :
+    flatteningRank (K := K) C (PartyTensor.wire a b 2) = if (a ∈ C ↔ b ∈ C) then 1 else 2
 ```
 
 ```lean
@@ -28637,6 +29054,30 @@ noncomputable def recordPrice (F : SpectralPoint K J) (S : Finset J) : ℝ
 ```
 
 ```lean
+@[simp] theorem price_one (F : SpectralPoint K J) : price F PartyTensor.one = 0
+```
+
+```lean
+theorem price_scale [Nonempty J] (F : SpectralPoint K J) {k : K} (hk : k ≠ 0) (T : PartyTensor K J) :
+    price F (PartyTensor.scale k T) = price F T
+```
+
+```lean
+theorem price_tensorProd (F : SpectralPoint K J) {X Y : PartyTensor K J}
+    (hx : F X ≠ 0) (hy : F Y ≠ 0) :
+    price F (X.tensorProd Y) = price F X + price F Y
+```
+
+```lean
+theorem price_mono (F : SpectralPoint K J) {X Y : PartyTensor K J}
+    (hx : 0 < F X) (h : X.Restricts Y) : price F X ≤ price F Y
+```
+
+```lean
+@[simp] theorem recordPrice_univ (F : SpectralPoint K J) : recordPrice F univ = 1
+```
+
+```lean
 lemma one_le_spectral_sharedRecord (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) {q : ℕ} (hq : 1 ≤ q) :
     1 ≤ F (PartyTensor.sharedRecord S q)
@@ -28646,6 +29087,11 @@ lemma one_le_spectral_sharedRecord (F : SpectralPoint K J) {S : Finset J}
 lemma pos_spectral_sharedRecord (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) {q : ℕ} (hq : 1 ≤ q) :
     0 < F (PartyTensor.sharedRecord S q)
+```
+
+```lean
+theorem recordPrice_mono (F : SpectralPoint K J) {S T : Finset J} (hS : S.Nonempty) (h : S ⊆ T) :
+    recordPrice F S ≤ recordPrice F T
 ```
 
 ```lean
@@ -28705,8 +29151,8 @@ theorem recordPrice_insert_le (F : SpectralPoint K J) {S : Finset J} {a : J}
 already-reached vertex `u`. -/
 inductive IsBroadcastTree (root : J) : List (J × J) → Finset J → Prop
   | nil : IsBroadcastTree root [] {root}
-  | snoc {edges : List (J × J)} {S : Finset J} {u v : J} :
-      IsBroadcastTree root edges S → u ∈ S → IsBroadcastTree root (edges ++ [(u, v)]) (insert v S)
+  | cons {edges : List (J × J)} {S : Finset J} {u v : J} :
+      IsBroadcastTree root edges S → u ∈ S → v ∉ S → IsBroadcastTree root ((u,v) :: edges) (insert v S)
 ```
 
 ```lean
@@ -28718,10 +29164,29 @@ theorem recordPrice_le_sum_tree (F : SpectralPoint K J) {root : J}
 ```
 
 ```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem IsBroadcastTree.star (a : J) (leaves : List J) (hn : leaves.Nodup) (ha : a ∉ leaves) :
+    IsBroadcastTree a (leaves.map (Prod.mk a)) (insert a leaves.toFinset)
+```
+
+```lean
+theorem recordPrice_le_sum_star (F : SpectralPoint K J) {S : Finset J} {a : J} (ha : a ∈ S) :
+    recordPrice F S ≤ ∑ b ∈ S.erase a, wireDist F a b
+```
+
+```lean
 lemma spectral_sharedRecord_mul (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) (q₁ q₂ : ℕ) :
     F (PartyTensor.sharedRecord S (q₁ * q₂)) =
       F (PartyTensor.sharedRecord S q₁) * F (PartyTensor.sharedRecord S q₂)
+```
+
+```lean
+lemma spectral_sharedRecord_one (F : SpectralPoint K J) {S : Finset J} (hS : S.Nonempty) :
+    F (PartyTensor.sharedRecord S 1) = 1
 ```
 
 ```lean
@@ -29144,8 +29609,15 @@ def descR (N : T → ℝ) (Q : T → T → ℝ) (k : ℕ) : T → ℝ
 ```
 
 ```lean
-/-- `descR` satisfies the recursion of `desc`. -/
 theorem descR_succ (k : ℕ) (s : T) : descR N Q (k + 1) s = N s * ∑ t, Q s t * descR N Q k t
+```
+
+```lean
+/-- Finite reproduction and mutation weights give the same descendant counts in the
+extended nonnegative and real mean processes. -/
+theorem desc_toReal {N : T → ℝ≥0∞} {Q : T → T → ℝ≥0∞} (hN : ∀ s, N s ≠ ⊤)
+    (hQ : ∀ s t, Q s t ≠ ⊤) (k : ℕ) : (∀ s, desc N Q k s ≠ ⊤) ∧
+      ∀ s, (desc N Q k s).toReal = descR (fun t => (N t).toReal) (fun s t => (Q s t).toReal) k s
 ```
 
 ```lean
@@ -29170,6 +29642,18 @@ theorem tendsto_ancestorLawR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
 ```
 
 ```lean
+/-- The descendant-weighted ancestor law for the original mean process with finite data
+converges jointly in the two generation depths to the ancestral Perron distribution. -/
+theorem tendsto_ancestorLaw [Nonempty T] {N : T → ℝ≥0∞} {Q : T → T → ℝ≥0∞} {m₀ : T → ℝ≥0∞}
+    (hN : ∀ s, N s ≠ ⊤) (hQ : ∀ s t, Q s t ≠ ⊤) (hm : ∀ s, m₀ s ≠ ⊤) (hm0 : m₀ ≠ 0)
+    (hM : (meanMatrix (fun s => (N s).toReal) (fun s t => (Q s t).toReal)).IsPrimitive)
+    (h : (meanMatrix (fun s => (N s).toReal) (fun s t => (Q s t).toReal)).IsPerronTriple r v w)
+    (s : T) :
+    Tendsto (fun p : ℕ × ℕ => ancestorLaw N Q m₀ p.1 p.2 s) (atTop ×ˢ atTop)
+      (𝓝 (ENNReal.ofReal (w s * v s)))
+```
+
+```lean
 /-- A stochastic mutation kernel `Q` with mutation rate at most `ε`: nonnegative entries, rows
 summing to `1`, and diagonal retention at least `1 - ε`. -/
 structure IsSmallMutation (ε : ℝ) (Q : T → T → ℝ) : Prop where
@@ -29179,19 +29663,9 @@ structure IsSmallMutation (ε : ℝ) (Q : T → T → ℝ) : Prop where
 ```
 
 ```lean
-/-- A small-mutation step `(Q, r, v, w)` for fitness `N` at mutation scale `ε`: `Q` satisfies
-`IsSmallMutation ε Q`, and `meanMatrix N Q` is primitive with Perron triple `(r, v, w)`. -/
-structure IsMetastableStep (N : T → ℝ) (ε : ℝ) (Q : T → T → ℝ) (r : ℝ) (v w : T → ℝ) : Prop
-    extends IsSmallMutation ε Q where
-  primitive : (meanMatrix N Q).IsPrimitive
-  perron : (meanMatrix N Q).IsPerronTriple r v w
-```
-
-```lean
 /-- **Bounds on the Perron root**: with mutation rate at most `ε`, the growth rate lies between
 `(1 - ε) N s` (for every type `s`) and `max N`. -/
-theorem perronRoot_bounds [Nonempty T] (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
-    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+theorem perronRoot_bounds [Nonempty T] (hN : ∀ s, 0 ≤ N s) (hQ : IsSmallMutation ε Q)
     (h : (meanMatrix N Q).IsPerronTriple r v w) :
     (∀ s, (1 - ε) * N s ≤ r) ∧ r ≤ univ.sup' univ_nonempty N
 ```
@@ -29200,8 +29674,7 @@ theorem perronRoot_bounds [Nonempty T] (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0
 /-- **Mutation–selection balance.** If every universe keeps its parent's type with probability
 at least `1 - ε`, then the stationary law `w / ∑ w` puts mass at most `ε r / (r - N t)` on every
 type `t` less fit than the growth rate `r`. -/
-theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
-    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ : IsSmallMutation ε Q)
     (h : (meanMatrix N Q).IsPerronTriple r v w) {t : T} (ht : N t < r) :
     w t / ∑ s, w s ≤ ε * r / (r - N t)
 ```
@@ -29209,8 +29682,7 @@ theorem left_div_sum_le (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
 ```lean
 /-- **Mutation–selection balance, in terms of fitness only.** If `N t < (1 - ε) N t'` for some
 type `t'`, the stationary mass of `t` is at most `ε (1 - ε) N t' / ((1 - ε) N t' - N t)`. -/
-theorem left_div_sum_le_of_lt (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
-    (hQ1 : ∀ s, ∑ t, Q s t = 1) (hε : ∀ s, 1 - ε ≤ Q s s)
+theorem left_div_sum_le_of_lt (hN : ∀ s, 0 ≤ N s) (hQ : IsSmallMutation ε Q)
     (h : (meanMatrix N Q).IsPerronTriple r v w) {t t' : T} (htt' : N t < (1 - ε) * N t') :
     w t / ∑ s, w s ≤ ε * ((1 - ε) * N t') / ((1 - ε) * N t' - N t)
 ```
@@ -29814,13 +30286,123 @@ theorem canonical_multitypeGW {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment 
 ```
 
 ```lean
-/-- Centered step variance identity on `CanonicalGW`: for any deterministic `z : T → ℕ`,
-`E[(∑_{s, k < z s} (ξ_{n,s,k,t} - M s t))²] = ∑ s, z s * Var_{p s}(c t)`. -/
-theorem canonical_step_centered_sq (p : T → PMF (T → ℕ)) (hp2 : HasSecondMoment p)
-    (n : ℕ) (t : T) (z : T → ℕ) :
-    ∫ ω, (∑ s, ∑ k ∈ range (z s),
-        ((gwOffspring (n, s, k) ω t : ℝ) - offspringMean p s t)) ^ 2 ∂(gwMeasure p) =
-      ∑ s, (z s : ℝ) * ∫ c, ((c t : ℝ) - offspringMean p s t) ^ 2 ∂(p s).toMeasure
+/-- Additive step functional `∑ s, ∑ k < gwZ z₀ n ω s, φ s (gwOffspring (n, s, k) ω)` on `GWSpc T`.
+-/
+def gwStepSum (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ) (n : ℕ) (ω : GWSpc T) : ℝ
+```
+
+```lean
+omit [DecidableEq T] in
+```
+
+```lean
+theorem measurable_gwStepSum_filt (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ) (n : ℕ) :
+    Measurable[gwFiltration T (n + 1)] (gwStepSum φ z₀ n)
+```
+
+```lean
+omit [DecidableEq T] in
+```
+
+```lean
+theorem measurable_gwStepSum (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ) (n : ℕ) :
+    Measurable (gwStepSum φ z₀ n)
+```
+
+```lean
+/-- Integrability of a nonnegative `gwStepSum` via `lintegral_gw_disintegrate`. -/
+theorem integrable_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_nn : ∀ s c, 0 ≤ φ s c)
+    (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure) (z₀ : T → ℕ) (n : ℕ) :
+    Integrable (gwStepSum φ z₀ n) (gwMeasure p)
+```
+
+```lean
+/-- Expectation of a nonnegative `gwStepSum` via `lintegral_gw_disintegrate`. -/
+theorem integral_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_nn : ∀ s c, 0 ≤ φ s c)
+    (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure) (z₀ : T → ℕ) (n : ℕ) :
+    ∫ ω, gwStepSum φ z₀ n ω ∂(gwMeasure p) =
+      ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) * ∫ c, φ s c ∂(p s).toMeasure
+```
+
+```lean
+/-- Fixed-population variance identity for centered i.i.d. offspring sums on `GWSpc T`. -/
+theorem integral_gwStepSum_centered_det_sq {p : T → PMF (T → ℕ)}
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (n : ℕ) (z : T → ℕ) :
+    let φc : T → (T → ℕ) → ℝ
+```
+
+```lean
+/-- Conditional expectation of a centered offspring step sum given `gwFiltration T n` is `0`. -/
+theorem condExp_gwStepSum_centered_eq_zero {p : T → PMF (T → ℕ)}
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ)
+    (h1_int : Integrable (gwStepSum (fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure) z₀ n)
+      (gwMeasure p)) :
+    (gwMeasure p)[gwStepSum (fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure) z₀ n |
+      gwFiltration T n] =ᵐ[gwMeasure p] 0
+```
+
+```lean
+omit [DecidableEq T] in
+```
+
+```lean
+theorem lintegral_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ) :
+    let φc : T → (T → ℕ) → ℝ
+```
+
+```lean
+/-- Square-integrability of a centered `gwStepSum`. -/
+theorem integrable_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ) :
+    let φc : T → (T → ℕ) → ℝ
+```
+
+```lean
+/-- $L^1$ integrability of a centered `gwStepSum`. -/
+theorem integrable_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ) :
+    let φc : T → (T → ℕ) → ℝ
+```
+
+```lean
+/-- $L^2$ second-moment upper bound for a centered `gwStepSum`. -/
+theorem integral_sq_gwStepSum_centered_le {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ) :
+    let φc : T → (T → ℕ) → ℝ
+```
+
+```lean
+theorem integral_sum_Ico_sq_of_condExp_zero {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {ℱ : Filtration ℕ mΩ} {P : Measure Ω} [IsProbabilityMeasure P] {d : ℕ → Ω → ℝ}
+    (hd_sm : ∀ k, StronglyMeasurable[ℱ (k + 1)] (d k))
+    (hd_sq : ∀ k, Integrable (fun ω => (d k ω) ^ 2) P)
+    (hd_int : ∀ k, Integrable (d k) P)
+    (hd_ce : ∀ k, P[d k | ℱ k] =ᵐ[P] 0) {n m : ℕ} (hnm : n ≤ m) :
+    ∫ ω, (∑ k ∈ Finset.Ico n m, d k ω) ^ 2 ∂P =
+      ∑ k ∈ Finset.Ico n m, ∫ ω, (d k ω) ^ 2 ∂P
+```
+
+```lean
+theorem ae_tendsto_zero_of_summable_integral_nonneg {Ω : Type*} [MeasurableSpace Ω]
+    {P : Measure Ω} {f : ℕ → Ω → ℝ}
+    (hf_meas : ∀ n, Measurable (f n)) (hf_nn : ∀ n ω, 0 ≤ f n ω)
+    (hf_int : ∀ n, Integrable (f n) P)
+    (hsum : Summable fun n => ∫ ω, f n ω ∂P) :
+    ∀ᵐ ω ∂P, Tendsto (fun n => f n ω) atTop (𝓝 0)
 ```
 
 ```lean
@@ -29864,14 +30446,6 @@ theorem integral_succ (hZ : MultitypeGW T Z ℱ P M) (n : ℕ) (t : T) :
 /-- **Unconditional mean evolution**: `(fun t => E[Z n t]) = (fun s => E[Z 0 s]) ᵥ* M ^ n`. -/
 theorem integral_Z_eq_vecMul (hZ : MultitypeGW T Z ℱ P M) (n : ℕ) :
     (fun t => ∫ ω, (Z n ω t : ℝ) ∂P) = (fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) ᵥ* M ^ n
-```
-
-```lean
-/-- **Direct bridge to `CosmologicalSelection.genR`**: when `M = meanMatrix N Q`, the expected
-type vector at generation `n` equals `genR N Q (E[Z 0]) n`. -/
-theorem integral_Z_eq_genR {N : T → ℝ} {Q : T → T → ℝ}
-    (hZ : MultitypeGW T Z ℱ P (meanMatrix N Q)) (n : ℕ) :
-    (fun t => ∫ ω, (Z n ω t : ℝ) ∂P) = genR N Q (fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) n
 ```
 
 ```lean
@@ -29931,6 +30505,24 @@ noncomputable def perronMartingale {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (
 /-- Almost-sure limit `W_∞ = ℱ.limitProcess (perronMartingale Z r v) P`. -/
 noncomputable def perronLimit {Ω : Type*} [mΩ : MeasurableSpace Ω] (Z : ℕ → Ω → T → ℕ)
     (ℱ : Filtration ℕ mΩ) (P : Measure Ω) (r : ℝ) (v : T → ℝ) : Ω → ℝ
+```
+
+```lean
+/-- Pairing the expected offspring vector with the right Perron vector multiplies
+the parental reproductive value by the Perron root. -/
+theorem sum_vecMul_mul_right_eq {M : Matrix T T ℝ} {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (x : T → ℝ) :
+    ∑ t, (∑ s, x s * M s t) * v t = r * ∑ s, x s * v s
+```
+
+```lean
+/-- Fatou transfers a uniform integral bound for a continuous real observable to an
+almost-sure limit. Taking the positive part permits signed observables. -/
+theorem lintegral_ofReal_ae_tendsto_le {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω}
+    {X : ℕ → Ω → ℝ} {Y : Ω → ℝ} (φ : ℝ → ℝ) (hφ : Continuous φ)
+    (hmeas : ∀ n, AEMeasurable (X n) P) (hlim : ∀ᵐ ω ∂P, Tendsto (fun n => X n ω) atTop (𝓝 (Y ω)))
+    {B : ℝ≥0∞} (hb : ∀ n, ∫⁻ ω, ENNReal.ofReal (φ (X n ω)) ∂P ≤ B) :
+    ∫⁻ ω, ENNReal.ofReal (φ (Y ω)) ∂P ≤ B
 ```
 
 ```lean
@@ -30019,6 +30611,94 @@ a martingale with constant expectation `E[W_n] = E[W_0]`, yet `W_∞ = 0` almost
 theorem perronLimit_ae_eq_zero_of_lt_one [Nonempty T] (hZ : MultitypeGW T Z ℱ P M)
     {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr1 : r < 1) :
     perronLimit Z ℱ P r v =ᵐ[P] 0 ∧ ∫ ω, perronLimit Z ℱ P r v ω ∂P = 0
+```
+
+```lean
+/-- Transverse remainder `R n ω t = (Z n ω t : ℝ) / r ^ n - W n ω * w t`. -/
+noncomputable def ksRemainder {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (r : ℝ) (v w : T → ℝ)
+    (n : ℕ) (ω : Ω) (t : T) : ℝ
+```
+
+```lean
+/-- Scaled step noise `Δ n ω t = (Z (n+1) ω t - ∑ s, Z n ω s * M s t) / r ^ (n+1)`. -/
+noncomputable def ksDelta {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (M : Matrix T T ℝ) (r : ℝ)
+    (n : ℕ) (ω : Ω) (t : T) : ℝ
+```
+
+```lean
+/-- The Perron martingale increment is the reproductive value of the scaled offspring innovation. -/
+theorem perronMartingale_succ_sub {Ω : Type*} {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (Z : ℕ → Ω → T → ℕ) (n : ℕ) (ω : Ω) :
+    perronMartingale Z r v (n + 1) ω - perronMartingale Z r v n ω = ksDelta Z M r n ω ⬝ᵥ v
+```
+
+```lean
+/-- Projected step noise `δ n ω t = Δ n ω t - (Δ n ω ⬝ᵥ v) * w t`. -/
+noncomputable def ksProjDelta {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (M : Matrix T T ℝ)
+    (r : ℝ) (v w : T → ℝ) (n : ℕ) (ω : Ω) (t : T) : ℝ
+```
+
+```lean
+/-- Exact linear recursion `R (n + 1) ω = r⁻¹ • (R n ω ᵥ* (M - r • v wᵀ)) + δ n ω`. -/
+theorem ksRemainder_succ {Ω : Type*} (Z : ℕ → Ω → T → ℕ) {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (n : ℕ) (ω : Ω) :
+    ksRemainder Z r v w (n + 1) ω =
+      r⁻¹ • (ksRemainder Z r v w n ω ᵥ* (M - r • vecMulVec v w)) +
+        ksProjDelta Z M r v w n ω
+```
+
+```lean
+/-- Duhamel formula for `ksRemainder`:
+`R n ω = (r ^ n)⁻¹ • (R 0 ω ᵥ* B ^ n) + ∑ k ∈ range n, (r ^ (n - 1 - k))⁻¹ • (δ k ω ᵥ* B ^ (n - 1 - k))`. -/
+theorem ksRemainder_duhamel {Ω : Type*} (Z : ℕ → Ω → T → ℕ) {r : ℝ} {v w : T → ℝ}
+    (htr : M.IsPerronTriple r v w) (n : ℕ) (ω : Ω) :
+    ksRemainder Z r v w n ω =
+      (r ^ n)⁻¹ • (ksRemainder Z r v w 0 ω ᵥ* (M - r • vecMulVec v w) ^ n) +
+        ∑ k ∈ range n, (r ^ (n - 1 - k))⁻¹ •
+          (ksProjDelta Z M r v w k ω ᵥ* (M - r • vecMulVec v w) ^ (n - 1 - k))
+```
+
+```lean
+/-- Convolution of two geometric bounds is geometric: for `0 ≤ ρ ≤ μ < γ < 1` and `0 ≤ r⁻¹ ≤ γ`,
+`∑ k ∈ range n, ρ ^ (n - 1 - k) * (r⁻¹) ^ k ≤ (1 / (1 - μ / γ)) * γ ^ (n - 1)` (`1 ≤ n`). -/
+theorem geom_conv_le_geom {ρ r_inv μ γ : ℝ} (hρ0 : 0 ≤ ρ) (hr0 : 0 ≤ r_inv)
+    (hρμ : ρ ≤ μ) (hrγ : r_inv ≤ γ) (hμγ : μ < γ) (hγ0 : 0 < γ) {n : ℕ} (hn : 1 ≤ n) :
+    ∑ k ∈ range n, ρ ^ (n - 1 - k) * r_inv ^ k ≤
+      (1 / (1 - μ / γ)) * γ ^ (n - 1)
+```
+
+```lean
+/-- Pointwise $\ell^1$ bound on the projected step noise `ksProjDelta` in terms of `ksDelta`. -/
+theorem ksProjDelta_abs_sum_le [Nonempty T] {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (k : ℕ) (ω : Ω) :
+    ∑ s, |ksProjDelta Z M r v w k ω s| ≤
+      (1 + (∑ s, w s) * univ.sup' univ_nonempty v) * ∑ s, |ksDelta Z M r k ω s|
+```
+
+```lean
+/-- Pointwise Duhamel contraction bound on `|ksRemainder Z r v w n ω t|` from an entrywise bound
+`|((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m`. -/
+theorem ksRemainder_abs_le {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w)
+    {CB θ : ℝ} (hBpow : ∀ m s u, |((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m)
+    (n : ℕ) (ω : Ω) (t : T) :
+    |ksRemainder Z r v w n ω t| ≤
+      CB * (θ / r) ^ n * (∑ s, |ksRemainder Z r v w 0 ω s|) +
+        CB * ∑ k ∈ range n, (θ / r) ^ (n - 1 - k) * (∑ s, |ksProjDelta Z M r v w k ω s|)
+```
+
+```lean
+/-- Pointwise quadratic Duhamel bound on `(ksRemainder Z r v w n ω t) ^ 2` via weighted
+Cauchy–Schwarz. -/
+theorem ksRemainder_sq_le {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w)
+    {CB θ : ℝ} (hθ0 : 0 ≤ θ) (hθr : θ < r)
+    (hBpow : ∀ m s u, |((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m)
+    (n : ℕ) (ω : Ω) (t : T) :
+    (ksRemainder Z r v w n ω t) ^ 2 ≤
+      2 * CB ^ 2 * ((θ / r) ^ 2) ^ n * (∑ s, |ksRemainder Z r v w 0 ω s|) ^ 2 +
+        (2 * CB ^ 2 * (1 / (1 - θ / r))) *
+          ∑ k ∈ range n, (θ / r) ^ (n - 1 - k) * (∑ s, |ksProjDelta Z M r v w k ω s|) ^ 2
 ```
 
 ```lean
@@ -30114,87 +30794,6 @@ theorem measureReal_perronLimit_pos_ge [Nonempty T] (hB : BoundedVarianceGW T Z 
 ```
 
 ```lean
-/-- Transverse remainder `R n ω t = (Z n ω t : ℝ) / r ^ n - W n ω * w t`. -/
-noncomputable def ksRemainder {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (r : ℝ) (v w : T → ℝ)
-    (n : ℕ) (ω : Ω) (t : T) : ℝ
-```
-
-```lean
-/-- Scaled step noise `Δ n ω t = (Z (n+1) ω t - ∑ s, Z n ω s * M s t) / r ^ (n+1)`. -/
-noncomputable def ksDelta {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (M : Matrix T T ℝ) (r : ℝ)
-    (n : ℕ) (ω : Ω) (t : T) : ℝ
-```
-
-```lean
-/-- Projected step noise `δ n ω t = Δ n ω t - (Δ n ω ⬝ᵥ v) * w t`. -/
-noncomputable def ksProjDelta {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (M : Matrix T T ℝ)
-    (r : ℝ) (v w : T → ℝ) (n : ℕ) (ω : Ω) (t : T) : ℝ
-```
-
-```lean
-/-- Exact linear recursion `R (n + 1) ω = r⁻¹ • (R n ω ᵥ* (M - r • v wᵀ)) + δ n ω`. -/
-theorem ksRemainder_succ {Ω : Type*} (Z : ℕ → Ω → T → ℕ) {r : ℝ} {v w : T → ℝ}
-    (htr : M.IsPerronTriple r v w) (n : ℕ) (ω : Ω) :
-    ksRemainder Z r v w (n + 1) ω =
-      r⁻¹ • (ksRemainder Z r v w n ω ᵥ* (M - r • vecMulVec v w)) +
-        ksProjDelta Z M r v w n ω
-```
-
-```lean
-/-- Duhamel formula for `ksRemainder`:
-`R n ω = (r ^ n)⁻¹ • (R 0 ω ᵥ* B ^ n) + ∑ k ∈ range n, (r ^ (n - 1 - k))⁻¹ • (δ k ω ᵥ* B ^ (n - 1 - k))`. -/
-theorem ksRemainder_duhamel {Ω : Type*} (Z : ℕ → Ω → T → ℕ) {r : ℝ} {v w : T → ℝ}
-    (htr : M.IsPerronTriple r v w) (n : ℕ) (ω : Ω) :
-    ksRemainder Z r v w n ω =
-      (r ^ n)⁻¹ • (ksRemainder Z r v w 0 ω ᵥ* (M - r • vecMulVec v w) ^ n) +
-        ∑ k ∈ range n, (r ^ (n - 1 - k))⁻¹ •
-          (ksProjDelta Z M r v w k ω ᵥ* (M - r • vecMulVec v w) ^ (n - 1 - k))
-```
-
-```lean
-/-- Convolution of two geometric bounds is geometric: for `0 ≤ ρ ≤ μ < γ < 1` and `0 ≤ r⁻¹ ≤ γ`,
-`∑ k ∈ range n, ρ ^ (n - 1 - k) * (r⁻¹) ^ k ≤ (1 / (1 - μ / γ)) * γ ^ (n - 1)` (`1 ≤ n`). -/
-theorem geom_conv_le_geom {ρ r_inv μ γ : ℝ} (hρ0 : 0 ≤ ρ) (hr0 : 0 ≤ r_inv)
-    (hρμ : ρ ≤ μ) (hrγ : r_inv ≤ γ) (hμγ : μ < γ) (hγ0 : 0 < γ) {n : ℕ} (hn : 1 ≤ n) :
-    ∑ k ∈ range n, ρ ^ (n - 1 - k) * r_inv ^ k ≤
-      (1 / (1 - μ / γ)) * γ ^ (n - 1)
-```
-
-```lean
-/-- Pointwise $\ell^1$ bound on the projected step noise `ksProjDelta` in terms of `ksDelta`. -/
-theorem ksProjDelta_abs_sum_le [Nonempty T] {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (k : ℕ) (ω : Ω) :
-    ∑ s, |ksProjDelta Z M r v w k ω s| ≤
-      (1 + (∑ s, w s) * univ.sup' univ_nonempty v) * ∑ s, |ksDelta Z M r k ω s|
-```
-
-```lean
-/-- Pointwise Duhamel contraction bound on `|ksRemainder Z r v w n ω t|` from an entrywise bound
-`|((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m`. -/
-theorem ksRemainder_abs_le {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w)
-    {CB θ : ℝ} (hBpow : ∀ m s u, |((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m)
-    (n : ℕ) (ω : Ω) (t : T) :
-    |ksRemainder Z r v w n ω t| ≤
-      CB * (θ / r) ^ n * (∑ s, |ksRemainder Z r v w 0 ω s|) +
-        CB * ∑ k ∈ range n, (θ / r) ^ (n - 1 - k) * (∑ s, |ksProjDelta Z M r v w k ω s|)
-```
-
-```lean
-/-- Pointwise quadratic Duhamel bound on `(ksRemainder Z r v w n ω t) ^ 2` via weighted
-Cauchy–Schwarz. -/
-theorem ksRemainder_sq_le {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w)
-    {CB θ : ℝ} (hθ0 : 0 ≤ θ) (hθr : θ < r)
-    (hBpow : ∀ m s u, |((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m)
-    (n : ℕ) (ω : Ω) (t : T) :
-    (ksRemainder Z r v w n ω t) ^ 2 ≤
-      2 * CB ^ 2 * ((θ / r) ^ 2) ^ n * (∑ s, |ksRemainder Z r v w 0 ω s|) ^ 2 +
-        (2 * CB ^ 2 * (1 / (1 - θ / r))) *
-          ∑ k ∈ range n, (θ / r) ^ (n - 1 - k) * (∑ s, |ksProjDelta Z M r v w k ω s|) ^ 2
-```
-
-```lean
 omit [DecidableEq T] [IsProbabilityMeasure P] in
 ```
 
@@ -30265,6 +30864,15 @@ theorem ae_tendsto_proportions_on_pos [Nonempty T] (hB : BoundedVarianceGW T Z �
     ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ t : T,
       Tendsto (fun n => (Z n ω t : ℝ) / ∑ s, (Z n ω s : ℝ)) atTop
         (𝓝 (w t / ∑ s, w s))
+```
+
+```lean
+/-- Positive mass of a positive Perron limit implies positive survival probability. -/
+theorem extinctProb_lt_one_of_measureReal_perronLimit_pos {p : T → PMF (T → ℕ)}
+    (hp : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (s : T)
+    (hpos : 0 < (gwMeasure p).real {ω | 0 < perronLimit (gwZ (Pi.single s 1))
+      (gwFiltration T) (gwMeasure p) r v ω}) : extinctProb p s < 1
 ```
 
 ```lean
@@ -30348,11 +30956,6 @@ theorem HasFirstMoment.summable_offspringSize {p : T → PMF (T → ℕ)} (hp1 :
 /-- Finite second moments imply `HasLLogLMoment` (`0 ≤ x log(max 1 x) ≤ x²`). -/
 theorem HasSecondMoment.hasLLogLMoment {p : T → PMF (T → ℕ)} (hp2 : HasSecondMoment p) :
     HasLLogLMoment p
-```
-
-```lean
-theorem ennreal_tsum_finsetSum {ι β : Type*} (s : Finset ι) (f : β → ι → ℝ≥0∞) :
-    (∑' b, ∑ i ∈ s, f b i) = ∑ i ∈ s, ∑' b, f b i
 ```
 
 ```lean
@@ -30440,114 +31043,6 @@ theorem tendsto_llogLDefect_zero {p : T → PMF (T → ℕ)} (hL : HasLLogLMomen
 ```
 
 ```lean
-/-- Additive step functional `∑ s, ∑ k < gwZ z₀ n ω s, φ s (gwOffspring (n, s, k) ω)` on `GWSpc T`.
--/
-def gwStepSum (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ) (n : ℕ) (ω : GWSpc T) : ℝ
-```
-
-```lean
-omit [DecidableEq T] in
-```
-
-```lean
-theorem measurable_gwStepSum_filt (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ) (n : ℕ) :
-    Measurable[gwFiltration T (n + 1)] (gwStepSum φ z₀ n)
-```
-
-```lean
-omit [DecidableEq T] in
-```
-
-```lean
-theorem measurable_gwStepSum (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ) (n : ℕ) :
-    Measurable (gwStepSum φ z₀ n)
-```
-
-```lean
-/-- Integrability of a nonnegative `gwStepSum` via `lintegral_gw_disintegrate`. -/
-theorem integrable_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
-    {φ : T → (T → ℕ) → ℝ} (hφ_nn : ∀ s c, 0 ≤ φ s c)
-    (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure) (z₀ : T → ℕ) (n : ℕ) :
-    Integrable (gwStepSum φ z₀ n) (gwMeasure p)
-```
-
-```lean
-/-- Expectation of a nonnegative `gwStepSum` via `lintegral_gw_disintegrate`. -/
-theorem integral_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
-    {φ : T → (T → ℕ) → ℝ} (hφ_nn : ∀ s c, 0 ≤ φ s c)
-    (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure) (z₀ : T → ℕ) (n : ℕ) :
-    ∫ ω, gwStepSum φ z₀ n ω ∂(gwMeasure p) =
-      ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) * ∫ c, φ s c ∂(p s).toMeasure
-```
-
-```lean
-/-- Fixed-population variance identity for centered i.i.d. offspring sums on `GWSpc T`. -/
-theorem integral_gwStepSum_centered_det_sq {p : T → PMF (T → ℕ)}
-    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
-    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
-    (n : ℕ) (z : T → ℕ) :
-    let φc : T → (T → ℕ) → ℝ
-```
-
-```lean
-/-- Conditional expectation of a centered offspring step sum given `gwFiltration T n` is `0`. -/
-theorem condExp_gwStepSum_centered_eq_zero {p : T → PMF (T → ℕ)}
-    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
-    (z₀ : T → ℕ) (n : ℕ)
-    (h1_int : Integrable (gwStepSum (fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure) z₀ n)
-      (gwMeasure p)) :
-    (gwMeasure p)[gwStepSum (fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure) z₀ n |
-      gwFiltration T n] =ᵐ[gwMeasure p] 0
-```
-
-```lean
-/-- Square-integrability of a centered `gwStepSum`. -/
-theorem integrable_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
-    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
-    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
-    (z₀ : T → ℕ) (n : ℕ) :
-    let φc : T → (T → ℕ) → ℝ
-```
-
-```lean
-/-- $L^1$ integrability of a centered `gwStepSum`. -/
-theorem integrable_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
-    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
-    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
-    (z₀ : T → ℕ) (n : ℕ) :
-    let φc : T → (T → ℕ) → ℝ
-```
-
-```lean
-/-- $L^2$ second-moment upper bound for a centered `gwStepSum`. -/
-theorem integral_sq_gwStepSum_centered_le {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
-    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
-    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
-    (z₀ : T → ℕ) (n : ℕ) :
-    let φc : T → (T → ℕ) → ℝ
-```
-
-```lean
-theorem integral_sum_Ico_sq_of_condExp_zero {Ω : Type*} {mΩ : MeasurableSpace Ω}
-    {ℱ : Filtration ℕ mΩ} {P : Measure Ω} [IsProbabilityMeasure P] {d : ℕ → Ω → ℝ}
-    (hd_sm : ∀ k, StronglyMeasurable[ℱ (k + 1)] (d k))
-    (hd_sq : ∀ k, Integrable (fun ω => (d k ω) ^ 2) P)
-    (hd_int : ∀ k, Integrable (d k) P)
-    (hd_ce : ∀ k, P[d k | ℱ k] =ᵐ[P] 0) {n m : ℕ} (hnm : n ≤ m) :
-    ∫ ω, (∑ k ∈ Finset.Ico n m, d k ω) ^ 2 ∂P =
-      ∑ k ∈ Finset.Ico n m, ∫ ω, (d k ω) ^ 2 ∂P
-```
-
-```lean
-theorem ae_tendsto_zero_of_summable_integral_nonneg {Ω : Type*} [MeasurableSpace Ω]
-    {P : Measure Ω} {f : ℕ → Ω → ℝ}
-    (hf_meas : ∀ n, Measurable (f n)) (hf_nn : ∀ n ω, 0 ≤ f n ω)
-    (hf_int : ∀ n, Integrable (f n) P)
-    (hsum : Summable fun n => ∫ ω, f n ω ∂P) :
-    ∀ᵐ ω ∂P, Tendsto (fun n => f n ω) atTop (𝓝 0)
-```
-
-```lean
 /-- Deterministic geometric convolution decay: if `0 ≤ ρ < 1` and `u k ≥ 0`, `u k → 0`, then
 `∑ k ∈ range n, ρ ^ (n - 1 - k) * u k → 0` as `n → ∞`. -/
 theorem tendsto_geom_conv_zero {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) {u : ℕ → ℝ}
@@ -30559,6 +31054,12 @@ theorem tendsto_geom_conv_zero {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) {u :
 /-- Truncated offspring coordinate at generation `n` and cutoff `A`:
 `(c t : ℝ)` if `offspringSize c ≤ A * r ^ n`, else `0`. -/
 noncomputable def truncFn (A r : ℝ) (n : ℕ) (t : T) (c : T → ℕ) : ℝ
+```
+
+```lean
+/-- A parent's truncated offspring coordinate minus its mean for that parent's type. -/
+noncomputable def truncCenteredFn (p : T → PMF (T → ℕ)) (A r : ℝ) (n : ℕ) (t s : T)
+    (c : T → ℕ) : ℝ
 ```
 
 ```lean
@@ -30637,7 +31138,7 @@ theorem integrable_tailFn {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
 theorem ksDelta_gwZ_decomp {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
     (z₀ : T → ℕ) (A r : ℝ) (n : ℕ) (ω : GWSpc T) (t : T) :
     ksDelta (gwZ z₀) (offspringMean p) r n ω t =
-      gwStepSum (fun s c => truncFn A r n t c - ∫ c', truncFn A r n t c' ∂(p s).toMeasure) z₀ n ω /
+      gwStepSum (truncCenteredFn p A r n t) z₀ n ω /
           r ^ (n + 1) +
         gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1) -
         (∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1)
@@ -30661,8 +31162,7 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
     {A : ℝ} (hA : 0 < A) (z₀ : T → ℕ) (t : T) :
     Summable fun n : ℕ =>
-      ∫ ω, (gwStepSum (fun s c => truncFn A r n t c -
-        ∫ c', truncFn A r n t c' ∂(p s).toMeasure) z₀ n ω / r ^ (n + 1)) ^ 2 ∂(gwMeasure p)
+      ∫ ω, (gwStepSum (truncCenteredFn p A r n t) z₀ n ω / r ^ (n + 1)) ^ 2 ∂(gwMeasure p)
 ```
 
 ```lean
@@ -30697,23 +31197,6 @@ theorem integrable_tail_drift {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment 
 ```
 
 ```lean
-theorem summable_integral_tail_gwStepSum [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
-    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
-    Summable (fun n : ℕ =>
-      ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p))
-```
-
-```lean
-theorem tsum_integral_tail_gwStepSum_le [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
-    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
-    let C₀
-```
-
-```lean
 theorem summable_integral_tail_drift [Nonempty T] {p : T → PMF (T → ℕ)}
     (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
@@ -30725,6 +31208,32 @@ theorem summable_integral_tail_drift [Nonempty T] {p : T → PMF (T → ℕ)}
 
 ```lean
 theorem tsum_integral_tail_drift_le [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
+    let C₀
+```
+
+```lean
+/-- The realised offspring tail and its conditional drift have the same expectation. -/
+theorem integral_tail_gwStepSum_eq_drift {p : T → PMF (T → ℕ)} (hp : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (n : ℕ) :
+    ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p) =
+      ∫ ω, ((∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
+        ∂(gwMeasure p)
+```
+
+```lean
+theorem summable_integral_tail_gwStepSum [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
+    Summable (fun n : ℕ =>
+      ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p))
+```
+
+```lean
+theorem tsum_integral_tail_gwStepSum_le [Nonempty T] {p : T → PMF (T → ℕ)}
     (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
     {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
@@ -30921,18 +31430,19 @@ theorem ae_tendsto_gwZ_proportions_llogL [Nonempty T] {p : T → PMF (T → ℕ)
 ```
 
 ```lean
-/-- Two-point offspring PMF assigning weight `1/2` to `c₁` and `1/2` to `c₂` (`c₁ ≠ c₂`). -/
-noncomputable def twoPointPMF {α : Type*} [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂) : PMF α
+/-- Two outcomes with respective probabilities `q` and `1 - q`. -/
+noncomputable def twoPointPMF {α : Type*} [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂)
+    (q : ℝ≥0∞) (hq : q ≤ 1) : PMF α
 ```
 
 ```lean
-theorem twoPointPMF_apply_first {α : Type*} [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂) :
-    twoPointPMF c₁ c₂ hne c₁ = 1 / 2
+@[simp] theorem twoPointPMF_apply_first {α : Type*} [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂)
+    (q : ℝ≥0∞) (hq : q ≤ 1) : twoPointPMF c₁ c₂ hne q hq c₁ = q
 ```
 
 ```lean
-theorem twoPointPMF_apply_second {α : Type*} [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂) :
-    twoPointPMF c₁ c₂ hne c₂ = 1 / 2
+@[simp] theorem twoPointPMF_apply_second {α : Type*} [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂)
+    (q : ℝ≥0∞) (hq : q ≤ 1) : twoPointPMF c₁ c₂ hne q hq c₂ = 1-q
 ```
 
 ```lean
@@ -30943,14 +31453,14 @@ theorem integrable_pmf_of_support_subset_finset {α : Type*} [Countable α] [Mea
 
 ```lean
 theorem integrable_twoPointPMF {α : Type*} [Countable α] [MeasurableSpace α]
-    [DiscreteMeasurableSpace α] [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂) (f : α → ℝ) :
-    Integrable f (twoPointPMF c₁ c₂ hne).toMeasure
+    [DiscreteMeasurableSpace α] [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂) (q : ℝ≥0∞) (hq : q ≤ 1) (f : α → ℝ) :
+    Integrable f (twoPointPMF c₁ c₂ hne q hq).toMeasure
 ```
 
 ```lean
 theorem integral_twoPointPMF {α : Type*} [Countable α] [MeasurableSpace α]
-    [DiscreteMeasurableSpace α] [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂) (f : α → ℝ) :
-    ∫ a, f a ∂(twoPointPMF c₁ c₂ hne).toMeasure = (f c₁ + f c₂) / 2
+    [DiscreteMeasurableSpace α] [DecidableEq α] (c₁ c₂ : α) (hne : c₁ ≠ c₂) (q : ℝ≥0∞) (hq : q ≤ 1) (f : α → ℝ) :
+    ∫ a, f a ∂(twoPointPMF c₁ c₂ hne q hq).toMeasure = q.toReal * f c₁ + (1-q).toReal * f c₂
 ```
 
 ```lean
@@ -30960,8 +31470,8 @@ theorem integral_twoPointPMF {α : Type*} [Countable α] [MeasurableSpace α]
 Both types have positive 1-step extinction probability `1/2` and mean matrix `!![3/2, 1/2; 1/2, 3/2]`
 with Perron root `r = 2 > 1`, right Perron vector `![1, 1]`, left Perron vector `![1/2, 1/2]`. -/
 noncomputable def supercriticalLaw : Fin 2 → PMF (Fin 2 → ℕ)
-  | 0 => twoPointPMF ![3, 1] 0 (fun h => by simpa using congrFun h 0)
-  | 1 => twoPointPMF ![1, 3] 0 (fun h => by simpa using congrFun h 0)
+  | 0 => twoPointPMF ![3, 1] 0 (fun h => by simpa using congrFun h 0) (2⁻¹) (by norm_num)
+  | 1 => twoPointPMF ![1, 3] 0 (fun h => by simpa using congrFun h 0) (2⁻¹) (by norm_num)
 ```
 
 ```lean
@@ -31005,10 +31515,6 @@ theorem supercritical_kesten_stigum_witness :
 /-- Symmetric positive subcritical law on `Fin 2`: both types put mass `1/4` on `![1, 1]` and
 `3/4` on `0`, giving primitive mean matrix `!![1/4, 1/4; 1/4, 1/4]` with Perron root `r = 1/2 < 1`.
 -/
-noncomputable def subcriticalPMF : PMF (Fin 2 → ℕ)
-```
-
-```lean
 noncomputable def subcriticalLaw : Fin 2 → PMF (Fin 2 → ℕ)
 ```
 
@@ -31141,13 +31647,6 @@ theorem isPrimitive_heavyLaw : (offspringMean heavyLaw).IsPrimitive
 ```lean
 theorem isPerronTriple_heavyLaw :
     (offspringMean heavyLaw).IsPerronTriple heavyPerronRoot ![1, 1] ![1 / 2, 1 / 2]
-```
-
-```lean
-/-- Compatibility pair for downstream `SOA.Selection.TimelessDAG` callers. -/
-theorem isPrimitive_and_perron_heavyLaw :
-    (offspringMean heavyLaw).IsPrimitive ∧
-      (offspringMean heavyLaw).IsPerronTriple heavyPerronRoot ![1, 1] ![1 / 2, 1 / 2]
 ```
 
 ```lean
@@ -31412,6 +31911,26 @@ theorem orders_differ :
 ## `SOA/Selection/TimelessDAG.lean`
 
 ```lean
+/-- Discounted type counts along a trajectory, through generations strictly before the cutoff. -/
+def cumul (z : ℕ → T → ℝ) (K : ℕ) (γ : ℝ) (t : T) : ℝ
+```
+
+```lean
+/-- Distribution across types after pooling their discounted counts. -/
+noncomputable def timelessLaw (z : ℕ → T → ℝ) (K : ℕ) (γ : ℝ) (t : T) : ℝ
+```
+
+```lean
+/-- Observers of age `a` produced by generations born before `K - a`. -/
+def cutoffAgeCount (z : ℕ → T → ℝ) (obs : T → ℕ → ℝ) (K a : ℕ) : ℝ
+```
+
+```lean
+/-- Relative frequency of an age among observers in the first `A` age classes. -/
+noncomputable def cutoffAgeLaw (z : ℕ → T → ℝ) (obs : T → ℕ → ℝ) (A K a : ℕ) : ℝ
+```
+
+```lean
 /-- Cumulative `γ`-discounted population vector up to generation cutoff `K`:
 `∑ n ∈ range K, γ ^ n * (m₀ ᵥ* M ^ n) t`. -/
 def timelessCumul (M : Matrix T T ℝ) (m₀ : T → ℝ) (K : ℕ) (γ : ℝ) (t : T) : ℝ
@@ -31461,16 +31980,6 @@ def partialResolvent (M : Matrix T T ℝ) (γ : ℝ) (K : ℕ) : Matrix T T ℝ
 ```lean
 theorem partialResolvent_apply (M : Matrix T T ℝ) (γ : ℝ) (K : ℕ) (i j : T) :
     partialResolvent M γ K i j = ∑ n ∈ range K, γ ^ n * (M ^ n) i j
-```
-
-```lean
-theorem one_sub_mul_sum_pow (A : Matrix T T ℝ) (K : ℕ) :
-    (1 - A) * (∑ n ∈ range K, A ^ n) = 1 - A ^ K
-```
-
-```lean
-theorem sum_pow_mul_one_sub (A : Matrix T T ℝ) (K : ℕ) :
-    (∑ n ∈ range K, A ^ n) * (1 - A) = 1 - A ^ K
 ```
 
 ```lean
@@ -31559,6 +32068,91 @@ theorem tendsto_geom_weighted_avg {a : ℕ → ℝ} {L lam : ℝ} (hlam : 1 < la
 ```
 
 ```lean
+/-- Geometric shift ratio: `(∑ n < K - a, r ^ n) / (∑ n < K, r ^ n) → (r ^ a)⁻¹` for `1 < r`. -/
+theorem tendsto_geom_sum_sub_div {r : ℝ} (hr : 1 < r) (a : ℕ) :
+    Tendsto (fun K : ℕ => (∑ n ∈ range (K - a), r ^ n) / ∑ n ∈ range K, r ^ n)
+      atTop (𝓝 ((r ^ a)⁻¹))
+```
+
+```lean
+/-- Pathwise scaled cumulative asymptotics (`1 < γ * r`): along any trajectory `z : ℕ → T → ℝ`
+satisfying `z n t / r ^ n → c * w t`, the `γ ^ n`-weighted cumulative sum up to `K` scales as
+`(c * w t) * ∑ n < K, (γ * r) ^ n`. -/
+theorem tendsto_pathwise_cumul_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr0 : 0 < r) {γ : ℝ} (hγr : 1 < γ * r)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
+    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ n ∈ range K, (γ * r) ^ n)
+      atTop (𝓝 (c * w t))
+```
+
+```lean
+/-- Pathwise supercritical timeless law (`1 < γ * r`, `0 < c`): the random amplitude `c` cancels
+between numerator and denominator, yielding `w t / ∑ s, w s`. -/
+theorem tendsto_pathwise_timelessLaw [Nonempty T] {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr0 : 0 < r) (hc : 0 < c) (hw : ∀ s, 0 < w s) {γ : ℝ} (hγr : 1 < γ * r)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
+    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ s, ∑ n ∈ range K, γ ^ n * z n s)
+      atTop (𝓝 (w t / ∑ s, w s))
+```
+
+```lean
+/-- Pathwise shifted generation sum (`n < K - a`) scaled by `∑ n < K, r ^ n`. -/
+theorem tendsto_pathwise_sub_sum_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (a : ℕ) (t : T) :
+    Tendsto (fun K : ℕ => (∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
+      atTop (𝓝 ((r ^ a)⁻¹ * (c * w t)))
+```
+
+```lean
+/-- Pathwise single-type observer age-to-birth ratio (`1 < r`, `0 < c`): along any trajectory with
+`z n t / r ^ n → c * w t`, the ratio of age-`a` to age-`0` observers of type `t` up to horizon `K`
+converges to `(r ^ a)⁻¹ * obs t a / obs t 0`. -/
+theorem tendsto_pathwise_type_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hc : 0 < c) {t : T} (hwt : 0 < w t)
+    (hz : ∀ s, Tendsto (fun n => z n s / r ^ n) atTop (𝓝 (c * w s)))
+    (obs : T → ℕ → ℝ) (hobs0 : obs t 0 ≠ 0) (a : ℕ) :
+    Tendsto (fun K : ℕ =>
+      (obs t a * ∑ n ∈ range (K - a), z n t) / (obs t 0 * ∑ n ∈ range K, z n t))
+      atTop (𝓝 ((r ^ a)⁻¹ * obs t a / obs t 0))
+```
+
+```lean
+/-- Pathwise scaled asymptotics of total age-`a` observer count across all types. -/
+theorem tendsto_pathwise_ageCount_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (obs : T → ℕ → ℝ) (a : ℕ) :
+    Tendsto (fun K => (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
+      atTop (𝓝 (c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a)))
+```
+
+```lean
+/-- Pathwise total observer age-to-birth ratio (`1 < r`, `0 < c`). -/
+theorem tendsto_pathwise_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hc : 0 < c)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) (a : ℕ) :
+    Tendsto (fun K =>
+      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
+        (∑ t, obs t 0 * ∑ n ∈ range K, z n t))
+      atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)))
+```
+
+```lean
+/-- Pathwise normalised observer age distribution across `0, …, A - 1` (`1 < r`, `0 < c`). -/
+theorem tendsto_pathwise_cutoffAgeLaw {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hc : 0 < c)
+    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
+    (obs : T → ℕ → ℝ) {A : ℕ}
+    (hpos : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) (a : ℕ) :
+    Tendsto (fun K =>
+      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
+        ∑ b ∈ range A, ∑ t, obs t b * ∑ n ∈ range (K - b), z n t)
+      atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
+        ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b))
+```
+
+```lean
 /-- Scaled cumulative asymptotics in the supercritical regime `1 < γ * r`:
 `timelessCumul M m₀ K γ t / ∑ n ∈ range K, (γ * r) ^ n → (m₀ ⬝ᵥ v) * w t`. -/
 theorem tendsto_timelessCumul_div_geom [Nonempty T] (hM : M.IsPrimitive)
@@ -31597,13 +32191,6 @@ noncomputable def cutoffAgeLaw (M : Matrix T T ℝ) (m₀ : T → ℝ) (obs : T 
 ```
 
 ```lean
-/-- Geometric shift ratio: `(∑ n < K - a, r ^ n) / (∑ n < K, r ^ n) → (r ^ a)⁻¹` for `1 < r`. -/
-theorem tendsto_geom_sum_sub_div {r : ℝ} (hr : 1 < r) (a : ℕ) :
-    Tendsto (fun K : ℕ => (∑ n ∈ range (K - a), r ^ n) / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 ((r ^ a)⁻¹))
-```
-
-```lean
 /-- Scaled asymptotics of `cutoffAgeCount`:
 `cutoffAgeCount M m₀ obs K a / ∑ n < K, r ^ n → (m₀ ⬝ᵥ v) * (r ^ a)⁻¹ * ∑ t, w t * obs t a`. -/
 theorem tendsto_cutoffAgeCount_div_geom [Nonempty T] (hM : M.IsPrimitive)
@@ -31624,7 +32211,7 @@ theorem tendsto_youngness_age_ratio [Nonempty T] (hM : M.IsPrimitive)
 ```
 
 ```lean
-/-- **Full normalised timeless observer age law (`K → ∞`)**: converges to the `r ^ (-a)`-tilted
+/-- **Full normalised timeless observer age law (`K → ∞`)**: converges to the `(r ^ a)⁻¹`-tilted
 stationary age distribution across `0, …, A - 1`. -/
 theorem tendsto_cutoffAgeLaw [Nonempty T] (hM : M.IsPrimitive)
     (h : M.IsPerronTriple r v w) (hr : 1 < r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0)
@@ -31643,6 +32230,26 @@ every `a ≥ 1`. -/
 theorem youngness_uniform_age_le {r : ℝ} (hr : 1 < r) {A a : ℕ} (hA : 1 ≤ A) :
     (r ^ a)⁻¹ / (∑ b ∈ range A, (r ^ b)⁻¹) ≤ (r ^ a)⁻¹ ∧
       (1 ≤ a → (r ^ a)⁻¹ / (∑ b ∈ range A, (r ^ b)⁻¹) < 1 / (∑ b ∈ range A, (r ^ b)⁻¹))
+```
+
+```lean
+/-- For age-independent observer production the common type weight cancels. The limiting
+share of age `a` is at most the geometric factor `(r ^ a)⁻¹`. -/
+theorem tendsto_cutoffAgeLaw_uniform [Nonempty T] (hM : M.IsPrimitive)
+    (h : M.IsPerronTriple r v w) (hr : 1 < r) (hm0 : ∀ t, 0 ≤ m₀ t) (hm : m₀ ≠ 0)
+    (obs : T → ℝ) (ho : 0 < ∑ t, w t * obs t) {A : ℕ} (hA : 1 ≤ A) (a : ℕ) :
+    Tendsto (fun K => cutoffAgeLaw M m₀ (fun t _ => obs t) A K a) atTop
+      (𝓝 ((r ^ a)⁻¹ / ∑ b ∈ range A, (r ^ b)⁻¹)) ∧
+      (r ^ a)⁻¹ / (∑ b ∈ range A, (r ^ b)⁻¹) ≤ (r ^ a)⁻¹
+```
+
+```lean
+/-- A small-mutation step `(Q, r, v, w)` for fitness `N` at mutation scale `ε`: `Q` satisfies
+`IsSmallMutation ε Q`, and `meanMatrix N Q` is primitive with Perron triple `(r, v, w)`. -/
+structure IsMetastableStep (N : T → ℝ) (ε : ℝ) (Q : T → T → ℝ) (r : ℝ) (v w : T → ℝ) : Prop
+    extends IsSmallMutation ε Q where
+  primitive : (meanMatrix N Q).IsPrimitive
+  perron : (meanMatrix N Q).IsPerronTriple r v w
 ```
 
 ```lean
@@ -31748,9 +32355,12 @@ theorem commuting_limits_at_global_max {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
 ```
 
 ```lean
-/-- Random sample-path `γ`-discounted cumulative population up to generation cutoff `K`:
-`∑ n ∈ range K, γ ^ n * (Z n ω t : ℝ)`. -/
-def sampleTimelessCumul {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (K : ℕ) (γ : ℝ) (ω : Ω) (t : T) : ℝ
+/-- **Direct bridge to `CosmologicalSelection.genR`**: when `M = meanMatrix N Q`, the expected
+type vector at generation `n` equals `genR N Q (E[Z 0]) n`. -/
+theorem MultitypeGW.integral_Z_eq_genR {Ω : Type*} [mΩ : MeasurableSpace Ω]
+    {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ} {P : Measure Ω} [IsProbabilityMeasure P] {N : T → ℝ} {Q : T → T → ℝ}
+    (hZ : MultitypeGW T Z ℱ P (meanMatrix N Q)) (n : ℕ) :
+    (fun t => ∫ ω, (Z n ω t : ℝ) ∂P) = genR N Q (fun s => ∫ ω, (Z 0 ω s : ℝ) ∂P) n
 ```
 
 ```lean
@@ -31767,227 +32377,47 @@ def sampleCutoffAgeCount {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (obs : T �
 ```
 
 ```lean
-/-- Random sample-path observer age distribution across internal ages `0, …, A - 1` up to `K`. -/
-noncomputable def sampleCutoffAgeLaw {Ω : Type*} (Z : ℕ → Ω → T → ℕ) (obs : T → ℕ → ℝ)
-    (A K a : ℕ) (ω : Ω) : ℝ
+/-- Limiting observer distributions along one supercritical population trajectory. All
+cutoffs, ages and observer weights use the same path. -/
+structure Trajectory.ObserverLimits (z : ℕ → T → ℝ) (r : ℝ) (w : T → ℝ) : Prop where
+  timeless {γ : ℝ} (hγ : 1 < γ*r) (t : T) :
+    Tendsto (fun K => Trajectory.timelessLaw z K γ t) atTop (𝓝 (w t / ∑ s, w s))
+  typeAgeRatio (obs : T → ℕ → ℝ) {t : T} (ho : obs t 0 ≠ 0) (a : ℕ) :
+    Tendsto (fun K : ℕ => (obs t a * ∑ n ∈ range (K-a), z n t) /
+      (obs t 0 * ∑ n ∈ range K, z n t)) atTop (𝓝 ((r^a)⁻¹ * obs t a / obs t 0))
+  ageRatio (obs : T → ℕ → ℝ) (ho : 0 < ∑ t, w t * obs t 0) (a : ℕ) :
+    Tendsto (fun K => Trajectory.cutoffAgeCount z obs K a / Trajectory.cutoffAgeCount z obs K 0)
+      atTop (𝓝 ((r^a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)))
+  ageLaw (obs : T → ℕ → ℝ) {A : ℕ} (ho : 0 < ∑ b ∈ range A, (r^b)⁻¹ * ∑ t, w t * obs t b)
+      (a : ℕ) :
+    Tendsto (fun K => Trajectory.cutoffAgeLaw z obs A K a) atTop
+      (𝓝 (((r^a)⁻¹ * ∑ t, w t * obs t a) / ∑ b ∈ range A, (r^b)⁻¹ * ∑ t, w t * obs t b))
 ```
 
 ```lean
-/-- Pathwise scaled cumulative asymptotics (`1 < γ * r`): along any trajectory `z : ℕ → T → ℝ`
-satisfying `z n t / r ^ n → c * w t`, the `γ ^ n`-weighted cumulative sum up to `K` scales as
-`(c * w t) * ∑ n < K, (γ * r) ^ n`. -/
-theorem tendsto_pathwise_cumul_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr0 : 0 < r) {γ : ℝ} (hγr : 1 < γ * r)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
-    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ n ∈ range K, (γ * r) ^ n)
-      atTop (𝓝 (c * w t))
+/-- Kesten–Stigum asymptotics imply all the observer limits simultaneously, on the event
+where the limiting Perron mass is positive. -/
+theorem ae_observerLimits_of_perron [Nonempty T] {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω}
+    {Z : ℕ → Ω → T → ℕ} {W : Ω → ℝ} {r : ℝ} {w : T → ℝ}
+    (hr : 1 < r) (hw : ∀ t, 0 < w t)
+    (hKS : ∀ᵐ ω ∂P, ∀ t, Tendsto (fun n => (Z n ω t : ℝ) / r^n) atTop (𝓝 (W ω * w t))) :
+    ∀ᵐ ω ∂P, 0 < W ω → Trajectory.ObserverLimits (fun n t => (Z n ω t : ℝ)) r w
 ```
 
 ```lean
-/-- Pathwise supercritical timeless law (`1 < γ * r`, `0 < c`): the random amplitude `c` cancels
-between numerator and denominator, yielding `w t / ∑ s, w s`. -/
-theorem tendsto_pathwise_timelessLaw [Nonempty T] {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr0 : 0 < r) (hc : 0 < c) (hw : ∀ s, 0 < w s) {γ : ℝ} (hγr : 1 < γ * r)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t))) (t : T) :
-    Tendsto (fun K => (∑ n ∈ range K, γ ^ n * z n t) / ∑ s, ∑ n ∈ range K, γ ^ n * z n s)
-      atTop (𝓝 (w t / ∑ s, w s))
+theorem BoundedVarianceGW.ae_observerLimits [Nonempty T] {Ω : Type*} [mΩ : MeasurableSpace Ω]
+    {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ} {P : Measure Ω} [IsProbabilityMeasure P]
+    {M : Matrix T T ℝ} {σSq r : ℝ} {v w : T → ℝ} (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    (hM : M.IsPrimitive) (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
+    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → Trajectory.ObserverLimits (fun n t => (Z n ω t : ℝ)) r w
 ```
 
 ```lean
-/-- Pathwise shifted generation sum (`n < K - a`) scaled by `∑ n < K, r ^ n`. -/
-theorem tendsto_pathwise_sub_sum_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (a : ℕ) (t : T) :
-    Tendsto (fun K : ℕ => (∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 ((r ^ a)⁻¹ * (c * w t)))
-```
-
-```lean
-/-- Pathwise single-type observer age-to-birth ratio (`1 < r`, `0 < c`): along any trajectory with
-`z n t / r ^ n → c * w t`, the ratio of age-`a` to age-`0` observers of type `t` up to horizon `K`
-converges to `r ^ (-(a : ℝ)) * obs t a / obs t 0`. -/
-theorem tendsto_pathwise_type_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hc : 0 < c) {t : T} (hwt : 0 < w t)
-    (hz : ∀ s, Tendsto (fun n => z n s / r ^ n) atTop (𝓝 (c * w s)))
-    (obs : T → ℕ → ℝ) (hobs0 : obs t 0 ≠ 0) (a : ℕ) :
-    Tendsto (fun K : ℕ =>
-      (obs t a * ∑ n ∈ range (K - a), z n t) / (obs t 0 * ∑ n ∈ range K, z n t))
-      atTop (𝓝 (r ^ (-(a : ℝ)) * obs t a / obs t 0))
-```
-
-```lean
-/-- Pathwise scaled asymptotics of total age-`a` observer count across all types. -/
-theorem tendsto_pathwise_ageCount_div_geom {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (obs : T → ℕ → ℝ) (a : ℕ) :
-    Tendsto (fun K => (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) / ∑ n ∈ range K, r ^ n)
-      atTop (𝓝 (c * ((r ^ a)⁻¹ * ∑ t, w t * obs t a)))
-```
-
-```lean
-/-- Pathwise total observer age-to-birth ratio (`1 < r`, `0 < c`). -/
-theorem tendsto_pathwise_youngness_ratio {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hc : 0 < c)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) (a : ℕ) :
-    Tendsto (fun K =>
-      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
-        (∑ t, obs t 0 * ∑ n ∈ range K, z n t))
-      atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)))
-```
-
-```lean
-/-- Pathwise normalised observer age distribution across `0, …, A - 1` (`1 < r`, `0 < c`). -/
-theorem tendsto_pathwise_cutoffAgeLaw {z : ℕ → T → ℝ} {r c : ℝ} {w : T → ℝ}
-    (hr : 1 < r) (hc : 0 < c)
-    (hz : ∀ t, Tendsto (fun n => z n t / r ^ n) atTop (𝓝 (c * w t)))
-    (obs : T → ℕ → ℝ) {A : ℕ}
-    (hpos : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) (a : ℕ) :
-    Tendsto (fun K =>
-      (∑ t, obs t a * ∑ n ∈ range (K - a), z n t) /
-        ∑ b ∈ range A, ∑ t, obs t b * ∑ n ∈ range (K - b), z n t)
-      atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
-        ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b))
-```
-
-```lean
-/-- **Sample-Path Stochastic Timeless Equilibrium (`BoundedVarianceGW`, `1 < γ * r`)**:
-for `P`-almost every random branching multiverse `ω` on `{0 < W_∞ ω}`, the random cumulative
-observer fraction `sampleTimelessLaw Z K γ ω t` across generations `n < K` converges to the left
-Perron equilibrium `w t / ∑ s, w s` (`W_∞ ω` cancels between numerator and denominator). -/
-theorem ae_tendsto_samplePath_timelessLaw [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    {γ : ℝ} (hγr : 1 < γ * r) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ t : T,
-      Tendsto (fun K => sampleTimelessLaw Z K γ ω t) atTop (𝓝 (w t / ∑ s, w s))
-```
-
-```lean
-/-- **Undiscounted Sample-Path Smolin Cumulative Law (`γ = 1`, `BoundedVarianceGW`)**. -/
-theorem ae_tendsto_samplePath_timelessLaw_undiscounted [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ t : T,
-      Tendsto (fun K => sampleTimelessLaw Z K 1 ω t) atTop (𝓝 (w t / ∑ s, w s))
-```
-
-```lean
-/-- **Sample-Path Stochastic Timeless Equilibrium under Weak $L \log L$ Moments (`1 < γ * r`)**:
-on `(gwZ z₀, gwMeasure p)` under `HasLLogLMoment p` (without finite second moments), almost surely
-on `{0 < W_∞ ω}`, `sampleTimelessLaw (gwZ z₀) K γ ω t → w t / ∑ s, w s` as `K → ∞`. -/
-theorem ae_tendsto_samplePath_timelessLaw_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    {γ : ℝ} (hγr : 1 < γ * r) (z₀ : T → ℕ) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ t : T,
-        Tendsto (fun K => sampleTimelessLaw (gwZ z₀) K γ ω t) atTop (𝓝 (w t / ∑ s, w s))
-```
-
-```lean
-/-- **Undiscounted Sample-Path Smolin Cumulative Law (`γ = 1`) under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_timelessLaw_undiscounted_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ t : T,
-        Tendsto (fun K => sampleTimelessLaw (gwZ z₀) K 1 ω t) atTop (𝓝 (w t / ∑ s, w s))
-```
-
-```lean
-/-- **Sample-Path Per-Type Youngness Paradox (`BoundedVarianceGW`)**: almost surely on `{0 < W_∞}`,
-the random sample-path ratio of age-`a` to age-`0` observers of type `t` across `n + a < K`
-converges to `r ^ (-(a : ℝ)) * obs t a / obs t 0`. -/
-theorem ae_tendsto_samplePath_type_youngness_ratio [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    (obs : T → ℕ → ℝ) {t : T} (hobs0 : obs t 0 ≠ 0) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ a : ℕ,
-      Tendsto (fun K =>
-        (obs t a * ∑ n ∈ range (K - a), (Z n ω t : ℝ)) /
-          (obs t 0 * ∑ n ∈ range K, (Z n ω t : ℝ)))
-        atTop (𝓝 (r ^ (-(a : ℝ)) * obs t a / obs t 0))
-```
-
-```lean
-/-- **Sample-Path Per-Type Youngness Paradox under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_type_youngness_ratio_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) (obs : T → ℕ → ℝ) {t : T} (hobs0 : obs t 0 ≠ 0) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ a : ℕ,
-        Tendsto (fun K =>
-          (obs t a * ∑ n ∈ range (K - a), (gwZ z₀ n ω t : ℝ)) /
-            (obs t 0 * ∑ n ∈ range K, (gwZ z₀ n ω t : ℝ)))
-          atTop (𝓝 (r ^ (-(a : ℝ)) * obs t a / obs t 0))
-```
-
-```lean
-/-- **Sample-Path Total Observer Youngness Paradox (`BoundedVarianceGW`)**: almost surely on
-`{0 < W_∞}`, the total age-`a` to age-`0` observer ratio across all universe types converges to
-`(r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)`. -/
-theorem ae_tendsto_samplePath_youngness_ratio [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ a : ℕ,
-      Tendsto (fun K => sampleCutoffAgeCount Z obs K a ω / sampleCutoffAgeCount Z obs K 0 ω)
-        atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)))
-```
-
-```lean
-/-- **Sample-Path Total Observer Youngness Paradox under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_youngness_ratio_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) (obs : T → ℕ → ℝ) (hobs0 : 0 < ∑ t, w t * obs t 0) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ a : ℕ,
-        Tendsto (fun K =>
-          sampleCutoffAgeCount (gwZ z₀) obs K a ω / sampleCutoffAgeCount (gwZ z₀) obs K 0 ω)
-          atTop (𝓝 ((r ^ a)⁻¹ * ((∑ t, w t * obs t a) / ∑ t, w t * obs t 0)))
-```
-
-```lean
-/-- **Sample-Path Cutoff Observer Age Law (`BoundedVarianceGW`)**: almost surely on `{0 < W_∞}`,
-the random normalised observer age distribution across `0, …, A - 1` converges to the
-`r ^ (-a)`-tilted stationary age law. -/
-theorem ae_tendsto_samplePath_cutoffAgeLaw [Nonempty T]
-    {Ω : Type*} [mΩ : MeasurableSpace Ω] {Z : ℕ → Ω → T → ℕ} {ℱ : Filtration ℕ mΩ}
-    {P : Measure Ω} [IsProbabilityMeasure P] {M : Matrix T T ℝ} {σSq : ℝ}
-    (hB : BoundedVarianceGW T Z ℱ P M σSq) (hM : M.IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (hr : 1 < r)
-    (obs : T → ℕ → ℝ) {A : ℕ}
-    (hpos_age : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) :
-    ∀ᵐ ω ∂P, 0 < perronLimit Z ℱ P r v ω → ∀ a : ℕ,
-      Tendsto (fun K => sampleCutoffAgeLaw Z obs A K a ω)
-        atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
-          ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b))
-```
-
-```lean
-/-- **Sample-Path Cutoff Observer Age Law under `HasLLogLMoment`**. -/
-theorem ae_tendsto_samplePath_cutoffAgeLaw_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
-    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive)
-    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
-    (z₀ : T → ℕ) (obs : T → ℕ → ℝ) {A : ℕ}
-    (hpos_age : 0 < ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b) :
-    ∀ᵐ ω ∂(gwMeasure p),
-      0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω → ∀ a : ℕ,
-        Tendsto (fun K => sampleCutoffAgeLaw (gwZ z₀) obs A K a ω)
-          atTop (𝓝 (((r ^ a)⁻¹ * ∑ t, w t * obs t a) /
-            ∑ b ∈ range A, (r ^ b)⁻¹ * ∑ t, w t * obs t b))
+theorem ae_observerLimits_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z₀ : T → ℕ) :
+    ∀ᵐ ω ∂(gwMeasure p), 0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω →
+      Trajectory.ObserverLimits (fun n t => (gwZ z₀ n ω t : ℝ)) r w
 ```
 
 ```lean
@@ -32001,7 +32431,7 @@ theorem line_metastable_limits_ne :
 
 ```lean
 /-- **Non-vacuity witness for the discounted / supercritical dichotomy**: on the supercritical
-matrix `2 • fib` (`r > 2 > 1`), `γ = 0` (`γ * r = 0 < 1`) remembers the initial distribution
+matrix `2 • fib` with `2 ≤ r ≤ 4`, discounting by `γ = 1/5` remembers the initial distribution
 injectively, whereas `γ = 1` (`γ * r = r > 1`) converges to the unique Perron equilibrium from
 every nonzero initial distribution. -/
 theorem two_fib_dichotomy_witness :
@@ -32012,7 +32442,7 @@ theorem two_fib_dichotomy_witness :
 /-- **Unconditional Infinite-Variance Sample-Path Timeless & Youngness Witness**:
 on the heavy-tailed two-type branching multiverse `GaltonWatsonExample.heavyLaw`
 (`HasLLogLMoment ∧ ¬ HasSecondMoment`), survival occurs with strictly positive probability, and
-for `gwMeasure heavyLaw`-almost every surviving multiverse tree `ω`:
+for almost every tree with positive limiting Perron mass:
 1. the undiscounted random cumulative observer fraction up to cutoff `K` converges to `1 / 2` for
    each type `t : Fin 2`; and
 2. under uniform per-universe observer production `obs _ _ = 1`, the random sample-path ratio of
@@ -32304,6 +32734,14 @@ theorem Universal.twoPowNeg_KP_le_M_and_M_le {U : MonoMachine α} (hU : Universa
     ∃ c : ℕ, ∀ x, twoPowNeg (V.KP x + c) ≤ M U [x] ∧ M U [x] ≤ 2 ^ c * twoPowNeg (V.KP x)
 ```
 
+```lean
+/-- By Kraft's inequality (`tsum_twoPowNeg_KP_le_one`), any infinite injective family in a
+primcodable type `β` contains elements of arbitrarily high prefix complexity `≥ Δ`. -/
+theorem PrefixMachine.exists_KP_ge_of_injective {β : Type} [Primcodable β] (P : PrefixMachine β)
+    {fam : ℕ → β} (hinj : Function.Injective fam) (Δ : ℕ) :
+    ∃ n : ℕ, (Δ : ℕ∞) ≤ P.KP (fam n)
+```
+
 
 ## `SOA/Solomonoff/Combinators.lean`
 
@@ -32574,6 +33012,13 @@ theorem exists_eq_KP {x : α} (hK : V.KP x ≠ ⊤) :
 ```
 
 ```lean
+/-- Compiling descriptions by prepending a fixed word costs its length. -/
+theorem KP_le_of_prefix (W : PrefixMachine β) (tag : List Bool) {x : α} {y : β}
+    (h : ∀ q, y ∈ W.run q → x ∈ V.run (tag ++ q)) :
+    V.KP x ≤ W.KP y + tag.length
+```
+
+```lean
 theorem exists_code : ∃ c : Code, ∀ q, Code.eval c (encode q) = (V.run q).map encode
 ```
 
@@ -32619,6 +33064,11 @@ noncomputable def toMonoRun (p : List Bool) : List α
 ```
 
 ```lean
+theorem idx_eq_of_cand {p : List Bool} {j : ℕ} {y : α} (hj : j ≤ p.length)
+    (h : V.cand p j = some y) : V.idx p = j
+```
+
+```lean
 theorem toMonoRun_of_cand {p : List Bool} {j : ℕ} {y : α} (hj : j ≤ p.length)
     (h : V.cand p j = some y) : V.toMonoRun p = [y]
 ```
@@ -32660,6 +33110,16 @@ def pure (a : α) : PrefixMachine α where
 
 ```lean
 theorem KP_pure (a : α) : (pure a).KP a = 0
+```
+
+```lean
+/-- Binary prefix sum: the first bit chooses which machine reads the remaining program. -/
+def tagged (L R : PrefixMachine α) : PrefixMachine α where
+  run
+    | [] => Part.none
+    | false :: r => L.run r
+    | true :: r => R.run r
+  prefixFree
 ```
 
 ```lean
@@ -32936,6 +33396,11 @@ def words (α : Type) [Fintype α] [DecidableEq α] : ℕ → Finset (List α)
 
 ```lean
 @[simp] theorem mem_words {n : ℕ} {x : List α} : x ∈ words α n ↔ x.length = n
+```
+
+```lean
+theorem words_one : words α 1 = Finset.univ.map
+    ⟨fun p : α => [p], fun ⦃p q⦄ h => by simpa using h⟩
 ```
 
 ```lean
@@ -33692,6 +34157,46 @@ theorem lowerSemicomputable_twoPowNeg_KP : LowerSemicomputable fun x => twoPowNe
 the associated monotone machine starts its output with `x`. -/
 theorem tsum_programs_le_M (x : α) :
     ∑' q : List Bool, (if x ∈ V.run q then (2⁻¹ : ℝ≥0∞) ^ q.length else 0) ≤ M V.toMono [x]
+```
+
+```lean
+/-- Total weight of the programs of `V` that halt with output `x`, each weighted by
+`2^{-|q|}` for its program length `|q|`. -/
+noncomputable def progWeight (x : α) : ℝ≥0∞
+```
+
+```lean
+theorem twoPowNeg_KP_le_progWeight (x : α) :
+    twoPowNeg (V.KP x) ≤ progWeight V x
+```
+
+```lean
+theorem tsum_progWeight_le_one : ∑' x, V.progWeight x ≤ 1
+```
+
+```lean
+/-- The programs for an output all start with the same tag and then describe `y` on `W`. -/
+theorem progWeight_eq_of_prefix {β : Type} [Primcodable β] (W : PrefixMachine β)
+    (tag : List Bool) (x : α) (y : β)
+    (h : ∀ q, x ∈ V.run q ↔ ∃ r, q = tag ++ r ∧ y ∈ W.run r) :
+    V.progWeight x = (2⁻¹ : ℝ≥0∞) ^ tag.length * W.progWeight y
+```
+
+```lean
+theorem progWeight_eq_zero_of_forall {x : α} (h : ∀ q, x ∉ V.run q) : V.progWeight x = 0
+```
+
+```lean
+/-- Two halting programs read from the same tape agree in both code and output. -/
+theorem eq_of_take {ω : Tape} {p q : List Bool} {x y : α} (hx : x ∈ V.run p) (hy : y ∈ V.run q)
+    (hp : ω.take p.length = p) (hq : ω.take q.length = q) : p = q ∧ x = y
+```
+
+```lean
+/-- After decoding a prefix program, the unread tape is again fair. -/
+theorem tapeMeasure_decode_then (S : α → Set Tape) (hS : ∀ x, MeasurableSet (S x)) :
+    tapeMeasure {ω | ∃ q x, x ∈ V.run q ∧ ω.take q.length = q ∧ Tape.shift q.length ω ∈ S x} =
+      ∑' x, V.progWeight x * tapeMeasure (S x)
 ```
 
 ```lean
@@ -35288,6 +35793,18 @@ theorem cond_cyl_real_apply (P : Measure Tape) (x : List Bool) (A : Set Tape) :
 ```
 
 ```lean
+/-- Symmetry of conditional total variation `condVariation`. -/
+theorem condVariation_symm (P Q : Measure Tape) (x : List Bool) :
+    condVariation P Q x = condVariation Q P x
+```
+
+```lean
+/-- Triangle inequality for conditional total variation `condVariation`. -/
+theorem condVariation_triangle (P Q₁ Q₂ : Measure Tape) (x : List Bool) :
+    condVariation Q₁ Q₂ x ≤ condVariation P Q₁ x + condVariation P Q₂ x
+```
+
+```lean
 /-- The density `dP/dQ`, as a real function. -/
 noncomputable def density (P Q : Measure Tape) (ω : Tape) : ℝ
 ```
@@ -36047,6 +36564,23 @@ theorem ae_tendsto_cylAverageSeq [DecidableEq α] {Q : Measure (ℕ → α)} [Is
 
 
 ## `SOA/Solomonoff/Merging/Semimeasure.lean`
+
+```lean
+theorem IsMeasure.toReal_isSeqMeasure {α : Type} [Fintype α] [DecidableEq α]
+    {μ : List α → ℝ≥0∞} (hm : IsMeasure μ) : IsSeqMeasure (fun x => (μ x).toReal) where
+  nonneg _
+```
+
+```lean
+theorem IsSemimeasure.toReal_isSeqSemimeasure {α : Type} [Fintype α] [DecidableEq α]
+    {μ : List α → ℝ≥0∞} (hm : IsSemimeasure μ) : IsSeqSemimeasure (fun x => (μ x).toReal) where
+  nonneg _
+```
+
+```lean
+theorem IsMeasure.toReal_isBitMeasure {μ : List Bool → ℝ≥0∞}
+    (hμ : IsMeasure μ) : IsBitMeasure (fun x => (μ x).toReal)
+```
 
 ```lean
 /-- The predicted probability that the word `y` follows `x`. -/
@@ -37113,6 +37647,19 @@ theorem outSeq_copyMachine (ω : Tape) : copyMachine.outSeq ω = ω
 theorem law_copyMachine : copyMachine.law = tapeMeasure
 ```
 
+```lean
+/-- For any monotone machine `T : MonoMachine Bool`, the infinite-output event
+`{ω | T.OutputsForever ω}` equals `⋂ m, ⋃ x ∈ words Bool m, Produces T x` and is measurable. -/
+theorem measurableSet_outputsForever (T : MonoMachine Bool) :
+    MeasurableSet {ω : Tape | T.OutputsForever ω}
+```
+
+```lean
+theorem outSeq_eq_of_forall_run_take {T₁ T₂ : MonoMachine Bool} {ω : Tape}
+    (hrun : ∀ n, T₁.run (ω.take n) = T₂.run (ω.take n)) :
+    T₁.outSeq ω = T₂.outSeq ω
+```
+
 
 ## `SOA/Solomonoff/Muller/Persistence.lean`
 
@@ -37572,6 +38119,13 @@ of that machine is the measure. -/
 theorem ComputableApprox.exists_monoMachine {μ : List Bool → ℝ≥0∞} (hμ : ComputableApprox μ)
     (hnil : μ [] = 1) (hadd : ∀ x, μ (x ++ [false]) + μ (x ++ [true]) = μ x) :
     ∃ T : MonoMachine Bool, M T = μ ∧ T.law = seqMeasure μ
+```
+
+```lean
+/-- One-step conditional cylinder identity for `algPriorMeasure U`. -/
+theorem algPriorMeasure_cond_cyl_singleton {U : MonoMachine Bool} (hU : Universal U)
+    (x : List Bool) (b : Bool) :
+    (algPriorMeasure U)[|cyl x] (cyl (x ++ [b])) = normCond U x b
 ```
 
 
@@ -38288,6 +38842,26 @@ theorem PrefixMachine.SimUniversal.not_K_length_le_K_program [Inhabited α] {V :
     {W' : CondPrefixMachine (α × List Bool) (List Bool)} (hW' : W'.Optimal) :
     ¬∃ c : ℕ, ∀ (x : α) (p y : List Bool), x ∈ V.run p →
       W.K (x, p.length) y ≤ W'.K (x, p) y + c
+```
+
+```lean
+/-- Self-delimiting bitstring encoding `0^{|bits(|w|)|} 1 ++ bits(|w|) ++ w`, of exact length
+`w.length + 2 * w.length.size + 1`. -/
+def selfDelimBits (w : List Bool) : List Bool
+```
+
+```lean
+theorem length_selfDelimBits (w : List Bool) :
+    (selfDelimBits w).length = w.length + 2 * w.length.size + 1
+```
+
+```lean
+theorem selfDelimBits_append_inj (w₁ w₂ r₁ r₂ : List Bool)
+    (h : selfDelimBits w₁ ++ r₁ = selfDelimBits w₂ ++ r₂) : w₁ = w₂ ∧ r₁ = r₂
+```
+
+```lean
+theorem primrec_selfDelimBits : Primrec selfDelimBits
 ```
 
 
@@ -40778,6 +41352,10 @@ def treeCode : Code → List Bool
 ```
 
 ```lean
+theorem computable_treeCode : Computable treeCode
+```
+
+```lean
 /-- Prefix-free bit length of a `Nat.Partrec.Code`. -/
 def codeLen (c : Code) : ℕ
 ```
@@ -41275,6 +41853,11 @@ def LowerSemicomputable {β : Type} [Primcodable β] (f : β → ℝ≥0∞) : P
 ```
 
 ```lean
+theorem LowerSemicomputable.congr {β : Type} [Primcodable β] {f g : β → ℝ≥0∞}
+    (hf : LowerSemicomputable f) (h : ∀ x, f x = g x) : LowerSemicomputable g
+```
+
+```lean
 /-- The number of length-`n` inputs `p` on which `U.run p` begins with `h`. -/
 def prefixCount (U : MonoMachine α) (h : List α) (n : ℕ) : ℕ
 ```
@@ -41559,6 +42142,11 @@ theorem primrec_list_headD {α : Type*} [Primcodable α] : Primrec₂ (@List.hea
 ```
 
 ```lean
+/-- The final element with a caller-supplied default is primitive recursive. -/
+theorem primrec_list_getLastD {β : Type*} [Primcodable β] : Primrec₂ (@List.getLastD β)
+```
+
+```lean
 /-- Binary digit list `Nat.bits : ℕ → List Bool` is primitive recursive. -/
 theorem primrec_nat_bits : Primrec Nat.bits
 ```
@@ -41612,13 +42200,6 @@ theorem computable_list_flatMap {α β σ : Type*} [Primcodable α] [Primcodable
     {f : α → List β} {g : α → β → List σ}
     (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
     Computable (fun a => (f a).flatMap (g a))
-```
-
-```lean
-theorem unitTest_computable_mix {f : ℕ → ℕ} {g : List Bool → ℕ}
-    (hf : Computable f) (hg : Primrec g) :
-    Computable (fun p : List Bool × ℕ =>
-      ((Nat.Partrec.Code.evaln p.2 Nat.Partrec.Code.id (f (g p.1))).map fun v => v + 1).getD 0)
 ```
 
 
@@ -43094,7 +43675,7 @@ converge, their limit is the limiting frequency of `b` in `z` (which then exists
 or computability of `z` is assumed. -/
 theorem _root_.SOA.Solomonoff.Universal.tendsto_freq_of_tendsto_cond (hU : Universal U)
     (z : Tape) (b : Bool) {v : ℝ}
-    (hv : Tendsto (fun n => (cond U (z.take n) [b]).toReal) atTop (𝓝 v)) :
+    (hv : Tendsto (fun n => (Solomonoff.cond U (z.take n) [b]).toReal) atTop (𝓝 v)) :
     Tendsto (fun n => ((z.take n).count b : ℝ) / n) atTop (𝓝 v)
 ```
 
@@ -43111,8 +43692,8 @@ theorem _root_.SOA.Solomonoff.Universal.tendsto_freq_of_tendsto_normCondBit (hU 
 converge along the same sequence, they converge to the same value. -/
 theorem _root_.SOA.Solomonoff.Universal.limit_unique (hU : Universal U) (hV : Universal V)
     (z : Tape) (b : Bool) {v w : ℝ}
-    (hv : Tendsto (fun n => (cond U (z.take n) [b]).toReal) atTop (𝓝 v))
-    (hw : Tendsto (fun n => (cond V (z.take n) [b]).toReal) atTop (𝓝 w)) : v = w
+    (hv : Tendsto (fun n => (Solomonoff.cond U (z.take n) [b]).toReal) atTop (𝓝 v))
+    (hw : Tendsto (fun n => (Solomonoff.cond V (z.take n) [b]).toReal) atTop (𝓝 w)) : v = w
 ```
 
 ```lean
@@ -43183,8 +43764,8 @@ if they did, by frequency forcing their limits would be the two limiting frequen
 to `1`, and the leak would tend to `0`. -/
 theorem _root_.SOA.Solomonoff.Universal.not_tendsto_both_hmSeq (hU : Universal U)
     (hV : Universal V) {v w : ℝ}
-    (hv : Tendsto (fun n => (cond V ((hmSeq U).take n) [false]).toReal) atTop (𝓝 v))
-    (hw : Tendsto (fun n => (cond V ((hmSeq U).take n) [true]).toReal) atTop (𝓝 w)) : False
+    (hv : Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [false]).toReal) atTop (𝓝 v))
+    (hw : Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [true]).toReal) atTop (𝓝 w)) : False
 ```
 
 ```lean
@@ -43215,8 +43796,8 @@ prediction of the other bit diverges.** For universal `U` and `V`: if `M V (b | 
 converges, its limit is `1/2` and `M V (!b | α₁…αₙ)` has no limit. -/
 theorem _root_.SOA.Solomonoff.Universal.hmSeq_tendsto_cond {U V : MonoMachine Bool}
     (hU : Universal U) (hV : Universal V) (b : Bool) {v : ℝ}
-    (hv : Tendsto (fun n => (cond V ((hmSeq U).take n) [b]).toReal) atTop (𝓝 v)) :
-    v = 2⁻¹ ∧ ∀ w, ¬ Tendsto (fun n => (cond V ((hmSeq U).take n) [!b]).toReal) atTop (𝓝 w)
+    (hv : Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [b]).toReal) atTop (𝓝 v)) :
+    v = 2⁻¹ ∧ ∀ w, ¬ Tendsto (fun n => (Solomonoff.cond V ((hmSeq U).take n) [!b]).toReal) atTop (𝓝 w)
 ```
 
 ```lean
@@ -43232,7 +43813,7 @@ of the coin `M U (1 | z₁…zₙ) → θ`. (Solomonoff's theorem in the merging
 theorem _root_.SOA.Solomonoff.Universal.ae_tendsto_cond_ratCoin (hU : Universal U) {a b : ℕ}
     (ha : 0 < a) (hab : a < b) :
     ∀ᵐ z ∂seqMeasure (ratCoin a b),
-      Tendsto (fun n => (cond U (z.take n) [true]).toReal) atTop (𝓝 ((a : ℝ) / b))
+      Tendsto (fun n => (Solomonoff.cond U (z.take n) [true]).toReal) atTop (𝓝 ((a : ℝ) / b))
 ```
 
 ```lean
@@ -44749,6 +45330,33 @@ theorem apply_ne_top (κ : Kernel α) (h : List α) (a : α) : κ h a ≠ ⊤
 ```lean
 /-- A kernel is *stochastic* when no mass is lost: the stream never ends. -/
 def IsStochastic (κ : Kernel α) : Prop
+```
+
+```lean
+/-- A stochastic kernel specified by its probabilities and the normalization equation. -/
+def ofStochastic
+    (p : List α → α → ℝ≥0∞) (hs : ∀ h, ∑ a, p h a = 1) : Kernel α
+```
+
+```lean
+theorem isStochastic_ofStochastic
+    (p : List α → α → ℝ≥0∞) (hs : ∀ h, ∑ a, p h a = 1) : (Kernel.ofStochastic p hs).IsStochastic
+```
+
+```lean
+/-- A stochastic Bernoulli kernel from its history-dependent probability of `true`. -/
+noncomputable def bernoulli (p : List Bool → Set.Icc (0 : ℝ) 1) : Kernel Bool
+```
+
+```lean
+@[simp] theorem bernoulli_apply (p : List Bool → Set.Icc (0 : ℝ) 1)
+    (h : List Bool) (b : Bool) : Kernel.bernoulli p h b =
+      (if b then ENNReal.ofReal (p h) else ENNReal.ofReal (1-p h))
+```
+
+```lean
+theorem isStochastic_bernoulli (p : List Bool → Set.Icc (0 : ℝ) 1) :
+    (Kernel.bernoulli p).IsStochastic
 ```
 
 ```lean

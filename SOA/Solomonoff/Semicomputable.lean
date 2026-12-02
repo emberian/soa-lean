@@ -69,6 +69,10 @@ def LowerSemicomputable {β : Type} [Primcodable β] (f : β → ℝ≥0∞) : P
     (∀ b, Monotone fun n => ((q b n).1 : ℝ≥0∞) / (q b n).2) ∧
     ∀ b, f b = ⨆ n, ((q b n).1 : ℝ≥0∞) / (q b n).2
 
+theorem LowerSemicomputable.congr {β : Type} [Primcodable β] {f g : β → ℝ≥0∞}
+    (hf : LowerSemicomputable f) (h : ∀ x, f x = g x) : LowerSemicomputable g :=
+  funext h ▸ hf
+
 variable {α : Type} [Primcodable α]
 
 /-- The number of length-`n` inputs `p` on which `U.run p` begins with `h`. -/

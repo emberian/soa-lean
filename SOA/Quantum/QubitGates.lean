@@ -1,10 +1,12 @@
 import SOA.Quantum.Instrument
 
+set_option autoImplicit false
+
 /-!
 # Shared Real-to-Complex Projector Lifting, Qubit Gates, and Bell States
 
 Shared qubit-level primitives and real-to-complex lifting helpers used across
-`SOA.Quantum.LocalFriendliness`, `SOA.Quantum.SelfEvidence`, `SOA.Quantum.SpectralGeometry`, and
+`SOA.Quantum.LocalFriendliness`, `SOA.Quantum.SelfEvidence`, and
 `SOA.Quantum.FermionicFock`:
 
 * Real-matrix embedding helpers: `map_ofReal_kronecker`, `map_ofReal_one`,
@@ -297,6 +299,27 @@ lemma trace_phiPlusMatReal_kronecker (σ τ : Matrix (Fin 2) (Fin 2) ℝ) :
   ring
 
 end GatesAndBellState
+
+/-- Maximally mixed single-qubit state `I₂ / 2 = (1/2)|0⟩⟨0| + (1/2)|1⟩⟨1|`. -/
+noncomputable def maximallyMixedQubit : DensityOp (Fin 2) :=
+  DensityOp.mix (p := 1 / 2) (q := 1 / 2) (by norm_num) (by norm_num) (by norm_num)
+    (DensityOp.basisState 0) (DensityOp.basisState 1)
+
+@[simp] lemma maximallyMixedQubit_mat_apply (i j : Fin 2) :
+    maximallyMixedQubit.mat i j = if i = j then 1 / 2 else 0 := by
+  fin_cases i <;> fin_cases j <;> norm_num [maximallyMixedQubit, DensityOp.mix_mat,
+    Matrix.add_apply, Matrix.smul_apply, Complex.real_smul, DensityOp.basisState_mat_apply]
+
+/-- Environment-to-agent CNOT gate `|a, e⟩ ↦ |a + e, e⟩` flipping the agent qubit from the
+environment register `e`. -/
+def cnotEnvToAgent : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
+  fun p q => if p.1 = q.1 + q.2 ∧ p.2 = q.2 then 1 else 0
+
+lemma cnotEnvToAgent_unitary : cnotEnvToAgent * cnotEnvToAgentᴴ = 1 := by
+  ext ⟨a₁, e₁⟩ ⟨a₂, e₂⟩
+  fin_cases a₁ <;> fin_cases e₁ <;> fin_cases a₂ <;> fin_cases e₂ <;>
+    simp [cnotEnvToAgent, conjTranspose_apply, Matrix.mul_apply, Fintype.sum_prod_type,
+      Fin.sum_univ_two]
 
 end SOA.Quantum
 

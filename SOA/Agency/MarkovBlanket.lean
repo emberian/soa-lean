@@ -1,10 +1,12 @@
 import SOA.Solomonoff.Pinsker
 
+set_option autoImplicit false
+
 /-!
 # Classical & Dynamical Markov Blankets and Variational Free Energy (Active Inference)
 
-Purely classical probabilistic active-inference structures and theorems, completely decoupled from
-quantum matrices (`SOA.Quantum`):
+A Markov blanket screens external states from internal states. The static and dynamical
+results below give exact screening identities for finite distributions.
 
 1. **Static Markov Blankets and Exact Bayesian Screening**:
    * `IsJointDist`, `blanketProb`, `extBlanketProb`, `intBlanketProb`, `IsMarkovBlanket`,
@@ -564,21 +566,21 @@ private lemma univ_nonempty_of_sum_eq_one {q : Ext → ℝ} (hq_sum : ∑ e : Ex
   rw [Finset.not_nonempty_iff_eq_empty.mp hemp, Finset.sum_empty] at hq_sum
   norm_num at hq_sum
 
-lemma modelEvidence_pos {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
-    {q : Ext → ℝ} (hq_sum : ∑ e : Ext, q e = 1) (s : Sens) :
+lemma modelEvidence_pos [Nonempty Ext] {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
+    (s : Sens) :
     0 < modelEvidence P s :=
-  Finset.sum_pos (fun e _ => hP_pos e s) (univ_nonempty_of_sum_eq_one hq_sum)
+  Finset.sum_pos (fun e _ => hP_pos e s) Finset.univ_nonempty
 
-lemma bayesPosterior_pos {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
-    {q : Ext → ℝ} (hq_sum : ∑ e : Ext, q e = 1) (s : Sens) (e : Ext) :
+lemma bayesPosterior_pos [Nonempty Ext] {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
+    (s : Sens) (e : Ext) :
     0 < bayesPosterior P s e :=
-  div_pos (hP_pos e s) (modelEvidence_pos hP_pos hq_sum s)
+  div_pos (hP_pos e s) (modelEvidence_pos hP_pos s)
 
-lemma bayesPosterior_sum_one {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
-    {q : Ext → ℝ} (hq_sum : ∑ e : Ext, q e = 1) (s : Sens) :
+lemma bayesPosterior_sum_one [Nonempty Ext] {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
+    (s : Sens) :
     ∑ e : Ext, bayesPosterior P s e = 1 := by
   simp only [bayesPosterior, ← Finset.sum_div]
-  exact div_self (modelEvidence_pos hP_pos hq_sum s).ne'
+  exact div_self (modelEvidence_pos hP_pos s).ne'
 
 /-- Gibbs' nonnegativity `0 ≤ klDiv q p` for strictly positive probability distributions. -/
 theorem klDiv_nonneg {q p : Ext → ℝ} (hq_pos : ∀ e, 0 < q e) (hq_sum : ∑ e, q e = 1)
@@ -614,7 +616,8 @@ theorem variationalFreeEnergy_eq_klDiv_add_surprisal
     {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
     {q : Ext → ℝ} (hq_pos : ∀ e, 0 < q e) (hq_sum : ∑ e, q e = 1) (s : Sens) :
     variationalFreeEnergy P q s = klDiv q (bayesPosterior P s) + surprisal P s := by
-  have hev : 0 < modelEvidence P s := modelEvidence_pos hP_pos hq_sum s
+  have : Nonempty Ext := ⟨(univ_nonempty_of_sum_eq_one hq_sum).choose⟩
+  have hev : 0 < modelEvidence P s := modelEvidence_pos hP_pos s
   have hterm : ∀ e : Ext,
       q e * Real.log (q e / P e s) =
         q e * Real.log (q e / bayesPosterior P s e) + q e * (-Real.log (modelEvidence P s)) := by
@@ -633,9 +636,10 @@ theorem surprisal_le_variationalFreeEnergy
     {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
     {q : Ext → ℝ} (hq_pos : ∀ e, 0 < q e) (hq_sum : ∑ e, q e = 1) (s : Sens) :
     surprisal P s ≤ variationalFreeEnergy P q s := by
+  have : Nonempty Ext := ⟨(univ_nonempty_of_sum_eq_one hq_sum).choose⟩
   rw [variationalFreeEnergy_eq_klDiv_add_surprisal hP_pos hq_pos hq_sum]
-  have hkl := klDiv_nonneg hq_pos hq_sum (bayesPosterior_pos hP_pos hq_sum s)
-    (bayesPosterior_sum_one hP_pos hq_sum s)
+  have hkl := klDiv_nonneg hq_pos hq_sum (bayesPosterior_pos hP_pos s)
+    (bayesPosterior_sum_one hP_pos s)
   linarith
 
 /-- **Exact Variational Recognition (`variationalFreeEnergy_eq_surprisal_iff`)**:
@@ -645,9 +649,10 @@ theorem variationalFreeEnergy_eq_surprisal_iff
     {P : Ext → Sens → ℝ} (hP_pos : ∀ e s, 0 < P e s)
     {q : Ext → ℝ} (hq_pos : ∀ e, 0 < q e) (hq_sum : ∑ e, q e = 1) (s : Sens) :
     variationalFreeEnergy P q s = surprisal P s ↔ q = bayesPosterior P s := by
+  have : Nonempty Ext := ⟨(univ_nonempty_of_sum_eq_one hq_sum).choose⟩
   rw [variationalFreeEnergy_eq_klDiv_add_surprisal hP_pos hq_pos hq_sum, add_eq_right,
-    klDiv_eq_zero_iff hq_pos hq_sum (bayesPosterior_pos hP_pos hq_sum s)
-      (bayesPosterior_sum_one hP_pos hq_sum s)]
+    klDiv_eq_zero_iff hq_pos hq_sum (bayesPosterior_pos hP_pos s)
+      (bayesPosterior_sum_one hP_pos s)]
 
 /-- **Non-vacuity & strictness witness**: for a noisy binary sensor `P(e, s)` (`3/8` when `e = s`,
 `1/8` when `e ≠ s`), a uniform recognition density `q_unif = (1/2, 1/2)` incurs strictly higher
@@ -679,8 +684,8 @@ theorem variationalFreeEnergy_binary_witness :
       hne ((variationalFreeEnergy_eq_surprisal_iff hP_pos hq_pos hq_sum true).mp heq.symm)
   have heq_opt : variationalFreeEnergy P (bayesPosterior P true) true = surprisal P true :=
     (variationalFreeEnergy_eq_surprisal_iff hP_pos
-      (bayesPosterior_pos hP_pos hq_sum true)
-      (bayesPosterior_sum_one hP_pos hq_sum true) true).mpr rfl
+      (bayesPosterior_pos hP_pos true)
+      (bayesPosterior_sum_one hP_pos true) true).mpr rfl
   exact ⟨by simp [P]; norm_num, hpost_val, hlt, heq_opt⟩
 
 end VariationalFreeEnergy

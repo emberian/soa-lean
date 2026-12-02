@@ -1,7 +1,5 @@
-import SOA.Stream.Semimeasure
 import SOA.Stream.Mixture
 import SOA.Stream.UniversalSemicomputable
-import SOA.Solomonoff.Tactic
 
 set_option autoImplicit false
 
@@ -12,7 +10,7 @@ Core foundations for interactive sequential agency (Hutter 2005; Wyeth and Hutte
 
 * `IsChronSemimeasure`, `IsChronMeasure`, `ChronDominates`, `isChronSemimeasure_tsum`, `echoEnv`.
 * `IsPolicy`, `IsPolicyMeasure`, `uniformPolicy`, `detPolicy`.
-* `dual`, `interleave`/`splitAlt`/`dualSeq`/`env`, and `interleaveSum`/`parseAlt`/`dualAlt`/`envAlt`.
+* `dual`, `interleave`/`splitAlt`/`dualSeq`/`env`.
 -/
 
 open MeasureTheory Finset
@@ -167,6 +165,17 @@ theorem isChronSemimeasure_tsum {ι : Type*} [Fintype E] {w : ι → ℝ≥0∞}
     refine tsum_le_tsum fun i => ?_
     rw [← Finset.mul_sum]
     exact mul_le_mul_right ((hν i).chron_superadditive as es hlen a) (w i)
+
+/-- A probability mixture of chronological measures preserves chronological additivity. -/
+theorem isChronMeasure_tsum {ι : Type*} [Fintype E] {w : ι → ℝ≥0∞}
+    {ν : ι → List A → List E → ℝ≥0∞} (hw : ∑' i, w i = 1)
+    (hν : ∀ i, IsChronMeasure (ν i)) :
+    IsChronMeasure (fun as es => ∑' i, w i * ν i as es) where
+  nil := by simpa only [(hν _).nil, mul_one] using hw
+  length_ne h := by simp only [(hν _).length_ne h, mul_zero, tsum_zero]
+  chron_additive as es h a := by
+    rw [← Summable.tsum_finsetSum fun _ _ => CompleteLattice.summable]
+    exact tsum_congr fun i => by rw [← Finset.mul_sum, (hν i).chron_additive as es h a]
 
 /-- The canonical dyadic prior weights `2^{-(i + 1)}` sum to `1`. -/
 theorem tsum_geometric_two_inv_succ : (∑' i : ℕ, (2⁻¹ : ℝ≥0∞) ^ (i + 1)) = 1 := by
@@ -411,6 +420,14 @@ noncomputable def dual (ν : List A → List E → ℝ≥0∞) (π : List A → 
     dual ν π h = π (h.map Prod.fst) (h.map Prod.snd) * ν (h.map Prod.fst) (h.map Prod.snd) :=
   rfl
 
+/-- Chronological dominance by a real constant persists after coupling to a common policy. -/
+theorem dual_toReal_dominates {μ ξ : List A → List E → ℝ≥0∞} {c : ℝ} (policy : List A → List E → ℝ≥0∞)
+    (hd : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal) (h : List (A × E)) :
+    c * (dual μ policy h).toReal ≤ (dual ξ policy h).toReal := by
+  simp only [dual, ENNReal.toReal_mul]
+  rw [mul_left_comm]
+  exact mul_le_mul_of_nonneg_left (hd _ _) ENNReal.toReal_nonneg
+
 /-- Telescoping factorization of `dual ν π` into step-by-step action and percept conditionals
 `∏_{i < t} (π(a_{≤i} ‖ e_{<i}) / π(a_{<i} ‖ e_{<i})) * (ν(e_{≤i} ‖ a_{≤i}) / ν(e_{<i} ‖ a_{<i}))`. -/
 theorem dual_eq_prod_cond [Fintype A] [Fintype E] {ν π : List A → List E → ℝ≥0∞}
@@ -538,6 +555,32 @@ def splitAlt : List α → List α × List α
   | [] => ([], [])
   | [a] => ([a], [])
   | a :: e :: rest => (a :: (splitAlt rest).1, e :: (splitAlt rest).2)
+
+theorem splitAlt_fst_mono {p q : List α} (h : p <+: q) :
+    (splitAlt p).1 <+: (splitAlt q).1 := by
+  induction p using splitAlt.induct generalizing q with
+  | case1 => exact List.nil_prefix
+  | case2 a =>
+    rcases q with _ | ⟨a', _ | ⟨b', rest⟩⟩
+    · simp at h
+    · obtain ⟨t, ht⟩ := h
+      rcases t with _ | _
+      · simp at ht; subst ht; exact List.prefix_rfl
+      · simp at ht
+    · have ha : a = a' := by
+        obtain ⟨t, ht⟩ := h
+        injection ht
+      subst ha
+      exact List.cons_prefix_cons.2 ⟨rfl, List.nil_prefix⟩
+  | case3 a b rest ih =>
+    rcases q with _ | ⟨a', _ | ⟨b', qrest⟩⟩
+    · simp at h
+    · obtain ⟨t, ht⟩ := h; simp at ht
+    · obtain ⟨t, ht⟩ := h
+      injection ht with ha ht'
+      injection ht' with hb hrest
+      subst ha; subst hb
+      exact List.cons_prefix_cons.2 ⟨rfl, ih ⟨t, hrest⟩⟩
 
 @[simp] theorem interleave_nil : interleave ([] : List α) [] = [] := rfl
 
@@ -691,7 +734,7 @@ theorem lowerSemicomputable_dualSeq {α : Type} [Primcodable α]
     computable_tac [hsp]
   exact (hπ.comp hsp).mul (hν.comp hargν)
 
-/-! ### Environment extraction `env` (and general-alphabet `envAlt`, `dualAlt`) -/
+/-! ### Environment extraction `env` -/
 
 /-- Auxiliary environment extraction from prefix `pre` along alternating lists. -/
 noncomputable def envAt (ξ : List α → ℝ≥0∞) : List α → List α → List α → ℝ≥0∞
@@ -788,238 +831,6 @@ theorem env_dualSeq [Fintype α] {ν π : List α → List α → ℝ≥0∞}
       hπ.percept_invariant as₀ es₀ hlen₀ a e]
     have hπtop : π (as₀ ++ [a]) es₀ ≠ ⊤ := hπ.append_action_ne_top hlen₀ a
     rw [ENNReal.mul_div_mul_left _ _ hπpos hπtop]
-    by_cases hν0 : ν as₀ es₀ = 0
-    · have hνa0 : ν (as₀ ++ [a]) (es₀ ++ [e]) = 0 :=
-        le_antisymm ((hν.append_singleton_le as₀ es₀ a e).trans hν0.le) zero_le
-      simp [hν0, hνa0]
-    · exact ENNReal.mul_div_cancel hν0 (hν.ne_top as₀ es₀)
-
-/-! ### Sum-alphabet (`A ⊕ E`) alternating streams for distinct alphabets `A` and `E` -/
-
-/-- Interleave `as : List A` and `es : List E` into `List (A ⊕ E)`. -/
-def interleaveSum : List A → List E → List (A ⊕ E)
-  | [], [] => []
-  | a :: as, e :: es => Sum.inl a :: Sum.inr e :: interleaveSum as es
-  | _, _ => []
-
-/-- Parse a well-formed alternating prefix in `List (A ⊕ E)` into either an even history
-`some (as, es, none)` or an odd history `some (as, es, some a)` with `|as| = |es|`. -/
-def parseAlt : List (A ⊕ E) → Option (List A × List E × Option A)
-  | [] => some ([], [], none)
-  | [Sum.inl a] => some ([], [], some a)
-  | [Sum.inr _] => none
-  | Sum.inl a :: Sum.inr e :: rest =>
-    (parseAlt rest).map fun p => (a :: p.1, e :: p.2.1, p.2.2)
-  | _ => none
-
-theorem parseAlt_interleaveSum {as : List A} {es : List E} (hlen : as.length = es.length) :
-    parseAlt (interleaveSum as es) = some (as, es, none) := by
-  induction as generalizing es with
-  | nil =>
-    have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
-    subst hes; rfl
-  | cons a as ih =>
-    cases es with
-    | nil => simp at hlen
-    | cons e es =>
-      simp only [List.length_cons] at hlen
-      simp [interleaveSum, parseAlt, @ih es (by omega)]
-
-theorem parseAlt_interleaveSum_append_inl {as : List A} {es : List E}
-    (hlen : as.length = es.length) (a : A) :
-    parseAlt (interleaveSum as es ++ [Sum.inl a]) = some (as, es, some a) := by
-  induction as generalizing es with
-  | nil =>
-    have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
-    subst hes; rfl
-  | cons a₀ as ih =>
-    cases es with
-    | nil => simp at hlen
-    | cons e₀ es =>
-      simp only [List.length_cons] at hlen
-      simp [interleaveSum, parseAlt, @ih es (by omega)]
-
-theorem interleaveSum_append_singleton {as : List A} {es : List E}
-    (hlen : as.length = es.length) (a : A) (e : E) :
-    interleaveSum (as ++ [a]) (es ++ [e]) = interleaveSum as es ++ [Sum.inl a, Sum.inr e] := by
-  induction as generalizing es with
-  | nil =>
-    have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
-    subst hes; rfl
-  | cons a₀ as ih =>
-    cases es with
-    | nil => simp at hlen
-    | cons e₀ es =>
-      simp only [List.length_cons] at hlen
-      simp [interleaveSum, @ih es (by omega)]
-
-theorem parseAlt_spec :
-    ∀ x : List (A ⊕ E),
-      (parseAlt x = none ∧ ∀ s : A ⊕ E, parseAlt (x ++ [s]) = none) ∨
-      (∃ as es, as.length = es.length ∧ x = interleaveSum as es) ∨
-      (∃ as es a, as.length = es.length ∧ x = interleaveSum as es ++ [Sum.inl a])
-  | [] => .inr (.inl ⟨[], [], rfl, rfl⟩)
-  | [Sum.inl a] => .inr (.inr ⟨[], [], a, rfl, rfl⟩)
-  | [Sum.inr _] => .inl ⟨rfl, fun s => by cases s <;> rfl⟩
-  | Sum.inr _ :: _ :: _ => .inl ⟨rfl, fun _ => rfl⟩
-  | Sum.inl _ :: Sum.inl _ :: _ => .inl ⟨rfl, fun _ => rfl⟩
-  | Sum.inl a₀ :: Sum.inr e₀ :: rest => by
-    rcases parseAlt_spec rest with ⟨hnone, hnone_ext⟩ | ⟨as, es, hlen, rfl⟩ | ⟨as, es, a, hlen, rfl⟩
-    · refine .inl ⟨by simp [parseAlt, hnone], fun s => ?_⟩
-      show Option.map _ (parseAlt (rest ++ [s])) = none
-      rw [hnone_ext s]; rfl
-    · exact .inr (.inl ⟨a₀ :: as, e₀ :: es, by simp [hlen], rfl⟩)
-    · exact .inr (.inr ⟨a₀ :: as, e₀ :: es, a, by simp [hlen], rfl⟩)
-
-/-- Alternating-stream dualistic coupling over arbitrary distinct alphabets `A` and `E`. -/
-noncomputable def dualAlt (ν π : List A → List E → ℝ≥0∞) (x : List (A ⊕ E)) : ℝ≥0∞ :=
-  match parseAlt x with
-  | none => 0
-  | some (as, es, none) => π as es * ν as es
-  | some (as, es, some a) => π (as ++ [a]) es * ν as es
-
-theorem isSemimeasure_dualAlt [Fintype A] [Fintype E] {ν π : List A → List E → ℝ≥0∞}
-    (hν : IsChronSemimeasure ν) (hπ : IsPolicy π) : IsSemimeasure (dualAlt ν π) where
-  nil_le := by
-    simp only [dualAlt, parseAlt]
-    exact mul_le_one' hπ.nil_le hν.nil_le
-  superadditive x s := by
-    refine (Finset.sum_le_sum_of_subset (Finset.subset_univ s)).trans ?_
-    rw [Fintype.sum_sum_type]
-    rcases parseAlt_spec x with ⟨hx, hxs⟩ | ⟨as, es, hlen, rfl⟩ | ⟨as, es, a, hlen, rfl⟩
-    · simp [dualAlt, hx, hxs]
-    · have hinr : ∀ e : E, parseAlt (interleaveSum as es ++ [Sum.inr e]) = none := by
-        intro e
-        induction as generalizing es with
-        | nil =>
-          have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
-          subst hes; rfl
-        | cons a₀ as ih =>
-          cases es with
-          | nil => simp at hlen
-          | cons e₀ es =>
-            simp only [List.length_cons] at hlen
-            simp [interleaveSum, parseAlt, @ih es (by omega)]
-      simp only [dualAlt, parseAlt_interleaveSum hlen, parseAlt_interleaveSum_append_inl hlen,
-        hinr, Finset.sum_const_zero, add_zero, ← Finset.sum_mul]
-      exact mul_le_mul_left (hπ.action_superadditive as es hlen) _
-    · have hinl : ∀ a' : A,
-          parseAlt (interleaveSum as es ++ [Sum.inl a] ++ [Sum.inl a']) = none := by
-        intro a'
-        induction as generalizing es with
-        | nil =>
-          have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
-          subst hes; rfl
-        | cons a₀ as ih =>
-          cases es with
-          | nil => simp at hlen
-          | cons e₀ es =>
-            simp only [List.length_cons] at hlen
-            simpa [interleaveSum, parseAlt, List.append_assoc] using @ih es (by omega)
-      have hterm : ∀ e : E,
-          dualAlt ν π (interleaveSum as es ++ [Sum.inl a] ++ [Sum.inr e]) =
-            π (as ++ [a]) es * ν (as ++ [a]) (es ++ [e]) := by
-        intro e
-        rw [List.append_assoc, List.singleton_append, ← interleaveSum_append_singleton hlen,
-          dualAlt, parseAlt_interleaveSum (by simp [hlen])]
-        dsimp only
-        rw [hπ.percept_invariant as es hlen a e]
-      simp only [hterm, ← Finset.mul_sum]
-      simp only [dualAlt, hinl, Finset.sum_const_zero, zero_add,
-        parseAlt_interleaveSum_append_inl hlen]
-      exact mul_le_mul_right (hν.chron_superadditive as es hlen a) _
-
-/-- Environment extraction from a distribution over `List (A ⊕ E)`. -/
-noncomputable def envAltAt (ξ : List (A ⊕ E) → ℝ≥0∞) :
-    List (A ⊕ E) → List A → List E → ℝ≥0∞
-  | _, [], [] => 1
-  | pre, a :: as, e :: es =>
-    (ξ (pre ++ [Sum.inl a, Sum.inr e]) / ξ (pre ++ [Sum.inl a])) *
-      envAltAt ξ (pre ++ [Sum.inl a, Sum.inr e]) as es
-  | _, _, _ => 0
-
-noncomputable def envAlt (ξ : List (A ⊕ E) → ℝ≥0∞) (as : List A) (es : List E) : ℝ≥0∞ :=
-  envAltAt ξ [] as es
-
-theorem envAltAt_length_ne (ξ : List (A ⊕ E) → ℝ≥0∞) :
-    ∀ pre (as : List A) (es : List E), as.length ≠ es.length → envAltAt ξ pre as es = 0
-  | _, [], [] => fun h => absurd rfl h
-  | _, [], _ :: _ => fun _ => rfl
-  | _, _ :: _, [] => fun _ => rfl
-  | pre, a :: as, e :: es => fun hlen => by
-    simp only [List.length_cons] at hlen
-    simp [envAltAt, envAltAt_length_ne ξ (pre ++ [Sum.inl a, Sum.inr e]) as es (by omega)]
-
-theorem envAltAt_append_singleton (ξ : List (A ⊕ E) → ℝ≥0∞) :
-    ∀ pre (as : List A) (es : List E), as.length = es.length → ∀ (a : A) (e : E),
-      envAltAt ξ pre (as ++ [a]) (es ++ [e]) =
-        envAltAt ξ pre as es *
-          (ξ (pre ++ interleaveSum as es ++ [Sum.inl a, Sum.inr e]) /
-            ξ (pre ++ interleaveSum as es ++ [Sum.inl a]))
-  | pre, [], [], _, a, e => by simp [envAltAt, interleaveSum]
-  | pre, a₀ :: as, e₀ :: es, hlen, a, e => by
-    simp only [List.length_cons] at hlen
-    have ih := envAltAt_append_singleton ξ (pre ++ [Sum.inl a₀, Sum.inr e₀]) as es (by omega) a e
-    simp only [List.cons_append, envAltAt, interleaveSum]
-    rw [ih, ← mul_assoc]
-    congr 2 <;> simp [List.append_assoc, List.cons_append]
-
-theorem envAlt_append_singleton (ξ : List (A ⊕ E) → ℝ≥0∞) {as : List A} {es : List E}
-    (hlen : as.length = es.length) (a : A) (e : E) :
-    envAlt ξ (as ++ [a]) (es ++ [e]) =
-      envAlt ξ as es *
-        (ξ (interleaveSum as es ++ [Sum.inl a, Sum.inr e]) /
-          ξ (interleaveSum as es ++ [Sum.inl a])) := by
-  simpa [envAlt] using envAltAt_append_singleton ξ [] as es hlen a e
-
-theorem isChronSemimeasure_envAlt [Fintype E] {ξ : List (A ⊕ E) → ℝ≥0∞} (hξ : IsSemimeasure ξ) :
-    IsChronSemimeasure (envAlt ξ) where
-  nil_le := by simp [envAlt, envAltAt]
-  length_ne := envAltAt_length_ne ξ [] _ _
-  chron_superadditive as es hlen a := by
-    simp only [envAlt_append_singleton ξ hlen a, div_eq_mul_inv]
-    have hsum : ∑ e : E, envAlt ξ as es *
-        (ξ (interleaveSum as es ++ [Sum.inl a, Sum.inr e]) *
-          (ξ (interleaveSum as es ++ [Sum.inl a]))⁻¹) =
-        envAlt ξ as es *
-          ((∑ s ∈ Finset.univ.map ⟨Sum.inr, Sum.inr_injective⟩,
-              ξ ((interleaveSum as es ++ [Sum.inl a]) ++ [s])) *
-            (ξ (interleaveSum as es ++ [Sum.inl a]))⁻¹) := by
-      rw [Finset.sum_map, ← Finset.mul_sum, ← Finset.sum_mul]
-      simp [List.append_assoc]
-    rw [hsum]
-    calc _ ≤ envAlt ξ as es *
-            (ξ (interleaveSum as es ++ [Sum.inl a]) *
-              (ξ (interleaveSum as es ++ [Sum.inl a]))⁻¹) :=
-          mul_le_mul_right (mul_le_mul_left (hξ.superadditive _ _) _) _
-      _ ≤ envAlt ξ as es * 1 := mul_le_mul_right (ENNReal.mul_inv_le_one _) _
-      _ = envAlt ξ as es := mul_one _
-
-theorem envAlt_dualAlt [Fintype A] [Fintype E] {ν π : List A → List E → ℝ≥0∞}
-    (hν : IsChronSemimeasure ν) (hν1 : ν [] [] = 1) (hπ : IsPolicy π)
-    {as : List A} {es : List E} (hlen : as.length = es.length) (hπpos : π as es ≠ 0) :
-    envAlt (dualAlt ν π) as es = ν as es := by
-  induction as using List.reverseRecOn generalizing es with
-  | nil =>
-    have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
-    subst hes
-    simp [envAlt, envAltAt, hν1]
-  | append_singleton as₀ a ih =>
-    rcases List.eq_nil_or_concat' es with rfl | ⟨es₀, e, rfl⟩
-    · simp at hlen
-    simp only [List.length_append, List.length_singleton] at hlen
-    have hlen₀ : as₀.length = es₀.length := by omega
-    rw [hπ.percept_invariant as₀ es₀ hlen₀ a e] at hπpos
-    have hπ₀ : π as₀ es₀ ≠ 0 :=
-      fun h0 => hπpos (le_antisymm ((hπ.append_action_le hlen₀ a).trans h0.le) zero_le)
-    rw [envAlt_append_singleton _ hlen₀ a e, ih hlen₀ hπ₀,
-      show interleaveSum as₀ es₀ ++ [Sum.inl a, Sum.inr e] =
-        interleaveSum (as₀ ++ [a]) (es₀ ++ [e]) from
-        (interleaveSum_append_singleton hlen₀ a e).symm]
-    simp only [dualAlt,
-      parseAlt_interleaveSum (by simp [hlen₀] : (as₀ ++ [a]).length = (es₀ ++ [e]).length),
-      parseAlt_interleaveSum_append_inl hlen₀, hπ.percept_invariant as₀ es₀ hlen₀ a e]
-    rw [ENNReal.mul_div_mul_left _ _ hπpos (hπ.append_action_ne_top hlen₀ a)]
     by_cases hν0 : ν as₀ es₀ = 0
     · have hνa0 : ν (as₀ ++ [a]) (es₀ ++ [e]) = 0 :=
         le_antisymm ((hν.append_singleton_le as₀ es₀ a e).trans hν0.le) zero_le

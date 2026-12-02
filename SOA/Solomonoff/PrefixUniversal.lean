@@ -414,7 +414,7 @@ theorem prefixUniversalMachine_dominates {T : MonoMachine α} {D : Set (List Boo
 
 /-! ### Instances and the negative test -/
 
-/-- The universal program-then-stream machine simulates lane A's `firstBit`. -/
+/-- The universal program-then-stream machine simulates `firstBit`. -/
 example : ∃ c, Simulates (prefixUniversalMachine Bool) firstBit c :=
   prefixUniversalMachine_simulates isProgramMachine_firstBit
 
