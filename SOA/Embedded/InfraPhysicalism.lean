@@ -1308,15 +1308,6 @@ theorem pumping_zero_leverage {PhysState Comp Inp Out : Type*} [MeasurableSpace 
    fun H {_} hp0 hp1 π₁ π₂ {_} hu =>
      B.eval_transform_pumped_sub_eq G inp₀ w_spam hspam H hp0 hp1 π₁ π₂ hu⟩
 
-theorem finset_sum_measure_apply {ι α : Type*} [MeasurableSpace α]
-    (s : Finset ι) (μ : ι → Measure α) (t : Set α) :
-    (∑ i ∈ s, μ i) t = ∑ i ∈ s, μ i t := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert i₀ s' hi₀ ih =>
-    rw [Finset.sum_insert hi₀, Finset.sum_insert hi₀, add_apply, ih]
-
 /-- Uniform probability measure on a nonempty finite type `α` built as a finite sum of scaled Dirac
 masses. -/
 noncomputable def finUniformMeasure (α : Type*) [Fintype α] [Nonempty α] [MeasurableSpace α] :
@@ -1326,7 +1317,7 @@ noncomputable def finUniformMeasure (α : Type*) [Fintype α] [Nonempty α] [Mea
 theorem finUniformMeasure_univ (α : Type*) [Fintype α] [Nonempty α] [MeasurableSpace α] :
     finUniformMeasure α Set.univ = 1 := by
   unfold finUniformMeasure
-  rw [finset_sum_measure_apply]
+  rw [sum_apply]
   simp only [smul_apply, Measure.dirac_apply_of_mem (Set.mem_univ _), smul_eq_mul, mul_one,
     Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   exact ENNReal.mul_inv_cancel (Nat.cast_ne_zero.2 Fintype.card_ne_zero) (ENNReal.natCast_ne_top _)
@@ -1335,25 +1326,17 @@ theorem isFiniteMeasure_finset_sum_dirac {α : Type*} [MeasurableSpace α]
     (s : Finset α) {c : ℝ≥0∞} (hc : c ≠ ⊤) :
     IsFiniteMeasure (∑ a ∈ s, c • Measure.dirac a) := by
   refine ⟨?_⟩
-  rw [finset_sum_measure_apply]
+  rw [sum_apply]
   exact ENNReal.sum_lt_top.2 fun a _ => by
     rw [smul_apply, smul_eq_mul]
     exact ENNReal.mul_lt_top hc.lt_top (measure_lt_top _ _)
 
 theorem integral_finset_sum_dirac {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α]
-    (s : Finset α) {c : ℝ≥0∞} (hc : c ≠ ⊤) {f : α → ℝ} (hf : BoundedMeasurable f) :
+    (s : Finset α) {c : ℝ≥0∞} (hc : c ≠ ⊤) (f : α → ℝ) :
     ∫ x, f x ∂(∑ a ∈ s, c • Measure.dirac a) = ∑ a ∈ s, c.toReal * f a := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert a₀ s' ha₀ ih =>
-    rw [Finset.sum_insert ha₀, Finset.sum_insert ha₀]
-    have hfin1 : IsFiniteMeasure (c • Measure.dirac a₀) :=
-      ⟨by rw [smul_apply, smul_eq_mul]; exact ENNReal.mul_lt_top hc.lt_top (measure_lt_top _ _)⟩
-    have hfin2 : IsFiniteMeasure (∑ a ∈ s', c • Measure.dirac a) :=
-      isFiniteMeasure_finset_sum_dirac s' hc
-    rw [integral_add_measure (hf.integrable _) (hf.integrable _),
-      integral_smul_measure, integral_dirac, smul_eq_mul, ih]
+  rw [← Measure.sum_coe_finset,
+    integral_sum_dirac (x := Subtype.val) (c := fun _ : s => c) (fun _ => hc)]
+  simpa [tsum_fintype] using Finset.sum_attach s (fun a => c.toReal * f a)
 
 /-- Bridge for `N` independent noisy copies `(Fin N → Out)` running at `inp₀`. -/
 def noisyCopiesBridge (N : ℕ) (Inp Out : Type*) [Fintype Out]
@@ -1417,11 +1400,10 @@ theorem stochastic_spam_leverage_decay (N : ℕ) {Inp Out : Type*} [Fintype Out]
       (B.transform H () π).eval f =
         1 - (Fintype.card Out : ℝ)⁻¹ ^ N * (1 - f (fun _ => π inp₀)) := by
     intro f π hf
-    have hbp := B.boundedMeasurable_payoff () π hf
     rw [B.eval_transform_eq H () π hf]
     rw [show H = noisyCopiesInfra N Out from rfl, noisyCopiesInfra, InfraDist.eval_singleton,
       InfraPair.eval_mk, finUniformMeasure, add_zero,
-      integral_finset_sum_dirac Finset.univ hc_ne_top hbp, hc_toReal]
+      integral_finset_sum_dirac Finset.univ hc_ne_top, hc_toReal]
     have hsum_one : ∑ _ω : Fin N → Out, (Fintype.card Out : ℝ)⁻¹ ^ N = 1 := by
       rw [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
         nsmul_eq_mul, Nat.cast_pow, ← mul_pow,

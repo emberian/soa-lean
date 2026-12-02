@@ -1,3 +1,5 @@
+import Mathlib.Combinatorics.SimpleGraph.DegreeSum
+import Mathlib.Combinatorics.SimpleGraph.Finite
 import SOA.Stream.Covariance
 
 set_option autoImplicit false

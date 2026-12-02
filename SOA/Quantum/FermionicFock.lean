@@ -132,14 +132,9 @@ theorem extContract_mul_extWedge_add {Q : ℕ} (i j : Fin Q) :
     simp only [Matrix.mul_apply, extContract, extWedge]
     rw [Finset.sum_eq_single (insert i s)]
     · by_cases his : i ∉ s
-      · by_cases hjt : j ∈ insert i s ∧ t = (insert i s).erase j
-        · simp [his, hjt]
-        · split_ifs <;> first | tauto | simp
+      · by_cases hjt : j ∈ insert i s ∧ t = (insert i s).erase j <;> simp [his, hjt]
       · simp [his]
-    · intro u _ hu
-      have h0 : (if i ∉ s ∧ u = insert i s then koszulSign i s else 0) = 0 := by
-        split_ifs with h <;> [exact absurd h.2 hu; rfl]
-      rw [h0, mul_zero]
+    · intro u _ hu; simp [hu]
     · intro habs; exact absurd (Finset.mem_univ _) habs
   have hLD : (extWedge i * extContract j) t s =
       if j ∈ s ∧ i ∉ s.erase j ∧ t = insert i (s.erase j) then
@@ -148,14 +143,9 @@ theorem extContract_mul_extWedge_add {Q : ℕ} (i j : Fin Q) :
     simp only [Matrix.mul_apply, extContract, extWedge]
     rw [Finset.sum_eq_single (s.erase j)]
     · by_cases hjs : j ∈ s
-      · by_cases hit : i ∉ s.erase j ∧ t = insert i (s.erase j)
-        · simp [hjs, hit]
-        · split_ifs <;> first | tauto | simp
+      · by_cases hit : i ∉ s.erase j ∧ t = insert i (s.erase j) <;> simp [hjs, hit]
       · simp [hjs]
-    · intro u _ hu
-      have h0 : (if j ∈ s ∧ u = s.erase j then koszulSign j u else 0) = 0 := by
-        split_ifs with h <;> [exact absurd h.2 hu; rfl]
-      rw [h0, mul_zero]
+    · intro u _ hu; simp [hu]
     · intro habs; exact absurd (Finset.mem_univ _) habs
   simp only [Matrix.add_apply, hDL, hLD]
   by_cases hij : i = j
@@ -256,10 +246,7 @@ theorem extWedge_anticomm {d : ℕ} (i j : Fin d) :
             by_cases ht : t = insert a (insert b s) <;> simp [hbs, has, hain, ht]
           · simp [has]
         · simp [hbs]
-      · intro u _ hu
-        have h0 : (if b ∉ s ∧ u = insert b s then koszulSign b s else 0) = 0 := by
-          split_ifs with h <;> [exact absurd h.2 hu; rfl]
-        rw [h0, mul_zero]
+      · intro u _ hu; simp [hu]
       · intro habs; exact absurd (Finset.mem_univ _) habs
     simp only [Matrix.add_apply, Matrix.zero_apply, hprod i j hij, hprod j i (Ne.symm hij)]
     have hins_comm : insert j (insert i s) = insert i (insert j s) := Finset.insert_comm j i s

@@ -968,76 +968,32 @@ against *every* `Code.evaln` distinguisher (of any fuel and any code length), wi
 theorem isTapePRG_parityPRG : IsTapePRG 3 0 parityPRG := by
   refine ⟨by decide, le_rfl, fun fuel c reg pred => ?_⟩
   obtain ⟨i₁, i₂, hdet⟩ := exists_two_queries_runTape_three fuel c reg []
-  let canonicalTape (v₁ v₂ : Bool) : ℕ → Bool := fun j =>
-    if j = i₁ then v₁ else if j = i₂ v₁ then v₂ else false
-  have hpart : ∀ (D : Dist (BitVec 3)),
-      D.expect (fun x => if pred (runTape 3 fuel c (wordTape x) reg []) then (1 : ℝ) else 0) =
-        ∑ v₁ : Bool, ∑ v₂ : Bool,
-          (if i₂ v₁ = i₁ ∧ v₂ ≠ v₁ then 0
-           else
-             let cell := D.expect
-               (fun x => if wordTape x i₁ = v₁ ∧ wordTape x (i₂ v₁) = v₂ then (1 : ℝ) else 0)
-             let val : ℝ :=
-               if pred (runTape 3 fuel c (canonicalTape v₁ v₂) reg []) then 1 else 0
-             cell * val) := by
-    intro D
-    unfold Dist.expect
-    simp_rw [Finset.sum_mul]
-    have hpt : ∀ x : BitVec 3,
-        D.pmf x * (if pred (runTape 3 fuel c (wordTape x) reg []) then (1 : ℝ) else 0) =
-          ∑ v₁ : Bool, ∑ v₂ : Bool,
-            if i₂ v₁ = i₁ ∧ v₂ ≠ v₁ then 0
-            else
-              (D.pmf x * (if wordTape x i₁ = v₁ ∧ wordTape x (i₂ v₁) = v₂ then (1 : ℝ) else 0)) *
-                (if pred (runTape 3 fuel c (canonicalTape v₁ v₂) reg []) then 1 else 0) := by
-      intro x
-      set b₁ := wordTape x i₁
-      set b₂ := wordTape x (i₂ b₁)
-      rw [Fintype.sum_eq_single b₁, Fintype.sum_eq_single b₂]
-      · have hnot : ¬ (i₂ b₁ = i₁ ∧ b₂ ≠ b₁) := by
-          rintro ⟨heq, hne⟩; exact hne (by dsimp [b₁, b₂]; rw [heq])
-        have hboth : wordTape x i₁ = b₁ ∧ wordTape x (i₂ b₁) = b₂ := ⟨rfl, rfl⟩
-        rw [ite_eq_right hnot, ite_eq_left hboth, mul_one]
-        have hc1 : canonicalTape b₁ b₂ i₁ = wordTape x i₁ := by simp [canonicalTape, b₁]
-        have hc2 : canonicalTape b₁ b₂ (i₂ b₁) = wordTape x (i₂ b₁) := by
-          by_cases heq : i₂ b₁ = i₁
-          · simp [canonicalTape, heq, b₁]
-          · simp [canonicalTape, heq, b₂]
-        have hrun := hdet (wordTape x) (canonicalTape b₁ b₂) hc1.symm (by simpa [b₁] using hc2.symm)
-        rw [hrun]
-      · intro v₂ hv₂
-        by_cases hcond : i₂ b₁ = i₁ ∧ v₂ ≠ b₁
-        · simp [hcond]
-        · simp [hcond, b₂, hv₂.symm]
-      · intro v₁ hv₁
-        refine Finset.sum_eq_zero fun v₂ _ => ?_
-        by_cases hcond : i₂ v₁ = i₁ ∧ v₂ ≠ v₁
-        · simp [hcond]
-        · simp [hcond, b₁, hv₁.symm]
-    simp_rw [hpt]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun v₁ _ => ?_
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun v₂ _ => ?_
-    by_cases hcond : i₂ v₁ = i₁ ∧ v₂ ≠ v₁
-    · simp [hcond]
-    · simp only [hcond, ↓reduceIte, ← Finset.sum_mul]
-  rw [hpart ((Dist.uniform 2).map parityPRG), hpart (Dist.uniform 3)]
-  have heq_sums :
-      (∑ v₁ : Bool, ∑ v₂ : Bool,
-        if i₂ v₁ = i₁ ∧ v₂ ≠ v₁ then (0 : ℝ)
-        else ((Dist.uniform 2).map parityPRG).expect
-            (fun x => if wordTape x i₁ = v₁ ∧ wordTape x (i₂ v₁) = v₂ then 1 else 0) *
-          (if pred (runTape 3 fuel c (canonicalTape v₁ v₂) reg []) then 1 else 0)) =
-      (∑ v₁ : Bool, ∑ v₂ : Bool,
-        if i₂ v₁ = i₁ ∧ v₂ ≠ v₁ then (0 : ℝ)
-        else (Dist.uniform 3).expect
-            (fun x => if wordTape x i₁ = v₁ ∧ wordTape x (i₂ v₁) = v₂ then 1 else 0) *
-          (if pred (runTape 3 fuel c (canonicalTape v₁ v₂) reg []) then 1 else 0)) := by
-    refine Finset.sum_congr rfl fun v₁ _ => Finset.sum_congr rfl fun v₂ _ => ?_
-    rw [parityPRG_two_query_marginal i₁ (i₂ v₁) v₁ v₂]
-  dsimp only
-  rw [heq_sums, sub_self, abs_zero]
+  let key (x : BitVec 3) : Bool × Bool := (wordTape x i₁, wordTape x (i₂ (wordTape x i₁)))
+  let canonicalTape (p : Bool × Bool) : ℕ → Bool := fun j =>
+    if j = i₁ then p.1 else if j = i₂ p.1 then p.2 else false
+  let g (p : Bool × Bool) : ℝ :=
+    if pred (runTape 3 fuel c (canonicalTape p) reg []) then 1 else 0
+  have hfactor : ∀ x : BitVec 3,
+      (if pred (runTape 3 fuel c (wordTape x) reg []) then (1 : ℝ) else 0) = g (key x) := by
+    intro x
+    have hc1 : wordTape x i₁ = canonicalTape (key x) i₁ := by simp [canonicalTape, key]
+    have hc2 : wordTape x (i₂ (wordTape x i₁)) = canonicalTape (key x) (i₂ (wordTape x i₁)) := by
+      by_cases heq : i₂ (wordTape x i₁) = i₁ <;> simp [canonicalTape, key, heq]
+    simp [g, hdet (wordTape x) (canonicalTape (key x)) hc1 hc2]
+  simp_rw [hfactor, Dist.expect_eq_sum_fiber _ key g]
+  have hfiber : ∀ p : Bool × Bool,
+      ((Dist.uniform 2).map parityPRG).probSet (univ.filter fun x => key x = p) =
+        (Dist.uniform 3).probSet (univ.filter fun x => key x = p) := by
+    intro ⟨v₁, v₂⟩
+    have hfilt : (univ.filter fun x : BitVec 3 => key x = (v₁, v₂)) =
+        univ.filter (fun x : BitVec 3 => wordTape x i₁ = v₁ ∧ wordTape x (i₂ v₁) = v₂) := by
+      ext x
+      simp only [mem_filter, mem_univ, true_and, key, Prod.mk.injEq]
+      exact ⟨fun ⟨h1, h2⟩ => ⟨h1, h1 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨h1, h1.symm ▸ h2⟩⟩
+    rw [hfilt, ← Dist.expect_boole, ← Dist.expect_boole]
+    exact parityPRG_two_query_marginal i₁ (i₂ v₁) v₁ v₂
+  simp_rw [hfiber]
+  rw [sub_self, abs_zero]
 
 /-- Non-vacuity corollary: at budget `b = ⟨3, 7, unifFuelBound 3⟩`, `parityPRG(U_2)` has
 `H_b(parityPRG(U_2)) > 1` and `S_b(parityPRG(U_2)) < unifModelConst + 2` unconditionally. -/
@@ -1052,23 +1008,141 @@ theorem parityPRG_epiplexity_and_entropy :
   norm_num at h1 h2
   exact ⟨by linarith, by linarith⟩
 
+/-- Explicit finite-state control for the 4-step 3-bit parity distinguisher. -/
+inductive ParityState : Type
+  | init
+  | read0
+  | read1 (b0 : Bool)
+  | read2 (xor01 : Bool)
+  deriving DecidableEq
+
+namespace ParityState
+
+/-- Canonical enumeration of all control states of the parity distinguisher. -/
+def all : List ParityState :=
+  [.init, .read0, .read1 false, .read1 true, .read2 false, .read2 true]
+
+/-- Encode a `ParityState` into `ℕ` (`0..5`). -/
+def encode : ParityState → ℕ
+  | .init => 0
+  | .read0 => 1
+  | .read1 false => 2
+  | .read1 true => 3
+  | .read2 false => 4
+  | .read2 true => 5
+
+/-- Total decoder inverting `ParityState.encode`. -/
+def decode : ℕ → ParityState
+  | 0 => .init
+  | 1 => .read0
+  | 2 => .read1 false
+  | 3 => .read1 true
+  | 4 => .read2 false
+  | _ => .read2 true
+
+@[simp] theorem decode_encode (st : ParityState) : decode st.encode = st := by
+  cases st with
+  | init | read0 => rfl
+  | read1 b | read2 b => cases b <;> rfl
+
+end ParityState
+
+/-- Tape-machine output command: halt returning `res` (`tag = 0`). -/
+def tapeHalt (res : ℕ) : ℕ := Nat.pair 0 res
+
+/-- Tape-machine output command: query bit `idx` and pass continuation `next` (`tag = 4 * idx + 1`). -/
+def tapeQuery (idx next : ℕ) : ℕ := Nat.pair (4 * idx + 1) next
+
+/-- Encoded register `(lastBit, state)` matching `runTape`'s query continuation
+`Nat.pair bit.toNat next`. -/
+def parityReg (b : Bool) (st : ParityState) : ℕ := Nat.pair b.toNat st.encode
+
+/-- All encoded `(bit, state)` registers reachable by the 4-step parity distinguisher. -/
+def parityRegs : Finset ℕ :=
+  (ParityState.all.flatMap fun st => [parityReg false st, parityReg true st]).toFinset
+
+theorem mem_parityRegs (b : Bool) (st : ParityState) : parityReg b st ∈ parityRegs := by
+  cases b <;> cases st with
+  | init | read0 => simp [parityRegs, ParityState.all]
+  | read1 b' | read2 b' => cases b' <;> simp [parityRegs, ParityState.all]
+
+/-- Typed 1-step transition of the 3-bit parity distinguisher on `(lastBit, state)`. -/
+def parityStep (b : Bool) : ParityState → ℕ
+  | .init => tapeQuery 0 ParityState.read0.encode
+  | .read0 => tapeQuery 1 (ParityState.read1 b).encode
+  | .read1 b0 => tapeQuery 2 (ParityState.read2 (bne b0 b)).encode
+  | .read2 xor01 => tapeHalt (bne xor01 b).toNat
+
 /-- 4-step transition function reading `x[0], x[1], x[2]` and outputting `x[0] ^^ x[1] ^^ x[2]`. -/
 def parityDistStep (reg : ℕ) : ℕ :=
-  let st := reg.unpair.1
-  let acc := reg.unpair.2
-  if st = 10 then
-    Nat.pair 1 20
-  else if acc = 20 then
-    Nat.pair 5 (30 + st)
-  else if acc = 30 ∨ acc = 31 then
-    let xor01 := (acc - 30 + st) % 2
-    Nat.pair 9 (40 + xor01)
-  else
-    let xor012 := (acc - 40 + st) % 2
-    Nat.pair 0 xor012
+  parityStep (reg.unpair.1 != 0) (ParityState.decode reg.unpair.2)
+
+@[simp] theorem parityDistStep_parityReg (b : Bool) (st : ParityState) :
+    parityDistStep (parityReg b st) = parityStep b st := by
+  cases b <;> simp [parityDistStep, parityReg]
 
 theorem primrec_parityDistStep : Primrec parityDistStep := by
-  primrec_tac
+  let tblF : List ℕ := ParityState.all.map (parityStep false)
+  let tblT : List ℕ := ParityState.all.map (parityStep true)
+  have h : Primrec fun reg : ℕ =>
+      if reg.unpair.1 = 0 then
+        (tblF[reg.unpair.2]?).getD (parityStep false (.read2 true))
+      else
+        (tblT[reg.unpair.2]?).getD (parityStep true (.read2 true)) := by
+    primrec_tac
+  refine h.of_eq fun reg => ?_
+  by_cases h0 : reg.unpair.1 = 0
+  · simp only [h0, ↓reduceIte, parityDistStep, bne_self_eq_false]
+    match reg.unpair.2 with
+    | 0 | 1 | 2 | 3 | 4 | 5 => rfl
+    | k + 6 =>
+      have hnone : tblF[k + 6]? = none :=
+        List.getElem?_eq_none (by simp [tblF, ParityState.all])
+      rw [hnone]; rfl
+  · have hne : (reg.unpair.1 != 0) = true := bne_iff_ne.2 h0
+    simp only [h0, ↓reduceIte, parityDistStep, hne]
+    match reg.unpair.2 with
+    | 0 | 1 | 2 | 3 | 4 | 5 => rfl
+    | k + 6 =>
+      have hnone : tblT[k + 6]? = none :=
+        List.getElem?_eq_none (by simp [tblT, ParityState.all])
+      rw [hnone]; rfl
+
+/-- Single query transition of `runTape` driven by `parityDistStep` on `parityRegs`. -/
+theorem runTape_parityDistStep_query {s fuel : ℕ} {c : Code} {tape : ℕ → Bool}
+    (hstep : ∀ r ∈ parityRegs, Code.evaln fuel c r = some (parityDistStep r))
+    {b : Bool} {st next : ParityState} {idx : ℕ} {acc : List Bool}
+    (hnext : parityStep b st = tapeQuery idx next.encode) :
+    runTape (s + 1) fuel c tape (parityReg b st) acc =
+      runTape s fuel c tape (parityReg (tape idx) next) acc := by
+  have hev : Code.evaln fuel c (parityReg b st) = some (tapeQuery idx next.encode) := by
+    rw [hstep _ (mem_parityRegs b st), parityDistStep_parityReg, hnext]
+  rw [runTape, hev]
+  have hmod : (4 * idx + 1) % 4 = 1 := by omega
+  have hdiv : (4 * idx + 1) / 4 = idx := by omega
+  simp [tapeQuery, parityReg, hmod, hdiv]
+
+/-- Halting transition of `runTape` driven by `parityDistStep` on `parityRegs`. -/
+theorem runTape_parityDistStep_halt {s fuel : ℕ} {c : Code} {tape : ℕ → Bool}
+    (hstep : ∀ r ∈ parityRegs, Code.evaln fuel c r = some (parityDistStep r))
+    {b : Bool} {st : ParityState} {res : ℕ} {acc : List Bool}
+    (hres : parityStep b st = tapeHalt res) :
+    runTape (s + 1) fuel c tape (parityReg b st) acc = some (acc, res) := by
+  have hev : Code.evaln fuel c (parityReg b st) = some (tapeHalt res) := by
+    rw [hstep _ (mem_parityRegs b st), parityDistStep_parityReg, hres]
+  rw [runTape, hev]
+  simp [tapeHalt]
+
+/-- 4-step evaluation of `parityDistStep` reads `tape 0, tape 1, tape 2` and outputs their parity. -/
+theorem runTape_parityDistStep {fuel : ℕ} {c : Code}
+    (hstep : ∀ r ∈ parityRegs, Code.evaln fuel c r = some (parityDistStep r))
+    (tape : ℕ → Bool) (acc : List Bool) :
+    runTape 4 fuel c tape (parityReg false .init) acc =
+      some (acc, (bne (bne (tape 0) (tape 1)) (tape 2)).toNat) := by
+  rw [runTape_parityDistStep_query hstep (next := .read0) (idx := 0) rfl]
+  rw [runTape_parityDistStep_query hstep (next := .read1 (tape 0)) (idx := 1) rfl]
+  rw [runTape_parityDistStep_query hstep (next := .read2 (bne (tape 0) (tape 1))) (idx := 2) rfl]
+  exact runTape_parityDistStep_halt hstep rfl
 
 /-- **Sharpness Test**: 1 additional step (`evalSteps = 4`, allowing 3 bit queries) breaks
 `parityPRG` with distinguishing advantage `1 / 2` (so `IsTapePRG 4 ε parityPRG` is false for all
@@ -1076,44 +1150,20 @@ theorem primrec_parityDistStep : Primrec parityDistStep := by
 theorem not_isTapePRG_parityPRG_four {ε : ℝ} (hε : ε < 1 / 2) :
     ¬ IsTapePRG 4 ε parityPRG := by
   intro hprg
-  let regs : Finset ℕ := {Nat.pair 10 0, Nat.pair 0 20, Nat.pair 1 20,
-    Nat.pair 0 30, Nat.pair 1 30, Nat.pair 0 31, Nat.pair 1 31,
-    Nat.pair 0 40, Nat.pair 1 40, Nat.pair 0 41, Nat.pair 1 41}
   obtain ⟨cD, -, fuel, hstep⟩ := Code.exists_evaln_finset_of_partrec
-    (Partrec.nat_iff.1 primrec_parityDistStep.to_comp.partrec) regs
+    (Partrec.nat_iff.1 primrec_parityDistStep.to_comp.partrec) parityRegs
   have hrun : ∀ x : BitVec 3,
-      runTape 4 fuel cD (wordTape x) (Nat.pair 10 0) [] =
-        some ([], (bne (bne (x.getLsbD 0) (x.getLsbD 1)) (x.getLsbD 2)).toNat) := by
-    intro x
-    have hr0 : Code.evaln fuel cD (Nat.pair 10 0) = some (Nat.pair 1 20) := by
-      rw [hstep _ (by simp [regs])]; simp [parityDistStep]
-    rw [runTape, hr0]
-    simp only [Nat.unpair_pair, show (1 : ℕ) % 4 = 1 by decide,
-      show (1 : ℕ) / 4 = 0 by decide, one_ne_zero, ↓reduceIte, wordTape,
-      show (0 : ℕ) < 3 by decide]
-    cases b0 : x.getLsbD 0 <;> cases b1 : x.getLsbD 1 <;> cases b2 : x.getLsbD 2
-    all_goals
-      simp only [Bool.toNat_false, Bool.toNat_true]
-      rw [runTape, hstep _ (by simp [regs])]
-      simp only [parityDistStep, Nat.unpair_pair]
-      norm_num
-      simp only [wordTape, show (1 : ℕ) < 3 by decide, ↓reduceIte, b1,
-        Bool.toNat_false, Bool.toNat_true]
-      rw [runTape, hstep _ (by simp [regs])]
-      simp only [parityDistStep, Nat.unpair_pair]
-      norm_num
-      simp only [wordTape, show (2 : ℕ) < 3 by decide, ↓reduceIte, b2,
-        Bool.toNat_false, Bool.toNat_true]
-      rw [runTape, hstep _ (by simp [regs])]
-      simp [parityDistStep]
+      runTape 4 fuel cD (wordTape x) (parityReg false .init) [] =
+        some ([], (bne (bne (x.getLsbD 0) (x.getLsbD 1)) (x.getLsbD 2)).toNat) := fun x => by
+    simpa [wordTape] using runTape_parityDistStep hstep (wordTape x) []
   let pred : Option (List Bool × ℕ) → Bool := fun o =>
     match o with
     | some (_, 0) => true
     | _ => false
-  have hadv := hprg.2.2 fuel cD (Nat.pair 10 0) pred
+  have hadv := hprg.2.2 fuel cD (parityReg false .init) pred
   have hG_one : ((Dist.uniform 2).map parityPRG).expect
-      (fun x => if pred (runTape 4 fuel cD (wordTape x) (Nat.pair 10 0) []) then (1 : ℝ) else 0) =
-        1 := by
+      (fun x => if pred (runTape 4 fuel cD (wordTape x) (parityReg false .init) []) then (1 : ℝ)
+        else 0) = 1 := by
     rw [Dist.expect_map]
     dsimp only [Function.comp_def]
     have hp0 : ∀ s : BitVec 2,
@@ -1122,8 +1172,8 @@ theorem not_isTapePRG_parityPRG_four {ε : ℝ} (hε : ε < 1 / 2) :
       intro s; revert s; decide
     simp only [hrun, hp0, Bool.toNat_false, pred, ↓reduceIte, Dist.expect_const]
   have hU_half : (Dist.uniform 3).expect
-      (fun x => if pred (runTape 4 fuel cD (wordTape x) (Nat.pair 10 0) []) then (1 : ℝ) else 0) =
-        1 / 2 := by
+      (fun x => if pred (runTape 4 fuel cD (wordTape x) (parityReg false .init) []) then (1 : ℝ)
+        else 0) = 1 / 2 := by
     simp_rw [hrun]
     rw [Dist.expect_boole, Dist.probSet_uniform]
     have hcard4 : (univ.filter fun x : BitVec 3 =>

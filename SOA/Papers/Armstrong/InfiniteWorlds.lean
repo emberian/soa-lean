@@ -1,3 +1,4 @@
+import Mathlib.Topology.Instances.ENNReal.ENatENNReal
 import SOA.Papers.Neal.Infinite
 import SOA.Solomonoff.BridgeMixture
 

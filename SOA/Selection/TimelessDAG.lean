@@ -622,8 +622,7 @@ theorem tendsto_law_genR_basin_trapped {F : Filter ℝ} {N : T → ℝ} {Q : ℝ
 /-- Any family of stochastic kernels satisfying `1 - ε ≤ Q ε s s` converges entrywise to the
 identity kernel as `ε → 0⁺`. -/
 theorem tendsto_kernel_id_of_diag {Q : ℝ → T → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
     (s t : T) :
     Tendsto (fun ε => Q ε s t) (𝓝[>] 0) (𝓝 (if s = t then 1 else 0)) := by
   have h0 : Tendsto (fun ε : ℝ => ε) (𝓝[>] 0) (𝓝 0) :=
@@ -634,18 +633,18 @@ theorem tendsto_kernel_id_of_diag {Q : ℝ → T → T → ℝ}
     have hlow : Tendsto (fun ε : ℝ => 1 - ε) (𝓝[>] 0) (𝓝 1) := by
       simpa using tendsto_const_nhds.sub h0
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow tendsto_const_nhds ?_ ?_
-    · filter_upwards [hQ] with ε hε using hε.2.2 s
+    · filter_upwards [hQ] with ε hε using hε.diag_ge s
     · filter_upwards [hQ] with ε hε
-      rw [← hε.2.1 s]
-      exact single_le_sum (fun t' _ => hε.1 s t') (mem_univ s)
+      rw [← hε.sum_eq_one s]
+      exact single_le_sum (fun t' _ => hε.nonneg s t') (mem_univ s)
   · simp only [hst, ite_false]
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h0 ?_ ?_
-    · filter_upwards [hQ] with ε hε using hε.1 s t
+    · filter_upwards [hQ] with ε hε using hε.nonneg s t
     · filter_upwards [hQ] with ε hε
       have hpair : Q ε s s + Q ε s t ≤ ∑ t', Q ε s t' := by
         rw [← sum_pair (f := fun t' => Q ε s t') hst]
-        exact sum_le_sum_of_subset_of_nonneg (subset_univ _) fun t' _ _ => hε.1 s t'
-      linarith [hε.2.1 s, hε.2.2 s]
+        exact sum_le_sum_of_subset_of_nonneg (subset_univ _) fun t' _ _ => hε.nonneg s t'
+      linarith [hε.sum_eq_one s, hε.diag_ge s]
 
 theorem genR_id_single (N : T → ℝ) (s₀ : T) (n : ℕ) (t : T) :
     genR N (fun s t => if s = t then 1 else 0) (Pi.single s₀ 1) n t =
@@ -673,8 +672,7 @@ theorem genR_id_single (N : T → ℝ) (s₀ : T) (n : ℕ) (t : T) :
 type `s_loc` (`0 < N s_loc`), as `ε → 0⁺` the generation-`n` law concentrates on `s_loc` for
 every fixed `n`. -/
 theorem tendsto_law_genR_eps_zero_single {N : T → ℝ} {Q : ℝ → T → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
     {s_loc : T} (hN_loc : 0 < N s_loc) (n : ℕ) (t : T) :
     Tendsto (fun ε => genR N (Q ε) (Pi.single s_loc 1) n t /
       ∑ s, genR N (Q ε) (Pi.single s_loc 1) n s) (𝓝[>] 0) (𝓝 (if t = s_loc then 1 else 0)) := by
@@ -692,6 +690,42 @@ theorem tendsto_law_genR_eps_zero_single {N : T → ℝ} {Q : ℝ → T → T �
   rw [hlim] at hdiv
   exact hdiv.congr fun _ => rfl
 
+/-- Starting at any reproducing type `s₀` (`0 < N s₀`) under a small-mutation family, taking
+`ε → 0⁺` first and `n → ∞` second traps the full probability mass at `s₀` (`limit = 1`). -/
+theorem limUnder_eps_then_n_eq_one {N : T → ℝ} {Q : ℝ → T → T → ℝ}
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
+    {s₀ : T} (hN₀ : 0 < N s₀) :
+    limUnder atTop (fun n => limUnder (𝓝[>] 0) (fun ε =>
+      genR N (Q ε) (Pi.single s₀ 1) n s₀ / ∑ s, genR N (Q ε) (Pi.single s₀ 1) n s)) = 1 := by
+  have : NeBot (𝓝[>] (0 : ℝ)) := nhdsWithin_Ioi_neBot le_rfl
+  have h_eps_first : ∀ n : ℕ, limUnder (𝓝[>] 0) (fun ε =>
+      genR N (Q ε) (Pi.single s₀ 1) n s₀ / ∑ s, genR N (Q ε) (Pi.single s₀ 1) n s) = 1 :=
+    fun n => by
+      have ht := tendsto_law_genR_eps_zero_single hQ hN₀ n s₀
+      simp only [ite_true] at ht
+      exact ht.limUnder_eq
+  simp only [h_eps_first]
+  exact tendsto_const_nhds.limUnder_eq
+
+/-- Along any metastable family, for all sufficiently small `ε > 0`, the `n → ∞` limit starting
+from `Pi.single s₀ 1` equals the stationary Perron weight `w ε s₀ / ∑ s, w ε s`. -/
+theorem eventually_limUnder_n_eq_stationary {N : T → ℝ} {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ}
+    {v w : ℝ → T → ℝ}
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsMetastableStep N ε (Q ε) (r ε) (v ε) (w ε)) (s₀ : T) :
+    ∀ᶠ ε in 𝓝[>] 0,
+      limUnder atTop (fun n =>
+        genR N (Q ε) (Pi.single s₀ 1) n s₀ / ∑ s, genR N (Q ε) (Pi.single s₀ 1) n s) =
+        w ε s₀ / ∑ s, w ε s := by
+  have : Nonempty T := ⟨s₀⟩
+  have hm0 : ∀ t, 0 ≤ (Pi.single s₀ 1 : T → ℝ) t := fun t => by
+    rcases eq_or_ne t s₀ with rfl | h
+    · simp
+    · simp [h]
+  have hm_ne : (Pi.single s₀ 1 : T → ℝ) ≠ 0 := fun h0 => by
+    simpa using congrFun h0 s₀
+  filter_upwards [hQ] with ε hε
+  exact (tendsto_law_genR hε.primitive hε.perron hm0 hm_ne s₀).limUnder_eq
+
 /-- **Non-commuting `(n → ∞)` and `(ε → 0⁺)` limits in CNS metastability.**
 When the ensemble starts at a suboptimal peak `s_loc` (`0 < N s_loc < N s_glob`) with primitive
 mean matrices for small `ε > 0`:
@@ -701,9 +735,7 @@ mean matrices for small `ε > 0`:
 so the two iterated limits are strictly unequal (`1 ≠ 0`). -/
 theorem metastable_limits_noncommuting {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
     {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ} {v w : ℝ → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPrimitive ∧
-      (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsMetastableStep N ε (Q ε) (r ε) (v ε) (w ε))
     {s_loc s_glob : T} (hN_loc : 0 < N s_loc) (hlt : N s_loc < N s_glob) :
     let L : ℕ → ℝ → ℝ := fun n ε =>
       genR N (Q ε) (Pi.single s_loc 1) n s_loc /
@@ -713,32 +745,11 @@ theorem metastable_limits_noncommuting {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
       limUnder atTop (fun n => limUnder (𝓝[>] 0) (fun ε => L n ε)) ≠
         limUnder (𝓝[>] 0) (fun ε => limUnder atTop (fun n => L n ε)) := by
   intro L
-  have : Nonempty T := ⟨s_loc⟩
   have : NeBot (𝓝[>] (0 : ℝ)) := nhdsWithin_Ioi_neBot le_rfl
-  have hQ_base : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) := by
-    filter_upwards [hQ] with ε hε using ⟨hε.1, hε.2.1, hε.2.2.1⟩
-  have h_eps_first : ∀ n : ℕ, limUnder (𝓝[>] 0) (fun ε => L n ε) = 1 := fun n => by
-    have ht := tendsto_law_genR_eps_zero_single hQ_base hN_loc n s_loc
-    simp only [ite_true] at ht
-    exact ht.limUnder_eq
-  have h1 : limUnder atTop (fun n => limUnder (𝓝[>] 0) (fun ε => L n ε)) = 1 := by
-    simp only [h_eps_first]
-    exact tendsto_const_nhds.limUnder_eq
-  have hm0 : ∀ t, 0 ≤ (Pi.single s_loc 1 : T → ℝ) t := fun t => by
-    rcases eq_or_ne t s_loc with rfl | h
-    · simp
-    · simp [h]
-  have hm_ne : (Pi.single s_loc 1 : T → ℝ) ≠ 0 := fun h0 => by
-    simpa using congrFun h0 s_loc
-  have h_n_first_ev : ∀ᶠ ε in 𝓝[>] 0,
-      limUnder atTop (fun n => L n ε) = w ε s_loc / ∑ s, w ε s := by
-    filter_upwards [hQ] with ε hε
-    exact (tendsto_law_genR hε.2.2.2.1 hε.2.2.2.2 hm0 hm_ne s_loc).limUnder_eq
-  have hQ_perron : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε) := by
-    filter_upwards [hQ] with ε hε using ⟨hε.1, hε.2.1, hε.2.2.1, hε.2.2.2.2⟩
-  have h_stat_zero := tendsto_left_div_sum_zero hN hQ_perron hlt
+  have h1 := limUnder_eps_then_n_eq_one (hQ.mono fun _ h => h.toIsSmallMutation) hN_loc
+  have h_n_first_ev := eventually_limUnder_n_eq_stationary hQ s_loc
+  have h_stat_zero := tendsto_left_div_sum_zero hN
+    (hQ.mono fun _ h => h.toIsSmallMutation) (hQ.mono fun _ h => h.perron) hlt
   have h2 : limUnder (𝓝[>] 0) (fun ε => limUnder atTop (fun n => L n ε)) = 0 :=
     (h_stat_zero.congr' (h_n_first_ev.mono fun ε hε => hε.symm)).limUnder_eq
   exact ⟨h1, h2, by rw [h1, h2]; exact one_ne_zero⟩
@@ -748,9 +759,7 @@ global fitness maximum `s_glob` (`∀ t ≠ s_glob, N t < N s_glob`), then both 
 `1` and **commute**. -/
 theorem commuting_limits_at_global_max {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
     {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ} {v w : ℝ → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPrimitive ∧
-      (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsMetastableStep N ε (Q ε) (r ε) (v ε) (w ε))
     {s_glob : T} (hN_glob : 0 < N s_glob) (hmax : ∀ t, t ≠ s_glob → N t < N s_glob) :
     let L : ℕ → ℝ → ℝ := fun n ε =>
       genR N (Q ε) (Pi.single s_glob 1) n s_glob /
@@ -760,28 +769,13 @@ theorem commuting_limits_at_global_max {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
   intro L
   have : Nonempty T := ⟨s_glob⟩
   have : NeBot (𝓝[>] (0 : ℝ)) := nhdsWithin_Ioi_neBot le_rfl
-  have hQ_base : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) := by
-    filter_upwards [hQ] with ε hε using ⟨hε.1, hε.2.1, hε.2.2.1⟩
-  have h_eps_first : ∀ n : ℕ, limUnder (𝓝[>] 0) (fun ε => L n ε) = 1 := fun n => by
-    have ht := tendsto_law_genR_eps_zero_single hQ_base hN_glob n s_glob
-    simp only [ite_true] at ht
-    exact ht.limUnder_eq
-  have h1 : limUnder atTop (fun n => limUnder (𝓝[>] 0) (fun ε => L n ε)) = 1 := by
-    simp only [h_eps_first]
-    exact tendsto_const_nhds.limUnder_eq
-  have hm0 : ∀ t, 0 ≤ (Pi.single s_glob 1 : T → ℝ) t := fun t => by
-    rcases eq_or_ne t s_glob with rfl | h
-    · simp
-    · simp [h]
-  have hm_ne : (Pi.single s_glob 1 : T → ℝ) ≠ 0 := fun h0 => by
-    simpa using congrFun h0 s_glob
-  have hQ_perron : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε) := by
-    filter_upwards [hQ] with ε hε using ⟨hε.1, hε.2.1, hε.2.2.1, hε.2.2.2.2⟩
+  have h1 := limUnder_eps_then_n_eq_one (hQ.mono fun _ h => h.toIsSmallMutation) hN_glob
+  have h_n_first_ev := eventually_limUnder_n_eq_stationary hQ s_glob
   have hother : ∀ t ∈ univ.erase s_glob,
       Tendsto (fun ε => w ε t / ∑ s, w ε s) (𝓝[>] 0) (𝓝 0) :=
-    fun t ht => tendsto_left_div_sum_zero hN hQ_perron (hmax t (mem_erase.1 ht).1)
+    fun t ht => tendsto_left_div_sum_zero hN
+      (hQ.mono fun _ h => h.toIsSmallMutation) (hQ.mono fun _ h => h.perron)
+      (hmax t (mem_erase.1 ht).1)
   have hsum_other : Tendsto (fun ε => ∑ t ∈ univ.erase s_glob, w ε t / ∑ s, w ε s) (𝓝[>] 0)
       (𝓝 0) := by
     simpa using tendsto_finsetSum (univ.erase s_glob) hother
@@ -792,15 +786,11 @@ theorem commuting_limits_at_global_max {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
     refine hsub.congr' ?_
     filter_upwards [hQ] with ε hε
     have hW : (∑ s, w ε s) ≠ 0 :=
-      (sum_pos (fun s _ => hε.2.2.2.2.left_pos s) univ_nonempty).ne'
+      (sum_pos (fun s _ => hε.perron.left_pos s) univ_nonempty).ne'
     have htot : (w ε s_glob / ∑ s, w ε s) + ∑ t ∈ univ.erase s_glob, w ε t / ∑ s, w ε s = 1 := by
       rw [add_sum_erase univ (fun t => w ε t / ∑ s, w ε s) (mem_univ s_glob), ← sum_div,
         div_self hW]
     linarith
-  have h_n_first_ev : ∀ᶠ ε in 𝓝[>] 0,
-      limUnder atTop (fun n => L n ε) = w ε s_glob / ∑ s, w ε s := by
-    filter_upwards [hQ] with ε hε
-    exact (tendsto_law_genR hε.2.2.2.1 hε.2.2.2.2 hm0 hm_ne s_glob).limUnder_eq
   have h2 : limUnder (𝓝[>] 0) (fun ε => limUnder atTop (fun n => L n ε)) = 1 :=
     (hstat_one.congr' (h_n_first_ev.mono fun ε hε => hε.symm)).limUnder_eq
   exact ⟨h1, h2⟩
@@ -1171,7 +1161,7 @@ theorem line_metastable_limits_ne :
   have hlt : ∀ᶠ ε in 𝓝[>] (0 : ℝ), ε < 1 :=
     (eventually_lt_nhds zero_lt_one).filter_mono nhdsWithin_le_nhds
   filter_upwards [self_mem_nhdsWithin, hlt] with ε (hε0 : 0 < ε) hε1
-  exact ⟨Qline_nonneg hε0.le hε1.le, Qline_sum ε, Qline_diag ε,
+  exact ⟨isSmallMutation_Qline hε0.le hε1.le,
     isPrimitive_meanMatrix_line hε0 hε1, hrvw ε ⟨hε0, hε1⟩⟩
 
 /-- **Non-vacuity witness for the discounted / supercritical dichotomy**: on the supercritical

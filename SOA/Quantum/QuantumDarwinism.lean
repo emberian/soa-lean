@@ -341,16 +341,18 @@ theorem partialTraceRight_broadcastState_eq_pointerMixture
             if r₂ = cutBasisIdx I S b ∧ c = cutBasisIdx (complCut I) S b then (1 : ℂ) else 0) =
         ∑ a : Fin q, ∑ b : Fin q,
           ((Real.sqrt (p a) : ℂ) * (Real.sqrt (p b) : ℂ)) *
-            (if r₁ = cutBasisIdx I S a ∧ r₂ = cutBasisIdx I S b ∧
-                c = cutBasisIdx (complCut I) S a ∧ c = cutBasisIdx (complCut I) S b
+            (if (r₁ = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a) ∧
+                (r₂ = cutBasisIdx I S b ∧ c = cutBasisIdx (complCut I) S b)
               then 1 else 0) := by
     intro c
     rw [map_sum, Finset.sum_mul]
     refine Finset.sum_congr rfl fun a _ => ?_
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl fun b _ => ?_
-    rw [map_mul, Complex.conj_ofReal]
-    split_ifs <;> first | tauto | (simp only [map_one, map_zero]; ring)
+    rw [map_mul, Complex.conj_ofReal, apply_ite (starRingEnd ℂ), map_one, map_zero]
+    by_cases h1 : r₁ = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a <;>
+      by_cases h2 : r₂ = cutBasisIdx I S b ∧ c = cutBasisIdx (complCut I) S b <;>
+      simp [h1, h2]
   change (∑ c, (∑ a, (Real.sqrt (p a) : ℂ) *
       if r₁ = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a then 1 else 0) *
     (starRingEnd ℂ) (∑ b, (Real.sqrt (p b) : ℂ) *
@@ -361,20 +363,20 @@ theorem partialTraceRight_broadcastState_eq_pointerMixture
   rw [Finset.sum_comm]
   rw [Finset.sum_eq_single a]
   · rw [Finset.sum_eq_single (cutBasisIdx (complCut I) S a)]
-    · by_cases hr : r₁ = cutBasisIdx I S a ∧ r₂ = cutBasisIdx I S a
-      · simp only [hr, and_self, ↓reduceIte, mul_one, ← Complex.ofReal_mul,
-          Real.mul_self_sqrt (p.nonneg a)]
-      · split_ifs <;> first | tauto | simp
+    · simp only [and_true]
+      by_cases hr : r₁ = cutBasisIdx I S a ∧ r₂ = cutBasisIdx I S a
+      · simp [hr, ← Complex.ofReal_mul, Real.mul_self_sqrt (p.nonneg a)]
+      · simp [hr]
     · intro c _ hca
       simp [hca]
     · intro habs; exact absurd (Finset.mem_univ _) habs
   · intro b _ hba
     refine Finset.sum_eq_zero fun c _ => ?_
-    have hdisj : ¬ (c = cutBasisIdx (complCut I) S a ∧ c = cutBasisIdx (complCut I) S b) := by
-      rintro ⟨hc₁, hc₂⟩
-      exact hba (hinj_env (hc₁.symm.trans hc₂)).symm
-    by_cases hr₁ : r₁ = cutBasisIdx I S a <;> by_cases hr₂ : r₂ = cutBasisIdx I S b <;>
-      simp [hr₁, hr₂, hdisj]
+    by_cases hca : c = cutBasisIdx (complCut I) S a
+    · have hcb : c ≠ cutBasisIdx (complCut I) S b := fun hcb =>
+        hba (hinj_env (hca.symm.trans hcb)).symm
+      simp [hcb]
+    · simp [hca]
   · intro habs; exact absurd (Finset.mem_univ a) habs
 
 /-- **Exact Off-Diagonal Decoherence**: when `(S \ I).Nonempty`, every off-diagonal entry `r₁ ≠ r₂`

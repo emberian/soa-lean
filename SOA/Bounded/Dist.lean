@@ -103,6 +103,13 @@ theorem expect_map [DecidableEq β] (f : α → β) (X : Dist α) (g : β → �
   refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x hx => ?_
   rw [Function.comp_apply, (Finset.mem_filter.1 hx).2]
 
+/-- **Law of total expectation over a finite partition**: grouping `g ∘ key` along the fibers
+`key⁻¹(b)` expresses `E[g (key x)]` as `∑ b, P(key x = b) * g b`. -/
+theorem expect_eq_sum_fiber [DecidableEq β] (D : Dist α) (key : α → β) (g : β → ℝ) :
+    D.expect (fun x => g (key x)) =
+      ∑ b : β, D.probSet (univ.filter fun x => key x = b) * g b :=
+  (D.expect_map key g).symm
+
 @[ext] theorem ext {X Y : Dist α} (h : ∀ x, X.pmf x = Y.pmf x) : X = Y := by
   cases X; cases Y; simp only [mk.injEq]; funext x; exact h x
 

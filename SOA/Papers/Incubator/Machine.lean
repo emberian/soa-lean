@@ -88,6 +88,12 @@ def reveal (c : Bool) : Obs := if c then heads else tails
 /-- Little-endian value of a bit list. -/
 def bitsVal (l : List Bool) : ℕ := l.foldr (fun b n => b.toNat + 2 * n) 0
 
+theorem primrec_bitsVal : Primrec bitsVal := by
+  have hh : Primrec₂ fun (_ : List Bool) (bn : Bool × ℕ) => bn.1.toNat + 2 * bn.2 :=
+    (Primrec.nat_add.comp ((Primrec.dom_finite Bool.toNat).comp Primrec.fst)
+      (Primrec.nat_double.comp Primrec.snd)).comp₂ Primrec₂.right
+  exact (Primrec.list_foldr Primrec.id (Primrec.const 0) hh).of_eq fun p => rfl
+
 /-! The life part: `life r c` is the stream of the observer in room `r` (`true` = room `A`) in a
 world whose coin is `c` (`true` = heads). Given who you are, the coin enters your stream only
 through its reveal: the life kernel depends on the observer, not on the rest of the world. -/
@@ -151,13 +157,9 @@ theorem incRun_primrec (life : Bool → Bool → List Obs) (j m k : ℕ) :
   have ht : Primrec fun p : List Bool =>
       (p.getD 0 false, p.getD 1 false, p.getD (j + 2) false) :=
     Primrec.pair (hbit 0) (Primrec.pair (hbit 1) (hbit (j + 2)))
-  have hx : Primrec (bridgeBits j) := by
-    have hf : Primrec fun p : List Bool => (p.drop 2).take j :=
-      Primrec.list_take.comp (Primrec.const j) (Primrec.list_drop.comp (Primrec.const 2) Primrec.id)
-    have hh : Primrec₂ fun (_ : List Bool) (bn : Bool × ℕ) => bn.1.toNat + 2 * bn.2 :=
-      (Primrec.nat_add.comp ((Primrec.dom_finite Bool.toNat).comp Primrec.fst)
-        (Primrec.nat_double.comp Primrec.snd)).comp₂ Primrec₂.right
-    exact (Primrec.list_foldr hf (Primrec.const 0) hh).of_eq fun p => rfl
+  have hx : Primrec (bridgeBits j) :=
+    primrec_bitsVal.comp
+      (Primrec.list_take.comp (Primrec.const j) (Primrec.list_drop.comp (Primrec.const 2) Primrec.id))
   have hd : Primrec fun p : List Bool =>
       decode life m k (p.getD 0 false) (p.getD 1 false) (bridgeBits j p)
         (p.getD (j + 2) false) := by
@@ -362,77 +364,43 @@ include hmk
 theorem M_wake_labelA_heads :
     M (incubator j m k) [wake, labelA, heads] = (m + 2 * k) * 2⁻¹ ^ (j + 3) := by
   rw [incubator, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, lateReveal, label, reveal, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons,
-      left_eq_ite_iff, reduceCtorEq, imp_false, List.prefix_rfl, and_true, true_and, ite_self,
-      false_and, add_zero, List.prefix_nil, zero_add, and_self]
+  simp [slotOut, censusOut, lateReveal, label, reveal]
   ring
 
 theorem M_wake_labelA :
     M (incubator j m k) [wake, labelA] = (3 * m + 4 * k) * 2⁻¹ ^ (j + 3) := by
   rw [incubator, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, lateReveal, label, reveal, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons,
-      List.nil_prefix, and_self, ite_self, and_true, reduceCtorEq, add_zero, List.prefix_nil,
-      zero_add]
+  simp [slotOut, censusOut, lateReveal, label, reveal]
   ring
 
 theorem M_wake_labelB_heads :
     M (incubator j m k) [wake, labelB, heads] = (m + 2 * k) * 2⁻¹ ^ (j + 3) := by
   rw [incubator, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, lateReveal, label, reveal, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons, reduceCtorEq,
-      left_eq_ite_iff, imp_false, List.prefix_rfl, and_true, false_and, ite_self, add_zero,
-      zero_add, true_and, List.prefix_nil, and_self]
+  simp [slotOut, censusOut, lateReveal, label, reveal]
   ring
 
 theorem M_wake_labelB :
     M (incubator j m k) [wake, labelB] = (3 * m + 4 * k) * 2⁻¹ ^ (j + 3) := by
   rw [incubator, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, lateReveal, label, reveal, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons, reduceCtorEq,
-      List.nil_prefix, and_true, ite_self, add_zero, zero_add, and_self, List.prefix_nil]
+  simp [slotOut, censusOut, lateReveal, label, reveal]
   ring
 
 theorem M_wake :
     M (incubator j m k) [wake] = (6 * m + 8 * k) * 2⁻¹ ^ (j + 3) := by
   rw [incubator, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, lateReveal, label, reveal, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons,
-      List.nil_prefix, and_self, ite_self, and_true, List.prefix_nil, List.cons_ne_self,
-      zero_add]
+  simp [slotOut, censusOut, lateReveal, label, reveal]
   ring
 
 theorem M_early_wake_heads :
     M (incubatorEarly j m k) [wake, heads] = (2 * m + 4 * k) * 2⁻¹ ^ (j + 3) := by
   rw [incubatorEarly, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, earlyReveal, reveal, label, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons,
-      left_eq_ite_iff, reduceCtorEq, imp_false, List.nil_prefix, and_true, true_and, ite_self,
-      List.prefix_nil, and_self, zero_add, add_zero]
+  simp [slotOut, censusOut, earlyReveal, label, reveal]
   ring
 
 theorem M_early_wake :
     M (incubatorEarly j m k) [wake] = (6 * m + 8 * k) * 2⁻¹ ^ (j + 3) := by
   rw [incubatorEarly, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, earlyReveal, reveal, label, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons,
-      List.nil_prefix, and_self, ite_self, and_true, List.prefix_nil, List.cons_ne_self,
-      zero_add]
+  simp [slotOut, censusOut, earlyReveal, label, reveal]
   ring
 
 end
@@ -504,12 +472,7 @@ theorem preLabel_heads :
 theorem cond_wake_heads_late :
     cond (incubator j m k) [wake] [heads] = 0 := by
   rw [cond, List.cons_append, List.nil_append, incubator, M_eq_sum _ j m k hmk (by simp)]
-  simp only [Fintype.univ_bool, slotOut, ne_eq, lateReveal, label, reveal, censusOut,
-      Finset.mem_singleton, Bool.true_eq_false, not_false_eq_true, Finset.sum_insert,
-      Bool.not_eq_true, ↓reduceIte, mul_ite, mul_zero, Finset.sum_singleton,
-      Bool.not_eq_false, Bool.false_eq_true, and_false, List.cons_prefix_cons, reduceCtorEq,
-      List.nil_prefix, and_true, ite_self, add_zero, zero_add, List.prefix_nil,
-      ENNReal.zero_div]
+  simp [slotOut, censusOut, lateReveal, label, reveal]
 
 /-- **Before the label, as a literal `cond`** (Stuart's §1.8): when the coin is revealed before
 the room label, `cond … [wake] [heads]` is the same number as after the label. -/
@@ -619,12 +582,6 @@ def incWorld : PrefixDecoder Unit (Bool × Bool) :=
 def incChoice (m k : ℕ) (c s : Bool) (x : ℕ) (i : Bool) : Option (Bool × Bool) :=
   if x < m then (if c = true ∧ s ≠ i then none else some (i, c))
   else if x < m + k then some (if c = true then s else i, c) else none
-
-theorem primrec_bitsVal : Primrec bitsVal := by
-  have hh : Primrec₂ fun (_ : List Bool) (bn : Bool × ℕ) => bn.1.toNat + 2 * bn.2 :=
-    (Primrec.nat_add.comp ((Primrec.dom_finite Bool.toNat).comp Primrec.fst)
-      (Primrec.nat_double.comp Primrec.snd)).comp₂ Primrec₂.right
-  exact (Primrec.list_foldr Primrec.id (Primrec.const 0) hh).of_eq fun p => rfl
 
 /-- The incubator's bridge: `j` bits of bridge number and an index bit. -/
 def incBridge (j m k : ℕ) : PrefixDecoder (Bool × Bool) (Option (Bool × Bool)) :=

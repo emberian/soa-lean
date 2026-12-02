@@ -1,4 +1,26 @@
-import Mathlib
+import Mathlib.Algebra.Order.Floor.Ring
+import Mathlib.Analysis.Calculus.ContDiff.RCLike
+import Mathlib.Analysis.Calculus.Deriv.MeanValue
+import Mathlib.Analysis.Calculus.Deriv.Mul
+import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.InnerProductSpace.Adjoint
+import Mathlib.Analysis.InnerProductSpace.Calculus
+import Mathlib.Analysis.InnerProductSpace.LinearMap
+import Mathlib.Analysis.Normed.Module.FiniteDimension
+import Mathlib.Analysis.Normed.Operator.Bilinear
+import Mathlib.Analysis.ODE.ExistUnique
+import Mathlib.Analysis.ODE.PicardLindelof
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+import Mathlib.Data.Matrix.Mul
+import Mathlib.Tactic.Abel
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Push
+import Mathlib.Tactic.Ring
 
 set_option autoImplicit false
 
@@ -130,7 +152,7 @@ theorem exists_forall_hasDerivAt_of_lipschitzWith [CompleteSpace E] {h : E → E
       ((hcont m).mono (Icc_subset_Icc (by linarith) (by linarith)))
       (fun t ht => hderiv m t ⟨by linarith [ht.1], by linarith [ht.2]⟩) (fun _ _ => trivial)
       (by rw [hα0, hα0])
-  set x : ℝ → E := fun t => α ⌈|t|⌉₊ t with hxdef
+  set x : ℝ → E := fun t => α ⌈|t|⌉₊ t
   have hself : ∀ s : ℝ, s ∈ Icc (-((⌈|s|⌉₊ : ℝ) + 1)) ((⌈|s|⌉₊ : ℝ) + 1) := fun s => by
     have h1 := Nat.le_ceil |s|
     constructor <;> linarith [neg_abs_le s, le_abs_self s]
@@ -629,7 +651,7 @@ theorem exists_isRBMFlow [FiniteDimensional ℝ E] (hβ : 0 ≤ β) (v₀ : E) (
       IsRBMFlow β v W v' W' ∧ v 0 = v₀ ∧ W 0 = W₀ := by
   set C := leafInvariant β v₀ W₀ with hCdef
   set g := leafField β C with hgdef
-  set R := ‖v₀‖ + 1 with hRdef
+  set R := ‖v₀‖ + 1
   have hR : 0 < R := by positivity
   have hg : ContDiff ℝ 1 g := contDiff_leafField C hβ
   obtain ⟨Kg, hKg⟩ := hg.contDiffOn.exists_lipschitzOnWith one_ne_zero

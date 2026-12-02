@@ -1,4 +1,16 @@
-import Mathlib
+import Mathlib.Algebra.QuadraticDiscriminant
+import Mathlib.Analysis.Real.Sqrt
+import Mathlib.MeasureTheory.Integral.Bochner.Set
+import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
+import Mathlib.MeasureTheory.Integral.Prod
+import Mathlib.MeasureTheory.Measure.Real
+import Mathlib.Order.Monotone.Monovary
+import Mathlib.Probability.ConditionalProbability
+import Mathlib.Probability.Moments.Covariance
+import Mathlib.Probability.Moments.Variance
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 set_option autoImplicit false
 

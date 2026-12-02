@@ -1,4 +1,23 @@
-import Mathlib
+import Mathlib.Algebra.BigOperators.Field
+import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
+import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Analysis.SpecificLimits.Basic
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.MeasureTheory.Integral.DominatedConvergence
+import Mathlib.MeasureTheory.Measure.HasOuterApproxClosed
+import Mathlib.Probability.Distributions.Beta
+import Mathlib.Probability.Independence.InfinitePi
+import Mathlib.Probability.Martingale.Basic
+import Mathlib.Probability.Martingale.Convergence
+import Mathlib.Probability.ProductMeasure
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+import Mathlib.Topology.Algebra.Polynomial
+import Mathlib.Topology.ContinuousMap.Weierstrass
 import SOA.Solomonoff.Merging.Density
 
 set_option autoImplicit false
@@ -175,19 +194,18 @@ theorem seqProbFrom_eq {a : Ω → ℝ} (hpos : 0 < ∑ j, a j) (h xs : List Ω)
   induction xs generalizing h with
   | nil => simp [seqProbFrom]
   | cons x xs ih =>
+    have _ := hpos
     rw [seqProbFrom, ih, predictive]
-    have hden : 0 < ∑ j, a j + h.length := by positivity
     have hnum : ∀ k, rising (a k + h.count k) ((x :: xs).count k) =
         (if k = x then a x + h.count x else 1) *
           rising (a k + (h ++ [x]).count k) (xs.count k) := by
       intro k
       by_cases hk : k = x
       · subst hk
-        simp only [List.count_cons_self, List.count_append, 
+        simp only [List.count_cons_self, List.count_append,
           rising_succ, ite_true, List.count_nil]
         push_cast; ring_nf
-      · have hxk : (x == k) = false := by simpa using Ne.symm hk
-        simp [List.count_append, hk, Ne.symm hk]
+      · simp [List.count_append, hk, Ne.symm hk]
     rw [Fintype.prod_congr _ _ hnum, Finset.prod_mul_distrib, Fintype.prod_ite_eq' x,
       List.length_cons, rising_succ, List.length_append,
       List.length_singleton, div_mul_div_comm]
@@ -220,12 +238,14 @@ theorem sum_seqProb_append_singleton {a : Ω → ℝ} (hpos : 0 < ∑ j, a j) (x
     ∑ y, seqProb a (xs ++ [y]) = seqProb a xs := by
   simp_rw [seqProb_append_singleton, ← Finset.mul_sum, sum_predictive hpos, mul_one]
 
-theorem seqProb_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (xs : List Ω) : 0 ≤ seqProb a xs := by
-  unfold seqProb
-  generalize ([] : List Ω) = h
+theorem seqProbFrom_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (h xs : List Ω) :
+    0 ≤ seqProbFrom a h xs := by
   induction xs generalizing h with
   | nil => simp [seqProbFrom]
-  | cons x xs ih => exact mul_nonneg (predictive_nonneg ha h x) (ih _)
+  | cons y ys ih => exact mul_nonneg (predictive_nonneg ha h y) (ih _)
+
+theorem seqProb_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (xs : List Ω) : 0 ≤ seqProb a xs :=
+  seqProbFrom_nonneg ha [] xs
 
 /-! ### The literal rule: no reservoir -/
 
@@ -351,19 +371,8 @@ theorem seqProbFrom_le_one {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (hpos : 0 < 
   | nil => simp [seqProbFrom]
   | cons x xs ih =>
     rw [seqProbFrom]
-    have h0 : 0 ≤ seqProbFrom a (h ++ [x]) xs := by
-      clear ih
-      generalize h ++ [x] = h'
-      induction xs generalizing h' with
-      | nil => simp [seqProbFrom]
-      | cons y ys ih' => exact mul_nonneg (predictive_nonneg ha h' y) (ih' _)
-    exact (mul_le_mul (predictive_le_one ha hpos h x) (ih _) h0 zero_le_one).trans (by norm_num)
-
-theorem seqProbFrom_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (h xs : List Ω) :
-    0 ≤ seqProbFrom a h xs := by
-  induction xs generalizing h with
-  | nil => simp [seqProbFrom]
-  | cons y ys ih => exact mul_nonneg (predictive_nonneg ha h y) (ih _)
+    exact (mul_le_mul (predictive_le_one ha hpos h x) (ih _)
+      (seqProbFrom_nonneg ha _ _) zero_le_one).trans (by norm_num)
 
 end Combinatorics
 
@@ -688,8 +697,6 @@ probability of `true` is not almost surely equal to any constant: different runs
 precedence process settle on different laws. -/
 theorem polyaLimit_not_ae_const (c : ℝ) :
     ¬ (polyaLimit a =ᵐ[polyaMeasure a] fun _ => c) := by
-  have ha := ha_of ht hf
-  have hpos := hpos_of ht hf
   intro hc
   have h1 := integral_polyaLimit ht hf
   have h2 := sq_integral_lt_integral_sq_polyaLimit ht hf

@@ -1,4 +1,15 @@
-import Mathlib
+import Mathlib.Algebra.BigOperators.Field
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.Order.Field.Rat
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Data.Rat.Cast.Order
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.SplitIfs
 
 set_option autoImplicit false
 
@@ -352,17 +363,20 @@ theorem ssa_world (π : W → ℚ) {K₀ : Evidence W S} (hK : K ≤ K₀) (w : 
     nsmul_eq_mul]
   ring
 
+omit [DecidableEq S] in
+private theorem sum_prior_mul_card_div_card (π : W → ℚ) (K : Evidence W S) :
+    ∑ w', π w' * (K w').card / (K w').card = htMass π K := by
+  rw [htMass, Evidence.worlds, Finset.sum_filter]
+  refine Finset.sum_congr rfl fun w' _ => ?_
+  split_ifs with h
+  · have : ((K w').card : ℚ) ≠ 0 := by exact_mod_cast (Finset.card_pos.2 h).ne'
+    rw [mul_div_assoc, div_self this, mul_one]
+  · rw [Finset.not_nonempty_iff_eq_empty.1 h]; simp
+
 /-- On its reference class the rule keeps the prior: the HT world credence. -/
 theorem ssa_world_self (π : W → ℚ) (K : Evidence W S) (w : W) :
     (ssa π K).world K w = if (K w).Nonempty then π w / htMass π K else 0 := by
-  have hsum : ∑ w', π w' * (K w').card / (K w').card = htMass π K := by
-    rw [htMass, Evidence.worlds, Finset.sum_filter]
-    refine Finset.sum_congr rfl fun w' _ => ?_
-    split_ifs with h
-    · have : ((K w').card : ℚ) ≠ 0 := by exact_mod_cast (Finset.card_pos.2 h).ne'
-      rw [mul_div_assoc, div_self this, mul_one]
-    · rw [Finset.not_nonempty_iff_eq_empty.1 h]; simp
-  rw [ssa_world π le_rfl, hsum]
+  rw [ssa_world π le_rfl, sum_prior_mul_card_div_card]
   split_ifs with h
   · have : ((K w).card : ℚ) ≠ 0 := by exact_mod_cast (Finset.card_pos.2 h).ne'
     rw [mul_div_assoc, div_self this, mul_one]
@@ -373,14 +387,7 @@ the HT rule with uniform split is `ssa` taken at its own reference class. -/
 theorem ht_eq_ssa_self (π : W → ℚ) (K : Evidence W S) (w : W) (s : S) :
     ht π K w s = ssa π K K w s := by
   by_cases hs : s ∈ K w
-  · have hsum : ∑ w', π w' * (K w').card / (K w').card = htMass π K := by
-      rw [htMass, Evidence.worlds, Finset.sum_filter]
-      refine Finset.sum_congr rfl fun w' _ => ?_
-      split_ifs with h
-      · have : ((K w').card : ℚ) ≠ 0 := by exact_mod_cast (Finset.card_pos.2 h).ne'
-        rw [mul_div_assoc, div_self this, mul_one]
-      · rw [Finset.not_nonempty_iff_eq_empty.1 h]; simp
-    rw [ht_apply π hs, ssa_apply π le_rfl hs, hsum]
+  · rw [ht_apply π hs, ssa_apply π le_rfl hs, sum_prior_mul_card_div_card]
     ring
   · rw [ht, comp, ssa, cc]; simp [hs]
 

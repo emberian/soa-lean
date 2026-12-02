@@ -1,3 +1,5 @@
+import Mathlib.Algebra.Order.Field.Basic
+import Mathlib.Tactic.LinearCombination
 import SOA.Problems.Duplication
 import SOA.Problems.Forgetful
 import SOA.Problems.BeautySailor

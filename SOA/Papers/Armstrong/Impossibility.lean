@@ -1,3 +1,4 @@
+import Mathlib.Algebra.BigOperators.Field
 import SOA.Problems.Duplication
 import SOA.Papers.Armstrong.Stiemke
 

@@ -1,5 +1,6 @@
 import SOA.Agency.Chronological.Basic
 import SOA.Solomonoff.Levin
+import SOA.Solomonoff.Tactic
 
 set_option autoImplicit false
 
@@ -120,25 +121,7 @@ def chronPrefixCount (M : ChronMachine A E) (as : List A) (es : List E) (n : ℕ
 
 theorem computable_chronPrefixCount (M : ChronMachine A E) :
     Computable fun x : (List A × List E) × ℕ => chronPrefixCount M x.1.1 x.1.2 x.2 := by
-  have hlen : Computable fun x : (List A × List E) × ℕ =>
-      decide (x.1.1.length = x.1.2.length) :=
-    (Primrec.eq.decide.comp
-      (Primrec.list_length.comp (Primrec.fst.comp Primrec.fst))
-      (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))).to_comp
-  have hcnt : Computable fun x : (List A × List E) × ℕ =>
-      (bitWords x.2).countP fun p => decide (encode (M.run p x.1.1) = encode x.1.2) :=
-    Computable.list_countP
-      (f := fun x : (List A × List E) × ℕ => bitWords x.2)
-      (p := fun x p => decide (encode (M.run p x.1.1) = encode x.1.2))
-      (primrec_bitWords.to_comp.comp Computable.snd)
-      (Primrec.eq.decide.to_comp.comp
-        (Primrec.encode.to_comp.comp
-          (M.comp.comp Computable.snd (Computable.fst.comp (Computable.fst.comp Computable.fst))))
-        (Primrec.encode.to_comp.comp
-          (Computable.snd.comp (Computable.fst.comp Computable.fst)))).to₂
-  refine (Computable.cond hlen hcnt (Computable.const 0)).of_eq fun x => ?_
-  simp only [chronPrefixCount]
-  by_cases h : x.1.1.length = x.1.2.length <;> simp [h]
+  computable_tac [primrec_bitWords, M.comp]
 
 theorem monotone_setOf_chron_run (M : ChronMachine A E) {as : List A} {es : List E}
     (hlen : as.length = es.length) :
@@ -176,8 +159,7 @@ theorem lowerSemicomputable_chronM (M : ChronMachine A E) :
     LowerSemicomputable (fun p : List A × List E => chronM M p.1 p.2) := by
   have hq : Computable₂ fun (p : List A × List E) (n : ℕ) =>
       (chronPrefixCount M p.1 p.2 n, 2 ^ n) := by
-    have hcnt := computable_chronPrefixCount M
-    exact Computable.pair hcnt (by computable_tac)
+    computable_tac [computable_chronPrefixCount M]
   have hdiv : ∀ (c n : ℕ), (c : ℝ≥0∞) / ((2 ^ n : ℕ) : ℝ≥0∞) = (c : ℝ≥0∞) * 2⁻¹ ^ n := by
     intro c n
     rw [Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
@@ -823,17 +805,7 @@ omit [Primcodable A] [Primcodable E] [DecidableEq E] in
 theorem primrec_list_countP {β γ : Type} [Primcodable β] [Primcodable γ]
     {f : β → List γ} {p : β → γ → Bool} (hf : Primrec f) (hp : Primrec₂ p) :
     Primrec fun b => (f b).countP (p b) := by
-  have hsum : ∀ (l : List γ) (g : γ → Bool),
-      (l.map fun c => if g c = true then 1 else 0).sum = l.countP g := by
-    intro l g
-    induction l with
-    | nil => rfl
-    | cons c l ih =>
-      simp only [List.map_cons, List.sum_cons, List.countP_cons, ih]
-      cases g c <;> simp [Nat.add_comm]
-  exact (Primrec.list_sum (Primrec.list_map hf
-    (Primrec.ite (Primrec.eq.comp hp (Primrec.const true))
-      (Primrec.const 1) (Primrec.const 0)).to₂)).of_eq fun b => hsum (f b) (p b)
+  primrec_tac
 
 /-- Primitive-recursive core of `cStep` given a precomputed rational pair `qv = q (as ++ [a], x) t`. -/
 def cStepPrim (d : ℕ) (x : List E) (qv : ℕ × ℕ)
@@ -860,32 +832,7 @@ omit [Primcodable A] in
 theorem primrec_cStepPrim :
     Primrec fun u : ℕ × List E × (ℕ × ℕ) × List (Levin.Entry E) × List (Levin.Entry E) =>
       cStepPrim u.1 u.2.1 u.2.2.1 u.2.2.2.1 u.2.2.2.2 := by
-  let U := ℕ × List E × (ℕ × ℕ) × List (Levin.Entry E) × List (Levin.Entry E)
-  have hLs : Primrec fun u : U => sync u.1 (Levin.inherit u.2.2.2.1) u.2.2.2.2 :=
-    primrec_sync.comp (show Primrec fun u : U => (u.1, Levin.inherit u.2.2.2.1, u.2.2.2.2) by
-      primrec_tac [Levin.primrec_inherit])
-  have hcnt : Primrec fun u : U =>
-      (sync u.1 (Levin.inherit u.2.2.2.1) u.2.2.2.2).countP fun entry => decide (entry.2 = u.2.1) :=
-    primrec_list_countP hLs (by primrec_tac)
-  have hquota : Primrec fun u : U =>
-      if u.2.1.length = u.1 + 1 then
-        u.2.2.1.1 * (sync u.1 (Levin.inherit u.2.2.2.1) u.2.2.2.2).length / u.2.2.1.2 -
-          (sync u.1 (Levin.inherit u.2.2.2.1) u.2.2.2.2).countP fun entry => decide (entry.2 = u.2.1)
-      else 0 := by
-    have htar : Primrec fun u : U =>
-        u.2.2.1.1 * (sync u.1 (Levin.inherit u.2.2.2.1) u.2.2.2.2).length / u.2.2.1.2 :=
-      Primrec.nat_div.comp
-        (Primrec.nat_mul.comp (show Primrec fun u : U => u.2.2.1.1 by primrec_tac)
-          (Primrec.list_length.comp hLs))
-        (show Primrec fun u : U => u.2.2.1.2 by primrec_tac)
-    exact Primrec.ite (show PrimrecPred fun u : U => u.2.1.length = u.1 + 1 by
-      exact Primrec.eq.comp (show Primrec fun u : U => u.2.1.length by primrec_tac)
-        (show Primrec fun u : U => u.1 + 1 by primrec_tac))
-      (Primrec.nat_sub.comp htar hcnt) (Primrec.const 0)
-  exact Levin.primrec_promote.comp
-    (Primrec.pair hquota
-      (Primrec.pair (Levin.primrec_dropLast.comp (show Primrec fun u : U => u.2.1 by primrec_tac))
-        (Primrec.pair (show Primrec fun u : U => u.2.1 by primrec_tac) hLs)))
+  primrec_tac [Levin.primrec_promote, Levin.primrec_inherit, primrec_sync]
 
 /-- Primitive-recursive chain step consuming a list `qvs` of length `n = |as|` of `q`-values. -/
 def chainAdvancePrim (n : ℕ) (x : List E) (qvs : List (ℕ × ℕ))
@@ -895,48 +842,19 @@ def chainAdvancePrim (n : ℕ) (x : List E) (qvs : List (ℕ × ℕ))
       acc ++ [cStepPrim j x (qvs.getD j (0, 0)) (chain.getD (j + 1) []) (acc.getLastD [])])
     [Levin.inherit (chain.getD 0 [])]
 
+omit [Primcodable A] [DecidableEq E] in
+private theorem primrec_chain_getLastD :
+    Primrec fun c : List (List (Levin.Entry E)) => c.getLastD [] :=
+  (show Primrec fun c : List (List (Levin.Entry E)) => c.getD (c.length - 1) [] by
+    primrec_tac).of_eq fun c => by
+    rcases List.eq_nil_or_concat' c with rfl | ⟨init, last, rfl⟩ <;>
+      simp [List.getD_eq_getElem?_getD]
+
 omit [Primcodable A] in
 theorem primrec_chainAdvancePrim :
     Primrec fun w : ℕ × List E × List (ℕ × ℕ) × List (List (Levin.Entry E)) =>
       chainAdvancePrim w.1 w.2.1 w.2.2.1 w.2.2.2 := by
-  let Chain := List (List (Levin.Entry E))
-  let W := ℕ × List E × List (ℕ × ℕ) × Chain
-  have hgetD_chain : Primrec₂ fun (c : Chain) (i : ℕ) => c.getD i [] :=
-    Primrec.list_getD []
-  have hlastD : Primrec fun c : Chain => c.getLastD [] :=
-    (hgetD_chain.comp Primrec.id
-      (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun c => by
-      rcases List.eq_nil_or_concat' c with rfl | ⟨init, last, rfl⟩
-      · simp
-      · simp [List.getD_eq_getElem?_getD]
-  have hgetD_qv : Primrec₂ fun (l : List (ℕ × ℕ)) (i : ℕ) => l.getD i (0, 0) :=
-    Primrec.list_getD (0, 0)
-  have hstep : Primrec₂ fun (w : W) (aj : Chain × ℕ) =>
-      aj.1 ++ [cStepPrim aj.2 w.2.1 (w.2.2.1.getD aj.2 (0, 0))
-        (w.2.2.2.getD (aj.2 + 1) []) (aj.1.getLastD [])] := by
-    have hj : Primrec fun z : W × (Chain × ℕ) => z.2.2 := Primrec.snd.comp Primrec.snd
-    have hacc : Primrec fun z : W × (Chain × ℕ) => z.2.1 := Primrec.fst.comp Primrec.snd
-    have hx : Primrec fun z : W × (Chain × ℕ) => z.1.2.1 :=
-      Primrec.fst.comp (Primrec.snd.comp Primrec.fst)
-    have hqvs : Primrec fun z : W × (Chain × ℕ) => z.1.2.2.1 :=
-      Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst))
-    have hch : Primrec fun z : W × (Chain × ℕ) => z.1.2.2.2 :=
-      Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst))
-    have hc : Primrec fun z : W × (Chain × ℕ) =>
-        cStepPrim z.2.2 z.1.2.1 (z.1.2.2.1.getD z.2.2 (0, 0))
-          (z.1.2.2.2.getD (z.2.2 + 1) []) (z.2.1.getLastD []) :=
-      primrec_cStepPrim.comp (Primrec.pair hj
-        (Primrec.pair hx
-          (Primrec.pair (hgetD_qv.comp hqvs hj)
-            (Primrec.pair (hgetD_chain.comp hch (Primrec.succ.comp hj))
-              (hlastD.comp hacc)))))
-    exact (Primrec.list_concat.comp hacc hc).to₂
-  have hinit : Primrec fun w : W => [Levin.inherit (w.2.2.2.getD 0 [])] :=
-    Primrec.list_cons.comp
-      (Levin.primrec_inherit.comp
-        (hgetD_chain.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.snd)) (Primrec.const 0)))
-      (Primrec.const [])
-  exact Primrec.list_foldl (Primrec.list_range.comp Primrec.fst) hinit hstep
+  primrec_tac [Levin.primrec_inherit, primrec_cStepPrim, primrec_chain_getLastD]
 
 /-- List of rational bounds `[q (as.take 1, req E t) t, ..., q (as.take |as|, req E t) t]`. -/
 def qvals (q : List A × List E → ℕ → ℕ × ℕ) (as : List A) (t : ℕ) : List (ℕ × ℕ) :=
@@ -999,45 +917,29 @@ theorem computable_qvals {q : List A × List E → ℕ → ℕ × ℕ} (hq : Com
 theorem computable_clev {q : List A × List E → ℕ → ℕ × ℕ} (hq : Computable₂ q) :
     Computable₂ (clev q) := by
   let Chain := List (List (Levin.Entry E))
-  have hlastD : Primrec fun c : Chain => c.getLastD [] :=
-    ((Primrec.list_getD ([] : List (Levin.Entry E))).comp Primrec.id
-      (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun c => by
-      rcases List.eq_nil_or_concat' c with rfl | ⟨init, last, rfl⟩
-      · simp
-      · simp [List.getD_eq_getElem?_getD]
   have hrep_init : Computable fun p : List A × ℕ =>
-      List.replicate (p.1.length + 1) ([([], [])] : List (Levin.Entry E)) :=
-    (Primrec.list_map (Primrec.list_range.comp (Primrec.succ.comp
-        (Primrec.list_length.comp Primrec.fst)))
-      (Primrec.const ([([], [])] : List (Levin.Entry E))).to₂).to_comp.of_eq
-      (g := fun p : List A × ℕ => List.replicate (p.1.length + 1) ([([], [])] : List (Levin.Entry E)))
-      fun ⟨as, _⟩ => by simp [List.map_const']
+      List.replicate (p.1.length + 1) ([([], [])] : List (Levin.Entry E)) := by
+    computable_tac
   have hadv : Computable₂ fun (p : List A × ℕ) (tc : ℕ × Chain) =>
-      chainAdvance q p.1 tc.1 tc.2 := by
-    refine (primrec_chainAdvancePrim.to_comp.comp
-      (Computable.pair (Computable.list_length.comp (Computable.fst.comp Computable.fst))
-        (Computable.pair (Levin.primrec_req.to_comp.comp (Computable.fst.comp Computable.snd))
-          (Computable.pair
-            ((computable_qvals hq).comp (Computable.fst.comp Computable.fst)
-              (Computable.fst.comp Computable.snd))
-            (Computable.snd.comp Computable.snd))))).of_eq
+      chainAdvance q p.1 tc.1 tc.2 :=
+    ((show Computable fun ptc : (List A × ℕ) × (ℕ × Chain) =>
+        chainAdvancePrim ptc.1.1.length (Levin.req E ptc.2.1) (qvals q ptc.1.1 ptc.2.1) ptc.2.2 by
+      computable_tac [primrec_chainAdvancePrim, Levin.primrec_req, computable_qvals hq]).of_eq
       (g := fun ptc : (List A × ℕ) × (ℕ × Chain) => chainAdvance q ptc.1.1 ptc.2.1 ptc.2.2)
-      (fun ⟨p, tc⟩ => (chainAdvance_eq_prim q p.1 tc.1 tc.2).symm) |>.to₂
+      (fun ⟨p, tc⟩ => (chainAdvance_eq_prim q p.1 tc.1 tc.2).symm)).to₂
   have hchain : Computable fun p : List A × ℕ => clevChain q p.1 p.2 := by
     refine (Computable.nat_rec Computable.snd hrep_init hadv).of_eq
       (g := fun p : List A × ℕ => clevChain q p.1 p.2) fun ⟨as, t⟩ => ?_
     induction t with
     | zero => rfl
     | succ t ih => simp only [clevChain]; rw [← ih]
-  exact ((hlastD.to_comp.comp hchain).of_eq
+  exact ((primrec_chain_getLastD.to_comp.comp hchain).of_eq
     (g := fun p : List A × ℕ => clev q p.1 p.2)
     fun ⟨as, t⟩ => (clev_eq_chain_getLastD q as t).symm).to₂
 
 theorem computable_crun {q : List A × List E → ℕ → ℕ × ℕ} (hq : Computable₂ q) :
-    Computable₂ (crun q) :=
-  Levin.primrec_lookup.to_comp.comp
-    ((computable_clev hq).comp Computable.snd (Computable.list_length.comp Computable.fst))
-    Computable.fst
+    Computable₂ (crun q) := by
+  computable_tac [Levin.primrec_lookup, computable_clev hq]
 
 end Machine
 

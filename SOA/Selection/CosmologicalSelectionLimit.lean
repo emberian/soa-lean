@@ -308,6 +308,20 @@ theorem tendsto_ancestorLawR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
 
 section Balance
 
+/-- A stochastic mutation kernel `Q` with mutation rate at most `ε`: nonnegative entries, rows
+summing to `1`, and diagonal retention at least `1 - ε`. -/
+structure IsSmallMutation (ε : ℝ) (Q : T → T → ℝ) : Prop where
+  nonneg : ∀ s t, 0 ≤ Q s t
+  sum_eq_one : ∀ s, ∑ t, Q s t = 1
+  diag_ge : ∀ s, 1 - ε ≤ Q s s
+
+/-- A small-mutation step `(Q, r, v, w)` for fitness `N` at mutation scale `ε`: `Q` satisfies
+`IsSmallMutation ε Q`, and `meanMatrix N Q` is primitive with Perron triple `(r, v, w)`. -/
+structure IsMetastableStep (N : T → ℝ) (ε : ℝ) (Q : T → T → ℝ) (r : ℝ) (v w : T → ℝ) : Prop
+    extends IsSmallMutation ε Q where
+  primitive : (meanMatrix N Q).IsPrimitive
+  perron : (meanMatrix N Q).IsPerronTriple r v w
+
 variable {ε : ℝ}
 
 /-- **Bounds on the Perron root**: with mutation rate at most `ε`, the growth rate lies between
@@ -396,8 +410,8 @@ kernel beyond `1 - ε ≤ Q ε s s` (the probability of mutating at all vanishes
 on the global maxima of `N` even for nearest-neighbour mutation. -/
 theorem tendsto_left_div_sum_zero (hN : ∀ s, 0 ≤ N s) {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ}
     {v w : ℝ → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
+    (hP : ∀ᶠ ε in 𝓝[>] 0, (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
     {t t' : T} (htt' : N t < N t') :
     Tendsto (fun ε => w ε t / ∑ s, w ε s) (𝓝[>] 0) (𝓝 0) := by
   set b : ℝ → ℝ := fun ε => ε * ((1 - ε) * N t') / ((1 - ε) * N t' - N t)
@@ -414,10 +428,10 @@ theorem tendsto_left_div_sum_zero (hN : ∀ s, 0 ≤ N s) {Q : ℝ → T → T �
       simpa using this.tendsto 0
     exact (this.eventually (lt_mem_nhds htt')).filter_mono nhdsWithin_le_nhds
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hb ?_ ?_
-  · filter_upwards [hQ] with ε hε
-    exact div_nonneg (hε.2.2.2.left_pos t).le (sum_nonneg fun s _ => (hε.2.2.2.left_pos s).le)
-  · filter_upwards [hQ, hlt] with ε hε hεt
-    exact left_div_sum_le_of_lt hN hε.1 hε.2.1 hε.2.2.1 hε.2.2.2 hεt
+  · filter_upwards [hP] with ε hPε
+    exact div_nonneg (hPε.left_pos t).le (sum_nonneg fun s _ => (hPε.left_pos s).le)
+  · filter_upwards [hQ, hP, hlt] with ε hε hPε hεt
+    exact left_div_sum_le_of_lt hN hε.nonneg hε.sum_eq_one hε.diag_ge hPε hεt
 
 end Balance
 
@@ -450,6 +464,10 @@ theorem Qline_sum (ε : ℝ) (s : Fin 3) : ∑ t, Qline ε s t = 1 := by
 theorem Qline_diag (ε : ℝ) (s : Fin 3) : 1 - ε ≤ Qline ε s s := by
   fin_cases s <;> simp [Qline]
 
+theorem isSmallMutation_Qline {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) :
+    IsSmallMutation ε (Qline ε) :=
+  ⟨Qline_nonneg h0 h1, Qline_sum ε, Qline_diag ε⟩
+
 /-- **Non-vacuity**: the mean matrix of the line example is primitive for every `ε ∈ (0, 1)`,
 so it has a Perron triple and the theorems above apply. -/
 theorem isPrimitive_meanMatrix_line {ε : ℝ} (h0 : 0 < ε) (h1 : ε < 1) :
@@ -471,12 +489,14 @@ choice of Perron triples. (The mass goes to the global maximum `2`, itself a loc
 theorem localMax_mass_tendsto_zero {r : ℝ → ℝ} {v w : ℝ → Fin 3 → ℝ}
     (h : ∀ ε, 0 < ε → ε < 1 → (meanMatrix Nline (Qline ε)).IsPerronTriple (r ε) (v ε) (w ε)) :
     Tendsto (fun ε => w ε 0 / ∑ s, w ε s) (𝓝[>] 0) (𝓝 0) := by
-  refine tendsto_left_div_sum_zero (N := Nline) (Q := Qline) (r := r) (v := v) (t' := 2)
-    (fun s => by fin_cases s <;> simp [Nline]) ?_ (by simp [Nline]; norm_num)
   have hlt : ∀ᶠ ε in 𝓝[>] (0 : ℝ), ε < 1 :=
     (eventually_lt_nhds zero_lt_one).filter_mono nhdsWithin_le_nhds
-  filter_upwards [self_mem_nhdsWithin, hlt] with ε (hε0 : 0 < ε) hε1
-  exact ⟨Qline_nonneg hε0.le hε1.le, Qline_sum ε, Qline_diag ε, h ε hε0 hε1⟩
+  refine tendsto_left_div_sum_zero (N := Nline) (Q := Qline) (r := r) (v := v) (t' := 2)
+    (fun s => by fin_cases s <;> simp [Nline]) ?_ ?_ (by simp [Nline]; norm_num)
+  · filter_upwards [self_mem_nhdsWithin, hlt] with ε (hε0 : 0 < ε) hε1
+    exact isSmallMutation_Qline hε0.le hε1.le
+  · filter_upwards [self_mem_nhdsWithin, hlt] with ε (hε0 : 0 < ε) hε1
+    exact h ε hε0 hε1
 
 end Example
 

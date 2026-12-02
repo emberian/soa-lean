@@ -1,4 +1,5 @@
-import Mathlib
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 
 set_option autoImplicit false
 

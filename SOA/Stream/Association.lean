@@ -1,3 +1,6 @@
+import Mathlib.Combinatorics.SetFamily.FourFunctions
+import Mathlib.MeasureTheory.Integral.Layercake
+import Mathlib.Probability.Kernel.Composition.IntegralCompProd
 import SOA.Stream.Covariance
 
 set_option autoImplicit false

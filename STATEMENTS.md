@@ -6987,6 +6987,14 @@ theorem expect_map [DecidableEq β] (f : α → β) (X : Dist α) (g : β → �
 ```
 
 ```lean
+/-- **Law of total expectation over a finite partition**: grouping `g ∘ key` along the fibers
+`key⁻¹(b)` expresses `E[g (key x)]` as `∑ b, P(key x = b) * g b`. -/
+theorem expect_eq_sum_fiber [DecidableEq β] (D : Dist α) (key : α → β) (g : β → ℝ) :
+    D.expect (fun x => g (key x)) =
+      ∑ b : β, D.probSet (univ.filter fun x => key x = b) * g b
+```
+
+```lean
 @[ext] theorem ext {X Y : Dist α} (h : ∀ x, X.pmf x = Y.pmf x) : X = Y
 ```
 
@@ -8246,12 +8254,120 @@ theorem parityPRG_epiplexity_and_entropy :
 ```
 
 ```lean
+/-- Explicit finite-state control for the 4-step 3-bit parity distinguisher. -/
+inductive ParityState : Type
+  | init
+  | read0
+  | read1 (b0 : Bool)
+  | read2 (xor01 : Bool)
+  deriving DecidableEq
+```
+
+```lean
+/-- Canonical enumeration of all control states of the parity distinguisher. -/
+def all : List ParityState
+```
+
+```lean
+/-- Encode a `ParityState` into `ℕ` (`0..5`). -/
+def encode : ParityState → ℕ
+  | .init => 0
+  | .read0 => 1
+  | .read1 false => 2
+  | .read1 true => 3
+  | .read2 false => 4
+  | .read2 true => 5
+```
+
+```lean
+/-- Total decoder inverting `ParityState.encode`. -/
+def decode : ℕ → ParityState
+  | 0 => .init
+  | 1 => .read0
+  | 2 => .read1 false
+  | 3 => .read1 true
+  | 4 => .read2 false
+  | _ => .read2 true
+```
+
+```lean
+@[simp] theorem decode_encode (st : ParityState) : decode st.encode = st
+```
+
+```lean
+/-- Tape-machine output command: halt returning `res` (`tag = 0`). -/
+def tapeHalt (res : ℕ) : ℕ
+```
+
+```lean
+/-- Tape-machine output command: query bit `idx` and pass continuation `next` (`tag = 4 * idx + 1`). -/
+def tapeQuery (idx next : ℕ) : ℕ
+```
+
+```lean
+/-- Encoded register `(lastBit, state)` matching `runTape`'s query continuation
+`Nat.pair bit.toNat next`. -/
+def parityReg (b : Bool) (st : ParityState) : ℕ
+```
+
+```lean
+/-- All encoded `(bit, state)` registers reachable by the 4-step parity distinguisher. -/
+def parityRegs : Finset ℕ
+```
+
+```lean
+theorem mem_parityRegs (b : Bool) (st : ParityState) : parityReg b st ∈ parityRegs
+```
+
+```lean
+/-- Typed 1-step transition of the 3-bit parity distinguisher on `(lastBit, state)`. -/
+def parityStep (b : Bool) : ParityState → ℕ
+  | .init => tapeQuery 0 ParityState.read0.encode
+  | .read0 => tapeQuery 1 (ParityState.read1 b).encode
+  | .read1 b0 => tapeQuery 2 (ParityState.read2 (bne b0 b)).encode
+  | .read2 xor01 => tapeHalt (bne xor01 b).toNat
+```
+
+```lean
 /-- 4-step transition function reading `x[0], x[1], x[2]` and outputting `x[0] ^^ x[1] ^^ x[2]`. -/
 def parityDistStep (reg : ℕ) : ℕ
 ```
 
 ```lean
+@[simp] theorem parityDistStep_parityReg (b : Bool) (st : ParityState) :
+    parityDistStep (parityReg b st) = parityStep b st
+```
+
+```lean
 theorem primrec_parityDistStep : Primrec parityDistStep
+```
+
+```lean
+/-- Single query transition of `runTape` driven by `parityDistStep` on `parityRegs`. -/
+theorem runTape_parityDistStep_query {s fuel : ℕ} {c : Code} {tape : ℕ → Bool}
+    (hstep : ∀ r ∈ parityRegs, Code.evaln fuel c r = some (parityDistStep r))
+    {b : Bool} {st next : ParityState} {idx : ℕ} {acc : List Bool}
+    (hnext : parityStep b st = tapeQuery idx next.encode) :
+    runTape (s + 1) fuel c tape (parityReg b st) acc =
+      runTape s fuel c tape (parityReg (tape idx) next) acc
+```
+
+```lean
+/-- Halting transition of `runTape` driven by `parityDistStep` on `parityRegs`. -/
+theorem runTape_parityDistStep_halt {s fuel : ℕ} {c : Code} {tape : ℕ → Bool}
+    (hstep : ∀ r ∈ parityRegs, Code.evaln fuel c r = some (parityDistStep r))
+    {b : Bool} {st : ParityState} {res : ℕ} {acc : List Bool}
+    (hres : parityStep b st = tapeHalt res) :
+    runTape (s + 1) fuel c tape (parityReg b st) acc = some (acc, res)
+```
+
+```lean
+/-- 4-step evaluation of `parityDistStep` reads `tape 0, tape 1, tape 2` and outputs their parity. -/
+theorem runTape_parityDistStep {fuel : ℕ} {c : Code}
+    (hstep : ∀ r ∈ parityRegs, Code.evaln fuel c r = some (parityDistStep r))
+    (tape : ℕ → Bool) (acc : List Bool) :
+    runTape 4 fuel c tape (parityReg false .init) acc =
+      some (acc, (bne (bne (tape 0) (tape 1)) (tape 2)).toNat)
 ```
 
 ```lean
@@ -9910,12 +10026,6 @@ theorem pumping_zero_leverage {PhysState Comp Inp Out : Type*} [MeasurableSpace 
 ```
 
 ```lean
-theorem finset_sum_measure_apply {ι α : Type*} [MeasurableSpace α]
-    (s : Finset ι) (μ : ι → Measure α) (t : Set α) :
-    (∑ i ∈ s, μ i) t = ∑ i ∈ s, μ i t
-```
-
-```lean
 /-- Uniform probability measure on a nonempty finite type `α` built as a finite sum of scaled Dirac
 masses. -/
 noncomputable def finUniformMeasure (α : Type*) [Fintype α] [Nonempty α] [MeasurableSpace α] :
@@ -9935,7 +10045,7 @@ theorem isFiniteMeasure_finset_sum_dirac {α : Type*} [MeasurableSpace α]
 
 ```lean
 theorem integral_finset_sum_dirac {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α]
-    (s : Finset α) {c : ℝ≥0∞} (hc : c ≠ ⊤) {f : α → ℝ} (hf : BoundedMeasurable f) :
+    (s : Finset α) {c : ℝ≥0∞} (hc : c ≠ ⊤) (f : α → ℝ) :
     ∫ x, f x ∂(∑ a ∈ s, c • Measure.dirac a) = ∑ a ∈ s, c.toReal * f a
 ```
 
@@ -14387,6 +14497,11 @@ theorem sum_seqProb_append_singleton {a : Ω → ℝ} (hpos : 0 < ∑ j, a j) (x
 ```
 
 ```lean
+theorem seqProbFrom_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (h xs : List Ω) :
+    0 ≤ seqProbFrom a h xs
+```
+
+```lean
 theorem seqProb_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (xs : List Ω) : 0 ≤ seqProb a xs
 ```
 
@@ -14474,11 +14589,6 @@ theorem seqProb_append (a : Ω → ℝ) (w xs : List Ω) :
 ```lean
 theorem seqProbFrom_le_one {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (hpos : 0 < ∑ j, a j)
     (h xs : List Ω) : seqProbFrom a h xs ≤ 1
-```
-
-```lean
-theorem seqProbFrom_nonneg {a : Ω → ℝ} (ha : ∀ k, 0 ≤ a k) (h xs : List Ω) :
-    0 ≤ seqProbFrom a h xs
 ```
 
 ```lean
@@ -18819,6 +18929,10 @@ def bitsVal (l : List Bool) : ℕ
 ```
 
 ```lean
+theorem primrec_bitsVal : Primrec bitsVal
+```
+
+```lean
 /-- Room label, then the coin reveal (Stuart's Figure 1 shape). -/
 def lateReveal (r c : Bool) : List Obs
 ```
@@ -19117,10 +19231,6 @@ def incWorld : PrefixDecoder Unit (Bool × Bool)
 /-- The bridge's choice in world `(c, s)` from bridge number `x` and index bit `i`: an observer
 `(room, coin)`, or `none`. -/
 def incChoice (m k : ℕ) (c s : Bool) (x : ℕ) (i : Bool) : Option (Bool × Bool)
-```
-
-```lean
-theorem primrec_bitsVal : Primrec bitsVal
 ```
 
 ```lean
@@ -27633,6 +27743,43 @@ theorem trace_partialTraceRight (M : Matrix (m × k) (m × k) ℂ) :
 ```
 
 ```lean
+omit [Fintype m] [DecidableEq m] [DecidableEq k] in
+```
+
+```lean
+lemma partialTraceRight_conjTranspose (M : Matrix (m × k) (m × k) ℂ) :
+    (partialTraceRight M)ᴴ = partialTraceRight Mᴴ
+```
+
+```lean
+omit [DecidableEq m] in
+```
+
+```lean
+lemma partialTraceRight_kronecker_one_mul (A : Matrix m m ℂ) (M : Matrix (m × k) (m × k) ℂ) :
+    partialTraceRight ((A ⊗ₖ (1 : Matrix k k ℂ)) * M) = A * partialTraceRight M
+```
+
+```lean
+omit [DecidableEq m] in
+```
+
+```lean
+lemma partialTraceRight_mul_kronecker_one (M : Matrix (m × k) (m × k) ℂ) (B : Matrix m m ℂ) :
+    partialTraceRight (M * (B ⊗ₖ (1 : Matrix k k ℂ))) = partialTraceRight M * B
+```
+
+```lean
+omit [DecidableEq m] in
+```
+
+```lean
+lemma partialTraceRight_conj_kronecker_one (A : Matrix m m ℂ) (M : Matrix (m × k) (m × k) ℂ) :
+    partialTraceRight ((A ⊗ₖ (1 : Matrix k k ℂ)) * M * (A ⊗ₖ (1 : Matrix k k ℂ))ᴴ) =
+      A * partialTraceRight M * Aᴴ
+```
+
+```lean
 /-- Reduced agent density operator `Tr_E(ρ)` obtained by tracing out the environment `k`. -/
 noncomputable def DensityOp.partialTraceRight (ρ : DensityOp (m × k)) : DensityOp m where
   mat
@@ -27864,6 +28011,18 @@ lemma liftHorizon_eq_submatrix_kronecker (A : Matrix (m × k₁) (m × k₁) ℂ
     liftHorizon k_far A =
       (A ⊗ₖ (1 : Matrix k_far k_far ℂ)).submatrix
         (Equiv.prodAssoc m k₁ k_far).symm (Equiv.prodAssoc m k₁ k_far).symm
+```
+
+```lean
+omit [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [DecidableEq k_far] in
+```
+
+```lean
+lemma partialTraceFar_eq_partialTraceRight_submatrix
+    (M : Matrix (m × (k₁ × k_far)) (m × (k₁ × k_far)) ℂ) :
+    partialTraceFar M =
+      partialTraceRight
+        (M.submatrix (Equiv.prodAssoc m k₁ k_far) (Equiv.prodAssoc m k₁ k_far))
 ```
 
 ```lean
@@ -29011,6 +29170,24 @@ theorem tendsto_ancestorLawR [Nonempty T] (hM : (meanMatrix N Q).IsPrimitive)
 ```
 
 ```lean
+/-- A stochastic mutation kernel `Q` with mutation rate at most `ε`: nonnegative entries, rows
+summing to `1`, and diagonal retention at least `1 - ε`. -/
+structure IsSmallMutation (ε : ℝ) (Q : T → T → ℝ) : Prop where
+  nonneg : ∀ s t, 0 ≤ Q s t
+  sum_eq_one : ∀ s, ∑ t, Q s t = 1
+  diag_ge : ∀ s, 1 - ε ≤ Q s s
+```
+
+```lean
+/-- A small-mutation step `(Q, r, v, w)` for fitness `N` at mutation scale `ε`: `Q` satisfies
+`IsSmallMutation ε Q`, and `meanMatrix N Q` is primitive with Perron triple `(r, v, w)`. -/
+structure IsMetastableStep (N : T → ℝ) (ε : ℝ) (Q : T → T → ℝ) (r : ℝ) (v w : T → ℝ) : Prop
+    extends IsSmallMutation ε Q where
+  primitive : (meanMatrix N Q).IsPrimitive
+  perron : (meanMatrix N Q).IsPerronTriple r v w
+```
+
+```lean
 /-- **Bounds on the Perron root**: with mutation rate at most `ε`, the growth rate lies between
 `(1 - ε) N s` (for every type `s`) and `max N`. -/
 theorem perronRoot_bounds [Nonempty T] (hN : ∀ s, 0 ≤ N s) (hQ0 : ∀ s t, 0 ≤ Q s t)
@@ -29047,8 +29224,8 @@ kernel beyond `1 - ε ≤ Q ε s s` (the probability of mutating at all vanishes
 on the global maxima of `N` even for nearest-neighbour mutation. -/
 theorem tendsto_left_div_sum_zero (hN : ∀ s, 0 ≤ N s) {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ}
     {v w : ℝ → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
+    (hP : ∀ᶠ ε in 𝓝[>] 0, (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
     {t t' : T} (htt' : N t < N t') :
     Tendsto (fun ε => w ε t / ∑ s, w ε s) (𝓝[>] 0) (𝓝 0)
 ```
@@ -29080,6 +29257,11 @@ theorem Qline_sum (ε : ℝ) (s : Fin 3) : ∑ t, Qline ε s t = 1
 
 ```lean
 theorem Qline_diag (ε : ℝ) (s : Fin 3) : 1 - ε ≤ Qline ε s s
+```
+
+```lean
+theorem isSmallMutation_Qline {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) :
+    IsSmallMutation ε (Qline ε)
 ```
 
 ```lean
@@ -31495,8 +31677,7 @@ theorem tendsto_law_genR_basin_trapped {F : Filter ℝ} {N : T → ℝ} {Q : ℝ
 /-- Any family of stochastic kernels satisfying `1 - ε ≤ Q ε s s` converges entrywise to the
 identity kernel as `ε → 0⁺`. -/
 theorem tendsto_kernel_id_of_diag {Q : ℝ → T → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
     (s t : T) :
     Tendsto (fun ε => Q ε s t) (𝓝[>] 0) (𝓝 (if s = t then 1 else 0))
 ```
@@ -31512,11 +31693,32 @@ theorem genR_id_single (N : T → ℝ) (s₀ : T) (n : ℕ) (t : T) :
 type `s_loc` (`0 < N s_loc`), as `ε → 0⁺` the generation-`n` law concentrates on `s_loc` for
 every fixed `n`. -/
 theorem tendsto_law_genR_eps_zero_single {N : T → ℝ} {Q : ℝ → T → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
     {s_loc : T} (hN_loc : 0 < N s_loc) (n : ℕ) (t : T) :
     Tendsto (fun ε => genR N (Q ε) (Pi.single s_loc 1) n t /
       ∑ s, genR N (Q ε) (Pi.single s_loc 1) n s) (𝓝[>] 0) (𝓝 (if t = s_loc then 1 else 0))
+```
+
+```lean
+/-- Starting at any reproducing type `s₀` (`0 < N s₀`) under a small-mutation family, taking
+`ε → 0⁺` first and `n → ∞` second traps the full probability mass at `s₀` (`limit = 1`). -/
+theorem limUnder_eps_then_n_eq_one {N : T → ℝ} {Q : ℝ → T → T → ℝ}
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsSmallMutation ε (Q ε))
+    {s₀ : T} (hN₀ : 0 < N s₀) :
+    limUnder atTop (fun n => limUnder (𝓝[>] 0) (fun ε =>
+      genR N (Q ε) (Pi.single s₀ 1) n s₀ / ∑ s, genR N (Q ε) (Pi.single s₀ 1) n s)) = 1
+```
+
+```lean
+/-- Along any metastable family, for all sufficiently small `ε > 0`, the `n → ∞` limit starting
+from `Pi.single s₀ 1` equals the stationary Perron weight `w ε s₀ / ∑ s, w ε s`. -/
+theorem eventually_limUnder_n_eq_stationary {N : T → ℝ} {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ}
+    {v w : ℝ → T → ℝ}
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsMetastableStep N ε (Q ε) (r ε) (v ε) (w ε)) (s₀ : T) :
+    ∀ᶠ ε in 𝓝[>] 0,
+      limUnder atTop (fun n =>
+        genR N (Q ε) (Pi.single s₀ 1) n s₀ / ∑ s, genR N (Q ε) (Pi.single s₀ 1) n s) =
+        w ε s₀ / ∑ s, w ε s
 ```
 
 ```lean
@@ -31529,9 +31731,7 @@ mean matrices for small `ε > 0`:
 so the two iterated limits are strictly unequal (`1 ≠ 0`). -/
 theorem metastable_limits_noncommuting {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
     {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ} {v w : ℝ → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPrimitive ∧
-      (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsMetastableStep N ε (Q ε) (r ε) (v ε) (w ε))
     {s_loc s_glob : T} (hN_loc : 0 < N s_loc) (hlt : N s_loc < N s_glob) :
     let L : ℕ → ℝ → ℝ
 ```
@@ -31542,9 +31742,7 @@ global fitness maximum `s_glob` (`∀ t ≠ s_glob, N t < N s_glob`), then both 
 `1` and **commute**. -/
 theorem commuting_limits_at_global_max {N : T → ℝ} (hN : ∀ s, 0 ≤ N s)
     {Q : ℝ → T → T → ℝ} {r : ℝ → ℝ} {v w : ℝ → T → ℝ}
-    (hQ : ∀ᶠ ε in 𝓝[>] 0, (∀ s t, 0 ≤ Q ε s t) ∧ (∀ s, ∑ t, Q ε s t = 1) ∧
-      (∀ s, 1 - ε ≤ Q ε s s) ∧ (meanMatrix N (Q ε)).IsPrimitive ∧
-      (meanMatrix N (Q ε)).IsPerronTriple (r ε) (v ε) (w ε))
+    (hQ : ∀ᶠ ε in 𝓝[>] 0, IsMetastableStep N ε (Q ε) (r ε) (v ε) (w ε))
     {s_glob : T} (hN_glob : 0 < N s_glob) (hmax : ∀ t, t ≠ s_glob → N t < N s_glob) :
     let L : ℕ → ℝ → ℝ
 ```
@@ -41384,13 +41582,10 @@ theorem computable_of_fintype {α β : Type*} [Primcodable α] [Fintype α] [Pri
 ```
 
 ```lean
-theorem primrec_eta {α σ : Type*} [Primcodable α] [Primcodable σ] {f : α → σ}
-    (hf : Primrec fun a => f a) : Primrec f
-```
-
-```lean
-theorem computable_eta {α σ : Type*} [Primcodable α] [Primcodable σ] {f : α → σ}
-    (hf : Computable fun a => f a) : Computable f
+/-- `List.replicate` is primitive recursive. -/
+theorem primrec_list_replicate {α β : Type*} [Primcodable α] [Primcodable β]
+    {n : α → ℕ} {x : α → β} (hn : Primrec n) (hx : Primrec x) :
+    Primrec (fun a => List.replicate (n a) (x a))
 ```
 
 ```lean
@@ -41404,499 +41599,7 @@ theorem computable₂_of_uncurry {α β σ : Type*} [Primcodable α] [Primcodabl
 ```
 
 ```lean
-theorem primrec_fst {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {g : α → β × γ} (hg : Primrec g) : Primrec (fun a => (g a).1)
-```
-
-```lean
-theorem computable_fst {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {g : α → β × γ} (hg : Computable g) : Computable (fun a => (g a).1)
-```
-
-```lean
-theorem primrec_snd {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {g : α → β × γ} (hg : Primrec g) : Primrec (fun a => (g a).2)
-```
-
-```lean
-theorem computable_snd {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {g : α → β × γ} (hg : Computable g) : Computable (fun a => (g a).2)
-```
-
-```lean
-theorem primrec_fin_val {α : Type*} {n : ℕ} [Primcodable α]
-    {g : α → Fin n} (hg : Primrec g) : Primrec (fun a => (g a).val)
-```
-
-```lean
-theorem computable_fin_val {α : Type*} {n : ℕ} [Primcodable α]
-    {g : α → Fin n} (hg : Computable g) : Computable (fun a => (g a).val)
-```
-
-```lean
-theorem primrec_bool_rec {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {b : α → Bool} {fls tru : α → σ}
-    (hb : Primrec b) (hf : Primrec fls) (ht : Primrec tru) :
-    Primrec (fun a => @Bool.rec (fun _ => σ) (fls a) (tru a) (b a))
-```
-
-```lean
-theorem computable_bool_rec {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {b : α → Bool} {fls tru : α → σ}
-    (hb : Computable b) (hf : Computable fls) (ht : Computable tru) :
-    Computable (fun a => @Bool.rec (fun _ => σ) (fls a) (tru a) (b a))
-```
-
-```lean
-theorem primrec_bool_casesOn {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {b : α → Bool} {fls tru : α → σ}
-    (hb : Primrec b) (hf : Primrec fls) (ht : Primrec tru) :
-    Primrec (fun a => @Bool.casesOn (fun _ => σ) (b a) (fls a) (tru a))
-```
-
-```lean
-theorem computable_bool_casesOn {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {b : α → Bool} {fls tru : α → σ}
-    (hb : Computable b) (hf : Computable fls) (ht : Computable tru) :
-    Computable (fun a => @Bool.casesOn (fun _ => σ) (b a) (fls a) (tru a))
-```
-
-```lean
-theorem primrec_ite_decide {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {p : α → Prop} [DecidablePred p] {f g : α → σ}
-    (hp : Primrec fun a => decide (p a)) (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => if p a then f a else g a)
-```
-
-```lean
-theorem computable_ite_decide {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {p : α → Prop} [DecidablePred p] {f g : α → σ}
-    (hp : Computable fun a => decide (p a)) (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => if p a then f a else g a)
-```
-
-```lean
-theorem primrec_decide_eq {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → β} {inst : ∀ a, Decidable (f a = g a)} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => @decide (f a = g a) (inst a))
-```
-
-```lean
-theorem computable_decide_eq {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → β} {inst : ∀ a, Decidable (f a = g a)} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => @decide (f a = g a) (inst a))
-```
-
-```lean
-theorem primrec_decide_ne {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → β} {inst : ∀ a, Decidable (f a ≠ g a)} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => @decide (f a ≠ g a) (inst a))
-```
-
-```lean
-theorem computable_decide_ne {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → β} {inst : ∀ a, Decidable (f a ≠ g a)} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => @decide (f a ≠ g a) (inst a))
-```
-
-```lean
-theorem primrec_decide_nat_lt {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Primrec f) (hg : Primrec g) : Primrec (fun a => decide (f a < g a))
-```
-
-```lean
-theorem computable_decide_nat_lt {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Computable f) (hg : Computable g) : Computable (fun a => decide (f a < g a))
-```
-
-```lean
-theorem primrec_decide_nat_le {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Primrec f) (hg : Primrec g) : Primrec (fun a => decide (f a ≤ g a))
-```
-
-```lean
-theorem computable_decide_nat_le {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Computable f) (hg : Computable g) : Computable (fun a => decide (f a ≤ g a))
-```
-
-```lean
-theorem primrec_decide_nat_gt {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Primrec f) (hg : Primrec g) : Primrec (fun a => decide (f a > g a))
-```
-
-```lean
-theorem computable_decide_nat_gt {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Computable f) (hg : Computable g) : Computable (fun a => decide (f a > g a))
-```
-
-```lean
-theorem primrec_decide_nat_ge {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Primrec f) (hg : Primrec g) : Primrec (fun a => decide (f a ≥ g a))
-```
-
-```lean
-theorem computable_decide_nat_ge {α : Type*} [Primcodable α] {f g : α → ℕ}
-    (hf : Computable f) (hg : Computable g) : Computable (fun a => decide (f a ≥ g a))
-```
-
-```lean
-theorem primrec_decide_not {α : Type*} [Primcodable α] {p : α → Prop} [DecidablePred p]
-    (hp : Primrec fun a => decide (p a)) : Primrec (fun a => decide (¬ p a))
-```
-
-```lean
-theorem computable_decide_not {α : Type*} [Primcodable α] {p : α → Prop} [DecidablePred p]
-    (hp : Computable fun a => decide (p a)) : Computable (fun a => decide (¬ p a))
-```
-
-```lean
-theorem primrec_decide_and {α : Type*} [Primcodable α] {p q : α → Prop}
-    [DecidablePred p] [DecidablePred q]
-    (hp : Primrec fun a => decide (p a)) (hq : Primrec fun a => decide (q a)) :
-    Primrec (fun a => decide (p a ∧ q a))
-```
-
-```lean
-theorem computable_decide_and {α : Type*} [Primcodable α] {p q : α → Prop}
-    [DecidablePred p] [DecidablePred q]
-    (hp : Computable fun a => decide (p a)) (hq : Computable fun a => decide (q a)) :
-    Computable (fun a => decide (p a ∧ q a))
-```
-
-```lean
-theorem primrec_decide_or {α : Type*} [Primcodable α] {p q : α → Prop}
-    [DecidablePred p] [DecidablePred q]
-    (hp : Primrec fun a => decide (p a)) (hq : Primrec fun a => decide (q a)) :
-    Primrec (fun a => decide (p a ∨ q a))
-```
-
-```lean
-theorem computable_decide_or {α : Type*} [Primcodable α] {p q : α → Prop}
-    [DecidablePred p] [DecidablePred q]
-    (hp : Computable fun a => decide (p a)) (hq : Computable fun a => decide (q a)) :
-    Computable (fun a => decide (p a ∨ q a))
-```
-
-```lean
-theorem primrec_encode {α β : Type*} [Primcodable α] [Primcodable β] {f : α → β}
-    (hf : Primrec f) : Primrec (fun a => encode (f a))
-```
-
-```lean
-theorem computable_encode {α β : Type*} [Primcodable α] [Primcodable β] {f : α → β}
-    (hf : Computable f) : Computable (fun a => encode (f a))
-```
-
-```lean
-theorem primrec_decode {α β : Type*} [Primcodable α] [Primcodable β] {f : α → ℕ}
-    (hf : Primrec f) : Primrec (fun a => decode (α := β) (f a))
-```
-
-```lean
-theorem computable_decode {α β : Type*} [Primcodable α] [Primcodable β] {f : α → ℕ}
-    (hf : Computable f) : Computable (fun a => decode (α := β) (f a))
-```
-
-```lean
-theorem primrec_decode₂ {α β : Type*} [Primcodable α] [Primcodable β] {f : α → ℕ}
-    (hf : Primrec f) : Primrec (fun a => decode₂ β (f a))
-```
-
-```lean
-theorem computable_decode₂ {α β : Type*} [Primcodable α] [Primcodable β] {f : α → ℕ}
-    (hf : Computable f) : Computable (fun a => decode₂ β (f a))
-```
-
-```lean
-theorem primrec_ofNat {α β : Type*} [Primcodable α] [Denumerable β] {f : α → ℕ}
-    (hf : Primrec f) : Primrec (fun a => ofNat β (f a))
-```
-
-```lean
-theorem computable_ofNat {α β : Type*} [Primcodable α] [Denumerable β] {f : α → ℕ}
-    (hf : Computable f) : Computable (fun a => ofNat β (f a))
-```
-
-```lean
-theorem primrec_option_some {α β : Type*} [Primcodable α] [Primcodable β] {f : α → β}
-    (hf : Primrec f) : Primrec (fun a => some (f a))
-```
-
-```lean
-theorem computable_option_some {α β : Type*} [Primcodable α] [Primcodable β] {f : α → β}
-    (hf : Computable f) : Computable (fun a => some (f a))
-```
-
-```lean
-theorem primrec_option_isSome {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
-    (hf : Primrec f) : Primrec (fun a => (f a).isSome)
-```
-
-```lean
-theorem computable_option_isSome {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
-    (hf : Computable f) : Computable (fun a => (f a).isSome)
-```
-
-```lean
-theorem primrec_option_toList {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
-    (hf : Primrec f) : Primrec (fun a => (f a).toList)
-```
-
-```lean
-theorem computable_option_toList {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
-    (hf : Computable f) : Computable (fun a => (f a).toList)
-```
-
-```lean
-theorem primrec_option_getD {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → Option β} {g : α → β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => (f a).getD (g a))
-```
-
-```lean
-theorem computable_option_getD {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → Option β} {g : α → β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => (f a).getD (g a))
-```
-
-```lean
-theorem primrec_option_orElse {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → Option β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => f a <|> g a)
-```
-
-```lean
-theorem computable_option_orElse {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → Option β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => f a <|> g a)
-```
-
-```lean
-theorem primrec_option_bind {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → Option β} {g : α → β → Option σ}
-    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
-    Primrec (fun a => (f a).bind (g a))
-```
-
-```lean
-theorem computable_option_bind {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → Option β} {g : α → β → Option σ}
-    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
-    Computable (fun a => (f a).bind (g a))
-```
-
-```lean
-theorem primrec_option_map {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → Option β} {g : α → β → σ}
-    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
-    Primrec (fun a => (f a).map (g a))
-```
-
-```lean
-theorem computable_option_map {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → Option β} {g : α → β → σ}
-    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
-    Computable (fun a => (f a).map (g a))
-```
-
-```lean
-theorem primrec_option_elim {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {o : α → Option β} {f : α → σ} {g : α → β → σ}
-    (ho : Primrec o) (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
-    Primrec (fun a => (o a).elim (f a) (g a))
-```
-
-```lean
-theorem computable_option_elim {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {o : α → Option β} {f : α → σ} {g : α → β → σ}
-    (ho : Computable o) (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
-    Computable (fun a => (o a).elim (f a) (g a))
-```
-
-```lean
-theorem primrec_sum_inl {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {f : α → β} (hf : Primrec f) : Primrec (fun a => (Sum.inl (f a) : β ⊕ γ))
-```
-
-```lean
-theorem computable_sum_inl {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {f : α → β} (hf : Computable f) : Computable (fun a => (Sum.inl (f a) : β ⊕ γ))
-```
-
-```lean
-theorem primrec_sum_inr {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {f : α → γ} (hf : Primrec f) : Primrec (fun a => (Sum.inr (f a) : β ⊕ γ))
-```
-
-```lean
-theorem computable_sum_inr {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {f : α → γ} (hf : Computable f) : Computable (fun a => (Sum.inr (f a) : β ⊕ γ))
-```
-
-```lean
-theorem primrec_list_cons {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → β} {g : α → List β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => f a :: g a)
-```
-
-```lean
-theorem computable_list_cons {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → β} {g : α → List β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => f a :: g a)
-```
-
-```lean
-theorem primrec_list_append {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → List β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => f a ++ g a)
-```
-
-```lean
-theorem computable_list_append {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → List β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => f a ++ g a)
-```
-
-```lean
-theorem primrec_list_length {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Primrec f) : Primrec (fun a => (f a).length)
-```
-
-```lean
-theorem computable_list_length {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Computable f) : Computable (fun a => (f a).length)
-```
-
-```lean
-theorem primrec_list_head? {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Primrec f) : Primrec (fun a => (f a).head?)
-```
-
-```lean
-theorem computable_list_head? {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Computable f) : Computable (fun a => (f a).head?)
-```
-
-```lean
-theorem primrec_list_headD_comp {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → List β} {g : α → β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => (f a).headD (g a))
-```
-
-```lean
-theorem computable_list_headD_comp {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → List β} {g : α → β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => (f a).headD (g a))
-```
-
-```lean
-theorem primrec_list_headI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
-    {f : α → List β} (hf : Primrec f) : Primrec (fun a => (f a).headI)
-```
-
-```lean
-theorem computable_list_headI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
-    {f : α → List β} (hf : Computable f) : Computable (fun a => (f a).headI)
-```
-
-```lean
-theorem primrec_list_tail {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Primrec f) : Primrec (fun a => (f a).tail)
-```
-
-```lean
-theorem computable_list_tail {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Computable f) : Computable (fun a => (f a).tail)
-```
-
-```lean
-theorem primrec_list_take {α β : Type*} [Primcodable α] [Primcodable β]
-    {n : α → ℕ} {f : α → List β} (hn : Primrec n) (hf : Primrec f) :
-    Primrec (fun a => (f a).take (n a))
-```
-
-```lean
-theorem computable_list_take {α β : Type*} [Primcodable α] [Primcodable β]
-    {n : α → ℕ} {f : α → List β} (hn : Computable n) (hf : Computable f) :
-    Computable (fun a => (f a).take (n a))
-```
-
-```lean
-theorem primrec_list_drop {α β : Type*} [Primcodable α] [Primcodable β]
-    {n : α → ℕ} {f : α → List β} (hn : Primrec n) (hf : Primrec f) :
-    Primrec (fun a => (f a).drop (n a))
-```
-
-```lean
-theorem computable_list_drop {α β : Type*} [Primcodable α] [Primcodable β]
-    {n : α → ℕ} {f : α → List β} (hn : Computable n) (hf : Computable f) :
-    Computable (fun a => (f a).drop (n a))
-```
-
-```lean
-theorem primrec_list_reverse {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Primrec f) : Primrec (fun a => (f a).reverse)
-```
-
-```lean
-theorem computable_list_reverse {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List β}
-    (hf : Computable f) : Computable (fun a => (f a).reverse)
-```
-
-```lean
-theorem primrec_list_flatten {α β : Type*} [Primcodable α] [Primcodable β] {f : α → List (List β)}
-    (hf : Primrec f) : Primrec (fun a => (f a).flatten)
-```
-
-```lean
-theorem computable_list_flatten {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → List (List β)} (hf : Computable f) : Computable (fun a => (f a).flatten)
-```
-
-```lean
-theorem primrec_list_getElem? {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → List β} {i : α → ℕ} (hf : Primrec f) (hi : Primrec i) :
-    Primrec (fun a => (f a)[i a]?)
-```
-
-```lean
-theorem computable_list_getElem? {α β : Type*} [Primcodable α] [Primcodable β]
-    {f : α → List β} {i : α → ℕ} (hf : Computable f) (hi : Computable i) :
-    Computable (fun a => (f a)[i a]?)
-```
-
-```lean
-theorem primrec_list_idxOf {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {x : α → β} {f : α → List β} (hx : Primrec x) (hf : Primrec f) :
-    Primrec (fun a => (f a).idxOf (x a))
-```
-
-```lean
-theorem computable_list_idxOf {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {x : α → β} {f : α → List β} (hx : Computable x) (hf : Computable f) :
-    Computable (fun a => (f a).idxOf (x a))
-```
-
-```lean
-theorem primrec_beq {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => f a == g a)
-```
-
-```lean
-theorem computable_beq {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => f a == g a)
-```
-
-```lean
-theorem primrec_list_map {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → List β} {g : α → β → σ}
-    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
-    Primrec (fun a => (f a).map (g a))
-```
-
-```lean
+/-- `List.map` with a computable body is computable. -/
 theorem computable_list_map {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
     {f : α → List β} {g : α → β → σ}
     (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
@@ -41904,469 +41607,11 @@ theorem computable_list_map {α β σ : Type*} [Primcodable α] [Primcodable β]
 ```
 
 ```lean
-theorem primrec_list_flatMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → List β} {g : α → β → List σ}
-    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
-    Primrec (fun a => (f a).flatMap (g a))
-```
-
-```lean
+/-- `List.flatMap` with a computable body is computable. -/
 theorem computable_list_flatMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
     {f : α → List β} {g : α → β → List σ}
     (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
     Computable (fun a => (f a).flatMap (g a))
-```
-
-```lean
-theorem primrec_list_replicate {α β : Type*} [Primcodable α] [Primcodable β]
-    {n : α → ℕ} {x : α → β} (hn : Primrec n) (hx : Primrec x) :
-    Primrec (fun a => List.replicate (n a) (x a))
-```
-
-```lean
-theorem computable_list_replicate {α β : Type*} [Primcodable α] [Primcodable β]
-    {n : α → ℕ} {x : α → β} (hn : Computable n) (hx : Computable x) :
-    Computable (fun a => List.replicate (n a) (x a))
-```
-
-```lean
-theorem primrec_bool_toNat : Primrec Bool.toNat
-```
-
-```lean
-theorem primrec_bool_bne : Primrec₂ (@bne Bool _)
-```
-
-```lean
-theorem primrec_code_evaln {α : Type*} [Primcodable α]
-    {k : α → ℕ} {c : α → Nat.Partrec.Code} {n : α → ℕ}
-    (hk : Primrec k) (hc : Primrec c) (hn : Primrec n) :
-    Primrec (fun a => Nat.Partrec.Code.evaln (k a) (c a) (n a))
-```
-
-```lean
-theorem computable_code_evaln {α : Type*} [Primcodable α]
-    {k : α → ℕ} {c : α → Nat.Partrec.Code} {n : α → ℕ}
-    (hk : Computable k) (hc : Computable c) (hn : Computable n) :
-    Computable (fun a => Nat.Partrec.Code.evaln (k a) (c a) (n a))
-```
-
-```lean
-theorem primrec_id_lam {α : Type*} [Primcodable α] : Primrec (fun a : α => a)
-```
-
-```lean
-theorem computable_id_lam {α : Type*} [Primcodable α] : Computable (fun a : α => a)
-```
-
-```lean
-theorem primrec_id_app {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {f : α → σ} (hf : Primrec f) : Primrec (fun a => id (f a))
-```
-
-```lean
-theorem computable_id_app {α σ : Type*} [Primcodable α] [Primcodable σ]
-    {f : α → σ} (hf : Computable f) : Computable (fun a => id (f a))
-```
-
-```lean
-theorem primrec_prod_swap {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {f : α → β × γ} (hf : Primrec f) : Primrec (fun a => (f a).swap)
-```
-
-```lean
-theorem computable_prod_swap {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    {f : α → β × γ} (hf : Computable f) : Computable (fun a => (f a).swap)
-```
-
-```lean
-theorem primrec_decide_list_prefix {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → List β} {inst : ∀ a, Decidable (f a <+: g a)}
-    (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => @decide (f a <+: g a) (inst a))
-```
-
-```lean
-theorem computable_decide_list_prefix {α β : Type*} [Primcodable α] [Primcodable β]
-    {f g : α → List β} {inst : ∀ a, Decidable (f a <+: g a)}
-    (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => @decide (f a <+: g a) (inst a))
-```
-
-```lean
-theorem primrec_option_isNone {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
-    (hf : Primrec f) : Primrec (fun a => (f a).isNone)
-```
-
-```lean
-theorem computable_option_isNone {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
-    (hf : Computable f) : Computable (fun a => (f a).isNone)
-```
-
-```lean
-theorem primrec_option_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {o : α → Option β} {f : α → σ} {g : α → β → σ}
-    (ho : Primrec o) (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
-    Primrec (fun a => @Option.casesOn β (fun _ => σ) (o a) (f a) (g a))
-```
-
-```lean
-theorem computable_option_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {o : α → Option β} {f : α → σ} {g : α → β → σ}
-    (ho : Computable o) (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
-    Computable (fun a => @Option.casesOn β (fun _ => σ) (o a) (f a) (g a))
-```
-
-```lean
-theorem primrec_option_rec {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {o : α → Option β} {f : α → σ} {g : α → β → σ}
-    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) (ho : Primrec o) :
-    Primrec (fun a => @Option.rec β (fun _ => σ) (f a) (g a) (o a))
-```
-
-```lean
-theorem computable_option_rec {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {o : α → Option β} {f : α → σ} {g : α → β → σ}
-    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) (ho : Computable o) :
-    Computable (fun a => @Option.rec β (fun _ => σ) (f a) (g a) (o a))
-```
-
-```lean
-theorem primrec_sum_casesOn {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
-    (hs : Primrec s) (hf : Primrec fun p : α × β => f p.1 p.2)
-    (hg : Primrec fun p : α × γ => g p.1 p.2) :
-    Primrec (fun a => @Sum.casesOn β γ (fun _ => σ) (s a) (f a) (g a))
-```
-
-```lean
-theorem computable_sum_casesOn {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
-    (hs : Computable s) (hf : Computable fun p : α × β => f p.1 p.2)
-    (hg : Computable fun p : α × γ => g p.1 p.2) :
-    Computable (fun a => @Sum.casesOn β γ (fun _ => σ) (s a) (f a) (g a))
-```
-
-```lean
-theorem primrec_sum_rec {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
-    (hf : Primrec fun p : α × β => f p.1 p.2) (hg : Primrec fun p : α × γ => g p.1 p.2)
-    (hs : Primrec s) :
-    Primrec (fun a => @Sum.rec β γ (fun _ => σ) (f a) (g a) (s a))
-```
-
-```lean
-theorem computable_sum_rec {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
-    (hf : Computable fun p : α × β => f p.1 p.2) (hg : Computable fun p : α × γ => g p.1 p.2)
-    (hs : Computable s) :
-    Computable (fun a => @Sum.rec β γ (fun _ => σ) (f a) (g a) (s a))
-```
-
-```lean
-theorem primrec_sum_elim {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    [Primcodable σ] {f : α → β → σ} {g : α → γ → σ} {s : α → β ⊕ γ}
-    (hf : Primrec fun p : α × β => f p.1 p.2) (hg : Primrec fun p : α × γ => g p.1 p.2)
-    (hs : Primrec s) :
-    Primrec (fun a => Sum.elim (f a) (g a) (s a))
-```
-
-```lean
-theorem computable_sum_elim {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
-    [Primcodable σ] {f : α → β → σ} {g : α → γ → σ} {s : α → β ⊕ γ}
-    (hf : Computable fun p : α × β => f p.1 p.2) (hg : Computable fun p : α × γ => g p.1 p.2)
-    (hs : Computable s) :
-    Computable (fun a => Sum.elim (f a) (g a) (s a))
-```
-
-```lean
-theorem primrec_list_getD {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {i : α → ℕ} {d : α → β}
-    (hl : Primrec l) (hi : Primrec i) (hd : Primrec d) :
-    Primrec (fun a => (l a).getD (i a) (d a))
-```
-
-```lean
-theorem computable_list_getD {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {i : α → ℕ} {d : α → β}
-    (hl : Computable l) (hi : Computable i) (hd : Computable d) :
-    Computable (fun a => (l a).getD (i a) (d a))
-```
-
-```lean
-theorem primrec_list_getI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
-    {l : α → List β} {i : α → ℕ} (hl : Primrec l) (hi : Primrec i) :
-    Primrec (fun a => (l a).getI (i a))
-```
-
-```lean
-theorem computable_list_getI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
-    {l : α → List β} {i : α → ℕ} (hl : Computable l) (hi : Computable i) :
-    Computable (fun a => (l a).getI (i a))
-```
-
-```lean
-theorem primrec_list_concat {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {x : α → β} (hl : Primrec l) (hx : Primrec x) :
-    Primrec (fun a => (l a).concat (x a))
-```
-
-```lean
-theorem computable_list_concat {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {x : α → β} (hl : Computable l) (hx : Computable x) :
-    Computable (fun a => (l a).concat (x a))
-```
-
-```lean
-theorem primrec_list_dropLast {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} (hl : Primrec l) : Primrec (fun a => (l a).dropLast)
-```
-
-```lean
-theorem computable_list_dropLast {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} (hl : Computable l) : Computable (fun a => (l a).dropLast)
-```
-
-```lean
-theorem primrec_list_isEmpty {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} (hl : Primrec l) : Primrec (fun a => (l a).isEmpty)
-```
-
-```lean
-theorem computable_list_isEmpty {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} (hl : Computable l) : Computable (fun a => (l a).isEmpty)
-```
-
-```lean
-theorem primrec_list_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {l : α → List β} {f : α → σ} {g : α → β → List β → σ}
-    (hl : Primrec l) (hf : Primrec f)
-    (hg : Primrec fun p : α × β × List β => g p.1 p.2.1 p.2.2) :
-    Primrec (fun a => @List.casesOn β (fun _ => σ) (l a) (f a) (g a))
-```
-
-```lean
-theorem computable_list_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {l : α → List β} {f : α → σ} {g : α → β → List β → σ}
-    (hl : Computable l) (hf : Computable f)
-    (hg : Computable fun p : α × β × List β => g p.1 p.2.1 p.2.2) :
-    Computable (fun a => @List.casesOn β (fun _ => σ) (l a) (f a) (g a))
-```
-
-```lean
-theorem primrec_list_all {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {p : α → β → Bool}
-    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
-    Primrec (fun a => (l a).all (p a))
-```
-
-```lean
-theorem computable_list_all {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {p : α → β → Bool}
-    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
-    Computable (fun a => (l a).all (p a))
-```
-
-```lean
-theorem primrec_list_any {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {p : α → β → Bool}
-    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
-    Primrec (fun a => (l a).any (p a))
-```
-
-```lean
-theorem computable_list_any {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {p : α → β → Bool}
-    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
-    Computable (fun a => (l a).any (p a))
-```
-
-```lean
-theorem primrec_list_findIdx {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {p : α → β → Bool}
-    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
-    Primrec (fun a => (l a).findIdx (p a))
-```
-
-```lean
-theorem computable_list_findIdx {α β : Type*} [Primcodable α] [Primcodable β]
-    {l : α → List β} {p : α → β → Bool}
-    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
-    Computable (fun a => (l a).findIdx (p a))
-```
-
-```lean
-theorem primrec_list_sum {α : Type*} [Primcodable α] {l : α → List ℕ}
-    (hl : Primrec l) : Primrec (fun a => (l a).sum)
-```
-
-```lean
-theorem computable_list_sum {α : Type*} [Primcodable α] {l : α → List ℕ}
-    (hl : Computable l) : Computable (fun a => (l a).sum)
-```
-
-```lean
-theorem primrec_list_countP {α β : Type*} [Primcodable α] [Primcodable β]
-    {p : α → β → Bool} {l : α → List β}
-    (hp : Primrec fun q : α × β => p q.1 q.2) (hl : Primrec l) :
-    Primrec (fun a => (l a).countP (p a))
-```
-
-```lean
-theorem computable_list_countP {α β : Type*} [Primcodable α] [Primcodable β]
-    {p : α → β → Bool} {l : α → List β}
-    (hp : Computable fun q : α × β => p q.1 q.2) (hl : Computable l) :
-    Computable (fun a => (l a).countP (p a))
-```
-
-```lean
-theorem primrec_list_filterMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → List β} {g : α → β → Option σ}
-    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
-    Primrec (fun a => (f a).filterMap (g a))
-```
-
-```lean
-theorem computable_list_filterMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → List β} {g : α → β → Option σ}
-    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
-    Computable (fun a => (f a).filterMap (g a))
-```
-
-```lean
-theorem primrec_list_filter {α β : Type*} [Primcodable α] [Primcodable β]
-    {p : α → β → Bool} {l : α → List β}
-    (hp : Primrec fun q : α × β => p q.1 q.2) (hl : Primrec l) :
-    Primrec (fun a => (l a).filter (p a))
-```
-
-```lean
-theorem computable_list_filter {α β : Type*} [Primcodable α] [Primcodable β]
-    {p : α → β → Bool} {l : α → List β}
-    (hp : Computable fun q : α × β => p q.1 q.2) (hl : Computable l) :
-    Computable (fun a => (l a).filter (p a))
-```
-
-```lean
-theorem primrec_list_foldl {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → σ → β → σ} {init : α → σ} {l : α → List β}
-    (hf : Primrec fun p : α × σ × β => f p.1 p.2.1 p.2.2) (hi : Primrec init) (hl : Primrec l) :
-    Primrec (fun a => (l a).foldl (f a) (init a))
-```
-
-```lean
-theorem computable_list_foldl {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → σ → β → σ} {init : α → σ} {l : α → List β}
-    (hf : Computable fun p : α × σ × β => f p.1 p.2.1 p.2.2) (hi : Computable init)
-    (hl : Computable l) :
-    Computable (fun a => (l a).foldl (f a) (init a))
-```
-
-```lean
-theorem primrec_list_foldr {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → β → σ → σ} {init : α → σ} {l : α → List β}
-    (hf : Primrec fun p : α × β × σ => f p.1 p.2.1 p.2.2) (hi : Primrec init) (hl : Primrec l) :
-    Primrec (fun a => (l a).foldr (f a) (init a))
-```
-
-```lean
-theorem computable_list_foldr {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
-    {f : α → β → σ → σ} {init : α → σ} {l : α → List β}
-    (hf : Computable fun p : α × β × σ => f p.1 p.2.1 p.2.2) (hi : Computable init)
-    (hl : Computable l) :
-    Computable (fun a => (l a).foldr (f a) (init a))
-```
-
-```lean
-theorem primrec_nat_findGreatest {α : Type*} [Primcodable α]
-    {p : α → ℕ → Prop} [∀ a, DecidablePred (p a)] {b : α → ℕ}
-    (hp : Primrec fun q : α × ℕ => decide (p q.1 q.2)) (hb : Primrec b) :
-    Primrec (fun a => Nat.findGreatest (p a) (b a))
-```
-
-```lean
-theorem computable_nat_findGreatest {α : Type*} [Primcodable α]
-    {p : α → ℕ → Prop} [∀ a, DecidablePred (p a)] {b : α → ℕ}
-    (hp : Computable fun q : α × ℕ => decide (p q.1 q.2)) (hb : Computable b) :
-    Computable (fun a => Nat.findGreatest (p a) (b a))
-```
-
-```lean
-theorem primrec₂_uncurry_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable σ] {f : α → β → σ}
-    (hf : Primrec fun p : α × β => f p.1 p.2)
-    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) :
-    Primrec fun i => f (g₁ i) (g₂ i)
-```
-
-```lean
-theorem computable₂_uncurry_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable σ] {f : α → β → σ}
-    (hf : Computable fun p : α × β => f p.1 p.2)
-    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Computable g₁) (hg₂ : Computable g₂) :
-    Computable fun i => f (g₁ i) (g₂ i)
-```
-
-```lean
-theorem primrec₂_uncurry_to_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable σ] {f : α → β → σ}
-    (hf : Primrec fun p : α × β => f p.1 p.2)
-    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Computable g₁) (hg₂ : Computable g₂) :
-    Computable fun i => f (g₁ i) (g₂ i)
-```
-
-```lean
-theorem primrec₃_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
-    (hf : Primrec fun p : α × β × γ => f p.1 p.2.1 p.2.2)
-    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
-    (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) (hg₃ : Primrec g₃) :
-    Primrec fun i => f (g₁ i) (g₂ i) (g₃ i)
-```
-
-```lean
-theorem computable₃_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
-    (hf : Computable fun p : α × β × γ => f p.1 p.2.1 p.2.2)
-    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
-    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) :
-    Computable fun i => f (g₁ i) (g₂ i) (g₃ i)
-```
-
-```lean
-theorem primrec₃_to_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
-    (hf : Primrec fun p : α × β × γ => f p.1 p.2.1 p.2.2)
-    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
-    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) :
-    Computable fun i => f (g₁ i) (g₂ i) (g₃ i)
-```
-
-```lean
-theorem primrec₄_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
-    (hf : Primrec fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
-    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
-    (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) (hg₃ : Primrec g₃) (hg₄ : Primrec g₄) :
-    Primrec fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i)
-```
-
-```lean
-theorem computable₄_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
-    (hf : Computable fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
-    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
-    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) (hg₄ : Computable g₄) :
-    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i)
-```
-
-```lean
-theorem primrec₄_to_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
-    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
-    (hf : Primrec fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
-    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
-    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) (hg₄ : Computable g₄) :
-    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i)
 ```
 
 ```lean

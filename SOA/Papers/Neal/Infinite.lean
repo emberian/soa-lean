@@ -1,5 +1,6 @@
-import SOA.Papers.Neal.FNC
 import Mathlib.Probability.ProductMeasure
+import Mathlib.Topology.Instances.ENat
+import SOA.Papers.Neal.FNC
 
 set_option autoImplicit false
 

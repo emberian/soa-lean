@@ -94,6 +94,35 @@ theorem trace_partialTraceRight (M : Matrix (m × k) (m × k) ℂ) :
     (partialTraceRight M).trace = M.trace := by
   simp [partialTraceRight, Matrix.trace, Fintype.sum_prod_type]
 
+omit [Fintype m] [DecidableEq m] [DecidableEq k] in
+lemma partialTraceRight_conjTranspose (M : Matrix (m × k) (m × k) ℂ) :
+    (partialTraceRight M)ᴴ = partialTraceRight Mᴴ := by
+  ext i j
+  simp [partialTraceRight, conjTranspose_apply]
+
+omit [DecidableEq m] in
+lemma partialTraceRight_kronecker_one_mul (A : Matrix m m ℂ) (M : Matrix (m × k) (m × k) ℂ) :
+    partialTraceRight ((A ⊗ₖ (1 : Matrix k k ℂ)) * M) = A * partialTraceRight M := by
+  ext i j
+  simp only [partialTraceRight, Matrix.mul_apply, Fintype.sum_prod_type, Matrix.kronecker_apply,
+    Matrix.one_apply, mul_ite, mul_one, mul_zero, ite_mul, zero_mul, Finset.sum_ite_eq,
+    Finset.mem_univ, ↓reduceIte, Finset.mul_sum]
+  exact Finset.sum_comm
+
+omit [DecidableEq m] in
+lemma partialTraceRight_mul_kronecker_one (M : Matrix (m × k) (m × k) ℂ) (B : Matrix m m ℂ) :
+    partialTraceRight (M * (B ⊗ₖ (1 : Matrix k k ℂ))) = partialTraceRight M * B := by
+  have h := congrArg conjTranspose (partialTraceRight_kronecker_one_mul Bᴴ Mᴴ)
+  simpa only [partialTraceRight_conjTranspose, conjTranspose_mul, conjTranspose_kronecker,
+    conjTranspose_one, conjTranspose_conjTranspose] using h
+
+omit [DecidableEq m] in
+lemma partialTraceRight_conj_kronecker_one (A : Matrix m m ℂ) (M : Matrix (m × k) (m × k) ℂ) :
+    partialTraceRight ((A ⊗ₖ (1 : Matrix k k ℂ)) * M * (A ⊗ₖ (1 : Matrix k k ℂ))ᴴ) =
+      A * partialTraceRight M * Aᴴ := by
+  rw [conjTranspose_kronecker, conjTranspose_one, partialTraceRight_mul_kronecker_one,
+    partialTraceRight_kronecker_one_mul]
+
 /-- Reduced agent density operator `Tr_E(ρ)` obtained by tracing out the environment `k`. -/
 noncomputable def DensityOp.partialTraceRight (ρ : DensityOp (m × k)) : DensityOp m where
   mat := SOA.Quantum.partialTraceRight ρ.mat
@@ -110,23 +139,8 @@ noncomputable def POVM.liftLeft (k : Type*) [Fintype k] [DecidableEq k] (E : POV
 /-- Local Born probabilities on `E_a ⊗ I_k` coincide with Born probabilities on `Tr_E(ρ)`. -/
 theorem bornProb_liftLeft_eq_partialTraceRight (ρ : DensityOp (m × k)) (E : POVM m α) (a : α) :
     bornProb ρ (E.liftLeft k) a = bornProb ρ.partialTraceRight E a := by
-  unfold bornProb
-  refine congrArg Complex.re ?_
-  have hdiag : ∀ (i : m) (e : k),
-      (ρ.mat * (E.liftLeft k) a) (i, e) (i, e) = ∑ j : m, ρ.mat (i, e) (j, e) * E a j i := by
-    intro i e
-    rw [Matrix.mul_apply, Fintype.sum_prod_type]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [Finset.sum_eq_single e]
-    · simp [POVM.liftLeft]
-    · intro e' _ he'; simp [POVM.liftLeft, he']
-    · intro he; exact absurd (Finset.mem_univ e) he
-  simp only [Matrix.trace, Matrix.diag_apply, Fintype.sum_prod_type, hdiag,
-    DensityOp.partialTraceRight, partialTraceRight, Matrix.mul_apply]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [← Finset.sum_mul]
+  simp only [bornProb, POVM.liftLeft, DensityOp.partialTraceRight]
+  rw [← trace_partialTraceRight, partialTraceRight_mul_kronecker_one]
 
 /-- Partial trace of a product state `ρ_A ⊗ₖ ρ_E` recovers `ρ_A`. -/
 theorem partialTraceRight_kronecker (ρA : DensityOp m) (ρE : DensityOp k) :
@@ -528,20 +542,6 @@ theorem partialTraceRight_intertwine_bulk_isometry {V : Matrix k₂ k₁ ℂ} (h
       _ = IV * (U₁ * M * U₁ᴴ) * IVᴴ := by simp only [Matrix.mul_assoc]
   rw [hconj, partialTraceRight_bulk_isometry hV]
 
-private lemma rect_mul_sum {ι l p q : Type*} [Fintype p] (s : Finset ι)
-    (A : Matrix l p ℂ) (f : ι → Matrix p q ℂ) :
-    A * ∑ j ∈ s, f j = ∑ j ∈ s, A * f j := by
-  ext i k
-  simp only [Matrix.mul_apply, Matrix.sum_apply, Finset.mul_sum]
-  exact Finset.sum_comm
-
-private lemma rect_sum_mul {ι l p q : Type*} [Fintype p] (s : Finset ι)
-    (f : ι → Matrix l p ℂ) (B : Matrix p q ℂ) :
-    (∑ j ∈ s, f j) * B = ∑ j ∈ s, f j * B := by
-  ext i k
-  simp only [Matrix.mul_apply, Matrix.sum_apply, Finset.sum_mul]
-  exact Finset.sum_comm
-
 /-- One-step intertwining of `globalAgentInstrument` under a bulk isometry `V : Matrix k₂ k₁ ℂ`
 with the **exact same un-rotated** local agent instrument `instA`. -/
 theorem applyMat_bulk_isometry {V : Matrix k₂ k₁ ℂ}
@@ -554,7 +554,7 @@ theorem applyMat_bulk_isometry {V : Matrix k₂ k₁ ℂ}
       ((1 : Matrix m m ℂ) ⊗ₖ V) * (globalAgentInstrument U₁ hU₁ instA).applyMat M a *
         ((1 : Matrix m m ℂ) ⊗ₖ V)ᴴ := by
   set IV : Matrix (m × k₂) (m × k₁) ℂ := (1 : Matrix m m ℂ) ⊗ₖ V
-  simp only [SelectiveInstrument.applyMat, rect_mul_sum, rect_sum_mul]
+  simp only [SelectiveInstrument.applyMat, Matrix.mul_sum, Matrix.sum_mul]
   refine Finset.sum_congr rfl fun j _ => ?_
   set K₂ := (globalAgentInstrument U₂ hU₂ instA).kraus a j
   set K₁ := (globalAgentInstrument U₁ hU₁ instA).kraus a j
@@ -636,38 +636,31 @@ lemma liftHorizon_eq_submatrix_kronecker (A : Matrix (m × k₁) (m × k₁) ℂ
   ext ⟨a₁, e₁, f₁⟩ ⟨a₂, e₂, f₂⟩
   by_cases hf : f₁ = f₂ <;> simp [liftHorizon, hf]
 
+omit [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [DecidableEq k_far] in
+lemma partialTraceFar_eq_partialTraceRight_submatrix
+    (M : Matrix (m × (k₁ × k_far)) (m × (k₁ × k_far)) ℂ) :
+    partialTraceFar M =
+      partialTraceRight
+        (M.submatrix (Equiv.prodAssoc m k₁ k_far) (Equiv.prodAssoc m k₁ k_far)) :=
+  rfl
+
 omit [DecidableEq m] [DecidableEq k₁] in
 lemma liftHorizon_mul (A B : Matrix (m × k₁) (m × k₁) ℂ) :
     liftHorizon k_far A * liftHorizon k_far B = liftHorizon k_far (A * B) := by
-  ext ⟨a₁, e₁, f₁⟩ ⟨a₂, e₂, f₂⟩
-  rw [Matrix.mul_apply, Fintype.sum_prod_type]
-  simp_rw [Fintype.sum_prod_type]
-  have hinner : ∀ (a' : m) (e' : k₁),
-      ∑ f' : k_far, liftHorizon k_far A (a₁, (e₁, f₁)) (a', (e', f')) *
-          liftHorizon k_far B (a', (e', f')) (a₂, (e₂, f₂)) =
-        if f₁ = f₂ then A (a₁, e₁) (a', e') * B (a', e') (a₂, e₂) else 0 := by
-    intro a' e'
-    rw [Finset.sum_eq_single f₁]
-    · by_cases hf : f₁ = f₂ <;> simp [liftHorizon, hf]
-    · intro f' _ hf'; simp [liftHorizon, Ne.symm hf']
-    · intro hf₁; exact absurd (Finset.mem_univ f₁) hf₁
-  simp_rw [hinner]
-  by_cases hf : f₁ = f₂
-  · simp [liftHorizon, hf, Matrix.mul_apply, Fintype.sum_prod_type]
-  · simp [liftHorizon, hf]
+  rw [liftHorizon_eq_submatrix_kronecker, liftHorizon_eq_submatrix_kronecker,
+    liftHorizon_eq_submatrix_kronecker, Matrix.submatrix_mul_equiv, ← mul_kronecker_mul,
+    Matrix.mul_one]
 
 omit [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [Fintype k_far] in
 lemma liftHorizon_conjTranspose (A : Matrix (m × k₁) (m × k₁) ℂ) :
     (liftHorizon k_far A)ᴴ = liftHorizon k_far Aᴴ := by
-  ext ⟨a₁, e₁, f₁⟩ ⟨a₂, e₂, f₂⟩
-  by_cases hf : f₁ = f₂ <;> simp [liftHorizon, conjTranspose_apply, hf, eq_comm]
+  rw [liftHorizon_eq_submatrix_kronecker, liftHorizon_eq_submatrix_kronecker,
+    Matrix.conjTranspose_submatrix, conjTranspose_kronecker, conjTranspose_one]
 
 omit [Fintype m] [Fintype k₁] [Fintype k_far] in
 lemma liftHorizon_one :
     liftHorizon k_far (1 : Matrix (m × k₁) (m × k₁) ℂ) = 1 := by
-  ext ⟨a₁, e₁, f₁⟩ ⟨a₂, e₂, f₂⟩
-  by_cases ha : a₁ = a₂ <;> by_cases he : e₁ = e₂ <;> by_cases hf : f₁ = f₂ <;>
-    simp [liftHorizon, Matrix.one_apply, Prod.ext_iff, ha, he, hf]
+  rw [liftHorizon_eq_submatrix_kronecker, one_kronecker_one, Matrix.submatrix_one_equiv]
 
 lemma liftHorizon_unitary {U₁ : Matrix (m × k₁) (m × k₁) ℂ} (hU₁ : U₁ * U₁ᴴ = 1) :
     liftHorizon k_far U₁ * (liftHorizon k_far U₁)ᴴ = 1 := by
@@ -686,45 +679,19 @@ lemma partialTraceFar_conj_liftHorizon (A : Matrix (m × k₁) (m × k₁) ℂ)
     (M : Matrix (m × (k₁ × k_far)) (m × (k₁ × k_far)) ℂ) :
     partialTraceFar (liftHorizon k_far A * M * (liftHorizon k_far A)ᴴ) =
       A * partialTraceFar M * Aᴴ := by
-  have hL : ∀ (a₁ : m) (e₁ : k₁) (f : k_far) (q : m × (k₁ × k_far)),
-      (liftHorizon k_far A * M) (a₁, (e₁, f)) q =
-        ∑ x : m × k₁, A (a₁, e₁) x * M (x.1, (x.2, f)) q := by
-    intro a₁ e₁ f q
-    rw [Matrix.mul_apply, Fintype.sum_prod_type]
-    simp_rw [Fintype.sum_prod_type]
-    have hf_col : ∀ (a' : m) (e' : k₁),
-        ∑ f' : k_far, liftHorizon k_far A (a₁, (e₁, f)) (a', (e', f')) * M (a', (e', f')) q =
-          A (a₁, e₁) (a', e') * M (a', (e', f)) q := by
-      intro a' e'
-      rw [Finset.sum_eq_single f]
-      · simp [liftHorizon]
-      · intro f' _ hf'; simp [liftHorizon, Ne.symm hf']
-      · intro hf; exact absurd (Finset.mem_univ f) hf
-    simp_rw [hf_col]
-  have hentry : ∀ (p q : m × k₁) (f : k_far),
-      (liftHorizon k_far A * M * (liftHorizon k_far A)ᴴ) (p.1, (p.2, f)) (q.1, (q.2, f)) =
-        ∑ y : m × k₁, ∑ x : m × k₁, A p x * M (x.1, (x.2, f)) (y.1, (y.2, f)) * Aᴴ y q := by
-    rintro ⟨a₁, e₁⟩ ⟨a₂, e₂⟩ f
-    rw [Matrix.mul_apply, Fintype.sum_prod_type]
-    simp_rw [Fintype.sum_prod_type]
-    have hf_col : ∀ (a' : m) (e' : k₁),
-        ∑ f' : k_far,
-            (liftHorizon k_far A * M) (a₁, (e₁, f)) (a', (e', f')) *
-              (liftHorizon k_far A)ᴴ (a', (e', f')) (a₂, (e₂, f)) =
-          (liftHorizon k_far A * M) (a₁, (e₁, f)) (a', (e', f)) * Aᴴ (a', e') (a₂, e₂) := by
-      intro a' e'
-      rw [Finset.sum_eq_single f]
-      · simp [liftHorizon, conjTranspose_apply]
-      · intro f' _ hf'; simp [liftHorizon, conjTranspose_apply, Ne.symm hf']
-      · intro hf; exact absurd (Finset.mem_univ f) hf
-    simp_rw [hf_col, hL, Finset.sum_mul, Fintype.sum_prod_type]
-  ext p q
-  simp only [partialTraceFar, hentry]
-  rw [Finset.sum_comm]
-  conv_lhs => enter [2, y]; rw [Finset.sum_comm]
-  simp only [Matrix.mul_apply, Finset.sum_mul]
-  refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x _ => ?_
-  simp only [partialTraceFar, Finset.mul_sum, Finset.sum_mul]
+  let e := Equiv.prodAssoc m k₁ k_far
+  have hM : M = (M.submatrix e e).submatrix e.symm e.symm := by
+    simp [Matrix.submatrix_submatrix]
+  have hL : liftHorizon k_far A = (A ⊗ₖ (1 : Matrix k_far k_far ℂ)).submatrix e.symm e.symm :=
+    liftHorizon_eq_submatrix_kronecker A
+  have hsub : (liftHorizon k_far A * M * (liftHorizon k_far A)ᴴ).submatrix e e =
+      (A ⊗ₖ (1 : Matrix k_far k_far ℂ)) * M.submatrix e e *
+        (A ⊗ₖ (1 : Matrix k_far k_far ℂ))ᴴ := by
+    conv_lhs => rw [hM, hL]
+    rw [Matrix.conjTranspose_submatrix, Matrix.submatrix_mul_equiv, Matrix.submatrix_mul_equiv,
+      Matrix.submatrix_submatrix, Equiv.symm_comp_self, Matrix.submatrix_id_id]
+  rw [partialTraceFar_eq_partialTraceRight_submatrix, hsub, partialTraceRight_conj_kronecker_one,
+    ← partialTraceFar_eq_partialTraceRight_submatrix]
 
 theorem partialTraceFar_applyList {U₁ : Matrix (m × k₁) (m × k₁) ℂ} (hU₁ : U₁ * U₁ᴴ = 1)
     (instA : SelectiveInstrument m α)

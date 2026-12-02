@@ -211,21 +211,15 @@ theorem wire_twoQubit_coeff [CommSemiring K] (p : Fin 2 × Fin 2) :
   rw [sharedRecord_coeff_eq_ite hS]
   have h0 : (twoQubitIdx (K := K) p 0).1 = p.1.1 := rfl
   have h1 : (twoQubitIdx (K := K) p 1).1 = p.2.1 := rfl
-  by_cases hp : p.1 = p.2
-  · have hall : ∀ j₁ ∈ ({(0 : Fin 2), 1} : Finset (Fin 2)),
-        ∀ j₂ ∈ ({(0 : Fin 2), 1} : Finset (Fin 2)),
-        (twoQubitIdx (K := K) p j₁).1 = (twoQubitIdx (K := K) p j₂).1 := by
-      intro j₁ _ j₂ _
+  have hiff : (∀ j₁ ∈ ({(0 : Fin 2), 1} : Finset (Fin 2)),
+      ∀ j₂ ∈ ({(0 : Fin 2), 1} : Finset (Fin 2)),
+      (twoQubitIdx (K := K) p j₁).1 = (twoQubitIdx (K := K) p j₂).1) ↔ p.1 = p.2 := by
+    constructor
+    · intro hall
+      exact Fin.ext (by simpa [h0, h1] using hall 0 (by simp) 1 (by simp))
+    · intro hp j₁ _ j₂ _
       fin_cases j₁ <;> fin_cases j₂ <;> simp [h0, h1, hp]
-    split_ifs <;> tauto
-  · have hnall : ¬ ∀ j₁ ∈ ({(0 : Fin 2), 1} : Finset (Fin 2)),
-        ∀ j₂ ∈ ({(0 : Fin 2), 1} : Finset (Fin 2)),
-        (twoQubitIdx (K := K) p j₁).1 = (twoQubitIdx (K := K) p j₂).1 := by
-      intro hall
-      have heq := hall 0 (by simp) 1 (by simp)
-      rw [h0, h1] at heq
-      exact hp (Fin.ext heq)
-    split_ifs <;> tauto
+  simp only [hiff]
 
 /-- Scaling `wire 0 1 2` over `ℂ` by `1 / √2` equals the shared Bell state vector `phiPlusVec`. -/
 theorem wire_twoQubit_scaled_eq_phiPlusVec (p : Fin 2 × Fin 2) :
@@ -535,11 +529,8 @@ theorem restricts_sharedRecord_insert {S : Finset J} {a : J}
       refine ⟨fun j r c => if c = pairTarget j r then 1 else 0, fun α => ?_⟩
       let β₀ : ∀ j : J, Fin ((tensorProd X W).dim j) := fun j => pairTarget j (α j)
       rw [Finset.sum_eq_single β₀]
-      · have hprod : (∏ j : J, if β₀ j = pairTarget j (α j) then (1 : K) else 0) = 1 := by
-          refine Finset.prod_eq_one fun j _ => ?_
-          split_ifs with heq
-          · rfl
-          · exact absurd rfl heq
+      · have hprod : (∏ j : J, if β₀ j = pairTarget j (α j) then (1 : K) else 0) = 1 :=
+          Finset.prod_eq_one fun j _ => ite_eq_left rfl
         rw [hprod, one_mul]
         dsimp only [tensorProd]
         have hx : (fun j => (finProdFinEquiv.symm (β₀ j)).1) = fun j => map₁ j (α j) := by
@@ -580,15 +571,11 @@ theorem restricts_sharedRecord_insert {S : Finset J} {a : J}
               · have h := hallS j hjS a ha
                 simpa [map₁, hjS, ha] using h
             exact (h_to_a j₁ hj₁).trans (h_to_a j₂ hj₂).symm
-        rw [ite_congr (propext hiff_both) (fun _ => rfl) (fun _ => rfl)]
-        split_ifs <;> first | tauto | simp
+        simp only [hiff_both, boole_mul, ite_and]
       · intro β _ hβ
         obtain ⟨j, hj⟩ : ∃ j, β j ≠ β₀ j := Function.ne_iff.mp hβ
-        have h0 : (∏ j' : J, if β j' = pairTarget j' (α j') then (1 : K) else 0) = 0 := by
-          refine Finset.prod_eq_zero (Finset.mem_univ j) ?_
-          split_ifs with heq
-          · exact absurd heq hj
-          · rfl
+        have h0 : (∏ j' : J, if β j' = pairTarget j' (α j') then (1 : K) else 0) = 0 :=
+          Finset.prod_eq_zero (Finset.mem_univ j) (ite_eq_right hj)
         rw [h0, zero_mul]
       · intro habs; exact absurd (Finset.mem_univ β₀) habs
 
@@ -684,8 +671,7 @@ private lemma sharedRecord_mul_coeff_eq {S : Finset J} (hS : S.Nonempty) (q₁ q
       calc (α j₁).1 = q₂ * ((α j₁).1 / q₂) + (α j₁).1 % q₂ := (Nat.div_add_mod _ _).symm
         _ = q₂ * ((α j₂).1 / q₂) + (α j₂).1 % q₂ := by rw [hd_eq, hm_eq]
         _ = (α j₂).1 := Nat.div_add_mod _ _
-  rw [ite_congr (propext heq_iff) (fun _ => rfl) (fun _ => rfl)]
-  split_ifs <;> first | tauto | simp
+  simp only [heq_iff, boole_mul, ite_and]
 
 theorem restricts_sharedRecord_mul_tensorProd {S : Finset J} (hS : S.Nonempty) (q₁ q₂ : ℕ) :
     Restricts (sharedRecord (K := K) S (q₁ * q₂))
@@ -982,8 +968,7 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
       have hnR : ¬ ∀ j : J, X.dim j ≤ (mergeCutIndex C (eR (Sum.inl (Sum.inl rX)))
           (eC (Sum.inl (Sum.inl cX))) j).1 :=
         fun hR => Nat.not_lt_of_ge (hR jC) (hL jC)
-      split_ifs
-      rw [add_zero]
+      rw [dite_eq_left hL, dite_eq_right hnR, add_zero]
       congr 1
       funext j
       by_cases hj : j ∈ C <;> simp [mergeCutIndex, hj, eR, eC, cutDirectSumEquiv]
@@ -1004,8 +989,7 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
             (eC (Sum.inl (Sum.inr cY))) jC).1 < X.dim jC := by
           simp [mergeCutIndex, hjC, eR, cutDirectSumEquiv]
         exact Nat.not_lt_of_ge (hR jC) hlt
-      split_ifs
-      simp
+      simp [hnL, hnR]
     · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
         Matrix.fromBlocks_apply₁₂, Matrix.zero_apply,
         flatteningMatrix, PartyTensor.directSum]
@@ -1023,8 +1007,7 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
         intro ⟨j, hj⟩
         have hj' : j ∉ C := Finset.mem_compl.mp hj
         simpa [mergeCutIndex, hj', eC, cutDirectSumEquiv] using hR j
-      split_ifs
-      simp
+      simp [hnL, hnR]
     · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
         Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₂₁, Matrix.zero_apply,
         flatteningMatrix, PartyTensor.directSum]
@@ -1042,8 +1025,7 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
             (eC (Sum.inl (Sum.inl cX))) jCc).1 < X.dim jCc := by
           simp [mergeCutIndex, hjCc', eC, cutDirectSumEquiv]
         exact Nat.not_lt_of_ge (hR jCc) hlt
-      split_ifs
-      simp
+      simp [hnL, hnR]
     · simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
         Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₂₂,
         flatteningMatrix, PartyTensor.directSum]
@@ -1058,8 +1040,7 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
           (eC (Sum.inl (Sum.inr cY))) j).1 := by
         intro j
         by_cases hj : j ∈ C <;> simp [mergeCutIndex, hj, eR, eC, cutDirectSumEquiv]
-      split_ifs
-      rw [zero_add]
+      rw [dite_eq_right hnL, dite_eq_left hR, zero_add]
       congr 1
       funext j
       ext
@@ -1081,8 +1062,7 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
         intro ⟨j, hj⟩
         have hj' : j ∉ C := Finset.mem_compl.mp hj
         simpa [mergeCutIndex, hj', eC, cutDirectSumEquiv] using hR j
-      split_ifs
-      simp
+      simp [hnL, hnR]
     all_goals
       simp only [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_symm,
         Matrix.fromBlocks_apply₂₁, Matrix.fromBlocks_apply₂₂, zeroMixed, Matrix.zero_apply,
@@ -1099,11 +1079,7 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
         apply hrM.2
         intro ⟨j, hj⟩
         simpa [mergeCutIndex, hj, eR, cutDirectSumEquiv] using hR j
-      split_ifs <;>
-        first
-        | exact absurd ‹_› (hnL _)
-        | exact absurd ‹_› (hnR _)
-        | simp
+      simp [hnL, hnR]
   have hzero_rank : zeroMixed.rank = 0 := Matrix.rank_zero
   have hr : (flatteningMatrix C (PartyTensor.directSum X Y)).rank =
       (flatteningMatrix C X).rank + (flatteningMatrix C Y).rank := by
@@ -1133,90 +1109,69 @@ theorem flatteningRank_sharedRecord_of_split {C S : Finset J}
   let d := (PartyTensor.sharedRecord (K := K) S q).dim
   have hd_mem : ∀ j ∈ S, d j = q := fun j hj => by simp [d, PartyTensor.sharedRecord, hj]
   have hd_notMem : ∀ j ∉ S, d j = 1 := fun j hj => by simp [d, PartyTensor.sharedRecord, hj]
-  let V : Matrix (CutIndex C d) (Fin q) K :=
-    fun row s => if ∀ j : C, j.1 ∈ S → (row j).1 = s.1 then 1 else 0
+  let pick (I : Finset J) (s : Fin q) : CutIndex I d := fun j =>
+    if hjS : j.1 ∈ S then ⟨s.1, by rw [hd_mem j.1 hjS]; exact s.2⟩
+    else ⟨0, by rw [hd_notMem j.1 hjS]; exact Nat.zero_lt_one⟩
+  have hpick_eq : ∀ {I : Finset J} {x : CutIndex I d} {s : Fin q},
+      x = pick I s ↔ ∀ j : I, j.1 ∈ S → (x j).1 = s.1 := by
+    intro I x s
+    constructor
+    · rintro rfl j hjS; simp [pick, hjS]
+    · intro hx
+      funext j
+      apply Fin.ext
+      by_cases hjS : j.1 ∈ S
+      · simp [pick, hjS, hx j hjS]
+      · have hlt : (x j).1 < 1 := hd_notMem j.1 hjS ▸ (x j).2
+        simp [pick, hjS, Nat.lt_one_iff.mp hlt]
+  have hrow_inj : Function.Injective (pick C) := fun s₁ s₂ h =>
+    Fin.ext (by simpa [pick, hj₁S] using congrArg (fun f => (f ⟨j₁, hj₁C⟩).1) h)
+  have hcol_inj : Function.Injective (pick (complCut C)) := fun s₁ s₂ h =>
+    Fin.ext (by simpa [pick, hj₂S] using congrArg (fun f => (f ⟨j₂, hj₂Cc⟩).1) h)
+  let V : Matrix (CutIndex C d) (Fin q) K := fun row s => if row = pick C s then 1 else 0
   let W : Matrix (Fin q) (CutIndex (complCut C) d) K :=
-    fun s col => if ∀ j : complCut C, j.1 ∈ S → (col j).1 = s.1 then 1 else 0
+    fun s col => if col = pick (complCut C) s then 1 else 0
   have hVW : flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) = V * W := by
     ext row col
     rw [Matrix.mul_apply, flatteningMatrix, PartyTensor.sharedRecord_coeff]
     refine Finset.sum_congr rfl fun s _ => ?_
-    by_cases h1 : ∀ j : C, j.1 ∈ S → (row j).1 = s.1
-    · by_cases h2 : ∀ j : complCut C, j.1 ∈ S → (col j).1 = s.1
-      · have hall : ∀ j ∈ S, (mergeCutIndex C row col j).1 = s.1 := by
-          intro j hjS
-          by_cases hjC : j ∈ C
-          · simpa [mergeCutIndex, hjC] using h1 ⟨j, hjC⟩ hjS
-          · simpa [mergeCutIndex, hjC] using h2 ⟨j, Finset.mem_compl.mpr hjC⟩ hjS
-        have hprod : (∏ j : J,
-            if _ : j ∈ S then
-              (if (mergeCutIndex C row col j).1 = s.1 then (1 : K) else 0) else 1) = 1 := by
-          refine Finset.prod_eq_one fun j _ => ?_
-          by_cases hjS : j ∈ S <;> simp [hjS, hall j]
-        rw [hprod]
-        dsimp only [V, W]
-        split_ifs <;> first | tauto | simp
-      · have h2' := h2
-        push Not at h2'
-        obtain ⟨⟨j, hjCc⟩, hjS, hne⟩ := h2'
+    by_cases hrow : row = pick C s
+    · by_cases hcol : col = pick (complCut C) s
+      · subst hrow; subst hcol
+        simp only [V, W, ↓reduceIte, mul_one]
+        refine Finset.prod_eq_one fun j _ => ?_
+        by_cases hjS : j ∈ S
+        · by_cases hjC : j ∈ C <;> simp [mergeCutIndex, pick, hjS, hjC]
+        · simp [hjS]
+      · have hcol' := hcol
+        rw [hpick_eq] at hcol'
+        push Not at hcol'
+        obtain ⟨⟨j, hjCc⟩, hjS, hne⟩ := hcol'
         have hjC : j ∉ C := Finset.mem_compl.mp hjCc
-        have h0 : (∏ j' : J,
-            if _ : j' ∈ S then
-              (if (mergeCutIndex C row col j').1 = s.1 then (1 : K) else 0) else 1) = 0 :=
-          Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
-        rw [h0]
-        dsimp only [V, W]
-        split_ifs <;> first | tauto | simp
-    · have h1' := h1
-      push Not at h1'
-      obtain ⟨⟨j, hjC⟩, hjS, hne⟩ := h1'
-      have h0 : (∏ j' : J,
-          if _ : j' ∈ S then
-            (if (mergeCutIndex C row col j').1 = s.1 then (1 : K) else 0) else 1) = 0 :=
-        Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
-      rw [h0]
-      dsimp only [V]
-      split_ifs <;> first | tauto | simp
-  let rowPick : Fin q → CutIndex C d := fun s j =>
-    if hjS : j.1 ∈ S then ⟨s.1, by rw [hd_mem j.1 hjS]; exact s.2⟩
-    else ⟨0, by rw [hd_notMem j.1 hjS]; exact Nat.zero_lt_one⟩
-  let colPick : Fin q → CutIndex (complCut C) d := fun s j =>
-    if hjS : j.1 ∈ S then ⟨s.1, by rw [hd_mem j.1 hjS]; exact s.2⟩
-    else ⟨0, by rw [hd_notMem j.1 hjS]; exact Nat.zero_lt_one⟩
-  let L : Matrix (Fin q) (CutIndex C d) K := fun s row => if row = rowPick s then 1 else 0
-  let R : Matrix (CutIndex (complCut C) d) (Fin q) K :=
-    fun col s => if col = colPick s then 1 else 0
-  have hLV : L * V = 1 := by
+        simp only [W, hcol, ↓reduceIte, mul_zero]
+        exact Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
+    · have hrow' := hrow
+      rw [hpick_eq] at hrow'
+      push Not at hrow'
+      obtain ⟨⟨j, hjC⟩, hjS, hne⟩ := hrow'
+      simp only [V, hrow, ↓reduceIte, zero_mul]
+      exact Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
+  have hTV : Vᵀ * V = 1 := by
     ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (rowPick s₁)]
-    · simp only [L, V, ↓reduceIte, one_mul, Matrix.one_apply]
-      by_cases hs : s₁ = s₂
-      · subst hs
-        have hall : ∀ j : C, j.1 ∈ S → (rowPick s₁ j).1 = s₁.1 := fun j hj => by
-          simp [rowPick, hj]
-        split_ifs
-        all_goals tauto
-      · have hn : ¬ ∀ j : C, j.1 ∈ S → (rowPick s₁ j).1 = s₂.1 := fun hall =>
-          hs (Fin.ext (by simpa [rowPick, hj₁S] using hall ⟨j₁, hj₁C⟩ hj₁S))
-        split_ifs
-        tauto
-    · intro row _ hne; simp [L, hne]
+    rw [Matrix.mul_apply, Finset.sum_eq_single (pick C s₁)]
+    · rw [Matrix.transpose_apply]
+      simp [V, hrow_inj.eq_iff, Matrix.one_apply]
+    · intro row _ hne
+      rw [Matrix.transpose_apply]
+      simp [V, hne]
     · intro habs; exact absurd (Finset.mem_univ _) habs
-  have hWR : W * R = 1 := by
+  have hWT : W * Wᵀ = 1 := by
     ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (colPick s₂)]
-    · simp only [W, R, ↓reduceIte, mul_one, Matrix.one_apply]
-      by_cases hs : s₁ = s₂
-      · subst hs
-        have hall : ∀ j : complCut C, j.1 ∈ S → (colPick s₁ j).1 = s₁.1 := fun j hj => by
-          simp [colPick, hj]
-        split_ifs
-        all_goals tauto
-      · have hn : ¬ ∀ j : complCut C, j.1 ∈ S → (colPick s₂ j).1 = s₁.1 := fun hall =>
-          hs (Fin.ext (by simpa [colPick, hj₂S] using (hall ⟨j₂, hj₂Cc⟩ hj₂S).symm))
-        split_ifs
-        tauto
-    · intro col _ hne; simp [R, hne]
+    rw [Matrix.mul_apply, Finset.sum_eq_single (pick (complCut C) s₁)]
+    · rw [Matrix.transpose_apply]
+      simp [W, hcol_inj.eq_iff, Matrix.one_apply]
+    · intro col _ hne
+      simp [W, hne]
     · intro habs; exact absurd (Finset.mem_univ _) habs
   have hr : (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank = q := by
     apply le_antisymm
@@ -1225,15 +1180,15 @@ theorem flatteningRank_sharedRecord_of_split {C S : Finset J}
         _ ≤ V.rank := Matrix.rank_mul_le_left _ _
         _ ≤ Fintype.card (Fin q) := Matrix.rank_le_card_width _
         _ = q := Fintype.card_fin q
-    · have hid : L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * R = 1 := by
+    · have hid : Vᵀ * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * Wᵀ = 1 := by
         rw [hVW]
-        calc L * (V * W) * R = (L * V) * (W * R) := by simp [Matrix.mul_assoc]
-          _ = 1 := by rw [hLV, hWR, mul_one]
+        calc Vᵀ * (V * W) * Wᵀ = (Vᵀ * V) * (W * Wᵀ) := by simp [Matrix.mul_assoc]
+          _ = 1 := by rw [hTV, hWT, mul_one]
       calc q = Fintype.card (Fin q) := (Fintype.card_fin q).symm
         _ = (1 : Matrix (Fin q) (Fin q) K).rank := Matrix.rank_one.symm
-        _ = (L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * R).rank := by
+        _ = (Vᵀ * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * Wᵀ).rank := by
             rw [hid]
-        _ ≤ (L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank :=
+        _ ≤ (Vᵀ * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank :=
             Matrix.rank_mul_le_left _ _
         _ ≤ (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank :=
             Matrix.rank_mul_le_right _ _
