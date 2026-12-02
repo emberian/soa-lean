@@ -158,6 +158,29 @@ theorem primrec_nat_choose : Primrec₂ Nat.choose := by
     (Primrec.list_getElem?.comp (hrow.comp Primrec.fst) Primrec.snd)
     (Primrec.const 0)).to₂.of_eq getElem?_pascalRow
 
+/-- Every function out of a finite `Primcodable` domain is primitive recursive, via a finite
+lookup table indexed by `Encodable.encode`. -/
+theorem primrec_of_fintype {α β : Type*} [Primcodable α] [Fintype α] [Primcodable β]
+    (f : α → β) : Primrec f := by
+  rcases Finset.eq_empty_or_nonempty (Finset.univ : Finset α) with hemp | ⟨a₀, _⟩
+  · refine (Nat.Primrec.const (encode (none : Option β))).of_eq fun n => ?_
+    cases h : decode (α := α) n with
+    | none => rfl
+    | some a => exact False.elim (Finset.notMem_empty a (hemp ▸ Finset.mem_univ a))
+  · let b₀ : β := f a₀
+    let M : ℕ := Finset.univ.sup (encode : α → ℕ)
+    let tbl : List β := (List.range (M + 1)).map fun n => ((decode (α := α) n).map f).getD b₀
+    refine (Primrec.option_getD.comp
+      (Primrec.list_getElem?.comp (Primrec.const tbl) Primrec.encode)
+      (Primrec.const b₀)).of_eq fun a => ?_
+    have hlt : encode a < M + 1 := Nat.lt_succ_of_le (Finset.le_sup (Finset.mem_univ a))
+    simp [tbl, hlt, encodek]
+
+/-- Every function out of a finite `Primcodable` domain is computable. -/
+theorem computable_of_fintype {α β : Type*} [Primcodable α] [Fintype α] [Primcodable β]
+    (f : α → β) : Computable f :=
+  (primrec_of_fintype f).to_comp
+
 /-! ### 2. Expected-type-first compositional wrappers for `Primrec` and `Computable` -/
 
 theorem primrec_eta {α σ : Type*} [Primcodable α] [Primcodable σ] {f : α → σ}
@@ -1751,5 +1774,7 @@ end UnitTests
 
 #print axioms SOA.Solomonoff.Tactic.primrec_nat_size
 #print axioms SOA.Solomonoff.Tactic.primrec_nat_choose
+#print axioms SOA.Solomonoff.Tactic.primrec_of_fintype
+#print axioms SOA.Solomonoff.Tactic.computable_of_fintype
 #print axioms SOA.Solomonoff.Tactic.computable_list_map
 #print axioms unitTest_computable_mix

@@ -1,7 +1,6 @@
 import SOA.Quantum.Instrument
+import SOA.Quantum.QubitGates
 import SOA.Bell.HiddenVariable
-
-set_option autoImplicit false
 
 /-!
 # Extended Wigner's Friend: Local Friendliness and Noncontextual Friendliness No-Go Theorems
@@ -433,161 +432,6 @@ theorem isBellLocal_subtable_chsh_le_two {X Y : Type*} {p : EWFSTable X Y} (hL :
     exact (hp (cond bx x₁ x₀) (cond by_ y₁ y₀) a b).symm
   simpa [hprob] using M.abs_chsh_le_two hf hmi u v
 
-/-! #### Real-observable lifting helpers for qubit POVMs -/
-
-section RealObservableLift
-
-lemma map_ofReal_kronecker {m n : Type*} (A : Matrix m m ℝ) (B : Matrix n n ℝ) :
-    A.map Complex.ofRealHom ⊗ₖ B.map Complex.ofRealHom =
-      (A ⊗ₖ B).map Complex.ofRealHom := by
-  ext ⟨i₁, i₂⟩ ⟨j₁, j₂⟩
-  simp
-
-lemma map_ofReal_one (n : Type*) [DecidableEq n] :
-    (1 : Matrix n n ℝ).map Complex.ofRealHom = (1 : Matrix n n ℂ) := by
-  ext i j
-  by_cases h : i = j <;> simp [Matrix.one_apply, h]
-
-lemma map_ofReal_conjTranspose {m n : Type*} (A : Matrix m n ℝ) :
-    (A.map Complex.ofRealHom)ᴴ = Aᵀ.map Complex.ofRealHom := by
-  ext i j
-  simp [conjTranspose_apply, transpose_apply]
-
-lemma trace_re_map_ofReal {n : Type*} [Fintype n] (A : Matrix n n ℝ) :
-    (A.map Complex.ofRealHom).trace.re = A.trace := by
-  simp [Matrix.trace, ← Complex.ofReal_sum]
-
-lemma pureState_mat_ofReal {n : Type*} [Fintype n] [DecidableEq n] (v : n → ℝ)
-    (hv : ∑ i, Complex.normSq (v i : ℂ) = 1) :
-    (DensityOp.pureState (fun i => (v i : ℂ)) hv).mat =
-      (vecMulVec v v).map Complex.ofRealHom := by
-  ext i j
-  unfold DensityOp.pureState
-  simp [vecMulVec_apply]
-
-/-- Lift any real self-adjoint involution `X : Matrix n n ℝ` (`star X = X`, `X * X = 1`) to a
-complex projective binary `POVM n Bool` via spectral projections `P_±(X) = (1 ± X)/2`. -/
-noncomputable def povmOfRealInvolution {n : Type*} [Fintype n] [DecidableEq n]
-    (X : Matrix n n ℝ) (hsa : star X = X) (hsq : X * X = 1) : POVM n Bool where
-  effect b := (SOA.Bell.specProj (SOA.Bell.sgn b) X).map Complex.ofRealHom
-  posSemidef b := by
-    let P := SOA.Bell.specProj (SOA.Bell.sgn b) X
-    have hPs : star P = P := SOA.Bell.star_specProj hsa (SOA.Bell.sgn b)
-    have hEh : (P.map Complex.ofRealHom)ᴴ = P.map Complex.ofRealHom := by
-      ext i j
-      have hij := congrFun (congrFun hPs i) j
-      simp only [Matrix.star_apply, star_trivial] at hij
-      simp [conjTranspose_apply, hij]
-    have hEi : P.map Complex.ofRealHom * P.map Complex.ofRealHom = P.map Complex.ofRealHom := by
-      rw [← Matrix.map_mul, SOA.Bell.specProj_mul_self hsq b]
-    have hpos := posSemidef_conjTranspose_mul_self (P.map Complex.ofRealHom)
-    rwa [hEh, hEi] at hpos
-  sum_eq_one := by
-    rw [← map_ofReal_one n]
-    have hsum := SOA.Bell.sum_specProj X
-    ext i j
-    have hij := congrFun (congrFun hsum i) j
-    simp only [Fintype.sum_bool, Matrix.add_apply] at hij
-    simp only [Fintype.sum_bool, Matrix.add_apply, Matrix.map_apply, Complex.ofRealHom_eq_coe,
-      ← Complex.ofReal_add]
-    exact congrArg Complex.ofReal hij
-
-lemma povmObs_povmOfRealInvolution {n : Type*} [Fintype n] [DecidableEq n]
-    (X : Matrix n n ℝ) (hsa : star X = X) (hsq : X * X = 1) :
-    povmObs (povmOfRealInvolution X hsa hsq) = X.map Complex.ofRealHom := by
-  have hobs := SOA.Bell.sum_sgn_smul_specProj X
-  ext i j
-  have hij := congrFun (congrFun hobs i) j
-  simp only [Fintype.sum_bool, SOA.Bell.sgn_true, SOA.Bell.sgn_false, one_smul, neg_one_smul,
-    Matrix.add_apply, Matrix.neg_apply] at hij
-  simp only [povmObs, povmOfRealInvolution, SOA.Bell.sgn_true, SOA.Bell.sgn_false,
-    Matrix.sub_apply, Matrix.map_apply, Complex.ofRealHom_eq_coe, ← Complex.ofReal_sub]
-  exact congrArg Complex.ofReal (by linarith)
-
-/-- Single-qubit computational (`Z`) basis binary POVM (`true ↦ |0⟩⟨0|`, `false ↦ |1⟩⟨1|`). -/
-noncomputable def zQubitPOVM : POVM (Fin 2) Bool :=
-  povmOfRealInvolution SOA.Bell.pauliZ SOA.Bell.star_pauliZ SOA.Bell.pauliZ_sq
-
-/-- Single-qubit Hadamard (`X`) basis binary POVM (`true ↦ |+⟩⟨+|`, `false ↦ |-⟩⟨-|`). -/
-noncomputable def xQubitPOVM : POVM (Fin 2) Bool :=
-  povmOfRealInvolution SOA.Bell.pauliX SOA.Bell.star_pauliX SOA.Bell.pauliX_sq
-
-/-- Single-qubit rotated binary POVMs `(Z ± X)/√2` (`y = false ↦ obsB0`, `y = true ↦ obsB1`). -/
-noncomputable def rotQubitPOVM (y : Bool) : POVM (Fin 2) Bool :=
-  if y then povmOfRealInvolution SOA.Bell.obsB1 SOA.Bell.star_obsB1 SOA.Bell.obsB1_sq
-  else povmOfRealInvolution SOA.Bell.obsB0 SOA.Bell.star_obsB0 SOA.Bell.obsB0_sq
-
-lemma povmObs_zQubitPOVM : povmObs zQubitPOVM = SOA.Bell.pauliZ.map Complex.ofRealHom :=
-  povmObs_povmOfRealInvolution _ _ _
-
-lemma povmObs_xQubitPOVM : povmObs xQubitPOVM = SOA.Bell.pauliX.map Complex.ofRealHom :=
-  povmObs_povmOfRealInvolution _ _ _
-
-lemma povmObs_rotQubitPOVM (y : Bool) :
-    povmObs (rotQubitPOVM y) =
-      (if y then SOA.Bell.obsB1 else SOA.Bell.obsB0).map Complex.ofRealHom := by
-  cases y <;> simp [rotQubitPOVM, povmObs_povmOfRealInvolution]
-
-/-- Fair-coin binary POVM `E(b) = (1/2) I` on a qubit. -/
-noncomputable def coinQubitPOVM : POVM (Fin 2) Bool where
-  effect _ := ((1 / 2 : ℝ) • (1 : Matrix (Fin 2) (Fin 2) ℝ)).map Complex.ofRealHom
-  posSemidef _ := by
-    have heq : ((1 / 2 : ℝ) • (1 : Matrix (Fin 2) (Fin 2) ℝ)).map Complex.ofRealHom =
-        (1 / 2 : ℝ) • (1 : Matrix (Fin 2) (Fin 2) ℂ) := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [Complex.real_smul]
-    rw [heq]
-    exact PosSemidef.one.smul (by norm_num : (0 : ℝ) ≤ 1 / 2)
-  sum_eq_one := by
-    ext i j; fin_cases i <;> fin_cases j <;> simp
-
-/-- Real vector of the maximally entangled two-qubit state `|Φ⁺⟩ = (|00⟩ + |11⟩)/√2`. -/
-noncomputable def phiPlusVecReal : Fin 2 × Fin 2 → ℝ
-  | (0, 0) => 1 / Real.sqrt 2
-  | (0, 1) => 0
-  | (1, 0) => 0
-  | (1, 1) => 1 / Real.sqrt 2
-
-/-- Maximally entangled two-qubit state `|Φ⁺⟩ = (|00⟩ + |11⟩)/√2` as a complex vector. -/
-noncomputable def phiPlusVec : Fin 2 × Fin 2 → ℂ :=
-  fun p => (phiPlusVecReal p : ℂ)
-
-lemma phiPlusVec_norm : ∑ p : Fin 2 × Fin 2, Complex.normSq (phiPlusVec p) = 1 := by
-  have hs : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
-  have hs0 : Real.sqrt 2 ≠ 0 := by positivity
-  simp only [Fintype.sum_prod_type, Fin.sum_univ_two, phiPlusVec, phiPlusVecReal,
-    Complex.normSq_ofReal]
-  field_simp
-  linarith
-
-noncomputable def phiPlusDensity : DensityOp (Fin 2 × Fin 2) :=
-  DensityOp.pureState phiPlusVec phiPlusVec_norm
-
-/-- Real density matrix of `|Φ⁺⟩⟨Φ⁺|` (free of `√2`). -/
-noncomputable def phiPlusMatReal : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ :=
-  fun p q => if p.1 = p.2 ∧ q.1 = q.2 then 1 / 2 else 0
-
-lemma phiPlusDensity_mat_eq_map :
-    phiPlusDensity.mat = phiPlusMatReal.map Complex.ofRealHom := by
-  have hpure : phiPlusDensity.mat =
-      (vecMulVec phiPlusVecReal phiPlusVecReal).map Complex.ofRealHom := by
-    unfold phiPlusDensity phiPlusVec
-    exact pureState_mat_ofReal _ _
-  rw [hpure]
-  have hsq : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = 2⁻¹ := by
-    rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
-  ext ⟨a₁, b₁⟩ ⟨a₂, b₂⟩
-  fin_cases a₁ <;> fin_cases b₁ <;> fin_cases a₂ <;> fin_cases b₂ <;>
-    simp [vecMulVec_apply, phiPlusVecReal, phiPlusMatReal, hsq]
-
-lemma trace_phiPlusMatReal_kronecker (σ τ : Matrix (Fin 2) (Fin 2) ℝ) :
-    (phiPlusMatReal * (σ ⊗ₖ τ)).trace = SOA.Bell.phiPlus (σ ⊗ₖ τ) := by
-  simp only [SOA.Bell.phiPlus_kron, Matrix.trace, Matrix.diag_apply, Matrix.mul_apply,
-    Fintype.sum_prod_type, Fin.sum_univ_two, phiPlusMatReal, Matrix.kronecker_apply,
-    Fin.isValue, one_ne_zero, zero_ne_one, and_self, and_false, false_and, ↓reduceIte]
-  ring
-
-end RealObservableLift
-
 /-- **Strict Hierarchy Theorem in `(3, 3)` (Bong et al. 2020; Walleghem & Catani 2026, p. 11)**:
 in the `(3, 3)` Extended Wigner's Friend scenario (`Fin 3 × Fin 3`, where `0` asks the friend and
 `1, 2` undo the friend and measure two external observables), there exists an explicitly
@@ -610,9 +454,15 @@ theorem strict_hierarchy_localFriendliness :
     if y = 0 then (1 / 2 : ℝ) • 1
     else SOA.Bell.specProj (SOA.Bell.sgn b) (if y = 2 then SOA.Bell.obsB1 else SOA.Bell.obsB0)
   have hEA_map : ∀ x a, (EA x) a = (EA_real x a).map Complex.ofRealHom := by
-    intro x a; fin_cases x <;> rfl
+    intro x a; fin_cases x
+    · rfl
+    · exact zQubitPOVM_apply a
+    · exact xQubitPOVM_apply a
   have hEB_map : ∀ y b, (EB y) b = (EB_real y b).map Complex.ofRealHom := by
-    intro y b; fin_cases y <;> rfl
+    intro y b; fin_cases y
+    · rfl
+    · simpa [EB, EB_real] using rotQubitPOVM_apply false b
+    · simpa [EB, EB_real] using rotQubitPOVM_apply true b
   let p : EWFSTable (Fin 3) (Fin 3) := fun x y a b =>
     bornProb phiPlusDensity ((EA x).kronecker (EB y)) (a, b)
   have hp_real : ∀ x y a b,
@@ -789,51 +639,24 @@ section FourQubitEWFS
 /-- One laboratory's Hilbert space index: system qubit `Fin 2` × friend's memory qubit `Fin 2`. -/
 abbrev Lab := Fin 2 × Fin 2
 
-/-- Real `CNOT` matrix `|s⟩|m⟩ ↦ |s⟩|m ⊕ s⟩` on a friend's laboratory. -/
-def cnotLabReal : Matrix Lab Lab ℝ :=
-  fun p q => if p.1 = q.1 ∧ p.2 = q.2 + q.1 then 1 else 0
-
-/-- Unitary `CNOT` measurement interaction `|s⟩|m⟩ ↦ |s⟩|m ⊕ s⟩` on a friend's laboratory:
-when memory starts in `|0⟩`, `|s⟩|0⟩ ↦ |s⟩|s⟩`. -/
-def cnotLab : Matrix Lab Lab ℂ :=
-  cnotLabReal.map Complex.ofRealHom
-
-lemma cnotLabReal_transpose : cnotLabRealᵀ = cnotLabReal := by
-  ext ⟨s₁, m₁⟩ ⟨s₂, m₂⟩
-  fin_cases s₁ <;> fin_cases m₁ <;> fin_cases s₂ <;> fin_cases m₂ <;> simp [cnotLabReal]
-
-lemma cnotLabReal_mul_self : cnotLabReal * cnotLabReal = 1 := by
-  ext ⟨s₁, m₁⟩ ⟨s₂, m₂⟩
-  fin_cases s₁ <;> fin_cases m₁ <;> fin_cases s₂ <;> fin_cases m₂ <;>
-    simp [cnotLabReal, Matrix.mul_apply, Fintype.sum_prod_type, Fin.sum_univ_two]
-
-theorem cnotLab_conjTranspose : cnotLabᴴ = cnotLab := by
-  rw [cnotLab, map_ofReal_conjTranspose, cnotLabReal_transpose]
-
-theorem cnotLab_mul_self : cnotLab * cnotLab = 1 := by
-  rw [cnotLab, ← Matrix.map_mul, cnotLabReal_mul_self, map_ofReal_one]
-
-theorem cnotLab_unitary : cnotLab * cnotLabᴴ = 1 := by
-  rw [cnotLab_conjTranspose]; exact cnotLab_mul_self
-
 /-- Superobserver's binary POVM on a friend's laboratory `Lab = System × Memory`:
 * `u = false` (`0`): ask the friend by measuring Memory in the computational basis `I_S ⊗ Z_M`.
-* `u = true` (`1`): reverse the friend's measurement via `cnotLabᴴ` and measure System in the `X`
-  basis (`cnotLab * (X_S ⊗ I_M) * cnotLabᴴ`). -/
+* `u = true` (`1`): reverse the friend's measurement via `cnotᴴ` and measure System in the `X`
+  basis (`cnot * (X_S ⊗ I_M) * cnotᴴ`). -/
 noncomputable def superobserverPOVM (u : Bool) : POVM Lab Bool where
   effect a :=
-    if u then cnotLab * (xQubitPOVM a ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotLabᴴ
+    if u then cnot * (xQubitPOVM a ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ
     else (1 : Matrix (Fin 2) (Fin 2) ℂ) ⊗ₖ zQubitPOVM a
   posSemidef a := by
     cases u
     · exact PosSemidef.one.kronecker (zQubitPOVM.posSemidef a)
-    · exact ((xQubitPOVM.posSemidef a).kronecker PosSemidef.one).mul_mul_conjTranspose_same cnotLab
+    · exact ((xQubitPOVM.posSemidef a).kronecker PosSemidef.one).mul_mul_conjTranspose_same cnot
   sum_eq_one := by
     cases u
     · simp only [Bool.false_eq_true, ↓reduceIte, ← kronecker_sum, zQubitPOVM.sum_eq_one,
         one_kronecker_one]
     · simp only [↓reduceIte, ← Finset.sum_mul, ← Finset.mul_sum, ← sum_kronecker,
-        xQubitPOVM.sum_eq_one, one_kronecker_one, mul_one, cnotLab_unitary]
+        xQubitPOVM.sum_eq_one, one_kronecker_one, mul_one, cnot_unitary]
 
 /-- Normalisation constant `√(8 + 4√2)` of the optimal `(Z, X)` entangled two-spin state. -/
 noncomputable def ewfsSpinNorm : ℝ := Real.sqrt (8 + 4 * Real.sqrt 2)
@@ -879,13 +702,13 @@ lemma ewfsInitVec_norm : ∑ pq : Lab × Lab, Complex.normSq (ewfsInitVec pq) = 
   exact (Fintype.sum_prod_type
     (fun p : Fin 2 × Fin 2 => Complex.normSq (ewfsSpinVec p))).symm.trans ewfsSpinVec_norm
 
-/-- Joint unitary `U_C ⊗ U_D = cnotLab ⊗ₖ cnotLab` modelling Charlie's and Debbie's lab
+/-- Joint unitary `U_C ⊗ U_D = cnot ⊗ₖ cnot` modelling Charlie's and Debbie's lab
 measurements. -/
 def friendsUnitary : Matrix (Lab × Lab) (Lab × Lab) ℂ :=
-  cnotLab ⊗ₖ cnotLab
+  cnot ⊗ₖ cnot
 
 lemma friendsUnitary_unitary : friendsUnitary * friendsUnitaryᴴ = 1 := by
-  rw [friendsUnitary, conjTranspose_kronecker, ← mul_kronecker_mul, cnotLab_unitary,
+  rw [friendsUnitary, conjTranspose_kronecker, ← mul_kronecker_mul, cnot_unitary,
     one_kronecker_one]
 
 /-- The 4-qubit post-measurement lab state `(U_C ⊗ U_D) |ψ_init⟩⟨ψ_init| (U_C ⊗ U_D)ᴴ`. -/
@@ -898,33 +721,33 @@ noncomputable def ewfsQuantumProb : SOA.Bell.Table :=
   bipartitePOVMProb ewfsLabState superobserverPOVM superobserverPOVM
 
 /-- **Unitary reversal and memory-readout reduction**: on a qubit initialized with memory `|0⟩` and
-evolved by `cnotLab`:
+evolved by `cnot`:
 * measuring Memory in `Z` (`u = false`) acts on the initial system qubit as `Z`;
-* reversing `cnotLabᴴ` and measuring System in `X` (`u = true`) acts on the initial system qubit as `X`. -/
-lemma cnotLab_heisenberg_block (u : Bool) (r₁ r₂ : Fin 2) :
-    (cnotLabᴴ * povmObs (superobserverPOVM u) * cnotLab) (r₁, 0) (r₂, 0) =
+* reversing `cnotᴴ` and measuring System in `X` (`u = true`) acts on the initial system qubit as `X`. -/
+lemma cnot_heisenberg_block (u : Bool) (r₁ r₂ : Fin 2) :
+    (cnotᴴ * povmObs (superobserverPOVM u) * cnot) (r₁, 0) (r₂, 0) =
       povmObs (if u then xQubitPOVM else zQubitPOVM) r₁ r₂ := by
   cases u
   · simp only [Bool.false_eq_true, ↓reduceIte]
     have hpovm : povmObs (superobserverPOVM false) =
         (1 : Matrix (Fin 2) (Fin 2) ℂ) ⊗ₖ povmObs zQubitPOVM := by
       simp only [povmObs, superobserverPOVM, Bool.false_eq_true, ↓reduceIte, ← kronecker_sub]
-    rw [hpovm, cnotLab_conjTranspose, povmObs_zQubitPOVM, ← map_ofReal_one (Fin 2),
-      map_ofReal_kronecker, cnotLab, ← Matrix.map_mul, ← Matrix.map_mul]
+    rw [hpovm, cnot_conjTranspose, povmObs_zQubitPOVM, ← map_ofReal_one (Fin 2),
+      map_ofReal_kronecker, cnot, ← Matrix.map_mul, ← Matrix.map_mul]
     fin_cases r₁ <;> fin_cases r₂ <;>
-      simp [cnotLabReal, SOA.Bell.pauliZ, Matrix.mul_apply, Fintype.sum_prod_type, Fin.sum_univ_two]
+      simp [cnotReal, SOA.Bell.pauliZ, Matrix.mul_apply, Fintype.sum_prod_type, Fin.sum_univ_two]
   · simp only [↓reduceIte]
     have hpovm : povmObs (superobserverPOVM true) =
-        cnotLab * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotLabᴴ := by
+        cnot * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ := by
       simp only [povmObs, superobserverPOVM, ↓reduceIte]
       rw [sub_kronecker, Matrix.mul_sub, Matrix.sub_mul]
     have hcalc :
-        cnotLabᴴ * (cnotLab * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotLabᴴ) *
-          cnotLab =
-        (cnotLab * cnotLab) * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) *
-          (cnotLab * cnotLab) := by
-      rw [cnotLab_conjTranspose]; noncomm_ring
-    rw [hpovm, hcalc, cnotLab_mul_self, one_mul, mul_one]
+        cnotᴴ * (cnot * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ) *
+          cnot =
+        (cnot * cnot) * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) *
+          (cnot * cnot) := by
+      rw [cnot_conjTranspose]; noncomm_ring
+    rw [hpovm, hcalc, cnot_mul_self, one_mul, mul_one]
     simp
 
 theorem corr_ewfsQuantumProb_eq_spin (x y : Bool) :
@@ -952,20 +775,20 @@ theorem corr_ewfsQuantumProb_eq_spin (x y : Bool) :
   rw [hcyc]
   have hfr : friendsUnitaryᴴ *
       (povmObs (superobserverPOVM x) ⊗ₖ povmObs (superobserverPOVM y)) * friendsUnitary =
-      (cnotLabᴴ * povmObs (superobserverPOVM x) * cnotLab) ⊗ₖ
-        (cnotLabᴴ * povmObs (superobserverPOVM y) * cnotLab) := by
+      (cnotᴴ * povmObs (superobserverPOVM x) * cnot) ⊗ₖ
+        (cnotᴴ * povmObs (superobserverPOVM y) * cnot) := by
     rw [friendsUnitary, conjTranspose_kronecker, ← mul_kronecker_mul, ← mul_kronecker_mul]
   rw [hfr]
   have hbx : ∀ r₁ r₂,
-      (cnotLabᴴ * povmObs (superobserverPOVM x) * cnotLab) (r₁, 0) (r₂, 0) =
+      (cnotᴴ * povmObs (superobserverPOVM x) * cnot) (r₁, 0) (r₂, 0) =
         povmObs (if x then xQubitPOVM else zQubitPOVM) r₁ r₂ :=
-    cnotLab_heisenberg_block x
+    cnot_heisenberg_block x
   have hby : ∀ s₁ s₂,
-      (cnotLabᴴ * povmObs (superobserverPOVM y) * cnotLab) (s₁, 0) (s₂, 0) =
+      (cnotᴴ * povmObs (superobserverPOVM y) * cnot) (s₁, 0) (s₂, 0) =
         povmObs (if y then xQubitPOVM else zQubitPOVM) s₁ s₂ :=
-    cnotLab_heisenberg_block y
-  generalize cnotLabᴴ * povmObs (superobserverPOVM x) * cnotLab = Mx at hbx ⊢
-  generalize cnotLabᴴ * povmObs (superobserverPOVM y) * cnotLab = My at hby ⊢
+    cnot_heisenberg_block y
+  generalize cnotᴴ * povmObs (superobserverPOVM x) * cnot = Mx at hbx ⊢
+  generalize cnotᴴ * povmObs (superobserverPOVM y) * cnot = My at hby ⊢
   generalize povmObs (if x then xQubitPOVM else zQubitPOVM) = Ox at hbx ⊢
   generalize povmObs (if y then xQubitPOVM else zQubitPOVM) = Oy at hby ⊢
   refine congrArg Complex.re ?_
@@ -1164,24 +987,24 @@ lemma nfPrepVec_norm (a : Bool) : ∑ sc : Lab, Complex.normSq (nfPrepVec a sc) 
     ↓reduceIte, one_ne_zero, Complex.normSq_ofReal]
   cases a <;> simp [SOA.Bell.sgn] <;> field_simp <;> linarith
 
-/-- State of `S ⊗ C` after Charlie's unitary `cnotLab` measurement on preparation `a`. -/
+/-- State of `S ⊗ C` after Charlie's unitary `cnot` measurement on preparation `a`. -/
 noncomputable def nfPostCharlie (a : Bool) : DensityOp Lab :=
-  (DensityOp.pureState (nfPrepVec a) (nfPrepVec_norm a)).conjUnitary cnotLab cnotLab_unitary
+  (DensityOp.pureState (nfPrepVec a) (nfPrepVec_norm a)).conjUnitary cnot cnot_unitary
 
 /-- **Empirical behaviour of the 2-qubit single-friend Noncontextual Friendliness protocol**:
-Alice prepares `a ∈ {false, true}` uniformly (`1/2` each), Charlie applies `cnotLab` on `S ⊗ C`:
+Alice prepares `a ∈ {false, true}` uniformly (`1/2` each), Charlie applies `cnot` on `S ⊗ C`:
 * `x = false`: Alice reads Charlie's memory `C` (`zQubitPOVM outA`) while Bob measures `S` with
   `rotQubitPOVM y` (`rotQubitPOVM y b ⊗ₖ zQubitPOVM outA`).
-* `x = true`: Alice undoes `cnotLabᴴ` on `S ⊗ C`, reports her preparation `outA = a`, and Bob
-  measures `S` with `rotQubitPOVM y` (`cnotLab * (rotQubitPOVM y b ⊗ₖ 1) * cnotLabᴴ` on `a = outA`). -/
+* `x = true`: Alice undoes `cnotᴴ` on `S ⊗ C`, reports her preparation `outA = a`, and Bob
+  measures `S` with `rotQubitPOVM y` (`cnot * (rotQubitPOVM y b ⊗ₖ 1) * cnotᴴ` on `a = outA`). -/
 noncomputable def nfQuantumProb : SOA.Bell.Table := fun x y outA b =>
   if x then
     (1 / 2 : ℝ) * bornProb (nfPostCharlie outA)
-      ⟨fun b' => cnotLab * (rotQubitPOVM y b' ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotLabᴴ,
-       fun b' => (((rotQubitPOVM y).posSemidef b').kronecker PosSemidef.one).mul_mul_conjTranspose_same cnotLab,
+      ⟨fun b' => cnot * (rotQubitPOVM y b' ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ,
+       fun b' => (((rotQubitPOVM y).posSemidef b').kronecker PosSemidef.one).mul_mul_conjTranspose_same cnot,
        by
         simp only [← Finset.sum_mul, ← Finset.mul_sum, ← sum_kronecker,
-          (rotQubitPOVM y).sum_eq_one, one_kronecker_one, mul_one, cnotLab_unitary]⟩ b
+          (rotQubitPOVM y).sum_eq_one, one_kronecker_one, mul_one, cnot_unitary]⟩ b
   else
     ∑ a : Bool, (1 / 2 : ℝ) *
       bornProb (nfPostCharlie a) ((rotQubitPOVM y).kronecker zQubitPOVM) (b, outA)
@@ -1219,28 +1042,24 @@ private lemma nfPostCharlie_mat_eq (a : Bool) :
     (nfPostCharlie a).mat = (nfPostMatReal a).map Complex.ofRealHom := by
   have hsq : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = 2⁻¹ := by
     rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
-  have hreal : cnotLabReal * vecMulVec (nfPrepVecReal a) (nfPrepVecReal a) * cnotLabReal =
+  have hreal : cnotReal * vecMulVec (nfPrepVecReal a) (nfPrepVecReal a) * cnotReal =
       nfPostMatReal a := by
     ext ⟨s₁, m₁⟩ ⟨s₂, m₂⟩
     cases a <;> fin_cases s₁ <;> fin_cases m₁ <;> fin_cases s₂ <;> fin_cases m₂ <;>
-      simp [cnotLabReal, nfPrepVecReal, nfPostMatReal, SOA.Bell.sgn, vecMulVec_apply,
+      simp [cnotReal, nfPrepVecReal, nfPostMatReal, SOA.Bell.sgn, vecMulVec_apply,
         Matrix.mul_apply, Fintype.sum_prod_type, Fin.sum_univ_two, neg_div, one_div] <;>
       nlinarith [hsq]
   have hpure : (DensityOp.pureState (nfPrepVec a) (nfPrepVec_norm a)).mat =
       (vecMulVec (nfPrepVecReal a) (nfPrepVecReal a)).map Complex.ofRealHom := by
     unfold nfPrepVec; exact pureState_mat_ofReal _ _
   rw [nfPostCharlie, DensityOp.conjUnitary_mat, hpure,
-    cnotLab_conjTranspose, cnotLab, ← Matrix.map_mul, ← Matrix.map_mul, hreal]
+    cnot_conjTranspose, cnot, ← Matrix.map_mul, ← Matrix.map_mul, hreal]
 
 lemma nfQuantumProb_false_eq (y outA b : Bool) :
     nfQuantumProb false y outA b =
       (1 / 4 : ℝ) * (1 + SOA.Bell.sgn outA * SOA.Bell.sgn b / Real.sqrt 2) := by
-  have hrot : rotQubitPOVM y b =
-      (SOA.Bell.specProj (SOA.Bell.sgn b) (if y then SOA.Bell.obsB1 else SOA.Bell.obsB0)).map
-        Complex.ofRealHom := by
-    cases y <;> rfl
-  have hz : zQubitPOVM outA =
-      (SOA.Bell.specProj (SOA.Bell.sgn outA) SOA.Bell.pauliZ).map Complex.ofRealHom := rfl
+  have hrot := rotQubitPOVM_apply y b
+  have hz := zQubitPOVM_apply outA
   simp only [nfQuantumProb, Bool.false_eq_true, ↓reduceIte, bornProb, POVM.kronecker,
     nfPostCharlie_mat_eq, hrot, hz, map_ofReal_kronecker, ← Matrix.map_mul, trace_re_map_ofReal]
   simp only [Fintype.sum_bool, Matrix.trace, Matrix.diag_apply, Matrix.mul_apply,
@@ -1254,24 +1073,21 @@ lemma nfQuantumProb_true_eq (y outA b : Bool) :
     nfQuantumProb true y outA b =
       (1 / 4 : ℝ) *
         (1 + (if y then -1 else 1) * SOA.Bell.sgn outA * SOA.Bell.sgn b / Real.sqrt 2) := by
-  have hrot : rotQubitPOVM y b =
-      (SOA.Bell.specProj (SOA.Bell.sgn b) (if y then SOA.Bell.obsB1 else SOA.Bell.obsB0)).map
-        Complex.ofRealHom := by
-    cases y <;> rfl
+  have hrot := rotQubitPOVM_apply y b
   simp only [nfQuantumProb, ↓reduceIte, bornProb, nfPostCharlie, DensityOp.conjUnitary_mat]
   have hcancel :
-      cnotLab * (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat * cnotLabᴴ *
-        (cnotLab * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotLabᴴ) =
-      cnotLab * ((DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat *
-        (cnotLab * cnotLab) * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ))) * cnotLabᴴ := by
-    rw [cnotLab_conjTranspose]; noncomm_ring
+      cnot * (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat * cnotᴴ *
+        (cnot * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ) =
+      cnot * ((DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat *
+        (cnot * cnot) * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ))) * cnotᴴ := by
+    rw [cnot_conjTranspose]; noncomm_ring
   have htr :
-      (cnotLab * (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat * cnotLabᴴ *
-        (cnotLab * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotLabᴴ)).trace =
+      (cnot * (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat * cnotᴴ *
+        (cnot * (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotᴴ)).trace =
       ((DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat *
         (rotQubitPOVM y b ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ))).trace := by
-    rw [hcancel, cnotLab_mul_self, mul_one, Matrix.trace_mul_comm (cnotLab * _) cnotLabᴴ,
-      ← Matrix.mul_assoc, cnotLab_conjTranspose, cnotLab_mul_self, one_mul]
+    rw [hcancel, cnot_mul_self, mul_one, Matrix.trace_mul_comm (cnot * _) cnotᴴ,
+      ← Matrix.mul_assoc, cnot_conjTranspose, cnot_mul_self, one_mul]
   have hpure : (DensityOp.pureState (nfPrepVec outA) (nfPrepVec_norm outA)).mat =
       (vecMulVec (nfPrepVecReal outA) (nfPrepVecReal outA)).map Complex.ofRealHom := by
     unfold nfPrepVec; exact pureState_mat_ofReal _ _
@@ -1294,7 +1110,7 @@ lemma nfQuantumProb_true_eq (y outA b : Bool) :
 
 /-- **Exact Operational Equivalence (`℘(b | x = 0, y) = ℘(b | x = 1, y) = 1/2`)**: Bob's marginal
 statistics are completely independent of whether superobserver Alice reads Charlie's memory
-(`x = false`) or reverses `cnotLabᴴ` (`x = true`), verifying the operational premise of
+(`x = false`) or reverses `cnotᴴ` (`x = true`), verifying the operational premise of
 Noncontextual Agency (`2502.02461`, eq. B1). -/
 theorem nfQuantumProb_operational_equiv (y b : Bool) :
     ∑ outA, nfQuantumProb false y outA b = 1 / 2 ∧

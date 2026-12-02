@@ -1,4 +1,9 @@
-import Mathlib
+import Mathlib.Algebra.BigOperators.Intervals
+import Mathlib.Computability.PartrecCode
+import Mathlib.Data.ENat.Basic
+import Mathlib.Data.Nat.Log
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 import SOA.Solomonoff.Tactic
 
 set_option autoImplicit false

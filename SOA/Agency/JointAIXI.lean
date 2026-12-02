@@ -198,25 +198,10 @@ all monotone machines `T_k = afterHeader α k` with geometric weights `2^{-(k+1)
 noncomputable def envMixture (α : Type) [Primcodable α] [Fintype α] (as es : List α) : ℝ≥0∞ :=
   ∑' k : ℕ, 2⁻¹ ^ (k + 1) * env (M (afterHeader α k)) as es
 
-theorem tsum_geometric_two_inv_succ : (∑' k : ℕ, (2⁻¹ : ℝ≥0∞) ^ (k + 1)) = 1 := by
-  simp only [pow_succ']
-  rw [ENNReal.tsum_mul_left, ENNReal.tsum_geometric,
-    show (1 : ℝ≥0∞) - 2⁻¹ = 2⁻¹ by norm_num,
-    ENNReal.mul_inv_cancel (by norm_num) (by norm_num)]
-
 theorem isChronSemimeasure_envMixture (α : Type) [Primcodable α] [Fintype α] :
-    IsChronSemimeasure (envMixture α) where
-  nil_le := by
-    simp only [envMixture, env_nil, mul_one, tsum_geometric_two_inv_succ, le_rfl]
-  length_ne hlen := by
-    simp [envMixture, env_length_ne _ hlen]
-  chron_superadditive as es hlen a := by
-    simp only [envMixture]
-    rw [← Summable.tsum_finsetSum (fun _ _ => CompleteLattice.summable)]
-    refine tsum_le_tsum fun k => ?_
-    rw [← Finset.mul_sum]
-    exact mul_le_mul_right
-      ((isChronSemimeasure_env (isSemimeasure_M (afterHeader α k))).chron_superadditive as es hlen a) _
+    IsChronSemimeasure (envMixture α) :=
+  isChronSemimeasure_tsum tsum_geometric_two_inv_succ.le fun k =>
+    isChronSemimeasure_env (isSemimeasure_M (afterHeader α k))
 
 /-- `envMixture α` multiplicatively dominates `env (M T)` for **every** monotone machine `T`. -/
 theorem chronDominates_envMixture_env_M [Fintype α] (T : MonoMachine α) :
@@ -549,7 +534,7 @@ lower-semicomputable chronological probability measure `μ` on `Bool`, and *ever
 stream `a : ℕ → Bool` (even uncomputable or adversarial), there is a unique infinite percept stream
 `e : ℕ → Bool` with `μ (streamTake a t) (streamTake e t) = 1` for all `t`, and along `(a, e)` the
 1-step percept prediction of `normJointEnv U` converges to `1` as `t → ∞`. -/
-theorem _root_.SOA.Solomonoff.Universal.tendsto_normJointEnv_det_env
+theorem tendsto_normJointEnv_det_env
     {U : MonoMachine Bool} (hU : Universal U)
     {μ : List Bool → List Bool → ℝ≥0∞} (hμ : IsChronMeasure μ)
     (hlsc : LowerSemicomputable fun p : List Bool × List Bool => μ p.1 p.2)
@@ -852,7 +837,7 @@ end EchoFailure
 /-- Quantitative Hutter–Muchnik / LHG11 Theorem 12 leak bound on the echo-doubled tape
 `echoTape (hmSeq U)`: for every universal `U`, there is `K : ℕ` such that at every `n` with
 `hmSeq U (n + 1) = false`, `M U` leaks at least fraction `2⁻¹ ^ K` at odd step `2 * n + 1`. -/
-theorem _root_.SOA.Solomonoff.Universal.exists_echo_hmSeq_leak
+theorem exists_echo_hmSeq_leak
     {U : MonoMachine Bool} (hU : Universal U) :
     ∃ K : ℕ, ∀ n, hmSeq U (n + 1) = false →
       SOA.Solomonoff.cond U ((EchoFailure.echoTape (hmSeq U)).take (2 * n + 1)) [false] +
@@ -958,7 +943,7 @@ For *every* universal monotone machine `U`, there exists an infinite binary sequ
 whose action stream `n ↦ ω (2 * n)` is Martin-Löf random for `tapeMeasure` and whose percepts satisfy
 `ω (2 * n + 1) = ω (2 * n)` for all `n`, yet `cond U (ω.take (2 * n + 1)) [ω (2 * n + 1)]` fails
 to converge to `1`. -/
-theorem _root_.SOA.Solomonoff.Universal.exists_echo_not_tendsto_cond
+theorem exists_echo_not_tendsto_cond
     {U : MonoMachine Bool} (hU : Universal U) :
     ∃ ω : Tape,
       IsMLRandom tapeMeasure (fun n => ω (2 * n)) ∧
@@ -968,7 +953,7 @@ theorem _root_.SOA.Solomonoff.Universal.exists_echo_not_tendsto_cond
   let ω := EchoFailure.echoTape (hmSeq U)
   have hact : (fun n => ω (2 * n)) = hmSeq U := by funext n; simp [ω]
   refine ⟨ω, hact ▸ hU.isMLRandom_hmSeq, fun n => by simp [ω], fun hconv => ?_⟩
-  obtain ⟨K, hK⟩ := hU.exists_echo_hmSeq_leak
+  obtain ⟨K, hK⟩ := exists_echo_hmSeq_leak hU
   have hfreq : ∃ᶠ n in atTop, hmSeq U (n + 1) = false := by
     rw [Filter.frequently_atTop]
     intro N
@@ -995,12 +980,12 @@ theorem _root_.SOA.Solomonoff.Universal.exists_echo_not_tendsto_cond
 /-- **Wyeth–Hutter Theorem 7 (`2505.17882` §5, *Adversarial non-convergence of `ξ^U`*)**:
 For *every* universal monotone machine `U`, there exists a Martin-Löf random action sequence
 `a : Tape` (`a = hmSeq U`) such that `(jointEnv U (a.take t) (a.take t)).toReal → 0` as `t → ∞`. -/
-theorem _root_.SOA.Solomonoff.Universal.exists_mlRandom_tendsto_jointEnv_echo_zero
+theorem exists_mlRandom_tendsto_jointEnv_echo_zero
     {U : MonoMachine Bool} (hU : Universal U) :
     ∃ a : Tape, IsMLRandom tapeMeasure a ∧
       Tendsto (fun t => (jointEnv U (a.take t) (a.take t)).toReal) atTop (𝓝 0) := by
   let a := hmSeq U
-  obtain ⟨K, hK⟩ := hU.exists_echo_hmSeq_leak
+  obtain ⟨K, hK⟩ := exists_echo_hmSeq_leak hU
   refine ⟨a, hU.isMLRandom_hmSeq, ?_⟩
   let hits (t : ℕ) : Finset ℕ := (Finset.range t).filter fun n => decide (a (n + 1) = false)
   let r : ℝ := 1 - (2⁻¹ : ℝ) ^ K
@@ -1099,14 +1084,14 @@ theorem _root_.SOA.Solomonoff.Universal.exists_mlRandom_tendsto_jointEnv_echo_ze
 /-- **Wyeth–Hutter Theorem 8 (`2505.17882` §5: `ξ^U ≱_× ξ^AI`)**:
 For *every* universal monotone machine `U`, Joint AIXI's belief distribution `jointEnv U` fails to
 multiplicatively dominate Hutter's universal chronological mixture `ξAI Bool Bool`. -/
-theorem _root_.SOA.Solomonoff.Universal.not_chronDominates_jointEnv_ξAI
+theorem not_chronDominates_jointEnv_ξAI
     {U : MonoMachine Bool} (hU : Universal U) :
     ¬ ChronDominates (jointEnv U) (ξAI Bool Bool) := by
   rintro ⟨c₁, hc₁_0, hc₁_top, hdom₁⟩
   obtain ⟨c₂, hc₂_0, hc₂_top, hdom₂⟩ := ξAI_dominates
     (isChronMeasure_echoEnv (A := Bool)).isChronSemimeasure
     lowerSemicomputable_echoEnv
-  obtain ⟨a, _, hzero⟩ := hU.exists_mlRandom_tendsto_jointEnv_echo_zero
+  obtain ⟨a, _, hzero⟩ := exists_mlRandom_tendsto_jointEnv_echo_zero hU
   have hc_pos : 0 < (c₁ * c₂).toReal :=
     ENNReal.toReal_pos (mul_ne_zero hc₁_0 hc₂_0) (ENNReal.mul_ne_top hc₁_top hc₂_top)
   have hev := hzero.eventually (gt_mem_nhds hc_pos)
@@ -1724,20 +1709,8 @@ noncomputable def decoupledUniverse {I J α : Type*} (w_env : I → ℝ≥0∞) 
 theorem isChronSemimeasure_envMix {I A E : Type*} [Fintype E]
     {w_env : I → ℝ≥0∞} (hw : ∑' i, w_env i ≤ 1)
     {ν : I → List A → List E → ℝ≥0∞} (hν : ∀ i, IsChronSemimeasure (ν i)) :
-    IsChronSemimeasure (envMix w_env ν) where
-  nil_le := by
-    calc ∑' i, w_env i * ν i [] []
-        ≤ ∑' i, w_env i * 1 := tsum_le_tsum fun i => mul_le_mul_right (hν i).nil_le _
-      _ = ∑' i, w_env i := by simp
-      _ ≤ 1 := hw
-  length_ne hlen := by
-    simp [envMix, fun i => (hν i).length_ne hlen]
-  chron_superadditive as es hlen a := by
-    simp only [envMix]
-    rw [← Summable.tsum_finsetSum (fun _ _ => CompleteLattice.summable)]
-    refine tsum_le_tsum fun i => ?_
-    rw [← Finset.mul_sum]
-    exact mul_le_mul_right ((hν i).chron_superadditive as es hlen a) _
+    IsChronSemimeasure (envMix w_env ν) :=
+  isChronSemimeasure_tsum hw hν
 
 theorem isPolicy_polMix {J A E : Type*} [Fintype A]
     {w_pol : J → ℝ≥0∞} (hw : ∑' j, w_pol j ≤ 1)
@@ -1822,14 +1795,10 @@ theorem optPolicy_decoupledUniverse_eq {I J : Type*} {α : Type} [Fintype α] [N
   rw [heq]
 
 private theorem optPolicy_singleton {A E : Type} [Fintype A] [Fintype E] [Nonempty A]
-    (ν : List A → List E → ℝ≥0∞) (γ : ℕ → ℝ) (r : List A → List E → ℝ)
+    [DecidableEq A] (ν : List A → List E → ℝ≥0∞) (γ : ℕ → ℝ) (r : List A → List E → ℝ)
     (m : ℕ) (a : A) :
-    optPolicy ν γ r m [a] [] =
-      @ite ℝ≥0∞ (a = optAct ν γ r m [] []) (Classical.decEq A _ _) 1 0 := by
-  unfold optPolicy
-  have h := @detPolicy_append_action A E (Classical.decEq A) ⟨Classical.arbitrary A⟩
-    (optAct ν γ r m) [] [] rfl a
-  simpa [detPolicy_nil] using h
+    optPolicy ν γ r m [a] [] = if a = optAct ν γ r m [] [] then 1 else 0 := by
+  simpa using optPolicy_append_action ν γ r m (as := []) (es := []) rfl a
 
 /-! ### Twin Prisoner's Dilemma: Coupled Functional Similarity vs. Decoupled Prediction -/
 
@@ -2194,10 +2163,10 @@ theorem jointAIXI_embeddedness_witness :
         atTop (𝓝 1) := by
   let U := universalMachine Bool
   have hU := universalMachine_universal Bool
-  obtain ⟨a, ha_ml, ha_zero⟩ := hU.exists_mlRandom_tendsto_jointEnv_echo_zero
+  obtain ⟨a, ha_ml, ha_zero⟩ := exists_mlRandom_tendsto_jointEnv_echo_zero hU
   have hecho_det : ∀ as es : List Bool, echoEnv Bool as es = 0 ∨ echoEnv Bool as es = 1 := by
     intro as es; by_cases h : as = es <;> simp [echoEnv, h]
-  obtain ⟨e, he_one, he_conv⟩ := hU.tendsto_normJointEnv_det_env
+  obtain ⟨e, he_one, he_conv⟩ := tendsto_normJointEnv_det_env hU
     (isChronMeasure_echoEnv (A := Bool)) lowerSemicomputable_echoEnv hecho_det a
   -- Since `echoEnv Bool (streamTake a t) (streamTake e t) = 1`, `e = a` everywhere:
   have hea : e = a := by
@@ -2212,7 +2181,7 @@ theorem jointAIXI_embeddedness_witness :
   have hconv_take : Tendsto (fun t =>
       (normJointEnv U (a.take (t + 1)) (a.take (t + 1)) /
         normJointEnv U (a.take t) (a.take t)).toReal) atTop (𝓝 1) := he_conv
-  exact ⟨hU, isChronMeasure_normJointEnv hU, hU.not_chronDominates_jointEnv_ξAI,
+  exact ⟨hU, isChronMeasure_normJointEnv hU, not_chronDominates_jointEnv_ξAI hU,
     chronDominates_envMixture_jointEnv U, chronDominates_envMixture_ξAI Bool,
     a, ha_ml, ha_zero, hconv_take⟩
 
@@ -2223,10 +2192,10 @@ end SOA.Agency
 #print axioms SOA.Agency.isChronSemimeasure_envMixture
 #print axioms SOA.Agency.chronDominates_envMixture_env_M
 #print axioms SOA.Agency.chronDominates_envMixture_ξAI
-#print axioms SOA.Solomonoff.Universal.tendsto_normJointEnv_det_env
-#print axioms SOA.Solomonoff.Universal.exists_echo_not_tendsto_cond
-#print axioms SOA.Solomonoff.Universal.exists_mlRandom_tendsto_jointEnv_echo_zero
-#print axioms SOA.Solomonoff.Universal.not_chronDominates_jointEnv_ξAI
+#print axioms SOA.Agency.tendsto_normJointEnv_det_env
+#print axioms SOA.Agency.exists_echo_not_tendsto_cond
+#print axioms SOA.Agency.exists_mlRandom_tendsto_jointEnv_echo_zero
+#print axioms SOA.Agency.not_chronDominates_jointEnv_ξAI
 #print axioms SOA.Agency.exists_monoMachine_not_lowerSemicomputable_env_M
 #print axioms SOA.Agency.decoupledUniverse_eq_dualSeq
 #print axioms SOA.Agency.env_decoupledUniverse_eq

@@ -155,6 +155,10 @@ variable {X : Type*} [MeasurableSpace X]
 noncomputable def eval (p : InfraPair X) (f : X → ℝ) : ℝ :=
   ∫ x, f x ∂p.m + p.b
 
+@[simp] theorem eval_mk (m : Measure X) (hfin : IsFiniteMeasure m) (hsub : m Set.univ ≤ 1)
+    (b : ℝ) (hb : 0 ≤ b) (f : X → ℝ) :
+    (⟨m, hfin, hsub, b, hb⟩ : InfraPair X).eval f = ∫ x, f x ∂m + b := rfl
+
 theorem real_univ_le_one (p : InfraPair X) : p.m.real Set.univ ≤ 1 := by
   rw [measureReal_def]
   exact (ENNReal.toReal_mono ENNReal.one_ne_top p.subprob).trans_eq ENNReal.toReal_one
@@ -182,7 +186,6 @@ theorem eval_mono (p : InfraPair X) {f g : X → ℝ}
 theorem eval_affine (p : InfraPair X) {f g : X → ℝ} {t : ℝ}
     (hf : BoundedMeasurable f) (hg : BoundedMeasurable g) :
     p.eval (fun x => t * f x + (1 - t) * g x) = t * p.eval f + (1 - t) * p.eval g := by
-  unfold eval
   have h1 : Integrable (fun x => t * f x) p.m := (hf.integrable p.m).const_mul t
   have h2 : Integrable (fun x => (1 - t) * g x) p.m := (hg.integrable p.m).const_mul (1 - t)
   have hint : ∫ x, (t * f x + (1 - t) * g x) ∂p.m =
@@ -191,7 +194,7 @@ theorem eval_affine (p : InfraPair X) {f g : X → ℝ} {t : ℝ}
         = ∫ x, t * f x ∂p.m + ∫ x, (1 - t) * g x ∂p.m := integral_add h1 h2
       _ = t * ∫ x, f x ∂p.m + (1 - t) * ∫ x, g x ∂p.m := by
           rw [integral_const_mul, integral_const_mul]
-  rw [hint]
+  rw [eval, eval, eval, hint]
   ring
 
 /-- Pure Nirvāṇa pair `(0, 1)`: zero measure mass, offset `1`. -/
@@ -204,7 +207,7 @@ noncomputable def nirvana (X : Type*) [MeasurableSpace X] : InfraPair X where
 
 @[simp] theorem nirvana_eval {X : Type*} [MeasurableSpace X] (f : X → ℝ) :
     (nirvana X).eval f = 1 := by
-  simp [nirvana, eval]
+  simp [nirvana]
 
 /-- Crisp Dirac point-mass pair `(δ_x, 0)` at `x : X`. -/
 noncomputable def dirac {X : Type*} [MeasurableSpace X] (x : X) : InfraPair X where
@@ -213,6 +216,17 @@ noncomputable def dirac {X : Type*} [MeasurableSpace X] (x : X) : InfraPair X wh
   subprob := by simp
   b := 0
   b_nonneg := le_rfl
+
+@[simp] theorem dirac_m {X : Type*} [MeasurableSpace X] (x : X) :
+    (dirac x).m = Measure.dirac x := rfl
+
+@[simp] theorem dirac_b {X : Type*} [MeasurableSpace X] (x : X) :
+    (dirac x).b = 0 := rfl
+
+@[simp] theorem eval_dirac {X : Type*} [MeasurableSpace X] [MeasurableSingletonClass X]
+    (x : X) (f : X → ℝ) :
+    (dirac x).eval f = f x := by
+  simp [dirac]
 
 end InfraPair
 
@@ -334,8 +348,7 @@ theorem eval_add_const_of_isCrisp (H : InfraDist X) (hCrisp : H.IsCrisp)
     intro p
     have huniv : p.1.m.real Set.univ = 1 := by
       rw [measureReal_def, hCrisp p.1 p.2, ENNReal.toReal_one]
-    unfold InfraPair.eval
-    rw [integral_add (hf.integrable p.1.m) (integrable_const c)]
+    rw [InfraPair.eval, InfraPair.eval, integral_add (hf.integrable p.1.m) (integrable_const c)]
     simp [smul_eq_mul, huniv]
     ring
   refine le_antisymm ?_ ?_
@@ -351,9 +364,7 @@ theorem eval_const_of_isCrisp_isGrounded (H : InfraDist X)
     (hCrisp : H.IsCrisp) (hGround : H.IsGrounded) (c : ℝ) :
     H.eval (fun _ => c) = c := by
   have hzero : H.eval (fun _ => (0 : ℝ)) = 0 := by
-    unfold eval
-    simp only [InfraPair.eval_zero]
-    exact hGround
+    simpa [eval, IsGrounded] using hGround
   have := H.eval_add_const_of_isCrisp hCrisp BoundedMeasurable.zero c
   simpa [hzero] using this
 
@@ -361,10 +372,9 @@ theorem eval_const_of_isCrisp_isGrounded (H : InfraDist X)
 exact expectation `1` to the constant Nirvāṇa payoff `1`. -/
 theorem eval_const_one_of_unitSum (H : InfraDist X) (hU : H.IsUnitSum) :
     H.eval (fun _ => 1) = 1 := by
-  unfold eval
   have h1 : ∀ p : H.carrier, p.1.eval (fun _ => 1) = 1 := fun p => by
     rw [InfraPair.eval_const_one, hU p.1 p.2]
-  simp_rw [h1]
+  simp_rw [eval, h1]
   exact ciInf_const
 
 /-- Subadditivity under nonnegative constant shifts on arbitrary subprobability infra-measures. -/
@@ -375,8 +385,7 @@ theorem eval_add_const_le_of_nonneg (H : InfraDist X) {f : X → ℝ} (hf : Boun
   refine le_ciInf fun p => ?_
   rw [sub_le_iff_le_add]
   refine (H.eval_le_of_mem p.2 (hf.add (BoundedMeasurable.const c))).trans ?_
-  unfold InfraPair.eval
-  rw [integral_add (hf.integrable p.1.m) (integrable_const c)]
+  rw [InfraPair.eval, InfraPair.eval, integral_add (hf.integrable p.1.m) (integrable_const c)]
   simp only [integral_const, smul_eq_mul]
   nlinarith [p.1.real_univ_le_one]
 
@@ -413,7 +422,7 @@ theorem bddAbove_dualPenalty_range (H : InfraDist X) {p : InfraPair X} (hp : p �
   refine ⟨p.b, ?_⟩
   rintro _ ⟨f, rfl⟩
   have hle := H.eval_le_of_mem hp f.2
-  unfold InfraPair.eval at hle
+  rw [InfraPair.eval] at hle
   linarith
 
 /-- **Weak Fenchel Duality**: for every `(m, b) ∈ H.carrier`, `H.dualPenalty m ≤ b`. -/
@@ -421,7 +430,7 @@ theorem dualPenalty_le_offset (H : InfraDist X) {p : InfraPair X} (hp : p ∈ H.
     H.dualPenalty p.m ≤ p.b := by
   refine ciSup_le fun f => ?_
   have hle := H.eval_le_of_mem hp f.2
-  unfold InfraPair.eval at hle
+  rw [InfraPair.eval] at hle
   linarith
 
 theorem eval_sub_integral_le_dualPenalty (H : InfraDist X) {p : InfraPair X} (hp : p ∈ H.carrier)
@@ -493,8 +502,6 @@ noncomputable def mixPair (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1)
 theorem eval_mixPair (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1)
     (p₁ p₂ : InfraPair X) {f : X → ℝ} (hf : BoundedMeasurable f) :
     (mixPair t ht0 ht1 p₁ p₂).eval f = t * p₁.eval f + (1 - t) * p₂.eval f := by
-  unfold mixPair InfraPair.eval
-  dsimp only
   have hfin₁ : IsFiniteMeasure (ENNReal.ofReal t • p₁.m) :=
     ⟨by
       rw [smul_apply, smul_eq_mul]
@@ -503,7 +510,8 @@ theorem eval_mixPair (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1)
     ⟨by
       rw [smul_apply, smul_eq_mul]
       exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top (measure_lt_top _ _)⟩
-  rw [integral_add_measure (hf.integrable _) (hf.integrable _),
+  rw [mixPair, InfraPair.eval_mk, InfraPair.eval, InfraPair.eval,
+    integral_add_measure (hf.integrable _) (hf.integrable _),
     integral_smul_measure, integral_smul_measure,
     ENNReal.toReal_ofReal ht0, ENNReal.toReal_ofReal (sub_nonneg.2 ht1),
     smul_eq_mul, smul_eq_mul]
@@ -627,8 +635,6 @@ theorem eval_countableMixPair {LawIdx : Type} [Primcodable LawIdx]
     {f : X → ℝ} (hf : BoundedMeasurable f) :
     (countableMixPair V p).eval f =
       (∑' i, kpWeight V i * (p i).eval f) + kraftSlack V := by
-  unfold countableMixPair InfraPair.eval
-  dsimp only
   have hint_sum : Integrable f (Measure.sum fun i => twoPowNeg (V.KP i) • (p i).m) :=
     have : IsFiniteMeasure (Measure.sum fun i => twoPowNeg (V.KP i) • (p i).m) :=
       (countableMixPair V p).finite
@@ -645,9 +651,11 @@ theorem eval_countableMixPair {LawIdx : Type} [Primcodable LawIdx]
     (summable_kpWeight V).of_nonneg_of_le
       (fun i => mul_nonneg (kpWeight_nonneg V i) (p i).b_nonneg)
       (fun i => mul_le_of_le_one_right (kpWeight_nonneg V i) (hb_le i))
-  rw [integral_sum_measure hint_sum, hterm_eq, ← add_assoc, ← hsum_int'.tsum_add hsum_b]
+  rw [countableMixPair, InfraPair.eval_mk, integral_sum_measure hint_sum, hterm_eq, ← add_assoc,
+    ← hsum_int'.tsum_add hsum_b]
   congr 1
   refine tsum_congr fun i => ?_
+  rw [InfraPair.eval]
   ring
 
 /-- **Universal Infra-Prior (`universalInfraPrior V Φ`)**: countable prefix-complexity mixture over
@@ -684,7 +692,7 @@ theorem summable_kpWeight_mul_eval {LawIdx : Type} [Primcodable LawIdx]
   have hpᵢ : pᵢ ∈ (Φ i).carrier := Classical.choose_spec (Φ i).nonempty
   have hupper : (Φ i).eval f ≤ M + 1 := by
     refine ((Φ i).eval_le_of_mem hpᵢ hf).trans ?_
-    unfold InfraPair.eval
+    rw [InfraPair.eval]
     have hint_le : ∫ x, f x ∂pᵢ.m ≤ pᵢ.m.real Set.univ * M := by
       have hconst : ∫ _ : X, M ∂pᵢ.m = pᵢ.m.real Set.univ * M := by simp [smul_eq_mul]
       rw [← hconst]
@@ -694,7 +702,7 @@ theorem summable_kpWeight_mul_eval {LawIdx : Type} [Primcodable LawIdx]
     linarith [(Φ i).offset_le_one_of_unitSum (hU i) hpᵢ]
   have hlower : -(M + 1) ≤ (Φ i).eval f := by
     refine le_ciInf fun p => ?_
-    unfold InfraPair.eval
+    rw [InfraPair.eval]
     have h1 : -M ≤ p.1.m.real Set.univ * (-M) := by
       nlinarith [p.1.real_univ_le_one, p.1.real_univ_nonneg]
     have h2 : p.1.m.real Set.univ * (-M) ≤ ∫ x, f x ∂p.1.m := by
@@ -721,7 +729,7 @@ theorem summable_kpWeight_mul_pair_eval {LawIdx : Type} [Primcodable LawIdx]
     (summable_kpWeight V).of_nonneg_of_le
       (fun i => mul_nonneg (kpWeight_nonneg V i) (p i).b_nonneg)
       (fun i => mul_le_of_le_one_right (kpWeight_nonneg V i) (hb_le i))
-  exact (h1.add h2).congr fun i => by unfold InfraPair.eval; ring
+  exact (h1.add h2).congr fun i => by rw [InfraPair.eval]; ring
 
 /-- **Exact Countable Mixture Evaluation**: because choice profiles vary independently across
 `i : LawIdx`, the lower envelope of the countable sum equals the countable sum of lower envelopes:
@@ -806,6 +814,21 @@ open Classical in
 noncomputable def payoff (G : Comp) (π : Inp → Out) (u : PhysState → ℝ) (w : PhysState) : ℝ :=
   if w ∈ B.consistentSet G π then u w else 1
 
+@[simp] theorem payoff_of_mem (G : Comp) (π : Inp → Out) (u : PhysState → ℝ) {w : PhysState}
+    (hw : w ∈ B.consistentSet G π) :
+    B.payoff G π u w = u w := by
+  simp [payoff, hw]
+
+@[simp] theorem payoff_of_notMem (G : Comp) (π : Inp → Out) (u : PhysState → ℝ) {w : PhysState}
+    (hw : w ∉ B.consistentSet G π) :
+    B.payoff G π u w = 1 := by
+  simp [payoff, hw]
+
+@[simp] theorem payoff_const_one (G : Comp) (π : Inp → Out) :
+    B.payoff G π (fun _ => 1) = fun _ => 1 := by
+  funext w
+  by_cases hw : w ∈ B.consistentSet G π <;> simp [hw]
+
 theorem boundedMeasurable_payoff (G : Comp) (π : Inp → Out) {u : PhysState → ℝ}
     (hu : BoundedMeasurable u) :
     BoundedMeasurable (B.payoff G π u) := by
@@ -814,14 +837,12 @@ theorem boundedMeasurable_payoff (G : Comp) (π : Inp → Out) {u : PhysState �
   have heq : B.payoff G π u =
       (B.consistentSet G π).indicator u + (B.consistentSet G π)ᶜ.indicator (1 : PhysState → ℝ) := by
     funext w
-    unfold payoff
     by_cases hw : w ∈ B.consistentSet G π <;> simp [hw]
   refine ⟨by rw [heq]; exact (hmu.indicator hC).add (measurable_const.indicator hC.compl),
     max M 1, le_max_of_le_right zero_le_one, fun w => ?_⟩
-  unfold payoff
-  split_ifs with hw
-  · exact (hb w).trans (le_max_left M 1)
-  · simp [le_max_right M 1]
+  by_cases hw : w ∈ B.consistentSet G π
+  · simp [hw, (hb w).trans (le_max_left M 1)]
+  · simp [hw, le_max_right M 1]
 
 /-- Action of the bridge transform on a single `(m, b)` pair: restrict `m` to logically consistent
 worlds `C` and shift the refuted world mass `m.real Cᶜ` into Nirvāṇa offset `b + m.real Cᶜ`. -/
@@ -876,15 +897,13 @@ theorem eval_transformPair_eq (G : Comp) (π : Inp → Out) (p : InfraPair PhysS
       fun w => (B.consistentSet G π).indicator u w +
         (B.consistentSet G π)ᶜ.indicator (1 : PhysState → ℝ) w := by
     funext w
-    unfold payoff
     by_cases hw : w ∈ B.consistentSet G π <;> simp [hw]
   have hint1 : Integrable ((B.consistentSet G π).indicator u) p.m :=
     (hu.integrable p.m).indicator hC
   have hint2 : Integrable ((B.consistentSet G π)ᶜ.indicator (1 : PhysState → ℝ)) p.m :=
     (integrable_const (1 : ℝ)).indicator hC.compl
-  unfold transformPair InfraPair.eval
-  dsimp only
-  rw [heq, integral_add hint1 hint2, integral_indicator hC, integral_indicator_one hC.compl]
+  rw [transformPair, InfraPair.eval_mk, InfraPair.eval, heq, integral_add hint1 hint2,
+    integral_indicator hC, integral_indicator_one hC.compl]
   ring
 
 /-- **Fundamental Updateless Bridge Identity (`eval_transform_eq`)**: evaluating `u` under the
@@ -909,7 +928,7 @@ theorem nirvana_invariant {H : InfraMeasure PhysState} (hU : H.IsUnitSum)
     (G : Comp) (π : Inp → Out) :
     B.payoff G π (fun _ => 1) = (fun _ => 1) ∧
     (B.transform H G π).eval (fun _ => 1) = 1 :=
-  ⟨by funext w; simp [payoff],
+  ⟨B.payoff_const_one G π,
    (B.transform H G π).eval_const_one_of_unitSum (B.transform_isUnitSum hU G π)⟩
 
 end Bridge
@@ -949,10 +968,9 @@ theorem dominance_without_locator_cost
     have h0_le : (0 : ℝ) ≤ (Φ i).eval (fun _ => 0) :=
       le_ciInf fun p => by simp [p.1.b_nonneg]
     refine h0_le.trans ((Φ i).eval_mono BoundedMeasurable.zero hpay_bm fun w => ?_)
-    unfold Bridge.payoff
-    split_ifs
-    · exact hu0 w
-    · exact zero_le_one
+    by_cases hw : w ∈ B.consistentSet G π
+    · simp [hw, hu0 w]
+    · simp [hw]
   rw [B.eval_transform_eq (universalInfraPrior V Φ) G π hu,
     B.eval_transform_eq (Φ i_true) G π hu,
     eval_universalInfraPrior V hU hpay_bm]
@@ -1005,10 +1023,9 @@ theorem loss_bridgeTransform_universalInfraPrior
     have hle1 : (Φ i).eval (B.payoff G π u) ≤ 1 := by
       rw [← (Φ i).eval_const_one_of_unitSum (hU i)]
       refine (Φ i).eval_mono hpay_bm BoundedMeasurable.one fun w => ?_
-      unfold Bridge.payoff
-      split_ifs
-      · exact hu1 w
-      · exact le_rfl
+      by_cases hw : w ∈ B.consistentSet G π
+      · simp [hw, hu1 w]
+      · simp [hw]
     linarith
   refine ⟨heq, ?_⟩
   change kpWeight V i_true * (1 - (B.transform (Φ i_true) G π).eval u) ≤ _
@@ -1065,7 +1082,7 @@ theorem zero_copies_zero_leverage {PhysState Comp Inp Out : Type*} [MeasurableSp
   have h1 : ∀ π, B.payoff G π u = u := fun π => by
     funext w
     have hw : w ∈ B.consistentSet G π := fun inp out hex => absurd hex (hnever w inp out)
-    simp [Bridge.payoff, hw]
+    simp [hw]
   rw [h1 π₁, h1 π₂]
 
 /-- Canonical single-input causal world space `Bool × Out`: `(false, _)` means no copy of `G`
@@ -1107,7 +1124,7 @@ theorem causalExistenceInfra_isUnitSum (Inp Out : Type*) [MeasurableSpace Out]
     (causalExistenceInfra Inp Out inp₀ o_abs p_exist hp0 hp1).IsUnitSum := by
   rintro _ ⟨g, rfl⟩
   rw [← InfraPair.eval_const_one, InfraDist.eval_mixPair p_exist hp0 hp1 _ _ BoundedMeasurable.one]
-  simp [InfraPair.dirac, InfraPair.eval]
+  simp
 
 /-- **Existence-Weighted Leverage (`existence_weighted_leverage`)**:
 Under `causalExistenceInfra`, logical refutation sends every `g` with `g inp₀ ≠ π inp₀` to Nirvāṇa
@@ -1160,13 +1177,12 @@ theorem existence_weighted_leverage {Inp Out : Type*} [MeasurableSpace Out]
         (1 - p_exist) * u_abs +
           p_exist * (if π inp₀ = g inp₀ then payoff (g inp₀) else 1) := by
       intro g
-      rw [InfraDist.eval_mixPair p_exist hp0 hp1 _ _ hbp]
-      simp only [InfraPair.dirac, InfraPair.eval, add_zero, integral_dirac]
+      rw [InfraDist.eval_mixPair p_exist hp0 hp1 _ _ hbp,
+        InfraPair.eval_dirac, InfraPair.eval_dirac]
       have h1 : B.payoff () π u (false, o_abs) = u_abs := by
-        simp [Bridge.payoff, hfalse_cons, u]
+        simp [hfalse_cons, u]
       have h2 : B.payoff () π u (true, g inp₀) =
           if π inp₀ = g inp₀ then payoff (g inp₀) else 1 := by
-        unfold Bridge.payoff
         by_cases h : π inp₀ = g inp₀
         · have hc : (true, g inp₀) ∈ B.consistentSet () π := (htrue_cons _).2 h
           simp [hc, h, u]
@@ -1191,6 +1207,81 @@ theorem existence_weighted_leverage {Inp Out : Type*} [MeasurableSpace Out]
   rw [heval π₁, heval π₂]
   ring
 
+/-- Any world `w_spam` realizing every output of `G` at `inp₀` is logically inconsistent with
+every policy `π`. -/
+theorem Bridge.notMem_consistentSet_of_exhaustive {PhysState Comp Inp Out : Type*}
+    [MeasurableSpace PhysState] [Nontrivial Out]
+    (B : Bridge PhysState Comp Inp Out) (G : Comp) (inp₀ : Inp) (w_spam : PhysState)
+    (hspam : ∀ out : Out, B.executes w_spam G inp₀ out) (π : Inp → Out) :
+    w_spam ∉ B.consistentSet G π := by
+  intro hcons
+  obtain ⟨o₁, o₂, hne⟩ := exists_pair_ne Out
+  have h1 : π inp₀ = o₁ := hcons inp₀ o₁ (hspam o₁)
+  have h2 : π inp₀ = o₂ := hcons inp₀ o₂ (hspam o₂)
+  exact hne (h1.symm.trans h2)
+
+/-- Under the bridge transform, a Dirac world realizing every output of `G` at `inp₀` collapses to
+Nirvāṇa expectation `1` for every bounded measurable utility `u`. -/
+theorem Bridge.eval_transform_dirac_of_exhaustive {PhysState Comp Inp Out : Type*}
+    [MeasurableSpace PhysState] [Nontrivial Out]
+    (B : Bridge PhysState Comp Inp Out) (G : Comp) (inp₀ : Inp) (w_spam : PhysState)
+    (hspam : ∀ out : Out, B.executes w_spam G inp₀ out) (π : Inp → Out)
+    {u : PhysState → ℝ} (hu : BoundedMeasurable u) :
+    (B.transform (InfraDist.singleton (InfraPair.dirac w_spam)) G π).eval u = 1 := by
+  have hnot_cons := B.notMem_consistentSet_of_exhaustive G inp₀ w_spam hspam π
+  rw [B.eval_transform_eq _ G π hu, InfraDist.eval_singleton,
+    ← B.eval_transformPair_eq G π (InfraPair.dirac w_spam) hu,
+    Bridge.transformPair, InfraPair.eval_mk]
+  have hC := B.measurableSet_consistent G π
+  have hC0 : Measure.dirac w_spam (B.consistentSet G π) = 0 := by
+    rw [Measure.dirac_apply' w_spam hC, Set.indicator_of_notMem hnot_cons]
+  have hCc1 : (Measure.dirac w_spam).real (B.consistentSet G π)ᶜ = 1 := by
+    rw [measureReal_def, Measure.dirac_apply' w_spam hC.compl,
+      Set.indicator_of_mem hnot_cons, Pi.one_apply, ENNReal.toReal_one]
+  have hrest0 : (Measure.dirac w_spam).restrict (B.consistentSet G π) = 0 :=
+    Measure.restrict_eq_zero.2 hC0
+  simp [hrest0, hCc1]
+
+/-- Mixing any physical infra-hypothesis `H` with an exhaustive copy-pumped world `w_spam` shifts
+every bridge-transformed expectation linearly toward Nirvāṇa `1` by `+ p_spam`. -/
+theorem Bridge.eval_transform_pumped_eq {PhysState Comp Inp Out : Type*}
+    [MeasurableSpace PhysState] [Nontrivial Out]
+    (B : Bridge PhysState Comp Inp Out) (G : Comp) (inp₀ : Inp) (w_spam : PhysState)
+    (hspam : ∀ out : Out, B.executes w_spam G inp₀ out)
+    (H : InfraMeasure PhysState) {p_spam : ℝ} (hp0 : 0 ≤ p_spam) (hp1 : p_spam ≤ 1)
+    (π : Inp → Out) {u : PhysState → ℝ} (hu : BoundedMeasurable u) :
+    (B.transform
+        (H.mix (InfraDist.singleton (InfraPair.dirac w_spam))
+          (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π).eval u =
+      (1 - p_spam) * (B.transform H G π).eval u + p_spam := by
+  let H_spam := InfraDist.singleton (InfraPair.dirac w_spam)
+  have hbp := B.boundedMeasurable_payoff G π hu
+  rw [B.eval_transform_eq _ G π hu,
+    InfraDist.eval_mix H H_spam (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0) hbp,
+    ← B.eval_transform_eq H G π hu,
+    ← B.eval_transform_eq H_spam G π hu,
+    B.eval_transform_dirac_of_exhaustive G inp₀ w_spam hspam π hu]
+  ring
+
+/-- Mixing `H` with an exhaustive copy-pumped world `w_spam` scales strategic policy differences by
+`1 - p_spam` with zero distortion. -/
+theorem Bridge.eval_transform_pumped_sub_eq {PhysState Comp Inp Out : Type*}
+    [MeasurableSpace PhysState] [Nontrivial Out]
+    (B : Bridge PhysState Comp Inp Out) (G : Comp) (inp₀ : Inp) (w_spam : PhysState)
+    (hspam : ∀ out : Out, B.executes w_spam G inp₀ out)
+    (H : InfraMeasure PhysState) {p_spam : ℝ} (hp0 : 0 ≤ p_spam) (hp1 : p_spam ≤ 1)
+    (π₁ π₂ : Inp → Out) {u : PhysState → ℝ} (hu : BoundedMeasurable u) :
+    (B.transform
+        (H.mix (InfraDist.singleton (InfraPair.dirac w_spam))
+          (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π₁).eval u -
+      (B.transform
+        (H.mix (InfraDist.singleton (InfraPair.dirac w_spam))
+          (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π₂).eval u =
+      (1 - p_spam) * ((B.transform H G π₁).eval u - (B.transform H G π₂).eval u) := by
+  rw [B.eval_transform_pumped_eq G inp₀ w_spam hspam H hp0 hp1 π₁ hu,
+    B.eval_transform_pumped_eq G inp₀ w_spam hspam H hp0 hp1 π₂ hu]
+  ring
+
 /-- **Exhaustive Multiplicity Pumping Has Zero Leverage (`pumping_zero_leverage`)**:
 If an adversarial or Bubble-Chamber world `w_spam` executes copies of `G` at `inp₀` realizing *every*
 possible output `out : Out` (`[Nontrivial Out]`), then `w_spam` is logically inconsistent with
@@ -1211,45 +1302,11 @@ theorem pumping_zero_leverage {PhysState Comp Inp Out : Type*} [MeasurableSpace 
         (B.transform
           (H.mix (InfraDist.singleton (InfraPair.dirac w_spam))
             (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π₂).eval u =
-      (1 - p_spam) * ((B.transform H G π₁).eval u - (B.transform H G π₂).eval u)) := by
-  have hnot_cons : ∀ π : Inp → Out, w_spam ∉ B.consistentSet G π := by
-    intro π hcons
-    obtain ⟨o₁, o₂, hne⟩ := exists_pair_ne Out
-    have h1 : π inp₀ = o₁ := hcons inp₀ o₁ (hspam o₁)
-    have h2 : π inp₀ = o₂ := hcons inp₀ o₂ (hspam o₂)
-    exact hne (h1.symm.trans h2)
-  have hsing : ∀ (π : Inp → Out) {u : PhysState → ℝ}, BoundedMeasurable u →
-      (B.transform (InfraDist.singleton (InfraPair.dirac w_spam)) G π).eval u = 1 := by
-    intro π u hu
-    rw [B.eval_transform_eq _ G π hu, InfraDist.eval_singleton,
-      ← B.eval_transformPair_eq G π (InfraPair.dirac w_spam) hu]
-    unfold Bridge.transformPair InfraPair.dirac InfraPair.eval
-    dsimp only
-    have hC := B.measurableSet_consistent G π
-    have hC0 : Measure.dirac w_spam (B.consistentSet G π) = 0 := by
-      rw [Measure.dirac_apply' w_spam hC, Set.indicator_of_notMem (hnot_cons π)]
-    have hCc1 : (Measure.dirac w_spam).real (B.consistentSet G π)ᶜ = 1 := by
-      rw [measureReal_def, Measure.dirac_apply' w_spam hC.compl,
-        Set.indicator_of_mem (hnot_cons π), Pi.one_apply, ENNReal.toReal_one]
-    have hrest0 : (Measure.dirac w_spam).restrict (B.consistentSet G π) = 0 :=
-      Measure.restrict_eq_zero.2 hC0
-    rw [hrest0, integral_zero_measure, hCc1]
-    ring
-  refine ⟨hnot_cons, hsing, fun H {p_spam} hp0 hp1 π₁ π₂ {u} hu => ?_⟩
-  let H_spam := InfraDist.singleton (InfraPair.dirac w_spam)
-  have heq : ∀ π : Inp → Out,
-      (B.transform (H.mix H_spam (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0)) G π).eval u =
-      (1 - p_spam) * (B.transform H G π).eval u + p_spam := by
-    intro π
-    have hbp := B.boundedMeasurable_payoff G π hu
-    rw [B.eval_transform_eq _ G π hu,
-      InfraDist.eval_mix H H_spam (1 - p_spam) (sub_nonneg.2 hp1) (sub_le_self 1 hp0) hbp,
-      ← B.eval_transform_eq H G π hu,
-      ← B.eval_transform_eq H_spam G π hu,
-      hsing π hu]
-    ring
-  rw [heq π₁, heq π₂]
-  ring
+      (1 - p_spam) * ((B.transform H G π₁).eval u - (B.transform H G π₂).eval u)) :=
+  ⟨B.notMem_consistentSet_of_exhaustive G inp₀ w_spam hspam,
+   fun π {_} hu => B.eval_transform_dirac_of_exhaustive G inp₀ w_spam hspam π hu,
+   fun H {_} hp0 hp1 π₁ π₂ {_} hu =>
+     B.eval_transform_pumped_sub_eq G inp₀ w_spam hspam H hp0 hp1 π₁ π₂ hu⟩
 
 theorem finset_sum_measure_apply {ι α : Type*} [MeasurableSpace α]
     (s : Finset ι) (μ : ι → Measure α) (t : Set α) :
@@ -1362,11 +1419,9 @@ theorem stochastic_spam_leverage_decay (N : ℕ) {Inp Out : Type*} [Fintype Out]
     intro f π hf
     have hbp := B.boundedMeasurable_payoff () π hf
     rw [B.eval_transform_eq H () π hf]
-    unfold H noisyCopiesInfra
-    rw [InfraDist.eval_singleton]
-    unfold InfraPair.eval finUniformMeasure
-    dsimp only
-    rw [add_zero, integral_finset_sum_dirac Finset.univ hc_ne_top hbp, hc_toReal]
+    rw [show H = noisyCopiesInfra N Out from rfl, noisyCopiesInfra, InfraDist.eval_singleton,
+      InfraPair.eval_mk, finUniformMeasure, add_zero,
+      integral_finset_sum_dirac Finset.univ hc_ne_top hbp, hc_toReal]
     have hsum_one : ∑ _ω : Fin N → Out, (Fintype.card Out : ℝ)⁻¹ ^ N = 1 := by
       rw [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
         nsmul_eq_mul, Nat.cast_pow, ← mul_pow,
@@ -1386,10 +1441,10 @@ theorem stochastic_spam_leverage_decay (N : ℕ) {Inp Out : Type*} [Fintype Out]
         (Fintype.card Out : ℝ)⁻¹ ^ N * (1 - f (fun _ => π inp₀)) := by
       rw [Finset.sum_eq_single (fun _ => π inp₀)]
       · have hc : (fun _ : Fin N => π inp₀) ∈ B.consistentSet () π := (hcons_iff π _).2 rfl
-        simp [Bridge.payoff, hc]
+        simp [hc]
       · intro ω _ hne
         have hnc : ω ∉ B.consistentSet () π := fun hm => hne ((hcons_iff π ω).1 hm)
-        simp [Bridge.payoff, hnc]
+        simp [hnc]
       · intro hmem
         exact absurd (Finset.mem_univ _) hmem
     linarith
@@ -1458,14 +1513,19 @@ noncomputable def canonicalNewcomb : NewcombProblem where
   bonus_lt_boxB := by norm_num
   sum_le_one := by norm_num
 
+/-- Holding the predictor's state `pred` fixed, two-boxing strictly beats one-boxing whenever
+`0 < N.bonus`. -/
+theorem newcomb_cdt_oneBox_lt_twoBox (N : NewcombProblem) (pred : Bool) (hpos : 0 < N.bonus) :
+    N.payoff pred true < N.payoff pred false := by
+  cases pred <;> (simp [NewcombProblem.payoff]; linarith)
+
 /-- **Naive Fixed-Prediction / CDT Dominance (`newcomb_cdt_pointwise_twoBox`)**:
 Holding the predictor's state `pred : Bool` fixed, two-boxing (`act = false`) beats one-boxing
 (`act = true`) by `+ N.bonus` in **every** state `pred ∈ {true, false}`. -/
 theorem newcomb_cdt_pointwise_twoBox (N : NewcombProblem) (pred : Bool) :
     N.payoff pred false - N.payoff pred true = N.bonus ∧
-    (0 < N.bonus → N.payoff pred true < N.payoff pred false) := by
-  cases pred <;> refine ⟨by simp [NewcombProblem.payoff], fun hpos => ?_⟩ <;>
-    (simp [NewcombProblem.payoff]; linarith)
+    (0 < N.bonus → N.payoff pred true < N.payoff pred false) :=
+  ⟨by cases pred <;> simp [NewcombProblem.payoff], newcomb_cdt_oneBox_lt_twoBox N pred⟩
 
 /-- Physicalist Newcomb bridge on `Bool × Bool`: world state `(pred, act)` runs `G` both inside the
 predictor (output `pred`) and inside the agent (output `act`). -/
@@ -1483,10 +1543,10 @@ noncomputable def newcombInfraDist : InfraMeasure (Bool × Bool) where
 theorem newcombInfraDist_isUnitSum : newcombInfraDist.IsUnitSum := by
   intro p hp
   rcases hp with rfl | hp
-  · simp [InfraPair.dirac]
+  · simp
   · rw [Set.mem_singleton_iff] at hp
     subst hp
-    simp [InfraPair.dirac]
+    simp
 
 theorem eval_pair_eq_min {X : Type*} [MeasurableSpace X] (p₁ p₂ : InfraPair X) (f : X → ℝ) :
     (⟨{p₁, p₂}, ⟨p₁, Set.mem_insert _ _⟩⟩ : InfraDist X).eval f =
@@ -1509,6 +1569,75 @@ theorem eval_pair_eq_min {X : Type*} [MeasurableSpace X] (p₁ p₂ : InfraPair 
       subst hq
       exact min_le_right _ _
 
+private theorem mem_newcombBridge_consistentSet_diag (b : Bool) (π : Unit → Bool) :
+    (b, b) ∈ newcombBridge.consistentSet () π ↔ π () = b := by
+  constructor
+  · intro h
+    exact h () b (Or.inl rfl)
+  · intro h inp out hout
+    cases inp
+    rcases hout with rfl | rfl <;> exact h
+
+private theorem boundedMeasurable_newcombPayoff (N : NewcombProblem) :
+    BoundedMeasurable (fun w : Bool × Bool => N.payoff w.1 w.2) :=
+  BoundedMeasurable.of_unitInterval
+    (fun _ _ => (Set.toFinite _).measurableSet)
+    (fun w => (N.payoff_bounds w.1 w.2).1)
+    (fun w => (N.payoff_bounds w.1 w.2).2)
+
+/-- Updateless physicalist bridge evaluation of one-boxing (`fun _ => true`) equals `N.boxB`. -/
+theorem newcomb_udt_eval_oneBox (N : NewcombProblem) :
+    (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval
+        (fun w => N.payoff w.1 w.2) = N.boxB := by
+  rw [newcombBridge.eval_transform_eq newcombInfraDist () _ (boundedMeasurable_newcombPayoff N),
+    newcombInfraDist, eval_pair_eq_min]
+  have hc1 : (true, true) ∈ newcombBridge.consistentSet () (fun _ => true) :=
+    (mem_newcombBridge_consistentSet_diag true _).2 rfl
+  have hc2 : (false, false) ∉ newcombBridge.consistentSet () (fun _ => true) := by
+    rw [mem_newcombBridge_consistentSet_diag]; decide
+  simp only [InfraPair.eval_dirac, Bridge.payoff_of_mem _ _ _ _ hc1,
+    Bridge.payoff_of_notMem _ _ _ _ hc2, NewcombProblem.payoff, ite_true, add_zero]
+  have hle : N.boxB ≤ 1 := by linarith [N.bonus_nonneg, N.sum_le_one]
+  exact min_eq_left hle
+
+/-- Updateless physicalist bridge evaluation of two-boxing (`fun _ => false`) equals `N.bonus`. -/
+theorem newcomb_udt_eval_twoBox (N : NewcombProblem) :
+    (newcombBridge.transform newcombInfraDist () (fun _ => false)).eval
+        (fun w => N.payoff w.1 w.2) = N.bonus := by
+  rw [newcombBridge.eval_transform_eq newcombInfraDist () _ (boundedMeasurable_newcombPayoff N),
+    newcombInfraDist, eval_pair_eq_min]
+  have hc1 : (true, true) ∉ newcombBridge.consistentSet () (fun _ => false) := by
+    rw [mem_newcombBridge_consistentSet_diag]; decide
+  have hc2 : (false, false) ∈ newcombBridge.consistentSet () (fun _ => false) :=
+    (mem_newcombBridge_consistentSet_diag false _).2 rfl
+  simp only [InfraPair.eval_dirac, Bridge.payoff_of_notMem _ _ _ _ hc1,
+    Bridge.payoff_of_mem _ _ _ _ hc2, NewcombProblem.payoff, Bool.false_eq_true, ite_false,
+    zero_add]
+  have hbox0 : 0 ≤ N.boxB := le_trans N.bonus_nonneg N.bonus_lt_boxB.le
+  have hle : N.bonus ≤ 1 := by linarith [N.sum_le_one, hbox0]
+  exact min_eq_right hle
+
+/-- Under `newcombBridge`, one-boxing strictly beats two-boxing. -/
+theorem newcomb_udt_twoBox_lt_oneBox (N : NewcombProblem) :
+    (newcombBridge.transform newcombInfraDist () (fun _ => false)).eval
+        (fun w => N.payoff w.1 w.2) <
+      (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval
+        (fun w => N.payoff w.1 w.2) := by
+  rw [newcomb_udt_eval_twoBox, newcomb_udt_eval_oneBox]
+  exact N.bonus_lt_boxB
+
+/-- Under `newcombBridge`, one-boxing globally maximizes expected utility over all policies. -/
+theorem newcomb_udt_le_oneBox (N : NewcombProblem) (π : Unit → Bool) :
+    (newcombBridge.transform newcombInfraDist () π).eval (fun w => N.payoff w.1 w.2) ≤
+      (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval
+        (fun w => N.payoff w.1 w.2) := by
+  cases hπ : π ()
+  · have hπ_eq : π = fun _ => false := by funext x; cases x; exact hπ
+    rw [hπ_eq]
+    exact (newcomb_udt_twoBox_lt_oneBox N).le
+  · have hπ_eq : π = fun _ => true := by funext x; cases x; exact hπ
+    rw [hπ_eq]
+
 /-- **Updateless Physicalist (`UDT`) Optimality (`newcomb_udt_oneBox_optimal`)**:
 Under `newcombBridge.transform newcombInfraDist`, off-diagonal counterfactuals are logically refuted
 and receive Nirvāṇa `1`, evaluating one-boxing (`fun _ => true`) to `N.boxB` and two-boxing
@@ -1522,54 +1651,9 @@ theorem newcomb_udt_oneBox_optimal (N : NewcombProblem) :
       (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval u ∧
     (∀ π : Unit → Bool,
       (newcombBridge.transform newcombInfraDist () π).eval u ≤
-        (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval u) := by
-  intro u
-  have hu : BoundedMeasurable u :=
-    BoundedMeasurable.of_unitInterval
-      (fun _ _ => (Set.toFinite _).measurableSet)
-      (fun w => (N.payoff_bounds w.1 w.2).1)
-      (fun w => (N.payoff_bounds w.1 w.2).2)
-  have hcons_diag : ∀ b : Bool, ∀ π : Unit → Bool,
-      (b, b) ∈ newcombBridge.consistentSet () π ↔ π () = b := by
-    intro b π
-    constructor
-    · intro h
-      exact h () b (Or.inl rfl)
-    · intro h inp out hout
-      cases inp
-      rcases hout with rfl | rfl <;> exact h
-  have hone : (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval u = N.boxB := by
-    rw [newcombBridge.eval_transform_eq newcombInfraDist () _ hu]
-    unfold newcombInfraDist
-    rw [eval_pair_eq_min]
-    have hc1 : (true, true) ∈ newcombBridge.consistentSet () (fun _ => true) :=
-      (hcons_diag true _).2 rfl
-    have hc2 : (false, false) ∉ newcombBridge.consistentSet () (fun _ => true) := by
-      rw [hcons_diag]; decide
-    simp only [InfraPair.dirac, InfraPair.eval, add_zero, integral_dirac, Bridge.payoff,
-      hc1, hc2, ite_true, ite_false, u, NewcombProblem.payoff]
-    have hle : N.boxB ≤ 1 := by linarith [N.bonus_nonneg, N.sum_le_one]
-    simpa using min_eq_left hle
-  have htwo : (newcombBridge.transform newcombInfraDist () (fun _ => false)).eval u = N.bonus := by
-    rw [newcombBridge.eval_transform_eq newcombInfraDist () _ hu]
-    unfold newcombInfraDist
-    rw [eval_pair_eq_min]
-    have hc1 : (true, true) ∉ newcombBridge.consistentSet () (fun _ => false) := by
-      rw [hcons_diag]; decide
-    have hc2 : (false, false) ∈ newcombBridge.consistentSet () (fun _ => false) :=
-      (hcons_diag false _).2 rfl
-    simp only [InfraPair.dirac, InfraPair.eval, add_zero, integral_dirac, Bridge.payoff,
-      hc1, hc2, ite_true, ite_false, u, NewcombProblem.payoff]
-    have hbox0 : 0 ≤ N.boxB := le_trans N.bonus_nonneg N.bonus_lt_boxB.le
-    have hle : N.bonus ≤ 1 := by linarith [N.sum_le_one, hbox0]
-    simpa using min_eq_right hle
-  refine ⟨hone, htwo, by rw [hone, htwo]; exact N.bonus_lt_boxB, fun π => ?_⟩
-  cases hπ : π ()
-  · have hπ_eq : π = fun _ => false := by funext x; cases x; exact hπ
-    rw [hπ_eq, htwo, hone]
-    exact N.bonus_lt_boxB.le
-  · have hπ_eq : π = fun _ => true := by funext x; cases x; exact hπ
-    rw [hπ_eq]
+        (newcombBridge.transform newcombInfraDist () (fun _ => true)).eval u) :=
+  ⟨newcomb_udt_eval_oneBox N, newcomb_udt_eval_twoBox N,
+   newcomb_udt_twoBox_lt_oneBox N, newcomb_udt_le_oneBox N⟩
 
 /-- Non-vacuous concrete numerical check on `canonicalNewcomb`: CDT strictly prefers two-boxing in
 every state (`+1/6`), whereas `bridgeTransform` strictly prefers one-boxing (`2/3 > 1/6`). -/
@@ -1578,11 +1662,10 @@ theorem canonicalNewcomb_nonvacuous :
     (newcombBridge.transform newcombInfraDist ()
         (fun _ => false)).eval (fun w => canonicalNewcomb.payoff w.1 w.2) = 1 / 6 ∧
     (newcombBridge.transform newcombInfraDist ()
-        (fun _ => true)).eval (fun w => canonicalNewcomb.payoff w.1 w.2) = 2 / 3 := by
-  have hopt := newcomb_udt_oneBox_optimal canonicalNewcomb
-  refine ⟨fun pred => (newcomb_cdt_pointwise_twoBox canonicalNewcomb pred).2
-      (by simp [canonicalNewcomb]),
-    hopt.2.1, hopt.1⟩
+        (fun _ => true)).eval (fun w => canonicalNewcomb.payoff w.1 w.2) = 2 / 3 :=
+  ⟨fun pred => newcomb_cdt_oneBox_lt_twoBox canonicalNewcomb pred (by simp [canonicalNewcomb]),
+   newcomb_udt_eval_twoBox canonicalNewcomb,
+   newcomb_udt_eval_oneBox canonicalNewcomb⟩
 
 end NewcombLike
 
@@ -1632,7 +1715,6 @@ theorem ofSolomonoffSupport_scale_invariant {W O Inp Out : Type*} [MeasurableSpa
   have hcons : w ∈ (Bridge.ofSolomonoffSupport b_scaled runs hmeas_scaled).consistentSet () π ↔
       w ∈ (Bridge.ofSolomonoffSupport b runs hmeas).consistentSet () π := by
     simp [Bridge.consistentSet, Bridge.Consistent, Bridge.ofSolomonoffSupport, b_scaled, hmult w]
-  unfold Bridge.payoff
   by_cases hw : w ∈ (Bridge.ofSolomonoffSupport b runs hmeas).consistentSet () π
   · simp [hw, hcons.2 hw]
   · have hnw : w ∉ (Bridge.ofSolomonoffSupport b_scaled runs hmeas_scaled).consistentSet () π :=
@@ -1680,8 +1762,8 @@ theorem sia_pumping_vs_infra_immunity :
     fun attr π => ?_, fun π₁ π₂ u => ?_⟩
   · rw [SOA.Stream.Example.prior_real, SOA.Stream.Example.address_real]
     norm_num
-  · exact (pumping_zero_leverage marivenPumpedSpamBridge () () (attr, true)
-      (fun _ => rfl)).1 π
+  · exact marivenPumpedSpamBridge.notMem_consistentSet_of_exhaustive () () (attr, true)
+      (fun _ => rfl) π
   · have hu : BoundedMeasurable u := by
       refine ⟨fun _ _ => (Set.toFinite _).measurableSet,
         Finset.univ.sup' Finset.univ_nonempty (fun w => |u w|),
@@ -1694,16 +1776,15 @@ theorem sia_pumping_vs_infra_immunity :
       cases dup
       · exact ⟨fun _ => rfl, fun _ _ _ hex => by cases hex⟩
       · refine ⟨fun hc => absurd hc ?_, fun h => by cases h⟩
-        exact (pumping_zero_leverage marivenPumpedSpamBridge () () (attr, true) (fun _ => rfl)).1 π
+        exact marivenPumpedSpamBridge.notMem_consistentSet_of_exhaustive () () (attr, true)
+          (fun _ => rfl) π
     rw [marivenPumpedSpamBridge.eval_transform_eq marivenPumpedInfra () π₁ hu,
       marivenPumpedSpamBridge.eval_transform_eq marivenPumpedInfra () π₂ hu]
     congr 1
     funext w
-    unfold Bridge.payoff
-    rw [show (w ∈ marivenPumpedSpamBridge.consistentSet () π₁) = (w.2 = false) from
-        propext (hcons_iff π₁ w),
-      show (w ∈ marivenPumpedSpamBridge.consistentSet () π₂) = (w.2 = false) from
-        propext (hcons_iff π₂ w)]
+    by_cases hw : w.2 = false
+    · simp [(hcons_iff π₁ w).2 hw, (hcons_iff π₂ w).2 hw]
+    · simp [mt (hcons_iff π₁ w).1 hw, mt (hcons_iff π₂ w).1 hw]
 
 end AnthropicBridgeComparison
 

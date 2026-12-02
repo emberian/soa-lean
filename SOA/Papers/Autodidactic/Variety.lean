@@ -1,7 +1,24 @@
-import Mathlib
+import Mathlib.Analysis.SpecificLimits.Basic
+import Mathlib.Analysis.SpecificLimits.Normed
+import Mathlib.Combinatorics.SimpleGraph.Metric
+import Mathlib.Data.Finset.Powerset
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Data.Fintype.Card
+import Mathlib.Data.Fintype.Powerset
+import Mathlib.Data.Nat.Choose.Basic
+import Mathlib.Data.Sym.Card
+import Mathlib.Data.Sym.Sym2
+import Mathlib.SetTheory.Cardinal.Finite
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Tauto
 import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Tactic
-import SOA.Bounded.TimeBoundedMDL
+import SOA.Bounded.SophisticationDepth
 
 set_option autoImplicit false
 
@@ -114,13 +131,13 @@ noncomputable def distinguishability (i j : V) : ℝ := (distIndex G i j : ℝ)�
 noncomputable def variety {N : ℕ} (G : SimpleGraph (Fin N)) : ℝ :=
   ∑ p ∈ univ.filter (fun p : Fin N × Fin N => p.1 < p.2), distinguishability G p.1 p.2
 
-theorem nbhd_zero (i : V) : nbhd G i 0 = {i} := by
+@[simp] theorem nbhd_zero (i : V) : nbhd G i 0 = {i} := by
   ext j
   change G.edist i j ≤ ((0 : ℕ) : ℕ∞) ↔ j ∈ ({i} : Set V)
   rw [Nat.cast_zero, nonpos_iff_eq_zero, SimpleGraph.edist_eq_zero_iff, Set.mem_singleton_iff,
     eq_comm]
 
-theorem mem_nbhd_zero_iff {i j : V} : j ∈ nbhd G i 0 ↔ j = i := by
+@[simp] theorem mem_nbhd_zero_iff {i j : V} : j ∈ nbhd G i 0 ↔ j = i := by
   rw [nbhd_zero, Set.mem_singleton_iff]
 
 theorem nbhd_one [DecidableEq V] (i : V) : nbhd G i 1 = {j | j = i ∨ G.Adj i j} := by
@@ -348,10 +365,6 @@ theorem variety_example6_eq_max : variety example6 = (6 : ℕ).choose 2 :=
   (variety_eq_max_iff example6).2 example6_distinguishable
 
 end Example
-
-end SOA.Papers.Autodidactic
-
-namespace SOA.Papers.Autodidactic
 
 /-! ### Asymptotic maximal variety: `Tendsto maxVarietyFraction atTop (𝓝 1)` -/
 
@@ -1041,7 +1054,7 @@ private theorem sum_range_sub_succ (N : ℕ) :
       funext i; dsimp only [Function.comp_apply]; omega
     rw [hfn, ih, Nat.choose_succ_succ, Nat.choose_one_right, add_comm]
 
-theorem length_pairsLtList (N : ℕ) : (pairsLtList N).length = N.choose 2 := by
+@[simp] theorem length_pairsLtList (N : ℕ) : (pairsLtList N).length = N.choose 2 := by
   unfold pairsLtList
   rw [List.length_flatMap]
   have h1 : (List.map (fun i : Fin N =>
@@ -1058,7 +1071,7 @@ open Classical in
 noncomputable def encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) : List Bool :=
   (pairsLtList N).map fun p => decide (G.Adj p.1 p.2)
 
-theorem length_encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) :
+@[simp] theorem length_encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) :
     (encodeGraph G).length = N.choose 2 := by
   simp [encodeGraph, length_pairsLtList]
 
@@ -1088,7 +1101,7 @@ Kolmogorov complexity budget `B` (`if KP(encodeGraph G) ≤ B then variety G els
 
 Note: this functional is *complexity-budgeted variety* (`variety` restricted to descriptions of
 length `≤ B`), distinct from Koppel–Mota two-part sophistication (`soph` / `timeSoph` in
-`SOA.Bounded.TimeBoundedMDL`), which measures the length of the minimal *total* model half of a
+`SOA.Bounded.SophisticationDepth`), which measures the length of the minimal *total* model half of a
 two-part code. -/
 noncomputable def sophisticatedVariety (V : PrefixMachine (List Bool)) (B : ℕ) {N : ℕ}
     (G : SimpleGraph (Fin N)) : ℝ :=
@@ -1118,46 +1131,87 @@ theorem card_compressible_graphs_lt (V : PrefixMachine (List Bool)) (d N : ℕ) 
   rw [← hcard_eq]
   exact (Finset.card_le_card hsub).trans_lt (V.card_filter_KP_add_lt (N.choose 2) d)
 
+/-- Generic fraction lower bound on `SimpleGraph (Fin N)` when the complement has `< 2^{N.choose 2 - d}`
+graphs. -/
+private theorem graph_fraction_ge_of_compl_card_lt {N d : ℕ}
+    {P : SimpleGraph (Fin N) → Prop} [DecidablePred P]
+    (hbad : (univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card < 2 ^ (N.choose 2 - d)) :
+    1 - (2 : ℝ)⁻¹ ^ d ≤
+      (((univ.filter P).card : ℝ) / (Fintype.card (SimpleGraph (Fin N)) : ℝ)) := by
+  have hsplit := Finset.card_filter_add_card_filter_not (s := (univ : Finset (SimpleGraph (Fin N))))
+    (p := P)
+  rw [card_univ] at hsplit
+  have hcomp : ((univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card : ℝ) ≤
+      (2 : ℝ) ^ N.choose 2 * (2 : ℝ)⁻¹ ^ d := by
+    rcases le_or_gt d (N.choose 2) with hd | hd
+    · have hlt : ((univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card : ℝ) ≤
+          (2 : ℝ) ^ (N.choose 2 - d) := by
+        exact_mod_cast hbad.le
+      refine hlt.trans_eq ?_
+      obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le hd
+      rw [hm, Nat.add_sub_cancel_left, pow_add, mul_comm ((2 : ℝ) ^ d), mul_assoc,
+        ← mul_pow, mul_inv_cancel₀ (by norm_num), one_pow, mul_one]
+    · rw [Nat.sub_eq_zero_of_le hd.le, pow_zero, Nat.lt_one_iff] at hbad
+      rw [hbad, Nat.cast_zero]
+      positivity
+  have hpos : (0 : ℝ) < Fintype.card (SimpleGraph (Fin N)) := by
+    rw [card_simpleGraph_fin]; positivity
+  rw [le_div_iff₀ hpos, card_simpleGraph_fin, Nat.cast_pow, Nat.cast_ofNat, sub_mul, one_mul]
+  have hcast : ((univ.filter P).card : ℝ) +
+      ((univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card : ℝ) =
+      (2 : ℝ) ^ N.choose 2 := by
+    rw [card_simpleGraph_fin] at hsplit
+    exact_mod_cast hsplit
+  linarith
+
+open Classical in
+/-- Generic asymptotic intersection bound combining `tendsto_maxVarietyFraction_one` with any graph
+property holding on at least `1 - 2^{-d}` of `SimpleGraph (Fin N)`. -/
+private theorem eventually_maxVariety_and_fraction_gt {d : ℕ} (_hd : 1 ≤ d)
+    (P : ∀ N : ℕ, SimpleGraph (Fin N) → Prop) [∀ N, DecidablePred (P N)]
+    (hP : ∀ N : ℕ, 1 - (2 : ℝ)⁻¹ ^ d ≤
+      (((univ.filter (P N)).card : ℝ) / (Fintype.card (SimpleGraph (Fin N)) : ℝ))) :
+    ∀ᶠ N in atTop,
+      1 - 2 * (2 : ℝ)⁻¹ ^ d <
+        (((univ.filter fun G : SimpleGraph (Fin N) =>
+            variety G = N.choose 2 ∧ P N G).card : ℝ) /
+          (Fintype.card (SimpleGraph (Fin N)) : ℝ)) := by
+  have hε : (0 : ℝ) < (2 : ℝ)⁻¹ ^ d := by positivity
+  have hlim : ∀ᶠ N in atTop, 1 - (2 : ℝ)⁻¹ ^ d < maxVarietyFraction N :=
+    (tendsto_order.1 tendsto_maxVarietyFraction_one).1 (1 - (2 : ℝ)⁻¹ ^ d) (by linarith)
+  filter_upwards [hlim] with N hN
+  set A := univ.filter fun G : SimpleGraph (Fin N) => variety G = N.choose 2
+  set B := univ.filter (P N)
+  have hinter : A ∩ B = univ.filter fun G : SimpleGraph (Fin N) =>
+      variety G = N.choose 2 ∧ P N G := by
+    ext G; simp [A, B]
+  have hcard_u : (A ∪ B).card ≤ Fintype.card (SimpleGraph (Fin N)) := by
+    rw [← card_univ]; exact Finset.card_le_card (Finset.subset_univ _)
+  have hmod := Finset.card_union_add_card_inter A B
+  have hpos : (0 : ℝ) < Fintype.card (SimpleGraph (Fin N)) := by
+    rw [card_simpleGraph_fin]; positivity
+  rw [← hinter, lt_div_iff₀ hpos]
+  have hA : (1 - (2 : ℝ)⁻¹ ^ d) * Fintype.card (SimpleGraph (Fin N)) < A.card :=
+    (lt_div_iff₀ hpos).1 hN
+  have hB : (1 - (2 : ℝ)⁻¹ ^ d) * Fintype.card (SimpleGraph (Fin N)) ≤ B.card :=
+    (le_div_iff₀ hpos).1 (hP N)
+  have hsum : (A.card : ℝ) + B.card ≤ Fintype.card (SimpleGraph (Fin N)) + (A ∩ B).card := by
+    have : A.card + B.card ≤ Fintype.card (SimpleGraph (Fin N)) + (A ∩ B).card := by omega
+    exact_mod_cast this
+  nlinarith
+
 /-- **Incompressibility of random graphs**: at least `1 - 2^{-d}` of all labelled graphs on `Fin N`
 satisfy `KP(encodeGraph G) ≥ N.choose 2 - d`, on *every* prefix machine `V`. -/
 theorem incompressible_graph_fraction_ge (V : PrefixMachine (List Bool)) (d N : ℕ) :
     1 - (2 : ℝ)⁻¹ ^ d ≤ incompressibleGraphFraction V d N := by
   classical
-  unfold incompressibleGraphFraction
-  have hsplit := Finset.card_filter_add_card_filter_not (s := (univ : Finset (SimpleGraph (Fin N))))
-    (p := fun G : SimpleGraph (Fin N) => (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d)
-  rw [card_univ] at hsplit
-  have hcomp : ((univ.filter fun G : SimpleGraph (Fin N) =>
-      ¬ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d).card : ℝ) ≤
-      (2 : ℝ) ^ N.choose 2 * (2 : ℝ)⁻¹ ^ d := by
-    have hfilt_eq : (univ.filter fun G : SimpleGraph (Fin N) =>
-        ¬ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d) =
-        univ.filter (fun G : SimpleGraph (Fin N) => V.KP (encodeGraph G) + d < N.choose 2) := by
-      ext G; simp only [Finset.mem_filter, not_le]
-    rw [hfilt_eq]
-    have hlt_nat := card_compressible_graphs_lt V d N
-    rcases le_or_gt d (N.choose 2) with hd | hd
-    · have hlt : ((univ.filter fun G : SimpleGraph (Fin N) =>
-          V.KP (encodeGraph G) + d < N.choose 2).card : ℝ) ≤ (2 : ℝ) ^ (N.choose 2 - d) := by
-        exact_mod_cast hlt_nat.le
-      refine hlt.trans_eq ?_
-      obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le hd
-      rw [hm, Nat.add_sub_cancel_left, pow_add, mul_comm ((2 : ℝ) ^ d), mul_assoc,
-        ← mul_pow, mul_inv_cancel₀ (by norm_num), one_pow, mul_one]
-    · rw [Nat.sub_eq_zero_of_le hd.le, pow_zero, Nat.lt_one_iff] at hlt_nat
-      rw [hlt_nat, Nat.cast_zero]
-      positivity
-  have hpos : (0 : ℝ) < Fintype.card (SimpleGraph (Fin N)) := by
-    rw [card_simpleGraph_fin]; positivity
-  rw [le_div_iff₀ hpos, card_simpleGraph_fin, Nat.cast_pow, Nat.cast_ofNat, sub_mul, one_mul]
-  have hcast : ((univ.filter fun G : SimpleGraph (Fin N) =>
-        (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d).card : ℝ) +
-      ((univ.filter fun G : SimpleGraph (Fin N) =>
-        ¬ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d).card : ℝ) =
-      (2 : ℝ) ^ N.choose 2 := by
-    rw [card_simpleGraph_fin] at hsplit
-    exact_mod_cast hsplit
-  linarith
+  refine graph_fraction_ge_of_compl_card_lt ?_
+  have hfilt_eq : (univ.filter fun G : SimpleGraph (Fin N) =>
+      ¬ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d) =
+      univ.filter (fun G : SimpleGraph (Fin N) => V.KP (encodeGraph G) + d < N.choose 2) := by
+    ext G; simp only [Finset.mem_filter, not_le]
+  rw [hfilt_eq]
+  exact card_compressible_graphs_lt V d N
 
 open Classical in
 /-- **Naive maximal variety is dominated by algorithmically incompressible white noise.**
@@ -1165,37 +1219,15 @@ For every prefix machine `V` and slack `d ≥ 1`, eventually more than `1 - 2 * 
 labelled graphs on `Fin N` *simultaneously* achieve maximal Barbour–Smolin variety
 (`variety G = N.choose 2`) and require `KP(encodeGraph G) ≥ N.choose 2 - d` bits to describe. -/
 theorem eventually_maxVariety_incompressible_fraction_gt (V : PrefixMachine (List Bool))
-    {d : ℕ} (_hd : 1 ≤ d) :
+    {d : ℕ} (hd : 1 ≤ d) :
     ∀ᶠ N in atTop,
       1 - 2 * (2 : ℝ)⁻¹ ^ d <
         (((univ.filter fun G : SimpleGraph (Fin N) =>
             variety G = N.choose 2 ∧ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d).card : ℝ) /
-          (Fintype.card (SimpleGraph (Fin N)) : ℝ)) := by
-  have hε : (0 : ℝ) < (2 : ℝ)⁻¹ ^ d := by positivity
-  have hlim : ∀ᶠ N in atTop, 1 - (2 : ℝ)⁻¹ ^ d < maxVarietyFraction N :=
-    (tendsto_order.1 tendsto_maxVarietyFraction_one).1 (1 - (2 : ℝ)⁻¹ ^ d) (by linarith)
-  filter_upwards [hlim] with N hN
-  set A := univ.filter fun G : SimpleGraph (Fin N) => variety G = N.choose 2
-  set B := univ.filter fun G : SimpleGraph (Fin N) =>
-    (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d
-  have hinter : A ∩ B = univ.filter fun G : SimpleGraph (Fin N) =>
-      variety G = N.choose 2 ∧ (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d := by
-    ext G; simp [A, B]
-  have hcard_u : (A ∪ B).card ≤ Fintype.card (SimpleGraph (Fin N)) := by
-    rw [← card_univ]; exact Finset.card_le_card (Finset.subset_univ _)
-  have hmod := Finset.card_union_add_card_inter A B
-  have hpos : (0 : ℝ) < Fintype.card (SimpleGraph (Fin N)) := by
-    rw [card_simpleGraph_fin]; positivity
-  have hinc := incompressible_graph_fraction_ge V d N
-  rw [← hinter, lt_div_iff₀ hpos]
-  have hA : (1 - (2 : ℝ)⁻¹ ^ d) * Fintype.card (SimpleGraph (Fin N)) < A.card :=
-    (lt_div_iff₀ hpos).1 hN
-  have hB : (1 - (2 : ℝ)⁻¹ ^ d) * Fintype.card (SimpleGraph (Fin N)) ≤ B.card :=
-    (le_div_iff₀ hpos).1 hinc
-  have hsum : (A.card : ℝ) + B.card ≤ Fintype.card (SimpleGraph (Fin N)) + (A ∩ B).card := by
-    have : A.card + B.card ≤ Fintype.card (SimpleGraph (Fin N)) + (A ∩ B).card := by omega
-    exact_mod_cast this
-  nlinarith
+          (Fintype.card (SimpleGraph (Fin N)) : ℝ)) :=
+  eventually_maxVariety_and_fraction_gt hd
+    (fun N G => (N.choose 2 : ℕ∞) ≤ V.KP (encodeGraph G) + d)
+    (fun N => incompressible_graph_fraction_ge V d N)
 
 open Classical in
 /-- **Under sub-quadratic complexity budgets `B(N)` (`N.choose 2 - B(N) → ∞`), random graphs have
@@ -1365,75 +1397,6 @@ independent of `N`.
    more than `1 - 2 * 2^{-d}` of Barbour–Smolin **variety-maximizing** graphs — have
    `typedGraphSoph M V c G ≤ N.size + 2 * N.size.size + C_model = O(log N)`.
 -/
-
-/-- Generic fraction lower bound on `SimpleGraph (Fin N)` when the complement has `< 2^{N.choose 2 - d}`
-graphs. -/
-private theorem graph_fraction_ge_of_compl_card_lt {N d : ℕ}
-    {P : SimpleGraph (Fin N) → Prop} [DecidablePred P]
-    (hbad : (univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card < 2 ^ (N.choose 2 - d)) :
-    1 - (2 : ℝ)⁻¹ ^ d ≤
-      (((univ.filter P).card : ℝ) / (Fintype.card (SimpleGraph (Fin N)) : ℝ)) := by
-  have hsplit := Finset.card_filter_add_card_filter_not (s := (univ : Finset (SimpleGraph (Fin N))))
-    (p := P)
-  rw [card_univ] at hsplit
-  have hcomp : ((univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card : ℝ) ≤
-      (2 : ℝ) ^ N.choose 2 * (2 : ℝ)⁻¹ ^ d := by
-    rcases le_or_gt d (N.choose 2) with hd | hd
-    · have hlt : ((univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card : ℝ) ≤
-          (2 : ℝ) ^ (N.choose 2 - d) := by
-        exact_mod_cast hbad.le
-      refine hlt.trans_eq ?_
-      obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le hd
-      rw [hm, Nat.add_sub_cancel_left, pow_add, mul_comm ((2 : ℝ) ^ d), mul_assoc,
-        ← mul_pow, mul_inv_cancel₀ (by norm_num), one_pow, mul_one]
-    · rw [Nat.sub_eq_zero_of_le hd.le, pow_zero, Nat.lt_one_iff] at hbad
-      rw [hbad, Nat.cast_zero]
-      positivity
-  have hpos : (0 : ℝ) < Fintype.card (SimpleGraph (Fin N)) := by
-    rw [card_simpleGraph_fin]; positivity
-  rw [le_div_iff₀ hpos, card_simpleGraph_fin, Nat.cast_pow, Nat.cast_ofNat, sub_mul, one_mul]
-  have hcast : ((univ.filter P).card : ℝ) +
-      ((univ.filter fun G : SimpleGraph (Fin N) => ¬ P G).card : ℝ) =
-      (2 : ℝ) ^ N.choose 2 := by
-    rw [card_simpleGraph_fin] at hsplit
-    exact_mod_cast hsplit
-  linarith
-
-open Classical in
-/-- Generic asymptotic intersection bound combining `tendsto_maxVarietyFraction_one` with any graph
-property holding on at least `1 - 2^{-d}` of `SimpleGraph (Fin N)`. -/
-private theorem eventually_maxVariety_and_fraction_gt {d : ℕ} (_hd : 1 ≤ d)
-    (P : ∀ N : ℕ, SimpleGraph (Fin N) → Prop) [∀ N, DecidablePred (P N)]
-    (hP : ∀ N : ℕ, 1 - (2 : ℝ)⁻¹ ^ d ≤
-      (((univ.filter (P N)).card : ℝ) / (Fintype.card (SimpleGraph (Fin N)) : ℝ))) :
-    ∀ᶠ N in atTop,
-      1 - 2 * (2 : ℝ)⁻¹ ^ d <
-        (((univ.filter fun G : SimpleGraph (Fin N) =>
-            variety G = N.choose 2 ∧ P N G).card : ℝ) /
-          (Fintype.card (SimpleGraph (Fin N)) : ℝ)) := by
-  have hε : (0 : ℝ) < (2 : ℝ)⁻¹ ^ d := by positivity
-  have hlim : ∀ᶠ N in atTop, 1 - (2 : ℝ)⁻¹ ^ d < maxVarietyFraction N :=
-    (tendsto_order.1 tendsto_maxVarietyFraction_one).1 (1 - (2 : ℝ)⁻¹ ^ d) (by linarith)
-  filter_upwards [hlim] with N hN
-  set A := univ.filter fun G : SimpleGraph (Fin N) => variety G = N.choose 2
-  set B := univ.filter (P N)
-  have hinter : A ∩ B = univ.filter fun G : SimpleGraph (Fin N) =>
-      variety G = N.choose 2 ∧ P N G := by
-    ext G; simp [A, B]
-  have hcard_u : (A ∪ B).card ≤ Fintype.card (SimpleGraph (Fin N)) := by
-    rw [← card_univ]; exact Finset.card_le_card (Finset.subset_univ _)
-  have hmod := Finset.card_union_add_card_inter A B
-  have hpos : (0 : ℝ) < Fintype.card (SimpleGraph (Fin N)) := by
-    rw [card_simpleGraph_fin]; positivity
-  rw [← hinter, lt_div_iff₀ hpos]
-  have hA : (1 - (2 : ℝ)⁻¹ ^ d) * Fintype.card (SimpleGraph (Fin N)) < A.card :=
-    (lt_div_iff₀ hpos).1 hN
-  have hB : (1 - (2 : ℝ)⁻¹ ^ d) * Fintype.card (SimpleGraph (Fin N)) ≤ B.card :=
-    (le_div_iff₀ hpos).1 (hP N)
-  have hsum : (A.card : ℝ) + B.card ≤ Fintype.card (SimpleGraph (Fin N)) + (A ∩ B).card := by
-    have : A.card + B.card ≤ Fintype.card (SimpleGraph (Fin N)) + (A ∩ B).card := by omega
-    exact_mod_cast this
-  nlinarith
 
 /-- `Nat.Partrec.Code.id` (`codeLen = 9`) is a total two-part Koppel model over `List Bool`. -/
 theorem isTotalModelCode_listBool_id :
@@ -1607,19 +1570,15 @@ theorem unbounded_KP_of_isTotalGraphModel (M : PrefixMachine Nat.Partrec.Code)
 
 /-- Clamp an arbitrary bitstring `d` to exact length `m` by zero-padding and truncating. -/
 def clampWord (m : ℕ) (d : List Bool) : List Bool :=
-  (d ++ (List.range m).map (fun _ => false)).take m
+  (d ++ List.replicate m false).take m
 
-theorem length_clampWord (m : ℕ) (d : List Bool) : (clampWord m d).length = m := by
+@[simp] theorem length_clampWord (m : ℕ) (d : List Bool) : (clampWord m d).length = m := by
   simp [clampWord]
 
-private theorem take_append_eq_self : ∀ (d r : List Bool), (d ++ r).take d.length = d
-  | [], _ => rfl
-  | a :: d, r => congrArg (a :: ·) (take_append_eq_self d r)
-
-theorem clampWord_of_length_eq {m : ℕ} {d : List Bool} (hd : d.length = m) :
+@[simp] theorem clampWord_of_length_eq {m : ℕ} {d : List Bool} (hd : d.length = m) :
     clampWord m d = d := by
   subst hd
-  exact take_append_eq_self d _
+  exact List.take_left
 
 theorem primrec₂_clampWord : Primrec₂ clampWord := by
   primrec_tac

@@ -181,11 +181,11 @@ section PGF
 def UnitCube (T : Type*) : Set (T → ℝ) := {x | (∀ t, 0 ≤ x t) ∧ ∀ t, x t ≤ 1}
 
 omit [Fintype T] [DecidableEq T] in
-theorem zero_mem_unitCube : (0 : T → ℝ) ∈ UnitCube T :=
+@[simp] theorem zero_mem_unitCube : (0 : T → ℝ) ∈ UnitCube T :=
   ⟨fun _ => le_rfl, fun _ => zero_le_one⟩
 
 omit [Fintype T] [DecidableEq T] in
-theorem one_mem_unitCube : (1 : T → ℝ) ∈ UnitCube T :=
+@[simp] theorem one_mem_unitCube : (1 : T → ℝ) ∈ UnitCube T :=
   ⟨fun _ => zero_le_one, fun _ => le_rfl⟩
 
 omit [DecidableEq T] in
@@ -240,7 +240,11 @@ theorem pgf_one (p : T → PMF (T → ℕ)) : (fun s => pgf p s 1) = 1 := by
   simp
 
 omit [DecidableEq T] in
-theorem pgf_zero_apply (p : T → PMF (T → ℕ)) (s : T) :
+@[simp] theorem pgf_one_apply (p : T → PMF (T → ℕ)) (s : T) : pgf p s 1 = 1 :=
+  congrFun (pgf_one p) s
+
+omit [DecidableEq T] in
+@[simp] theorem pgf_zero_apply (p : T → PMF (T → ℕ)) (s : T) :
     pgf p s 0 = (p s 0).toReal := by
   classical
   rw [pgf_eq_integral p s zero_mem_unitCube]
@@ -279,10 +283,10 @@ noncomputable def extinctSeq (p : T → PMF (T → ℕ)) (n : ℕ) : T → ℝ :
   (fun y s => pgf p s y)^[n] 0
 
 omit [DecidableEq T] in
-theorem extinctSeq_zero (p : T → PMF (T → ℕ)) : extinctSeq p 0 = 0 := rfl
+@[simp] theorem extinctSeq_zero (p : T → PMF (T → ℕ)) : extinctSeq p 0 = 0 := rfl
 
 omit [DecidableEq T] in
-theorem extinctSeq_succ (p : T → PMF (T → ℕ)) (n : ℕ) :
+@[simp] theorem extinctSeq_succ (p : T → PMF (T → ℕ)) (n : ℕ) :
     extinctSeq p (n + 1) = fun s => pgf p s (extinctSeq p n) := by
   rw [extinctSeq, Function.iterate_succ_apply']
   rfl
@@ -313,7 +317,7 @@ theorem extinctProb_mem_unitCube (p : T → PMF (T → ℕ)) : extinctProb p ∈
   have hbdd : ∀ s, BddAbove (Set.range fun n => extinctSeq p n s) :=
     fun s => ⟨1, Set.forall_mem_range.2 fun n => (extinctSeq_mem_unitCube p n).2 s⟩
   refine ⟨fun s => ?_, fun s => ciSup_le fun n => (extinctSeq_mem_unitCube p n).2 s⟩
-  exact le_ciSup_of_le (hbdd s) 0 (by simp [extinctSeq_zero])
+  exact le_ciSup_of_le (hbdd s) 0 (by simp)
 
 omit [DecidableEq T] in
 theorem tendsto_extinctSeq (p : T → PMF (T → ℕ)) :
@@ -438,13 +442,21 @@ def gwZ (z₀ : T → ℕ) : ℕ → GWSpc T → T → ℕ
   | n + 1 => fun ω t => ∑ s, ∑ k ∈ range (gwZ z₀ n ω s), gwOffspring (n, s, k) ω t
 
 omit [DecidableEq T] in
+@[simp] theorem gwZ_zero (z₀ : T → ℕ) (ω : GWSpc T) : gwZ z₀ 0 ω = z₀ := rfl
+
+omit [DecidableEq T] in
+@[simp] theorem gwZ_succ (z₀ : T → ℕ) (n : ℕ) (ω : GWSpc T) (t : T) :
+    gwZ z₀ (n + 1) ω t = ∑ s, ∑ k ∈ range (gwZ z₀ n ω s), gwOffspring (n, s, k) ω t := rfl
+
+omit [DecidableEq T] in
 theorem gwZ_eq_zero_mono (z₀ : T → ℕ) {n : ℕ} {ω : GWSpc T} (h0 : gwZ z₀ n ω = 0) :
     gwZ z₀ (n + 1) ω = 0 := by
   funext t
-  simp [gwZ, h0]
+  simp [h0]
 
-theorem measurable_sum_range_nat {Ω : Type*} {m : MeasurableSpace Ω} {N : Ω → ℕ}
-    (hN : Measurable[m] N) {f : ℕ → Ω → ℕ} (hf : ∀ k, Measurable[m] (f k)) :
+theorem measurable_sum_range {Ω M : Type*} {m : MeasurableSpace Ω}
+    [AddCommMonoid M] [MeasurableSpace M] [MeasurableAdd₂ M]
+    {N : Ω → ℕ} (hN : Measurable[m] N) {f : ℕ → Ω → M} (hf : ∀ k, Measurable[m] (f k)) :
     Measurable[m] (fun ω => ∑ k ∈ range (N ω), f k ω) := by
   intro S hS
   have heq : (fun ω => ∑ k ∈ range (N ω), f k ω) ⁻¹' S =
@@ -453,9 +465,8 @@ theorem measurable_sum_range_nat {Ω : Type*} {m : MeasurableSpace Ω} {N : Ω �
     simp only [Set.mem_preimage, Set.mem_iUnion, Set.mem_inter_iff, Set.mem_singleton_iff]
     exact ⟨fun h => ⟨N ω, rfl, h⟩, fun ⟨l, hl, h⟩ => hl ▸ h⟩
   rw [heq]
-  refine MeasurableSet.iUnion fun l => ?_
-  exact (hN (measurableSet_singleton l)).inter
-    ((Finset.measurable_sum (range l) fun k _ => hf k) hS)
+  exact MeasurableSet.iUnion fun l =>
+    (hN (measurableSet_singleton l)).inter ((Finset.measurable_sum (range l) fun k _ => hf k) hS)
 
 omit [DecidableEq T] in
 theorem measurable_gwZ (z₀ : T → ℕ) (n : ℕ) :
@@ -475,7 +486,7 @@ theorem measurable_gwZ (z₀ : T → ℕ) (n : ℕ) :
           MeasurableSpace.comap (gwOffspring idx) inferInstance)
           (n, s, k) (Nat.lt_succ_self n)
       exact measurable_comp_at (measurable_pi_apply t) (Measurable.of_comap_le hle)
-    exact Finset.measurable_sum univ fun s _ => measurable_sum_range_nat (ih' s) (hξ s)
+    exact Finset.measurable_sum univ fun s _ => measurable_sum_range (ih' s) (hξ s)
 
 omit [DecidableEq T] in
 theorem measurable_gwCurrSigma_offspring (n : ℕ) (s : T) (k : ℕ) :
@@ -605,7 +616,7 @@ theorem integral_prod_pow_gwZ (p : T → PMF (T → ℕ)) (z₀ : T → ℕ) (n 
       ∏ s, (((fun y s => pgf p s y)^[n] x) s) ^ (z₀ s) := by
   classical
   induction n generalizing x with
-  | zero => simp [gwZ]
+  | zero => simp
   | succ n ih =>
     set P := gwMeasure p
     let H : (T → ℕ) → GWSpc T → ℝ := fun z ω =>
@@ -817,7 +828,7 @@ theorem canonical_integrable_gwZ {p : T → PMF (T → ℕ)} (hp1 : HasFirstMome
         fun ω => H (gwZ z₀ n ω) ω := by
       ext ω
       rw [ENNReal.ofReal_natCast]
-      simp [gwZ, H]
+      simp [H]
     have hH_meas : ∀ z, Measurable[gwCurrSigma T n] (H z) := fun z =>
       Finset.measurable_sum univ fun s _ =>
         Finset.measurable_sum (range (z s)) fun k _ =>
@@ -888,7 +899,7 @@ theorem canonical_multitypeGW {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment 
       exact (integrable_map_measure Measurable.of_discrete.aestronglyMeasurable
         (measurable_gwOffspring _).aemeasurable).1 (hlaw.map_eq ▸ hp1 s t)
     have hH_eq : (fun ω => (gwZ z₀ (n + 1) ω t : ℝ)) = fun ω => H (gwZ z₀ n ω) ω := by
-      ext ω; simp [gwZ, H]
+      ext ω; simp [H]
     have hH_meas : ∀ z, Measurable[gwCurrSigma T n] (H z) := fun z =>
       Finset.measurable_sum univ fun s _ =>
         Finset.measurable_sum (range (z s)) fun k _ =>
@@ -985,23 +996,19 @@ theorem canonical_step_centered_sq (p : T → PMF (T → ℕ)) (hp2 : HasSecondM
   simp [hvar]
 
 omit [DecidableEq T] in
-/-- Per-step $L^2$ integrability and variance bound for centered increments of `gwZ` under
-`HasSecondMoment p`. -/
-theorem canonical_step_diff_sq_int_and_le {p : T → PMF (T → ℕ)} (hp2 : HasSecondMoment p)
+private theorem lintegral_canonical_step_diff_sq {p : T → PMF (T → ℕ)} (hp2 : HasSecondMoment p)
     (z₀ : T → ℕ) (n : ℕ) (t : T) :
-    Integrable
-        (fun ω => ((gwZ z₀ (n + 1) ω t : ℝ) -
-          ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t) ^ 2) (gwMeasure p) ∧
-      ∫ ω, ((gwZ z₀ (n + 1) ω t : ℝ) -
-          ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t) ^ 2 ∂(gwMeasure p) ≤
-        offspringVarBound p * ∑ s, ∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p) := by
+    ∫⁻ ω, ENNReal.ofReal (((gwZ z₀ (n + 1) ω t : ℝ) -
+        ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t) ^ 2) ∂(gwMeasure p) =
+      ENNReal.ofReal (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
+        ∫ c, ((c t : ℝ) - offspringMean p s t) ^ 2 ∂(p s).toMeasure) := by
   set P := gwMeasure p
   set M := offspringMean p
   have hgw := canonical_multitypeGW hp2.hasFirstMoment z₀
   have hstep_diff : ∀ ω,
       (gwZ z₀ (n + 1) ω t : ℝ) - ∑ s, (gwZ z₀ n ω s : ℝ) * M s t =
         ∑ s, ∑ k ∈ range (gwZ z₀ n ω s), ((gwOffspring (n, s, k) ω t : ℝ) - M s t) := fun ω => by
-    simp only [gwZ, Nat.cast_sum, sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
+    simp only [gwZ_succ, Nat.cast_sum, sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
   let H : (T → ℕ) → GWSpc T → ℝ≥0∞ := fun z ω =>
     ENNReal.ofReal ((∑ s, ∑ k ∈ range (z s), ((gwOffspring (n, s, k) ω t : ℝ) - M s t)) ^ 2)
   have hH_meas : ∀ z, Measurable[gwCurrSigma T n] (H z) := fun z =>
@@ -1055,35 +1062,46 @@ theorem canonical_step_diff_sq_int_and_le {p : T → PMF (T → ℕ)} (hp2 : Has
     rw [integral_finsetSum _ fun s _ => (hgw.integrable n s).mul_const _]
     congr 1
     exact sum_congr rfl fun s _ => integral_mul_const _ _
-  rw [hrhs_eq] at hlint_eq
+  calc ∫⁻ ω, ENNReal.ofReal (((gwZ z₀ (n + 1) ω t : ℝ) -
+          ∑ s, (gwZ z₀ n ω s : ℝ) * M s t) ^ 2) ∂(gwMeasure p)
+      = ∫⁻ ω, H (gwZ z₀ n ω) ω ∂(gwMeasure p) :=
+        lintegral_congr fun ω => by dsimp only [H]; rw [hstep_diff]
+    _ = ENNReal.ofReal (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂P) *
+          ∫ c, ((c t : ℝ) - M s t) ^ 2 ∂(p s).toMeasure) := hlint_eq.trans hrhs_eq
+
+omit [DecidableEq T] in
+/-- Per-step $L^2$ integrability for centered increments of `gwZ` under `HasSecondMoment p`. -/
+theorem integrable_canonical_step_diff_sq {p : T → PMF (T → ℕ)} (hp2 : HasSecondMoment p)
+    (z₀ : T → ℕ) (n : ℕ) (t : T) :
+    Integrable
+      (fun ω => ((gwZ z₀ (n + 1) ω t : ℝ) -
+        ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t) ^ 2) (gwMeasure p) := by
+  have hgw := canonical_multitypeGW hp2.hasFirstMoment z₀
   have hZr_meas : ∀ k u, Measurable (fun ω => (gwZ z₀ k ω u : ℝ)) := fun k u =>
     measurable_comp_at (Measurable.of_discrete : Measurable (Nat.cast : ℕ → ℝ))
       ((hgw.adapted k u).mono ((gwFiltration T).le k) le_rfl)
-  have hmeas_diff : AEStronglyMeasurable (fun ω =>
-      ((gwZ z₀ (n + 1) ω t : ℝ) - ∑ s, (gwZ z₀ n ω s : ℝ) * M s t) ^ 2) P :=
-    (((hZr_meas (n + 1) t).sub
+  refine ⟨(((hZr_meas (n + 1) t).sub
       (Finset.measurable_sum univ fun s _ => (hZr_meas n s).mul_const _)).pow_const 2)
-      |>.aestronglyMeasurable
-  have hint_diff : Integrable (fun ω =>
-      ((gwZ z₀ (n + 1) ω t : ℝ) - ∑ s, (gwZ z₀ n ω s : ℝ) * M s t) ^ 2) P := by
-    refine ⟨hmeas_diff, ?_⟩
-    rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ => sq_nonneg _)]
-    have he : (fun ω => ENNReal.ofReal
-        (((gwZ z₀ (n + 1) ω t : ℝ) - ∑ s, (gwZ z₀ n ω s : ℝ) * M s t) ^ 2)) =
-        fun ω => H (gwZ z₀ n ω) ω := by
-      ext ω; dsimp only [H]; rw [hstep_diff]
-    rw [he, hlint_eq]
-    exact ENNReal.ofReal_lt_top
-  refine ⟨hint_diff, ?_⟩
+      |>.aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ => sq_nonneg _),
+    lintegral_canonical_step_diff_sq hp2 z₀ n t]
+  exact ENNReal.ofReal_lt_top
+
+omit [DecidableEq T] in
+/-- Per-step variance bound for centered increments of `gwZ` under `HasSecondMoment p`. -/
+theorem integral_canonical_step_diff_sq_le {p : T → PMF (T → ℕ)} (hp2 : HasSecondMoment p)
+    (z₀ : T → ℕ) (n : ℕ) (t : T) :
+    ∫ ω, ((gwZ z₀ (n + 1) ω t : ℝ) -
+        ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t) ^ 2 ∂(gwMeasure p) ≤
+      offspringVarBound p * ∑ s, ∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p) := by
+  set P := gwMeasure p
+  set M := offspringMean p
   have hval : ∫ ω, ((gwZ z₀ (n + 1) ω t : ℝ) - ∑ s, (gwZ z₀ n ω s : ℝ) * M s t) ^ 2 ∂P =
       ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂P) *
         ∫ c, ((c t : ℝ) - M s t) ^ 2 ∂(p s).toMeasure := by
-    have h1 := ofReal_integral_eq_lintegral_ofReal hint_diff (ae_of_all _ fun _ => sq_nonneg _)
-    have h2 : ∫⁻ ω, ENNReal.ofReal
-        (((gwZ z₀ (n + 1) ω t : ℝ) - ∑ s, (gwZ z₀ n ω s : ℝ) * M s t) ^ 2) ∂P =
-        ∫⁻ ω, H (gwZ z₀ n ω) ω ∂(gwMeasure p) :=
-      lintegral_congr fun ω => by dsimp only [H]; rw [hstep_diff]
-    rw [h2, hlint_eq] at h1
+    have h1 := ofReal_integral_eq_lintegral_ofReal
+      (integrable_canonical_step_diff_sq hp2 z₀ n t) (ae_of_all _ fun _ => sq_nonneg _)
+    rw [lintegral_canonical_step_diff_sq hp2 z₀ n t] at h1
     exact (ENNReal.ofReal_eq_ofReal_iff (integral_nonneg fun _ => sq_nonneg _)
       (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
         (integral_nonneg fun _ => sq_nonneg _))).1 h1
@@ -1110,7 +1128,6 @@ theorem canonical_boundedVarianceGW {p : T → PMF (T → ℕ)} (hp2 : HasSecond
   set P := gwMeasure p
   set M := offspringMean p
   have hgw := canonical_multitypeGW hp2.hasFirstMoment z₀
-  have hdiff_sq_int_and_le := canonical_step_diff_sq_int_and_le hp2 z₀
   have hsq_all : ∀ n t, Integrable (fun ω => (gwZ z₀ n ω t : ℝ) ^ 2) P := by
     intro n
     induction n with
@@ -1133,13 +1150,13 @@ theorem canonical_boundedVarianceGW {p : T → PMF (T → ℕ)} (hp2 : HasSecond
           |>.aestronglyMeasurable)
         ((Finset.measurable_sum univ fun s _ => (hZr_meas n s).mul_const _)
           |>.aestronglyMeasurable)
-        (hdiff_sq_int_and_le n t).1 hlin_sq
+        (integrable_canonical_step_diff_sq hp2 z₀ n t) hlin_sq
       simpa [M, sub_add_cancel] using hadd
   exact
     { toMultitypeGW := hgw
       σSq_nonneg := offspringVarBound_nonneg p
       sq_integrable := hsq_all
-      step_sq_le := fun n t => (hdiff_sq_int_and_le n t).2 }
+      step_sq_le := integral_canonical_step_diff_sq_le hp2 z₀ }
 
 end CanonicalInstances
 

@@ -50,26 +50,27 @@ noncomputable def expectedPayoff {n : ℕ} {Act : Fin n → Type*} [∀ i, Finty
     (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) : ℝ :=
   ∑ a : (∀ j : Fin n, Act j), (∏ j : Fin n, σ j (a j)) * G.payoff a i
 
+open Classical in
 /-- Expected payoff `u_i(a_i, σ_{-i})` when player `i` unilaterally deviates to pure action `a_i`. -/
 noncomputable def unilateralPayoff {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
     (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) (a_i : Act i) : ℝ :=
-  letI : DecidableEq (Act i) := Classical.decEq (Act i)
   expectedPayoff G (Function.update σ i (fun b => if b = a_i then 1 else 0)) i
 
 theorem unilateralPayoff_eq_sum_erase {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) (a_i : Act i) :
-    letI : DecidableEq (Act i) := Classical.decEq (Act i)
+    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) [DecidableEq (Act i)]
+    (a_i : Act i) :
     unilateralPayoff G σ i a_i =
       ∑ a : (∀ j : Fin n, Act j),
         (if a i = a_i then 1 else 0) * (∏ j ∈ Finset.univ.erase i, σ j (a j)) * G.payoff a i := by
-  let : DecidableEq (Act i) := Classical.decEq (Act i)
   simp only [unilateralPayoff, expectedPayoff]
   refine Finset.sum_congr rfl fun a _ => ?_
   rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i)]
-  have hup_i : Function.update σ i (fun b => if b = a_i then (1 : ℝ) else 0) i (a i) =
-      if a i = a_i then 1 else 0 := by simp
+  have hup_i : Function.update σ i (fun b => @ite ℝ (b = a_i) (Classical.propDecidable _) 1 0) i (a i) =
+      if a i = a_i then 1 else 0 := by
+    rw [Function.update_self]
+    by_cases h : a i = a_i <;> simp [h]
   have hup_rest : ∏ j ∈ Finset.univ.erase i,
-      Function.update σ i (fun b => if b = a_i then (1 : ℝ) else 0) j (a j) =
+      Function.update σ i (fun b => @ite ℝ (b = a_i) (Classical.propDecidable _) 1 0) j (a j) =
       ∏ j ∈ Finset.univ.erase i, σ j (a j) := by
     refine Finset.prod_congr rfl fun j hj => ?_
     rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
@@ -78,7 +79,7 @@ theorem unilateralPayoff_eq_sum_erase {n : ℕ} {Act : Fin n → Type*} [∀ i, 
 theorem expectedPayoff_eq_sum_unilateral {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
     (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) :
     expectedPayoff G σ i = ∑ a_i : Act i, σ i a_i * unilateralPayoff G σ i a_i := by
-  let : DecidableEq (Act i) := Classical.decEq (Act i)
+  classical
   simp only [unilateralPayoff_eq_sum_erase, Finset.mul_sum]
   rw [Finset.sum_comm]
   simp only [expectedPayoff]
@@ -126,7 +127,7 @@ theorem isNashEquilibrium_iff_mixed {n : ℕ} {Act : Fin n → Type*} [∀ i, Fi
       _ = expectedPayoff G σ i := by rw [← Finset.sum_mul, hτ1, one_mul]
   · intro hmix
     refine ⟨hσ, fun i a_i => ?_⟩
-    let : DecidableEq (Act i) := Classical.decEq (Act i)
+    classical
     exact hmix i (fun b => if b = a_i then 1 else 0)
       (fun b => by split_ifs <;> norm_num)
       (by simp)

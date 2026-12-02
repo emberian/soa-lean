@@ -1,4 +1,5 @@
-import SOA.Bounded.TimeBoundedMDL
+import SOA.Solomonoff.Search.CodeSpace
+import SOA.Bounded.Dist
 import SOA.Selection.SpeedPrior
 import SOA.Solomonoff.Prefix.DescriptionCount
 import SOA.Solomonoff.Search.Levin
@@ -9,22 +10,19 @@ set_option autoImplicit false
 /-!
 # Spore-First CEGIS Search, Attractor Basins, Physics Takeover, and Latching Consequencers
 
-This module connects universal prefix complexity (`SOA.Solomonoff`), resource-bounded Levin search
-(`SOA.Solomonoff.Search.Levin`), speed-prior anthropic selection (`SOA.Selection.SpeedPrior`), and
-coarse-grained Markovian latching dynamics:
+This module connects universal prefix complexity (`SOA.Solomonoff`), Polish code spaces and
+`PrefixMachine.toProgramSpace` (`SOA.Solomonoff.Search.CodeSpace`), resource-bounded Levin search
+(`SOA.Solomonoff.Search.Levin`), speed-prior anthropic selection (`SOA.Selection.SpeedPrior`),
+finite distributions and mutual information (`SOA.Bounded.Dist`), and coarse-grained Markovian
+latching dynamics:
 
-1. **`PrefixMachine.toProgramSpace` & Compositional `Kt` Subadditivity**:
-   Every `PrefixMachine α` induces a canonical `Search.ProgramSpace` on its halting domain `V.Dom`
-   satisfying Kraft's inequality (`∑_{|p| ≤ j} 2^{j - |p|} ≤ 2^j`), closing the structural bridge
-   between `PrefixMachine` and `Search.ProgramSpace`. On `codeProgramSpace`, sequential two-stage
-   `Nat.Partrec.Code.evaln` synthesis satisfies `kt(z → θ) ≤ kt(z → w) + kt((z, w) → θ) + 15`.
-2. **Attractor Basins (`basinMass`)**:
+1. **Attractor Basins (`basinMass`)**:
    Under a coarse-graining projection `proj : α → β` onto convergent world-model attractors
    ("spores" `w : β`), pooled semimeasure weight `basinMass V proj w` forms a discrete semimeasure
    (`∑' w, basinMass V proj w ≤ 1`), dominates sums over distinct basin trajectories, strictly
    dominates any single trajectory `2^{-KP(x)}` once the basin has multiplicity `≥ 2`, and inherits
    Gács's program-multiplicity lower bounds (`PrefixMachine.SimUniversal.le_progCount`).
-3. **Two-Stage Spore-First CEGIS Search (`cegisSearch`)**:
+2. **Two-Stage Spore-First CEGIS Search (`cegisSearch`)**:
    Real partial-recursive two-stage Levin search (`cegisSearch_partrec`, `cegisSearch_sound`)
    decouples compressed world-model discovery (`vSpore`, fuel `T_spore`) from local parameter
    compatibility verification (`vCompat`, fuel `T_verify`), converting forward product cost
@@ -32,13 +30,13 @@ coarse-grained Markovian latching dynamics:
    (`cegis_cost_lt_add`, `cegis_exponential_separation`), paired with the **historical path-locking
    converse** (`path_locked_kt_lower_bound`, `path_locked_searchCost_ge`) when sound verification
    requires full historical evolution `T_evolve`.
-4. **Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover**:
+3. **Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover**:
    `ofPartrecCode` constructs genuine `Nat.Partrec.Code.evaln`-backed monotone `Selection.Explanation`s
    (replacing `Explanation.ofTime`), and `physics_takeover_kt` / `physics_takeover_speedPrior`
    prove that as observation stream length grows, a constant-size polynomial-time physical law
    overtakes any mock lookup generator whose description length outgrows `O(log n)` under both
    `weightKt` and Schmidhuber's `SpeedPrior` (`famPostS → 0`).
-5. **Latching Consequencers (`Consequencer`)**:
+4. **Latching Consequencers (`Consequencer`)**:
    Formalizes coarse-grained metastable macro-states `proj : State → Latch` (`|Latch| < |State|`)
    on finite Markov chains with per-step persistence `≥ 1 - ε`, proving `(1 - ε)^k` multi-step
    retention (`consequencer_retention_pow`), total-variation predictive separation `≥ 2(1 - ε)^k - 1`
@@ -49,147 +47,12 @@ coarse-grained Markovian latching dynamics:
 
 namespace SOA.Bounded
 
-open Finset Filter Topology Encodable Denumerable InformationTheory
+open Finset Filter Topology Encodable Denumerable
 open scoped ENNReal
 open Nat.Partrec (Code)
 open SOA.Solomonoff SOA.Solomonoff.Search SOA.Selection
 
-/-! ### 1. Bridging `PrefixMachine` to `Search.ProgramSpace` & Compositional `Kt` Subadditivity -/
-
-/-- All binary words of length at most `j`. -/
-def wordsUpto (j : ℕ) : Finset (List Bool) :=
-  (Finset.range (j + 1)).biUnion (words Bool)
-
-theorem mem_wordsUpto {j : ℕ} {q : List Bool} : q ∈ wordsUpto j ↔ q.length ≤ j := by
-  simp only [wordsUpto, Finset.mem_biUnion, Finset.mem_range, mem_words]
-  constructor
-  · rintro ⟨l, hl, rfl⟩; omega
-  · intro hle; exact ⟨q.length, by omega, rfl⟩
-
-/-- Halting program domain of a `PrefixMachine`. -/
-abbrev PrefixMachineDom {α : Type} [Primcodable α] (V : PrefixMachine α) : Type :=
-  {q : List Bool // (V.run q).Dom}
-
-open Classical in
-/-- Every `PrefixMachine α` canonically forms a `Search.ProgramSpace` on its halting domain
-`PrefixMachineDom V`, with Kraft's inequality proved directly from `V.prefixFree`. -/
-noncomputable def _root_.SOA.Solomonoff.PrefixMachine.toProgramSpace {α : Type} [Primcodable α]
-    (V : PrefixMachine α) : ProgramSpace (PrefixMachineDom V) where
-  len p := p.1.length
-  upto j := (wordsUpto j).subtype fun q => (V.run q).Dom
-  mem_upto := by
-    intro j p
-    rw [Finset.mem_subtype, mem_wordsUpto]
-  kraft j := by
-    refine kraft_of_prefixFree_encode Subtype.val Subtype.val_injective ?_
-      ((wordsUpto j).subtype fun q => (V.run q).Dom) j ?_
-    · refine V.prefixFree.anti ?_
-      rintro _ ⟨p, rfl⟩
-      exact p.2
-    · intro p hp
-      exact mem_wordsUpto.1 (Finset.mem_subtype.1 hp)
-
-/-- Search task on `V.toProgramSpace`: find a halting `V`-program outputting `x` within `b` steps
-of `Code.evaln` on `V.code`. -/
-def prefixOutputTask {α : Type} [Primcodable α] (V : PrefixMachine α) (x : α) :
-    Search.Task (PrefixMachineDom V) where
-  ok p b := encode x ∈ Code.evaln b V.code (encode p.1)
-  mono hbb hp := Code.evaln_mono hbb hp
-
-/-- Prefix Kolmogorov complexity `V.KP x` lower-bounds Levin complexity `kt` on `V.toProgramSpace`. -/
-theorem KP_le_kt_prefixOutputTask {α : Type} [Primcodable α] (V : PrefixMachine α) (x : α) :
-    V.KP x ≤ kt V.toProgramSpace (prefixOutputTask V x) := by
-  rcases eq_or_ne (kt V.toProgramSpace (prefixOutputTask V x)) ⊤ with htop | hne
-  · rw [htop]; exact le_top
-  · obtain ⟨j, hj⟩ := ENat.ne_top_iff_exists.1 hne
-    obtain ⟨p, hp_upto, hok⟩ := kt_le_iff.1 hj.symm.le
-    rw [← hj]
-    have hev : encode x ∈ Code.eval V.code (encode p.1) := Code.evaln_sound hok
-    rw [V.eval_code, Part.mem_map_iff] at hev
-    obtain ⟨y, hy, heq⟩ := hev
-    obtain rfl := encode_injective heq
-    have hlen : p.1.length ≤ j := (V.toProgramSpace.mem_upto).1 hp_upto
-    exact (V.KP_le hy).trans (Nat.cast_le.2 hlen)
-
-/-- Conversely, whenever `V.KP x < ⊤`, `kt` on `V.toProgramSpace` exceeds `V.KP x` by at most the
-logarithmic `Code.evaln` runtime `⌈log₂ t⌉` of a shortest `V`-program for `x`. -/
-theorem exists_kt_prefixOutputTask_le_KP_add {α : Type} [Primcodable α] (V : PrefixMachine α)
-    {x : α} (hKP : V.KP x ≠ ⊤) :
-    ∃ t : ℕ, 1 ≤ t ∧
-      kt V.toProgramSpace (prefixOutputTask V x) ≤ V.KP x + Nat.clog 2 t := by
-  obtain ⟨q, hq, hql⟩ := V.exists_eq_KP hKP
-  have hdom : (V.run q).Dom := Part.dom_iff_mem.2 ⟨x, hq⟩
-  have hcode : encode x ∈ Code.eval V.code (encode q) := by
-    rw [V.eval_code]; exact Part.mem_map _ hq
-  obtain ⟨s, hs⟩ := Code.evaln_complete.1 hcode
-  refine ⟨max s 1, le_max_right s 1, ?_⟩
-  have hok : (prefixOutputTask V x).ok ⟨q, hdom⟩ (max s 1) :=
-    Code.evaln_mono (le_max_left s 1) hs
-  have hkt := kt_le (S := V.toProgramSpace) hok
-  rw [← hql]
-  simpa [PrefixMachine.toProgramSpace] using hkt
-
-/-- Identity `Code` (`z ↦ Nat.pair z.unpair.1 z.unpair.2 = z`) of Polish length `9`. -/
-def codeId : Code := Code.pair Code.left Code.right
-
-@[simp] theorem codeLen_codeId : codeLen codeId = 9 := by
-  simp [codeId]
-
-theorem evaln_codeId {fuel z : ℕ} (hz : z < fuel) : z ∈ Code.evaln fuel codeId z := by
-  obtain ⟨k, rfl⟩ : ∃ k, fuel = k + 1 := ⟨fuel - 1, by omega⟩
-  have hzk : z ≤ k := by omega
-  simp [codeId, Code.evaln, Seq.seq, hzk, Nat.pair_unpair]
-
-theorem evaln_pair_codeId {k z w : ℕ} {c₁ : Code} (hw : w ∈ Code.evaln k c₁ z) :
-    Nat.pair z w ∈ Code.evaln k (Code.pair codeId c₁) z := by
-  have hzk : z < k := Code.evaln_bound hw
-  obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
-  have hzm : z ≤ m := by omega
-  have hid : Code.evaln (m + 1) codeId z = some z := evaln_codeId hzk
-  have hw' : Code.evaln (m + 1) c₁ z = some w := hw
-  simp [Code.evaln, Seq.seq, hzm, hid, hw']
-
-/-- `Code` search task on `codeProgramSpace`: compute target value `y` on input `z` within `b`
-units of `Code.evaln` fuel. -/
-def codeTargetTask (z y : ℕ) : Search.Task Code where
-  ok c b := y ∈ Code.evaln b c z
-  mono hbb hc := Code.evaln_mono hbb hc
-
-/-- **Compositional `Kt` subadditivity on `Nat.Partrec.Code.evaln`**:
-synthesizing intermediate spore `w` from `z` and then synthesizing `θ` from `⟨z, w⟩` composes into
-a single `Code` solving `z → θ` with Levin complexity overhead at most `15` bits. -/
-theorem kt_comp_le_add (z w θ : ℕ) :
-    kt codeProgramSpace (codeTargetTask z θ) ≤
-      kt codeProgramSpace (codeTargetTask z w) +
-        kt codeProgramSpace (codeTargetTask (Nat.pair z w) θ) + 15 := by
-  rcases eq_or_ne (kt codeProgramSpace (codeTargetTask z w)) ⊤ with hw_top | hw_ne
-  · simp [hw_top]
-  rcases eq_or_ne (kt codeProgramSpace (codeTargetTask (Nat.pair z w) θ)) ⊤ with hθ_top | hθ_ne
-  · simp [hθ_top]
-  obtain ⟨j₁, hj₁⟩ := ENat.ne_top_iff_exists.1 hw_ne
-  obtain ⟨j₂, hj₂⟩ := ENat.ne_top_iff_exists.1 hθ_ne
-  obtain ⟨c₁, b₁, hb₁_ok, hb₁_le⟩ := foundIn_iff.1 (kt_le_iff.1 hj₁.symm.le)
-  obtain ⟨c₂, b₂, hb₂_ok, hb₂_le⟩ := foundIn_iff.1 (kt_le_iff.1 hj₂.symm.le)
-  rw [← hj₁, ← hj₂]
-  let cComp : Code := Code.comp c₂ (Code.pair codeId c₁)
-  have hpair : Nat.pair z w ∈ Code.evaln b₁ (Code.pair codeId c₁) z := evaln_pair_codeId hb₁_ok
-  have hcomp : θ ∈ Code.evaln (max b₁ b₂) cComp z := evaln_comp_of_mem hpair hb₂_ok
-  have hlen : codeProgramSpace.len cComp =
-      codeProgramSpace.len c₁ + codeProgramSpace.len c₂ + 15 := by
-    change codeLen (Code.comp c₂ (Code.pair codeId c₁)) = codeLen c₁ + codeLen c₂ + 15
-    simp [codeLen_codeId]
-    omega
-  have hclog : Nat.clog 2 (max b₁ b₂) ≤ Nat.clog 2 b₁ + Nat.clog 2 b₂ := by
-    rcases le_total b₁ b₂ with hle | hle
-    · rw [max_eq_right hle]; omega
-    · rw [max_eq_left hle]; omega
-  refine (kt_le (S := codeProgramSpace) (T := codeTargetTask z θ) hcomp).trans ?_
-  rw [hlen]
-  exact_mod_cast (by omega :
-    codeProgramSpace.len c₁ + codeProgramSpace.len c₂ + 15 + Nat.clog 2 (max b₁ b₂) ≤
-      j₁ + j₂ + 15)
-
-/-! ### 2. Attractor Basins (`basinMass`) & Multiplicity Dominance -/
+/-! ### 1. Attractor Basins (`basinMass`) & Multiplicity Dominance -/
 
 section Basins
 
@@ -364,7 +227,7 @@ theorem basinMass_univPrefix_bool_strict :
 
 end Basins
 
-/-! ### 3. Spore-First Two-Stage CEGIS Search, Product-to-Sum Separation, & Path-Locking -/
+/-! ### 2. Spore-First Two-Stage CEGIS Search, Product-to-Sum Separation, & Path-Locking -/
 
 /-- **Two-stage Spore-First CEGIS Search** over `Nat.Partrec.Code`:
 Stage 1 runs `levinSearch vSpore z` to synthesize a verified compressed world-model ("spore") `w`;
@@ -566,7 +429,7 @@ theorem cegis_exponential_separation :
       _ ≤ 2 ^ m := Nat.pow_le_pow_right (by decide) hm
   exact lt_of_lt_of_le hcegis_lt (h16.trans (hfwd_ge m))
 
-/-! ### 4. Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover -/
+/-! ### 3. Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover -/
 
 /-- Longest contiguous initial prefix of `some` values in a list of optional symbols. -/
 def takeSomePrefix {α : Type*} : List (Option α) → List α
@@ -718,7 +581,7 @@ theorem physics_takeover_speedPrior {α ι : Type*} (E : ℕ → ι → Explanat
     filter_upwards [hbound d] with n hn
     exact (famPostS_le (E n) jP jMock (hP_prod n) (hMock_prod n) hn).trans hd.le
 
-/-! ### 5. Latching Consequencers (`Consequencer`) -/
+/-! ### 4. Latching Consequencers (`Consequencer`) -/
 
 section Latching
 
@@ -848,43 +711,6 @@ theorem consequencer_tv_separation (C : Consequencer State Latch) {x₁ x₂ : S
     exact Finset.sum_le_sum fun y _ => neg_sub (C.chain.stepPow k x₁ y) _ ▸ neg_le_abs _
   linarith
 
-/-- First marginal of a joint distribution on `α × β`. -/
-noncomputable def fstMarginal {α β : Type*} [Fintype α] [Fintype β] (XY : Dist (α × β)) (a : α) :
-    ℝ :=
-  ∑ b : β, XY.pmf (a, b)
-
-/-- Second marginal of a joint distribution on `α × β`. -/
-noncomputable def sndMarginal {α β : Type*} [Fintype α] [Fintype β] (XY : Dist (α × β)) (b : β) :
-    ℝ :=
-  ∑ a : α, XY.pmf (a, b)
-
-/-- Mutual information `I(X ; Y)` in bits for a finite joint distribution `XY`. -/
-noncomputable def mutualInfo2 {α β : Type*} [Fintype α] [Fintype β] (XY : Dist (α × β)) : ℝ :=
-  ∑ ab : α × β, XY.pmf ab * Real.logb 2 (XY.pmf ab / (fstMarginal XY ab.1 * sndMarginal XY ab.2))
-
-theorem mutualInfo2_nonneg {α β : Type*} [Fintype α] [Fintype β] (XY : Dist (α × β)) :
-    0 ≤ mutualInfo2 XY := by
-  let q : α × β → ℝ := fun ab => fstMarginal XY ab.1 * sndMarginal XY ab.2
-  have hq0 : ∀ ab, 0 ≤ q ab := fun ab =>
-    mul_nonneg (Finset.sum_nonneg fun b _ => XY.nonneg (ab.1, b))
-      (Finset.sum_nonneg fun a _ => XY.nonneg (a, ab.2))
-  have hq1 : ∑ ab : α × β, q ab = 1 := by
-    rw [Fintype.sum_prod_type]
-    simp_rw [q, ← Finset.mul_sum, ← Finset.sum_mul]
-    have h1 : ∑ a : α, fstMarginal XY a = 1 := by
-      unfold fstMarginal; rw [← Fintype.sum_prod_type, XY.sum_eq_one]
-    have h2 : ∑ b : β, sndMarginal XY b = 1 := by
-      unfold sndMarginal; rw [Finset.sum_comm, ← Fintype.sum_prod_type, XY.sum_eq_one]
-    rw [h1, h2, mul_one]
-  have hpq : ∀ ab : α × β, 0 < XY.pmf ab → 0 < q ab := by
-    intro ⟨a, b⟩ hpos
-    have ha : XY.pmf (a, b) ≤ fstMarginal XY a :=
-      Finset.single_le_sum (fun b' _ => XY.nonneg (a, b')) (Finset.mem_univ b)
-    have hb : XY.pmf (a, b) ≤ sndMarginal XY b :=
-      Finset.single_le_sum (fun a' _ => XY.nonneg (a', b)) (Finset.mem_univ a)
-    exact mul_pos (lt_of_lt_of_le hpos ha) (lt_of_lt_of_le hpos hb)
-  exact klDiv2_nonneg XY hq0 hq1.le hpq
-
 /-- Joint latch distribution `(B_0, B_k)` when `B_0` is drawn uniformly over `Latch` via section
 `rep : Latch → State` (`proj (rep b) = b`) and evolved for `k` Markov steps. -/
 noncomputable def jointLatchDist [Nonempty Latch] (C : Consequencer State Latch)
@@ -917,7 +743,7 @@ theorem consequencer_mutualInfo_ge [Nonempty Latch] (C : Consequencer State Latc
     (2 / Real.log 2) * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 ≤
       mutualInfo2 (jointLatchDist C rep k) := by
   set XY := jointLatchDist C rep k
-  let q : Latch × Latch → ℝ := fun bb => fstMarginal XY bb.1 * sndMarginal XY bb.2
+  set Q := Dist.prodMarginal XY
   have hm_pos : (0 : ℝ) < Fintype.card Latch := Nat.cast_pos.2 Fintype.card_pos
   have hfst : ∀ b₁ : Latch, fstMarginal XY b₁ = 1 / (Fintype.card Latch : ℝ) := by
     intro b₁
@@ -927,32 +753,9 @@ theorem consequencer_mutualInfo_ge [Nonempty Latch] (C : Consequencer State Latc
       Finset.sum_fiberwise_of_maps_to (s := univ) (t := univ) (g := C.proj)
         (fun _ _ => Finset.mem_univ _),
       C.chain.sum_stepPow_eq_one k (rep b₁), mul_one]
-  have hsnd_sum : ∑ b₂ : Latch, sndMarginal XY b₂ = 1 := by
-    unfold sndMarginal
-    rw [Finset.sum_comm, ← Fintype.sum_prod_type, XY.sum_eq_one]
-  have hq0 : ∀ bb, 0 ≤ q bb := fun bb =>
-    mul_nonneg (Finset.sum_nonneg fun b _ => XY.nonneg (bb.1, b))
-      (Finset.sum_nonneg fun a _ => XY.nonneg (a, bb.2))
-  have hfst_sum : ∑ b₁ : Latch, fstMarginal XY b₁ = 1 := by
-    unfold fstMarginal
-    rw [← Fintype.sum_prod_type, XY.sum_eq_one]
-  have hq1 : ∑ bb : Latch × Latch, q bb = 1 := by
-    change ∑ bb : Latch × Latch, fstMarginal XY bb.1 * sndMarginal XY bb.2 = 1
-    rw [Fintype.sum_prod_type]
-    dsimp only
-    trans (∑ a : Latch, fstMarginal XY a) * (∑ b : Latch, sndMarginal XY b)
-    · rw [Finset.sum_mul]
-      exact Finset.sum_congr rfl fun a _ => (Finset.mul_sum _ _ _).symm
-    · rw [hfst_sum, hsnd_sum, mul_one]
-  have hpq : ∀ bb : Latch × Latch, 0 < XY.pmf bb → 0 < q bb := by
-    intro ⟨a, b⟩ hpos
-    have ha : XY.pmf (a, b) ≤ fstMarginal XY a :=
-      Finset.single_le_sum (fun b' _ => XY.nonneg (a, b')) (Finset.mem_univ b)
-    have hb : XY.pmf (a, b) ≤ sndMarginal XY b :=
-      Finset.single_le_sum (fun a' _ => XY.nonneg (a', b)) (Finset.mem_univ a)
-    exact mul_pos (lt_of_lt_of_le hpos ha) (lt_of_lt_of_le hpos hb)
-  have hpinsker := SOA.Solomonoff.sq_sum_abs_sub_le_two_mul_sum_mul_log
-    XY.nonneg XY.sum_eq_one hq0 hq1.le hpq
+  have hpinsker : 2 * (∑ bb : Latch × Latch, |XY.pmf bb - Q.pmf bb|) ^ 2 ≤
+      (4 * Real.log 2) * mutualInfo2 XY :=
+    pinsker_klDiv2 XY Q.nonneg Q.sum_eq_one.le (fun _ h => Dist.prodMarginal_pos_of_pos XY h)
   set D : Finset (Latch × Latch) := univ.filter fun bb => bb.1 = bb.2
   set Dc : Finset (Latch × Latch) := univ.filter fun bb => ¬ bb.1 = bb.2
   have hPD_ge : (1 - C.eps) ^ k ≤ ∑ bb ∈ D, XY.pmf bb := by
@@ -975,8 +778,8 @@ theorem consequencer_mutualInfo_ge [Nonempty Latch] (C : Consequencer State Latc
             refine mul_le_mul_of_nonneg_left ?_ (by positivity)
             have hret := consequencer_retention_pow C k (rep b)
             rwa [hrep b] at hret
-  have hQD_eq : ∑ bb ∈ D, q bb = 1 / (Fintype.card Latch : ℝ) := by
-    have hbij : ∑ bb ∈ D, q bb = ∑ b : Latch, q (b, b) := by
+  have hQD_eq : ∑ bb ∈ D, Q.pmf bb = 1 / (Fintype.card Latch : ℝ) := by
+    have hbij : ∑ bb ∈ D, Q.pmf bb = ∑ b : Latch, Q.pmf (b, b) := by
       refine (Finset.sum_bij (fun b (_ : b ∈ univ) => (b, b)) ?_ ?_ ?_ ?_).symm
       · intro b _; exact Finset.mem_filter.2 ⟨Finset.mem_univ _, rfl⟩
       · intro b₁ _ b₂ _ h; exact (Prod.mk.inj h).1
@@ -985,50 +788,44 @@ theorem consequencer_mutualInfo_ge [Nonempty Latch] (C : Consequencer State Latc
         subst heq; exact ⟨b₁, Finset.mem_univ _, rfl⟩
       · intro _ _; rfl
     rw [hbij]
-    change ∑ b : Latch, fstMarginal XY b * sndMarginal XY b = 1 / (Fintype.card Latch : ℝ)
-    simp_rw [hfst]
-    rw [← Finset.mul_sum, hsnd_sum, mul_one]
+    simp_rw [Q, Dist.prodMarginal_pmf, hfst]
+    rw [← Finset.mul_sum, sum_sndMarginal, mul_one]
   have hsplit_P := Finset.sum_filter_add_sum_filter_not (s := (univ : Finset (Latch × Latch)))
     (p := fun bb => bb.1 = bb.2) XY.pmf
   rw [XY.sum_eq_one] at hsplit_P
   change (∑ bb ∈ D, XY.pmf bb) + (∑ bb ∈ Dc, XY.pmf bb) = 1 at hsplit_P
   have hsplit_Q := Finset.sum_filter_add_sum_filter_not (s := (univ : Finset (Latch × Latch)))
-    (p := fun bb => bb.1 = bb.2) q
-  rw [hq1] at hsplit_Q
-  change (∑ bb ∈ D, q bb) + (∑ bb ∈ Dc, q bb) = 1 at hsplit_Q
+    (p := fun bb => bb.1 = bb.2) Q.pmf
+  rw [Q.sum_eq_one] at hsplit_Q
+  change (∑ bb ∈ D, Q.pmf bb) + (∑ bb ∈ Dc, Q.pmf bb) = 1 at hsplit_Q
   have hsplit_abs := (Finset.sum_filter_add_sum_filter_not (s := (univ : Finset (Latch × Latch)))
-    (p := fun bb => bb.1 = bb.2) (fun bb => |XY.pmf bb - q bb|)).symm
-  change ∑ bb, |XY.pmf bb - q bb| =
-    (∑ bb ∈ D, |XY.pmf bb - q bb|) + (∑ bb ∈ Dc, |XY.pmf bb - q bb|) at hsplit_abs
-  have hD_diff : ∑ bb ∈ D, XY.pmf bb - ∑ bb ∈ D, q bb ≤ ∑ bb ∈ D, |XY.pmf bb - q bb| := by
+    (p := fun bb => bb.1 = bb.2) (fun bb => |XY.pmf bb - Q.pmf bb|)).symm
+  change ∑ bb, |XY.pmf bb - Q.pmf bb| =
+    (∑ bb ∈ D, |XY.pmf bb - Q.pmf bb|) + (∑ bb ∈ Dc, |XY.pmf bb - Q.pmf bb|) at hsplit_abs
+  have hD_diff : ∑ bb ∈ D, XY.pmf bb - ∑ bb ∈ D, Q.pmf bb ≤ ∑ bb ∈ D, |XY.pmf bb - Q.pmf bb| := by
     rw [← Finset.sum_sub_distrib]; exact Finset.sum_le_sum fun bb _ => le_abs_self _
-  have hDc_diff : ∑ bb ∈ Dc, q bb - ∑ bb ∈ Dc, XY.pmf bb ≤ ∑ bb ∈ Dc, |XY.pmf bb - q bb| := by
+  have hDc_diff : ∑ bb ∈ Dc, Q.pmf bb - ∑ bb ∈ Dc, XY.pmf bb ≤ ∑ bb ∈ Dc, |XY.pmf bb - Q.pmf bb| := by
     rw [← Finset.sum_sub_distrib]
-    exact Finset.sum_le_sum fun bb _ => neg_sub (XY.pmf bb) (q bb) ▸ neg_le_abs _
+    exact Finset.sum_le_sum fun bb _ => neg_sub (XY.pmf bb) (Q.pmf bb) ▸ neg_le_abs _
   have hl1_ge : 2 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ≤
-      ∑ bb : Latch × Latch, |XY.pmf bb - q bb| := by linarith
+      ∑ bb : Latch × Latch, |XY.pmf bb - Q.pmf bb| := by linarith
   have hsq : 4 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 ≤
-      (∑ bb : Latch × Latch, |XY.pmf bb - q bb|) ^ 2 := by
+      (∑ bb : Latch × Latch, |XY.pmf bb - Q.pmf bb|) ^ 2 := by
     have hnonneg : 0 ≤ 2 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) := by linarith
     calc 4 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2
         = (2 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ))) ^ 2 := by ring
-      _ ≤ (∑ bb : Latch × Latch, |XY.pmf bb - q bb|) ^ 2 :=
+      _ ≤ (∑ bb : Latch × Latch, |XY.pmf bb - Q.pmf bb|) ^ 2 :=
           pow_le_pow_left₀ hnonneg hl1_ge 2
   have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hmi_eq : mutualInfo2 XY =
-      (∑ bb : Latch × Latch, XY.pmf bb * Real.log (XY.pmf bb / q bb)) / Real.log 2 := by
-    unfold mutualInfo2
-    rw [Finset.sum_div]
-    refine Finset.sum_congr rfl fun bb _ => ?_
-    simp only [Real.logb]; ring
-  rw [hmi_eq, le_div_iff₀ hlog2]
-  have hchain : 4 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 ≤
-      2 * ∑ bb : Latch × Latch, XY.pmf bb * Real.log (XY.pmf bb / q bb) :=
-    hsq.trans hpinsker
-  have hlhs : 2 / Real.log 2 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 * Real.log 2 =
-      2 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 := by
-    field_simp
-  linarith
+  have hmul_le : 8 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 ≤
+      (4 * Real.log 2) * mutualInfo2 XY := by linarith
+  have hdiv : (8 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2) / (4 * Real.log 2) ≤
+      mutualInfo2 XY := (div_le_iff₀ (by positivity)).2 (by linarith)
+  refine le_trans ?_ hdiv
+  have : (2 / Real.log 2) * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2 =
+      (8 * ((1 - C.eps) ^ k - 1 / (Fintype.card Latch : ℝ)) ^ 2) / (4 * Real.log 2) := by
+    field_simp; ring
+  exact this.le
 
 /-! #### Concrete Non-Vacuity & Sharpness Witnesses for `Consequencer` -/
 
@@ -1124,9 +921,9 @@ theorem uniformResetConsequencer_zero_info :
       intro b₁; unfold fstMarginal; rw [Fintype.sum_bool, hpmf, hpmf]; norm_num
     have hsnd : ∀ b₂ : Bool, sndMarginal XY b₂ = 1 / 2 := by
       intro b₂; unfold sndMarginal; rw [Fintype.sum_bool, hpmf, hpmf]; norm_num
-    unfold mutualInfo2
+    unfold mutualInfo2 klDiv2
     refine Finset.sum_eq_zero fun bb _ => ?_
-    rw [hpmf, hfst, hsnd]
+    rw [Dist.prodMarginal_pmf, hpmf, hfst, hsnd]
     norm_num
 
 end Latching

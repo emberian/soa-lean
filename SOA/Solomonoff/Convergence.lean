@@ -137,7 +137,7 @@ theorem card_words (n : ℕ) : (words α n).card = Fintype.card α ^ n := by
     exact Prod.ext h1 h2
 
 /-- A sum over words of length `n + 1` is a sum over words of length `n` and the last letter. -/
-theorem sum_words_succ (f : List α → ℝ) (n : ℕ) :
+theorem sum_words_succ {M : Type*} [AddCommMonoid M] (f : List α → M) (n : ℕ) :
     ∑ w ∈ words α (n + 1), f w = ∑ u ∈ words α n, ∑ a, f (u ++ [a]) := by
   rw [words, Finset.sum_image, Finset.sum_product]
   rintro ⟨u, a⟩ - ⟨u', a'⟩ - h
@@ -147,7 +147,7 @@ theorem sum_words_succ (f : List α → ℝ) (n : ℕ) :
 
 /-- A sum over words of length `n + k` is a sum over a word of length `n` followed by a word of
 length `k`. -/
-theorem sum_words_add (f : List α → ℝ) (n k : ℕ) :
+theorem sum_words_add {M : Type*} [AddCommMonoid M] (f : List α → M) (n k : ℕ) :
     ∑ w ∈ words α (n + k), f w = ∑ x ∈ words α n, ∑ z ∈ words α k, f (x ++ z) := by
   induction k generalizing f with
   | zero => simp

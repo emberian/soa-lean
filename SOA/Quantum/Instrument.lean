@@ -1,5 +1,9 @@
 import SOA.Bell.Tsirelson
 import SOA.Stream.Death
+import Mathlib.Analysis.Matrix.PosDef
+import Mathlib.Analysis.CStarAlgebra.Matrix
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
+import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 
 set_option autoImplicit false
 
@@ -113,6 +117,44 @@ lemma trace_mul_posSemidef_im_zero {A B : Matrix n n ℂ} (hA : A.PosSemidef)
 
 end Helpers
 
+/-! ### Finite Probability Weight Vectors -/
+
+/-- A finite probability weight vector `w : α → ℝ` (`0 ≤ w a`, `∑ a, w a = 1`). -/
+structure ProbWeights (α : Type*) [Fintype α] where
+  /-- Probability weight assigned to each outcome `a : α`. -/
+  w : α → ℝ
+  /-- Every probability weight is nonnegative. -/
+  nonneg : ∀ a, 0 ≤ w a
+  /-- Total probability mass equals `1`. -/
+  sum_eq_one : ∑ a, w a = 1
+
+namespace ProbWeights
+
+instance {α : Type*} [Fintype α] : CoeFun (ProbWeights α) (fun _ => α → ℝ) :=
+  ⟨ProbWeights.w⟩
+
+@[ext]
+theorem ext {α : Type*} [Fintype α] {p q : ProbWeights α} (h : ∀ a, p a = q a) : p = q := by
+  cases p; cases q; congr; funext a; exact h a
+
+/-- Uniform probability distribution `a ↦ 1 / |α|` on a nonempty finite type `α`. -/
+noncomputable def uniform (α : Type*) [Fintype α] [Nonempty α] : ProbWeights α where
+  w _ := 1 / (Fintype.card α : ℝ)
+  nonneg _ := by positivity
+  sum_eq_one := by
+    have hcard : (Fintype.card α : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+    simp [hcard]
+
+@[simp]
+lemma uniform_apply {α : Type*} [Fintype α] [Nonempty α] (a : α) :
+    uniform α a = 1 / (Fintype.card α : ℝ) := rfl
+
+lemma le_one {α : Type*} [Fintype α] (p : ProbWeights α) (a : α) : p a ≤ 1 := by
+  rw [← p.sum_eq_one]
+  exact Finset.single_le_sum (fun b _ => p.nonneg b) (Finset.mem_univ a)
+
+end ProbWeights
+
 /-! ### Density operators -/
 
 /-- A quantum density operator on a finite index type `n`: a Hermitian positive-semidefinite
@@ -177,15 +219,15 @@ noncomputable def mix {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q) (hpq : p + q = 1
       Complex.real_smul, Complex.real_smul, mul_one, mul_one, ← Complex.ofReal_add, hpq,
       Complex.ofReal_one]
 
-/-- Finite convex combination `∑ i, w i • ρ i` of density operators. -/
-noncomputable def convexSum {ι : Type*} [Fintype ι] (w : ι → ℝ) (hw0 : ∀ i, 0 ≤ w i)
-    (hw1 : ∑ i, w i = 1) (ρ : ι → DensityOp n) : DensityOp n where
-  mat := ∑ i, w i • (ρ i).mat
-  posSemidef := posSemidef_sum Finset.univ fun i _ => (ρ i).posSemidef.smul (hw0 i)
+/-- Finite convex combination `∑ i, p i • ρ i` of density operators weighted by `p : ProbWeights ι`. -/
+noncomputable def convexSum {ι : Type*} [Fintype ι] (p : ProbWeights ι)
+    (ρ : ι → DensityOp n) : DensityOp n where
+  mat := ∑ i, p i • (ρ i).mat
+  posSemidef := posSemidef_sum Finset.univ fun i _ => (ρ i).posSemidef.smul (p.nonneg i)
   trace_eq_one := by
     rw [Matrix.trace_sum]
     simp only [Matrix.trace_smul, trace_eq_one, Complex.real_smul, mul_one, ← Complex.ofReal_sum,
-      hw1, Complex.ofReal_one]
+      p.sum_eq_one, Complex.ofReal_one]
 
 /-- Isometric conjugation `V ρ Vᴴ` along an isometry `V : Matrix m n ℂ` (`Vᴴ * V = 1`). -/
 noncomputable def conjIsometry (V : Matrix m n ℂ) (hV : Vᴴ * V = 1) (ρ : DensityOp n) :

@@ -372,14 +372,74 @@ def kuhnNeighbor {m' N : ℕ} (hN : 1 ≤ N) (p : KuhnSimplex (m' + 1) N × Fin 
     (shiftBwd p.1, 0)
   else p
 
+theorem kuhnNeighbor_of_ne {m' N : ℕ} (hN : 1 ≤ N) (s : KuhnSimplex (m' + 1) N)
+    {k : Fin (m' + 2)} (hk0 : k ≠ 0) (hklast : k ≠ Fin.last (m' + 1)) :
+    kuhnNeighbor hN (s, k) =
+      ((s.1, (Equiv.swap
+          ⟨k.val - 1, by
+            have := k.isLt; have : k.val ≠ m' + 1 := Fin.val_ne_of_ne hklast; omega⟩
+          ⟨k.val, by
+            have := k.isLt; have : k.val ≠ m' + 1 := Fin.val_ne_of_ne hklast; omega⟩).trans s.2),
+        k) := by
+  have hmid : 0 < k.val ∧ k.val < m' + 1 := by
+    have hlt := k.isLt
+    have h0 : k.val ≠ 0 := Fin.val_ne_of_ne hk0
+    have hl : k.val ≠ m' + 1 := Fin.val_ne_of_ne hklast
+    omega
+  simp only [kuhnNeighbor, dite_eq_left hmid]
+
+theorem kuhnNeighbor_zero {m' N : ℕ} (hN : 1 ≤ N) (s : KuhnSimplex (m' + 1) N)
+    (h : (s.1 (s.2 0)).val + 1 < N) :
+    kuhnNeighbor hN (s, 0) = (shiftFwd hN s, Fin.last (m' + 1)) := by
+  unfold kuhnNeighbor
+  rw [dite_eq_right (by simp), ite_eq_left ⟨rfl, h⟩]
+
+theorem kuhnNeighbor_last {m' N : ℕ} (hN : 1 ≤ N) (s : KuhnSimplex (m' + 1) N)
+    (h : 0 < (s.1 (s.2 (Fin.last m'))).val) :
+    kuhnNeighbor hN (s, Fin.last (m' + 1)) = (shiftBwd s, 0) := by
+  unfold kuhnNeighbor
+  have hnotmid : ¬ (0 < (Fin.last (m' + 1)).val ∧ (Fin.last (m' + 1)).val < m' + 1) := by
+    simp [Fin.last]
+  have hnot0 : ¬ (Fin.last (m' + 1) = 0 ∧ (s.1 (s.2 0)).val + 1 < N) :=
+    fun hc => Fin.last_pos.ne' hc.1
+  rw [dite_eq_right hnotmid, ite_eq_right hnot0, ite_eq_left ⟨rfl, h⟩]
+
+private theorem shiftFwd_last_pos {m' N : ℕ} (hN : 1 ≤ N) (s : KuhnSimplex (m' + 1) N)
+    (h : (s.1 (s.2 0)).val + 1 < N) :
+    0 < ((shiftFwd hN s).1 ((shiftFwd hN s).2 (Fin.last m'))).val := by
+  rcases s with ⟨base, σ⟩
+  have hlast : ((finRotate (m' + 1)).trans σ) (Fin.last m') = σ 0 := by
+    change σ (finRotate (m' + 1) (Fin.last m')) = σ 0
+    rw [finRotate_last]
+  simp only [shiftFwd, hlast, ↓reduceIte]
+  dsimp at h
+  omega
+
+private theorem shiftBwd_zero_lt {m' N : ℕ} (s : KuhnSimplex (m' + 1) N)
+    (h : 0 < (s.1 (s.2 (Fin.last m'))).val) :
+    ((shiftBwd s).1 ((shiftBwd s).2 0)).val + 1 < N := by
+  rcases s with ⟨base, σ⟩
+  have hzero : ((finRotate (m' + 1)).symm.trans σ) 0 = σ (Fin.last m') := by
+    have hrot0 : (finRotate (m' + 1)).symm 0 = Fin.last m' :=
+      (Equiv.symm_apply_eq _).2 (finRotate_last (n := m')).symm
+    change σ ((finRotate (m' + 1)).symm 0) = σ (Fin.last m')
+    rw [hrot0]
+  simp only [shiftBwd, hzero, ↓reduceIte]
+  dsimp at h
+  have := (base (σ (Fin.last m'))).isLt
+  omega
+
 private theorem kuhnNeighbor_verts {m' N : ℕ} (hN : 1 ≤ N)
     {p : KuhnSimplex (m' + 1) N × Fin (m' + 2)}
     (hp : IsInteriorFacet p) (r : Fin (m' + 1)) :
     kuhnVert (kuhnNeighbor hN p).1 ((kuhnNeighbor hN p).2.succAbove r) =
       kuhnVert p.1 (p.2.succAbove r) := by
   rcases p with ⟨⟨base, σ⟩, k⟩
-  by_cases hmid : 0 < k.val ∧ k.val < m' + 1
-  · simp only [kuhnNeighbor, dite_eq_left hmid]
+  dsimp only [IsInteriorFacet] at hp
+  rcases hp with hmid | ⟨rfl, h0lt⟩ | ⟨rfl, hpos⟩
+  · have hk0 : k ≠ 0 := fun h => by subst h; simp at hmid
+    have hklast : k ≠ Fin.last (m' + 1) := Fin.ne_of_val_ne (by simp [Fin.last]; omega)
+    rw [kuhnNeighbor_of_ne hN (base, σ) hk0 hklast]
     ext i
     simp only [kuhnVert, Equiv.symm_trans_apply, Equiv.symm_swap]
     set a : Fin (m' + 1) := ⟨k.val - 1, by omega⟩
@@ -400,116 +460,77 @@ private theorem kuhnNeighbor_verts {m' N : ℕ} (hN : 1 ≤ N)
       · have hsw : Equiv.swap a b (σ.symm i) = σ.symm i :=
           Equiv.swap_apply_of_ne_of_ne hua hub
         simp only [hsw]
-  · by_cases h0 : k = 0 ∧ (base (σ 0)).val + 1 < N
-    · obtain ⟨rfl, h0lt⟩ := h0
-      have hnb : kuhnNeighbor hN ((base, σ), 0) = (shiftFwd hN (base, σ), Fin.last (m' + 1)) := by
-        unfold kuhnNeighbor
-        rw [dite_eq_right hmid, ite_eq_left ⟨rfl, h0lt⟩]
-      rw [hnb]
-      exact shiftFwd_verts hN (base, σ) h0lt r
-    · have hl : k = Fin.last (m' + 1) ∧ 0 < (base (σ (Fin.last m'))).val := by
-        rcases hp with hm | h0' | hl'
-        · exact absurd hm hmid
-        · exact absurd h0' h0
-        · exact hl'
-      obtain ⟨rfl, hpos⟩ := hl
-      have hnb : kuhnNeighbor hN ((base, σ), Fin.last (m' + 1)) = (shiftBwd (base, σ), 0) := by
-        unfold kuhnNeighbor
-        rw [dite_eq_right hmid, ite_eq_right h0, ite_eq_left ⟨rfl, hpos⟩]
-      rw [hnb]
-      have hf : ((shiftBwd (base, σ)).1 ((shiftBwd (base, σ)).2 0)).val + 1 < N := by
-        have hzero : ((finRotate (m' + 1)).symm.trans σ) 0 = σ (Fin.last m') := by
-          have hrot0 : (finRotate (m' + 1)).symm 0 = Fin.last m' :=
-            (Equiv.symm_apply_eq _).2 (finRotate_last (n := m')).symm
-          change σ ((finRotate (m' + 1)).symm 0) = σ (Fin.last m')
-          rw [hrot0]
-        simp only [shiftBwd, hzero, ↓reduceIte]
-        have := (base (σ (Fin.last m'))).isLt
-        omega
-      have heq := shiftFwd_verts hN (shiftBwd (base, σ)) hf r
-      rw [shiftFwd_shiftBwd hN (base, σ) hpos] at heq
-      exact heq.symm
+  · rw [kuhnNeighbor_zero hN (base, σ) h0lt]
+    exact shiftFwd_verts hN (base, σ) h0lt r
+  · rw [kuhnNeighbor_last hN (base, σ) hpos]
+    have heq := shiftFwd_verts hN (shiftBwd (base, σ)) (shiftBwd_zero_lt (base, σ) hpos) r
+    rw [shiftFwd_shiftBwd hN (base, σ) hpos] at heq
+    exact heq.symm
 
-private theorem kuhnNeighbor_interior {m' N : ℕ} (hN : 1 ≤ N)
+theorem isInteriorFacet_kuhnNeighbor {m' N : ℕ} (hN : 1 ≤ N)
     {p : KuhnSimplex (m' + 1) N × Fin (m' + 2)}
     (hp : IsInteriorFacet p) :
-    IsInteriorFacet (kuhnNeighbor hN p) ∧
-    kuhnNeighbor hN (kuhnNeighbor hN p) = p ∧
+    IsInteriorFacet (kuhnNeighbor hN p) := by
+  rcases p with ⟨s, k⟩
+  dsimp only [IsInteriorFacet] at hp
+  rcases hp with hmid | ⟨rfl, h0lt⟩ | ⟨rfl, hpos⟩
+  · have hk0 : k ≠ 0 := fun h => by subst h; simp at hmid
+    have hklast : k ≠ Fin.last (m' + 1) := Fin.ne_of_val_ne (by simp [Fin.last]; omega)
+    rw [kuhnNeighbor_of_ne hN s hk0 hklast]
+    exact .inl hmid
+  · rw [kuhnNeighbor_zero hN s h0lt]
+    exact .inr (.inr ⟨rfl, shiftFwd_last_pos hN s h0lt⟩)
+  · rw [kuhnNeighbor_last hN s hpos]
+    exact .inr (.inl ⟨rfl, shiftBwd_zero_lt s hpos⟩)
+
+theorem kuhnNeighbor_kuhnNeighbor {m' N : ℕ} (hN : 1 ≤ N)
+    {p : KuhnSimplex (m' + 1) N × Fin (m' + 2)}
+    (hp : IsInteriorFacet p) :
+    kuhnNeighbor hN (kuhnNeighbor hN p) = p := by
+  rcases p with ⟨⟨base, σ⟩, k⟩
+  dsimp only [IsInteriorFacet] at hp
+  rcases hp with hmid | ⟨rfl, h0lt⟩ | ⟨rfl, hpos⟩
+  · have hk0 : k ≠ 0 := fun h => by subst h; simp at hmid
+    have hklast : k ≠ Fin.last (m' + 1) := Fin.ne_of_val_ne (by simp [Fin.last]; omega)
+    rw [kuhnNeighbor_of_ne hN (base, σ) hk0 hklast,
+      kuhnNeighbor_of_ne hN _ hk0 hklast]
+    refine Prod.ext (Prod.ext rfl ?_) rfl
+    ext i
+    exact congrArg (fun x => (σ x).val) (Equiv.swap_apply_self _ _ i)
+  · rw [kuhnNeighbor_zero hN (base, σ) h0lt,
+      kuhnNeighbor_last hN _ (shiftFwd_last_pos hN (base, σ) h0lt),
+      shiftBwd_shiftFwd hN (base, σ) h0lt]
+  · rw [kuhnNeighbor_last hN (base, σ) hpos,
+      kuhnNeighbor_zero hN _ (shiftBwd_zero_lt (base, σ) hpos),
+      shiftFwd_shiftBwd hN (base, σ) hpos]
+
+theorem kuhnNeighbor_ne_self {m' N : ℕ} (hN : 1 ≤ N)
+    {p : KuhnSimplex (m' + 1) N × Fin (m' + 2)}
+    (hp : IsInteriorFacet p) :
     kuhnNeighbor hN p ≠ p := by
   rcases p with ⟨⟨base, σ⟩, k⟩
-  by_cases hmid : 0 < k.val ∧ k.val < m' + 1
-  · simp only [kuhnNeighbor, dite_eq_left hmid]
+  dsimp only [IsInteriorFacet] at hp
+  rcases hp with hmid | ⟨rfl, h0lt⟩ | ⟨rfl, hpos⟩
+  · have hk0 : k ≠ 0 := fun h => by subst h; simp at hmid
+    have hklast : k ≠ Fin.last (m' + 1) := Fin.ne_of_val_ne (by simp [Fin.last]; omega)
+    rw [kuhnNeighbor_of_ne hN (base, σ) hk0 hklast]
     set a : Fin (m' + 1) := ⟨k.val - 1, by omega⟩
     set b : Fin (m' + 1) := ⟨k.val, by omega⟩
-    refine ⟨.inl hmid, ?_, ?_⟩
-    · refine Prod.ext (Prod.ext rfl ?_) rfl
-      ext i
-      exact congrArg (fun x => (σ x).val) (Equiv.swap_apply_self a b i)
-    · intro heq
-      have hperm : (Equiv.swap a b).trans σ = σ := (Prod.mk.inj (Prod.mk.inj heq).1).2
-      have hswap : Equiv.swap a b a = a := by
-        have := congrArg (fun e : Equiv.Perm (Fin (m' + 1)) => σ.symm (e a)) hperm
-        simpa using this
-      rw [Equiv.swap_apply_left] at hswap
-      have : b.val = a.val := congrArg Fin.val hswap
-      dsimp [a, b] at this
-      omega
-  · by_cases h0 : k = 0 ∧ (base (σ 0)).val + 1 < N
-    · obtain ⟨rfl, h0lt⟩ := h0
-      have hnb1 : kuhnNeighbor hN ((base, σ), 0) = (shiftFwd hN (base, σ), Fin.last (m' + 1)) := by
-        unfold kuhnNeighbor
-        rw [dite_eq_right hmid, ite_eq_left ⟨rfl, h0lt⟩]
-      rw [hnb1]
-      have hlast_not_mid : ¬ (0 < (Fin.last (m' + 1)).val ∧ (Fin.last (m' + 1)).val < m' + 1) := by
-        simp [Fin.last]
-      have hlast_ne_zero : (Fin.last (m' + 1)) ≠ 0 := Fin.last_pos.ne'
-      have h0_neg : ¬ (Fin.last (m' + 1) = 0 ∧
-          ((shiftFwd hN (base, σ)).1 ((shiftFwd hN (base, σ)).2 0)).val + 1 < N) :=
-        fun hc => hlast_ne_zero hc.1
-      have hpos : 0 < ((shiftFwd hN (base, σ)).1
-          ((shiftFwd hN (base, σ)).2 (Fin.last m'))).val := by
-        have hlast : ((finRotate (m' + 1)).trans σ) (Fin.last m') = σ 0 := by
-          change σ (finRotate (m' + 1) (Fin.last m')) = σ 0
-          rw [finRotate_last]
-        simp only [shiftFwd, hlast, ↓reduceIte]
-        omega
-      have hl' : Fin.last (m' + 1) = Fin.last (m' + 1) ∧
-          0 < ((shiftFwd hN (base, σ)).1 ((shiftFwd hN (base, σ)).2 (Fin.last m'))).val :=
-        ⟨rfl, hpos⟩
-      refine ⟨.inr (.inr hl'), ?_, ?_⟩
-      · unfold kuhnNeighbor
-        rw [dite_eq_right hlast_not_mid, ite_eq_right h0_neg, ite_eq_left hl',
-          shiftBwd_shiftFwd hN (base, σ) h0lt]
-      · intro heq
-        exact hlast_ne_zero (Prod.mk.inj heq).2
-    · have hl : k = Fin.last (m' + 1) ∧ 0 < (base (σ (Fin.last m'))).val := by
-        rcases hp with hm | h0' | hl'
-        · exact absurd hm hmid
-        · exact absurd h0' h0
-        · exact hl'
-      obtain ⟨rfl, hpos⟩ := hl
-      have hnb1 : kuhnNeighbor hN ((base, σ), Fin.last (m' + 1)) = (shiftBwd (base, σ), 0) := by
-        unfold kuhnNeighbor
-        rw [dite_eq_right hmid, ite_eq_right h0, ite_eq_left ⟨rfl, hpos⟩]
-      rw [hnb1]
-      have h0_not_mid : ¬ (0 < (0 : Fin (m' + 2)).val ∧ (0 : Fin (m' + 2)).val < m' + 1) := by simp
-      have hf : ((shiftBwd (base, σ)).1 ((shiftBwd (base, σ)).2 0)).val + 1 < N := by
-        have hzero : ((finRotate (m' + 1)).symm.trans σ) 0 = σ (Fin.last m') := by
-          have hrot0 : (finRotate (m' + 1)).symm 0 = Fin.last m' :=
-            (Equiv.symm_apply_eq _).2 (finRotate_last (n := m')).symm
-          change σ ((finRotate (m' + 1)).symm 0) = σ (Fin.last m')
-          rw [hrot0]
-        simp only [shiftBwd, hzero, ↓reduceIte]
-        have := (base (σ (Fin.last m'))).isLt
-        omega
-      have h0' : (0 : Fin (m' + 2)) = 0 ∧
-          ((shiftBwd (base, σ)).1 ((shiftBwd (base, σ)).2 0)).val + 1 < N := ⟨rfl, hf⟩
-      refine ⟨.inr (.inl h0'), ?_, ?_⟩
-      · unfold kuhnNeighbor
-        rw [dite_eq_right h0_not_mid, ite_eq_left h0',
-          shiftFwd_shiftBwd hN (base, σ) hpos]
-      · intro heq
-        exact Fin.last_pos.ne' (Prod.mk.inj heq).2.symm
+    intro heq
+    have hperm : (Equiv.swap a b).trans σ = σ := (Prod.mk.inj (Prod.mk.inj heq).1).2
+    have hswap : Equiv.swap a b a = a := by
+      have := congrArg (fun e : Equiv.Perm (Fin (m' + 1)) => σ.symm (e a)) hperm
+      simpa using this
+    rw [Equiv.swap_apply_left] at hswap
+    have : b.val = a.val := congrArg Fin.val hswap
+    dsimp [a, b] at this
+    omega
+  · rw [kuhnNeighbor_zero hN (base, σ) h0lt]
+    intro heq
+    exact Fin.last_pos.ne' (Prod.mk.inj heq).2
+  · rw [kuhnNeighbor_last hN (base, σ) hpos]
+    intro heq
+    exact Fin.last_pos.ne' (Prod.mk.inj heq).2.symm
 
 /-! ## 3. Top-Face Restriction and Cubical Kuhn–Sperner Parity -/
 
@@ -789,15 +810,15 @@ theorem odd_card_panchromatic_kuhnSimplex {N : ℕ} (hN : 1 ≤ N) :
       · intro p hp
         obtain ⟨hp_door, hp_int⟩ := Finset.mem_filter.1 hp
         have hp_d : IsKuhnDoor L p := (Finset.mem_filter.1 hp_door).2
-        obtain ⟨hq_int, _, _⟩ := kuhnNeighbor_interior hN hp_int
-        refine Finset.mem_filter.2 ⟨Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩, hq_int⟩
+        refine Finset.mem_filter.2
+          ⟨Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩, isInteriorFacet_kuhnNeighbor hN hp_int⟩
         intro c
         obtain ⟨r, hr⟩ := hp_d c
         exact ⟨r, by dsimp only; rw [kuhnNeighbor_verts hN hp_int r]; exact hr⟩
       · intro p hp
-        exact (kuhnNeighbor_interior hN (Finset.mem_filter.1 hp).2).2.1
+        exact kuhnNeighbor_kuhnNeighbor hN (Finset.mem_filter.1 hp).2
       · intro p hp
-        exact (kuhnNeighbor_interior hN (Finset.mem_filter.1 hp).2).2.2
+        exact kuhnNeighbor_ne_self hN (Finset.mem_filter.1 hp).2
     have hodd' : Odd (Finset.univ.filter (IsPanchromatic (restrictKuhnLabeling hL))).card :=
       odd_card_panchromatic_kuhnSimplex hN m' (restrictKuhnLabeling hL) (isKuhnLabeling_restrict hL)
     have hodd_all : Odd allDoors.card := by

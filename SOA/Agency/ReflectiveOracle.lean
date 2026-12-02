@@ -71,7 +71,7 @@ theorem clamp01_mem_Icc (t : ℝ) : clamp01 t ∈ Set.Icc (0 : ℝ) 1 :=
 theorem continuous_clamp01 : Continuous clamp01 :=
   continuous_const.max (continuous_const.min continuous_id)
 
-theorem clamp01_of_mem_Icc {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) : clamp01 t = t := by
+@[simp] theorem clamp01_of_mem_Icc {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) : clamp01 t = t := by
   simp [clamp01, min_eq_right ht.2, max_eq_right ht.1]
 
 /-- Finite-horizon evaluation of `M : Code` on input `x` with step fuel `fuel` and interaction
@@ -94,6 +94,27 @@ noncomputable def evalTree (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ)
       let tB := evalTree fuel M x O d (trace ++ [true])
       let fB := evalTree fuel M x O d (trace ++ [false])
       (p * tB.1 + (1 - p) * fB.1, p * tB.2 + (1 - p) * fB.2)
+
+@[simp] theorem evalTree_zero (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) (trace : List Bool) :
+    evalTree fuel M x O 0 trace = (0, 0) := rfl
+
+@[simp] theorem evalTree_succ (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) (d : ℕ)
+    (trace : List Bool) :
+    evalTree fuel M x O (d + 1) trace =
+      match Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd) with
+      | none => (0, 0)
+      | some (Sum.inl true) => (1, 0)
+      | some (Sum.inl false) => (0, 1)
+      | some (Sum.inr (Sum.inl r)) =>
+        let p := clamp01 (threshVal r)
+        let tB := evalTree fuel M x O d (trace ++ [true])
+        let fB := evalTree fuel M x O d (trace ++ [false])
+        (p * tB.1 + (1 - p) * fB.1, p * tB.2 + (1 - p) * fB.2)
+      | some (Sum.inr (Sum.inr q)) =>
+        let p := clamp01 (O q)
+        let tB := evalTree fuel M x O d (trace ++ [true])
+        let fB := evalTree fuel M x O d (trace ++ [false])
+        (p * tB.1 + (1 - p) * fB.1, p * tB.2 + (1 - p) * fB.2) := rfl
 
 theorem evalTree_bounds (fuel : ℕ) (M : Code) (x : ℕ) (O : Query → ℝ) :
     ∀ (d : ℕ) (trace : List Bool),
@@ -135,7 +156,7 @@ theorem evalTree_mono {fuel₁ fuel₂ : ℕ} (hf : fuel₁ ≤ fuel₂) (M : Co
     · obtain ⟨h1, h2, _⟩ := evalTree_bounds (fuel₂) M x O (d₂ + 1) trace
       simpa [evalTree, hev] using ⟨h1, h2⟩
     · have hev₂ : Code.evaln fuel₂ M (encode (x, trace)) = some v :=
-        Option.mem_def.1 (Code.evaln_mono hf (Option.mem_def.2 hev))
+        Code.evaln_mono hf hev
       have hbind₁ : (some v >>= decode (α := OracleCmd)) = decode (α := OracleCmd) v := rfl
       rw [hev₂, hbind₁]
       rcases decode (α := OracleCmd) v with _ | (b | r | q)
@@ -275,6 +296,26 @@ noncomputable def specTree (cmd : List Bool → OracleCmd) (O : Query → ℝ) :
       let fB := specTree cmd O d (trace ++ [false])
       (p * tB.1 + (1 - p) * fB.1, p * tB.2 + (1 - p) * fB.2)
 
+@[simp] theorem specTree_zero (cmd : List Bool → OracleCmd) (O : Query → ℝ) (trace : List Bool) :
+    specTree cmd O 0 trace = (0, 0) := rfl
+
+@[simp] theorem specTree_succ (cmd : List Bool → OracleCmd) (O : Query → ℝ) (d : ℕ)
+    (trace : List Bool) :
+    specTree cmd O (d + 1) trace =
+      match cmd trace with
+      | Sum.inl true => (1, 0)
+      | Sum.inl false => (0, 1)
+      | Sum.inr (Sum.inl r) =>
+        let p := clamp01 (threshVal r)
+        let tB := specTree cmd O d (trace ++ [true])
+        let fB := specTree cmd O d (trace ++ [false])
+        (p * tB.1 + (1 - p) * fB.1, p * tB.2 + (1 - p) * fB.2)
+      | Sum.inr (Sum.inr q) =>
+        let p := clamp01 (O q)
+        let tB := specTree cmd O d (trace ++ [true])
+        let fB := specTree cmd O d (trace ++ [false])
+        (p * tB.1 + (1 - p) * fB.1, p * tB.2 + (1 - p) * fB.2) := rfl
+
 /-- `cmd` halts on every branch within remaining tree depth `D` starting from `trace`. -/
 inductive IsBoundedCmd : ℕ → (List Bool → OracleCmd) → List Bool → Prop
   | halt {D : ℕ} {cmd : List Bool → OracleCmd} {trace : List Bool} (b : Bool) :
@@ -395,7 +436,7 @@ theorem exists_fuel_evalTree_eq_specTree {M : Code} {x : ℕ} {cmd : List Bool �
     refine ⟨s, fun fuel hfuel d hd => ?_⟩
     obtain ⟨d', rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by omega⟩
     have hev : Code.evaln fuel M (encode (x, trace)) = some (encode (cmd trace)) :=
-      Option.mem_def.1 (Code.evaln_mono hfuel hs)
+      Code.evaln_mono hfuel hs
     have hbs : (Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd)) =
         some (cmd trace) := by
       rw [hev]
@@ -414,7 +455,7 @@ theorem exists_fuel_evalTree_eq_specTree {M : Code} {x : ℕ} {cmd : List Bool �
     obtain ⟨d', rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by omega⟩
     have hd' : D₀ ≤ d' := by omega
     have hev : Code.evaln fuel M (encode (x, trace)) = some (encode (cmd trace)) :=
-      Option.mem_def.1 (Code.evaln_mono ((le_max_left _ _).trans hfuel) hs)
+      Code.evaln_mono ((le_max_left _ _).trans hfuel) hs
     have hbs : (Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd)) =
         some (cmd trace) := by
       rw [hev]
@@ -434,7 +475,7 @@ theorem exists_fuel_evalTree_eq_specTree {M : Code} {x : ℕ} {cmd : List Bool �
     obtain ⟨d', rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by omega⟩
     have hd' : D₀ ≤ d' := by omega
     have hev : Code.evaln fuel M (encode (x, trace)) = some (encode (cmd trace)) :=
-      Option.mem_def.1 (Code.evaln_mono ((le_max_left _ _).trans hfuel) hs)
+      Code.evaln_mono ((le_max_left _ _).trans hfuel) hs
     have hbs : (Code.evaln fuel M (encode (x, trace)) >>= decode (α := OracleCmd)) =
         some (cmd trace) := by
       rw [hev]
@@ -444,29 +485,44 @@ theorem exists_fuel_evalTree_eq_specTree {M : Code} {x : ℕ} {cmd : List Bool �
     have hef := hFf fuel ((le_max_right _ _).trans ((le_max_right _ _).trans hfuel)) d' hd'
     simp only [evalTree, specTree, hbs, hq, het, hef]
 
-/-- Exact evaluation theorem for bounded-depth probabilistic oracle machines: `acceptProb` and
-`rejectProb` equal `(specTree cmd O D [])`, and the machine halts almost surely. -/
-theorem acceptProb_rejectProb_of_bounded {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
+/-- Acceptance probability of a bounded-depth probabilistic oracle machine equals
+`(specTree cmd O D []).1`. -/
+theorem acceptProb_of_bounded {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
     (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
     {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
-    acceptProb M x O = (specTree cmd O D []).1 ∧
-    rejectProb M x O = (specTree cmd O D []).2 ∧
-    acceptProb M x O + rejectProb M x O = 1 := by
+    acceptProb M x O = (specTree cmd O D []).1 := by
   obtain ⟨F, hF⟩ := exists_fuel_evalTree_eq_specTree O hB hc
   set N₀ := max F D
   have heq_N₀ : evalTree N₀ M x O N₀ [] = specTree cmd O D [] :=
     hF N₀ (le_max_left F D) N₀ (le_max_right F D)
-  have h1 : acceptProb M x O = (specTree cmd O D []).1 := by
-    apply le_antisymm
-    · refine ciSup_le fun n => (evalTree_le_specTree O hB hc n n).1
-    · rw [← heq_N₀]
-      exact le_ciSup (bddAbove_haltProbTrue M x O) N₀
-  have h2 : rejectProb M x O = (specTree cmd O D []).2 := by
-    apply le_antisymm
-    · refine ciSup_le fun n => (evalTree_le_specTree O hB hc n n).2.1
-    · rw [← heq_N₀]
-      exact le_ciSup (bddAbove_haltProbFalse M x O) N₀
-  exact ⟨h1, h2, by rw [h1, h2]; exact (evalTree_le_specTree O hB hc 0 0).2.2⟩
+  apply le_antisymm
+  · refine ciSup_le fun n => (evalTree_le_specTree O hB hc n n).1
+  · rw [← heq_N₀]
+    exact le_ciSup (bddAbove_haltProbTrue M x O) N₀
+
+/-- Rejection probability of a bounded-depth probabilistic oracle machine equals
+`(specTree cmd O D []).2`. -/
+theorem rejectProb_of_bounded {M : Code} {x : ℕ} {cmd : List Bool → OracleCmd}
+    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
+    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
+    rejectProb M x O = (specTree cmd O D []).2 := by
+  obtain ⟨F, hF⟩ := exists_fuel_evalTree_eq_specTree O hB hc
+  set N₀ := max F D
+  have heq_N₀ : evalTree N₀ M x O N₀ [] = specTree cmd O D [] :=
+    hF N₀ (le_max_left F D) N₀ (le_max_right F D)
+  apply le_antisymm
+  · refine ciSup_le fun n => (evalTree_le_specTree O hB hc n n).2.1
+  · rw [← heq_N₀]
+    exact le_ciSup (bddAbove_haltProbFalse M x O) N₀
+
+/-- Every bounded-depth probabilistic oracle machine halts almost surely. -/
+theorem acceptProb_add_rejectProb_eq_one_of_bounded {M : Code} {x : ℕ}
+    {cmd : List Bool → OracleCmd}
+    (hc : ∀ trace, Code.eval M (encode (x, trace)) = Part.some (encode (cmd trace)))
+    {D : ℕ} (hB : IsBoundedCmd D cmd []) (O : Query → ℝ) :
+    acceptProb M x O + rejectProb M x O = 1 := by
+  rw [acceptProb_of_bounded hc hB O, rejectProb_of_bounded hc hB O]
+  exact (evalTree_le_specTree O hB hc 0 0).2.2
 
 /-- **Fallenstein–Taylor / Leike–Taylor–Fallenstein Reflective Consistency**
 (`1508.04145` Def. 2.2 & §7, `1609.05058` Def. 2) on a query subset `R : Set Query`:
@@ -546,7 +602,9 @@ theorem liarMachine_accept_reject {O : Query → ℝ} (hO : O liarQuery ∈ Set.
     IsBoundedCmd.step_query liarQuery rfl
       (IsBoundedCmd.halt false rfl)
       (IsBoundedCmd.halt true rfl)
-  obtain ⟨ha, hr, hsum⟩ := acceptProb_rejectProb_of_bounded hc hB O
+  have ha := acceptProb_of_bounded hc hB O
+  have hr := rejectProb_of_bounded hc hB O
+  have hsum := acceptProb_add_rejectProb_eq_one_of_bounded hc hB O
   have hclamp : clamp01 (O (liarMachine, 0, halfThresh)) = O liarQuery :=
     clamp01_of_mem_Icc hO
   have hspec : specTree (liarCmd liarMachine) O 2 [] = (1 - O liarQuery, O liarQuery) := by
@@ -981,12 +1039,29 @@ private theorem binSearchFrom_reflective_sandwich {O : Query → ℝ} (hO : IsRe
         obtain ⟨hp0, hp1⟩ := hO.mem_Icc q
         exact ⟨by nlinarith, by nlinarith⟩
 
-/-- **Reflective Completion Sandwich (`1609.05058` §2.2, `2611.14454` §1.1)**:
-for every reflective oracle `O`, `completedProb M x O` reassigns only non-halting probability mass:
-`acceptProb M x O ≤ completedProb M x O ≤ 1 - rejectProb M x O`. -/
-theorem acceptProb_le_completedProb_and_le_one_sub_rejectProb {O : Query → ℝ}
+/-- Lower half of the reflective completion sandwich (`1609.05058` §2.2, `2611.14454` §1.1):
+`acceptProb M x O ≤ completedProb M x O`. -/
+theorem acceptProb_le_completedProb {O : Query → ℝ}
     (hO : IsReflectiveOracle O) (M : Code) (x : ℕ) :
-    acceptProb M x O ≤ completedProb M x O ∧
+    acceptProb M x O ≤ completedProb M x O := by
+  have ht := tendsto_binSearchFrom M x O
+  have hpow : Tendsto (fun k : ℕ => (1 / 2 : ℝ) ^ (k + 1)) atTop (𝓝 0) := by
+    simpa [pow_succ] using (tendsto_pow_atTop_nhds_zero_of_lt_one
+      (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num : (1 / 2 : ℝ) < 1)).mul_const (1 / 2 : ℝ)
+  have hL0 : (0 : ℝ) / (2 ^ 0 : ℝ) ≤ 1 - rejectProb M x O := by
+    simp [sub_nonneg, rejectProb_le_one M x O]
+  have hR0 : acceptProb M x O ≤ ((0 : ℝ) + 1) / (2 ^ 0 : ℝ) := by
+    simpa using acceptProb_le_one M x O
+  have hlow : Tendsto (fun k => acceptProb M x O - (1 / 2 : ℝ) ^ (k + 1)) atTop
+      (𝓝 (acceptProb M x O)) := by
+    simpa using tendsto_const_nhds.sub hpow
+  exact le_of_tendsto_of_tendsto hlow ht <| Eventually.of_forall fun k => by
+    simpa [Nat.zero_add] using (binSearchFrom_reflective_sandwich hO M x k 0 0 hL0 hR0).1
+
+/-- Upper half of the reflective completion sandwich (`1609.05058` §2.2, `2611.14454` §1.1):
+`completedProb M x O ≤ 1 - rejectProb M x O`. -/
+theorem completedProb_le_one_sub_rejectProb {O : Query → ℝ}
+    (hO : IsReflectiveOracle O) (M : Code) (x : ℕ) :
     completedProb M x O ≤ 1 - rejectProb M x O := by
   have ht := tendsto_binSearchFrom M x O
   have hpow : Tendsto (fun k : ℕ => (1 / 2 : ℝ) ^ (k + 1)) atTop (𝓝 0) := by
@@ -996,25 +1071,18 @@ theorem acceptProb_le_completedProb_and_le_one_sub_rejectProb {O : Query → ℝ
     simp [sub_nonneg, rejectProb_le_one M x O]
   have hR0 : acceptProb M x O ≤ ((0 : ℝ) + 1) / (2 ^ 0 : ℝ) := by
     simpa using acceptProb_le_one M x O
-  constructor
-  · have hlow : Tendsto (fun k => acceptProb M x O - (1 / 2 : ℝ) ^ (k + 1)) atTop
-        (𝓝 (acceptProb M x O)) := by
-      simpa using tendsto_const_nhds.sub hpow
-    exact le_of_tendsto_of_tendsto hlow ht <| Eventually.of_forall fun k => by
-      simpa [Nat.zero_add] using (binSearchFrom_reflective_sandwich hO M x k 0 0 hL0 hR0).1
-  · have hhigh : Tendsto (fun k => 1 - rejectProb M x O + (1 / 2 : ℝ) ^ (k + 1)) atTop
-        (𝓝 (1 - rejectProb M x O)) := by
-      simpa using tendsto_const_nhds.add hpow
-    exact le_of_tendsto_of_tendsto ht hhigh <| Eventually.of_forall fun k => by
-      simpa [Nat.zero_add] using (binSearchFrom_reflective_sandwich hO M x k 0 0 hL0 hR0).2
+  have hhigh : Tendsto (fun k => 1 - rejectProb M x O + (1 / 2 : ℝ) ^ (k + 1)) atTop
+      (𝓝 (1 - rejectProb M x O)) := by
+    simpa using tendsto_const_nhds.add hpow
+  exact le_of_tendsto_of_tendsto ht hhigh <| Eventually.of_forall fun k => by
+    simpa [Nat.zero_add] using (binSearchFrom_reflective_sandwich hO M x k 0 0 hL0 hR0).2
 
 /-- When `M` halts almost surely on `x` (`acceptProb + rejectProb = 1`), reflective completion
 leaves its acceptance probability unchanged (`2611.14454` §1.1). -/
 theorem completedProb_eq_acceptProb_of_halts {O : Query → ℝ} (hO : IsReflectiveOracle O)
     {M : Code} {x : ℕ} (hhalts : acceptProb M x O + rejectProb M x O = 1) :
     completedProb M x O = acceptProb M x O := by
-  obtain ⟨h1, h2⟩ := acceptProb_le_completedProb_and_le_one_sub_rejectProb hO M x
-  linarith
+  linarith [acceptProb_le_completedProb hO M x, completedProb_le_one_sub_rejectProb hO M x]
 
 /-! ### Raw `O`-Oracle Semimeasures vs. Completed `O`-Oracle Probability Measures -/
 
@@ -1060,6 +1128,9 @@ theorem isStochastic_completedKernel (M : Code) (O : Query → ℝ) :
 noncomputable def completedMeasure (M : Code) (O : Query → ℝ) : List Bool → ℝ≥0∞ :=
   (completedKernel M O).pathProb
 
+@[simp] theorem completedMeasure_nil (M : Code) (O : Query → ℝ) :
+    completedMeasure M O [] = 1 := rfl
+
 theorem isMeasure_completedMeasure (M : Code) (O : Query → ℝ) :
     IsMeasure (completedMeasure M O) :=
   Kernel.isMeasure_pathProb (isStochastic_completedKernel M O)
@@ -1083,7 +1154,8 @@ theorem oracleSemimeasure_le_completedMeasure {O : Query → ℝ} (hO : IsReflec
     | cons b t ih =>
       simp only [Kernel.pathProbFrom_cons]
       refine mul_le_mul' ?_ (ih (pre ++ [b]))
-      obtain ⟨h1, h2⟩ := acceptProb_le_completedProb_and_le_one_sub_rejectProb hO M (encode pre)
+      have h1 := acceptProb_le_completedProb hO M (encode pre)
+      have h2 := completedProb_le_one_sub_rejectProb hO M (encode pre)
       cases b
       · simp only [rawOracleKernel, completedKernel, Bool.false_eq_true, ↓reduceIte]
         exact ENNReal.ofReal_le_ofReal (by linarith)
@@ -1111,13 +1183,8 @@ theorem completedMeasure_eq_oracleSemimeasure_of_halts {O : Query → ℝ} (hO :
 noncomputable def reflectiveWeight (i : ℕ) : ℝ≥0∞ :=
   (2⁻¹ : ℝ≥0∞) ^ (i + 1)
 
-theorem tsum_reflectiveWeight : ∑' i : ℕ, reflectiveWeight i = 1 := by
-  have h : (fun i : ℕ => reflectiveWeight i) = fun i : ℕ => (2⁻¹ : ℝ≥0∞) * (2⁻¹ : ℝ≥0∞) ^ i := by
-    funext i; simp [reflectiveWeight, pow_succ, mul_comm]
-  rw [h, ENNReal.tsum_mul_left, ENNReal.tsum_geometric]
-  have hsub : (1 : ℝ≥0∞) - 2⁻¹ = 2⁻¹ := ENNReal.sub_eq_of_eq_add (by simp) (by
-    simpa [one_div] using (ENNReal.inv_two_add_inv_two).symm)
-  rw [hsub, ENNReal.mul_inv_cancel (by simp) (by simp)]
+theorem tsum_reflectiveWeight : ∑' i : ℕ, reflectiveWeight i = 1 :=
+  tsum_geometric_two_inv_succ
 
 /-- **Universal `O`-Reflective Solomonoff Predictor `reflectiveM O`** (`2611.14454` §2.1, `ξ^O`):
 countable mixture `∑' i, 2^{-(i + 1)} * completedMeasure (ofNat Code i) O` over all `O`-oracle
@@ -1181,28 +1248,13 @@ theorem exists_fairCoinOracleCode :
 noncomputable def fairCoinOracleCode : Code :=
   Classical.choose exists_fairCoinOracleCode
 
-theorem completedMeasure_fairCoinOracleCode {O : Query → ℝ} (hO : IsReflectiveOracle O)
-    (h : List Bool) :
-    completedMeasure fairCoinOracleCode O h = (2⁻¹ : ℝ≥0∞) ^ h.length := by
-  have hprob : ∀ x : List Bool,
-      completedProb fairCoinOracleCode (encode x) O = 1 / 2 := by
-    intro x
-    have hc : ∀ trace, Code.eval fairCoinOracleCode (encode (encode x, trace)) =
-        Part.some (encode (fairCoinCmd trace)) :=
-      Classical.choose_spec exists_fairCoinOracleCode (encode x)
-    have hB : IsBoundedCmd 2 fairCoinCmd [] :=
-      IsBoundedCmd.step_coin halfThresh rfl
-        (IsBoundedCmd.halt true rfl)
-        (IsBoundedCmd.halt false rfl)
-    obtain ⟨ha, _, hsum⟩ := acceptProb_rejectProb_of_bounded hc hB O
-    rw [completedProb_eq_acceptProb_of_halts hO hsum, ha]
-    have hcl : clamp01 (threshVal halfThresh) = 1 / 2 := by
-      rw [threshVal_halfThresh]
-      exact clamp01_of_mem_Icc ⟨by norm_num, by norm_num⟩
-    simp only [specTree, fairCoinCmd, List.nil_append, hcl]
-    ring
+/-- Any oracle machine whose completed probability is identically `1 / 2` on all binary histories
+induces the fair-coin cylinder measure `2^{-|h|}`. -/
+theorem completedMeasure_eq_pow_half_of_completedProb_half (M : Code) (O : Query → ℝ)
+    (hprob : ∀ x : List Bool, completedProb M (encode x) O = 1 / 2) (h : List Bool) :
+    completedMeasure M O h = (2⁻¹ : ℝ≥0∞) ^ h.length := by
   induction h using List.reverseRecOn with
-  | nil => simp [completedMeasure]
+  | nil => simp
   | append_singleton x b ih =>
     rw [completedMeasure, Kernel.pathProb_append_singleton, ← completedMeasure, ih,
       List.length_append, List.length_singleton, pow_succ]
@@ -1211,10 +1263,29 @@ theorem completedMeasure_fairCoinOracleCode {O : Query → ℝ} (hO : IsReflecti
       rw [one_div, ENNReal.ofReal_inv_of_pos zero_lt_two, ENNReal.ofReal_ofNat]
     have hsub : (1 : ℝ) - 1 / 2 = 1 / 2 := by ring
     cases b
-    · change ENNReal.ofReal (1 - completedProb fairCoinOracleCode (encode x) O) = 2⁻¹
+    · change ENNReal.ofReal (1 - completedProb M (encode x) O) = 2⁻¹
       rw [hprob x, hsub, hhalf]
-    · change ENNReal.ofReal (completedProb fairCoinOracleCode (encode x) O) = 2⁻¹
+    · change ENNReal.ofReal (completedProb M (encode x) O) = 2⁻¹
       rw [hprob x, hhalf]
+
+theorem completedMeasure_fairCoinOracleCode {O : Query → ℝ} (hO : IsReflectiveOracle O)
+    (h : List Bool) :
+    completedMeasure fairCoinOracleCode O h = (2⁻¹ : ℝ≥0∞) ^ h.length := by
+  refine completedMeasure_eq_pow_half_of_completedProb_half fairCoinOracleCode O (fun x => ?_) h
+  have hc : ∀ trace, Code.eval fairCoinOracleCode (encode (encode x, trace)) =
+      Part.some (encode (fairCoinCmd trace)) :=
+    Classical.choose_spec exists_fairCoinOracleCode (encode x)
+  have hB : IsBoundedCmd 2 fairCoinCmd [] :=
+    IsBoundedCmd.step_coin halfThresh rfl
+      (IsBoundedCmd.halt true rfl)
+      (IsBoundedCmd.halt false rfl)
+  rw [completedProb_eq_acceptProb_of_halts hO (acceptProb_add_rejectProb_eq_one_of_bounded hc hB O),
+    acceptProb_of_bounded hc hB O]
+  have hcl : clamp01 (threshVal halfThresh) = 1 / 2 := by
+    rw [threshVal_halfThresh]
+    exact clamp01_of_mem_Icc ⟨by norm_num, by norm_num⟩
+  simp only [specTree, fairCoinCmd, List.nil_append, hcl]
+  ring
 
 /-- **`reflectiveM O` has full support (`2611.14454` §2.1)**: under any reflective oracle `O`,
 every finite binary history `h` receives strictly positive probability. -/
@@ -1260,9 +1331,8 @@ theorem reflectiveM_dominates_embedded_liar {O : Query → ℝ} (hO : IsReflecti
     (h : List Bool) :
     completedMeasure liarStreamCode O h = (2⁻¹ : ℝ≥0∞) ^ h.length ∧
     (2⁻¹ : ℝ≥0∞) ^ (encode liarStreamCode + 1) * (2⁻¹ : ℝ≥0∞) ^ h.length ≤ reflectiveM O h := by
-  have hprob : ∀ x : List Bool,
-      completedProb liarStreamCode (encode x) O = 1 / 2 := by
-    intro x
+  have heq : completedMeasure liarStreamCode O h = (2⁻¹ : ℝ≥0∞) ^ h.length := by
+    refine completedMeasure_eq_pow_half_of_completedProb_half liarStreamCode O (fun x => ?_) h
     have hc : ∀ trace, Code.eval liarStreamCode (encode (encode x, trace)) =
         Part.some (encode (liarStreamCmd trace)) :=
       Classical.choose_spec exists_liarStreamCode (encode x)
@@ -1270,27 +1340,13 @@ theorem reflectiveM_dominates_embedded_liar {O : Query → ℝ} (hO : IsReflecti
       IsBoundedCmd.step_query liarQuery rfl
         (IsBoundedCmd.halt true rfl)
         (IsBoundedCmd.halt false rfl)
-    obtain ⟨ha, _, hsum⟩ := acceptProb_rejectProb_of_bounded hc hB O
-    rw [completedProb_eq_acceptProb_of_halts hO hsum, ha]
+    rw [completedProb_eq_acceptProb_of_halts hO
+          (acceptProb_add_rejectProb_eq_one_of_bounded hc hB O),
+      acceptProb_of_bounded hc hB O]
     have hcl : clamp01 (O liarQuery) = 1 / 2 := by
       rw [clamp01_of_mem_Icc (hO.mem_Icc liarQuery), reflective_liar_eq_half hO]
     simp only [specTree, liarStreamCmd, List.nil_append, hcl]
     ring
-  have heq : completedMeasure liarStreamCode O h = (2⁻¹ : ℝ≥0∞) ^ h.length := by
-    induction h using List.reverseRecOn with
-    | nil => simp [completedMeasure]
-    | append_singleton x b ih =>
-      rw [completedMeasure, Kernel.pathProb_append_singleton, ← completedMeasure, ih,
-        List.length_append, List.length_singleton, pow_succ]
-      congr 1
-      have hhalf : ENNReal.ofReal (1 / 2 : ℝ) = (2⁻¹ : ℝ≥0∞) := by
-        rw [one_div, ENNReal.ofReal_inv_of_pos zero_lt_two, ENNReal.ofReal_ofNat]
-      have hsub : (1 : ℝ) - 1 / 2 = 1 / 2 := by ring
-      cases b
-      · change ENNReal.ofReal (1 - completedProb liarStreamCode (encode x) O) = 2⁻¹
-        rw [hprob x, hsub, hhalf]
-      · change ENNReal.ofReal (completedProb liarStreamCode (encode x) O) = 2⁻¹
-        rw [hprob x, hhalf]
   exact ⟨heq, heq ▸ reflectiveM_dominates_completed O liarStreamCode h⟩
 
 /-! ### Stick-Breaking Chronological Reflective Environments and `reflectiveChronM` -/
@@ -1324,33 +1380,39 @@ theorem sum_stickBreak (f : ℕ → ℝ) : ∀ {m : ℕ}, 0 < m → ∑ i : Fin 
     rw [sum_stickBreak (fun k => f (k + 1)) (Nat.succ_pos m)]
     ring
 
-/-- Step conditional `completedChronStep M O as es a e` over any finite nonempty percept type `E`. -/
-noncomputable def completedChronStep {A E : Type} [Primcodable A] [Fintype E] [Nonempty E]
+/-- Step conditional `completedChronStep M O as es a e` over any finite action type `A` and
+finite nonempty percept type `E`, indexing both via `Fintype.equivFin` so no `Primcodable`
+instance is needed. -/
+noncomputable def completedChronStep {A E : Type} [Fintype A] [Fintype E] [Nonempty E]
     (M : Code) (O : Query → ℝ) (as : List A) (es : List E) (a : A) (e : E) : ℝ≥0∞ :=
   ENNReal.ofReal <|
-    stickBreak (fun k => completedProb M (encode (as, es.length, a, k)) O)
+    stickBreak
+      (fun k => completedProb M
+        (encode (as.map (fun x => (Fintype.equivFin A x).val),
+          es.map (fun y => (Fintype.equivFin E y).val),
+          (Fintype.equivFin A a).val, k)) O)
       (Fintype.equivFin E e)
 
-/-- Chronological environment `completedChronEnv M O` over `(A, E)` (`1609.05058` §3.2).
-Percepts are indexed via `Fintype.equivFin E : E ≃ Fin (Fintype.card E)` so `[Primcodable E]` is
-not required. -/
-noncomputable def completedChronEnvFrom {A E : Type} [Primcodable A] [Fintype E] [Nonempty E]
+/-- Chronological environment `completedChronEnv M O` over finite `(A, E)` (`1609.05058` §3.2).
+Both actions and percepts are indexed via `Fintype.equivFin` so neither `[Primcodable A]` nor
+`[Primcodable E]` is required. -/
+noncomputable def completedChronEnvFrom {A E : Type} [Fintype A] [Fintype E] [Nonempty E]
     (M : Code) (O : Query → ℝ) : List A → List E → List A → List E → ℝ≥0∞
   | _, _, [], [] => 1
   | preA, preE, a :: as, e :: es =>
-    ENNReal.ofReal
-      (stickBreak
-        (fun k => completedProb M
-          (encode (preA, preE.map (fun y => (Fintype.equivFin E y).val), a, k)) O)
-        (Fintype.equivFin E e)) *
+    completedChronStep M O preA preE a e *
       completedChronEnvFrom M O (preA ++ [a]) (preE ++ [e]) as es
   | _, _, _, _ => 0
 
-noncomputable def completedChronEnv {A E : Type} [Primcodable A] [Fintype E] [Nonempty E]
+noncomputable def completedChronEnv {A E : Type} [Fintype A] [Fintype E] [Nonempty E]
     (M : Code) (O : Query → ℝ) (as : List A) (es : List E) : ℝ≥0∞ :=
   completedChronEnvFrom M O [] [] as es
 
-private theorem completedChronEnvFrom_length_ne {A E : Type} [Primcodable A] [Fintype E]
+@[simp] theorem completedChronEnv_nil {A E : Type} [Fintype A] [Fintype E] [Nonempty E]
+    (M : Code) (O : Query → ℝ) :
+    completedChronEnv (A := A) (E := E) M O [] [] = 1 := rfl
+
+private theorem completedChronEnvFrom_length_ne {A E : Type} [Fintype A] [Fintype E]
     [Nonempty E] (M : Code) (O : Query → ℝ) :
     ∀ (preA : List A) (preE : List E) (as : List A) (es : List E),
       as.length ≠ es.length → completedChronEnvFrom M O preA preE as es = 0
@@ -1362,18 +1424,13 @@ private theorem completedChronEnvFrom_length_ne {A E : Type} [Primcodable A] [Fi
     simp [completedChronEnvFrom,
       completedChronEnvFrom_length_ne M O (preA ++ [a]) (preE ++ [e]) as es (by omega)]
 
-theorem completedChronEnvFrom_append_singleton {A E : Type} [Primcodable A] [Fintype E]
+theorem completedChronEnvFrom_append_singleton {A E : Type} [Fintype A] [Fintype E]
     [Nonempty E] (M : Code) (O : Query → ℝ) :
     ∀ (preA : List A) (preE : List E) (as : List A) (es : List E),
       as.length = es.length → ∀ (a : A) (e : E),
       completedChronEnvFrom M O preA preE (as ++ [a]) (es ++ [e]) =
         completedChronEnvFrom M O preA preE as es *
-          ENNReal.ofReal
-            (stickBreak
-              (fun k => completedProb M
-                (encode (preA ++ as,
-                  (preE ++ es).map (fun y => (Fintype.equivFin E y).val), a, k)) O)
-              (Fintype.equivFin E e))
+          completedChronStep M O (preA ++ as) (preE ++ es) a e
   | preA, preE, [], [], _, a, e => by simp [completedChronEnvFrom]
   | preA, preE, a₀ :: as, e₀ :: es, hlen, a, e => by
     simp only [List.length_cons] at hlen
@@ -1382,24 +1439,22 @@ theorem completedChronEnvFrom_append_singleton {A E : Type} [Primcodable A] [Fin
     simp only [List.cons_append, completedChronEnvFrom, ih, mul_assoc, List.append_assoc]
     rfl
 
-theorem isChronMeasure_completedChronEnv {A E : Type} [Primcodable A] [Fintype E] [Nonempty E]
+theorem isChronMeasure_completedChronEnv {A E : Type} [Fintype A] [Fintype E] [Nonempty E]
     (M : Code) (O : Query → ℝ) :
     IsChronMeasure (completedChronEnv (A := A) (E := E) M O) where
   nil := rfl
   length_ne hlen := completedChronEnvFrom_length_ne M O [] [] _ _ hlen
   chron_additive as es hlen a := by
     have happ : ∀ e : E, completedChronEnv M O (as ++ [a]) (es ++ [e]) =
-        completedChronEnv M O as es *
-          ENNReal.ofReal
-            (stickBreak
-              (fun k => completedProb M
-                (encode (as, es.map (fun y => (Fintype.equivFin E y).val), a, k)) O)
-              (Fintype.equivFin E e)) := by
+        completedChronEnv M O as es * completedChronStep M O as es a e := by
       intro e
       simpa [completedChronEnv] using completedChronEnvFrom_append_singleton M O [] [] as es hlen a e
-    simp only [happ, ← Finset.mul_sum]
+    simp only [happ, ← Finset.mul_sum, completedChronStep]
     set f : ℕ → ℝ := fun k =>
-      completedProb M (encode (as, es.map (fun y => (Fintype.equivFin E y).val), a, k)) O
+      completedProb M
+        (encode (as.map (fun x => (Fintype.equivFin A x).val),
+          es.map (fun y => (Fintype.equivFin E y).val),
+          (Fintype.equivFin A a).val, k)) O
     have hsum_real : ∑ e : E, ENNReal.ofReal (stickBreak f (Fintype.equivFin E e)) = 1 := by
       rw [← ENNReal.ofReal_sum_of_nonneg (fun e _ => stickBreak_nonneg f _)]
       have hbij : ∑ e : E, stickBreak f (Fintype.equivFin E e) =
@@ -1410,11 +1465,11 @@ theorem isChronMeasure_completedChronEnv {A E : Type} [Primcodable A] [Fintype E
 
 /-- **Universal `O`-Reflective Chronological Prior `reflectiveChronM O`** (`1609.05058` §3.2, `ξ`):
 mixture over all `O`-completed chronological environments `completedChronEnv (ofNat Code i) O`. -/
-noncomputable def reflectiveChronM (A E : Type) [Primcodable A] [Fintype E] [Nonempty E]
+noncomputable def reflectiveChronM (A E : Type) [Fintype A] [Fintype E] [Nonempty E]
     (O : Query → ℝ) (as : List A) (es : List E) : ℝ≥0∞ :=
   ∑' i : ℕ, reflectiveWeight i * completedChronEnv (ofNat Code i) O as es
 
-theorem isChronMeasure_reflectiveChronM (A E : Type) [Primcodable A] [Fintype E] [Nonempty E]
+theorem isChronMeasure_reflectiveChronM (A E : Type) [Fintype A] [Fintype E] [Nonempty E]
     (O : Query → ℝ) :
     IsChronMeasure (reflectiveChronM A E O) where
   nil := by
@@ -1430,14 +1485,14 @@ theorem isChronMeasure_reflectiveChronM (A E : Type) [Primcodable A] [Fintype E]
     rw [← Finset.mul_sum, (isChronMeasure_completedChronEnv (ofNat Code i) O).chron_additive
       as es hlen a]
 
-theorem isChronSemimeasure_reflectiveChronM (A E : Type) [Primcodable A] [Fintype E] [Nonempty E]
+theorem isChronSemimeasure_reflectiveChronM (A E : Type) [Fintype A] [Fintype E] [Nonempty E]
     (O : Query → ℝ) :
     IsChronSemimeasure (reflectiveChronM A E O) :=
   (isChronMeasure_reflectiveChronM A E O).isChronSemimeasure
 
 /-- **Chronological Dominance of `reflectiveChronM O` (`1609.05058` Proposition 20)**:
 `reflectiveChronM A E O` multiplicatively dominates every `completedChronEnv M O`. -/
-theorem reflectiveChronM_dominates {A E : Type} [Primcodable A] [Fintype E] [Nonempty E]
+theorem reflectiveChronM_dominates {A E : Type} [Fintype A] [Fintype E] [Nonempty E]
     (O : Query → ℝ) (M : Code) :
     ChronDominates (reflectiveChronM A E O) (completedChronEnv M O) := by
   refine ⟨(2⁻¹ : ℝ≥0∞) ^ (encode M + 1), pow_ne_zero _ (by simp), by simp, fun as es => ?_⟩

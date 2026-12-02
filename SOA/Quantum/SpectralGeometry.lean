@@ -1,92 +1,49 @@
 import SOA.Bell.Tsirelson
-import Mathlib.LinearAlgebra.Matrix.Rank
-import Mathlib.LinearAlgebra.Matrix.Kronecker
-import Mathlib.LinearAlgebra.AffineSpace.FiniteDimensional
-import Mathlib.Analysis.Convex.Hull
-import Mathlib.Analysis.Convex.Topology
-import Mathlib.Analysis.Convex.StrictConvexSpace
-import Mathlib.Analysis.LocallyConvex.Separation
-import Mathlib.Analysis.InnerProductSpace.PiL2
-import Mathlib.Analysis.InnerProductSpace.Dual
+import SOA.LinearAlgebra.RankFactorization
+import SOA.Quantum.QubitGates
 import Mathlib.Analysis.SpecialFunctions.Log.Base
-import Mathlib.MeasureTheory.Integral.IntegralEqImproper
-import Mathlib.MeasureTheory.Measure.OpenPos
-import Mathlib.Probability.Distributions.Gaussian.Real
-import Mathlib.Probability.Distributions.Gaussian.Multivariate
-
-set_option autoImplicit false
+import Mathlib.Data.Nat.Log
 
 /-!
-# Euclidean Geometry in the Asymptotic Spectrum of Multipartite Quantum Tensors
+# Asymptotic Spectrum of Multipartite Quantum Tensors and Entanglement-Cut Rank
 
-This module connects multipartite quantum entanglement, Quantum Darwinism (redundant broadcasting of
-shared classical/pointer records across observer sites), and Wigner's-friend local coherent copying
-with Strassen's asymptotic spectrum of tensors and Euclidean integral geometry, following Part I
-(§§1.1, 2.1–2.2, 3.2, 5.1–5.2) of:
+Multipartite tensors, local linear restrictions, Strassen's asymptotic spectrum, bipartite
+entanglement-cut matrix ranks, the four-site square counterexamples, and the calculus of
+logarithmic spectral prices, following Part I (§§1.1, 2.1–2.2) of:
 
 * OpenAI, *Euclidean geometry in the asymptotic spectrum of tensors* (November 24, 2026).
 
+(Field-agnostic matrix rank factorization lives in `SOA.LinearAlgebra.RankFactorization`,
+fermionic exterior-algebra CAR / Fock-space projectors live in `SOA.Quantum.FermionicFock`, and
+Euclidean Gaussian mean width / convex-hull rigidity live in `SOA.Quantum.GaussianMeanWidth`.)
+
 ## Main Definitions and Theorems
 
-### Section 1: Multipartite Tensors, Local Restrictions, Spectral Points, and Entanglement Cuts
 * `PartyTensor K J`: multipartite tensors over a field `K` indexed by a finite party set `J`, with
-  `zero`, `one`, `tensorProd` (`⊗`), `directSum` (`⊕`, placing summands in separate local blocks at
-  every party), `sharedRecord S q` ($\Delta_S(q)$, the GHZ / Quantum-Darwinism shared classical
-  record across $S \subseteq J$), and `wire a b q` ($E_{ab}(q) = \Delta_{\{a,b\}}(q)$, connected to
-  `SOA.Bell.phiPlus` via `wire_twoQubit_expectation_eq_phiPlus`).
+  `zero`, `one`, `tensorProd` (`⊗`), `directSum` (`⊕`), `sharedRecord S q` ($\Delta_S(q)$), and
+  `wire a b q` ($E_{ab}(q) = \Delta_{\{a,b\}}(q)$, connected to `phiPlusVec` and `SOA.Bell.phiPlus`
+  via `wire_twoQubit_scaled_eq_phiPlusVec` and `wire_twoQubit_expectation_eq_phiPlus`).
 * `PartyTensor.Restricts X Y`: local linear transformations (`L : ∀ j, Matrix _ _ K`), proved to be
-  a preorder satisfying teleportation/entanglement-swapping wire routing (`restricts_wire_trans`),
-  subset marginalization (`restricts_wire_of_mem`), and Wigner's-friend coherent record broadcasting
-  (`restricts_sharedRecord_insert`).
+  a preorder satisfying wire routing (`restricts_wire_trans`), subset marginalization
+  (`restricts_wire_of_mem`), and coherent record broadcasting (`restricts_sharedRecord_insert`).
 * `SpectralPoint K J`: Strassen's asymptotic spectrum points, proved non-vacuous via bipartite
-  entanglement-cut matrix rank (`flatteningRank_isSpectralPoint`, backed by rectangular skeleton
-  factorization `exists_rank_factorization`, `rank_kronecker`, and `rank_fromBlocks_zero`).
-* **§1.1 Four-Site Square Counterexample**:
-  * `cut_geomMean_not_additive`: the geometric mean of vertical and horizontal entanglement-cut
-    ranks evaluates to $\sqrt{2} + \sqrt{2} = 2\sqrt{2}$ separately on horizontal and vertical Bell
-    wires $U, V$, whereas on `directSum U V` it evaluates to $3 \neq 2\sqrt{2}$, failing Strassen
-    branch additivity.
-  * `cut_metric_violates_cat0`: the two-cut average entanglement distance violates the $\mathrm{CAT}(0)$
-    four-point inequality (`2 > 1`).
-
-### Section 2: Calculus of Spectral Prices and Exterior-Algebra CAR Operators
-* `price`, `wireDist`, `recordPrice`: logarithmic spectral prices ($\log_2 F(T)$), shown to define
-  a pseudometric (`wireDist_nonneg`, `wireDist_self`, `wireDist_comm`, `wireDist_triangle`) obeying
-  the diameter and spanning-tree bounds (`wireDist_le_recordPrice`, `recordPrice_insert_le`,
-  `recordPrice_le_sum_tree`) and alphabet scaling (`price_sharedRecord_eq`:
-  $\operatorname{price}_F(\Delta_S(q)) = \delta_F(S)\log_2 q$).
-* `extWedge` and `extContract`: integer matrices on `Finset (Fin Q)` realizing the exterior-algebra
-  canonical anticommutation relations (`extContract_mul_extWedge_add`:
-  $D_j L_i + L_i D_j = \delta_{ij} I$ over `ℤ`, hence valid in every characteristic including $2$).
-
-### Section 3: Gaussian Mean Width and the Triangle Half-Perimeter Law
-* `supportFun`, `projWidth`, `stdGaussian`, `meanWidth`: Gaussian mean width
-  $W(S) = \sqrt{2\pi}\,\mathbb{E}_{g \sim \mathcal{N}(0, I_D)}[\max_{x \in S}\langle g, x\rangle]$,
-  with symmetric projection-width integral (`meanWidth_eq_projWidth_integral`), translation
-  invariance (`meanWidth_translate`), positive homogeneity (`meanWidth_smul_nonneg`), singleton
-  vanishing (`meanWidth_singleton`), wire exactness (`meanWidth_pair`: $W(\{a,b\}) = \|a - b\|$),
-  and **Triangle Half-Perimeter** (`meanWidth_triangle`:
-  $W(\{a,b,c\}) = (\|a-b\| + \|b-c\| + \|c-a\|)/2$), strictly sandwiched between the longest wire
-  and three independent Bell wires on any non-collinear triangle (`meanWidth_triangle_strict`).
-
-### Section 4: Spectral Flat Rigidity and the Convex-Hull Duplication Dichotomy
-* `IsFlatRecordCost`: axiomatization of homogeneous translation-invariant shared-record costs on
-  $\mathbb{R}^D$ (satisfied by `meanWidth` via `meanWidth_isFlatRecordCost`), proving OpenAI's
-  Minkowski segment additivity (`flatRecordCost_add_segment`: $\delta(K + \{0, v\}) = \delta(K) + \|v\|$)
-  and triangle half-perimeter rigidity (`flatRecordCost_triangle_eq_half_perim` via $T + (-T)$).
-* **Convex-Hull Observer-Duplication Dichotomy (`meanWidth_insert_eq_iff_mem_convexHull`)**:
-  appending a redundant classical record copy at site $z$ incurs zero additional mean-width cost if
-  and only if $z \in \operatorname{conv}(I)$.
+  entanglement-cut matrix rank (`flatteningRank_isSpectralPoint`), with the general splitting rank
+  theorem `flatteningRank_sharedRecord_of_split` specializing immediately to
+  `flatteningRank_univ_diag` and `flatteningRank_wire_of_sep_left`.
+* **§1.1 Four-Site Square Counterexamples**: `cut_geomMean_not_additive` and
+  `cut_metric_violates_cat0`.
+* **Calculus of Spectral Prices**: `price`, `wireDist`, `recordPrice`, pseudometric axioms
+  (`wireDist_nonneg`, `wireDist_self`, `wireDist_comm`, `wireDist_triangle`), diameter and
+  spanning-tree bounds (`wireDist_le_recordPrice`, `recordPrice_insert_le`,
+  `recordPrice_le_sum_tree`), and alphabet scaling (`price_sharedRecord_eq`).
 -/
 
 namespace SOA.Quantum
 
-open Matrix Finset MeasureTheory
-open scoped RealInnerProductSpace Kronecker NNReal ENNReal
+open Matrix Finset
+open scoped Kronecker
 
-/-!
-## Section 1: Multipartite Tensors, Local Linear Restrictions, Spectral Points, and Entanglement Cuts
--/
+/-! ## Section 1: Multipartite Tensors, Local Linear Restrictions, and Spectral Points -/
 
 /-- A multipartite tensor over scalar type `K` on party index type `J`, specifying a local Hilbert /
 vector space dimension `dim j` at each party `j : J` and an array of coefficients `coeff` in the
@@ -270,19 +227,13 @@ theorem wire_twoQubit_coeff [CommSemiring K] (p : Fin 2 × Fin 2) :
       exact hp (Fin.ext heq)
     split_ifs <;> tauto
 
-/-- Normalized complex state vector `(|00⟩ + |11⟩) / √2` obtained by scaling `wire 0 1 2` over `ℂ`. -/
-noncomputable def bellStateVec (p : Fin 2 × Fin 2) : ℂ :=
-  ((1 / Real.sqrt 2 : ℝ) : ℂ) * (wire (K := ℂ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p)
-
-/-- `bellStateVec` is unit-normalized in $\mathbb{C}^2 \otimes \mathbb{C}^2$. -/
-theorem bellStateVec_normSq_sum_eq_one :
-    ∑ p : Fin 2 × Fin 2, Complex.normSq (bellStateVec p) = 1 := by
-  simp only [bellStateVec, wire_twoQubit_coeff, Fintype.sum_prod_type, Fin.sum_univ_two,
-    map_mul, Complex.normSq_ofReal]
-  have hsq : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = (1 / 2 : ℝ) := by
-    rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
-    norm_num
-  norm_num [hsq]
+/-- Scaling `wire 0 1 2` over `ℂ` by `1 / √2` equals the shared Bell state vector `phiPlusVec`. -/
+theorem wire_twoQubit_scaled_eq_phiPlusVec (p : Fin 2 × Fin 2) :
+    ((1 / Real.sqrt 2 : ℝ) : ℂ) *
+        (wire (K := ℂ) (0 : Fin 2) (1 : Fin 2) 2).coeff (twoQubitIdx p) =
+      phiPlusVec p := by
+  rcases p with ⟨a, b⟩
+  fin_cases a <;> fin_cases b <;> simp [wire_twoQubit_coeff, phiPlusVec, phiPlusVecReal]
 
 /-- **Bridge to `SOA.Bell.phiPlus`**: contracting a real two-qubit observable `M : SOA.Bell.Op4`
 against the normalized binary wire `(1/√2) wire 0 1 2` reproduces the maximally entangled Bell state
@@ -777,146 +728,9 @@ instance {K J : Type*} [Field K] [Fintype J] [DecidableEq J] :
     CoeFun (SpectralPoint K J) (fun _ => PartyTensor K J → ℝ) :=
   ⟨SpectralPoint.toFun⟩
 
-/-! ### Rectangular Matrix Skeleton Factorization and Entanglement-Cut Rank -/
+/-! ### Entanglement-Cut Matrix Flattening and Rank -/
 
 section FlatteningRank
-
-section MatrixRankHelpers
-
-variable {K : Type*} [Field K]
-
-/-- **Full-rank skeleton factorization** over any field `K`: every rectangular matrix
-`A : Matrix m n K` factors through `Fin r` (`r = A.rank`) as `A = V * C` where `V` is
-left-invertible (`L * V = 1`) and `C` is right-invertible (`C * R = 1`). -/
-theorem exists_rank_factorization {m n : Type*} [Fintype m] [DecidableEq m]
-    [Fintype n] [DecidableEq n] (A : Matrix m n K) :
-    ∃ (r : ℕ) (_ : r = A.rank)
-      (V : Matrix m (Fin r) K) (C : Matrix (Fin r) n K)
-      (L : Matrix (Fin r) m K) (R : Matrix n (Fin r) K),
-      A = V * C ∧ L * V = 1 ∧ C * R = 1 := by
-  let W := LinearMap.range A.mulVecLin
-  have hfin : Module.finrank K W = A.rank := rfl
-  let b : Module.Basis (Fin A.rank) K W := (Module.finBasis K W).reindex (finCongr hfin)
-  have hcol : ∀ j : n, A.col j ∈ W := fun j => ⟨Pi.single j 1, by simp⟩
-  let V : Matrix m (Fin A.rank) K := fun i p => (b p).1 i
-  let C : Matrix (Fin A.rank) n K := fun p j => b.repr ⟨A.col j, hcol j⟩ p
-  have hVC : A = V * C := by
-    ext i j
-    rw [Matrix.mul_apply]
-    have hsum := congrArg (fun w : W => w.1 i) (b.sum_repr ⟨A.col j, hcol j⟩)
-    simp only [Submodule.coe_sum, Submodule.coe_smul_of_tower, Finset.sum_apply,
-      Pi.smul_apply, smul_eq_mul, Matrix.col_apply] at hsum
-    simpa [V, C, mul_comm] using hsum.symm
-  have hC_rank : C.rank = Fintype.card (Fin A.rank) := by
-    apply le_antisymm (Matrix.rank_le_card_height C)
-    calc Fintype.card (Fin A.rank) = A.rank := Fintype.card_fin A.rank
-      _ = (V * C).rank := by rw [← hVC]
-      _ ≤ C.rank := Matrix.rank_mul_le_right V C
-  have hC_surj : Function.Surjective C.mulVec :=
-    Matrix.mulVec_surjective_iff_rank_eq_card.mpr hC_rank
-  let R : Matrix n (Fin A.rank) K := fun j q => Classical.choose (hC_surj (Pi.single q 1)) j
-  have hCR : C * R = 1 := by
-    ext p q
-    rw [Matrix.mul_apply]
-    have hq := congrFun (Classical.choose_spec (hC_surj (Pi.single q 1))) p
-    simpa [Matrix.mulVec, dotProduct, R, Matrix.one_apply, Pi.single_apply, eq_comm] using hq
-  have hVT_rank : Vᵀ.rank = Fintype.card (Fin A.rank) := by
-    rw [Matrix.rank_transpose]
-    apply le_antisymm (Matrix.rank_le_card_width V)
-    calc Fintype.card (Fin A.rank) = A.rank := Fintype.card_fin A.rank
-      _ = (V * C).rank := by rw [← hVC]
-      _ ≤ V.rank := Matrix.rank_mul_le_left V C
-  have hVT_surj : Function.Surjective Vᵀ.mulVec :=
-    Matrix.mulVec_surjective_iff_rank_eq_card.mpr hVT_rank
-  let L : Matrix (Fin A.rank) m K := fun q i => Classical.choose (hVT_surj (Pi.single q 1)) i
-  have hLV : L * V = 1 := by
-    ext q p
-    rw [Matrix.mul_apply]
-    have hq := congrFun (Classical.choose_spec (hVT_surj (Pi.single q 1))) p
-    simp only [Matrix.mulVec, dotProduct, Matrix.transpose_apply, Pi.single_apply] at hq
-    calc ∑ i : m, L q i * V i p
-        = ∑ i : m, V i p * Classical.choose (hVT_surj (Pi.single q 1)) i :=
-          Finset.sum_congr rfl fun i _ => mul_comm _ _
-      _ = if p = q then 1 else 0 := hq
-      _ = (1 : Matrix (Fin A.rank) (Fin A.rank) K) q p := by
-          simp [Matrix.one_apply, eq_comm]
-  exact ⟨A.rank, rfl, V, C, L, R, hVC, hLV, hCR⟩
-
-/-- Matrix rank is multiplicative under Kronecker tensor product over any field. -/
-theorem rank_kronecker {m₁ n₁ m₂ n₂ : Type*}
-    [Fintype m₁] [DecidableEq m₁] [Fintype n₁] [DecidableEq n₁]
-    [Fintype m₂] [DecidableEq m₂] [Fintype n₂] [DecidableEq n₂]
-    (A : Matrix m₁ n₁ K) (B : Matrix m₂ n₂ K) :
-    (A ⊗ₖ B).rank = A.rank * B.rank := by
-  obtain ⟨rA, hrA, VA, CA, LA, RA, hA, hLA, hCA⟩ := exists_rank_factorization A
-  obtain ⟨rB, hrB, VB, CB, LB, RB, hB, hLB, hCB⟩ := exists_rank_factorization B
-  rw [← hrA, ← hrB]
-  apply le_antisymm
-  · have hfac : A ⊗ₖ B = (VA ⊗ₖ VB) * (CA ⊗ₖ CB) := by
-      rw [hA, hB, Matrix.mul_kronecker_mul]
-    calc (A ⊗ₖ B).rank = ((VA ⊗ₖ VB) * (CA ⊗ₖ CB)).rank := by rw [hfac]
-      _ ≤ (VA ⊗ₖ VB).rank := Matrix.rank_mul_le_left _ _
-      _ ≤ Fintype.card (Fin rA × Fin rB) := Matrix.rank_le_card_width _
-      _ = rA * rB := by simp
-  · have hid : (LA ⊗ₖ LB) * (A ⊗ₖ B) * (RA ⊗ₖ RB) =
-        (1 : Matrix (Fin rA × Fin rB) (Fin rA × Fin rB) K) := by
-      rw [← Matrix.mul_kronecker_mul, ← Matrix.mul_kronecker_mul, hA, hB]
-      have h1 : LA * (VA * CA) * RA = 1 := by
-        calc LA * (VA * CA) * RA = (LA * VA) * (CA * RA) := by simp [Matrix.mul_assoc]
-          _ = 1 := by rw [hLA, hCA, mul_one]
-      have h2 : LB * (VB * CB) * RB = 1 := by
-        calc LB * (VB * CB) * RB = (LB * VB) * (CB * RB) := by simp [Matrix.mul_assoc]
-          _ = 1 := by rw [hLB, hCB, mul_one]
-      rw [h1, h2, Matrix.one_kronecker_one]
-    calc rA * rB
-        = Fintype.card (Fin rA × Fin rB) := by simp
-      _ = (1 : Matrix (Fin rA × Fin rB) (Fin rA × Fin rB) K).rank :=
-          Matrix.rank_one.symm
-      _ = ((LA ⊗ₖ LB) * (A ⊗ₖ B) * (RA ⊗ₖ RB)).rank := by rw [hid]
-      _ ≤ ((LA ⊗ₖ LB) * (A ⊗ₖ B)).rank := Matrix.rank_mul_le_left _ _
-      _ ≤ (A ⊗ₖ B).rank := Matrix.rank_mul_le_right _ _
-
-/-- Matrix rank is additive on block-diagonal matrices `fromBlocks A 0 0 B` over any field. -/
-theorem rank_fromBlocks_zero {m₁ n₁ m₂ n₂ : Type*}
-    [Fintype m₁] [DecidableEq m₁] [Fintype n₁] [DecidableEq n₁]
-    [Fintype m₂] [DecidableEq m₂] [Fintype n₂] [DecidableEq n₂]
-    (A : Matrix m₁ n₁ K) (B : Matrix m₂ n₂ K) :
-    (Matrix.fromBlocks A 0 0 B).rank = A.rank + B.rank := by
-  obtain ⟨rA, hrA, VA, CA, LA, RA, hA, hLA, hCA⟩ := exists_rank_factorization A
-  obtain ⟨rB, hrB, VB, CB, LB, RB, hB, hLB, hCB⟩ := exists_rank_factorization B
-  rw [← hrA, ← hrB]
-  apply le_antisymm
-  · have hfac : Matrix.fromBlocks A 0 0 B =
-        Matrix.fromBlocks VA 0 0 VB * Matrix.fromBlocks CA 0 0 CB := by
-      rw [hA, hB, Matrix.fromBlocks_multiply]
-      simp
-    calc (Matrix.fromBlocks A 0 0 B).rank
-        = (Matrix.fromBlocks VA 0 0 VB * Matrix.fromBlocks CA 0 0 CB).rank := by rw [hfac]
-      _ ≤ (Matrix.fromBlocks VA 0 0 VB).rank := Matrix.rank_mul_le_left _ _
-      _ ≤ Fintype.card (Fin rA ⊕ Fin rB) := Matrix.rank_le_card_width _
-      _ = rA + rB := by simp
-  · have hid : Matrix.fromBlocks LA 0 0 LB * Matrix.fromBlocks A 0 0 B *
-        Matrix.fromBlocks RA 0 0 RB =
-        (1 : Matrix (Fin rA ⊕ Fin rB) (Fin rA ⊕ Fin rB) K) := by
-      rw [hA, hB, Matrix.fromBlocks_multiply, Matrix.fromBlocks_multiply]
-      have h1 : LA * (VA * CA) * RA = 1 := by
-        calc LA * (VA * CA) * RA = (LA * VA) * (CA * RA) := by simp [Matrix.mul_assoc]
-          _ = 1 := by rw [hLA, hCA, mul_one]
-      have h2 : LB * (VB * CB) * RB = 1 := by
-        calc LB * (VB * CB) * RB = (LB * VB) * (CB * RB) := by simp [Matrix.mul_assoc]
-          _ = 1 := by rw [hLB, hCB, mul_one]
-      simp [h1, h2, Matrix.fromBlocks_one]
-    calc rA + rB
-        = Fintype.card (Fin rA ⊕ Fin rB) := by simp
-      _ = (1 : Matrix (Fin rA ⊕ Fin rB) (Fin rA ⊕ Fin rB) K).rank :=
-          Matrix.rank_one.symm
-      _ = (Matrix.fromBlocks LA 0 0 LB * Matrix.fromBlocks A 0 0 B *
-            Matrix.fromBlocks RA 0 0 RB).rank := by rw [hid]
-      _ ≤ (Matrix.fromBlocks LA 0 0 LB * Matrix.fromBlocks A 0 0 B).rank :=
-          Matrix.rank_mul_le_left _ _
-      _ ≤ (Matrix.fromBlocks A 0 0 B).rank := Matrix.rank_mul_le_right _ _
-
-end MatrixRankHelpers
 
 variable {K : Type*} [Field K] {J : Type*} [Fintype J] [DecidableEq J]
 
@@ -1305,107 +1119,132 @@ theorem flatteningRank_directSum {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.No
           rw [rank_fromBlocks_zero, rank_fromBlocks_zero, hzero_rank, add_zero]
   simp [flatteningRank, hr]
 
-theorem flatteningRank_univ_diag {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.Nonempty) (r : ℕ) :
-    flatteningRank (K := K) C (PartyTensor.sharedRecord Finset.univ r) = r := by
+/-- General entanglement-cut rank of `PartyTensor.sharedRecord S q` over any field `K`: whenever a
+cut `C` splits `S` (`(S ∩ C).Nonempty` and `(S \ C).Nonempty`), `flatteningRank C` equals `q`. -/
+theorem flatteningRank_sharedRecord_of_split {C S : Finset J}
+    (hIn : (S ∩ C).Nonempty) (hOut : (S \ C).Nonempty) (q : ℕ) :
+    flatteningRank (K := K) C (PartyTensor.sharedRecord S q) = q := by
   classical
-  let d := (PartyTensor.sharedRecord (K := K) (Finset.univ : Finset J) r).dim
-  have hd : ∀ j : J, d j = r := fun _ => by simp [d, PartyTensor.sharedRecord]
-  let V : Matrix (CutIndex C d) (Fin r) K :=
-    fun row s => if ∀ j : C, (row j).1 = s.1 then 1 else 0
-  let W : Matrix (Fin r) (CutIndex (complCut C) d) K :=
-    fun s col => if ∀ j : complCut C, (col j).1 = s.1 then 1 else 0
-  have hVW : flatteningMatrix C (PartyTensor.sharedRecord (K := K) Finset.univ r) = V * W := by
+  obtain ⟨j₁, hj₁⟩ := hIn
+  obtain ⟨hj₁S, hj₁C⟩ := Finset.mem_inter.mp hj₁
+  obtain ⟨j₂, hj₂⟩ := hOut
+  obtain ⟨hj₂S, hj₂C⟩ := Finset.mem_sdiff.mp hj₂
+  have hj₂Cc : j₂ ∈ complCut C := Finset.mem_compl.mpr hj₂C
+  let d := (PartyTensor.sharedRecord (K := K) S q).dim
+  have hd_mem : ∀ j ∈ S, d j = q := fun j hj => by simp [d, PartyTensor.sharedRecord, hj]
+  have hd_notMem : ∀ j ∉ S, d j = 1 := fun j hj => by simp [d, PartyTensor.sharedRecord, hj]
+  let V : Matrix (CutIndex C d) (Fin q) K :=
+    fun row s => if ∀ j : C, j.1 ∈ S → (row j).1 = s.1 then 1 else 0
+  let W : Matrix (Fin q) (CutIndex (complCut C) d) K :=
+    fun s col => if ∀ j : complCut C, j.1 ∈ S → (col j).1 = s.1 then 1 else 0
+  have hVW : flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) = V * W := by
     ext row col
     rw [Matrix.mul_apply, flatteningMatrix, PartyTensor.sharedRecord_coeff]
     refine Finset.sum_congr rfl fun s _ => ?_
-    by_cases h1 : ∀ j : C, (row j).1 = s.1
-    · by_cases h2 : ∀ j : complCut C, (col j).1 = s.1
-      · have hall : ∀ j : J, (mergeCutIndex C row col j).1 = s.1 := by
-          intro j
-          by_cases hj : j ∈ C
-          · simpa [mergeCutIndex, hj] using h1 ⟨j, hj⟩
-          · simpa [mergeCutIndex, hj] using h2 ⟨j, Finset.mem_compl.mpr hj⟩
+    by_cases h1 : ∀ j : C, j.1 ∈ S → (row j).1 = s.1
+    · by_cases h2 : ∀ j : complCut C, j.1 ∈ S → (col j).1 = s.1
+      · have hall : ∀ j ∈ S, (mergeCutIndex C row col j).1 = s.1 := by
+          intro j hjS
+          by_cases hjC : j ∈ C
+          · simpa [mergeCutIndex, hjC] using h1 ⟨j, hjC⟩ hjS
+          · simpa [mergeCutIndex, hjC] using h2 ⟨j, Finset.mem_compl.mpr hjC⟩ hjS
         have hprod : (∏ j : J,
-            if _ : j ∈ (Finset.univ : Finset J) then
-              (if (mergeCutIndex C row col j).1 = s.1 then (1 : K) else 0) else 1) = 1 :=
-          Finset.prod_eq_one fun j _ => by simp [hall j]
+            if _ : j ∈ S then
+              (if (mergeCutIndex C row col j).1 = s.1 then (1 : K) else 0) else 1) = 1 := by
+          refine Finset.prod_eq_one fun j _ => ?_
+          by_cases hjS : j ∈ S <;> simp [hjS, hall j]
         rw [hprod]
         dsimp only [V, W]
         split_ifs <;> first | tauto | simp
-      · push Not at h2
-        obtain ⟨⟨j, hj⟩, hne⟩ := h2
-        have hj' : j ∉ C := Finset.mem_compl.mp hj
+      · have h2' := h2
+        push Not at h2'
+        obtain ⟨⟨j, hjCc⟩, hjS, hne⟩ := h2'
+        have hjC : j ∉ C := Finset.mem_compl.mp hjCc
         have h0 : (∏ j' : J,
-            if _ : j' ∈ (Finset.univ : Finset J) then
+            if _ : j' ∈ S then
               (if (mergeCutIndex C row col j').1 = s.1 then (1 : K) else 0) else 1) = 0 :=
-          Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hj', hne])
-        have hn2 : ¬ ∀ j : complCut C, (col j).1 = s.1 := fun hall => hne (hall ⟨j, hj⟩)
+          Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
         rw [h0]
         dsimp only [V, W]
         split_ifs <;> first | tauto | simp
-    · have hn1 : ¬ ∀ j : C, (row j).1 = s.1 := h1
-      push Not at h1
-      obtain ⟨⟨j, hj⟩, hne⟩ := h1
+    · have h1' := h1
+      push Not at h1'
+      obtain ⟨⟨j, hjC⟩, hjS, hne⟩ := h1'
       have h0 : (∏ j' : J,
-          if _ : j' ∈ (Finset.univ : Finset J) then
+          if _ : j' ∈ S then
             (if (mergeCutIndex C row col j').1 = s.1 then (1 : K) else 0) else 1) = 0 :=
-        Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hj, hne])
+        Finset.prod_eq_zero (Finset.mem_univ j) (by simp [mergeCutIndex, hjC, hjS, hne])
       rw [h0]
-      dsimp only [V, W]
+      dsimp only [V]
       split_ifs <;> first | tauto | simp
-  let rowConst : Fin r → CutIndex C d := fun s j => ⟨s.1, by rw [hd]; exact s.2⟩
-  let colConst : Fin r → CutIndex (complCut C) d := fun s j => ⟨s.1, by rw [hd]; exact s.2⟩
-  let L : Matrix (Fin r) (CutIndex C d) K := fun s row => if row = rowConst s then 1 else 0
-  let R : Matrix (CutIndex (complCut C) d) (Fin r) K :=
-    fun col s => if col = colConst s then 1 else 0
+  let rowPick : Fin q → CutIndex C d := fun s j =>
+    if hjS : j.1 ∈ S then ⟨s.1, by rw [hd_mem j.1 hjS]; exact s.2⟩
+    else ⟨0, by rw [hd_notMem j.1 hjS]; exact Nat.zero_lt_one⟩
+  let colPick : Fin q → CutIndex (complCut C) d := fun s j =>
+    if hjS : j.1 ∈ S then ⟨s.1, by rw [hd_mem j.1 hjS]; exact s.2⟩
+    else ⟨0, by rw [hd_notMem j.1 hjS]; exact Nat.zero_lt_one⟩
+  let L : Matrix (Fin q) (CutIndex C d) K := fun s row => if row = rowPick s then 1 else 0
+  let R : Matrix (CutIndex (complCut C) d) (Fin q) K :=
+    fun col s => if col = colPick s then 1 else 0
   have hLV : L * V = 1 := by
-    obtain ⟨j₀, hj₀⟩ := hC
     ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (rowConst s₁)]
+    rw [Matrix.mul_apply, Finset.sum_eq_single (rowPick s₁)]
     · simp only [L, V, ↓reduceIte, one_mul, Matrix.one_apply]
       by_cases hs : s₁ = s₂
-      · subst hs; simp [rowConst]
-      · have hn : ¬ ∀ j : C, (rowConst s₁ j).1 = s₂.1 := fun hall =>
-          hs (Fin.ext (hall ⟨j₀, hj₀⟩))
+      · subst hs
+        have hall : ∀ j : C, j.1 ∈ S → (rowPick s₁ j).1 = s₁.1 := fun j hj => by
+          simp [rowPick, hj]
         split_ifs
-        rfl
-    · intro row _ hne
-      simp [L, hne]
+        all_goals tauto
+      · have hn : ¬ ∀ j : C, j.1 ∈ S → (rowPick s₁ j).1 = s₂.1 := fun hall =>
+          hs (Fin.ext (by simpa [rowPick, hj₁S] using hall ⟨j₁, hj₁C⟩ hj₁S))
+        split_ifs
+        tauto
+    · intro row _ hne; simp [L, hne]
     · intro habs; exact absurd (Finset.mem_univ _) habs
   have hWR : W * R = 1 := by
-    obtain ⟨j₀, hj₀⟩ := hCc
     ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (colConst s₂)]
+    rw [Matrix.mul_apply, Finset.sum_eq_single (colPick s₂)]
     · simp only [W, R, ↓reduceIte, mul_one, Matrix.one_apply]
       by_cases hs : s₁ = s₂
-      · subst hs; simp [colConst]
-      · have hn : ¬ ∀ j : complCut C, (colConst s₂ j).1 = s₁.1 := fun hall =>
-          hs (Fin.ext (hall ⟨j₀, hj₀⟩).symm)
+      · subst hs
+        have hall : ∀ j : complCut C, j.1 ∈ S → (colPick s₁ j).1 = s₁.1 := fun j hj => by
+          simp [colPick, hj]
         split_ifs
-        rfl
-    · intro col _ hne
-      simp [R, hne]
+        all_goals tauto
+      · have hn : ¬ ∀ j : complCut C, j.1 ∈ S → (colPick s₂ j).1 = s₁.1 := fun hall =>
+          hs (Fin.ext (by simpa [colPick, hj₂S] using (hall ⟨j₂, hj₂Cc⟩ hj₂S).symm))
+        split_ifs
+        tauto
+    · intro col _ hne; simp [R, hne]
     · intro habs; exact absurd (Finset.mem_univ _) habs
-  have hr : (flatteningMatrix C (PartyTensor.sharedRecord (K := K) Finset.univ r)).rank = r := by
+  have hr : (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank = q := by
     apply le_antisymm
-    · calc (flatteningMatrix C (PartyTensor.sharedRecord (K := K) Finset.univ r)).rank
+    · calc (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank
           = (V * W).rank := by rw [hVW]
         _ ≤ V.rank := Matrix.rank_mul_le_left _ _
-        _ ≤ Fintype.card (Fin r) := Matrix.rank_le_card_width _
-        _ = r := Fintype.card_fin r
-    · have hid : L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) Finset.univ r) * R = 1 := by
+        _ ≤ Fintype.card (Fin q) := Matrix.rank_le_card_width _
+        _ = q := Fintype.card_fin q
+    · have hid : L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * R = 1 := by
         rw [hVW]
         calc L * (V * W) * R = (L * V) * (W * R) := by simp [Matrix.mul_assoc]
           _ = 1 := by rw [hLV, hWR, mul_one]
-      calc r = Fintype.card (Fin r) := (Fintype.card_fin r).symm
-        _ = (1 : Matrix (Fin r) (Fin r) K).rank := Matrix.rank_one.symm
-        _ = (L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) Finset.univ r) * R).rank := by
+      calc q = Fintype.card (Fin q) := (Fintype.card_fin q).symm
+        _ = (1 : Matrix (Fin q) (Fin q) K).rank := Matrix.rank_one.symm
+        _ = (L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q) * R).rank := by
             rw [hid]
-        _ ≤ (L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) Finset.univ r)).rank :=
+        _ ≤ (L * flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank :=
             Matrix.rank_mul_le_left _ _
-        _ ≤ (flatteningMatrix C (PartyTensor.sharedRecord (K := K) Finset.univ r)).rank :=
+        _ ≤ (flatteningMatrix C (PartyTensor.sharedRecord (K := K) S q)).rank :=
             Matrix.rank_mul_le_right _ _
   simp [flatteningRank, hr]
+
+/-- Specialization of `flatteningRank_sharedRecord_of_split` to `S = Finset.univ`. -/
+theorem flatteningRank_univ_diag {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.Nonempty) (r : ℕ) :
+    flatteningRank (K := K) C (PartyTensor.sharedRecord Finset.univ r) = r := by
+  obtain ⟨j, hj⟩ := hCc
+  exact flatteningRank_sharedRecord_of_split (by simpa using hC)
+    ⟨j, Finset.mem_sdiff.mpr ⟨Finset.mem_univ j, Finset.mem_compl.mp hj⟩⟩ r
 
 /-- **Non-vacuity of `SpectralPoint`**: for every nontrivial bipartition `(C, Cᶜ)` (`C.Nonempty`
 and `Cᶜ.Nonempty`), the entanglement-cut matrix rank `flatteningRank C` is a point of Strassen's
@@ -1427,109 +1266,13 @@ theorem flatteningRank_isSpectralPoint {C : Finset J}
   ⟨flatteningSpectralPoint C hC hCc, fun _ => rfl⟩
 
 /-- When a cut `C` separates endpoints `a ∈ C` and `b ∉ C`, the $q$-level wire `wire a b q` has
-entanglement-cut rank `q`. -/
+entanglement-cut rank `q` (corollary of `flatteningRank_sharedRecord_of_split` for `S = {a, b}`). -/
 theorem flatteningRank_wire_of_sep_left {C : Finset J} {a b : J}
     (ha : a ∈ C) (hb : b ∉ C) (q : ℕ) :
-    flatteningRank (K := K) C (PartyTensor.wire a b q) = q := by
-  classical
-  have hab : a ≠ b := fun h => hb (h ▸ ha)
-  have hbc : b ∈ complCut C := Finset.mem_compl.mpr hb
-  let d := (PartyTensor.wire (K := K) a b q).dim
-  have hda : d a = q := by simp [d, PartyTensor.wire, PartyTensor.sharedRecord]
-  have hdb : d b = q := by simp [d, PartyTensor.wire, PartyTensor.sharedRecord]
-  have hdoff : ∀ j : J, j ≠ a → j ≠ b → d j = 1 := fun j hja hjb => by
-    simp [d, PartyTensor.wire, PartyTensor.sharedRecord, hja, hjb]
-  let V : Matrix (CutIndex C d) (Fin q) K :=
-    fun row s => if (row ⟨a, ha⟩).1 = s.1 then 1 else 0
-  let W : Matrix (Fin q) (CutIndex (complCut C) d) K :=
-    fun s col => if (col ⟨b, hbc⟩).1 = s.1 then 1 else 0
-  have hVW : flatteningMatrix C (PartyTensor.wire (K := K) a b q) = V * W := by
-    ext row col
-    rw [Matrix.mul_apply]
-    unfold flatteningMatrix
-    rw [PartyTensor.sharedRecord_coeff_eq_ite (by simp)]
-    have hpair : (∀ j₁ ∈ ({a, b} : Finset J), ∀ j₂ ∈ ({a, b} : Finset J),
-        (mergeCutIndex C row col j₁).1 = (mergeCutIndex C row col j₂).1) ↔
-        (row ⟨a, ha⟩).1 = (col ⟨b, hbc⟩).1 := by
-      constructor
-      · intro hall
-        have h := hall a (by simp) b (by simp)
-        simpa [mergeCutIndex, ha, hb] using h
-      · intro heq j₁ hj₁ j₂ hj₂
-        simp only [Finset.mem_insert, Finset.mem_singleton] at hj₁ hj₂
-        rcases hj₁ with rfl | rfl <;> rcases hj₂ with rfl | rfl
-        · rfl
-        · simpa [mergeCutIndex, ha, hb] using heq
-        · simpa [mergeCutIndex, ha, hb] using heq.symm
-        · rfl
-    simp only [hpair]
-    by_cases heq : (row ⟨a, ha⟩).1 = (col ⟨b, hbc⟩).1
-    · simp only [heq, ↓reduceIte]
-      have hcol_lt : (col ⟨b, hbc⟩).1 < q := by
-        have hlt : (col ⟨b, hbc⟩).1 < d b := (col ⟨b, hbc⟩).2
-        rwa [hdb] at hlt
-      let s₀ : Fin q := ⟨(col ⟨b, hbc⟩).1, hcol_lt⟩
-      rw [Finset.sum_eq_single s₀]
-      · simp [V, W, s₀, heq]
-      · intro s _ hs
-        have hne : (col ⟨b, hbc⟩).1 ≠ s.1 := fun h => hs (Fin.ext h.symm)
-        simp [W, hne]
-      · intro habs; exact absurd (Finset.mem_univ s₀) habs
-    · simp only [heq, ↓reduceIte]
-      symm
-      refine Finset.sum_eq_zero fun s _ => ?_
-      by_cases h1 : (row ⟨a, ha⟩).1 = s.1
-      · have h2 : (col ⟨b, hbc⟩).1 ≠ s.1 := fun h2 => heq (h1.trans h2.symm)
-        simp [V, W, h1, h2]
-      · simp [V, h1]
-  let rowPick : Fin q → CutIndex C d := fun s j =>
-    if hj : j.1 = a then ⟨s.1, by rw [hj, hda]; exact s.2⟩
-    else ⟨0, by
-      have hjne_b : j.1 ≠ b := fun h => hb (h ▸ j.2)
-      rw [hdoff j.1 hj hjne_b]
-      exact Nat.zero_lt_one⟩
-  let colPick : Fin q → CutIndex (complCut C) d := fun s j =>
-    if hj : j.1 = b then ⟨s.1, by rw [hj, hdb]; exact s.2⟩
-    else ⟨0, by
-      have hjne_a : j.1 ≠ a := fun h => Finset.mem_compl.mp j.2 (h ▸ ha)
-      rw [hdoff j.1 hjne_a hj]
-      exact Nat.zero_lt_one⟩
-  let L : Matrix (Fin q) (CutIndex C d) K := fun s row => if row = rowPick s then 1 else 0
-  let R : Matrix (CutIndex (complCut C) d) (Fin q) K :=
-    fun col s => if col = colPick s then 1 else 0
-  have hLV : L * V = 1 := by
-    ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (rowPick s₁)]
-    · simp [L, V, rowPick, Matrix.one_apply, Fin.ext_iff]
-    · intro row _ hne
-      simp [L, hne]
-    · intro habs; exact absurd (Finset.mem_univ _) habs
-  have hWR : W * R = 1 := by
-    ext s₁ s₂
-    rw [Matrix.mul_apply, Finset.sum_eq_single (colPick s₂)]
-    · simp [W, R, colPick, Matrix.one_apply, Fin.ext_iff, eq_comm]
-    · intro col _ hne
-      simp [R, hne]
-    · intro habs; exact absurd (Finset.mem_univ _) habs
-  have hr : (flatteningMatrix C (PartyTensor.wire (K := K) a b q)).rank = q := by
-    apply le_antisymm
-    · calc (flatteningMatrix C (PartyTensor.wire (K := K) a b q)).rank
-          = (V * W).rank := by rw [hVW]
-        _ ≤ V.rank := Matrix.rank_mul_le_left _ _
-        _ ≤ Fintype.card (Fin q) := Matrix.rank_le_card_width _
-        _ = q := Fintype.card_fin q
-    · have hid : L * flatteningMatrix C (PartyTensor.wire (K := K) a b q) * R = 1 := by
-        rw [hVW]
-        calc L * (V * W) * R = (L * V) * (W * R) := by simp [Matrix.mul_assoc]
-          _ = 1 := by rw [hLV, hWR, mul_one]
-      calc q = Fintype.card (Fin q) := (Fintype.card_fin q).symm
-        _ = (1 : Matrix (Fin q) (Fin q) K).rank := Matrix.rank_one.symm
-        _ = (L * flatteningMatrix C (PartyTensor.wire (K := K) a b q) * R).rank := by rw [hid]
-        _ ≤ (L * flatteningMatrix C (PartyTensor.wire (K := K) a b q)).rank :=
-            Matrix.rank_mul_le_left _ _
-        _ ≤ (flatteningMatrix C (PartyTensor.wire (K := K) a b q)).rank :=
-            Matrix.rank_mul_le_right _ _
-  simp [flatteningRank, hr]
+    flatteningRank (K := K) C (PartyTensor.wire a b q) = q :=
+  flatteningRank_sharedRecord_of_split
+    ⟨a, Finset.mem_inter.mpr ⟨by simp, ha⟩⟩
+    ⟨b, Finset.mem_sdiff.mpr ⟨by simp, hb⟩⟩ q
 
 theorem flatteningRank_wire_of_sep_right {C : Finset J} {a b : J}
     (ha : a ∉ C) (hb : b ∈ C) (q : ℕ) :
@@ -1724,9 +1467,7 @@ theorem cut_metric_violates_cat0 (K : Type*) [Field K] :
 
 end SquareCounterexample
 
-/-!
-## Section 2: Calculus of Spectral Prices and Exterior-Algebra CAR Index Relocation
--/
+/-! ## Section 2: Calculus of Spectral Prices -/
 
 section PriceCalculus
 
@@ -1956,1097 +1697,14 @@ theorem price_sharedRecord_eq (F : SpectralPoint K J) {S : Finset J}
 
 end PriceCalculus
 
-/-! ### Exterior-Algebra Fermionic CAR Operators (§3.2, Eq. 3.2) -/
-
-section ExteriorCAR
-
-/-- Number of elements of `s : Finset (Fin Q)` strictly preceding `i` (the Koszul inversion count). -/
-def koszulCount {Q : ℕ} (i : Fin Q) (s : Finset (Fin Q)) : ℕ :=
-  (s.filter (· < i)).card
-
-/-- Integer Koszul sign `(-1) ^ (s.filter (· < i)).card`. -/
-def koszulSign {Q : ℕ} (i : Fin Q) (s : Finset (Fin Q)) : ℤ :=
-  (-1 : ℤ) ^ koszulCount i s
-
-/-- Left exterior multiplication operator $L_i$ on the ordered-subset basis `Finset (Fin Q)` of
-$\bigwedge \mathbb{Z}^Q$. -/
-def extWedge {Q : ℕ} (i : Fin Q) : Matrix (Finset (Fin Q)) (Finset (Fin Q)) ℤ :=
-  fun t s => if i ∉ s ∧ t = insert i s then koszulSign i s else 0
-
-/-- Dual interior contraction operator $D_j$ on the ordered-subset basis `Finset (Fin Q)` of
-$\bigwedge \mathbb{Z}^Q$. -/
-def extContract {Q : ℕ} (j : Fin Q) : Matrix (Finset (Fin Q)) (Finset (Fin Q)) ℤ :=
-  fun t s => if j ∈ s ∧ t = s.erase j then koszulSign j t else 0
-
-@[simp]
-lemma koszulSign_mul_self {Q : ℕ} (i : Fin Q) (s : Finset (Fin Q)) :
-    koszulSign i s * koszulSign i s = 1 := by
-  simp only [koszulSign, ← pow_add, ← two_mul, pow_mul, neg_one_sq, one_pow]
-
-lemma koszulCount_insert_of_lt {Q : ℕ} {i j : Fin Q} (hij : i < j)
-    {r : Finset (Fin Q)} (hir : i ∉ r) :
-    koszulCount j (insert i r) = koszulCount j r + 1 := by
-  have hmem : i ∉ r.filter (· < j) := by simp [hir]
-  simp [koszulCount, Finset.filter_insert, hij, Finset.card_insert_of_notMem hmem]
-
-lemma koszulCount_insert_of_not_lt {Q : ℕ} {i j : Fin Q} (hij : ¬ i < j)
-    (r : Finset (Fin Q)) :
-    koszulCount j (insert i r) = koszulCount j r := by
-  simp [koszulCount, Finset.filter_insert, hij]
-
-/-- Interior contraction is the matrix transpose of left exterior multiplication in the subset basis. -/
-theorem extContract_eq_transpose_extWedge {Q : ℕ} (j : Fin Q) :
-    extContract j = (extWedge j)ᵀ := by
-  ext t s
-  simp only [extContract, extWedge, Matrix.transpose_apply]
-  have hiff : (j ∈ s ∧ t = s.erase j) ↔ (j ∉ t ∧ s = insert j t) := by
-    constructor
-    · rintro ⟨hj, rfl⟩
-      exact ⟨Finset.notMem_erase j s, (Finset.insert_erase hj).symm⟩
-    · rintro ⟨hjt, rfl⟩
-      exact ⟨Finset.mem_insert_self j t, (Finset.erase_insert hjt).symm⟩
-  simp only [hiff]
-
-/-- Nilpotency $L_i^2 = 0$ of exterior multiplication over `ℤ`. -/
-theorem extWedge_sq_zero {Q : ℕ} (i : Fin Q) :
-    extWedge i * extWedge i = 0 := by
-  ext t s
-  simp only [Matrix.mul_apply, extWedge, Matrix.zero_apply]
-  refine Finset.sum_eq_zero fun u _ => ?_
-  by_cases h1 : i ∉ s ∧ u = insert i s
-  · obtain ⟨_, rfl⟩ := h1
-    simp
-  · simp [h1]
-
-/-- Nilpotency $D_j^2 = 0$ of interior contraction over `ℤ`. -/
-theorem extContract_sq_zero {Q : ℕ} (j : Fin Q) :
-    extContract j * extContract j = 0 := by
-  rw [extContract_eq_transpose_extWedge, ← Matrix.transpose_mul, extWedge_sq_zero,
-    Matrix.transpose_zero]
-
-/-- **OpenAI §3.2 Eq. (3.2) — Canonical Anticommutation Relation over `ℤ`**:
-$D_j L_i + L_i D_j = \delta_{ij} I$ holds over the integers on the subset basis `Finset (Fin Q)`,
-and therefore holds over every commutative ring and field (including characteristic $2$). -/
-theorem extContract_mul_extWedge_add {Q : ℕ} (i j : Fin Q) :
-    extContract j * extWedge i + extWedge i * extContract j =
-      if i = j then 1 else 0 := by
-  ext t s
-  have hDL : (extContract j * extWedge i) t s =
-      if i ∉ s ∧ j ∈ insert i s ∧ t = (insert i s).erase j then
-        koszulSign j t * koszulSign i s
-      else 0 := by
-    simp only [Matrix.mul_apply, extContract, extWedge]
-    rw [Finset.sum_eq_single (insert i s)]
-    · by_cases his : i ∉ s
-      · by_cases hjt : j ∈ insert i s ∧ t = (insert i s).erase j
-        · simp [his, hjt]
-        · split_ifs <;> first | tauto | simp
-      · simp [his]
-    · intro u _ hu
-      have h0 : (if i ∉ s ∧ u = insert i s then koszulSign i s else 0) = 0 := by
-        split_ifs with h <;> [exact absurd h.2 hu; rfl]
-      rw [h0, mul_zero]
-    · intro habs; exact absurd (Finset.mem_univ _) habs
-  have hLD : (extWedge i * extContract j) t s =
-      if j ∈ s ∧ i ∉ s.erase j ∧ t = insert i (s.erase j) then
-        koszulSign i (s.erase j) * koszulSign j (s.erase j)
-      else 0 := by
-    simp only [Matrix.mul_apply, extContract, extWedge]
-    rw [Finset.sum_eq_single (s.erase j)]
-    · by_cases hjs : j ∈ s
-      · by_cases hit : i ∉ s.erase j ∧ t = insert i (s.erase j)
-        · simp [hjs, hit]
-        · split_ifs <;> first | tauto | simp
-      · simp [hjs]
-    · intro u _ hu
-      have h0 : (if j ∈ s ∧ u = s.erase j then koszulSign j u else 0) = 0 := by
-        split_ifs with h <;> [exact absurd h.2 hu; rfl]
-      rw [h0, mul_zero]
-    · intro habs; exact absurd (Finset.mem_univ _) habs
-  simp only [Matrix.add_apply, hDL, hLD]
-  by_cases hij : i = j
-  · subst hij
-    simp only [↓reduceIte, Matrix.one_apply]
-    by_cases his : i ∈ s
-    · have h1 : ¬ (i ∉ s ∧ i ∈ insert i s ∧ t = (insert i s).erase i) := fun h => h.1 his
-      have h2 : (i ∈ s ∧ i ∉ s.erase i ∧ t = insert i (s.erase i)) ↔ t = s := by
-        simp [his, Finset.insert_erase his]
-      simp only [h1, h2, ↓reduceIte, zero_add]
-      split_ifs with hts
-      · exact koszulSign_mul_self i (s.erase i)
-      · rfl
-    · have h1 : (i ∉ s ∧ i ∈ insert i s ∧ t = (insert i s).erase i) ↔ t = s := by
-        simp [his, Finset.erase_insert his]
-      have h2 : ¬ (i ∈ s ∧ i ∉ s.erase i ∧ t = insert i (s.erase i)) := fun h => his h.1
-      simp only [h1, h2, ↓reduceIte, add_zero]
-      split_ifs with hts
-      · subst hts; exact koszulSign_mul_self i t
-      · rfl
-  · simp only [hij, ↓reduceIte, Matrix.zero_apply]
-    have herase : (insert i s).erase j = insert i (s.erase j) := by
-      ext x
-      simp only [Finset.mem_erase, Finset.mem_insert]
-      constructor
-      · rintro ⟨hxj, rfl | hxs⟩
-        · exact Or.inl rfl
-        · exact Or.inr ⟨hxj, hxs⟩
-      · rintro (rfl | ⟨hxj, hxs⟩)
-        · exact ⟨hij, Or.inl rfl⟩
-        · exact ⟨hxj, Or.inr hxs⟩
-    have hcond1 : (i ∉ s ∧ j ∈ insert i s ∧ t = (insert i s).erase j) ↔
-        (i ∉ s ∧ j ∈ s ∧ t = insert i (s.erase j)) := by
-      simp [Finset.mem_insert, Ne.symm hij, herase]
-    have hcond2 : (j ∈ s ∧ i ∉ s.erase j ∧ t = insert i (s.erase j)) ↔
-        (i ∉ s ∧ j ∈ s ∧ t = insert i (s.erase j)) := by
-      simp [Finset.mem_erase, hij, and_left_comm]
-    simp only [hcond1, hcond2]
-    split_ifs with hc
-    · obtain ⟨his, hjs, rfl⟩ := hc
-      let r := s.erase j
-      have hir : i ∉ r := by simp [r, Finset.mem_erase, his]
-      have hs_eq : s = insert j r := (Finset.insert_erase hjs).symm
-      rcases lt_or_gt_of_ne hij with hlt | hgt
-      · have hk1 : koszulCount j (insert i r) = koszulCount j r + 1 :=
-          koszulCount_insert_of_lt hlt hir
-        have hk2 : koszulCount i s = koszulCount i r := by
-          rw [hs_eq]
-          exact koszulCount_insert_of_not_lt (not_lt.mpr hlt.le) r
-        change koszulSign j (insert i r) * koszulSign i s +
-            koszulSign i r * koszulSign j r = 0
-        simp only [koszulSign, hk1, hk2, pow_succ]
-        ring
-      · have hk1 : koszulCount j (insert i r) = koszulCount j r :=
-          koszulCount_insert_of_not_lt (not_lt.mpr hgt.le) r
-        have hk2 : koszulCount i s = koszulCount i r + 1 := by
-          rw [hs_eq]
-          have hjr : j ∉ r := Finset.notMem_erase j s
-          exact koszulCount_insert_of_lt hgt hjr
-        change koszulSign j (insert i r) * koszulSign i s +
-            koszulSign i r * koszulSign j r = 0
-        simp only [koszulSign, hk1, hk2, pow_succ]
-        ring
-    · rfl
-
-/-- Scalar-extended CAR identity $D_j L_i + L_i D_j = \delta_{ij} I$ over any ring `R` (in
-particular over `ZMod 2` / fields of characteristic $2$). -/
-theorem extContract_mul_extWedge_add_ring (R : Type*) [Ring R] {Q : ℕ} (i j : Fin Q) :
-    (extContract j).map (Int.castRingHom R) * (extWedge i).map (Int.castRingHom R) +
-      (extWedge i).map (Int.castRingHom R) * (extContract j).map (Int.castRingHom R) =
-      if i = j then 1 else 0 := by
-  ext t s
-  have h := congrFun (congrFun (extContract_mul_extWedge_add i j) t) s
-  have hcast := congrArg (Int.castRingHom R) h
-  simp only [Matrix.add_apply, Matrix.mul_apply, Matrix.map_apply, map_add, map_sum,
-    map_mul] at hcast ⊢
-  rw [hcast]
-  by_cases hij : i = j <;> simp [hij, Matrix.one_apply]
-
-end ExteriorCAR
-
-/-!
-## Section 3: Gaussian Mean Width and Triangle Half-Perimeter on Euclidean Space (§5.2)
--/
-
-section GaussianMeanWidth
-
-/-- Support function $s_S(u) = \max_{x \in S} \langle u, x\rangle$ of a finite nonempty set
-$S \subset \mathbb{R}^D$. -/
-noncomputable def supportFun {D : ℕ} (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-    (u : EuclideanSpace ℝ (Fin D)) : ℝ :=
-  S.sup' hS fun x => ⟪u, x⟫
-
-/-- Directional projection width $w_S(u) = s_S(u) + s_S(-u) = \max_{x \in S}\langle u, x\rangle -
-\min_{x \in S}\langle u, x\rangle$. -/
-noncomputable def projWidth {D : ℕ} (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-    (u : EuclideanSpace ℝ (Fin D)) : ℝ :=
-  supportFun S hS u + supportFun S hS (-u)
-
-/-- Standard $D$-dimensional isotropic Gaussian measure $\mathcal{N}(0, I_D)$ on
-`EuclideanSpace ℝ (Fin D)`, obtained by pushing forward the product of $D$ standard real Gaussians
-along `(EuclideanSpace.equiv (Fin D) ℝ).symm`. -/
-noncomputable def stdGaussian (D : ℕ) : Measure (EuclideanSpace ℝ (Fin D)) :=
-  (Measure.pi fun _ : Fin D => ProbabilityTheory.gaussianReal 0 1).map
-    (EuclideanSpace.equiv (Fin D) ℝ).symm
-
-/-- Gaussian mean width $W(S) = \sqrt{2\pi}\,\mathbb{E}_{g \sim \mathcal{N}(0, I_D)}[s_S(g)]$,
-normalized so that a Euclidean segment has mean width equal to its length. -/
-noncomputable def meanWidth {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty) : ℝ :=
-  Real.sqrt (2 * Real.pi) * ∫ g, supportFun S hS g ∂(stdGaussian D)
-
-lemma stdGaussian_eq_probStdGaussian (D : ℕ) :
-    stdGaussian D = ProbabilityTheory.stdGaussian (EuclideanSpace ℝ (Fin D)) := by
-  have heq : ((EuclideanSpace.equiv (Fin D) ℝ).symm : (Fin D → ℝ) → EuclideanSpace ℝ (Fin D)) =
-      WithLp.toLp 2 := rfl
-  rw [stdGaussian, heq, ProbabilityTheory.map_pi_eq_stdGaussian]
-
-instance isGaussian_stdGaussian (D : ℕ) : ProbabilityTheory.IsGaussian (stdGaussian D) := by
-  rw [stdGaussian_eq_probStdGaussian]
-  infer_instance
-
-instance isOpenPosMeasure_stdGaussian (D : ℕ) : Measure.IsOpenPosMeasure (stdGaussian D) := by
-  have h1 : Measure.IsOpenPosMeasure (ProbabilityTheory.gaussianReal 0 1) :=
-    (ProbabilityTheory.gaussianReal_absolutelyContinuous' 0 one_ne_zero).isOpenPosMeasure
-  exact (EuclideanSpace.equiv (Fin D) ℝ).symm.continuous.isOpenPosMeasure_map
-    (EuclideanSpace.equiv (Fin D) ℝ).symm.surjective
-
-theorem continuous_supportFun {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty) :
-    Continuous (supportFun S hS) :=
-  Continuous.finset_sup'_apply hS fun _ _ => continuous_id.inner continuous_const
-
-theorem continuous_projWidth {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty) :
-    Continuous (projWidth S hS) :=
-  (continuous_supportFun S hS).add ((continuous_supportFun S hS).comp continuous_neg)
-
-lemma abs_supportFun_le {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-    (u : EuclideanSpace ℝ (Fin D)) :
-    |supportFun S hS u| ≤ (S.sup' hS fun x => ‖x‖) * ‖u‖ := by
-  set M := S.sup' hS fun x => ‖x‖
-  refine abs_le.mpr ⟨?_, ?_⟩
-  · obtain ⟨x₀, hx₀⟩ := hS
-    have hxM : ‖x₀‖ ≤ M := Finset.le_sup' (fun x => ‖x‖) hx₀
-    have h1 : -(M * ‖u‖) ≤ -‖u‖ * ‖x₀‖ := by
-      nlinarith [norm_nonneg u]
-    have h2 : -‖u‖ * ‖x₀‖ ≤ ⟪u, x₀⟫ := by
-      have h := abs_real_inner_le_norm u x₀
-      linarith [(abs_le.mp h).1]
-    exact h1.trans (h2.trans (Finset.le_sup' (fun x => ⟪u, x⟫) hx₀))
-  · unfold supportFun
-    rw [Finset.sup'_le_iff]
-    intro x hx
-    have hxM : ‖x‖ ≤ M := Finset.le_sup' (fun y => ‖y‖) hx
-    calc ⟪u, x⟫ ≤ ‖u‖ * ‖x‖ := real_inner_le_norm u x
-      _ ≤ ‖u‖ * M := mul_le_mul_of_nonneg_left hxM (norm_nonneg u)
-      _ = M * ‖u‖ := mul_comm _ _
-
-theorem integrable_supportFun {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty) :
-    Integrable (supportFun S hS) (stdGaussian D) := by
-  have hid : Integrable (id : EuclideanSpace ℝ (Fin D) → EuclideanSpace ℝ (Fin D))
-      (stdGaussian D) := ProbabilityTheory.IsGaussian.integrable_id
-  have hnorm : Integrable (fun g : EuclideanSpace ℝ (Fin D) =>
-      (S.sup' hS fun x => ‖x‖) * ‖g‖) (stdGaussian D) :=
-    hid.norm.const_mul _
-  refine hnorm.mono' (continuous_supportFun S hS).aestronglyMeasurable ?_
-  exact Filter.Eventually.of_forall fun g => by
-    rw [Real.norm_eq_abs]
-    exact abs_supportFun_le S hS g
-
-theorem integrable_projWidth {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty) :
-    Integrable (projWidth S hS) (stdGaussian D) := by
-  have hneg_map : (stdGaussian D).map (fun g => -g) = stdGaussian D := by
-    rw [stdGaussian_eq_probStdGaussian]
-    exact ProbabilityTheory.stdGaussian_map (LinearIsometryEquiv.neg ℝ)
-  have hneg : Integrable (fun g => supportFun S hS (-g)) (stdGaussian D) := by
-    have hi : Integrable (supportFun S hS) ((stdGaussian D).map (fun g => -g)) := by
-      rw [hneg_map]; exact integrable_supportFun S hS
-    exact hi.comp_measurable measurable_neg
-  exact (integrable_supportFun S hS).add hneg
-
-/-- **Symmetric projection-width representation of Gaussian mean width**:
-by reflection symmetry $g \mapsto -g$ of $\mathcal{N}(0, I_D)$,
-$W(S) = \sqrt{\pi / 2}\,\mathbb{E}[w_S(g)]$. -/
-theorem meanWidth_eq_projWidth_integral {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty) :
-    meanWidth S hS = Real.sqrt (Real.pi / 2) * ∫ g, projWidth S hS g ∂(stdGaussian D) := by
-  have hneg_map : (stdGaussian D).map (fun g => -g) = stdGaussian D := by
-    rw [stdGaussian_eq_probStdGaussian]
-    exact ProbabilityTheory.stdGaussian_map (LinearIsometryEquiv.neg ℝ)
-  have hint_neg : ∫ g, supportFun S hS (-g) ∂(stdGaussian D) =
-      ∫ g, supportFun S hS g ∂(stdGaussian D) := by
-    have hm := integral_map (μ := stdGaussian D) (φ := fun g => -g)
-      measurable_neg.aemeasurable
-      (by rw [hneg_map]; exact (integrable_supportFun S hS).aestronglyMeasurable)
-    rw [hneg_map] at hm
-    exact hm.symm
-  have hadd : ∫ g, projWidth S hS g ∂(stdGaussian D) =
-      2 * ∫ g, supportFun S hS g ∂(stdGaussian D) := by
-    unfold projWidth
-    have hneg_int : Integrable (fun g => supportFun S hS (-g)) (stdGaussian D) := by
-      have hi : Integrable (supportFun S hS) ((stdGaussian D).map (fun g => -g)) := by
-        rw [hneg_map]; exact integrable_supportFun S hS
-      exact hi.comp_measurable measurable_neg
-    rw [integral_add (integrable_supportFun S hS) hneg_int, hint_neg, two_mul]
-  unfold meanWidth
-  rw [hadd, ← mul_assoc]
-  congr 1
-  have hsqrt : Real.sqrt (Real.pi / 2) * 2 = Real.sqrt (2 * Real.pi) := by
-    have h4 : (2 : ℝ) = Real.sqrt 4 := by norm_num
-    calc Real.sqrt (Real.pi / 2) * 2
-        = Real.sqrt (Real.pi / 2) * Real.sqrt 4 := by rw [← h4]
-      _ = Real.sqrt (Real.pi / 2 * 4) := (Real.sqrt_mul (by positivity) 4).symm
-      _ = Real.sqrt (2 * Real.pi) := by congr 1; ring
-  exact hsqrt.symm
-
-/-- Pointwise translation invariance of `projWidth`: shifting all sites by `v` adds `⟪u, v⟫` to
-`s_S(u)` and `-⟪u, v⟫` to `s_S(-u)`, leaving `projWidth` unchanged. -/
-theorem projWidth_translate {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-    (v u : EuclideanSpace ℝ (Fin D)) :
-    projWidth (S.image (· + v)) (hS.image _) u = projWidth S hS u := by
-  have hsup : ∀ w : EuclideanSpace ℝ (Fin D),
-      supportFun (S.image (· + v)) (hS.image _) w = supportFun S hS w + ⟪w, v⟫ := by
-    intro w
-    unfold supportFun
-    rw [Finset.sup'_image]
-    apply le_antisymm
-    · rw [Finset.sup'_le_iff]
-      intro x hx
-      dsimp only [Function.comp_def]
-      rw [inner_add_right]
-      linarith [Finset.le_sup' (fun y => ⟪w, y⟫) hx]
-    · obtain ⟨x₀, hx₀, hmax⟩ := Finset.exists_mem_eq_sup' hS (fun y => ⟪w, y⟫)
-      rw [hmax, ← inner_add_right]
-      exact Finset.le_sup' (f := (fun y => ⟪w, y⟫) ∘ (· + v)) hx₀
-  unfold projWidth
-  rw [hsup u, hsup (-u), inner_neg_left]
-  ring
-
-/-- **Translation invariance of Gaussian mean width**: translating a configuration of sites by any
-vector $v \in \mathbb{R}^D$ leaves its mean width unchanged. -/
-theorem meanWidth_translate {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-    (v : EuclideanSpace ℝ (Fin D)) :
-    meanWidth (S.image (· + v)) (hS.image _) = meanWidth S hS := by
-  rw [meanWidth_eq_projWidth_integral, meanWidth_eq_projWidth_integral]
-  congr 1
-  exact integral_congr_ae (Filter.Eventually.of_forall fun g => projWidth_translate S hS v g)
-
-/-- **Positive homogeneity of Gaussian mean width**: dilating a configuration by $t \ge 0$ scales
-its mean width by $t$. -/
-theorem meanWidth_smul_nonneg {D : ℕ}
-    (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-    {t : ℝ} (ht : 0 ≤ t) :
-    meanWidth (S.image (t • ·)) (hS.image _) = t * meanWidth S hS := by
-  have hsup : ∀ g : EuclideanSpace ℝ (Fin D),
-      supportFun (S.image (t • ·)) (hS.image _) g = t * supportFun S hS g := by
-    intro g
-    unfold supportFun
-    rw [Finset.sup'_image]
-    apply le_antisymm
-    · rw [Finset.sup'_le_iff]
-      intro x hx
-      dsimp only [Function.comp_def]
-      rw [inner_smul_right]
-      exact mul_le_mul_of_nonneg_left (Finset.le_sup' (fun y => ⟪g, y⟫) hx) ht
-    · obtain ⟨x₀, hx₀, hmax⟩ := Finset.exists_mem_eq_sup' hS (fun y => ⟪g, y⟫)
-      rw [hmax, ← inner_smul_right]
-      exact Finset.le_sup' (f := (fun y => ⟪g, y⟫) ∘ (t • ·)) hx₀
-  unfold meanWidth
-  simp_rw [hsup]
-  rw [integral_const_mul]
-  ring
-
-/-- **Singleton vanishing**: a single observer site has Gaussian mean width zero. -/
-@[simp]
-theorem meanWidth_singleton {D : ℕ} (a : EuclideanSpace ℝ (Fin D)) :
-    meanWidth {a} (Finset.singleton_nonempty a) = 0 := by
-  rw [meanWidth_eq_projWidth_integral]
-  have h0 : ∀ g : EuclideanSpace ℝ (Fin D),
-      projWidth {a} (Finset.singleton_nonempty a) g = 0 := by
-    intro g
-    simp [projWidth, supportFun]
-  simp_rw [h0]
-  rw [integral_zero, mul_zero]
-
-/-! ### Exact Gaussian Absolute Moments, Segment Length, and Triangle Half-Perimeter -/
-
-/-- Exact positive-part moment $\int \max(x, 0)\,d\mathcal{N}(0, 1) = (2\pi)^{-1/2}$ via the
-fundamental theorem of calculus $\frac{d}{dx}(-e^{-x^2/2}) = x e^{-x^2/2}$ on $(0, \infty)$. -/
-theorem integral_posPart_gaussianReal_zero_one :
-    ∫ x : ℝ, max x 0 ∂(ProbabilityTheory.gaussianReal 0 1) = (Real.sqrt (2 * Real.pi))⁻¹ := by
-  rw [ProbabilityTheory.integral_gaussianReal_eq_integral_smul one_ne_zero]
-  simp only [smul_eq_mul]
-  have hind : (fun x : ℝ => ProbabilityTheory.gaussianPDFReal 0 1 x * max x 0) =
-      (Set.Ioi (0 : ℝ)).indicator (fun x => (Real.sqrt (2 * Real.pi))⁻¹ *
-        (x * Real.exp (-x ^ 2 / 2))) := by
-    ext x
-    by_cases hx : 0 < x
-    · have hxmem : x ∈ Set.Ioi (0 : ℝ) := hx
-      rw [Set.indicator_of_mem hxmem, max_eq_left hx.le,
-        ProbabilityTheory.gaussianPDFReal_def]
-      simp only [NNReal.coe_one, mul_one, sub_zero]
-      ring
-    · have hxmem : x ∉ Set.Ioi (0 : ℝ) := hx
-      have hxle : x ≤ 0 := not_lt.mp hx
-      rw [Set.indicator_of_notMem hxmem, max_eq_right hxle, mul_zero]
-  rw [hind, MeasureTheory.integral_indicator measurableSet_Ioi, integral_const_mul]
-  have hftc : ∫ x in Set.Ioi (0 : ℝ), x * Real.exp (-x ^ 2 / 2) = 1 := by
-    let g : ℝ → ℝ := fun x => -Real.exp (-x ^ 2 / 2)
-    have hderiv : ∀ x ∈ Set.Ici (0 : ℝ), HasDerivAt g (x * Real.exp (-x ^ 2 / 2)) x := by
-      intro x _
-      have h1 : HasDerivAt (fun y : ℝ => -y ^ 2 / 2) (-x) x := by
-        have hp : HasDerivAt (fun y : ℝ => y ^ 2) ((2 : ℕ) * x ^ (2 - 1)) x :=
-          hasDerivAt_pow 2 x
-        exact (hp.neg.div_const (2 : ℝ)).congr_deriv (by norm_num; ring)
-      exact h1.exp.neg.congr_deriv (by ring)
-    have hnonneg : ∀ x ∈ Set.Ioi (0 : ℝ), 0 ≤ x * Real.exp (-x ^ 2 / 2) :=
-      fun x hx => mul_nonneg (le_of_lt hx) (Real.exp_pos _).le
-    have htend : Filter.Tendsto g Filter.atTop (nhds 0) := by
-      have hsq : Filter.Tendsto (fun x : ℝ => x ^ 2) Filter.atTop Filter.atTop :=
-        Filter.tendsto_pow_atTop (by omega)
-      have hdiv : Filter.Tendsto (fun x : ℝ => -x ^ 2 / 2) Filter.atTop Filter.atBot := by
-        have hneg : Filter.Tendsto (fun x : ℝ => -(x ^ 2)) Filter.atTop Filter.atBot :=
-          Filter.tendsto_neg_atTop_atBot.comp hsq
-        simpa [neg_div] using hneg.atBot_div_const (by norm_num : (0 : ℝ) < 2)
-      have hexp : Filter.Tendsto (fun x : ℝ => Real.exp (-x ^ 2 / 2)) Filter.atTop (nhds 0) :=
-        Real.tendsto_exp_atBot.comp hdiv
-      simpa [g] using hexp.neg
-    have hint := integral_Ioi_of_hasDerivAt_of_nonneg' hderiv hnonneg htend
-    simpa [g] using hint
-  rw [hftc, mul_one]
-
-/-- Exact absolute Gaussian moment $\int |x|\,d\mathcal{N}(0, 1) = \sqrt{2 / \pi}$. -/
-theorem integral_abs_gaussianReal_zero_one :
-    ∫ x : ℝ, |x| ∂(ProbabilityTheory.gaussianReal 0 1) = Real.sqrt (2 / Real.pi) := by
-  have habs : ∀ x : ℝ, |x| = max x 0 + max (-x) 0 := by
-    intro x
-    rcases le_total 0 x with hx | hx
-    · simp [_root_.abs_of_nonneg hx, max_eq_left hx, max_eq_right (neg_nonpos.mpr hx)]
-    · simp [_root_.abs_of_nonpos hx, max_eq_right hx, max_eq_left (neg_nonneg.mpr hx)]
-  have hint_id : Integrable (id : ℝ → ℝ) (ProbabilityTheory.gaussianReal 0 1) :=
-    ProbabilityTheory.IsGaussian.integrable_id
-  have hint_pos : Integrable (fun x : ℝ => max x 0) (ProbabilityTheory.gaussianReal 0 1) := by
-    refine hint_id.norm.mono' (continuous_id.max continuous_const).aestronglyMeasurable ?_
-    exact Filter.Eventually.of_forall fun x => by
-      simp only [Real.norm_eq_abs, id_eq]
-      rcases le_total 0 x with hx | hx
-      · simp [max_eq_left hx, _root_.abs_of_nonneg hx]
-      · simp [max_eq_right hx]
-  have hneg_map : (ProbabilityTheory.gaussianReal 0 1).map (fun x : ℝ => -x) =
-      ProbabilityTheory.gaussianReal 0 1 := by
-    simpa using ProbabilityTheory.gaussianReal_map_neg (μ := 0) (v := 1)
-  have hint_neg : Integrable (fun x : ℝ => max (-x) 0) (ProbabilityTheory.gaussianReal 0 1) := by
-    have hi : Integrable (fun x : ℝ => max x 0)
-        ((ProbabilityTheory.gaussianReal 0 1).map (fun x : ℝ => -x)) := by
-      rw [hneg_map]; exact hint_pos
-    exact hi.comp_measurable measurable_neg
-  have heq_neg : ∫ x : ℝ, max (-x) 0 ∂(ProbabilityTheory.gaussianReal 0 1) =
-      ∫ x : ℝ, max x 0 ∂(ProbabilityTheory.gaussianReal 0 1) := by
-    have hm := integral_map (μ := ProbabilityTheory.gaussianReal 0 1) (φ := fun x : ℝ => -x)
-      measurable_neg.aemeasurable
-      (by rw [hneg_map]; exact hint_pos.aestronglyMeasurable)
-    rw [hneg_map] at hm
-    exact hm.symm
-  simp_rw [habs]
-  rw [integral_add hint_pos hint_neg, heq_neg, ← two_mul, integral_posPart_gaussianReal_zero_one]
-  have h4 : (2 : ℝ) = Real.sqrt 4 := by norm_num
-  calc 2 * (Real.sqrt (2 * Real.pi))⁻¹
-      = Real.sqrt 4 * Real.sqrt ((2 * Real.pi)⁻¹) := by rw [← h4, Real.sqrt_inv]
-    _ = Real.sqrt (4 * (2 * Real.pi)⁻¹) := (Real.sqrt_mul (by norm_num) _).symm
-    _ = Real.sqrt (2 / Real.pi) := by congr 1; field_simp; ring
-
-/-- Rotational invariance of the first absolute Gaussian moment: for every $v \in \mathbb{R}^D$,
-$\mathbb{E}_{g \sim \mathcal{N}(0, I_D)}[|\langle g, v\rangle|] = \|v\|\sqrt{2/\pi}$. -/
-theorem integral_abs_inner_stdGaussian {D : ℕ} (v : EuclideanSpace ℝ (Fin D)) :
-    ∫ g, |⟪g, v⟫| ∂(stdGaussian D) = ‖v‖ * Real.sqrt (2 / Real.pi) := by
-  let L : StrongDual ℝ (EuclideanSpace ℝ (Fin D)) := innerSL ℝ v
-  have hL_apply : ∀ g : EuclideanSpace ℝ (Fin D), |⟪g, v⟫| = |L g| := by
-    intro g; rw [real_inner_comm]; rfl
-  have hL_norm : ‖L‖ = ‖v‖ := innerSL_apply_norm ℝ v
-  have hmap : (stdGaussian D).map L =
-      (ProbabilityTheory.gaussianReal 0 1).map (fun x : ℝ => ‖v‖ * x) := by
-    rw [stdGaussian_eq_probStdGaussian, ProbabilityTheory.IsGaussian.map_eq_gaussianReal L,
-      ProbabilityTheory.integral_strongDual_stdGaussian,
-      ProbabilityTheory.variance_dual_stdGaussian, hL_norm,
-      ProbabilityTheory.gaussianReal_map_const_mul]
-    congr 1
-    · ring
-    · ext
-      simp [Real.coe_toNNReal']
-  have hint_abs1 : Integrable (fun x : ℝ => |x|) (ProbabilityTheory.gaussianReal 0 1) :=
-    (ProbabilityTheory.IsGaussian.integrable_id (μ := ProbabilityTheory.gaussianReal 0 1)).norm
-  have hint_abs_map : Integrable (fun y : ℝ => |y|) ((stdGaussian D).map L) := by
-    rw [hmap]
-    refine (integrable_map_measure (by fun_prop) (by fun_prop)).mpr ?_
-    have hcongr : ((fun y : ℝ => |y|) ∘ fun x : ℝ => ‖v‖ * x) =
-        fun x : ℝ => ‖v‖ * |x| := by
-      ext x; simp [abs_mul]
-    rw [hcongr]
-    exact hint_abs1.const_mul ‖v‖
-  simp_rw [hL_apply]
-  rw [← integral_map L.continuous.aemeasurable hint_abs_map.aestronglyMeasurable, hmap,
-    integral_map (by fun_prop) (by rw [← hmap]; exact hint_abs_map.aestronglyMeasurable)]
-  have hscale : ∀ x : ℝ, |‖v‖ * x| = ‖v‖ * |x| := fun x => by
-    rw [abs_mul, _root_.abs_of_nonneg (norm_nonneg v)]
-  simp_rw [hscale]
-  rw [integral_const_mul, integral_abs_gaussianReal_zero_one]
-
-theorem integrable_abs_inner_stdGaussian {D : ℕ} (v : EuclideanSpace ℝ (Fin D)) :
-    Integrable (fun g => |⟪g, v⟫|) (stdGaussian D) := by
-  have hid : Integrable (id : EuclideanSpace ℝ (Fin D) → EuclideanSpace ℝ (Fin D))
-      (stdGaussian D) := ProbabilityTheory.IsGaussian.integrable_id
-  refine (hid.norm.const_mul ‖v‖).mono'
-    (continuous_id.inner continuous_const).abs.aestronglyMeasurable ?_
-  exact Filter.Eventually.of_forall fun g => by
-    rw [Real.norm_eq_abs, abs_abs, mul_comm]
-    exact abs_real_inner_le_norm g v
-
-/-- Exact projection width of a two-site pair: $w_{\{a,b\}}(u) = |\langle u, a - b\rangle|$. -/
-theorem projWidth_pair {D : ℕ} (a b u : EuclideanSpace ℝ (Fin D)) :
-    projWidth {a, b} (by simp) u = |⟪u, a - b⟫| := by
-  have hmax : ∀ p q : ℝ, max p q + max (-p) (-q) = |p - q| := by
-    intro p q
-    simp only [abs_eq_max_neg, max_def]
-    split_ifs <;> linarith
-  unfold projWidth supportFun
-  simp only [Finset.sup'_insert, Finset.singleton_nonempty, Finset.sup'_singleton,
-    inner_neg_left, inner_sub_right]
-  exact hmax ⟪u, a⟫ ⟪u, b⟫
-
-/-- **Wire / Segment Exactness (`meanWidth_pair`)**: the Gaussian mean width of a two-site set
-$\{a, b\} \subset \mathbb{R}^D$ equals the Euclidean distance $\|a - b\|$. -/
-theorem meanWidth_pair {D : ℕ} (a b : EuclideanSpace ℝ (Fin D)) :
-    meanWidth {a, b} (by simp) = ‖a - b‖ := by
-  rw [meanWidth_eq_projWidth_integral]
-  simp_rw [projWidth_pair]
-  rw [integral_abs_inner_stdGaussian]
-  have hprod : Real.sqrt (Real.pi / 2) * Real.sqrt (2 / Real.pi) = 1 := by
-    rw [← Real.sqrt_mul (by positivity)]
-    have h1 : Real.pi / 2 * (2 / Real.pi) = 1 := by field_simp
-    rw [h1, Real.sqrt_one]
-  calc Real.sqrt (Real.pi / 2) * (‖a - b‖ * Real.sqrt (2 / Real.pi))
-      = ‖a - b‖ * (Real.sqrt (Real.pi / 2) * Real.sqrt (2 / Real.pi)) := by ring
-    _ = ‖a - b‖ := by rw [hprod, mul_one]
-
-/-- **Pointwise Triangle Projection Identity**: for any three points $a, b, c \in \mathbb{R}^D$ and
-any direction $u$, the projection width of $\{a, b, c\}$ equals half the sum of the absolute edge
-projections. -/
-theorem projWidth_triangle {D : ℕ} (a b c u : EuclideanSpace ℝ (Fin D)) :
-    projWidth {a, b, c} (by simp) u =
-      (|⟪u, a - b⟫| + |⟪u, b - c⟫| + |⟪u, c - a⟫|) / 2 := by
-  have hreal : ∀ p q r : ℝ,
-      max p (max q r) + max (-p) (max (-q) (-r)) = (|p - q| + |q - r| + |r - p|) / 2 := by
-    intro p q r
-    simp only [abs_eq_max_neg, max_def]
-    split_ifs <;> linarith
-  unfold projWidth supportFun
-  simp only [Finset.sup'_insert, Finset.insert_nonempty, Finset.singleton_nonempty,
-    Finset.sup'_singleton, inner_neg_left, inner_sub_right]
-  exact hreal ⟪u, a⟫ ⟪u, b⟫ ⟪u, c⟫
-
-/-- **Triangle Half-Perimeter Theorem (`meanWidth_triangle`, OpenAI §5.2 & Fig. 1)**:
-for any three sites $a, b, c \in \mathbb{R}^D$, sharing one common bit across $\{a, b, c\}$ has
-Gaussian mean width equal to half the perimeter of the triangle:
-$W(\{a, b, c\}) = (\|a - b\| + \|b - c\| + \|c - a\|) / 2$. -/
-theorem meanWidth_triangle {D : ℕ} (a b c : EuclideanSpace ℝ (Fin D)) :
-    meanWidth {a, b, c} (by simp) = (‖a - b‖ + ‖b - c‖ + ‖c - a‖) / 2 := by
-  rw [meanWidth_eq_projWidth_integral]
-  simp_rw [projWidth_triangle]
-  have h1 := integrable_abs_inner_stdGaussian (a - b)
-  have h2 := integrable_abs_inner_stdGaussian (b - c)
-  have h3 := integrable_abs_inner_stdGaussian (c - a)
-  have hint_sum : ∫ g, (|⟪g, a - b⟫| + |⟪g, b - c⟫| + |⟪g, c - a⟫|) ∂(stdGaussian D) =
-      (∫ g, |⟪g, a - b⟫| ∂(stdGaussian D)) +
-      (∫ g, |⟪g, b - c⟫| ∂(stdGaussian D)) +
-      (∫ g, |⟪g, c - a⟫| ∂(stdGaussian D)) := by
-    rw [integral_add (f := fun g => |⟪g, a - b⟫| + |⟪g, b - c⟫|) (g := fun g => |⟪g, c - a⟫|)
-        (h1.add h2) h3,
-      integral_add (f := fun g => |⟪g, a - b⟫|) (g := fun g => |⟪g, b - c⟫|) h1 h2]
-  rw [integral_div, hint_sum,
-    integral_abs_inner_stdGaussian, integral_abs_inner_stdGaussian,
-    integral_abs_inner_stdGaussian]
-  have hprod : Real.sqrt (Real.pi / 2) * Real.sqrt (2 / Real.pi) = 1 := by
-    rw [← Real.sqrt_mul (by positivity)]
-    have hp : Real.pi / 2 * (2 / Real.pi) = 1 := by field_simp
-    rw [hp, Real.sqrt_one]
-  calc Real.sqrt (Real.pi / 2) *
-        ((‖a - b‖ * Real.sqrt (2 / Real.pi) + ‖b - c‖ * Real.sqrt (2 / Real.pi) +
-          ‖c - a‖ * Real.sqrt (2 / Real.pi)) / 2)
-      = ((‖a - b‖ + ‖b - c‖ + ‖c - a‖) / 2) *
-          (Real.sqrt (Real.pi / 2) * Real.sqrt (2 / Real.pi)) := by ring
-    _ = (‖a - b‖ + ‖b - c‖ + ‖c - a‖) / 2 := by rw [hprod, mul_one]
-
-private lemma not_sameRay_of_not_collinear {D : ℕ}
-    {a b c : EuclideanSpace ℝ (Fin D)}
-    (hnc : ¬ Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin D)))) :
-    ¬ SameRay ℝ (a - b) (b - c) := by
-  intro hsr
-  apply hnc
-  have hb_mem : b ∈ ({a, b, c} : Set (EuclideanSpace ℝ (Fin D))) := by simp
-  rw [collinear_iff_of_mem hb_mem]
-  rcases hsr.exists_eq_smul with ⟨v, r₁, r₂, _, _, _, hab, hbc⟩
-  refine ⟨v, fun p hp => ?_⟩
-  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hp
-  rcases hp with hpa | hpb | hpc
-  · rw [hpa]
-    refine ⟨r₁, ?_⟩
-    rw [vadd_eq_add, ← hab, sub_add_cancel]
-  · rw [hpb]
-    exact ⟨0, by simp⟩
-  · rw [hpc]
-    refine ⟨-r₂, ?_⟩
-    rw [vadd_eq_add, neg_smul, ← hbc]
-    abel
-
-/-- **Strict Separation on Non-Collinear Triangles (OpenAI Fig. 1)**:
-on any non-collinear triangle $\{a, b, c\} \subset \mathbb{R}^D$, the shared-record cost
-$W(\{a, b, c\})$ is strictly greater than every pairwise wire length and strictly less than the sum
-of the three independent edge wires $\|a - b\| + \|b - c\| + \|c - a\|$. -/
-theorem meanWidth_triangle_strict {D : ℕ} {a b c : EuclideanSpace ℝ (Fin D)}
-    (hnc : ¬ Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin D)))) :
-    max (max ‖a - b‖ ‖b - c‖) ‖c - a‖ < meanWidth {a, b, c} (by simp) ∧
-      meanWidth {a, b, c} (by simp) < ‖a - b‖ + ‖b - c‖ + ‖c - a‖ := by
-  have hnc_bca : ¬ Collinear ℝ ({b, c, a} : Set (EuclideanSpace ℝ (Fin D))) := by
-    intro h
-    apply hnc
-    refine h.subset ?_
-    intro x hx; simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx ⊢; tauto
-  have hnc_cab : ¬ Collinear ℝ ({c, a, b} : Set (EuclideanSpace ℝ (Fin D))) := by
-    intro h
-    apply hnc
-    refine h.subset ?_
-    intro x hx; simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx ⊢; tauto
-  have hlt1 : ‖c - a‖ < ‖a - b‖ + ‖b - c‖ := by
-    have h := norm_add_lt_of_not_sameRay (not_sameRay_of_not_collinear hnc)
-    rwa [sub_add_sub_cancel, norm_sub_rev] at h
-  have hlt2 : ‖a - b‖ < ‖b - c‖ + ‖c - a‖ := by
-    have h := norm_add_lt_of_not_sameRay (not_sameRay_of_not_collinear hnc_bca)
-    rwa [sub_add_sub_cancel, norm_sub_rev] at h
-  have hlt3 : ‖b - c‖ < ‖c - a‖ + ‖a - b‖ := by
-    have h := norm_add_lt_of_not_sameRay (not_sameRay_of_not_collinear hnc_cab)
-    rwa [sub_add_sub_cancel, norm_sub_rev] at h
-  rw [meanWidth_triangle]
-  refine ⟨?_, by linarith⟩
-  rw [max_lt_iff, max_lt_iff]
-  exact ⟨⟨by linarith, by linarith⟩, by linarith⟩
-
-end GaussianMeanWidth
-
-/-!
-## Section 4: Spectral Flat Rigidity and the Convex-Hull Observer-Duplication Dichotomy (§5.1–5.2)
--/
-
-section FlatRigidityAndConvexHull
-
-/-- Minkowski sum $K + L = \{x + y \mid x \in K,\, y \in L\}$ of finite site sets in
-$\mathbb{R}^D$. -/
-noncomputable def minkowskiSum {D : ℕ}
-    (K L : Finset (EuclideanSpace ℝ (Fin D))) : Finset (EuclideanSpace ℝ (Fin D)) :=
-  (K ×ˢ L).image fun p => p.1 + p.2
-
-@[simp]
-lemma mem_minkowskiSum {D : ℕ}
-    {K L : Finset (EuclideanSpace ℝ (Fin D))} {z : EuclideanSpace ℝ (Fin D)} :
-    z ∈ minkowskiSum K L ↔ ∃ x ∈ K, ∃ y ∈ L, x + y = z := by
-  simp only [minkowskiSum, Finset.mem_image, Finset.mem_product, Prod.exists]
-  tauto
-
-lemma minkowskiSum_nonempty {D : ℕ}
-    {K L : Finset (EuclideanSpace ℝ (Fin D))} (hK : K.Nonempty) (hL : L.Nonempty) :
-    (minkowskiSum K L).Nonempty :=
-  (hK.product hL).image _
-
-lemma minkowskiSum_assoc {D : ℕ}
-    (A B C : Finset (EuclideanSpace ℝ (Fin D))) :
-    minkowskiSum (minkowskiSum A B) C = minkowskiSum A (minkowskiSum B C) := by
-  ext z
-  simp only [mem_minkowskiSum]
-  constructor
-  · rintro ⟨_, ⟨a, ha, b, hb, rfl⟩, c, hc, rfl⟩
-    exact ⟨a, ha, b + c, ⟨b, hb, c, hc, rfl⟩, (add_assoc a b c).symm⟩
-  · rintro ⟨a, ha, _, ⟨b, hb, c, hc, rfl⟩, rfl⟩
-    exact ⟨a + b, ⟨a, ha, b, hb, rfl⟩, c, hc, add_assoc a b c⟩
-
-/-- Axiomatization of a homogeneous, translation-invariant spectral shared-record cost $\delta$ on
-a Euclidean flat $\mathbb{R}^D$ (capturing Lemma 5.1, Proposition 5.2, and §5.2 of OpenAI 2026). -/
-structure IsFlatRecordCost {D : ℕ}
-    (δ : ∀ S : Finset (EuclideanSpace ℝ (Fin D)), S.Nonempty → ℝ) : Prop where
-  /-- Invariance under common translation $S \mapsto S + v$. -/
-  translate_inv : ∀ (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-      (v : EuclideanSpace ℝ (Fin D)),
-      δ (S.image (· + v)) (hS.image _) = δ S hS
-  /-- Positive homogeneity under dilation $S \mapsto t \cdot S$ for $t \ge 0$. -/
-  homog_nonneg : ∀ (S : Finset (EuclideanSpace ℝ (Fin D))) (hS : S.Nonempty)
-      {t : ℝ}, 0 ≤ t → δ (S.image (t • ·)) (hS.image _) = t * δ S hS
-  /-- Wire exactness: a two-site binary wire costs the Euclidean distance between its endpoints. -/
-  pair_eq_norm : ∀ a b : EuclideanSpace ℝ (Fin D), δ {a, b} (by simp) = ‖a - b‖
-  /-- Monotonicity under subset inclusion (discarding observer copies cannot increase cost). -/
-  mono : ∀ {A B : Finset (EuclideanSpace ℝ (Fin D))} (hA : A.Nonempty) (hB : B.Nonempty),
-      A ⊆ B → δ A hA ≤ δ B hB
-  /-- Intersecting submodularity (Proposition 5.2): $\delta(A \cup B) + \delta(A \cap B) \le
-  \delta(A) + \delta(B)$ whenever $A \cap B \neq \emptyset$. -/
-  submodular_inter : ∀ {A B : Finset (EuclideanSpace ℝ (Fin D))}
-      (hA : A.Nonempty) (hB : B.Nonempty) (hAB : (A ∩ B).Nonempty),
-      δ (A ∪ B) (hA.mono Finset.subset_union_left) + δ (A ∩ B) hAB ≤ δ A hA + δ B hB
-  /-- Minkowski subadditivity: $\delta(K + L) \le \delta(K) + \delta(L)$. -/
-  minkowski_subadd : ∀ (K L : Finset (EuclideanSpace ℝ (Fin D)))
-      (hK : K.Nonempty) (hL : L.Nonempty),
-      δ (minkowskiSum K L) (minkowskiSum_nonempty hK hL) ≤ δ K hK + δ L hL
-  /-- Triangle half-perimeter upper bound (from progression-free corner restriction). -/
-  triangle_le : ∀ a b c : EuclideanSpace ℝ (Fin D),
-      δ {a, b, c} (by simp) ≤ (‖a - b‖ + ‖b - c‖ + ‖c - a‖) / 2
-
-/-- `meanWidth` is monotone under subset inclusion. -/
-theorem meanWidth_mono {D : ℕ} {A B : Finset (EuclideanSpace ℝ (Fin D))}
-    (hA : A.Nonempty) (hB : B.Nonempty) (hsub : A ⊆ B) :
-    meanWidth A hA ≤ meanWidth B hB := by
-  unfold meanWidth
-  refine mul_le_mul_of_nonneg_left ?_ (Real.sqrt_nonneg _)
-  refine integral_mono (integrable_supportFun A hA) (integrable_supportFun B hB) fun g => ?_
-  exact Finset.sup'_mono (fun x => ⟪g, x⟫) hsub hA
-
-/-- `meanWidth` satisfies intersecting submodularity: $W(A \cup B) + W(A \cap B) \le W(A) + W(B)$
-whenever $A \cap B \neq \emptyset$. -/
-theorem meanWidth_submodular_inter {D : ℕ} {A B : Finset (EuclideanSpace ℝ (Fin D))}
-    (hA : A.Nonempty) (hB : B.Nonempty) (hAB : (A ∩ B).Nonempty) :
-    meanWidth (A ∪ B) (hA.mono Finset.subset_union_left) + meanWidth (A ∩ B) hAB ≤
-      meanWidth A hA + meanWidth B hB := by
-  have hpt : ∀ g : EuclideanSpace ℝ (Fin D),
-      supportFun (A ∪ B) (hA.mono Finset.subset_union_left) g + supportFun (A ∩ B) hAB g ≤
-        supportFun A hA g + supportFun B hB g := by
-    intro g
-    obtain ⟨x, hx, hxmax⟩ :=
-      Finset.exists_mem_eq_sup' (hA.mono Finset.subset_union_left) (fun z => ⟪g, z⟫)
-    obtain ⟨y, hy, hymin⟩ := Finset.exists_mem_eq_sup' hAB (fun z => ⟪g, z⟫)
-    obtain ⟨hyA, hyB⟩ := Finset.mem_inter.mp hy
-    rcases Finset.mem_union.mp hx with hxA | hxB
-    · have h1 : supportFun (A ∪ B) (hA.mono Finset.subset_union_left) g ≤ supportFun A hA g := by
-        rw [supportFun, hxmax]; exact Finset.le_sup' (fun z => ⟪g, z⟫) hxA
-      have h2 : supportFun (A ∩ B) hAB g ≤ supportFun B hB g := by
-        rw [supportFun, hymin]; exact Finset.le_sup' (fun z => ⟪g, z⟫) hyB
-      linarith
-    · have h1 : supportFun (A ∪ B) (hA.mono Finset.subset_union_left) g ≤ supportFun B hB g := by
-        rw [supportFun, hxmax]; exact Finset.le_sup' (fun z => ⟪g, z⟫) hxB
-      have h2 : supportFun (A ∩ B) hAB g ≤ supportFun A hA g := by
-        rw [supportFun, hymin]; exact Finset.le_sup' (fun z => ⟪g, z⟫) hyA
-      linarith
-  unfold meanWidth
-  rw [← mul_add, ← mul_add,
-    ← integral_add (integrable_supportFun _ _) (integrable_supportFun _ _),
-    ← integral_add (integrable_supportFun _ _) (integrable_supportFun _ _)]
-  refine mul_le_mul_of_nonneg_left ?_ (Real.sqrt_nonneg _)
-  exact integral_mono
-    ((integrable_supportFun _ _).add (integrable_supportFun _ _))
-    ((integrable_supportFun _ _).add (integrable_supportFun _ _)) hpt
-
-/-- `meanWidth` is exact-additive under Minkowski addition: $W(K + L) = W(K) + W(L)$. -/
-theorem meanWidth_minkowskiSum {D : ℕ}
-    (K L : Finset (EuclideanSpace ℝ (Fin D))) (hK : K.Nonempty) (hL : L.Nonempty) :
-    meanWidth (minkowskiSum K L) (minkowskiSum_nonempty hK hL) =
-      meanWidth K hK + meanWidth L hL := by
-  have hsup : ∀ g : EuclideanSpace ℝ (Fin D),
-      supportFun (minkowskiSum K L) (minkowskiSum_nonempty hK hL) g =
-        supportFun K hK g + supportFun L hL g := by
-    intro g
-    apply le_antisymm
-    · unfold supportFun
-      rw [Finset.sup'_le_iff]
-      intro z hz
-      obtain ⟨x, hx, y, hy, rfl⟩ := mem_minkowskiSum.mp hz
-      rw [inner_add_right]
-      exact add_le_add (Finset.le_sup' (fun u => ⟪g, u⟫) hx)
-        (Finset.le_sup' (fun u => ⟪g, u⟫) hy)
-    · obtain ⟨x₀, hx₀, hx_eq⟩ := Finset.exists_mem_eq_sup' hK (fun u => ⟪g, u⟫)
-      obtain ⟨y₀, hy₀, hy_eq⟩ := Finset.exists_mem_eq_sup' hL (fun u => ⟪g, u⟫)
-      have hmem : x₀ + y₀ ∈ minkowskiSum K L := mem_minkowskiSum.mpr ⟨x₀, hx₀, y₀, hy₀, rfl⟩
-      unfold supportFun
-      rw [hx_eq, hy_eq, ← inner_add_right]
-      exact Finset.le_sup' (fun u => ⟪g, u⟫) hmem
-  unfold meanWidth
-  simp_rw [hsup]
-  rw [integral_add (integrable_supportFun K hK) (integrable_supportFun L hL), mul_add]
-
-/-- **Model witness (`meanWidth_isFlatRecordCost`)**: Gaussian mean width satisfies every axiom of
-`IsFlatRecordCost` in every dimension $D$. -/
-theorem meanWidth_isFlatRecordCost (D : ℕ) :
-    IsFlatRecordCost (D := D) (fun S hS => meanWidth S hS) where
-  translate_inv := meanWidth_translate
-  homog_nonneg _ hS _ ht := meanWidth_smul_nonneg _ hS ht
-  pair_eq_norm := meanWidth_pair
-  mono hA hB hsub := meanWidth_mono hA hB hsub
-  submodular_inter hA hB hAB := meanWidth_submodular_inter hA hB hAB
-  minkowski_subadd K L hK hL := (meanWidth_minkowskiSum K L hK hL).le
-  triangle_le a b c := (meanWidth_triangle a b c).le
-
-/-- **OpenAI §5.2 Segment Additivity (`flatRecordCost_add_segment`)**:
-for any `IsFlatRecordCost` $\delta$, any nonempty finite $K \subset \mathbb{R}^D$, and any vector
-$v \in \mathbb{R}^D$, Minkowski addition of the segment $\{0, v\}$ increases $\delta$ by $\|v\|$:
-$\delta(K + \{0, v\}) = \delta(K) + \|v\|$. -/
-theorem flatRecordCost_add_segment {D : ℕ}
-    {δ : ∀ S : Finset (EuclideanSpace ℝ (Fin D)), S.Nonempty → ℝ}
-    (hδ : IsFlatRecordCost δ)
-    (K : Finset (EuclideanSpace ℝ (Fin D))) (hK : K.Nonempty)
-    (v : EuclideanSpace ℝ (Fin D)) :
-    δ (minkowskiSum K {0, v}) (minkowskiSum_nonempty hK (by simp)) = δ K hK + ‖v‖ := by
-  have hle : δ (minkowskiSum K {0, v}) (minkowskiSum_nonempty hK (by simp)) ≤ δ K hK + ‖v‖ := by
-    calc δ (minkowskiSum K {0, v}) (minkowskiSum_nonempty hK (by simp))
-        ≤ δ K hK + δ {0, v} (by simp) := hδ.minkowski_subadd K {0, v} hK (by simp)
-      _ = δ K hK + ‖(0 : EuclideanSpace ℝ (Fin D)) - v‖ := by rw [hδ.pair_eq_norm]
-      _ = δ K hK + ‖v‖ := by simp
-  apply le_antisymm hle
-  let chain : ℕ → Finset (EuclideanSpace ℝ (Fin D)) := fun m =>
-    (Finset.range (m + 1)).biUnion fun j => K.image (· + (j : ℝ) • v)
-  have hchain_ne : ∀ m : ℕ, (chain m).Nonempty := by
-    intro m
-    obtain ⟨x₀, hx₀⟩ := hK
-    refine ⟨x₀, Finset.mem_biUnion.mpr ⟨0, by simp, ?_⟩⟩
-    exact Finset.mem_image.mpr ⟨x₀, hx₀, by simp⟩
-  have htele : ∀ m : ℕ,
-      δ (chain m) (hchain_ne m) ≤
-        δ K hK + (m : ℝ) * (δ (minkowskiSum K {0, v}) (minkowskiSum_nonempty hK (by simp)) - δ K hK) := by
-    intro m
-    induction m with
-    | zero =>
-        have hc0 : chain 0 = K := by
-          ext z
-          simp [chain]
-        have heq : δ (chain 0) (hchain_ne 0) = δ K hK := by
-          congr 1
-        rw [heq]
-        simp
-    | succ m ih =>
-        let Bm := (minkowskiSum K {0, v}).image (· + (m : ℝ) • v)
-        have hBm_ne : Bm.Nonempty := (minkowskiSum_nonempty hK (by simp)).image _
-        have hBm_cost : δ Bm hBm_ne =
-            δ (minkowskiSum K {0, v}) (minkowskiSum_nonempty hK (by simp)) :=
-          hδ.translate_inv _ _ _
-        let Km := K.image (· + (m : ℝ) • v)
-        have hKm_ne : Km.Nonempty := hK.image _
-        have hKm_cost : δ Km hKm_ne = δ K hK := hδ.translate_inv K hK ((m : ℝ) • v)
-        have hKm_sub_chain : Km ⊆ chain m := by
-          intro z hz
-          exact Finset.mem_biUnion.mpr ⟨m, by simp, hz⟩
-        have hKm_sub_Bm : Km ⊆ Bm := by
-          intro z hz
-          obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hz
-          refine Finset.mem_image.mpr ⟨x + 0, ?_, by simp⟩
-          exact mem_minkowskiSum.mpr ⟨x, hx, 0, by simp, rfl⟩
-        have hKm_sub_inter : Km ⊆ chain m ∩ Bm :=
-          Finset.subset_inter hKm_sub_chain hKm_sub_Bm
-        have hinter_ne : (chain m ∩ Bm).Nonempty := hKm_ne.mono hKm_sub_inter
-        have hunion_eq : chain m ∪ Bm = chain (m + 1) := by
-          ext z
-          simp only [Finset.mem_union, chain, Bm, Finset.mem_biUnion, Finset.mem_range,
-            Finset.mem_image, mem_minkowskiSum]
-          constructor
-          · rintro (⟨j, hj, x, hx, rfl⟩ | ⟨w, ⟨x, hx, y, hy, rfl⟩, rfl⟩)
-            · exact ⟨j, by omega, x, hx, rfl⟩
-            · simp only [Finset.mem_insert, Finset.mem_singleton] at hy
-              rcases hy with hy0 | hyv
-              · rw [hy0]; exact ⟨m, by omega, x, hx, by simp⟩
-              · rw [hyv]
-                refine ⟨m + 1, by omega, x, hx, ?_⟩
-                push_cast
-                rw [add_smul, one_smul]
-                abel
-          · rintro ⟨j, hj, x, hx, rfl⟩
-            by_cases hjm : j < m + 1
-            · exact Or.inl ⟨j, hjm, x, hx, rfl⟩
-            · have hj_eq : j = m + 1 := by omega
-              subst hj_eq
-              refine Or.inr ⟨x + v, ⟨x, hx, v, by simp, rfl⟩, ?_⟩
-              push_cast
-              rw [add_smul, one_smul]
-              abel
-        have hsubmod := hδ.submodular_inter (hchain_ne m) hBm_ne hinter_ne
-        have hinter_ge : δ K hK ≤ δ (chain m ∩ Bm) hinter_ne := by
-          rw [← hKm_cost]
-          exact hδ.mono hKm_ne hinter_ne hKm_sub_inter
-        have hunion_cost : δ (chain (m + 1)) (hchain_ne (m + 1)) =
-            δ (chain m ∪ Bm) ((hchain_ne m).mono Finset.subset_union_left) := by
-          congr 1
-          exact hunion_eq.symm
-        rw [hunion_cost, Nat.cast_add, Nat.cast_one]
-        linarith
-  have hlower : ∀ m : ℕ, (m : ℝ) * ‖v‖ ≤ δ (chain m) (hchain_ne m) := by
-    intro m
-    obtain ⟨x₀, hx₀⟩ := hK
-    have hsub : ({x₀, x₀ + (m : ℝ) • v} : Finset (EuclideanSpace ℝ (Fin D))) ⊆ chain m := by
-      intro z hz
-      simp only [Finset.mem_insert, Finset.mem_singleton] at hz
-      rcases hz with hz1 | hz2
-      · rw [hz1]
-        exact Finset.mem_biUnion.mpr ⟨0, by simp, Finset.mem_image.mpr ⟨x₀, hx₀, by simp⟩⟩
-      · rw [hz2]
-        exact Finset.mem_biUnion.mpr ⟨m, by simp, Finset.mem_image.mpr ⟨x₀, hx₀, rfl⟩⟩
-    calc (m : ℝ) * ‖v‖
-        = ‖(m : ℝ) • v‖ := by rw [norm_smul, Real.norm_of_nonneg (Nat.cast_nonneg m)]
-      _ = ‖x₀ - (x₀ + (m : ℝ) • v)‖ := by rw [sub_add_cancel_left, norm_neg]
-      _ = δ {x₀, x₀ + (m : ℝ) • v} (by simp) := (hδ.pair_eq_norm _ _).symm
-      _ ≤ δ (chain m) (hchain_ne m) := hδ.mono (by simp) (hchain_ne m) hsub
-  set d := δ (minkowskiSum K {0, v}) (minkowskiSum_nonempty hK (by simp)) - δ K hK
-  have harch : ∀ m : ℕ, (m : ℝ) * (‖v‖ - d) ≤ δ K hK := by
-    intro m
-    linarith [hlower m, htele m]
-  by_contra hlt
-  push Not at hlt
-  have hgap : 0 < ‖v‖ - d := by linarith
-  obtain ⟨m, hm⟩ := exists_nat_gt (δ K hK / (‖v‖ - d))
-  have hgt : δ K hK < (m : ℝ) * (‖v‖ - d) := (div_lt_iff₀ hgap).mp hm
-  linarith [harch m]
-
-private lemma triangle_plus_neg_eq_three_segments {D : ℕ}
-    (a b c : EuclideanSpace ℝ (Fin D)) :
-    minkowskiSum {a, b, c} {-a, -b, -c} =
-      minkowskiSum (minkowskiSum {0, a - b} {0, b - c}) {0, c - a} := by
-  ext z
-  simp only [mem_minkowskiSum, Finset.mem_insert, Finset.mem_singleton]
-  constructor
-  · rintro ⟨x, hxa | hxb | hxc, y, hya | hyb | hyc, rfl⟩
-    · rw [hxa, hya]; exact ⟨0, ⟨0, Or.inl rfl, 0, Or.inl rfl, by abel⟩, 0, Or.inl rfl, by abel⟩
-    · rw [hxa, hyb]; exact ⟨a - b, ⟨a - b, Or.inr rfl, 0, Or.inl rfl, by abel⟩, 0, Or.inl rfl, by abel⟩
-    · rw [hxa, hyc]; exact ⟨a - c, ⟨a - b, Or.inr rfl, b - c, Or.inr rfl, by abel⟩, 0, Or.inl rfl, by abel⟩
-    · rw [hxb, hya]; exact ⟨b - c, ⟨0, Or.inl rfl, b - c, Or.inr rfl, by abel⟩, c - a, Or.inr rfl, by abel⟩
-    · rw [hxb, hyb]; exact ⟨0, ⟨0, Or.inl rfl, 0, Or.inl rfl, by abel⟩, 0, Or.inl rfl, by abel⟩
-    · rw [hxb, hyc]; exact ⟨b - c, ⟨0, Or.inl rfl, b - c, Or.inr rfl, by abel⟩, 0, Or.inl rfl, by abel⟩
-    · rw [hxc, hya]; exact ⟨0, ⟨0, Or.inl rfl, 0, Or.inl rfl, by abel⟩, c - a, Or.inr rfl, by abel⟩
-    · rw [hxc, hyb]; exact ⟨a - b, ⟨a - b, Or.inr rfl, 0, Or.inl rfl, by abel⟩, c - a, Or.inr rfl, by abel⟩
-    · rw [hxc, hyc]; exact ⟨0, ⟨0, Or.inl rfl, 0, Or.inl rfl, by abel⟩, 0, Or.inl rfl, by abel⟩
-  · rintro ⟨_, ⟨u, hu0 | hu1, v, hv0 | hv1, rfl⟩, w, hw0 | hw1, rfl⟩
-    · rw [hu0, hv0, hw0]; exact ⟨a, Or.inl rfl, -a, Or.inl rfl, by abel⟩
-    · rw [hu0, hv0, hw1]; exact ⟨c, Or.inr (Or.inr rfl), -a, Or.inl rfl, by abel⟩
-    · rw [hu0, hv1, hw0]; exact ⟨b, Or.inr (Or.inl rfl), -c, Or.inr (Or.inr rfl), by abel⟩
-    · rw [hu0, hv1, hw1]; exact ⟨b, Or.inr (Or.inl rfl), -a, Or.inl rfl, by abel⟩
-    · rw [hu1, hv0, hw0]; exact ⟨a, Or.inl rfl, -b, Or.inr (Or.inl rfl), by abel⟩
-    · rw [hu1, hv0, hw1]; exact ⟨c, Or.inr (Or.inr rfl), -b, Or.inr (Or.inl rfl), by abel⟩
-    · rw [hu1, hv1, hw0]; exact ⟨a, Or.inl rfl, -c, Or.inr (Or.inr rfl), by abel⟩
-    · rw [hu1, hv1, hw1]; exact ⟨a, Or.inl rfl, -a, Or.inl rfl, by abel⟩
-
-/-- **OpenAI §5.2 Triangle Half-Perimeter Rigidity (`flatRecordCost_triangle_eq_half_perim`)**:
-every `IsFlatRecordCost` $\delta$ is uniquely forced on triangles to equal half the perimeter:
-$\delta(\{a, b, c\}) = (\|a - b\| + \|b - c\| + \|c - a\|) / 2$, proved via the Minkowski
-zonogon decomposition $T + (-T) = \{0, a - b\} + \{0, b - c\} + \{0, c - a\}$. -/
-theorem flatRecordCost_triangle_eq_half_perim {D : ℕ}
-    {δ : ∀ S : Finset (EuclideanSpace ℝ (Fin D)), S.Nonempty → ℝ}
-    (hδ : IsFlatRecordCost δ)
-    (a b c : EuclideanSpace ℝ (Fin D)) :
-    δ {a, b, c} (by simp) = (‖a - b‖ + ‖b - c‖ + ‖c - a‖) / 2 := by
-  let S₁ : Finset (EuclideanSpace ℝ (Fin D)) := {0, a - b}
-  let S₂ : Finset (EuclideanSpace ℝ (Fin D)) := minkowskiSum S₁ {0, b - c}
-  let S₃ : Finset (EuclideanSpace ℝ (Fin D)) := minkowskiSum S₂ {0, c - a}
-  have hS₁ : δ S₁ (by simp [S₁]) = ‖a - b‖ := by
-    change δ {0, a - b} _ = ‖a - b‖
-    rw [hδ.pair_eq_norm, zero_sub, norm_neg]
-  have hS₂ : δ S₂ (minkowskiSum_nonempty (by simp [S₁]) (by simp)) = ‖a - b‖ + ‖b - c‖ := by
-    rw [flatRecordCost_add_segment hδ S₁ (by simp [S₁]) (b - c), hS₁]
-  have hS₃ : δ S₃ (minkowskiSum_nonempty (minkowskiSum_nonempty (by simp [S₁]) (by simp))
-      (by simp)) = ‖a - b‖ + ‖b - c‖ + ‖c - a‖ := by
-    rw [flatRecordCost_add_segment hδ S₂ (minkowskiSum_nonempty (by simp [S₁]) (by simp)) (c - a),
-      hS₂]
-  have hsum_eq : δ (minkowskiSum {a, b, c} {-a, -b, -c})
-      (minkowskiSum_nonempty (by simp) (by simp)) = ‖a - b‖ + ‖b - c‖ + ‖c - a‖ := by
-    have heq : minkowskiSum {a, b, c} {-a, -b, -c} = S₃ :=
-      triangle_plus_neg_eq_three_segments a b c
-    have hcongr : δ (minkowskiSum {a, b, c} {-a, -b, -c})
-        (minkowskiSum_nonempty (by simp) (by simp)) =
-        δ S₃ (minkowskiSum_nonempty (minkowskiSum_nonempty (by simp [S₁]) (by simp)) (by simp)) := by
-      congr 1
-    rw [hcongr, hS₃]
-  have hsub : δ (minkowskiSum {a, b, c} {-a, -b, -c})
-      (minkowskiSum_nonempty (by simp) (by simp)) ≤
-      δ {a, b, c} (by simp) + δ {-a, -b, -c} (by simp) :=
-    hδ.minkowski_subadd {a, b, c} {-a, -b, -c} (by simp) (by simp)
-  have ht1 : δ {a, b, c} (by simp) ≤ (‖a - b‖ + ‖b - c‖ + ‖c - a‖) / 2 :=
-    hδ.triangle_le a b c
-  have ht2 : δ {-a, -b, -c} (by simp) ≤ (‖a - b‖ + ‖b - c‖ + ‖c - a‖) / 2 := by
-    have h := hδ.triangle_le (-a) (-b) (-c)
-    have hn1 : ‖-a - -b‖ = ‖a - b‖ := by rw [show -a - -b = -(a - b) by abel, norm_neg]
-    have hn2 : ‖-b - -c‖ = ‖b - c‖ := by rw [show -b - -c = -(b - c) by abel, norm_neg]
-    have hn3 : ‖-c - -a‖ = ‖c - a‖ := by rw [show -c - -a = -(c - a) by abel, norm_neg]
-    rwa [hn1, hn2, hn3] at h
-  linarith
-
-/-! ### The Convex-Hull Shared-Record Duplication Dichotomy -/
-
-/-- Adding a new observer site $z \in \mathbb{R}^D$ never decreases the Gaussian mean width of an
-existing nonempty observer set $I$. -/
-theorem meanWidth_le_meanWidth_insert {D : ℕ}
-    (I : Finset (EuclideanSpace ℝ (Fin D))) (hI : I.Nonempty)
-    (z : EuclideanSpace ℝ (Fin D)) :
-    meanWidth I hI ≤ meanWidth (insert z I) (Finset.insert_nonempty z I) :=
-  meanWidth_mono hI (Finset.insert_nonempty z I) (Finset.subset_insert z I)
-
-/-- **Convex-Hull Observer-Duplication Dichotomy (`meanWidth_insert_eq_iff_mem_convexHull`)**:
-for every dimension $D$, every nonempty finite set of observer sites $I \subset \mathbb{R}^D$, and
-every candidate new observer site $z \in \mathbb{R}^D$, duplicating a shared classical record onto
-$z$ incurs zero additional Gaussian mean-width cost if and only if $z$ lies in the convex hull of
-$I$:
-$$W(I \cup \{z\}) = W(I) \iff z \in \operatorname{conv}(I).$$ -/
-theorem meanWidth_insert_eq_iff_mem_convexHull {D : ℕ}
-    (I : Finset (EuclideanSpace ℝ (Fin D))) (hI : I.Nonempty)
-    (z : EuclideanSpace ℝ (Fin D)) :
-    meanWidth (insert z I) (Finset.insert_nonempty z I) = meanWidth I hI ↔
-      z ∈ convexHull ℝ (I : Set (EuclideanSpace ℝ (Fin D))) := by
-  constructor
-  · intro heq
-    by_contra hz
-    have hconv : Convex ℝ (convexHull ℝ (I : Set (EuclideanSpace ℝ (Fin D)))) :=
-      convex_convexHull ℝ _
-    have hclosed : IsClosed (convexHull ℝ (I : Set (EuclideanSpace ℝ (Fin D)))) :=
-      (I.finite_toSet.isCompact_convexHull ℝ).isClosed
-    obtain ⟨f, u, hI_lt, hu_lt⟩ := geometric_hahn_banach_closed_point hconv hclosed hz
-    let u₀ : EuclideanSpace ℝ (Fin D) :=
-      (InnerProductSpace.toDual ℝ (EuclideanSpace ℝ (Fin D))).symm f
-    have hu₀_eval : ∀ x : EuclideanSpace ℝ (Fin D), ⟪u₀, x⟫ = f x :=
-      fun _ => InnerProductSpace.toDual_symm_apply
-    have hsup_lt : supportFun I hI u₀ < u := by
-      unfold supportFun
-      rw [Finset.sup'_lt_iff]
-      intro x hx
-      rw [hu₀_eval]
-      exact hI_lt x (subset_convexHull ℝ (I : Set (EuclideanSpace ℝ (Fin D))) hx)
-    have hz_gt : u < ⟪u₀, z⟫ := by rwa [hu₀_eval]
-    have hins_ge : ⟪u₀, z⟫ ≤ supportFun (insert z I) (Finset.insert_nonempty z I) u₀ :=
-      Finset.le_sup' (fun x => ⟪u₀, x⟫) (Finset.mem_insert_self z I)
-    let φ : EuclideanSpace ℝ (Fin D) → ℝ :=
-      fun g => supportFun (insert z I) (Finset.insert_nonempty z I) g - supportFun I hI g
-    have hφ_cont : Continuous φ :=
-      (continuous_supportFun _ _).sub (continuous_supportFun _ _)
-    have hφ_int : Integrable φ (stdGaussian D) :=
-      (integrable_supportFun _ _).sub (integrable_supportFun _ _)
-    have hφ_nonneg : 0 ≤ φ := fun g =>
-      sub_nonneg.mpr (Finset.sup'_mono (fun x => ⟪g, x⟫) (Finset.subset_insert z I) hI)
-    have hφ_pos_u₀ : φ u₀ ≠ 0 := (sub_pos.mpr (lt_of_lt_of_le (hsup_lt.trans hz_gt) hins_ge)).ne'
-    have hint_pos : 0 < ∫ g, φ g ∂(stdGaussian D) :=
-      integral_pos_of_integrable_nonneg_ne_zero hφ_cont hφ_int hφ_nonneg hφ_pos_u₀
-    have hdiff : meanWidth (insert z I) (Finset.insert_nonempty z I) - meanWidth I hI =
-        Real.sqrt (2 * Real.pi) * ∫ g, φ g ∂(stdGaussian D) := by
-      unfold meanWidth φ
-      rw [integral_sub (integrable_supportFun _ _) (integrable_supportFun _ _), mul_sub]
-    have hpos_mw : 0 < meanWidth (insert z I) (Finset.insert_nonempty z I) - meanWidth I hI := by
-      rw [hdiff]
-      exact mul_pos (Real.sqrt_pos.mpr (by positivity)) hint_pos
-    linarith
-  · intro hz
-    have hsup_eq : ∀ g : EuclideanSpace ℝ (Fin D),
-        supportFun (insert z I) (Finset.insert_nonempty z I) g = supportFun I hI g := by
-      intro g
-      let H : Set (EuclideanSpace ℝ (Fin D)) := {x | ⟪g, x⟫ ≤ supportFun I hI g}
-      have hH_conv : Convex ℝ H := by
-        intro x hx y hy a b ha hb hab
-        change ⟪g, x⟫ ≤ supportFun I hI g at hx
-        change ⟪g, y⟫ ≤ supportFun I hI g at hy
-        change ⟪g, a • x + b • y⟫ ≤ supportFun I hI g
-        rw [inner_add_right, inner_smul_right, inner_smul_right]
-        calc a * ⟪g, x⟫ + b * ⟪g, y⟫
-            ≤ a * supportFun I hI g + b * supportFun I hI g :=
-              add_le_add (mul_le_mul_of_nonneg_left hx ha) (mul_le_mul_of_nonneg_left hy hb)
-          _ = (a + b) * supportFun I hI g := by ring
-          _ = supportFun I hI g := by rw [hab, one_mul]
-      have hI_sub : (I : Set (EuclideanSpace ℝ (Fin D))) ⊆ H :=
-        fun x hx => Finset.le_sup' (fun y => ⟪g, y⟫) hx
-      have hz_le : ⟪g, z⟫ ≤ supportFun I hI g := convexHull_min hI_sub hH_conv hz
-      unfold supportFun
-      rw [Finset.sup'_insert]
-      exact max_eq_right hz_le
-    unfold meanWidth
-    simp_rw [hsup_eq]
-
-end FlatRigidityAndConvexHull
-
 end SOA.Quantum
 
-/-! ### Axiom Verification on Headline Theorems -/
-
+#print axioms SOA.Quantum.PartyTensor.wire_twoQubit_scaled_eq_phiPlusVec
 #print axioms SOA.Quantum.PartyTensor.wire_twoQubit_expectation_eq_phiPlus
 #print axioms SOA.Quantum.PartyTensor.restricts_wire_trans
 #print axioms SOA.Quantum.PartyTensor.restricts_wire_of_mem
 #print axioms SOA.Quantum.PartyTensor.restricts_sharedRecord_insert
+#print axioms SOA.Quantum.flatteningRank_sharedRecord_of_split
 #print axioms SOA.Quantum.flatteningRank_isSpectralPoint
 #print axioms SOA.Quantum.cut_geomMean_not_additive
 #print axioms SOA.Quantum.cut_metric_violates_cat0
@@ -3055,17 +1713,3 @@ end SOA.Quantum
 #print axioms SOA.Quantum.recordPrice_insert_le
 #print axioms SOA.Quantum.recordPrice_le_sum_tree
 #print axioms SOA.Quantum.price_sharedRecord_eq
-#print axioms SOA.Quantum.extContract_mul_extWedge_add
-#print axioms SOA.Quantum.extContract_mul_extWedge_add_ring
-#print axioms SOA.Quantum.meanWidth_eq_projWidth_integral
-#print axioms SOA.Quantum.meanWidth_translate
-#print axioms SOA.Quantum.meanWidth_smul_nonneg
-#print axioms SOA.Quantum.meanWidth_singleton
-#print axioms SOA.Quantum.meanWidth_pair
-#print axioms SOA.Quantum.meanWidth_triangle
-#print axioms SOA.Quantum.meanWidth_triangle_strict
-#print axioms SOA.Quantum.meanWidth_isFlatRecordCost
-#print axioms SOA.Quantum.flatRecordCost_add_segment
-#print axioms SOA.Quantum.flatRecordCost_triangle_eq_half_perim
-#print axioms SOA.Quantum.meanWidth_le_meanWidth_insert
-#print axioms SOA.Quantum.meanWidth_insert_eq_iff_mem_convexHull

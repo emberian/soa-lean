@@ -132,17 +132,29 @@ def aliceMachine : MonoMachine Bool where
   mono p q hpq := O.alice_mono _ _ (O.world.mono p q hpq)
   comp := O.alice_comp.comp O.world.comp
 
+@[simp]
+theorem aliceMachine_run (p : List Bool) : O.aliceMachine.run p = O.alice (O.world.run p) := rfl
+
 /-- Bob's induced third-person monotone machine `locateB ∘ world.run`. -/
 def bobMachine : MonoMachine Bool where
   run p := O.locateB (O.world.run p)
   mono p q hpq := O.locateB_mono _ _ (O.world.mono p q hpq)
   comp := O.locateB_comp.comp O.world.comp
 
+@[simp]
+theorem bobMachine_run (p : List Bool) : O.bobMachine.run p = O.locateB (O.world.run p) := rfl
+
 /-- World trajectories along which Alice's observer state grows without bound. -/
 def SurvivesA : Set Tape := {ω | O.aliceMachine.OutputsForever ω}
 
 /-- World trajectories along which Bob's located observer state grows without bound. -/
 def SurvivesB : Set Tape := {ω | O.bobMachine.OutputsForever ω}
+
+@[simp]
+theorem mem_survivesA {ω : Tape} : ω ∈ O.SurvivesA ↔ O.aliceMachine.OutputsForever ω := Iff.rfl
+
+@[simp]
+theorem mem_survivesB {ω : Tape} : ω ∈ O.SurvivesB ↔ O.bobMachine.OutputsForever ω := Iff.rfl
 
 /-- For any monotone machine `T : MonoMachine Bool`, the infinite-output event
 `{ω | T.OutputsForever ω}` equals `⋂ m, ⋃ x ∈ words Bool m, Produces T x` and is measurable. -/
@@ -527,6 +539,10 @@ noncomputable def worldLocatorAdapter (U_Ω : MonoMachine Ω) (V : PrefixMachine
   mono := adapterRun_mono U_Ω V
   comp := adapterRun_computable U_Ω V
 
+@[simp]
+theorem worldLocatorAdapter_run (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p : List Bool) :
+    (worldLocatorAdapter U_Ω V).run p = adapterRun U_Ω V p := rfl
+
 private theorem locatorCand_sound {U_Ω : MonoMachine Ω} {f : List Ω → List Bool} {cB : Code}
     (hcB : ∀ u : List Ω, cB.eval (encode u) = Part.some (encode (f u))) {r y : List Bool}
     (h : locatorCand U_Ω cB r = some y) :
@@ -578,9 +594,8 @@ private theorem locatorStream_complete {U_Ω : MonoMachine Ω} {O : OntologicalW
     rw [← Tape.take_succ, Tape.take_take θ ham]
   have hy : locatorCand U_Ω cB (θ.take m' ++ [θ m']) =
       some (O.locateB (U_Ω.run (θ.take a))) := by
-    unfold locatorCand
-    rw [hlen, hun, hq, Option.mem_def.1 (Code.evaln_mono (by omega) hs),
-      Option.bind_some, encodek]
+    rw [locatorCand, hlen, hun, hq, Option.bind_eq_some_iff]
+    exact ⟨_, Code.evaln_mono (by omega) hs, encodek _⟩
   unfold locatorSimStep
   rw [hy]
   dsimp only
@@ -641,9 +656,7 @@ theorem worldLocatorAdapter_simulates {U_Ω : MonoMachine Ω} {V : PrefixMachine
     obtain ⟨y', hy'⟩ := Option.isSome_iff_exists.1 hs
     have hidx : V.idx ((Tape.prepend q θ).take (q.length + m)) = q.length :=
       V.cand_unique (Nat.findGreatest_le _) hj hy' hc
-    change adapterRun U_Ω V _ = _
-    unfold adapterRun
-    rw [hidx, hc, Tape.take_prepend_add, List.drop_left]
+    rw [worldLocatorAdapter_run, adapterRun, hidx, hc, Tape.take_prepend_add, List.drop_left]
   constructor
   · rintro ⟨n, hn⟩
     have hle : n ≤ q.length + max n s₀ := by omega
@@ -1232,11 +1245,19 @@ def publicMachine : MonoMachine Bool where
   mono p q hpq := C.public_mono _ _ (O.world.mono p q hpq)
   comp := C.public_comp.comp O.world.comp
 
+@[simp]
+theorem publicMachine_run (p : List Bool) :
+    C.publicMachine.run p = C.publicStream (O.world.run p) := rfl
+
 /-- Alice's composite monotone machine for the public transcript. -/
 def alicePublicMachine : MonoMachine Bool where
   run p := C.fromAlice (O.aliceMachine.run p)
   mono p q hpq := C.fromAlice_mono _ _ (O.aliceMachine.mono p q hpq)
   comp := C.fromAlice_comp.comp O.aliceMachine.comp
+
+@[simp]
+theorem alicePublicMachine_run (p : List Bool) :
+    C.alicePublicMachine.run p = C.fromAlice (O.aliceMachine.run p) := rfl
 
 /-- Bob's composite monotone machine for the public transcript. -/
 def bobPublicMachine : MonoMachine Bool where
@@ -1244,10 +1265,19 @@ def bobPublicMachine : MonoMachine Bool where
   mono p q hpq := C.fromBob_mono _ _ (O.bobMachine.mono p q hpq)
   comp := C.fromBob_comp.comp O.bobMachine.comp
 
+@[simp]
+theorem bobPublicMachine_run (p : List Bool) :
+    C.bobPublicMachine.run p = C.fromBob (O.bobMachine.run p) := rfl
+
 /-- Event of world trajectories on which Alice, Bob, and their shared public communication channel
 all grow without bound. -/
 def SurvivesPublic : Set Tape :=
   (O.SurvivesA ∩ O.SurvivesB) ∩ {ω | C.publicMachine.OutputsForever ω}
+
+@[simp]
+theorem mem_survivesPublic {ω : Tape} :
+    ω ∈ C.SurvivesPublic ↔
+      (ω ∈ O.SurvivesA ∧ ω ∈ O.SurvivesB) ∧ C.publicMachine.OutputsForever ω := Iff.rfl
 
 theorem measurableSet_survivesPublic : MeasurableSet C.SurvivesPublic :=
   ((measurableSet_survivesA O).inter (measurableSet_survivesB O)).inter
@@ -1431,14 +1461,14 @@ def meteoritePublicChannel : meteoriteWorld.PublicChannel where
     have hB : ω 0 = true := by
       obtain ⟨k, hk⟩ := hω.2 1
       cases k with
-      | zero => simp [OntologicalWorld.bobMachine, meteoriteWorld, Tape.take] at hk
+      | zero => simp [meteoriteWorld, Tape.take] at hk
       | succ k' =>
         rw [Tape.take, List.ofFn_succ] at hk
         cases h0 : ω 0
         · cases k' with
-          | zero => simp [OntologicalWorld.bobMachine, meteoriteWorld, h0] at hk
+          | zero => simp [meteoriteWorld, h0] at hk
           | succ k'' =>
-            simp [OntologicalWorld.bobMachine, meteoriteWorld, List.ofFn_succ, h0] at hk
+            simp [meteoriteWorld, List.ofFn_succ, h0] at hk
         · rfl
     cases t with
     | zero => simp [meteoriteWorld, Tape.take]
@@ -1457,7 +1487,7 @@ theorem meteoritePublicChannel_nonvacuous :
     ext ω
     refine ⟨fun h => h.1.2, fun hωB => ⟨⟨fun m => ⟨m + 1, ?_⟩, hωB⟩, hωB⟩⟩
     rw [Tape.take, List.ofFn_succ]
-    simp [OntologicalWorld.aliceMachine, meteoriteWorld]
+    simp [meteoriteWorld]
   rw [heq, hB]
 
 /-! ### Dynamic Private-Information Bayesian Agreement via Bounded-Precision Reports -/

@@ -40,6 +40,16 @@ def opponentAsEnv {A₁ A₂ : Type*} (π₂ : List A₂ → List A₁ → ℝ�
     (as : List A₁) (es : List A₂) : ℝ≥0∞ :=
   if as.length = es.length then π₂ es as else 0
 
+@[simp] theorem opponentAsEnv_of_length_eq {A₁ A₂ : Type*} (π₂ : List A₂ → List A₁ → ℝ≥0∞)
+    {as : List A₁} {es : List A₂} (hlen : as.length = es.length) :
+    opponentAsEnv π₂ as es = π₂ es as := by
+  simp [opponentAsEnv, hlen]
+
+@[simp] theorem opponentAsEnv_of_length_ne {A₁ A₂ : Type*} (π₂ : List A₂ → List A₁ → ℝ≥0∞)
+    {as : List A₁} {es : List A₂} (hlen : as.length ≠ es.length) :
+    opponentAsEnv π₂ as es = 0 := by
+  simp [opponentAsEnv, hlen]
+
 theorem isChronMeasure_opponentAsEnv {A₁ A₂ : Type*} [Fintype A₂]
     {π₂ : List A₂ → List A₁ → ℝ≥0∞} (hπ₂ : IsPolicyMeasure π₂) :
     IsChronMeasure (opponentAsEnv π₂) where
@@ -819,15 +829,7 @@ private theorem sum_bern_update_eq_unilateralPayoff {n : ℕ}
     (fun a : Fin n → Bool => a i = b₀)
     (fun a => ((if a i = b₀ then (1 : ℝ) else 0) *
       ∏ j ∈ Finset.univ.erase i, σ j (a j)) * threshVal (u a i))
-  have hrhs_eq : (∑ a : Fin n → Bool,
-      ((@ite ℝ (a i = b₀) (Classical.decEq Bool (a i) b₀) 1 0) *
-        ∏ j ∈ Finset.univ.erase i, σ j (a j)) * threshVal (u a i)) =
-      ∑ a : Fin n → Bool,
-        ((if a i = b₀ then (1 : ℝ) else 0) *
-          ∏ j ∈ Finset.univ.erase i, σ j (a j)) * threshVal (u a i) := by
-    refine Finset.sum_congr rfl fun a _ => ?_
-    by_cases h : a i = b₀ <;> simp [h]
-  rw [hrhs_eq, ← hsplit]
+  rw [← hsplit]
   have hoff : ∑ a ∈ Finset.univ.filter (fun a : Fin n → Bool => ¬(a i = b₀)),
       ((if a i = b₀ then (1 : ℝ) else 0) *
         ∏ j ∈ Finset.univ.erase i, σ j (a j)) * threshVal (u a i) = 0 := by
@@ -869,7 +871,8 @@ theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → F
     (threshVal (u (Function.update a i true) i) -
       threshVal (u (Function.update a i false) i) + 1) / 2
   obtain ⟨hB0, hs0⟩ := reflectiveGamePlayer_specTree hu hO i n [] (Nat.zero_add n)
-  obtain ⟨ha, _, hsum⟩ := acceptProb_rejectProb_of_bounded hc hB0 O
+  have ha := acceptProb_of_bounded hc hB0 O
+  have hsum := acceptProb_add_rejectProb_eq_one_of_bounded hc hB0 O
   refine ⟨?_, hsum⟩
   rw [ha, hs0, bernTreeExpect_eq_filter_sum n q_step leafProf n [] (Nat.zero_add n)]
   have hflt_univ : (Finset.univ : Finset (Fin n → Bool)).filter
@@ -1078,6 +1081,10 @@ noncomputable def completedPolicy {A E : Type} [Fintype A] [Nonempty A] [Fintype
     (M : Code) (O : Query → ℝ) (as : List A) (es : List E) : ℝ≥0∞ :=
   completedPolicyFrom M O [] es as
 
+@[simp] theorem completedPolicy_nil {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    (M : Code) (O : Query → ℝ) (es : List E) :
+    completedPolicy (A := A) (E := E) M O [] es = 1 := rfl
+
 private theorem completedPolicyFrom_take_congr {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
     (M : Code) (O : Query → ℝ) :
     ∀ (as preA : List A) (es₁ es₂ : List E),
@@ -1181,7 +1188,7 @@ theorem acceptProb_rejectProb_eq_of_eval_eq {M₁ M₂ : Code} {x₁ x₂ : ℕ}
           obtain ⟨Ff, hFf⟩ := ih fuel₁ (trace ++ [false])
           refine ⟨max s (max Ft Ff), fun f hf => ?_⟩
           have hev₂ : Code.evaln f B (encode (y₂, trace)) = some v :=
-            Option.mem_def.1 (Code.evaln_mono ((le_max_left _ _).trans hf) hs)
+            Code.evaln_mono ((le_max_left _ _).trans hf) hs
           simp only [evalTree, hev₁, hev₂]
           have hbind : (some v >>= decode (α := OracleCmd)) = decode (α := OracleCmd) v := rfl
           rw [hbind]
@@ -1218,7 +1225,7 @@ unmodified universal reflective chronological prior `reflectiveChronM A₁ A₂ 
 realizes `opponentAsEnv (completedPolicy M₂ O)` as an exact `completedChronEnv M_env O` component
 and multiplicatively dominates it with positive weight `2^{-(encode M_env + 1)} > 0`. -/
 theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
-    [Primcodable A₁] [Fintype A₁] [Nonempty A₁] [Fintype A₂] [Nonempty A₂]
+    [Fintype A₁] [Fintype A₂] [Nonempty A₂]
     {O : Query → ℝ} (hO : IsReflectiveOracle O)
     (M₂ : Code) (hhalts : ∀ y : ℕ, acceptProb M₂ y O + rejectProb M₂ y O = 1) :
     (∃ M_env : Code,
@@ -1226,29 +1233,12 @@ theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
         completedChronEnv (A := A₁) (E := A₂) M_env O) ∧
     ChronDominates (reflectiveChronM A₁ A₂ O)
       (opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O)) := by
-  -- Build a `Primrec` finite lookup table for `a₁ ↦ (Fintype.equivFin A₁ a₁).val`:
-  let K₁ : ℕ := (Finset.univ : Finset A₁).sup encode + 1
-  let idxAt : ℕ → ℕ := fun k =>
-    match decode (α := A₁) k with
-    | some a => (Fintype.equivFin A₁ a).val
-    | none => 0
-  let tblA₁ : List ℕ := (List.range K₁).map idxAt
-  have htbl_eq : ∀ a : A₁, (tblA₁[encode a]?).getD 0 = (Fintype.equivFin A₁ a).val := by
-    intro a
-    have hlt : encode a < K₁ :=
-      Nat.lt_succ_of_le (Finset.le_sup (f := encode) (Finset.mem_univ a))
-    have hlen : tblA₁.length = K₁ := by simp [tblA₁]
-    rw [List.getElem?_eq_getElem (hlen.symm ▸ hlt)]
-    simp [tblA₁, idxAt, encodek]
-  have hidx_prim : Primrec fun a : A₁ => (Fintype.equivFin A₁ a).val :=
-    (show Primrec fun a : A₁ => (tblA₁[encode a]?).getD 0 by primrec_tac).of_eq htbl_eq
-  let defTup : List A₁ × List ℕ × A₁ × ℕ := ([], [], Classical.arbitrary A₁, 0)
   let repack : ℕ → ℕ := fun x =>
-    let q := (decode (α := List A₁ × List ℕ × A₁ × ℕ) x).getD defTup
-    encode (q.2.1, q.1.map (fun a => (Fintype.equivFin A₁ a).val), q.2.2.2)
+    let q := (decode (α := List ℕ × List ℕ × ℕ × ℕ) x).getD ([], [], 0, 0)
+    encode (q.2.1, q.1, q.2.2.2)
   have hrepack_comp : Computable repack := by
     dsimp only [repack]
-    computable_tac [hidx_prim]
+    computable_tac
   have hprep_comp : Computable fun m : ℕ =>
       let xt := (decode (α := ℕ × List Bool) m).getD (0, [])
       encode (repack xt.1, xt.2) := by
@@ -1279,16 +1269,15 @@ theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
       | nil =>
         have hes : es = [] := List.length_eq_zero_iff.1 hlen.symm
         subst hes
-        simp [opponentAsEnv, completedPolicy, completedPolicyFrom,
-          completedChronEnv, completedChronEnvFrom]
+        simp
       | append_singleton as₀ a₁ ih =>
         rcases List.eq_nil_or_concat' es with rfl | ⟨es₀, a₂, rfl⟩
         · simp at hlen
         · have hlen₀ : as₀.length = es₀.length := by simp at hlen; omega
           have hih := ih es₀ hlen₀
-          simp only [opponentAsEnv, hlen₀, ↓reduceIte] at hih
+          simp only [opponentAsEnv_of_length_eq _ hlen₀] at hih
           have hlen_succ : (as₀ ++ [a₁]).length = (es₀ ++ [a₂]).length := by simp [hlen₀]
-          simp only [opponentAsEnv, hlen_succ, ↓reduceIte]
+          rw [opponentAsEnv_of_length_eq _ hlen_succ]
           rw [(isPolicyMeasure_completedPolicy M₂ O).percept_invariant es₀ as₀ hlen₀.symm a₂ a₁]
           have hpol_step : completedPolicy M₂ O (es₀ ++ [a₂]) as₀ =
               completedPolicy M₂ O es₀ as₀ *
@@ -1302,20 +1291,15 @@ theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
             have htake : as₀.take es₀.length = as₀ := by rw [← hlen₀, List.take_length]
             simpa [completedPolicy, htake] using h
           have hchron_step : completedChronEnv M_env O (as₀ ++ [a₁]) (es₀ ++ [a₂]) =
-              completedChronEnv M_env O as₀ es₀ *
-                ENNReal.ofReal
-                  (stickBreak
-                    (fun k => completedProb M_env
-                      (encode (as₀, es₀.map (fun y => (Fintype.equivFin A₂ y).val), a₁, k)) O)
-                    (Fintype.equivFin A₂ a₂)) := by
+              completedChronEnv M_env O as₀ es₀ * completedChronStep M_env O as₀ es₀ a₁ a₂ := by
             simpa [completedChronEnv] using
               completedChronEnvFrom_append_singleton M_env O [] [] as₀ es₀ hlen₀ a₁ a₂
-          rw [hpol_step, hchron_step, hih]
+          rw [hpol_step, hchron_step, hih, completedChronStep]
           congr 3
           funext k
           rw [hcomp_eq]
-          simp [repack, encodek]
-    · simp [opponentAsEnv, hlen, (isChronMeasure_completedChronEnv M_env O).length_ne hlen]
+          simp [repack]
+    · simp [hlen, (isChronMeasure_completedChronEnv M_env O).length_ne hlen]
   exact ⟨⟨M_env, henv_eq⟩, henv_eq ▸ reflectiveChronM_dominates O M_env⟩
 
 /-! #### General `n`-Player Chronological Environments & `reflectiveGrainPrior` (`1609.05058` §3) -/
@@ -1340,6 +1324,10 @@ theorem isPolicyMeasure_jointPolicy {n : ℕ} {A E : Type} [Fintype A]
     refine Finset.prod_congr rfl fun j _ => ?_
     exact (hπ j).action_additive (jas.map (· j)) (jes.map (· j)) (by simp [hlen])
 
+section SubjEnv
+
+open Classical
+
 /-- **Player `i`'s Subjective Chronological Environment `subjEnv σ π i`** (`1609.05058` eq. (2)):
 marginalizes the multi-agent environment `σ` against the other players' policies `π_{-i}` over all
 joint action/percept histories consistent with `(as_i, es_i)`. -/
@@ -1347,10 +1335,6 @@ noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
     (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
     (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n)
     (as_i : List A) (es_i : List E) : ℝ≥0∞ :=
-  letI : DecidableEq A := Classical.decEq A
-  letI : DecidableEq E := Classical.decEq E
-  letI : DecidableEq (Fin n → A) := Classical.decEq (Fin n → A)
-  letI : DecidableEq (Fin n → E) := Classical.decEq (Fin n → E)
   if as_i.length = es_i.length then
     ∑ jas ∈ words (Fin n → A) as_i.length,
       if jas.map (· i) = as_i then
@@ -1360,15 +1344,6 @@ noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
           else 0
       else 0
   else 0
-
-private theorem sum_words_succ_ennreal {α : Type} [Fintype α] [DecidableEq α]
-    (t : ℕ) (F : List α → ℝ≥0∞) :
-    ∑ w ∈ words α (t + 1), F w = ∑ ws ∈ words α t, ∑ x : α, F (ws ++ [x]) := by
-  rw [words, Finset.sum_image, Finset.sum_product]
-  rintro ⟨u₁, x₁⟩ - ⟨u₂, x₂⟩ - h
-  obtain ⟨h1, h2⟩ := List.append_inj' h rfl
-  simp only [List.cons.injEq, and_true] at h2
-  exact Prod.ext h1 h2
 
 private theorem map_append_singleton_eq_iff {n : ℕ} {α : Type*} (i : Fin n)
     (ws : List (Fin n → α)) (w : Fin n → α) (xs : List α) (x : α) :
@@ -1381,7 +1356,6 @@ private theorem map_append_singleton_eq_iff {n : ℕ} {α : Type*} (i : Fin n)
   · rintro ⟨rfl, rfl⟩; rfl
 
 private theorem subjEnv_step_percept_sum {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
-    [DecidableEq A] [DecidableEq E] [DecidableEq (Fin n → A)] [DecidableEq (Fin n → E)]
     {σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞} (hσ : IsChronMeasure σ)
     {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n)
     {t : ℕ} {as_i : List A} {es_i : List E} {a_i : A}
@@ -1405,7 +1379,7 @@ private theorem subjEnv_step_percept_sum {n : ℕ} {A E : Type} [Fintype A] [Fin
   by_cases hjai : ja i = a_i
   · have hcondA : (jas ++ [ja]).map (· i) = as_i ++ [a_i] :=
       (map_append_singleton_eq_iff i jas ja as_i a_i).2 ⟨hjas_eq, hjai⟩
-    simp only [hcondA, hjai, ↓reduceIte, sum_words_succ_ennreal]
+    simp only [hcondA, hjai, ↓reduceIte, sum_words_succ]
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl fun jes hjes => ?_
     have hjes_len : jes.length = t := mem_words.1 hjes
@@ -1454,7 +1428,7 @@ private theorem subjEnv_step_percept_sum {n : ℕ} {A E : Type} [Fintype A] [Fin
       rw [map_append_singleton_eq_iff]; rintro ⟨_, hc⟩; exact hjai hc
     rw [ite_eq_right hne]
 
-private theorem subjEnv_step_action_sum {n : ℕ} {A E : Type} [Fintype A] [DecidableEq A]
+private theorem subjEnv_step_action_sum {n : ℕ} {A E : Type} [Fintype A]
     {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n)
     {jas : List (Fin n → A)} {jes : List (Fin n → E)} (hlen : jas.length = jes.length) (a_i : A) :
     (∑ ja : Fin n → A,
@@ -1491,56 +1465,10 @@ theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
     simp [subjEnv, words_zero, hσ.nil, fun j => (hπ j).nil]
   length_ne hlen := by simp [subjEnv, hlen]
   chron_additive as_i es_i hlen a_i := by
-    let : DecidableEq A := Classical.decEq A
-    let : DecidableEq E := Classical.decEq E
-    let : DecidableEq (Fin n → A) := Classical.decEq (Fin n → A)
-    let : DecidableEq (Fin n → E) := Classical.decEq (Fin n → E)
-    set t := as_i.length
+    set t := as_i.length with ht
     have hes_len : es_i.length = t := hlen.symm
-    have hstep_len : ∀ e_i : E, (as_i ++ [a_i]).length = (es_i ++ [e_i]).length :=
-      fun _ => by simp only [List.length_append, List.length_singleton]; exact congrArg (· + 1) hlen
-    change (∑ e_i : E,
-        if (as_i ++ [a_i]).length = (es_i ++ [e_i]).length then
-          ∑ jas' ∈ words (Fin n → A) (as_i ++ [a_i]).length,
-            if jas'.map (· i) = as_i ++ [a_i] then
-              ∑ jes' ∈ words (Fin n → E) (es_i ++ [e_i]).length,
-                if jes'.map (· i) = es_i ++ [e_i] then
-                  σ jas' jes' * ∏ j ∈ Finset.univ.erase i, π j (jas'.map (· j)) (jes'.map (· j))
-                else 0
-            else 0
-        else 0) =
-      if as_i.length = es_i.length then
-        ∑ jas ∈ words (Fin n → A) as_i.length,
-          if jas.map (· i) = as_i then
-            ∑ jes ∈ words (Fin n → E) es_i.length,
-              if jes.map (· i) = es_i then
-                σ jas jes * ∏ j ∈ Finset.univ.erase i, π j (jas.map (· j)) (jes.map (· j))
-              else 0
-          else 0
-      else 0
-    rw [ite_eq_left hlen]
-    have hlhs_ite : ∀ e_i : E,
-        (if (as_i ++ [a_i]).length = (es_i ++ [e_i]).length then
-          ∑ jas' ∈ words (Fin n → A) (as_i ++ [a_i]).length,
-            if jas'.map (· i) = as_i ++ [a_i] then
-              ∑ jes' ∈ words (Fin n → E) (es_i ++ [e_i]).length,
-                if jes'.map (· i) = es_i ++ [e_i] then
-                  σ jas' jes' * ∏ j ∈ Finset.univ.erase i, π j (jas'.map (· j)) (jes'.map (· j))
-                else 0
-            else 0
-        else 0) =
-        ∑ jas' ∈ words (Fin n → A) (t + 1),
-          if jas'.map (· i) = as_i ++ [a_i] then
-            ∑ jes' ∈ words (Fin n → E) (t + 1),
-              if jes'.map (· i) = es_i ++ [e_i] then
-                σ jas' jes' * ∏ j ∈ Finset.univ.erase i, π j (jas'.map (· j)) (jes'.map (· j))
-              else 0
-          else 0 := by
-      intro e_i
-      rw [ite_eq_left (hstep_len e_i)]
-      simp only [List.length_append, List.length_singleton, hes_len, t]
-    simp only [hlhs_ite, hes_len]
-    rw [Finset.sum_comm, sum_words_succ_ennreal]
+    simp only [subjEnv, List.length_append, List.length_singleton, hes_len, ← ht, ↓reduceIte]
+    rw [Finset.sum_comm, sum_words_succ]
     refine Finset.sum_congr rfl fun jas hjas => ?_
     have hjas_len : jas.length = t := mem_words.1 hjas
     by_cases hjas_eq : jas.map (· i) = as_i
@@ -1580,42 +1508,24 @@ yields the exact `i`-th player marginal of the full multi-agent trajectory `dual
 theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
     (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
     (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n) (h_i : List (A × E)) :
-    letI : DecidableEq (A × E) := Classical.decEq (A × E)
-    letI : DecidableEq ((Fin n → A) × (Fin n → E)) := Classical.decEq ((Fin n → A) × (Fin n → E))
     dual (subjEnv σ π i) (π i) h_i =
       ∑ jh ∈ words ((Fin n → A) × (Fin n → E)) h_i.length,
         if jh.map (fun p => (p.1 i, p.2 i)) = h_i then
           dual σ (jointPolicy π) jh
         else 0 := by
-  let : DecidableEq A := Classical.decEq A
-  let : DecidableEq E := Classical.decEq E
-  let : DecidableEq (A × E) := Classical.decEq (A × E)
-  let : DecidableEq (Fin n → A) := Classical.decEq (Fin n → A)
-  let : DecidableEq (Fin n → E) := Classical.decEq (Fin n → E)
-  let : DecidableEq ((Fin n → A) × (Fin n → E)) := Classical.decEq ((Fin n → A) × (Fin n → E))
   have hzip_id : ∀ l : List ((Fin n → A) × (Fin n → E)),
       List.zip (l.map Prod.fst) (l.map Prod.snd) = l := by
     intro l
     induction l with
     | nil => rfl
     | cons hd tl ih => simp [ih]
-  set as_i := h_i.map Prod.fst
-  set es_i := h_i.map Prod.snd
+  set as_i := h_i.map Prod.fst with has_i
+  set es_i := h_i.map Prod.snd with hes_i
   have hlen : as_i.length = es_i.length := by simp [as_i, es_i]
   have ht : as_i.length = h_i.length := by simp [as_i]
   have het : es_i.length = h_i.length := by simp [es_i]
-  unfold dual subjEnv jointPolicy
-  change π i as_i es_i *
-      (if as_i.length = es_i.length then
-        ∑ jas ∈ words (Fin n → A) as_i.length,
-          if jas.map (· i) = as_i then
-            ∑ jes ∈ words (Fin n → E) es_i.length,
-              if jes.map (· i) = es_i then
-                σ jas jes * ∏ j ∈ Finset.univ.erase i, π j (jas.map (· j)) (jes.map (· j))
-              else 0
-          else 0
-      else 0) = _
-  rw [ite_eq_left hlen, ht, het, Finset.mul_sum]
+  simp only [dual, ← has_i, ← hes_i, subjEnv, jointPolicy, hlen, ↓reduceIte, het]
+  rw [Finset.mul_sum]
   have hpush_jas : ∀ jas ∈ words (Fin n → A) h_i.length,
       π i as_i es_i *
         (if jas.map (· i) = as_i then
@@ -1710,100 +1620,21 @@ theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
           fun hc => hboth (hcond_iff.1 hc)
         rw [ite_eq_right hboth, ite_eq_right hzip_ne])
 
-/-- Multi-agent `O`-completed chronological environment over `(Fin n → A, Fin n → E)` indexed via
-`Fintype.equivFin` (`1609.05058` §3.2). -/
-noncomputable def completedJointEnvFrom {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (M : Code) (O : Query → ℝ) :
-    List (Fin n → A) → List (Fin n → E) → List (Fin n → A) → List (Fin n → E) → ℝ≥0∞
-  | _, _, [], [] => 1
-  | preA, preE, ja :: jas, je :: jes =>
-    ENNReal.ofReal
-      (stickBreak
-        (fun k => completedProb M
-          (encode (preA.map (fun x => (Fintype.equivFin (Fin n → A) x).val),
-            preE.map (fun y => (Fintype.equivFin (Fin n → E) y).val),
-            (Fintype.equivFin (Fin n → A) ja).val, k)) O)
-        (Fintype.equivFin (Fin n → E) je)) *
-      completedJointEnvFrom M O (preA ++ [ja]) (preE ++ [je]) jas jes
-  | _, _, _, _ => 0
+end SubjEnv
 
-noncomputable def completedJointEnv {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (M : Code) (O : Query → ℝ)
-    (jas : List (Fin n → A)) (jes : List (Fin n → E)) : ℝ≥0∞ :=
-  completedJointEnvFrom M O [] [] jas jes
-
-private theorem completedJointEnvFrom_length_ne {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+/-- Multi-agent `O`-completed chronological environment over `(Fin n → A, Fin n → E)`
+(`1609.05058` §3.2), specializing `completedChronEnv`. -/
+noncomputable abbrev completedJointEnv {n : ℕ} {A E : Type}
+    [Fintype A] [Fintype E] [Nonempty E]
     (M : Code) (O : Query → ℝ) :
-    ∀ (preA : List (Fin n → A)) (preE : List (Fin n → E))
-      (jas : List (Fin n → A)) (jes : List (Fin n → E)),
-      jas.length ≠ jes.length → completedJointEnvFrom M O preA preE jas jes = 0
-  | _, _, [], [] => fun h => absurd rfl h
-  | _, _, [], _ :: _ => fun _ => rfl
-  | _, _, _ :: _, [] => fun _ => rfl
-  | preA, preE, ja :: jas, je :: jes => fun hlen => by
-    simp only [List.length_cons] at hlen
-    simp [completedJointEnvFrom,
-      completedJointEnvFrom_length_ne M O (preA ++ [ja]) (preE ++ [je]) jas jes (by omega)]
-
-private theorem completedJointEnvFrom_append_singleton {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (M : Code) (O : Query → ℝ) :
-    ∀ (preA : List (Fin n → A)) (preE : List (Fin n → E))
-      (jas : List (Fin n → A)) (jes : List (Fin n → E)),
-      jas.length = jes.length → ∀ (ja : Fin n → A) (je : Fin n → E),
-      completedJointEnvFrom M O preA preE (jas ++ [ja]) (jes ++ [je]) =
-        completedJointEnvFrom M O preA preE jas jes *
-          ENNReal.ofReal
-            (stickBreak
-              (fun k => completedProb M
-                (encode ((preA ++ jas).map (fun x => (Fintype.equivFin (Fin n → A) x).val),
-                  (preE ++ jes).map (fun y => (Fintype.equivFin (Fin n → E) y).val),
-                  (Fintype.equivFin (Fin n → A) ja).val, k)) O)
-              (Fintype.equivFin (Fin n → E) je))
-  | _, _, [], [], _, _, _ => by simp [completedJointEnvFrom]
-  | preA, preE, ja₀ :: jas, je₀ :: jes, hlen, ja, je => by
-    simp only [List.length_cons] at hlen
-    have ih := completedJointEnvFrom_append_singleton M O (preA ++ [ja₀]) (preE ++ [je₀])
-      jas jes (by omega) ja je
-    simp only [List.cons_append, completedJointEnvFrom, ih, mul_assoc, List.append_assoc]
-    rfl
+    List (Fin n → A) → List (Fin n → E) → ℝ≥0∞ :=
+  completedChronEnv (A := Fin n → A) (E := Fin n → E) M O
 
 theorem isChronMeasure_completedJointEnv {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    [Fintype A] [Fintype E] [Nonempty E]
     (M : Code) (O : Query → ℝ) :
-    IsChronMeasure (completedJointEnv (n := n) (A := A) (E := E) M O) where
-  nil := rfl
-  length_ne hlen := completedJointEnvFrom_length_ne M O [] [] _ _ hlen
-  chron_additive jas jes hlen ja := by
-    have happ : ∀ je : Fin n → E, completedJointEnv M O (jas ++ [ja]) (jes ++ [je]) =
-        completedJointEnv M O jas jes *
-          ENNReal.ofReal
-            (stickBreak
-              (fun k => completedProb M
-                (encode (jas.map (fun x => (Fintype.equivFin (Fin n → A) x).val),
-                  jes.map (fun y => (Fintype.equivFin (Fin n → E) y).val),
-                  (Fintype.equivFin (Fin n → A) ja).val, k)) O)
-              (Fintype.equivFin (Fin n → E) je)) := by
-      intro je
-      simpa [completedJointEnv] using
-        completedJointEnvFrom_append_singleton M O [] [] jas jes hlen ja je
-    simp only [happ, ← Finset.mul_sum]
-    set f : ℕ → ℝ := fun k =>
-      completedProb M
-        (encode (jas.map (fun x => (Fintype.equivFin (Fin n → A) x).val),
-          jes.map (fun y => (Fintype.equivFin (Fin n → E) y).val),
-          (Fintype.equivFin (Fin n → A) ja).val, k)) O
-    have hsum1 : ∑ je : Fin n → E,
-        ENNReal.ofReal (stickBreak f (Fintype.equivFin (Fin n → E) je)) = 1 := by
-      rw [← ENNReal.ofReal_sum_of_nonneg (fun _ _ => stickBreak_nonneg f _)]
-      have hbij : ∑ je : Fin n → E, stickBreak f (Fintype.equivFin (Fin n → E) je) =
-          ∑ k : Fin (Fintype.card (Fin n → E)), stickBreak f k :=
-        Fintype.sum_equiv (Fintype.equivFin (Fin n → E)) _ _ fun _ => rfl
-      rw [hbij, sum_stickBreak f Fintype.card_pos, ENNReal.ofReal_one]
-    rw [hsum1, mul_one]
+    IsChronMeasure (completedJointEnv (n := n) (A := A) (E := E) M O) :=
+  isChronMeasure_completedChronEnv M O
 
 /-- **Multi-Agent `O`-Reflective Grain-of-Truth Prior (`reflectiveGrainPrior`, `1609.05058` §3.2)**:
 countable Bayesian mixture over all `(c_σ : Code)` and `(c_π : Fin n → Code)` (including partial /
@@ -1959,22 +1790,26 @@ theorem reflectiveOpponentPrior_dominates {A₁ A₂ : Type}
     (encode M₂)
   simpa [reflectiveOpponentPrior, reflectiveWeight, ofNat_encode] using h
 
+section KalaiLehrer
+
+variable {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+
 /-- Predicted conditional probability of percept `e : E` after history `h : List (A × E)` under a
 simultaneous-move chronological distribution `ν` (evaluated at a canonical action `a₀ : A`). -/
-noncomputable def simStepCond {A E : Type} [Nonempty A]
+noncomputable def simStepCond
     (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (e : E) : ℝ :=
   (ν (h.map Prod.fst ++ [Classical.arbitrary A]) (h.map Prod.snd ++ [e])).toReal /
     (ν (h.map Prod.fst) (h.map Prod.snd)).toReal
 
 /-- Expected stage-game payoff of action `a' : A` against `ν`'s predicted opponent distribution at `h`. -/
-noncomputable def stageExpectedPayoff {A E : Type} [Nonempty A] [Fintype E]
+noncomputable def stageExpectedPayoff
     (u : A → E → ℝ) (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (a' : A) : ℝ :=
   ∑ e : E, simStepCond ν h e * u a' e
 
 /-- A causal policy `π` is **stage-game Bayesian optimal** for `(u, ξ)` when at every history `h`
 of positive `(dual ξ π)`-mass, `π`'s conditional action distribution achieves at least the stage
 expected payoff of every pure action `a' : A` under `ξ`. -/
-def IsStageBayesOptimal {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+def IsStageBayesOptimal
     (u : A → E → ℝ) (ξ π : List A → List E → ℝ≥0∞) : Prop :=
   ∀ (h : List (A × E)), 0 < (dual ξ π h).toReal →
     ∀ a' : A,
@@ -1986,7 +1821,7 @@ def IsStageBayesOptimal {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
 
 /-- True stage-game regret of policy `π` against simultaneous-move environment `μ` at history `h`:
 `max_{a' : A} U_μ(a', h) - E_{a ~ π(·|h)}[U_μ(a, h)]` on positive-`(dual μ π)` histories, `0` otherwise. -/
-noncomputable def stageRegret {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+noncomputable def stageRegret
     (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞) (h : List (A × E)) : ℝ :=
   if 0 < (dual μ π h).toReal then
     (Finset.univ.sup' Finset.univ_nonempty fun a' : A => stageExpectedPayoff u μ h a') -
@@ -1996,7 +1831,7 @@ noncomputable def stageRegret {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
         stageExpectedPayoff u μ h a
   else 0
 
-theorem stageRegret_nonneg {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+theorem stageRegret_nonneg
     (u : A → E → ℝ) (μ : List A → List E → ℝ≥0∞) {π : List A → List E → ℝ≥0∞}
     (hπ : IsPolicyMeasure π) (h : List (A × E)) :
     0 ≤ stageRegret u μ π h := by
@@ -2033,12 +1868,17 @@ theorem stageRegret_nonneg {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
     linarith
   · exact le_rfl
 
+section RegretBounds
+
+variable [DecidableEq A] [DecidableEq E]
+variable {u : A → E → ℝ} {B : ℝ}
+variable {μ ξ π : List A → List E → ℝ≥0∞}
+variable {c : ℝ}
+
 /-- **Exact Simultaneous-Move `ℓ¹` Factorization**: on any history `h` with `(dual μ π h).toReal > 0`
 and `(dual ξ π h).toReal > 0`, the one-step coupled `blockL1Dist` equals `∑ e, |P_μ(e|h) - P_ξ(e|h)|`
 because `∑ a, π(a|h) = 1` factors out cleanly. -/
-theorem blockL1Dist_dual_simultaneous_eq {A E : Type}
-    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
-    {μ ξ π : List A → List E → ℝ≥0∞}
+theorem blockL1Dist_dual_simultaneous_eq
     (hμ_sim : IsSimultaneousEnv μ) (hξ_sim : IsSimultaneousEnv ξ)
     (hπ : IsPolicyMeasure π)
     {h : List (A × E)}
@@ -2114,13 +1954,11 @@ theorem blockL1Dist_dual_simultaneous_eq {A E : Type}
       abs_of_nonneg (div_nonneg ENNReal.toReal_nonneg ENNReal.toReal_nonneg)]
   simp only [hterm, ← Finset.mul_sum, ← Finset.sum_mul, hw_sum, one_mul]
 
-private theorem stageRegret_le_two_mul_blockL1Dist {A E : Type}
-    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
-    {u : A → E → ℝ} {B : ℝ} (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
-    {μ ξ π : List A → List E → ℝ≥0∞}
+private theorem stageRegret_le_two_mul_blockL1Dist
+    (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
     (hμ_sim : IsSimultaneousEnv μ) (hξ_sim : IsSimultaneousEnv ξ)
     (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
-    {c : ℝ} (hc : 0 < c)
+    (hc : 0 < c)
     (hdom_dual : ∀ h : List (A × E), c * (dual μ π h).toReal ≤ (dual ξ π h).toReal)
     (h : List (A × E)) :
     stageRegret u μ π h ≤
@@ -2178,27 +2016,27 @@ private theorem stageRegret_le_two_mul_blockL1Dist {A E : Type}
     rw [ite_eq_right hpos]
     exact mul_nonneg (mul_nonneg zero_le_two hB0) (Finset.sum_nonneg fun _ _ => abs_nonneg _)
 
+section RepeatedRegret
+
+variable (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
+variable (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
+variable (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
+variable (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
+variable (hc : 0 < c) (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
+include hB0 hu_bdd hμ hμ_sim hξ hξ_sim hπ hopt hc hdom
+
 /-- **Kalai–Lehrer / Grain-of-Truth Cumulative Squared Regret Bound (`1609.05058` §§1, 4)**:
 In any simultaneous-move repeated game with stage payoff `|u a e| ≤ B` (`0 ≤ B`), if player `i`'s
 prior `ξ` dominates the true opponent environment `μ` (`c * μ ≤ ξ` with `0 < c`) and player `i`
 plays a stage-game Bayesian best-response policy `π`, then across *every* horizon `T : ℕ`,
 `∑_{t < T} E[stageRegret_t^2] ≤ 8 * B^2 * log (1 / c)`. -/
-theorem kalai_lehrer_repeated_game_regret_le {A E : Type}
-    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
-    {u : A → E → ℝ} {B : ℝ} (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
-    {μ ξ π : List A → List E → ℝ≥0∞}
-    (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
-    (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
-    (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
-    {c : ℝ} (hc : 0 < c)
-    (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
-    (T : ℕ) :
+theorem kalai_lehrer_repeated_game_regret_le (T : ℕ) :
     ∑ t ∈ Finset.range T,
       ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2 ≤
       8 * B ^ 2 * Real.log (1 / c) := by
   have hdual_μ : IsSeqMeasure (fun h => (dual μ π h).toReal) := by
     have hm := isMeasure_dual hμ hπ
-    refine ⟨fun _ => ENNReal.toReal_nonneg, by simp [hm.nil], fun h => ?_⟩
+    refine ⟨fun _ => ENNReal.toReal_nonneg, by rw [hm.nil]; simp, fun h => ?_⟩
     have hf : ∀ p : A × E, dual μ π (h ++ [p]) ≠ ⊤ := fun p => hm.isSemimeasure.ne_top (h ++ [p])
     rw [← ENNReal.toReal_sum (fun p _ => hf p), hm.additive h]
   have hdual_ξ : IsSeqSemimeasure (fun h => (dual ξ π h).toReal) := by
@@ -2256,16 +2094,7 @@ theorem kalai_lehrer_repeated_game_regret_le {A E : Type}
 /-- **Finite `ε`-Best-Response Violation Bound Across All Horizons (`1609.05058` Theorem 1)**:
 for any `ε > 0`, the expected number of rounds `t < T` at which `stageRegret u μ π h > ε` is
 uniformly bounded by `(8 * B^2 * log (1 / c)) / ε^2` for all `T : ℕ`. -/
-theorem sum_prob_not_epsBestResponse_le {A E : Type}
-    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
-    {u : A → E → ℝ} {B : ℝ} (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
-    {μ ξ π : List A → List E → ℝ≥0∞}
-    (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
-    (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
-    (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
-    {c : ℝ} (hc : 0 < c)
-    (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
-    {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
+theorem sum_prob_not_epsBestResponse_le {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
     ∑ t ∈ Finset.range T,
       ∑ h ∈ (words (A × E) t).filter (fun h => ε < stageRegret u μ π h),
         (dual μ π h).toReal ≤
@@ -2299,6 +2128,12 @@ theorem sum_prob_not_epsBestResponse_le {A E : Type}
         Finset.sum_le_sum fun t _ => hmarkov t
     _ ≤ 8 * B ^ 2 * Real.log (1 / c) :=
         kalai_lehrer_repeated_game_regret_le hB0 hu_bdd hμ hμ_sim hξ hξ_sim hπ hopt hc hdom T
+
+end RepeatedRegret
+
+end RegretBounds
+
+end KalaiLehrer
 
 /-- **Mutual Reflective Grain-of-Truth & Simultaneous Regret Convergence (`1609.05058` Theorems 1 & 4)**:
 When two `O`-reflective agents `(M₁, M₂ : Code)` interact in any repeated simultaneous-move game

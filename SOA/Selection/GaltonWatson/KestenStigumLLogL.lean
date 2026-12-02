@@ -141,43 +141,46 @@ theorem ennreal_tsum_finsetSum {ι β : Type*} (s : Finset ι) (f : β → ι �
     simp_rw [Finset.sum_insert ha]
     rw [tsum_add, ih]
 
-theorem summable_and_tsum_le_of_ennreal {β : Type*} {a : β → ℝ} {B : ℝ}
-    (ha : ∀ b, 0 ≤ a b) (hB : 0 ≤ B)
-    (hle : (∑' b, ENNReal.ofReal (a b)) ≤ ENNReal.ofReal B) :
-    Summable a ∧ (∑' b, a b) ≤ B := by
+theorem summable_of_ennreal_tsum_le {β : Type*} {a : β → ℝ} {B : ℝ}
+    (ha : ∀ b, 0 ≤ a b) (hle : (∑' b, ENNReal.ofReal (a b)) ≤ ENNReal.ofReal B) :
+    Summable a := by
   have hne_top : (∑' b, ENNReal.ofReal (a b)) ≠ ∞ :=
     (hle.trans_lt ENNReal.ofReal_lt_top).ne
   have hnn : Summable (fun b => (a b).toNNReal) :=
     ENNReal.tsum_coe_ne_top_iff_summable.1 hne_top
-  have hsum : Summable a :=
-    (NNReal.summable_coe.2 hnn).congr fun b => Real.coe_toNNReal _ (ha b)
-  refine ⟨hsum, ?_⟩
-  rw [← ENNReal.ofReal_tsum_of_nonneg ha hsum] at hle
+  exact (NNReal.summable_coe.2 hnn).congr fun b => Real.coe_toNNReal _ (ha b)
+
+theorem tsum_le_of_ennreal_tsum_le {β : Type*} {a : β → ℝ} {B : ℝ}
+    (ha : ∀ b, 0 ≤ a b) (hB : 0 ≤ B)
+    (hle : (∑' b, ENNReal.ofReal (a b)) ≤ ENNReal.ofReal B) :
+    (∑' b, a b) ≤ B := by
+  rw [← ENNReal.ofReal_tsum_of_nonneg ha (summable_of_ennreal_tsum_le ha hle)] at hle
   exact (ENNReal.ofReal_le_ofReal_iff hB).1 hle
+
+theorem summable_trunc_sq {A r x : ℝ} (hr : 1 < r) :
+    Summable (fun n : ℕ => (if x ≤ A * r ^ n then (r⁻¹) ^ n else 0) * x ^ 2) := by
+  have hr0 : 0 < r := zero_lt_one.trans hr
+  have hrinv0 : 0 ≤ r⁻¹ := inv_nonneg.2 hr0.le
+  have hrinv1 : r⁻¹ < 1 := inv_lt_one_of_one_lt₀ hr
+  refine Summable.of_nonneg_of_le (fun _ => by split_ifs <;> positivity) (fun n => ?_)
+    ((summable_geometric_of_lt_one hrinv0 hrinv1).mul_right (x ^ 2))
+  split_ifs
+  · exact le_rfl
+  · rw [zero_mul]; positivity
 
 /-- **Truncated $L^2$ geometric sum estimate (first moments alone!)**:
 for `0 < A`, `1 < r`, and `0 ≤ x`,
 `∑' n : ℕ, (if x ≤ A * r ^ n then (r⁻¹) ^ n else 0) * x ^ 2 ≤ (r / (r - 1)) * A * x`. -/
 theorem tsum_trunc_sq_le {A r x : ℝ} (hA : 0 < A) (hr : 1 < r) (hx : 0 ≤ x) :
-    Summable (fun n : ℕ => (if x ≤ A * r ^ n then (r⁻¹) ^ n else 0) * x ^ 2) ∧
-      (∑' n : ℕ, (if x ≤ A * r ^ n then (r⁻¹) ^ n else 0) * x ^ 2) ≤
-        (r / (r - 1)) * A * x := by
+    (∑' n : ℕ, (if x ≤ A * r ^ n then (r⁻¹) ^ n else 0) * x ^ 2) ≤
+      (r / (r - 1)) * A * x := by
   classical
   have hr0 : 0 < r := zero_lt_one.trans hr
   have hr_sub : 0 < r - 1 := sub_pos.2 hr
   have hrinv0 : 0 ≤ r⁻¹ := inv_nonneg.2 hr0.le
   have hrinv1 : r⁻¹ < 1 := inv_lt_one_of_one_lt₀ hr
   let f : ℕ → ℝ := fun n => (if x ≤ A * r ^ n then (r⁻¹) ^ n else 0) * x ^ 2
-  have hf_nn : ∀ n, 0 ≤ f n := fun n => by
-    dsimp only [f]; split_ifs <;> positivity
-  have hsum : Summable f := by
-    refine Summable.of_nonneg_of_le hf_nn (fun n => ?_)
-      ((summable_geometric_of_lt_one hrinv0 hrinv1).mul_right (x ^ 2))
-    dsimp only [f]
-    split_ifs
-    · exact le_rfl
-    · rw [zero_mul]; positivity
-  refine ⟨hsum, ?_⟩
+  have hsum : Summable f := summable_trunc_sq hr
   by_cases hS : ∃ n : ℕ, x ≤ A * r ^ n
   · set n₀ := Nat.find hS
     have hn₀ : x ≤ A * r ^ n₀ := Nat.find_spec hS
@@ -230,41 +233,48 @@ theorem tailGenSum_eq_zero_of_le {A r x : ℝ} (hA0 : 0 ≤ A) (hr : 1 ≤ r) (h
     simp [not_lt.2 (hx.trans hge)]
   simp [tailGenSum, h0]
 
-/-- **$L \log L$ generation-count bound**: for `1 ≤ A` and `1 < r`,
-`tailGenSum A r x ≤ Real.log (max 1 x) / Real.log r + 1`. -/
-theorem summable_and_tailGenSum_le {A r x : ℝ} (hA : 1 ≤ A) (hr : 1 < r) :
-    Summable (fun n : ℕ => if A * r ^ n < x then (1 : ℝ) else 0) ∧
-      tailGenSum A r x ≤ Real.log (max 1 x) / Real.log r + 1 := by
+private theorem tailGen_indicator_eq_zero_of_notMem_range {A r x : ℝ} (hA : 1 ≤ A) (hr : 1 < r)
+    (hx1 : 1 < x) {n : ℕ} (hn : n ∉ range (Nat.floor (Real.log x / Real.log r) + 1)) :
+    (if A * r ^ n < x then (1 : ℝ) else 0) = 0 := by
   have hr0 : 0 < r := zero_lt_one.trans hr
   have hlogr : 0 < Real.log r := Real.log_pos hr
+  have hxp : 0 < x := zero_lt_one.trans hx1
+  set N := Nat.floor (Real.log x / Real.log r) + 1
+  have hNn : N ≤ n := not_lt.1 (mt mem_range.2 hn)
+  have hlt_N : Real.log x / Real.log r < (N : ℝ) := by
+    dsimp only [N]; exact_mod_cast Nat.lt_floor_add_one (Real.log x / Real.log r)
+  have hlt_n : Real.log x / Real.log r < (n : ℝ) :=
+    hlt_N.trans_le (by exact_mod_cast hNn)
+  have hlog_lt : Real.log x < Real.log (r ^ n) := by
+    rw [Real.log_pow]
+    exact (div_lt_iff₀ hlogr).1 hlt_n
+  have hx_lt_rn : x < r ^ n := (Real.log_lt_log_iff hxp (pow_pos hr0 n)).1 hlog_lt
+  have hrn_le : r ^ n ≤ A * r ^ n := le_mul_of_one_le_left (pow_nonneg hr0.le n) hA
+  simp [not_lt.2 (hx_lt_rn.le.trans hrn_le)]
+
+theorem summable_tailGen_indicator {A r x : ℝ} (hA : 1 ≤ A) (hr : 1 < r) :
+    Summable (fun n : ℕ => if A * r ^ n < x then (1 : ℝ) else 0) := by
   by_cases hx1 : x ≤ 1
-  · have hfn0 : ∀ n : ℕ, (if A * r ^ n < x then (1 : ℝ) else 0) = 0 := fun n => by
-      have hge : 1 ≤ A * r ^ n := one_le_mul_of_one_le_of_one_le hA (one_le_pow₀ hr.le)
-      simp [not_lt.2 (hx1.trans hge)]
-    refine ⟨summable_zero.congr fun n => (hfn0 n).symm, ?_⟩
-    rw [tailGenSum]
-    simp_rw [hfn0]
-    rw [tsum_zero]
+  · refine summable_zero.congr fun n => ?_
+    have hge : 1 ≤ A * r ^ n := one_le_mul_of_one_le_of_one_le hA (one_le_pow₀ hr.le)
+    simp [not_lt.2 (hx1.trans hge)]
+  · exact summable_of_ne_finset_zero fun _ hn =>
+      tailGen_indicator_eq_zero_of_notMem_range hA hr (not_le.1 hx1) hn
+
+/-- **$L \log L$ generation-count bound**: for `1 ≤ A` and `1 < r`,
+`tailGenSum A r x ≤ Real.log (max 1 x) / Real.log r + 1`. -/
+theorem tailGenSum_le {A r x : ℝ} (hA : 1 ≤ A) (hr : 1 < r) :
+    tailGenSum A r x ≤ Real.log (max 1 x) / Real.log r + 1 := by
+  have hlogr : 0 < Real.log r := Real.log_pos hr
+  by_cases hx1 : x ≤ 1
+  · rw [tailGenSum_eq_zero_of_le (zero_le_one.trans hA) hr.le (hx1.trans hA)]
     have hlog_nn : 0 ≤ Real.log (max 1 x) := Real.log_nonneg (le_max_left 1 x)
     positivity
   · push Not at hx1
-    have hxp : 0 < x := zero_lt_one.trans hx1
     have hlogx : 0 ≤ Real.log x := Real.log_nonneg hx1.le
     set N := Nat.floor (Real.log x / Real.log r) + 1
-    have hsupp : ∀ n ∉ range N, (if A * r ^ n < x then (1 : ℝ) else 0) = 0 := by
-      intro n hn
-      have hNn : N ≤ n := not_lt.1 (mt mem_range.2 hn)
-      have hlt_N : Real.log x / Real.log r < (N : ℝ) := by
-        dsimp only [N]; exact_mod_cast Nat.lt_floor_add_one (Real.log x / Real.log r)
-      have hlt_n : Real.log x / Real.log r < (n : ℝ) :=
-        hlt_N.trans_le (by exact_mod_cast hNn)
-      have hlog_lt : Real.log x < Real.log (r ^ n) := by
-        rw [Real.log_pow]
-        exact (div_lt_iff₀ hlogr).1 hlt_n
-      have hx_lt_rn : x < r ^ n := (Real.log_lt_log_iff hxp (pow_pos hr0 n)).1 hlog_lt
-      have hrn_le : r ^ n ≤ A * r ^ n := le_mul_of_one_le_left (pow_nonneg hr0.le n) hA
-      simp [not_lt.2 (hx_lt_rn.le.trans hrn_le)]
-    refine ⟨summable_of_ne_finset_zero hsupp, ?_⟩
+    have hsupp : ∀ n ∉ range N, (if A * r ^ n < x then (1 : ℝ) else 0) = 0 :=
+      fun _ hn => tailGen_indicator_eq_zero_of_notMem_range hA hr hx1 hn
     rw [tailGenSum, tsum_eq_sum hsupp]
     have hcard : ∑ n ∈ range N, (if A * r ^ n < x then (1 : ℝ) else 0) ≤ (N : ℝ) := by
       calc ∑ n ∈ range N, (if A * r ^ n < x then (1 : ℝ) else 0)
@@ -301,7 +311,7 @@ theorem summable_llogLDefect_term {p : T → PMF (T → ℕ)} (hL : HasLLogLMome
     (fun c => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
       (tailGenSum_nonneg A r _))
     (fun c => ?_) hdom
-  have hle := (summable_and_tailGenSum_le (x := offspringSize c) hA hr).2
+  have hle := tailGenSum_le (x := offspringSize c) hA hr
   calc (p s c).toReal * offspringSize c * tailGenSum A r (offspringSize c)
       ≤ (p s c).toReal * offspringSize c *
           (Real.log (max 1 (offspringSize c)) / Real.log r + 1) :=
@@ -342,8 +352,8 @@ theorem tendsto_llogLDefect_zero {p : T → PMF (T → ℕ)} (hL : HasLLogLMomen
         mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
           (tailGenSum_nonneg _ r _)
       rw [Real.norm_eq_abs, abs_of_nonneg hnn]
-      have hle := (summable_and_tailGenSum_le (A := (m : ℝ) + 1) (x := offspringSize c)
-        (by linarith [Nat.cast_nonneg (α := ℝ) m]) hr).2
+      have hle := tailGenSum_le (A := (m : ℝ) + 1) (x := offspringSize c)
+        (by linarith [Nat.cast_nonneg (α := ℝ) m]) hr
       calc (p s c).toReal * offspringSize c * tailGenSum ((m : ℝ) + 1) r (offspringSize c)
           ≤ (p s c).toReal * offspringSize c *
               (Real.log (max 1 (offspringSize c)) / Real.log r + 1) :=
@@ -354,19 +364,6 @@ theorem tendsto_llogLDefect_zero {p : T → PMF (T → ℕ)} (hL : HasLLogLMomen
   simpa [llogLDefect] using tendsto_finsetSum univ fun s _ => hs_tend s
 
 /-! #### General Step Sums & Level-Dependent Offspring Truncation on `GWSpc T` -/
-
-theorem measurable_sum_range_real {Ω : Type*} {m : MeasurableSpace Ω} {N : Ω → ℕ}
-    (hN : Measurable[m] N) {f : ℕ → Ω → ℝ} (hf : ∀ k, Measurable[m] (f k)) :
-    Measurable[m] (fun ω => ∑ k ∈ range (N ω), f k ω) := by
-  intro S hS
-  have heq : (fun ω => ∑ k ∈ range (N ω), f k ω) ⁻¹' S =
-      ⋃ l : ℕ, (N ⁻¹' {l}) ∩ ((fun ω => ∑ k ∈ range l, f k ω) ⁻¹' S) := by
-    ext ω
-    simp only [Set.mem_preimage, Set.mem_iUnion, Set.mem_inter_iff, Set.mem_singleton_iff]
-    exact ⟨fun h => ⟨N ω, rfl, h⟩, fun ⟨l, hl, h⟩ => hl ▸ h⟩
-  rw [heq]
-  exact MeasurableSet.iUnion fun l =>
-    (hN (measurableSet_singleton l)).inter ((Finset.measurable_sum (range l) fun k _ => hf k) hS)
 
 /-- Additive step functional `∑ s, ∑ k < gwZ z₀ n ω s, φ s (gwOffspring (n, s, k) ω)` on `GWSpc T`.
 -/
@@ -389,7 +386,7 @@ theorem measurable_gwStepSum_filt (φ : T → (T → ℕ) → ℝ) (z₀ : T →
         (n, s, k) (Nat.lt_succ_self n)
     exact measurable_comp_at (g := φ s) (f := gwOffspring (n, s, k))
       Measurable.of_discrete (Measurable.of_comap_le hle)
-  exact measurable_sum_range_real hN hξ
+  exact measurable_sum_range hN hξ
 
 omit [DecidableEq T] in
 theorem measurable_gwStepSum (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ) (n : ℕ) :
@@ -397,17 +394,14 @@ theorem measurable_gwStepSum (φ : T → (T → ℕ) → ℝ) (z₀ : T → ℕ)
   (measurable_gwStepSum_filt φ z₀ n).mono ((gwFiltration T).le (n + 1)) le_rfl
 
 omit [DecidableEq T] in
-/-- Expectation of a nonnegative `gwStepSum` via `lintegral_gw_disintegrate`. -/
-theorem integral_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+private theorem lintegral_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
     {φ : T → (T → ℕ) → ℝ} (hφ_nn : ∀ s c, 0 ≤ φ s c)
     (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure) (z₀ : T → ℕ) (n : ℕ) :
-    Integrable (gwStepSum φ z₀ n) (gwMeasure p) ∧
-      ∫ ω, gwStepSum φ z₀ n ω ∂(gwMeasure p) =
-        ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) * ∫ c, φ s c ∂(p s).toMeasure := by
+    ∫⁻ ω, ENNReal.ofReal (gwStepSum φ z₀ n ω) ∂(gwMeasure p) =
+      ENNReal.ofReal (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
+        ∫ c, φ s c ∂(p s).toMeasure) := by
   set P := gwMeasure p
   have hgw := canonical_multitypeGW hp1 z₀
-  have hstep_nn : ∀ ω, 0 ≤ gwStepSum φ z₀ n ω := fun ω =>
-    sum_nonneg fun s _ => sum_nonneg fun _ _ => hφ_nn s _
   let H : (T → ℕ) → GWSpc T → ℝ≥0∞ := fun z ω =>
     ENNReal.ofReal (∑ s, ∑ k ∈ range (z s), φ s (gwOffspring (n, s, k) ω))
   have hH_meas : ∀ z, Measurable[gwCurrSigma T n] (H z) := fun z =>
@@ -455,17 +449,33 @@ theorem integral_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMom
     rw [integral_finsetSum _ fun s _ => (hgw.integrable n s).mul_const _]
     congr 1
     exact sum_congr rfl fun s _ => integral_mul_const _ _
-  rw [hrhs_eq] at hlint_eq
-  have hint : Integrable (gwStepSum φ z₀ n) P := by
-    refine ⟨(measurable_gwStepSum φ z₀ n).aestronglyMeasurable, ?_⟩
-    rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ hstep_nn)]
-    change ∫⁻ ω, H (gwZ z₀ n ω) ω ∂(gwMeasure p) < ∞
-    rw [hlint_eq]
-    exact ENNReal.ofReal_lt_top
-  refine ⟨hint, ?_⟩
-  have h1 := ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ hstep_nn)
-  change ENNReal.ofReal _ = ∫⁻ ω, H (gwZ z₀ n ω) ω ∂(gwMeasure p) at h1
-  rw [hlint_eq] at h1
+  exact hlint_eq.trans hrhs_eq
+
+omit [DecidableEq T] in
+/-- Integrability of a nonnegative `gwStepSum` via `lintegral_gw_disintegrate`. -/
+theorem integrable_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_nn : ∀ s c, 0 ≤ φ s c)
+    (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure) (z₀ : T → ℕ) (n : ℕ) :
+    Integrable (gwStepSum φ z₀ n) (gwMeasure p) := by
+  have hstep_nn : ∀ ω, 0 ≤ gwStepSum φ z₀ n ω := fun _ =>
+    sum_nonneg fun s _ => sum_nonneg fun _ _ => hφ_nn s _
+  refine ⟨(measurable_gwStepSum φ z₀ n).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ hstep_nn),
+    lintegral_gwStepSum_nonneg hp1 hφ_nn hφ_int z₀ n]
+  exact ENNReal.ofReal_lt_top
+
+omit [DecidableEq T] in
+/-- Expectation of a nonnegative `gwStepSum` via `lintegral_gw_disintegrate`. -/
+theorem integral_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_nn : ∀ s c, 0 ≤ φ s c)
+    (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure) (z₀ : T → ℕ) (n : ℕ) :
+    ∫ ω, gwStepSum φ z₀ n ω ∂(gwMeasure p) =
+      ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) * ∫ c, φ s c ∂(p s).toMeasure := by
+  have hstep_nn : ∀ ω, 0 ≤ gwStepSum φ z₀ n ω := fun _ =>
+    sum_nonneg fun s _ => sum_nonneg fun _ _ => hφ_nn s _
+  have h1 := ofReal_integral_eq_lintegral_ofReal
+    (integrable_gwStepSum_nonneg hp1 hφ_nn hφ_int z₀ n) (ae_of_all _ hstep_nn)
+  rw [lintegral_gwStepSum_nonneg hp1 hφ_nn hφ_int z₀ n] at h1
   exact (ENNReal.ofReal_eq_ofReal_iff (integral_nonneg hstep_nn)
     (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
       (integral_nonneg (hφ_nn s)))).1 h1
@@ -579,26 +589,20 @@ theorem condExp_gwStepSum_centered_eq_zero {p : T → PMF (T → ℕ)}
   exact hdis.trans (ae_of_all _ fun ω => hHlin_zero (gwZ z₀ n ω))
 
 omit [DecidableEq T] in
-/-- Conditional expectation (`= 0`) and $L^2$ second-moment bound for centered `gwStepSum`. -/
-theorem condExp_and_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+private theorem lintegral_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
     {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
     (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
     (z₀ : T → ℕ) (n : ℕ) :
     let φc : T → (T → ℕ) → ℝ := fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure
-    Integrable (gwStepSum φc z₀ n) (gwMeasure p) ∧
-      Integrable (fun ω => (gwStepSum φc z₀ n ω) ^ 2) (gwMeasure p) ∧
-      (gwMeasure p)[gwStepSum φc z₀ n | gwFiltration T n] =ᵐ[gwMeasure p] 0 ∧
-      ∫ ω, (gwStepSum φc z₀ n ω) ^ 2 ∂(gwMeasure p) ≤
-        ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
-          ∫ c, (φ s c) ^ 2 ∂(p s).toMeasure := by
+    ∫⁻ ω, ENNReal.ofReal ((gwStepSum φc z₀ n ω) ^ 2) ∂(gwMeasure p) =
+      ENNReal.ofReal (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
+        ∫ c, (φc s c) ^ 2 ∂(p s).toMeasure) := by
   intro φc
   set P := gwMeasure p
-  set μφ : T → ℝ := fun s => ∫ c', φ s c' ∂(p s).toMeasure
   have hgw := canonical_multitypeGW hp1 z₀
   have hφc_sq_int : ∀ s, Integrable (fun c => (φc s c) ^ 2) (p s).toMeasure := fun s =>
     integrable_sub_sq Measurable.of_discrete.aestronglyMeasurable aestronglyMeasurable_const
       (hφ2_int s) (integrable_const _)
-  -- Disintegrate `H z ω = ENNReal.ofReal ((∑_{s,k} φc) ^ 2)`
   let H : (T → ℕ) → GWSpc T → ℝ≥0∞ := fun z ω =>
     ENNReal.ofReal ((∑ s, ∑ k ∈ range (z s), φc s (gwOffspring (n, s, k) ω)) ^ 2)
   have hH_meas : ∀ z, Measurable[gwCurrSigma T n] (H z) := fun z =>
@@ -641,25 +645,54 @@ theorem condExp_and_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : Has
     rw [integral_finsetSum _ fun s _ => (hgw.integrable n s).mul_const _]
     congr 1
     exact sum_congr rfl fun s _ => integral_mul_const _ _
-  rw [hrhs_eq] at hlint_eq
-  have hsq_int : Integrable (fun ω => (gwStepSum φc z₀ n ω) ^ 2) P := by
-    refine ⟨((measurable_gwStepSum φc z₀ n).pow_const 2).aestronglyMeasurable, ?_⟩
-    rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ => sq_nonneg _)]
-    change ∫⁻ ω, H (gwZ z₀ n ω) ω ∂(gwMeasure p) < ∞
-    rw [hlint_eq]
-    exact ENNReal.ofReal_lt_top
-  have h1_int : Integrable (gwStepSum φc z₀ n) P :=
-    integrable_of_sq_integrable (measurable_gwStepSum φc z₀ n).aestronglyMeasurable hsq_int
-  have hce := condExp_gwStepSum_centered_eq_zero hφ_int z₀ n h1_int
+  exact hlint_eq.trans hrhs_eq
+
+omit [DecidableEq T] in
+/-- Square-integrability of a centered `gwStepSum`. -/
+theorem integrable_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ) :
+    let φc : T → (T → ℕ) → ℝ := fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure
+    Integrable (fun ω => (gwStepSum φc z₀ n ω) ^ 2) (gwMeasure p) := by
+  intro φc
+  refine ⟨((measurable_gwStepSum φc z₀ n).pow_const 2).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ => sq_nonneg _),
+    lintegral_sq_gwStepSum_centered hp1 hφ_int hφ2_int z₀ n]
+  exact ENNReal.ofReal_lt_top
+
+omit [DecidableEq T] in
+/-- $L^1$ integrability of a centered `gwStepSum`. -/
+theorem integrable_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ) :
+    let φc : T → (T → ℕ) → ℝ := fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure
+    Integrable (gwStepSum φc z₀ n) (gwMeasure p) :=
+  integrable_of_sq_integrable (measurable_gwStepSum _ z₀ n).aestronglyMeasurable
+    (integrable_sq_gwStepSum_centered hp1 hφ_int hφ2_int z₀ n)
+
+omit [DecidableEq T] in
+/-- $L^2$ second-moment upper bound for a centered `gwStepSum`. -/
+theorem integral_sq_gwStepSum_centered_le {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ) :
+    let φc : T → (T → ℕ) → ℝ := fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure
+    ∫ ω, (gwStepSum φc z₀ n ω) ^ 2 ∂(gwMeasure p) ≤
+      ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
+        ∫ c, (φ s c) ^ 2 ∂(p s).toMeasure := by
+  intro φc
+  set P := gwMeasure p
+  set μφ : T → ℝ := fun s => ∫ c', φ s c' ∂(p s).toMeasure
   have hsq_val : ∫ ω, (gwStepSum φc z₀ n ω) ^ 2 ∂(gwMeasure p) =
       ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂P) * ∫ c, (φc s c) ^ 2 ∂(p s).toMeasure := by
-    have h1 := ofReal_integral_eq_lintegral_ofReal hsq_int (ae_of_all _ fun _ => sq_nonneg _)
-    change ENNReal.ofReal _ = ∫⁻ ω, H (gwZ z₀ n ω) ω ∂(gwMeasure p) at h1
-    rw [hlint_eq] at h1
+    have h1 := ofReal_integral_eq_lintegral_ofReal
+      (integrable_sq_gwStepSum_centered hp1 hφ_int hφ2_int z₀ n) (ae_of_all _ fun _ => sq_nonneg _)
+    rw [lintegral_sq_gwStepSum_centered hp1 hφ_int hφ2_int z₀ n] at h1
     exact (ENNReal.ofReal_eq_ofReal_iff (integral_nonneg fun _ => sq_nonneg _)
       (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
         (integral_nonneg fun _ => sq_nonneg _))).1 h1
-  refine ⟨h1_int, hsq_int, hce, ?_⟩
   rw [hsq_val]
   refine sum_le_sum fun s _ =>
     mul_le_mul_of_nonneg_left ?_ (integral_nonneg fun _ => Nat.cast_nonneg _)
@@ -825,26 +858,38 @@ theorem truncFn_add_tailFn (A r : ℝ) (n : ℕ) (t : T) (c : T → ℕ) :
   · simp [not_le.2 h, h]
 
 omit [DecidableEq T] in
-theorem truncFn_nonneg_and_le (A r : ℝ) (n : ℕ) (t : T) (c : T → ℕ) :
-    0 ≤ truncFn A r n t c ∧ truncFn A r n t c ≤ max 0 (A * r ^ n) := by
-  refine ⟨by simp only [truncFn]; split_ifs <;> positivity, ?_⟩
+theorem truncFn_nonneg (A r : ℝ) (n : ℕ) (t : T) (c : T → ℕ) :
+    0 ≤ truncFn A r n t c := by
+  simp only [truncFn]; split_ifs <;> positivity
+
+omit [DecidableEq T] in
+theorem truncFn_le (A r : ℝ) (n : ℕ) (t : T) (c : T → ℕ) :
+    truncFn A r n t c ≤ max 0 (A * r ^ n) := by
   simp only [truncFn]
   split_ifs with h
   · exact ((coord_le_offspringSize c t).trans h).trans (le_max_right _ _)
   · exact le_max_left 0 _
 
 omit [DecidableEq T] in
-theorem integrable_and_sq_truncFn (p : T → PMF (T → ℕ)) (A r : ℝ) (n : ℕ) (s t : T) :
-    Integrable (truncFn A r n t) (p s).toMeasure ∧
-      Integrable (fun c => (truncFn A r n t c) ^ 2) (p s).toMeasure := by
-  set B := max 0 (A * r ^ n)
-  have hb := truncFn_nonneg_and_le A r n t
-  refine ⟨(integrable_const B).mono' Measurable.of_discrete.aestronglyMeasurable
-    (ae_of_all _ fun c => by rw [Real.norm_eq_abs, abs_of_nonneg (hb c).1]; exact (hb c).2),
-    (integrable_const (B ^ 2)).mono' Measurable.of_discrete.aestronglyMeasurable
-      (ae_of_all _ fun c => by
-        rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
-        exact pow_le_pow_left₀ (hb c).1 (hb c).2 2)⟩
+theorem tailFn_nonneg (A r : ℝ) (n : ℕ) (t : T) (c : T → ℕ) :
+    0 ≤ tailFn A r n t c := by
+  simp only [tailFn]; split_ifs <;> positivity
+
+omit [DecidableEq T] in
+theorem integrable_truncFn (p : T → PMF (T → ℕ)) (A r : ℝ) (n : ℕ) (s t : T) :
+    Integrable (truncFn A r n t) (p s).toMeasure :=
+  (integrable_const (max 0 (A * r ^ n))).mono' Measurable.of_discrete.aestronglyMeasurable
+    (ae_of_all _ fun c => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (truncFn_nonneg A r n t c)]
+      exact truncFn_le A r n t c)
+
+omit [DecidableEq T] in
+theorem integrable_sq_truncFn (p : T → PMF (T → ℕ)) (A r : ℝ) (n : ℕ) (s t : T) :
+    Integrable (fun c => (truncFn A r n t c) ^ 2) (p s).toMeasure :=
+  (integrable_const ((max 0 (A * r ^ n)) ^ 2)).mono' Measurable.of_discrete.aestronglyMeasurable
+    (ae_of_all _ fun c => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+      exact pow_le_pow_left₀ (truncFn_nonneg A r n t c) (truncFn_le A r n t c) 2)
 
 omit [DecidableEq T] in
 theorem integrable_tailFn {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
@@ -868,13 +913,13 @@ theorem ksDelta_gwZ_decomp {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
       (∫ c', truncFn A r n t c' ∂(p s).toMeasure) +
         ∫ c', tailFn A r n t c' ∂(p s).toMeasure := fun s => by
     rw [offspringMean, of_apply,
-      ← integral_add (integrable_and_sq_truncFn p A r n s t).1 (integrable_tailFn hp1 A r n s t)]
+      ← integral_add (integrable_truncFn p A r n s t) (integrable_tailFn hp1 A r n s t)]
     exact integral_congr_ae (ae_of_all _ fun c => (truncFn_add_tailFn A r n t c).symm)
   have hstep : (gwZ z₀ (n + 1) ω t : ℝ) - ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t =
       gwStepSum (fun s c => truncFn A r n t c - ∫ c', truncFn A r n t c' ∂(p s).toMeasure) z₀ n ω +
         gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω -
         ∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure := by
-    simp only [gwZ, Nat.cast_sum, gwStepSum, hM_split, mul_add, sum_add_distrib,
+    simp only [gwZ_succ, Nat.cast_sum, gwStepSum, hM_split, mul_add, sum_add_distrib,
       sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
     have hsum_add : ∑ s, ∑ k ∈ range (gwZ z₀ n ω s), (gwOffspring (n, s, k) ω t : ℝ) =
         ∑ s, ∑ k ∈ range (gwZ z₀ n ω s), truncFn A r n t (gwOffspring (n, s, k) ω) +
@@ -906,9 +951,9 @@ theorem integral_truncCentered_div_sq_le [Nonempty T] {p : T → PMF (T → ℕ)
   have hC₀_nn : 0 ≤ C₀ :=
     div_nonneg (sum_nonneg fun s _ =>
       mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _) (htr.right_pos s).le) hvmin.le
-  have hstep := condExp_and_sq_gwStepSum_centered hp1
-    (fun s => (integrable_and_sq_truncFn p A r n s t).1)
-    (fun s => (integrable_and_sq_truncFn p A r n s t).2) z₀ n
+  have hstep := integral_sq_gwStepSum_centered_le hp1
+    (fun s => integrable_truncFn p A r n s t)
+    (fun s => integrable_sq_truncFn p A r n s t) z₀ n
   have hdiv_eq : ∫ ω, (gwStepSum (fun s c => truncFn A r n t c -
         ∫ c', truncFn A r n t c' ∂(p s).toMeasure) z₀ n ω / r ^ (n + 1)) ^ 2 ∂P =
       ((r ^ (n + 1)) ^ 2)⁻¹ *
@@ -946,7 +991,7 @@ theorem integral_truncCentered_div_sq_le [Nonempty T] {p : T → PMF (T → ℕ)
       · norm_num
     calc ∫ c, (truncFn A r n t c) ^ 2 ∂(p s).toMeasure
         ≤ ∫ c, g c ∂(p s).toMeasure :=
-          integral_mono (integrable_and_sq_truncFn p A r n s t).2 hg_int hpw
+          integral_mono (integrable_sq_truncFn p A r n s t) hg_int hpw
       _ = ∑' c, (p s c).toReal * g c :=
           pmf_integral_nonneg_eq_tsum (p s) hg_nn
             ((pmf_integrable_nonneg_iff_summable (p s) hg_nn).1 hg_int)
@@ -958,7 +1003,7 @@ theorem integral_truncCentered_div_sq_le [Nonempty T] {p : T → PMF (T → ℕ)
       (integral_nonneg fun _ => sq_nonneg _)
       (mul_nonneg hC₀_nn (pow_nonneg htr.pos.le n))
   rw [hdiv_eq]
-  have h1 := mul_le_mul_of_nonneg_left (hstep.2.2.2.trans hsum_step)
+  have h1 := mul_le_mul_of_nonneg_left (hstep.trans hsum_step)
     (inv_nonneg.2 (sq_nonneg (r ^ (n + 1))))
   refine h1.trans_eq ?_
   have hr0 : r ≠ 0 := htr.pos.ne'
@@ -998,12 +1043,7 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
   have ha_le := fun n => integral_truncCentered_div_sq_le hp1 htr A z₀ t n
   set B := (C₀ / r ^ 2) * ((r / (r - 1)) * A) *
     ∑ s : T, ∑' c : T → ℕ, (p s c).toReal * offspringSize c
-  have hB_nn : 0 ≤ B := by
-    have hr_sub : 0 ≤ r - 1 := (sub_pos.2 hr).le
-    refine mul_nonneg (mul_nonneg (div_nonneg hC₀_nn (sq_nonneg r)) (by positivity))
-      (sum_nonneg fun s _ => tsum_nonneg fun c =>
-        mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
-  refine (summable_and_tsum_le_of_ennreal ha_nn hB_nn ?_).1
+  refine summable_of_ennreal_tsum_le ha_nn (B := B) ?_
   calc ∑' n : ℕ, ENNReal.ofReal (a n)
       ≤ ∑' n : ℕ, ENNReal.ofReal ((C₀ / r ^ 2) * ∑ s : T, ∑' c : T → ℕ,
           (p s c).toReal * ((if offspringSize c ≤ A * r ^ n then (r⁻¹) ^ n else 0) *
@@ -1047,17 +1087,17 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
               ((if offspringSize c ≤ A * r ^ n then (r⁻¹) ^ n else 0) * (offspringSize c) ^ 2))) ≤
               ENNReal.ofReal (((r / (r - 1)) * A) * ((p s c).toReal * offspringSize c)) := by
           intro s c
-          have hgeom := tsum_trunc_sq_le hA hr (offspringSize_nonneg c)
           have hsum_c : Summable fun n : ℕ => (p s c).toReal *
               ((if offspringSize c ≤ A * r ^ n then (r⁻¹) ^ n else 0) * (offspringSize c) ^ 2) :=
-            hgeom.1.mul_left _
+            (summable_trunc_sq (A := A) (x := offspringSize c) hr).mul_left _
           rw [← ENNReal.ofReal_tsum_of_nonneg (fun _ => by split_ifs <;> positivity) hsum_c,
             tsum_mul_left]
           refine ENNReal.ofReal_le_ofReal ?_
           calc (p s c).toReal * ∑' n : ℕ,
                 (if offspringSize c ≤ A * r ^ n then (r⁻¹) ^ n else 0) * (offspringSize c) ^ 2
               ≤ (p s c).toReal * ((r / (r - 1)) * A * offspringSize c) :=
-                mul_le_mul_of_nonneg_left hgeom.2 ENNReal.toReal_nonneg
+                mul_le_mul_of_nonneg_left (tsum_trunc_sq_le hA hr (offspringSize_nonneg c))
+                  ENNReal.toReal_nonneg
             _ = ((r / (r - 1)) * A) * ((p s c).toReal * offspringSize c) := by ring
         calc ENNReal.ofReal (C₀ / r ^ 2) * ∑ s : T, ∑' c : T → ℕ, ∑' n : ℕ,
               ENNReal.ofReal ((p s c).toReal *
@@ -1138,7 +1178,7 @@ theorem tail_drift_expectation_le [Nonempty T] {p : T → PMF (T → ℕ)}
         (if A * r ^ n < offspringSize c then (1 : ℝ) else 0) := by
     rw [mul_sum]
     refine sum_le_sum fun s _ => mul_le_mul (hZ_le s) (htail_le s)
-      (integral_nonneg fun _ => by simp only [tailFn]; split_ifs <;> positivity)
+      (integral_nonneg (tailFn_nonneg A r n t))
       (mul_nonneg hC₀_nn (pow_nonneg htr.pos.le n))
   calc (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂P) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1)
       ≤ ((C₀ * r ^ n) * ∑ s : T, ∑' c : T → ℕ, (p s c).toReal * offspringSize c *
@@ -1151,135 +1191,189 @@ theorem tail_drift_expectation_le [Nonempty T] {p : T → PMF (T → ℕ)}
         rw [pow_succ]
         field_simp [hr0, hrn]
 
-/-- **Key Estimate 2 ($L^1$ tail & drift sums bounded by `llogLDefect p r A`)**:
-under `HasLLogLMoment p`, `1 ≤ A`, `1 < r`, both the tail offspring sum and the tail conditional
-drift sum are summable over `n : ℕ` with expectation bounded by `(C₀ / r) * llogLDefect p r A`. -/
-theorem summable_tail_and_drift_le [Nonempty T] {p : T → PMF (T → ℕ)}
+/-! #### Key Estimate 2: Atomic $L^1$ Tail & Tail-Drift Bounds via `llogLDefect` -/
+
+omit [DecidableEq T] in
+theorem integrable_tail_gwStepSum {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (n : ℕ) :
+    Integrable (fun ω => gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1))
+      (gwMeasure p) :=
+  (integrable_gwStepSum_nonneg hp1 (fun _ => tailFn_nonneg A r n t)
+    (fun s => integrable_tailFn hp1 A r n s t) z₀ n).div_const _
+
+omit [DecidableEq T] in
+theorem integrable_tail_drift {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (n : ℕ) :
+    Integrable
+      (fun ω => (∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
+      (gwMeasure p) :=
+  (integrable_finsetSum _ fun s _ =>
+    ((canonical_multitypeGW hp1 z₀).integrable n s).mul_const _).div_const _
+
+omit [DecidableEq T] in
+private theorem integral_tail_gwStepSum_eq {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (n : ℕ) :
+    ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p) =
+      (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
+        ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1) := by
+  rw [integral_div, integral_gwStepSum_nonneg hp1 (fun _ => tailFn_nonneg A r n t)
+    (fun s => integrable_tailFn hp1 A r n s t) z₀ n]
+
+omit [DecidableEq T] in
+private theorem integral_tail_drift_eq {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (n : ℕ) :
+    ∫ ω, ((∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
+        ∂(gwMeasure p) =
+      (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
+        ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1) := by
+  rw [integral_div, integral_finsetSum _ fun s _ =>
+    ((canonical_multitypeGW hp1 z₀).integrable n s).mul_const _]
+  congr 1
+  exact sum_congr rfl fun s _ => integral_mul_const _ _
+
+private theorem ennreal_tsum_tail_drift_le [Nonempty T] {p : T → PMF (T → ℕ)}
     (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
     {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
     let C₀ := ((fun s => ∫ ω, (gwZ z₀ 0 ω s : ℝ) ∂(gwMeasure p)) ⬝ᵥ v) / univ.inf' univ_nonempty v
-    (∀ n, Integrable (fun ω => gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1))
-      (gwMeasure p)) ∧
-    (∀ n, Integrable
-      (fun ω => (∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
-      (gwMeasure p)) ∧
-    Summable (fun n : ℕ =>
-      ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p)) ∧
-    Summable (fun n : ℕ =>
-      ∫ ω, ((∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
-        ∂(gwMeasure p)) ∧
-    (∑' n : ℕ,
-      ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p)) ≤
-      (C₀ / r) * llogLDefect p r A ∧
-    (∑' n : ℕ,
-      ∫ ω, ((∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
-        ∂(gwMeasure p)) ≤
-      (C₀ / r) * llogLDefect p r A := by
+    (∑' n : ℕ, ENNReal.ofReal ((∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)) *
+        ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))) ≤
+      ENNReal.ofReal ((C₀ / r) * llogLDefect p r A) := by
   have : Countable (T → ℕ) := inferInstance
   intro C₀
   set P := gwMeasure p
-  have hgw := canonical_multitypeGW hL.1 z₀
   have hvmin : 0 < univ.inf' univ_nonempty v := (lt_inf'_iff _).2 fun u _ => htr.right_pos u
   have hC₀_nn : 0 ≤ C₀ :=
     div_nonneg (sum_nonneg fun s _ =>
       mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _) (htr.right_pos s).le) hvmin.le
-  have hstep_n : ∀ n, Integrable (gwStepSum (fun _ c => tailFn A r n t c) z₀ n) P ∧
-      ∫ ω, gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω ∂P =
-        ∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂P) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure :=
-    fun n => integral_gwStepSum_nonneg hL.1
-      (fun _ c => by simp only [tailFn]; split_ifs <;> positivity)
-      (fun s => integrable_tailFn hL.1 A r n s t) z₀ n
-  have hint1 : ∀ n, Integrable
-      (fun ω => gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) P :=
-    fun n => (hstep_n n).1.div_const _
-  have hint2 : ∀ n, Integrable
-      (fun ω => (∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1)) P :=
-    fun n => (integrable_finsetSum _ fun s _ => (hgw.integrable n s).mul_const _).div_const _
-  set a : ℕ → ℝ := fun n =>
-    (∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂P) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1)
-  have heq1 : ∀ n, ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂P = a n :=
-    fun n => by rw [integral_div, (hstep_n n).2]
-  have heq2 : ∀ n, ∫ ω, ((∑ s, (gwZ z₀ n ω s : ℝ) *
-      ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1)) ∂P = a n := fun n => by
-    rw [integral_div, integral_finsetSum _ fun s _ => (hgw.integrable n s).mul_const _]
-    congr 1
-    exact sum_congr rfl fun s _ => integral_mul_const _ _
-  have ha_nn : ∀ n, 0 ≤ a n := fun n =>
-    div_nonneg (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
-      (integral_nonneg fun c => by simp only [tailFn]; split_ifs <;> positivity))
-      (pow_nonneg htr.pos.le _)
-  have ha_le := fun n => tail_drift_expectation_le hL.1 htr A z₀ t n
-  have hB_nn : 0 ≤ (C₀ / r) * llogLDefect p r A :=
-    mul_nonneg (div_nonneg hC₀_nn htr.pos.le) (llogLDefect_nonneg p r A)
-  have ha_tsum : Summable a ∧ (∑' n, a n) ≤ (C₀ / r) * llogLDefect p r A := by
-    refine summable_and_tsum_le_of_ennreal ha_nn hB_nn ?_
-    calc ∑' n : ℕ, ENNReal.ofReal (a n)
-        ≤ ∑' n : ℕ, ENNReal.ofReal ((C₀ / r) * ∑ s : T, ∑' c : T → ℕ,
+  calc ∑' n : ℕ, ENNReal.ofReal ((∑ s, (∫ ω, (gwZ z₀ n ω s : ℝ) ∂P) *
+          ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
+      ≤ ∑' n : ℕ, ENNReal.ofReal ((C₀ / r) * ∑ s : T, ∑' c : T → ℕ,
+          (p s c).toReal * offspringSize c *
+            (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) :=
+        tsum_le_tsum fun n => ENNReal.ofReal_le_ofReal (tail_drift_expectation_le hL.1 htr A z₀ t n)
+    _ = ENNReal.ofReal (C₀ / r) * ∑ s : T, ∑' c : T → ℕ, ∑' n : ℕ,
+          ENNReal.ofReal ((p s c).toReal * offspringSize c *
+            (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) := by
+        have hrew : ∀ n : ℕ, ENNReal.ofReal ((C₀ / r) * ∑ s : T, ∑' c : T → ℕ,
             (p s c).toReal * offspringSize c *
-              (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) :=
-          tsum_le_tsum (fun n => ENNReal.ofReal_le_ofReal (ha_le n))
-      _ = ENNReal.ofReal (C₀ / r) * ∑ s : T, ∑' c : T → ℕ, ∑' n : ℕ,
-            ENNReal.ofReal ((p s c).toReal * offspringSize c *
-              (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) := by
-          have hrew : ∀ n : ℕ, ENNReal.ofReal ((C₀ / r) * ∑ s : T, ∑' c : T → ℕ,
+              (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) =
+            ENNReal.ofReal (C₀ / r) * ∑ s : T, ∑' c : T → ℕ,
+              ENNReal.ofReal ((p s c).toReal * offspringSize c *
+                (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) := fun n => by
+          have hc_sum : ∀ s : T, Summable fun c : T → ℕ =>
               (p s c).toReal * offspringSize c *
-                (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) =
-              ENNReal.ofReal (C₀ / r) * ∑ s : T, ∑' c : T → ℕ,
-                ENNReal.ofReal ((p s c).toReal * offspringSize c *
-                  (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) := fun n => by
-            have hc_sum : ∀ s : T, Summable fun c : T → ℕ =>
-                (p s c).toReal * offspringSize c *
-                  (if A * r ^ n < offspringSize c then (1 : ℝ) else 0) := fun s =>
-              Summable.of_nonneg_of_le
-                (fun c => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
-                  (by split_ifs <;> norm_num))
-                (fun c => by split_ifs <;> simp [mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c)])
-                (hL.1.summable_offspringSize s)
-            rw [ENNReal.ofReal_mul (div_nonneg hC₀_nn htr.pos.le),
-              ENNReal.ofReal_sum_of_nonneg fun s _ => tsum_nonneg fun c =>
-                mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
-                  (by split_ifs <;> norm_num)]
-            congr 1
-            exact sum_congr rfl fun s _ =>
-              ENNReal.ofReal_tsum_of_nonneg
-                (fun c => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
-                  (by split_ifs <;> norm_num)) (hc_sum s)
-          simp_rw [hrew]
-          rw [ENNReal.tsum_mul_left, ennreal_tsum_finsetSum]
-          congr 1
-          exact sum_congr rfl fun s _ => _root_.tsum_comm
-      _ = ENNReal.ofReal ((C₀ / r) * llogLDefect p r A) := by
-          have hinner : ∀ (s : T) (c : T → ℕ),
-              (∑' n : ℕ, ENNReal.ofReal ((p s c).toReal * offspringSize c *
-                (if A * r ^ n < offspringSize c then (1 : ℝ) else 0))) =
-                ENNReal.ofReal ((p s c).toReal * offspringSize c *
-                  tailGenSum A r (offspringSize c)) := fun s c => by
-            have hgen := (summable_and_tailGenSum_le (x := offspringSize c) hA hr).1
-            rw [← ENNReal.ofReal_tsum_of_nonneg
-              (fun _ => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
-                (by split_ifs <;> norm_num))
-              (hgen.mul_left _), tsum_mul_left, tailGenSum]
-          simp_rw [hinner]
-          have hs_eq : ∀ s : T,
-              (∑' c : T → ℕ, ENNReal.ofReal ((p s c).toReal * offspringSize c *
-                tailGenSum A r (offspringSize c))) =
-                ENNReal.ofReal (∑' c : T → ℕ, (p s c).toReal * offspringSize c *
-                  tailGenSum A r (offspringSize c)) := fun s =>
-            (ENNReal.ofReal_tsum_of_nonneg
+                (if A * r ^ n < offspringSize c then (1 : ℝ) else 0) := fun s =>
+            Summable.of_nonneg_of_le
               (fun c => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
-                (tailGenSum_nonneg A r _))
-              (summable_llogLDefect_term hL hA hr s)).symm
-          simp_rw [hs_eq]
-          rw [← ENNReal.ofReal_sum_of_nonneg fun s _ => tsum_nonneg fun c =>
-            mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
-              (tailGenSum_nonneg A r _),
-            ← ENNReal.ofReal_mul (div_nonneg hC₀_nn htr.pos.le), llogLDefect]
-  refine ⟨hint1, hint2, ?_, ?_, ?_, ?_⟩
-  · simpa [heq1] using ha_tsum.1
-  · simpa [heq2] using ha_tsum.1
-  · simpa [heq1] using ha_tsum.2
-  · simpa [heq2] using ha_tsum.2
+                (by split_ifs <;> norm_num))
+              (fun c => by split_ifs <;> simp [mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c)])
+              (hL.1.summable_offspringSize s)
+          rw [ENNReal.ofReal_mul (div_nonneg hC₀_nn htr.pos.le),
+            ENNReal.ofReal_sum_of_nonneg fun s _ => tsum_nonneg fun c =>
+              mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
+                (by split_ifs <;> norm_num)]
+          congr 1
+          exact sum_congr rfl fun s _ =>
+            ENNReal.ofReal_tsum_of_nonneg
+              (fun c => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
+                (by split_ifs <;> norm_num)) (hc_sum s)
+        simp_rw [hrew]
+        rw [ENNReal.tsum_mul_left, ennreal_tsum_finsetSum]
+        congr 1
+        exact sum_congr rfl fun s _ => _root_.tsum_comm
+    _ = ENNReal.ofReal ((C₀ / r) * llogLDefect p r A) := by
+        have hinner : ∀ (s : T) (c : T → ℕ),
+            (∑' n : ℕ, ENNReal.ofReal ((p s c).toReal * offspringSize c *
+              (if A * r ^ n < offspringSize c then (1 : ℝ) else 0))) =
+              ENNReal.ofReal ((p s c).toReal * offspringSize c *
+                tailGenSum A r (offspringSize c)) := fun s c => by
+          have hgen := summable_tailGen_indicator (x := offspringSize c) hA hr
+          rw [← ENNReal.ofReal_tsum_of_nonneg
+            (fun _ => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
+              (by split_ifs <;> norm_num))
+            (hgen.mul_left _), tsum_mul_left, tailGenSum]
+        simp_rw [hinner]
+        have hs_eq : ∀ s : T,
+            (∑' c : T → ℕ, ENNReal.ofReal ((p s c).toReal * offspringSize c *
+              tailGenSum A r (offspringSize c))) =
+              ENNReal.ofReal (∑' c : T → ℕ, (p s c).toReal * offspringSize c *
+                tailGenSum A r (offspringSize c)) := fun s =>
+          (ENNReal.ofReal_tsum_of_nonneg
+            (fun c => mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
+              (tailGenSum_nonneg A r _))
+            (summable_llogLDefect_term hL hA hr s)).symm
+        simp_rw [hs_eq]
+        rw [← ENNReal.ofReal_sum_of_nonneg fun s _ => tsum_nonneg fun c =>
+          mul_nonneg (mul_nonneg ENNReal.toReal_nonneg (offspringSize_nonneg c))
+            (tailGenSum_nonneg A r _),
+          ← ENNReal.ofReal_mul (div_nonneg hC₀_nn htr.pos.le), llogLDefect]
+
+theorem summable_integral_tail_gwStepSum [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
+    Summable (fun n : ℕ =>
+      ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p)) := by
+  simp_rw [integral_tail_gwStepSum_eq hL.1 A r z₀ t]
+  exact summable_of_ennreal_tsum_le
+    (fun n => div_nonneg (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
+      (integral_nonneg (tailFn_nonneg A r n t))) (pow_nonneg htr.pos.le _))
+    (ennreal_tsum_tail_drift_le hL htr hr hA z₀ t)
+
+theorem tsum_integral_tail_gwStepSum_le [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
+    let C₀ := ((fun s => ∫ ω, (gwZ z₀ 0 ω s : ℝ) ∂(gwMeasure p)) ⬝ᵥ v) / univ.inf' univ_nonempty v
+    (∑' n : ℕ,
+      ∫ ω, (gwStepSum (fun _ c => tailFn A r n t c) z₀ n ω / r ^ (n + 1)) ∂(gwMeasure p)) ≤
+      (C₀ / r) * llogLDefect p r A := by
+  intro C₀
+  have hvmin : 0 < univ.inf' univ_nonempty v := (lt_inf'_iff _).2 fun u _ => htr.right_pos u
+  have hC₀_nn : 0 ≤ C₀ :=
+    div_nonneg (sum_nonneg fun s _ =>
+      mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _) (htr.right_pos s).le) hvmin.le
+  simp_rw [integral_tail_gwStepSum_eq hL.1 A r z₀ t]
+  exact tsum_le_of_ennreal_tsum_le
+    (fun n => div_nonneg (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
+      (integral_nonneg (tailFn_nonneg A r n t))) (pow_nonneg htr.pos.le _))
+    (mul_nonneg (div_nonneg hC₀_nn htr.pos.le) (llogLDefect_nonneg p r A))
+    (ennreal_tsum_tail_drift_le hL htr hr hA z₀ t)
+
+theorem summable_integral_tail_drift [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
+    Summable (fun n : ℕ =>
+      ∫ ω, ((∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
+        ∂(gwMeasure p)) := by
+  simp_rw [integral_tail_drift_eq hL.1 A r z₀ t]
+  exact summable_of_ennreal_tsum_le
+    (fun n => div_nonneg (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
+      (integral_nonneg (tailFn_nonneg A r n t))) (pow_nonneg htr.pos.le _))
+    (ennreal_tsum_tail_drift_le hL htr hr hA z₀ t)
+
+theorem tsum_integral_tail_drift_le [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
+    let C₀ := ((fun s => ∫ ω, (gwZ z₀ 0 ω s : ℝ) ∂(gwMeasure p)) ⬝ᵥ v) / univ.inf' univ_nonempty v
+    (∑' n : ℕ,
+      ∫ ω, ((∑ s, (gwZ z₀ n ω s : ℝ) * ∫ c', tailFn A r n t c' ∂(p s).toMeasure) / r ^ (n + 1))
+        ∂(gwMeasure p)) ≤
+      (C₀ / r) * llogLDefect p r A := by
+  intro C₀
+  have hvmin : 0 < univ.inf' univ_nonempty v := (lt_inf'_iff _).2 fun u _ => htr.right_pos u
+  have hC₀_nn : 0 ≤ C₀ :=
+    div_nonneg (sum_nonneg fun s _ =>
+      mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _) (htr.right_pos s).le) hvmin.le
+  simp_rw [integral_tail_drift_eq hL.1 A r z₀ t]
+  exact tsum_le_of_ennreal_tsum_le
+    (fun n => div_nonneg (sum_nonneg fun s _ => mul_nonneg (integral_nonneg fun _ => Nat.cast_nonneg _)
+      (integral_nonneg (tailFn_nonneg A r n t))) (pow_nonneg htr.pos.le _))
+    (mul_nonneg (div_nonneg hC₀_nn htr.pos.le) (llogLDefect_nonneg p r A))
+    (ennreal_tsum_tail_drift_le hL htr hr hA z₀ t)
 
 /-! #### Headline $L \log L$ Theorems: $L^1$ Convergence, Mean Conservation, & Kesten–Stigum -/
 
@@ -1334,142 +1428,217 @@ theorem perronMartingale_succ_sub_eq_trunc_add_tail {p : T → PMF (T → ℕ)} 
   rw [ksDelta_gwZ_decomp hp1 z₀ A r k ω t]
   ring
 
-/-- Martingale-difference properties and $L^2$ summability of `truncPerronInc` under first moments. -/
-theorem truncPerronInc_martingale_diff_and_summable_sq [Nonempty T] {p : T → PMF (T → ℕ)}
+omit [DecidableEq T] in
+private theorem integrable_truncCoord_div {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (k : ℕ) :
+    Integrable
+      (fun ω => gwStepSum (fun s c => truncFn A r k t c -
+        ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1)) (gwMeasure p) :=
+  (integrable_gwStepSum_centered hp1
+    (fun s => integrable_truncFn p A r k s t)
+    (fun s => integrable_sq_truncFn p A r k s t) z₀ k).div_const _
+
+omit [DecidableEq T] in
+private theorem integrable_sq_truncCoord_div {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (k : ℕ) :
+    Integrable
+      (fun ω => (gwStepSum (fun s c => truncFn A r k t c -
+        ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1)) ^ 2) (gwMeasure p) := by
+  have heq : (fun ω => (gwStepSum (fun s c => truncFn A r k t c -
+      ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1)) ^ 2) =
+      fun ω => ((r ^ (k + 1)) ^ 2)⁻¹ *
+        (gwStepSum (fun s c => truncFn A r k t c -
+          ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω) ^ 2 := by
+    ext ω; rw [div_pow, div_eq_inv_mul]
+  rw [heq]
+  exact (integrable_sq_gwStepSum_centered hp1
+    (fun s => integrable_truncFn p A r k s t)
+    (fun s => integrable_sq_truncFn p A r k s t) z₀ k).const_mul _
+
+omit [DecidableEq T] in
+private theorem condExp_truncCoord_div_eq_zero {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (A r : ℝ) (z₀ : T → ℕ) (t : T) (k : ℕ) :
+    (gwMeasure p)[fun ω => gwStepSum (fun s c => truncFn A r k t c -
+        ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1) |
+      gwFiltration T k] =ᵐ[gwMeasure p] 0 := by
+  have hm : (fun ω => gwStepSum (fun s c => truncFn A r k t c -
+        ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1)) =
+      (r ^ (k + 1))⁻¹ • gwStepSum (fun s c => truncFn A r k t c -
+        ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k := by
+    ext ω; simp [div_eq_inv_mul]
+  rw [hm]
+  have hce := condExp_gwStepSum_centered_eq_zero (fun s => integrable_truncFn p A r k s t) z₀ k
+    (integrable_gwStepSum_centered hp1
+      (fun s => integrable_truncFn p A r k s t)
+      (fun s => integrable_sq_truncFn p A r k s t) z₀ k)
+  refine (condExp_smul _ _ _).trans (hce.mono fun ω hω => ?_)
+  rw [Pi.smul_apply, hω, Pi.zero_apply, smul_zero]
+
+omit [DecidableEq T] in
+/-- Strong measurability of `truncPerronInc` at filtration level `k + 1`. -/
+theorem stronglyMeasurable_truncPerronInc (p : T → PMF (T → ℕ)) (z₀ : T → ℕ) (A r : ℝ)
+    (v : T → ℝ) (k : ℕ) :
+    StronglyMeasurable[gwFiltration T (k + 1)] (truncPerronInc p z₀ A r v k) := by
+  refine (Finset.measurable_sum univ fun t _ => ?_).stronglyMeasurable
+  exact measurable_comp_at (g := fun x : ℝ => v t * (x / r ^ (k + 1)))
+    (f := gwStepSum _ z₀ k)
+    ((continuous_const.mul (continuous_id.div_const _)).measurable)
+    (measurable_gwStepSum_filt _ z₀ k)
+
+omit [DecidableEq T] in
+/-- $L^1$ integrability of `truncPerronInc`. -/
+theorem integrable_truncPerronInc {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ) (k : ℕ) :
+    Integrable (truncPerronInc p z₀ A r v k) (gwMeasure p) :=
+  integrable_finsetSum univ fun t _ =>
+    (integrable_truncCoord_div hp1 A r z₀ t k).const_mul (v t)
+
+omit [DecidableEq T] in
+/-- Square-integrability of `truncPerronInc`. -/
+theorem integrable_sq_truncPerronInc {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ) (k : ℕ) :
+    Integrable (fun ω => (truncPerronInc p z₀ A r v k ω) ^ 2) (gwMeasure p) :=
+  integrable_finset_sum_sq univ
+    (fun t _ => ((measurable_gwStepSum _ z₀ k).div_const _ |>.const_mul (v t)).aestronglyMeasurable)
+    (fun t _ => by
+      have : (fun ω => (v t * (gwStepSum (fun s c => truncFn A r k t c -
+          ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1))) ^ 2) =
+          fun ω => (v t) ^ 2 * (gwStepSum (fun s c => truncFn A r k t c -
+            ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1)) ^ 2 := by
+        ext ω; ring
+      rw [this]
+      exact (integrable_sq_truncCoord_div hp1 A r z₀ t k).const_mul _)
+
+omit [DecidableEq T] in
+/-- Martingale-difference property `E[truncPerronInc k | ℱ_k] = 0`. -/
+theorem condExp_truncPerronInc_eq_zero {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ) (k : ℕ) :
+    (gwMeasure p)[truncPerronInc p z₀ A r v k | gwFiltration T k] =ᵐ[gwMeasure p] 0 := by
+  let d_t : T → GWSpc T → ℝ := fun t ω =>
+    gwStepSum (fun s c => truncFn A r k t c - ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω /
+      r ^ (k + 1)
+  have hfn : truncPerronInc p z₀ A r v k = ∑ t ∈ univ, fun ω => v t * d_t t ω := by
+    ext ω; simp [truncPerronInc, d_t]
+  have h1 := condExp_finsetSum (s := univ) (f := fun t ω => v t * d_t t ω)
+    (fun t _ => (integrable_truncCoord_div hp1 A r z₀ t k).const_mul (v t)) (gwFiltration T k)
+  rw [← hfn] at h1
+  have h2 : ∀ t, (gwMeasure p)[fun ω => v t * d_t t ω | gwFiltration T k] =ᵐ[gwMeasure p] 0 :=
+    fun t => by
+      have hm : (fun ω => v t * d_t t ω) = v t • d_t t := rfl
+      rw [hm]
+      exact (condExp_smul (v t) _ _).trans
+        ((condExp_truncCoord_div_eq_zero hp1 A r z₀ t k).mono fun _ h => by
+          rw [Pi.smul_apply, h, Pi.zero_apply, smul_zero])
+  filter_upwards [h1, eventually_all.2 h2] with ω hω1 hω2
+  rw [hω1]
+  simp [hω2]
+
+/-- $L^2$ summability of `truncPerronInc` across all generations under first moments alone. -/
+theorem summable_integral_sq_truncPerronInc [Nonempty T] {p : T → PMF (T → ℕ)}
     (hp1 : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
     {A : ℝ} (hA : 0 < A) (z₀ : T → ℕ) :
-    (∀ k, StronglyMeasurable[gwFiltration T (k + 1)] (truncPerronInc p z₀ A r v k)) ∧
-      (∀ k, Integrable (truncPerronInc p z₀ A r v k) (gwMeasure p)) ∧
-      (∀ k, Integrable (fun ω => (truncPerronInc p z₀ A r v k ω) ^ 2) (gwMeasure p)) ∧
-      (∀ k, (gwMeasure p)[truncPerronInc p z₀ A r v k | gwFiltration T k] =ᵐ[gwMeasure p] 0) ∧
-      Summable (fun k : ℕ => ∫ ω, (truncPerronInc p z₀ A r v k ω) ^ 2 ∂(gwMeasure p)) := by
+    Summable (fun k : ℕ => ∫ ω, (truncPerronInc p z₀ A r v k ω) ^ 2 ∂(gwMeasure p)) := by
   set P := gwMeasure p
   let d_t : T → ℕ → GWSpc T → ℝ := fun t k ω =>
     gwStepSum (fun s c => truncFn A r k t c - ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω /
       r ^ (k + 1)
-  have hd_t_props : ∀ t k,
-      Integrable (d_t t k) P ∧
-        Integrable (fun ω => (d_t t k ω) ^ 2) P ∧
-        P[d_t t k | gwFiltration T k] =ᵐ[P] 0 := fun t k => by
-    have hc := condExp_and_sq_gwStepSum_centered hp1
-      (fun s => (integrable_and_sq_truncFn p A r k s t).1)
-      (fun s => (integrable_and_sq_truncFn p A r k s t).2) z₀ k
-    have hsq : Integrable (fun ω => (d_t t k ω) ^ 2) P := by
-      have : (fun ω => (d_t t k ω) ^ 2) = fun ω =>
-          ((r ^ (k + 1)) ^ 2)⁻¹ *
-            (gwStepSum (fun s c => truncFn A r k t c -
-              ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω) ^ 2 := by
-        ext ω; dsimp only [d_t]; rw [div_pow, div_eq_inv_mul]
-      rw [this]; exact hc.2.1.const_mul _
-    have hce : P[d_t t k | gwFiltration T k] =ᵐ[P] 0 := by
-      have hm : d_t t k = (r ^ (k + 1))⁻¹ • gwStepSum (fun s c => truncFn A r k t c -
-          ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k := by
-        ext ω; simp [d_t, div_eq_inv_mul]
-      rw [hm]
-      refine (condExp_smul _ _ _).trans (hc.2.2.1.mono fun ω hω => ?_)
-      rw [Pi.smul_apply, hω, Pi.zero_apply, smul_zero]
-    exact ⟨hc.1.div_const _, hsq, hce⟩
-  have hd_sm : ∀ k, StronglyMeasurable[gwFiltration T (k + 1)] (truncPerronInc p z₀ A r v k) := fun k => by
-    refine (Finset.measurable_sum univ fun t _ => ?_).stronglyMeasurable
-    exact measurable_comp_at (g := fun x : ℝ => v t * (x / r ^ (k + 1)))
-      (f := gwStepSum _ z₀ k)
-      ((continuous_const.mul (continuous_id.div_const _)).measurable)
-      (measurable_gwStepSum_filt _ z₀ k)
-  have hd_int : ∀ k, Integrable (truncPerronInc p z₀ A r v k) P := fun k =>
-    integrable_finsetSum univ fun t _ => (hd_t_props t k).1.const_mul (v t)
-  have hd_sq : ∀ k, Integrable (fun ω => (truncPerronInc p z₀ A r v k ω) ^ 2) P := fun k =>
-    integrable_finset_sum_sq univ
-      (fun t _ => ((measurable_gwStepSum _ z₀ k).div_const _ |>.const_mul (v t)).aestronglyMeasurable)
-      (fun t _ => by
-        have : (fun ω => (v t * d_t t k ω) ^ 2) = fun ω => (v t) ^ 2 * (d_t t k ω) ^ 2 := by
-          ext ω; ring
-        rw [this]; exact (hd_t_props t k).2.1.const_mul _)
-  have hd_ce : ∀ k, P[truncPerronInc p z₀ A r v k | gwFiltration T k] =ᵐ[P] 0 := fun k => by
-    have hfn : truncPerronInc p z₀ A r v k = ∑ t ∈ univ, fun ω => v t * d_t t k ω := by
-      ext ω; simp [truncPerronInc, d_t]
-    have h1 := condExp_finsetSum (s := univ) (f := fun t ω => v t * d_t t k ω)
-      (fun t _ => (hd_t_props t k).1.const_mul (v t)) (gwFiltration T k)
-    rw [← hfn] at h1
-    have h2 : ∀ t, P[fun ω => v t * d_t t k ω | gwFiltration T k] =ᵐ[P] 0 := fun t => by
-      have hm : (fun ω => v t * d_t t k ω) = v t • d_t t k := rfl
-      rw [hm]
-      exact (condExp_smul (v t) _ _).trans ((hd_t_props t k).2.2.mono fun _ h => by
-        rw [Pi.smul_apply, h, Pi.zero_apply, smul_zero])
-    filter_upwards [h1, eventually_all.2 h2] with ω hω1 hω2
-    rw [hω1]
-    simp [hω2]
-  have hb_sum : Summable (fun k : ℕ => ∫ ω, (truncPerronInc p z₀ A r v k ω) ^ 2 ∂P) := by
-    have hdom : Summable fun k : ℕ => (∑ t, (v t) ^ 2) * ∑ t, ∫ ω, (d_t t k ω) ^ 2 ∂P :=
-      (summable_sum fun t _ => summable_truncCentered_div_sq hp1 htr hr hA z₀ t).mul_left _
-    refine Summable.of_nonneg_of_le (fun _ => integral_nonneg fun _ => sq_nonneg _) (fun k => ?_) hdom
-    have hcs : ∀ ω, (truncPerronInc p z₀ A r v k ω) ^ 2 ≤
-        (∑ t, (v t) ^ 2) * ∑ t, (d_t t k ω) ^ 2 := fun ω =>
-      sum_mul_sq_le_sq_mul_sq univ v (fun t => d_t t k ω)
-    have hint_rhs : Integrable (fun ω => (∑ t, (v t) ^ 2) * ∑ t, (d_t t k ω) ^ 2) P :=
-      (integrable_finsetSum univ fun t _ => (hd_t_props t k).2.1).const_mul _
-    have hm := integral_mono (hd_sq k) hint_rhs hcs
-    rwa [integral_const_mul, integral_finsetSum univ fun t _ => (hd_t_props t k).2.1] at hm
-  exact ⟨hd_sm, hd_int, hd_sq, hd_ce, hb_sum⟩
+  have hdom : Summable fun k : ℕ => (∑ t, (v t) ^ 2) * ∑ t, ∫ ω, (d_t t k ω) ^ 2 ∂P :=
+    (summable_sum fun t _ => summable_truncCentered_div_sq hp1 htr hr hA z₀ t).mul_left _
+  refine Summable.of_nonneg_of_le (fun _ => integral_nonneg fun _ => sq_nonneg _) (fun k => ?_) hdom
+  have hcs : ∀ ω, (truncPerronInc p z₀ A r v k ω) ^ 2 ≤
+      (∑ t, (v t) ^ 2) * ∑ t, (d_t t k ω) ^ 2 := fun ω =>
+    sum_mul_sq_le_sq_mul_sq univ v (fun t => d_t t k ω)
+  have hint_rhs : Integrable (fun ω => (∑ t, (v t) ^ 2) * ∑ t, (d_t t k ω) ^ 2) P :=
+    (integrable_finsetSum univ fun t _ => integrable_sq_truncCoord_div hp1 A r z₀ t k).const_mul _
+  have hm := integral_mono (integrable_sq_truncPerronInc hp1 z₀ A r v k) hint_rhs hcs
+  rwa [integral_const_mul,
+    integral_finsetSum univ fun t _ => integrable_sq_truncCoord_div hp1 A r z₀ t k] at hm
 
-/-- $L^1$ integrability, pointwise domination, and total expectation bound for `tailPerronAbsErr`. -/
-theorem tailPerronAbsErr_props_and_tsum_le [Nonempty T] {p : T → PMF (T → ℕ)}
+omit [DecidableEq T] in
+/-- Nonnegativity of `tailPerronAbsErr`. -/
+theorem tailPerronAbsErr_nonneg (p : T → PMF (T → ℕ)) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (z₀ : T → ℕ) (A : ℝ) (k : ℕ) (ω : GWSpc T) :
+    0 ≤ tailPerronAbsErr p z₀ A r v k ω :=
+  sum_nonneg fun t _ => mul_nonneg (htr.right_pos t).le
+    (add_nonneg
+      (div_nonneg (sum_nonneg fun _ _ => sum_nonneg fun _ _ => tailFn_nonneg A r k t _)
+        (pow_nonneg htr.pos.le _))
+      (div_nonneg (sum_nonneg fun _ _ => mul_nonneg (Nat.cast_nonneg _)
+        (integral_nonneg (tailFn_nonneg A r k t)))
+        (pow_nonneg htr.pos.le _)))
+
+omit [DecidableEq T] in
+/-- Pointwise domination `|tailPerronErr| ≤ tailPerronAbsErr`. -/
+theorem abs_tailPerronErr_le (p : T → PMF (T → ℕ)) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (z₀ : T → ℕ) (A : ℝ) (k : ℕ) (ω : GWSpc T) :
+    |tailPerronErr p z₀ A r v k ω| ≤ tailPerronAbsErr p z₀ A r v k ω := by
+  refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun t _ => ?_)
+  rw [abs_mul, abs_of_pos (htr.right_pos t)]
+  refine mul_le_mul_of_nonneg_left ((abs_sub _ _).trans (add_le_add ?_ ?_)) (htr.right_pos t).le
+  · exact le_of_eq (abs_of_nonneg (div_nonneg
+      (sum_nonneg fun _ _ => sum_nonneg fun _ _ => tailFn_nonneg A r k t _)
+      (pow_nonneg htr.pos.le _)))
+  · exact le_of_eq (abs_of_nonneg (div_nonneg (sum_nonneg fun _ _ =>
+      mul_nonneg (Nat.cast_nonneg _) (integral_nonneg (tailFn_nonneg A r k t)))
+      (pow_nonneg htr.pos.le _)))
+
+omit [DecidableEq T] in
+/-- $L^1$ integrability of `tailPerronAbsErr`. -/
+theorem integrable_tailPerronAbsErr {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ) (k : ℕ) :
+    Integrable (tailPerronAbsErr p z₀ A r v k) (gwMeasure p) :=
+  integrable_finsetSum univ fun t _ =>
+    ((integrable_tail_gwStepSum hp1 A r z₀ t k).add
+      (integrable_tail_drift hp1 A r z₀ t k)).const_mul (v t)
+
+omit [DecidableEq T] in
+private theorem integral_tailPerronAbsErr_eq {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ) (k : ℕ) :
+    ∫ ω, tailPerronAbsErr p z₀ A r v k ω ∂(gwMeasure p) =
+      ∑ t, v t * (∫ ω, (gwStepSum (fun _ c => tailFn A r k t c) z₀ k ω / r ^ (k + 1))
+          ∂(gwMeasure p) +
+        ∫ ω, ((∑ s, (gwZ z₀ k ω s : ℝ) *
+          ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1)) ∂(gwMeasure p)) := by
+  have hterm_int : ∀ t, Integrable (fun ω => v t *
+      (gwStepSum (fun _ c => tailFn A r k t c) z₀ k ω / r ^ (k + 1) +
+        (∑ s, (gwZ z₀ k ω s : ℝ) * ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1)))
+      (gwMeasure p) := fun t =>
+    ((integrable_tail_gwStepSum hp1 A r z₀ t k).add
+      (integrable_tail_drift hp1 A r z₀ t k)).const_mul (v t)
+  dsimp only [tailPerronAbsErr]
+  rw [integral_finsetSum univ fun t _ => hterm_int t]
+  refine sum_congr rfl fun t _ => ?_
+  rw [integral_const_mul,
+    integral_add (integrable_tail_gwStepSum hp1 A r z₀ t k)
+      (integrable_tail_drift hp1 A r z₀ t k)]
+
+/-- Summability of the expected `tailPerronAbsErr` series under `HasLLogLMoment p`. -/
+theorem summable_integral_tailPerronAbsErr [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) :
+    Summable (fun k => ∫ ω, tailPerronAbsErr p z₀ A r v k ω ∂(gwMeasure p)) := by
+  simp_rw [integral_tailPerronAbsErr_eq hL.1 z₀ A r v]
+  exact summable_sum fun t _ =>
+    ((summable_integral_tail_gwStepSum hL htr hr hA z₀ t).add
+      (summable_integral_tail_drift hL htr hr hA z₀ t)).mul_left (v t)
+
+/-- Total expectation upper bound for `tailPerronAbsErr` in terms of `llogLDefect`. -/
+theorem tsum_integral_tailPerronAbsErr_le [Nonempty T] {p : T → PMF (T → ℕ)}
     (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
     {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) :
     let C₀ := ((fun s => ∫ ω, (gwZ z₀ 0 ω s : ℝ) ∂(gwMeasure p)) ⬝ᵥ v) /
       univ.inf' univ_nonempty v
-    (∀ k, Integrable (tailPerronAbsErr p z₀ A r v k) (gwMeasure p)) ∧
-      (∀ k ω, 0 ≤ tailPerronAbsErr p z₀ A r v k ω) ∧
-      (∀ k ω, |tailPerronErr p z₀ A r v k ω| ≤ tailPerronAbsErr p z₀ A r v k ω) ∧
-      Summable (fun k => ∫ ω, tailPerronAbsErr p z₀ A r v k ω ∂(gwMeasure p)) ∧
-      (∑' k, ∫ ω, tailPerronAbsErr p z₀ A r v k ω ∂(gwMeasure p)) ≤
-        (2 * (∑ t, v t) * (C₀ / r)) * llogLDefect p r A := by
+    (∑' k, ∫ ω, tailPerronAbsErr p z₀ A r v k ω ∂(gwMeasure p)) ≤
+      (2 * (∑ t, v t) * (C₀ / r)) * llogLDefect p r A := by
   intro C₀
+  simp_rw [integral_tailPerronAbsErr_eq hL.1 z₀ A r v]
   set P := gwMeasure p
-  have he_props := fun t => summable_tail_and_drift_le hL htr hr hA z₀ t
-  have he_abs_int : ∀ k, Integrable (tailPerronAbsErr p z₀ A r v k) P := fun k =>
-    integrable_finsetSum univ fun t _ =>
-      (((he_props t).1 k).add ((he_props t).2.1 k)).const_mul (v t)
-  have he_abs_nn : ∀ k ω, 0 ≤ tailPerronAbsErr p z₀ A r v k ω := fun k ω =>
-    sum_nonneg fun t _ => mul_nonneg (htr.right_pos t).le
-      (add_nonneg
-        (div_nonneg (sum_nonneg fun _ _ => sum_nonneg fun _ _ =>
-          by simp only [tailFn]; split_ifs <;> positivity) (pow_nonneg htr.pos.le _))
-        (div_nonneg (sum_nonneg fun _ _ => mul_nonneg (Nat.cast_nonneg _)
-          (integral_nonneg fun _ => by simp only [tailFn]; split_ifs <;> positivity))
-          (pow_nonneg htr.pos.le _)))
-  have he_le_abs : ∀ k ω, |tailPerronErr p z₀ A r v k ω| ≤ tailPerronAbsErr p z₀ A r v k ω :=
-    fun k ω => by
-      refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun t _ => ?_)
-      rw [abs_mul, abs_of_pos (htr.right_pos t)]
-      refine mul_le_mul_of_nonneg_left ((abs_sub _ _).trans (add_le_add ?_ ?_)) (htr.right_pos t).le
-      · exact le_of_eq (abs_of_nonneg (div_nonneg (sum_nonneg fun _ _ => sum_nonneg fun _ _ =>
-          by simp only [tailFn]; split_ifs <;> positivity) (pow_nonneg htr.pos.le _)))
-      · exact le_of_eq (abs_of_nonneg (div_nonneg (sum_nonneg fun _ _ =>
-          mul_nonneg (Nat.cast_nonneg _)
-            (integral_nonneg fun _ => by simp only [tailFn]; split_ifs <;> positivity))
-          (pow_nonneg htr.pos.le _)))
-  have hval : ∀ k, ∫ ω, tailPerronAbsErr p z₀ A r v k ω ∂P =
-      ∑ t, v t * (∫ ω, (gwStepSum (fun _ c => tailFn A r k t c) z₀ k ω / r ^ (k + 1)) ∂P +
-        ∫ ω, ((∑ s, (gwZ z₀ k ω s : ℝ) *
-          ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1)) ∂P) := fun k => by
-    dsimp only [tailPerronAbsErr]
-    have hterm_int : ∀ t, Integrable (fun ω =>
-        v t * (gwStepSum (fun _ c => tailFn A r k t c) z₀ k ω / r ^ (k + 1) +
-          (∑ s, (gwZ z₀ k ω s : ℝ) * ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1))) P :=
-      fun t => (((he_props t).1 k).add ((he_props t).2.1 k)).const_mul (v t)
-    rw [integral_finsetSum univ fun t _ => hterm_int t]
-    refine sum_congr rfl fun t _ => ?_
-    rw [integral_const_mul, integral_add ((he_props t).1 k) ((he_props t).2.1 k)]
-  have hsum_e : Summable (fun k => ∫ ω, tailPerronAbsErr p z₀ A r v k ω ∂P) := by
-    simp_rw [hval]
-    exact summable_sum fun t _ =>
-      (((he_props t).2.2.1.add (he_props t).2.2.2.1).mul_left (v t))
-  refine ⟨he_abs_int, he_abs_nn, he_le_abs, hsum_e, ?_⟩
-  simp_rw [hval]
   rw [Summable.tsum_finsetSum fun t _ =>
-    ((he_props t).2.2.1.add (he_props t).2.2.2.1).mul_left (v t)]
+    ((summable_integral_tail_gwStepSum hL htr hr hA z₀ t).add
+      (summable_integral_tail_drift hL htr hr hA z₀ t)).mul_left (v t)]
   calc ∑ t, ∑' k, v t * (∫ ω, (gwStepSum (fun _ c => tailFn A r k t c) z₀ k ω / r ^ (k + 1)) ∂P +
           ∫ ω, ((∑ s, (gwZ z₀ k ω s : ℝ) *
             ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1)) ∂P)
@@ -1477,10 +1646,13 @@ theorem tailPerronAbsErr_props_and_tsum_le [Nonempty T] {p : T → PMF (T → �
           ∑' k, ∫ ω, ((∑ s, (gwZ z₀ k ω s : ℝ) *
             ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1)) ∂P) := by
         refine sum_congr rfl fun t _ => ?_
-        rw [tsum_mul_left, ((he_props t).2.2.1).tsum_add (he_props t).2.2.2.1]
+        rw [tsum_mul_left,
+          (summable_integral_tail_gwStepSum hL htr hr hA z₀ t).tsum_add
+            (summable_integral_tail_drift hL htr hr hA z₀ t)]
     _ ≤ ∑ t, v t * ((C₀ / r) * llogLDefect p r A + (C₀ / r) * llogLDefect p r A) :=
         sum_le_sum fun t _ => mul_le_mul_of_nonneg_left
-          (add_le_add (he_props t).2.2.2.2.1 (he_props t).2.2.2.2.2) (htr.right_pos t).le
+          (add_le_add (tsum_integral_tail_gwStepSum_le hL htr hr hA z₀ t)
+            (tsum_integral_tail_drift_le hL htr hr hA z₀ t)) (htr.right_pos t).le
     _ = (2 * (∑ t, v t) * (C₀ / r)) * llogLDefect p r A := by
         rw [← sum_mul]; ring
 
@@ -1508,10 +1680,16 @@ theorem integral_abs_perronMartingale_sub_limit_le_llogL [Nonempty T] {p : T →
   set d := truncPerronInc p z₀ A r v
   set e := tailPerronErr p z₀ A r v
   set e_abs := tailPerronAbsErr p z₀ A r v
-  obtain ⟨hd_sm, hd_int, hd_sq, hd_ce, hb_sum⟩ :=
-    truncPerronInc_martingale_diff_and_summable_sq hL.1 htr hr (zero_lt_one.trans_le hA) z₀
-  obtain ⟨he_abs_int, he_abs_nn, he_le_abs, he_sum, he_tsum_le⟩ :=
-    tailPerronAbsErr_props_and_tsum_le hL htr hr hA z₀
+  have hd_sm := stronglyMeasurable_truncPerronInc p z₀ A r v
+  have hd_int := integrable_truncPerronInc hL.1 z₀ A r v
+  have hd_sq := integrable_sq_truncPerronInc hL.1 z₀ A r v
+  have hd_ce := condExp_truncPerronInc_eq_zero hL.1 z₀ A r v
+  have hb_sum := summable_integral_sq_truncPerronInc hL.1 htr hr (zero_lt_one.trans_le hA) z₀
+  have he_abs_int := integrable_tailPerronAbsErr hL.1 z₀ A r v
+  have he_abs_nn := tailPerronAbsErr_nonneg p htr z₀ A
+  have he_le_abs := abs_tailPerronErr_le p htr z₀ A
+  have he_sum := summable_integral_tailPerronAbsErr hL htr hr hA z₀
+  have he_tsum_le := tsum_integral_tailPerronAbsErr_le hL htr hr hA z₀
   let b : ℕ → ℝ := fun k => ∫ ω, (d k ω) ^ 2 ∂P
   have hb_nn : ∀ k, 0 ≤ b k := fun _ => integral_nonneg fun _ => sq_nonneg _
   refine ⟨b, hb_nn, hb_sum, fun n => ?_⟩
@@ -1668,7 +1846,7 @@ theorem integral_perronLimit_eq_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
   have hl1 := tendsto_l1_perronMartingale_llogL hL htr hr z₀
   have hW0 : ∫ ω, W 0 ω ∂P = ∑ t, (z₀ t : ℝ) * v t := by
     have h0 : W 0 = fun _ => ∑ t, (z₀ t : ℝ) * v t := by
-      ext ω; simp [W, perronMartingale, gwZ]
+      ext ω; simp [W, perronMartingale]
     rw [h0]; simp
   have hdiff0 : Tendsto (fun n => |∫ ω, W n ω ∂P - ∫ ω, Wlim ω ∂P|) atTop (𝓝 0) := by
     refine squeeze_zero (fun _ => abs_nonneg _) (fun n => ?_) hl1
@@ -1763,19 +1941,11 @@ theorem ae_tendsto_ksDelta_gwZ_zero [Nonempty T] {p : T → PMF (T → ℕ)}
       ∫ c', truncFn 1 r k u c' ∂(p s).toMeasure) z₀ k ω / r ^ (k + 1)) ^ 2
   have hf1_meas : ∀ k, Measurable (f1 k) := fun k =>
     ((measurable_gwStepSum _ z₀ k).div_const _).pow_const 2
-  have hf1_int : ∀ k, Integrable (f1 k) P := fun k => by
-    have hc := condExp_and_sq_gwStepSum_centered hL.1
-      (fun s => (integrable_and_sq_truncFn p 1 r k s u).1)
-      (fun s => (integrable_and_sq_truncFn p 1 r k s u).2) z₀ k
-    have : f1 k = fun ω => ((r ^ (k + 1)) ^ 2)⁻¹ *
-        (gwStepSum (fun s c => truncFn 1 r k u c -
-          ∫ c', truncFn 1 r k u c' ∂(p s).toMeasure) z₀ k ω) ^ 2 := by
-      ext ω; dsimp only [f1]; rw [div_pow, div_eq_inv_mul]
-    rw [this]; exact hc.2.1.const_mul _
+  have hf1_int : ∀ k, Integrable (f1 k) P := fun k =>
+    integrable_sq_truncCoord_div hL.1 1 r z₀ u k
   have hae1 := ae_tendsto_zero_of_summable_integral_nonneg hf1_meas
     (fun _ _ => sq_nonneg _) hf1_int
     (summable_truncCentered_div_sq hL.1 htr hr zero_lt_one z₀ u)
-  have htd := summable_tail_and_drift_le hL htr hr le_rfl z₀ u
   let f2 : ℕ → GWSpc T → ℝ := fun k ω =>
     gwStepSum (fun _ c => tailFn 1 r k u c) z₀ k ω / r ^ (k + 1)
   let f3 : ℕ → GWSpc T → ℝ := fun k ω =>
@@ -1784,14 +1954,18 @@ theorem ae_tendsto_ksDelta_gwZ_zero [Nonempty T] {p : T → PMF (T → ℕ)}
   have hf3_meas : ∀ k, Measurable (f3 k) := fun k =>
     (Finset.measurable_sum univ fun s _ => (hgw.measurable_Z_real k s).mul_const _).div_const _
   have hf2_nn : ∀ k ω, 0 ≤ f2 k ω := fun k ω =>
-    div_nonneg (sum_nonneg fun _ _ => sum_nonneg fun _ _ =>
-      by simp only [tailFn]; split_ifs <;> positivity) (pow_nonneg htr.pos.le _)
+    div_nonneg (sum_nonneg fun _ _ => sum_nonneg fun _ _ => tailFn_nonneg 1 r k u _)
+      (pow_nonneg htr.pos.le _)
   have hf3_nn : ∀ k ω, 0 ≤ f3 k ω := fun k ω =>
     div_nonneg (sum_nonneg fun _ _ => mul_nonneg (Nat.cast_nonneg _)
-      (integral_nonneg fun _ => by simp only [tailFn]; split_ifs <;> positivity))
+      (integral_nonneg (tailFn_nonneg 1 r k u)))
       (pow_nonneg htr.pos.le _)
-  have hae2 := ae_tendsto_zero_of_summable_integral_nonneg hf2_meas hf2_nn htd.1 htd.2.2.1
-  have hae3 := ae_tendsto_zero_of_summable_integral_nonneg hf3_meas hf3_nn htd.2.1 htd.2.2.2.1
+  have hae2 := ae_tendsto_zero_of_summable_integral_nonneg hf2_meas hf2_nn
+    (integrable_tail_gwStepSum hL.1 1 r z₀ u)
+    (summable_integral_tail_gwStepSum hL htr hr le_rfl z₀ u)
+  have hae3 := ae_tendsto_zero_of_summable_integral_nonneg hf3_meas hf3_nn
+    (integrable_tail_drift hL.1 1 r z₀ u)
+    (summable_integral_tail_drift hL htr hr le_rfl z₀ u)
   filter_upwards [hae1, hae2, hae3] with ω hω1 hω2 hω3
   have hω1_abs : Tendsto (fun k =>
       |gwStepSum (fun s c => truncFn 1 r k u c -
@@ -1997,7 +2171,7 @@ theorem supercritical_kesten_stigum_witness :
   · have hW0 : 0 < ∫ ω, perronMartingale (gwZ (Pi.single (0 : Fin 2) 1)) 2 ![1, 1] 0 ω
         ∂(gwMeasure supercriticalLaw) := by
       have : perronMartingale (gwZ (Pi.single (0 : Fin 2) 1)) 2 ![1, 1] 0 = fun _ => 1 := by
-        ext ω; simp [perronMartingale, gwZ, Fin.sum_univ_two]
+        ext ω; simp [perronMartingale, Fin.sum_univ_two]
       rw [this]; simp
     have hpz := hB.measureReal_perronLimit_pos_ge htr one_lt_two hW0
     exact hpz.1.trans_le hpz.2
@@ -2071,7 +2245,7 @@ theorem subcritical_martingale_collapse_witness :
   have hW0 : ∫ ω, perronMartingale (gwZ (Pi.single (0 : Fin 2) 1)) (1 / 2) ![1, 1] 0 ω
       ∂(gwMeasure subcriticalLaw) = 1 := by
     have : perronMartingale (gwZ (Pi.single (0 : Fin 2) 1)) (1 / 2) ![1, 1] 0 = fun _ => 1 := by
-      ext ω; simp [perronMartingale, gwZ, Fin.sum_univ_two]
+      ext ω; simp [perronMartingale, Fin.sum_univ_two]
     rw [this]; simp
   exact ⟨extinctProb_eq_one_of_perronRoot_lt_one hp1 htr (by norm_num),
     hgw.martingale_perronMartingale htr,
@@ -2096,6 +2270,9 @@ theorem two_le_heavyCount (m : ℕ) : 2 ≤ heavyCount m := by
 def heavyVec (m : ℕ) : Fin 2 → ℕ :=
   ![heavyCount m, heavyCount m]
 
+@[simp] theorem heavyVec_apply (m : ℕ) (t : Fin 2) : heavyVec m t = heavyCount m := by
+  fin_cases t <;> rfl
+
 /-- Unnormalized heavy-tail weight `1 / (heavyCount m * (m + 1)^3)`. -/
 noncomputable def heavyWeight (m : ℕ) : ℝ :=
   1 / ((heavyCount m : ℝ) * ((m : ℝ) + 1) ^ 3)
@@ -2103,6 +2280,18 @@ noncomputable def heavyWeight (m : ℕ) : ℝ :=
 theorem heavyWeight_nonneg (m : ℕ) : 0 ≤ heavyWeight m := by
   unfold heavyWeight
   positivity
+
+@[simp] theorem heavyWeight_zero : heavyWeight 0 = 1 / 2 := by
+  unfold heavyWeight heavyCount
+  norm_num
+
+@[simp] theorem heavyWeight_mul_heavyCount (m : ℕ) :
+    heavyWeight m * (heavyCount m : ℝ) = 1 / ((m : ℝ) + 1) ^ 3 := by
+  have hc_pos : (heavyCount m : ℝ) ≠ 0 := by
+    exact_mod_cast (Nat.pos_of_ne_zero (by linarith [two_le_heavyCount m])).ne'
+  have hm_pos : ((m : ℝ) + 1) ^ 3 ≠ 0 := by positivity
+  unfold heavyWeight
+  field_simp [hc_pos, hm_pos]
 
 theorem summable_heavyWeight : Summable heavyWeight := by
   have hgeom : Summable fun m : ℕ => (1 / 2 : ℝ) * (1 / 2 : ℝ) ^ m :=
@@ -2129,9 +2318,7 @@ noncomputable def heavyNorm : ℝ :=
   ∑' m : ℕ, heavyWeight m
 
 theorem heavyNorm_pos : 0 < heavyNorm := by
-  have h0 : 0 < heavyWeight 0 := by
-    unfold heavyWeight heavyCount
-    norm_num
+  have h0 : 0 < heavyWeight 0 := by rw [heavyWeight_zero]; norm_num
   exact h0.trans_le (Summable.le_tsum summable_heavyWeight 0 fun m _ => heavyWeight_nonneg m)
 
 /-- Countable heavy-tail index PMF on `ℕ` with weights `heavyWeight m / heavyNorm`. -/
@@ -2170,14 +2357,9 @@ theorem hasFirstMoment_heavyLaw : HasFirstMoment heavyLaw := by
   have hp3 : Summable fun m : ℕ => 1 / (((m + 1 : ℕ) : ℝ) ^ 3) :=
     (summable_nat_add_iff 1).2 ((Real.summable_one_div_nat_pow (p := 3)).2 (by norm_num))
   refine (hp3.mul_left heavyNorm⁻¹).congr fun m => ?_
-  have hc_val : (heavyVec m t : ℝ) = (heavyCount m : ℝ) := by
-    fin_cases t <;> simp [heavyVec]
-  have hc_pos : (heavyCount m : ℝ) ≠ 0 := by
-    exact_mod_cast (Nat.pos_of_ne_zero (by linarith [two_le_heavyCount m])).ne'
-  have hm_pos : ((m : ℝ) + 1) ^ 3 ≠ 0 := by positivity
-  rw [hc_val, Nat.cast_add_one]
-  unfold heavyWeight
-  field_simp [hc_pos, hm_pos, heavyNorm_pos.ne']
+  rw [heavyVec_apply, Nat.cast_add_one, div_mul_eq_mul_div, heavyWeight_mul_heavyCount,
+    div_eq_inv_mul]
+  ring
 
 theorem hasLLogLMoment_heavyLaw : HasLLogLMoment heavyLaw := by
   refine ⟨hasFirstMoment_heavyLaw, fun s => ?_⟩
@@ -2200,7 +2382,7 @@ theorem hasLLogLMoment_heavyLaw : HasLLogLMoment heavyLaw := by
     (fun m => mul_nonneg (div_nonneg (heavyWeight_nonneg m) heavyNorm_pos.le) (hg_nn _))
     (fun m => ?_) hdom
   have hsize : offspringSize (heavyVec m) = 2 * (heavyCount m : ℝ) := by
-    simp [offspringSize, heavyVec, Fin.sum_univ_two, two_mul]
+    simp [offspringSize, two_mul]
   have hc_ge2 : (2 : ℝ) ≤ (heavyCount m : ℝ) := by exact_mod_cast two_le_heavyCount m
   have hsize_ge1 : 1 ≤ offspringSize (heavyVec m) := by linarith
   -- Bound `2 * heavyCount m ≤ 2 ^ (6 * (m + 1))` using `m + 1 ≤ 2 ^ (m + 1)`
@@ -2246,7 +2428,7 @@ theorem not_hasSecondMoment_heavyLaw : ¬ HasSecondMoment heavyLaw := by
   have hge : ∀ m : ℕ, 2 / heavyNorm ≤ (heavyWeight m / heavyNorm) * (heavyVec m 0 : ℝ) ^ 2 := by
     intro m
     have hc_eq : (heavyVec m 0 : ℝ) = ((m : ℝ) + 1) ^ 4 * (2 : ℝ) ^ (m + 1) := by
-      simp [heavyVec, heavyCount]
+      simp [heavyCount]
     have hm1_ne : (m : ℝ) + 1 ≠ 0 := by positivity
     have h2m_ne : (2 : ℝ) ^ (m + 1) ≠ 0 := by positivity
     have hval : (heavyWeight m / heavyNorm) * (heavyVec m 0 : ℝ) ^ 2 =
@@ -2293,37 +2475,48 @@ theorem one_lt_heavyPerronRoot : 1 < heavyPerronRoot := by
   unfold heavyPerronRoot
   linarith
 
-theorem isPrimitive_and_perron_heavyLaw :
-    (offspringMean heavyLaw).IsPrimitive ∧
-      (offspringMean heavyLaw).IsPerronTriple heavyPerronRoot ![1, 1] ![1 / 2, 1 / 2] := by
-  set μ := ∫ c, (c 0 : ℝ) ∂(heavyLaw 0).toMeasure
-  have hμ_pos : 0 < μ := by
+theorem offspringMean_heavyLaw :
+    let μ := ∫ c, (c 0 : ℝ) ∂(heavyLaw 0).toMeasure
+    offspringMean heavyLaw = !![μ, μ; μ, μ] := by
+  intro μ
+  have h10 : ∫ c, (c 1 : ℝ) ∂(PMF.map heavyVec heavyIndexPMF).toMeasure =
+      ∫ c, (c 0 : ℝ) ∂(PMF.map heavyVec heavyIndexPMF).toMeasure := by
+    have hmap : (PMF.map heavyVec heavyIndexPMF).toMeasure =
+        Measure.map heavyVec heavyIndexPMF.toMeasure :=
+      (PMF.toMeasure_map heavyVec heavyIndexPMF
+        (Measurable.of_discrete : Measurable heavyVec)).symm
+    rw [hmap, integral_map (Measurable.of_discrete : Measurable heavyVec).aemeasurable
+      Measurable.of_discrete.aestronglyMeasurable,
+      integral_map (Measurable.of_discrete : Measurable heavyVec).aemeasurable
+        Measurable.of_discrete.aestronglyMeasurable]
+    rfl
+  ext s t
+  fin_cases s <;> fin_cases t <;> simp [offspringMean, heavyLaw, μ, h10]
+
+theorem isPrimitive_heavyLaw : (offspringMean heavyLaw).IsPrimitive := by
+  have hμ_pos : 0 < ∫ c, (c 0 : ℝ) ∂(heavyLaw 0).toMeasure := by
     have := one_lt_heavyPerronRoot
     unfold heavyPerronRoot at this
     linarith
-  have hM : offspringMean heavyLaw = !![μ, μ; μ, μ] := by
-    have h10 : ∫ c, (c 1 : ℝ) ∂(PMF.map heavyVec heavyIndexPMF).toMeasure =
-        ∫ c, (c 0 : ℝ) ∂(PMF.map heavyVec heavyIndexPMF).toMeasure := by
-      have hmap : (PMF.map heavyVec heavyIndexPMF).toMeasure =
-          Measure.map heavyVec heavyIndexPMF.toMeasure :=
-        (PMF.toMeasure_map heavyVec heavyIndexPMF
-          (Measurable.of_discrete : Measurable heavyVec)).symm
-      rw [hmap, integral_map (Measurable.of_discrete : Measurable heavyVec).aemeasurable
-        Measurable.of_discrete.aestronglyMeasurable,
-        integral_map (Measurable.of_discrete : Measurable heavyVec).aemeasurable
-          Measurable.of_discrete.aestronglyMeasurable]
-      rfl
-    ext s t
-    fin_cases s <;> fin_cases t <;> simp [offspringMean, heavyLaw, μ, h10]
-  rw [hM]
-  refine ⟨⟨fun i j => by fin_cases i <;> fin_cases j <;> simp [hμ_pos.le],
-    1, one_pos, fun i j => by fin_cases i <;> fin_cases j <;> simp [hμ_pos]⟩,
-    ⟨one_lt_heavyPerronRoot.trans' zero_lt_one,
-      fun i => by fin_cases i <;> norm_num,
-      fun i => by fin_cases i <;> norm_num, ?_, ?_, ?_⟩⟩
-  · ext i; fin_cases i <;> simp [mulVec, dotProduct, Fin.sum_univ_two, heavyPerronRoot, μ] <;> ring
-  · ext i; fin_cases i <;> simp [vecMul, dotProduct, Fin.sum_univ_two, heavyPerronRoot, μ] <;> ring
+  rw [offspringMean_heavyLaw]
+  exact ⟨fun i j => by fin_cases i <;> fin_cases j <;> simp [hμ_pos.le],
+    1, one_pos, fun i j => by fin_cases i <;> fin_cases j <;> simp [hμ_pos]⟩
+
+theorem isPerronTriple_heavyLaw :
+    (offspringMean heavyLaw).IsPerronTriple heavyPerronRoot ![1, 1] ![1 / 2, 1 / 2] := by
+  rw [offspringMean_heavyLaw]
+  refine ⟨one_lt_heavyPerronRoot.trans' zero_lt_one,
+    fun i => by fin_cases i <;> norm_num,
+    fun i => by fin_cases i <;> norm_num, ?_, ?_, ?_⟩
+  · ext i; fin_cases i <;> simp [mulVec, dotProduct, Fin.sum_univ_two, heavyPerronRoot] <;> ring
+  · ext i; fin_cases i <;> simp [vecMul, dotProduct, Fin.sum_univ_two, heavyPerronRoot] <;> ring
   · simp [dotProduct, Fin.sum_univ_two]; norm_num
+
+/-- Compatibility pair for downstream `SOA.Selection.TimelessDAG` callers. -/
+theorem isPrimitive_and_perron_heavyLaw :
+    (offspringMean heavyLaw).IsPrimitive ∧
+      (offspringMean heavyLaw).IsPerronTriple heavyPerronRoot ![1, 1] ![1 / 2, 1 / 2] :=
+  ⟨isPrimitive_heavyLaw, isPerronTriple_heavyLaw⟩
 
 /-- **Unconditional Infinite-Variance $L \log L$ Kesten–Stigum Witness**:
 `heavyLaw` satisfies `HasLLogLMoment` yet has **infinite second moments** (`¬ HasSecondMoment`),
@@ -2349,7 +2542,8 @@ theorem llogL_infinite_variance_witness :
   have hL := hasLLogLMoment_heavyLaw
   have hnot2 := not_hasSecondMoment_heavyLaw
   have hr := one_lt_heavyPerronRoot
-  obtain ⟨hprim, htr⟩ := isPrimitive_and_perron_heavyLaw
+  have hprim := isPrimitive_heavyLaw
+  have htr := isPerronTriple_heavyLaw
   have hz_ne : (Pi.single (0 : Fin 2) 1 : Fin 2 → ℕ) ≠ 0 := fun h => by simpa using congrFun h 0
   have hmean1 : ∫ ω, perronLimit (gwZ (Pi.single (0 : Fin 2) 1)) (gwFiltration (Fin 2))
       (gwMeasure heavyLaw) heavyPerronRoot ![1, 1] ω ∂(gwMeasure heavyLaw) = 1 := by

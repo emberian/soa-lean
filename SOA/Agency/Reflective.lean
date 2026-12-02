@@ -13,7 +13,7 @@ grain-of-truth development:
 
 1. `SOA.Topology.Brouwer`: combinatorial Kuhn–Sperner parity lemma, `m`-dimensional Brouwer
    fixed-point theorem on `[0, 1]^m` and finite products, and continuous probability-simplex
-   retraction (Mathlib-only, re-exported into `SOA.Agency` below).
+   retraction (Mathlib-only).
 2. `SOA.Agency.Nash`: finite `n`-player normal-form games and Nash's (1951) mixed-strategy
    equilibrium existence theorem (`exists_nashEquilibrium`).
 3. `SOA.Agency.ReflectiveOracle`: probabilistic oracle machines, Fallenstein–Taylor reflective
@@ -35,42 +35,11 @@ grain-of-truth development:
 * D. Kusum, *Solomonoff Induction with Reflective Oracles*, arXiv:2611.14454 (2026).
 -/
 
-namespace SOA.Agency
-
-export SOA.Topology (
-  even_card_of_involution
-  IsLocalDoor
-  card_localDoor_eq_one_of_surjective
-  even_card_localDoor_of_not_surjective
-  KuhnSimplex
-  kuhnVert
-  IsKuhnLabeling
-  IsPanchromatic
-  IsKuhnDoor
-  IsInteriorFacet
-  shiftFwd
-  shiftBwd
-  kuhnNeighbor
-  restrictKuhnLabeling
-  liftPermTop
-  odd_card_panchromatic_kuhnSimplex
-  exists_panchromatic_kuhnSimplex
-  gridToCube
-  exists_fixedPoint_iccCube
-  exists_fixedPoint_pi_icc
-  cubeToSimplex
-  continuous_cubeToSimplex
-  sum_cubeToSimplex
-  cubeToSimplex_retract
-)
-
-end SOA.Agency
-
 /-! ## Axiom Verification on Headline Results -/
 
-#print axioms SOA.Agency.odd_card_panchromatic_kuhnSimplex
-#print axioms SOA.Agency.exists_fixedPoint_iccCube
-#print axioms SOA.Agency.exists_fixedPoint_pi_icc
+#print axioms SOA.Topology.odd_card_panchromatic_kuhnSimplex
+#print axioms SOA.Topology.exists_fixedPoint_iccCube
+#print axioms SOA.Topology.exists_fixedPoint_pi_icc
 #print axioms SOA.Agency.no_deterministic_reflective_oracle
 #print axioms SOA.Agency.reflective_liar_eq_half
 #print axioms SOA.Agency.exists_reflectiveOracleOn_extending
