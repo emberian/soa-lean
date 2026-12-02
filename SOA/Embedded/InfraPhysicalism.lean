@@ -47,16 +47,16 @@ that unit-sum normalization `m(univ) + b = 1` is preserved identically.
   crisp constant-shift equivariance, Nirvāṇa invariance `H.eval (const 1) = 1`, and sharpness test
   showing non-crisp Nirvāṇa states violate full constant-shift equivariance.
 * `InfraDist.eval_eq_iInf_dualPenalty`, `InfraDist.dualPenalty_singleton_eq`,
-  `InfraDist.dualPenalty_closed_epigraph`: exact Legendre–Fenchel biconjugate representation
-  `H.eval f = ⨅ μ : FiniteMeasure X, (∫ f dμ + H.dualPenalty μ)`, exact offset recovery on singletons, and
-  lower-semicontinuous epigraph closedness under bounded-measurable convergence.
+  `InfraDist.dualPenalty_closed_epigraph` recover an existing lower envelope from its dual penalty,
+  identify the singleton offset, and prove closure of real penalty sublevels under convergence
+  on bounded measurable tests. The finite-state converses are in `SOA.Embedded.InfraRepresentation`.
 * `Bridge.transform_isUnitSum`, `Bridge.nirvana_invariant`, `Bridge.eval_transform_eq`: unit-sum
   preservation, Nirvāṇa invariance, and the fundamental identity
   `(B.transform H G π).eval u = H.eval (B.payoff G π u)`.
 * `dominance_without_locator_cost`, `loss_bridgeTransform_universalInfraPrior`,
-  `cartesian_locator_penalty_contrast`: universal infra-prior dominance with **zero bridge/locator
-  complexity penalty** (`2^{-KP(i_true)}` independent of subsystem count `2^L`), contrasted with the
-  inevitable `≤ 2^{-L}` Kraft pigeonhole penalty of Cartesian `(law, locator)` codes.
+  `cartesian_locator_penalty_contrast` bound transformed component contributions by their mixture
+  for a fixed bridge, computation and policy. For a joint law–locator prefix machine, at least one
+  of the `2^L` locators paired with a fixed law has weight at most `2^{-L}`.
 * `zero_copies_zero_leverage`, `existence_weighted_leverage`, `pumping_zero_leverage`,
   `stochastic_spam_leverage_decay`: decision leverage scales
   with the probability that `G` exists rather than copy multiplicity; exhaustive Bubble-Chamber copy
@@ -302,7 +302,7 @@ def IsCrisp (H : InfraDist X) : Prop :=
 
 /-- An infra-measure is **grounded** if `⨅ p ∈ H.carrier, p.b = 0`. -/
 def IsGrounded (H : InfraDist X) : Prop :=
-  ⨅ p : H.carrier, p.1.b = 0
+  (⨅ p : H.carrier, p.1.b) = 0
 
 /-- An infra-measure is **unit-sum normalized** (Kosoy–Appel `a`-infradistribution with `a = 1`)
 if every `(m, b)` in its carrier satisfies `m.real univ + b = 1`, equivalently `p.eval 1 = 1`. -/
@@ -379,7 +379,7 @@ theorem nirvana_not_shift_equivariant (X : Type*) [MeasurableSpace X] :
   · simp
   · simp
 
-/-! ### Lower-semicontinuous Legendre–Fenchel representation over credal `(m, b)` pairs -/
+/-! ### Dual penalties of a given lower envelope -/
 
 /-- The least extended-real offset making integration against `μ` dominate the lower expectation. -/
 noncomputable def dualPenalty (H : InfraDist X) (μ : Measure X) [IsFiniteMeasure μ] : EReal :=
@@ -406,8 +406,10 @@ theorem dualPenalty_le_offset (H : InfraDist X) {p : InfraPair X} (hp : p ∈ H.
     H.dualPenalty p.m ≤ p.b :=
   (H.dualPenalty_le_iff _ _).2 fun _ hf => sub_le_iff_le_add'.2 (H.eval_le_of_mem hp hf)
 
-/-- Fenchel biconjugation over all finite measures. A carrier point supplies an affine
-majorant, while every test payoff supplies the reverse inequality for every measure. -/
+/-- Recover the evaluation of an existing infra-measure from its dual penalty. Each carrier
+point supplies an affine majorant. Each test payoff gives a lower bound on every dual penalty.
+The finite-state Hahn–Banach converses for an independently specified functional appear in
+`SOA.Embedded.InfraRepresentation`. -/
 theorem eval_eq_iInf_dualPenalty (H : InfraDist X) {f : X → ℝ} (hf : BoundedMeasurable f) :
     (H.eval f : EReal) = ⨅ μ : FiniteMeasure X, ((∫ x, f x ∂(μ : Measure X) : ℝ) : EReal) +
       H.dualPenalty μ := by
@@ -888,19 +890,16 @@ theorem nirvana_invariant {H : InfraMeasure PhysState} (hU : H.IsUnitSum)
 
 end Bridge
 
-/-! ### Headline Theorem 1: Zero Bridge-Complexity Penalty vs. Cartesian Locator Tax -/
+/-! ### Transformed mixture bounds and weights of joint law–locator codes -/
 
 section ZeroBridgeComplexityPenalty
 
 variable {LawIdx : Type} [Primcodable LawIdx]
   {PhysState Comp Inp Out : Type*} [MeasurableSpace PhysState]
 
-/-- **Zero Bridge-Complexity Penalty (`dominance_without_locator_cost`)**:
-For any `[0, 1]`-valued world utility `u`, prefix machine `V : PrefixMachine LawIdx`, and family of
-unit-sum physical infra-hypotheses `Φ : LawIdx → InfraMeasure PhysState`, the universal infra-prior
-`universalInfraPrior V Φ hU` dominates every candidate law `i_true` after `Bridge.transform` with weight
-`(twoPowNeg (V.KP i_true)).toReal = 2^{-KP(i_true)}` — **paying zero bits to locate the agent inside
-the world**, regardless of how many `2^L` physical subsystems `PhysState` contains! -/
+/-- For a fixed bridge, computation and policy, the transformed mixture dominates each
+transformed component on utilities in `[0,1]`. Its coefficient is the prefix weight of the law
+index in `V`. The bridge, computation and policy are supplied as parameters. -/
 theorem dominance_without_locator_cost
     (B : Bridge PhysState Comp Inp Out)
     (V : PrefixMachine LawIdx) {Φ : LawIdx → InfraMeasure PhysState}
@@ -931,9 +930,8 @@ theorem dominance_without_locator_cost
   change kpWeight V i_true * (Φ i_true).eval (B.payoff G π u) ≤ _
   linarith
 
-/-- **Exact Loss Decomposition Under `universalInfraPrior`**:
-Because Nirvāṇa utility is `1`, Kraft slack cancels out of `1 - eval`, giving exact countable loss
-decomposition `1 - eval_prior = ∑' i, 2^{-KP(i)} * (1 - eval_i)` and single-law regret bound. -/
+/-- With unit-sum components and unit Nirvāṇa payoff, Kraft slack cancels from the
+mixture loss `1 - eval`. Each weighted component loss is bounded by their sum. -/
 theorem loss_bridgeTransform_universalInfraPrior
     (B : Bridge PhysState Comp Inp Out)
     (V : PrefixMachine LawIdx) {Φ : LawIdx → InfraMeasure PhysState}
@@ -982,11 +980,9 @@ theorem loss_bridgeTransform_universalInfraPrior
   exact hsum_loss.le_tsum i_true fun i _ =>
     mul_nonneg (kpWeight_nonneg V i) (hloss_nonneg i)
 
-/-- **Contrast Theorem (`cartesian_locator_penalty_contrast`)**:
-Any Cartesian hypothesis prior `V_cart : PrefixMachine (LawIdx × Fin (2 ^ L))` that must jointly
-encode the physical law `i_true` AND an explicit observer/subsystem locator `loc ∈ Fin (2 ^ L)` is
-forced by Kraft's inequality to assign weight `≤ 2^{-L}` to at least one physical location, whereas
-`dominance_without_locator_cost` achieves `L`-independent weight `2^{-KP(i_true)}`. -/
+/-- Fix a law in a joint prefix machine for laws and `2^L` locators. Kraft's inequality
+bounds the total weight, so at least one locator paired with that law has weight at most
+`2^{-L}`. The witness can depend on the law and the machine. -/
 theorem cartesian_locator_penalty_contrast
     (L : ℕ) (V_cart : PrefixMachine (LawIdx × Fin (2 ^ L))) (i_true : LawIdx) :
     ∃ loc : Fin (2 ^ L), (twoPowNeg (V_cart.KP (i_true, loc))).toReal ≤ (2⁻¹ : ℝ) ^ L := by

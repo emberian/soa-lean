@@ -22,6 +22,7 @@ jobs:
           set -o pipefail
           lake build 2>&1 | tee build.log
           ! grep -n "declaration uses 'sorry'\|declaration uses \`sorry\`" build.log
-      - name: no new axioms
+      - name: no new axioms or native_decide
         run: |
-          ! grep -rnE '^\s*axiom ' SOA.lean SOA/
+          ! grep -rnE '^\s*((private|protected|public)\s+)?axiom\b' SOA.lean SOA/
+          ! grep -rnE '\bnative_decide\b' SOA.lean SOA/

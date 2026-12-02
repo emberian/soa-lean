@@ -2,8 +2,6 @@ import SOA.Solomonoff.Search.CodeSpace
 import SOA.Bounded.Dist
 import SOA.Selection.SpeedPrior
 import SOA.Solomonoff.Prefix.DescriptionCount
-import SOA.Solomonoff.Search.Levin
-import SOA.Solomonoff.Tactic
 
 set_option autoImplicit false
 
@@ -27,9 +25,7 @@ latching dynamics:
    decouples compressed world-model discovery (`vSpore`, fuel `T_spore`) from local parameter
    compatibility verification (`vCompat`, fuel `T_verify`). The two Levin bounds add
    (`cegis_cost_lt_add`). Length and evolution-time lower bounds on every successful forward
-   candidate give a product lower bound (`path_locked_searchCost_ge`). On the explicit doubling
-   family, `cegis_exponential_separation` bounds local cost above by a polynomial and forward
-   cost below by an exponential on the same paired input.
+   candidate give a product lower bound (`path_locked_searchCost_ge`).
 3. **Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover**:
    `ofPartrecCode` constructs genuine `Nat.Partrec.Code.evaln`-backed monotone `Selection.Explanation`s
    (replacing `Explanation.ofTime`), and `physics_takeover_kt` / `physics_takeover_speedPrior`
@@ -43,6 +39,16 @@ latching dynamics:
    (`consequencer_tv_separation`), and Pinsker mutual-information retention
    `I(B_0 ; B_k) ≥ (2 / log 2) ((1 - ε)^k - 1 / |Latch|)^2` (`consequencer_mutualInfo_ge`), with
    concrete 4-state/2-latch non-vacuity and `ε = 1/2` zero-information sharpness witnesses.
+
+## References
+
+* L. A. Levin, *Universal sequential search problems*, Problems of Information Transmission 9 (1973).
+* J. Schmidhuber, *The speed prior: a new simplicity measure yielding near-optimal computable
+  predictions*, COLT 2002, LNAI 2375, 216–228. [DOI](https://doi.org/10.1007/3-540-45435-7_15)
+* J. Schmidhuber, *Algorithmic theories of everything* (2000).
+  [arXiv:quant-ph/0011122](https://arxiv.org/abs/quant-ph/0011122)
+* P. Gács, *Lecture notes on descriptional complexity and randomness* (2021), Theorem 1.7.1.
+  [arXiv:2105.04704](https://arxiv.org/abs/2105.04704)
 -/
 
 namespace SOA.Bounded
@@ -143,7 +149,7 @@ theorem basinMass_univPrefix_bool_strict :
 
 end Basins
 
-/-! ### 2. Two-Stage Levin Bounds, Historical Path-Locking, and the Doubling Example -/
+/-! ### 2. Two-Stage Levin Bounds and Historical Path-Locking -/
 
 /-- **Two-stage Spore-First CEGIS Search** over `Nat.Partrec.Code`:
 Stage 1 runs `levinSearch vSpore z` to synthesize a verified compressed world-model ("spore") `w`;
@@ -274,170 +280,6 @@ theorem path_locked_searchCost_ge {v : Code} {z L m : ℕ} (hL : 1 ≤ L)
   rw [Nat.clog_pow 2 m (by norm_num)] at hkt
   have hsc := two_pow_sub_one_le_searchCost_gamma (k := L + m) (by omega) hkt hne
   rwa [show L + m - 1 = (L - 1) + m by omega, pow_add] at hsc
-
-/-- A verifier that demands a large materialized answer incurs a fuel lower bound
-independently of how it checks the answer. -/
-theorem two_pow_le_searchCost_of_output_ge {v : Code} {z m : ℕ}
-    (hsol : ∃ y, 0 ∈ Code.eval v (Nat.pair z y))
-    (hsize : ∀ y, 0 ∈ Code.eval v (Nat.pair z y) → 2 ^ m ≤ y) :
-    2 ^ m ≤ searchCost gamma (codeTask v z) := by
-  apply (one_mul (2 ^ m)) ▸ path_locked_searchCost_ge (L := 1) le_rfl (codeTask_solvable_iff.mpr hsol)
-  · intro n _ _; unfold gammaLen; omega
-  · intro y b h
-    exact (hsize y (Code.evaln_sound h)).trans ((Nat.right_le_pair z y).trans (Code.evaln_bound h).le)
-
-/-- A diagonal pair ends a square shell in the natural-number pairing. -/
-private theorem succ_pair_diag (a : ℕ) : Nat.pair a a + 1 = Nat.pair 0 (a + 1) := by
-  simp [Nat.pair]
-  ring
-
-private theorem unpair_succ_pair_left_eq_zero {a b : ℕ} :
-    (Nat.pair a b + 1).unpair.1 = 0 ↔ a = b := by
-  constructor
-  · intro h
-    have he := Nat.pair_unpair (Nat.pair a b + 1)
-    rw [h] at he
-    cases hk : (Nat.pair a b + 1).unpair.2 with
-    | zero => rw [hk] at he; contradiction
-    | succ k =>
-      rw [hk, ← succ_pair_diag, Nat.succ_inj, Nat.pair_eq_pair] at he
-      exact he.1.symm.trans he.2
-  · rintro rfl
-    simp [succ_pair_diag]
-
-/-- Check the graph of a program using the boundary between successive square
-shells. The only operations beyond the program itself are projections, pairing
-and successor. -/
-private def outputVerifier (p : Code) : Code :=
-  .comp (.comp .left .succ) (.pair (.comp p .left) .right)
-
-private theorem evaln_outputVerifier {p : Code} {u v y t : ℕ}
-    (hp : Code.evaln t p u = some v) (hu : Nat.pair u y < t) (hv : Nat.pair v y + 1 < t) :
-    Code.evaln t (outputVerifier p) (Nat.pair u y) = some (Nat.pair v y + 1).unpair.1 := by
-  cases t with
-  | zero => omega
-  | succ k =>
-    simp [outputVerifier, Code.evaln, Seq.seq, hp, show Nat.pair u y ≤ k by omega,
-      show Nat.pair v y ≤ k by omega, show Nat.pair v y + 1 ≤ k by omega]
-
-private theorem outputVerifier_spec {p : Code} {u v : ℕ} (hp : v ∈ p.eval u) (y : ℕ) :
-    0 ∈ (outputVerifier p).eval (Nat.pair u y) ↔ y = v := by
-  obtain ⟨k, hk⟩ := Code.evaln_complete.mp hp
-  let t := max k (max (Nat.pair u y + 1) (Nat.pair v y + 2))
-  have h := evaln_outputVerifier (t := t) (Code.evaln_mono (le_max_left ..) hk)
-    (by dsimp [t]; omega : Nat.pair u y < t) (by dsimp [t]; omega)
-  rw [Part.eq_some_iff.mpr (Code.evaln_sound h), Part.mem_some_iff, eq_comm,
-    unpair_succ_pair_left_eq_zero, eq_comm]
-
-/-- Pay the same fuel for producing and checking the answer. In addition to the
-candidate's own fuel, the checker only needs room for the input and diagonal pairs. -/
-private theorem searchCost_outputVerifier_lt {p : Code} {u v t : ℕ}
-    (hp : Code.evaln t p u = some v) (hu : Nat.pair u v < t) (hv : Nat.pair v v + 1 < t) :
-    searchCost gamma (codeTask (outputVerifier p) u) < 4 * 2 ^ gammaLen (encode p) * t := by
-  have h := evaln_outputVerifier hp hu hv
-  rw [unpair_succ_pair_left_eq_zero.mpr rfl] at h
-  exact levin_codeTask (n := encode p) ⟨v, by simpa using hp, h⟩ (by omega)
-
-private theorem pair_lt_sq_of_lt {a b B : ℕ} (ha : a < B) (hb : b < B) :
-    Nat.pair a b < B ^ 2 :=
-  (Nat.pair_lt_max_add_one_sq a b).trans_le (Nat.pow_le_pow_left (by omega) _)
-
-private theorem evaln_succ_projections {a b t : ℕ} (ht : Nat.pair a b < t) :
-    Code.evaln t (.comp .succ .left) (Nat.pair a b) = some (a + 1) ∧
-      Code.evaln t (.comp .succ .right) (Nat.pair a b) = some (b + 1) := by
-  cases t with
-  | zero => omega
-  | succ k =>
-    have h : Nat.pair a b ≤ k := Nat.lt_succ_iff.mp ht
-    simp [Code.evaln, h, (Nat.left_le_pair a b).trans h, (Nat.right_le_pair a b).trans h]
-
-/-- A fixed coefficient and shift preserve the eventual domination of a polynomial
-by the exponential on natural numbers. -/
-private theorem eventually_mul_add_pow_lt_two_pow (C a d : ℕ) :
-    ∀ᶠ m : ℕ in atTop, C * (a + m) ^ d < 2 ^ m := by
-  let D := C * 2 ^ d
-  have hlim := (tendsto_pow_const_div_const_pow_of_one_lt d (r := 2) (by norm_num)).const_mul (D : ℝ)
-  rw [mul_zero] at hlim
-  filter_upwards [eventually_ge_atTop a, hlim.eventually_lt_const zero_lt_one] with m hm h
-  have h' : D * m ^ d < 2 ^ m := by
-    rw [← mul_div_assoc] at h
-    exact_mod_cast (div_lt_one (by positivity : (0 : ℝ) < 2 ^ m)).mp h
-  calc C * (a + m) ^ d ≤ C * (2 * m) ^ d := by gcongr; omega
-       _ = D * m ^ d := by rw [mul_pow, ← mul_assoc]
-       _ < _ := h'
-
-/-- Three nested pairs suffice to present the instance and the two local
-certificates. Each pairing squares the numerical register bound. -/
-private theorem cegisCost_successors_lt :
-    ∃ C : ℕ, ∀ z m, cegisCost (outputVerifier (.comp .succ .left))
-      (outputVerifier (.comp .succ .right)) (Nat.pair z m) (z + 1) < C * (z + m + 4) ^ 8 := by
-  let weight (p : Code) := 4 * 2 ^ gammaLen (encode p)
-  refine ⟨weight (.comp .succ .left) + weight (.comp .succ .right), fun z m => ?_⟩
-  let B := z + m + 4
-  let u := Nat.pair z m
-  let uw := Nat.pair u (z + 1)
-  have hB : 1 ≤ B := by dsimp [B]; omega
-  have grow {i j : ℕ} (h : i ≤ j) := pow_le_pow_right₀ hB h
-  have hu : u < B ^ 2 := pair_lt_sq_of_lt (by dsimp [B]; omega) (by dsimp [B]; omega)
-  have hw : z + 1 < B := by dsimp [B]; omega
-  have hθ : z + 2 < B := by dsimp [B]; omega
-  have hstep : uw < B ^ 4 := by
-    simpa only [← pow_mul] using pair_lt_sq_of_lt hu (hw.trans_le (le_self_pow₀ hB (by decide : 2 ≠ 0)))
-  have hcompat : Nat.pair uw (z + 2) < B ^ 8 := by
-    simpa only [← pow_mul] using pair_lt_sq_of_lt hstep (hθ.trans_le (le_self_pow₀ hB (by decide : 4 ≠ 0)))
-  have diag {v : ℕ} (hv : v + 1 < B) : Nat.pair v v + 1 < B ^ 8 :=
-    (succ_pair_diag v) ▸ (pair_lt_sq_of_lt (by omega : 0 < B) hv).trans_le (grow (by decide : 2 ≤ 8))
-  have hp := (evaln_succ_projections (hu.trans_le (grow (by decide : 2 ≤ 8)))).1
-  have hq := (evaln_succ_projections (hstep.trans_le (grow (by decide : 4 ≤ 8)))).2
-  rw [add_mul]
-  exact Nat.add_lt_add (searchCost_outputVerifier_lt hp (hstep.trans_le (grow (by decide))) (diag hθ))
-    (searchCost_outputVerifier_lt hq hcompat (diag (by dsimp [B]; omega)))
-
-/-- On the same instance `pair z m`, the local certificates are the initial state
-`w = z + 1` and its successor `θ = w + 1`. The forward certificate materializes
-the state after `m` doublings of `θ`. Two fixed candidate programs give a joint
-polynomial Levin bound for local search. The forward verifier costs at least
-`2 ^ m` in the numeric-input fuel model of `Code.evaln`. -/
-theorem cegis_exponential_separation :
-    ∃ (localStep compat forward : Code) (C : ℕ),
-      (∀ z m w, 0 ∈ localStep.eval (Nat.pair (Nat.pair z m) w) ↔ w = z + 1) ∧
-      (∀ u w θ, 0 ∈ compat.eval (Nat.pair (Nat.pair u w) θ) ↔ θ = w + 1) ∧
-      (∀ z m y, 0 ∈ forward.eval (Nat.pair (Nat.pair z m) y) ↔ y = (2 * ·)^[m] (z + 2)) ∧
-      (∀ z m, (z + 1, z + 2) ∈ cegisSearch localStep compat (Nat.pair z m) ∧
-        cegisCost localStep compat (Nat.pair z m) (z + 1) < C * (z + m + 4) ^ 8 ∧
-        2 ^ m ≤ searchCost gamma (codeTask forward (Nat.pair z m))) ∧
-      ∀ z, ∀ᶠ m in atTop, C * (z + m + 4) ^ 8 < 2 ^ m ∧
-        cegisCost localStep compat (Nat.pair z m) (z + 1) <
-          searchCost gamma (codeTask forward (Nat.pair z m)) := by
-  let p := Code.comp .succ .left
-  let q := Code.comp .succ .right
-  have hs (z m w : ℕ) : 0 ∈ (outputVerifier p).eval (Nat.pair (Nat.pair z m) w) ↔ w = z + 1 :=
-    outputVerifier_spec (Code.evaln_sound (evaln_succ_projections (Nat.lt_succ_self _)).1) w
-  have hc (u w θ : ℕ) : 0 ∈ (outputVerifier q).eval (Nat.pair (Nat.pair u w) θ) ↔ θ = w + 1 :=
-    outputVerifier_spec (Code.evaln_sound (evaln_succ_projections (Nat.lt_succ_self _)).2) θ
-  let terminal (i : ℕ) := 2 ^ i.unpair.2 * (i.unpair.1 + 2)
-  have hterminal : Computable terminal := by computable_tac
-  obtain ⟨f, hf⟩ := Code.exists_code.1 (Partrec.nat_iff.1 hterminal.partrec)
-  let forward := outputVerifier f
-  have hf' (z m y : ℕ) : 0 ∈ forward.eval (Nat.pair (Nat.pair z m) y) ↔ y = 2 ^ m * (z + 2) := by
-    simpa [terminal] using outputVerifier_spec (Part.eq_some_iff.mp (congrFun hf (Nat.pair z m))) y
-  obtain ⟨C, upper⟩ := cegisCost_successors_lt
-  have lower (z m : ℕ) : 2 ^ m ≤ searchCost gamma (codeTask forward (Nat.pair z m)) := by
-    apply two_pow_le_searchCost_of_output_ge ⟨_, (hf' z m _).mpr rfl⟩
-    intro y hy
-    rw [(hf' z m y).mp hy]
-    exact Nat.le_mul_of_pos_right _ (by omega)
-  refine ⟨_, _, forward, C, hs, hc, by simpa [mul_left_iterate_apply] using hf', fun z m =>
-    ⟨?_, upper z m, lower z m⟩, ?_⟩
-  · have hdom := cegisSearch_dom_of_complete (vCompat := outputVerifier q)
-      ⟨z + 1, (hs z m _).mpr rfl⟩ (fun w _ => ⟨w + 1, (hc (Nat.pair z m) w _).mpr rfl⟩)
-    obtain ⟨⟨w, θ⟩, h⟩ := Part.dom_iff_mem.mp hdom
-    obtain ⟨hw, hθ⟩ := cegisSearch_sound h
-    simpa [(hc (Nat.pair z m) w θ).mp hθ, (hs z m w).mp hw] using h
-  · intro z
-    filter_upwards [eventually_mul_add_pow_lt_two_pow C (z + 4) 8] with m hm
-    have h : C * (z + m + 4) ^ 8 < 2 ^ m := by simpa [Nat.add_right_comm] using hm
-    exact ⟨h, (upper z m).trans (h.trans_le (lower z m))⟩
 
 /-! ### 3. Real `Code.evaln` Stream Explanations & Asymptotic Physics Takeover -/
 
@@ -902,7 +744,6 @@ end SOA.Bounded
 #print axioms SOA.Bounded.cegis_cost_lt_add
 #print axioms SOA.Bounded.path_locked_kt_lower_bound
 #print axioms SOA.Bounded.path_locked_searchCost_ge
-#print axioms SOA.Bounded.cegis_exponential_separation
 #print axioms SOA.Bounded.mixS_ofPartrecCode_le
 #print axioms SOA.Bounded.produces_ofPartrecCode_zero
 #print axioms SOA.Bounded.physics_takeover_kt

@@ -10,7 +10,7 @@ account contributes no further holdings. The firm admits new accounts only after
 entry day and funds each by a summable geometric weight.
 -/
 
-open Finset
+open Finset SOA.Solomonoff
 
 namespace SOA.Agency.LogicalInduction
 

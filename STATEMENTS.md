@@ -4332,6 +4332,344 @@ theorem exists_primTrader [Primcodable Atom] {T : ℕ → Trade Atom} (hT : Prim
 ```
 
 
+## `SOA/Agency/LogicalInduction/Bridge.lean`
+
+```lean
+/-- A probability valuation on sentences, respecting every implication entailed at a finite
+deduction stage. In particular equivalent sentences have equal probability. -/
+structure CoherentProbability (D : ℕ → List (Sent Atom)) (μ : Sent Atom → ℝ) : Prop where
+  bounds (s) : μ s ∈ Set.Icc 0 1
+  bot : μ .bot = 0
+  compl (s) : μ (.not s) = 1 - μ s
+  add (s t) : μ (.or s t) + μ (.and s t) = μ s + μ t
+  provable (s) : (∃ n, s ∈ D n) → μ s = 1
+  mono (s t) : (∃ n, ∀ w, IsWorld D n w → s.eval w = true → t.eval w = true) → μ s ≤ μ t
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem CoherentProbability.le_of_provable_imp {μ : Sent Atom → ℝ} (h : CoherentProbability D μ)
+    {s t : Sent Atom} (hp : ∃ n, .imp s t ∈ D n) : μ s ≤ μ t
+```
+
+```lean
+/-- Events that cannot occur together in any world remaining at a finite stage have
+additive probabilities. Iteration gives additivity for finite disjoint families. -/
+theorem CoherentProbability.add_of_disjoint {μ : Sent Atom → ℝ} (h : CoherentProbability D μ)
+    {s t : Sent Atom} (hd : ∃ n, ∀ w, IsWorld D n w → ¬(s.eval w = true ∧ t.eval w = true)) :
+    μ (.or s t) = μ s + μ t
+```
+
+```lean
+/-- Tychonoff compactness for the product of the closed price intervals. -/
+theorem exists_price_clusterPt (hLI : IsLogicalInductor D P) :
+    ∃ μ, ClusterPt μ (map (fun n s => (P n s : ℝ)) atTop)
+```
+
+```lean
+/-- Every cluster point satisfies the probability calculus, even for a deductive process
+that enumerates only a generating set of assertions. -/
+theorem coherentProbability_of_clusterPt (hcons : Consistent D) (hLI : IsLogicalInductor D P)
+    {μ : Sent Atom → ℝ} (hμ : ClusterPt μ (map (fun n s => (P n s : ℝ)) atTop)) :
+    CoherentProbability D μ
+```
+
+```lean
+/-- Every consistent logical inductor has a coherent finitely additive cluster valuation. -/
+theorem exists_coherent_price_clusterPt (hcons : Consistent D) (hLI : IsLogicalInductor D P) :
+    ∃ μ, ClusterPt μ (map (fun n s => (P n s : ℝ)) atTop) ∧ CoherentProbability D μ
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem CoherentProbability.eq_of_equiv {μ : Sent Atom → ℝ} (h : CoherentProbability D μ)
+    {s t : Sent Atom} (he : ∃ n, ∀ w, IsWorld D n w → s.eval w = t.eval w) : μ s = μ t
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem CoherentProbability.top {μ : Sent Atom → ℝ} (h : CoherentProbability D μ) :
+    μ (.not .bot) = 1
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem CoherentProbability.eq_zero_of_disprovable {μ : Sent Atom → ℝ}
+    (h : CoherentProbability D μ) {s : Sent Atom} (hs : ∃ n, .not s ∈ D n) : μ s = 0
+```
+
+```lean
+theorem tendsto_zero_of_disprovable (hcons : Consistent D) (hLI : IsLogicalInductor D P)
+    {s : Sent Atom} (hs : ∃ n, .not s ∈ D n) : Tendsto (fun n => (P n s : ℝ)) atTop (𝓝 0)
+```
+
+```lean
+/-- Every halting oracle-free computation receives asymptotically correct prices for
+its actual output and for every incompatible output. -/
+theorem halting_limit_coherence {P : ℕ → Sent EvalAtom → ℚ} (hLI : IsLogicalInductor D_eval P)
+    {c : Code} {x y : ℕ} (hc : y ∈ c.eval x) :
+    Tendsto (fun n => (P n (.atom (c,x,y)) : ℝ)) atTop (𝓝 1) ∧
+    ∀ z ≠ y, Tendsto (fun n => (P n (.atom (c,x,z)) : ℝ)) atTop (𝓝 0)
+```
+
+```lean
+/-- For a machine that returns a Boolean halt command before requesting a draw, the
+limiting price of its acceptance atom agrees with an oracle reflective on this query at any
+threshold strictly between zero and one.
+The same bounded execution witnesses both the oracle inequality and the deductive trace. -/
+theorem halting_limit_eq_reflective_query {P : ℕ → Sent EvalAtom → ℚ}
+    (hLI : IsLogicalInductor D_eval P) {O : Query → ℝ} {M : Code} {x : ℕ} {b : Bool}
+    {t : RatThresh} (ht0 : 0 < threshVal t) (ht1 : threshVal t < 1)
+    (hO : IsReflectiveOracleOn {⟨M,x,t⟩} O)
+    (hh : encode (OracleCmd.halt b) ∈ M.eval (encode (x, ([] : List Bool)))) :
+    Tendsto (fun n => (P n (.atom (M, encode (x, ([] : List Bool)),
+      encode (OracleCmd.halt true))) : ℝ))
+      atTop (𝓝 (O ⟨M,x,t⟩))
+```
+
+```lean
+/-- A Kleene fixed point commits to the below-half threshold decision about its own day-`day`
+forecast. The canonical market eventually prices the resulting trace. -/
+theorem fixed_day_diagonal_limit (day : ℕ) :
+    let P
+```
+
+```lean
+/-- Even pointwise limits of deterministic answers cannot solve the instantaneous
+reflective liar query. Its reflective probability is exactly one half. -/
+theorem reflective_liar_no_deterministic_limit {O : Query → ℝ} (hO : IsReflectiveOracle O) :
+    O liarQuery = 1/2 ∧ ∀ d : ℕ → Bool,
+      ¬ Tendsto (fun n => ((d n).toNat : ℝ)) atTop (𝓝 (O liarQuery))
+```
+
+```lean
+/-- Eventual decision does not suffice for convergence, even at consecutive dates with
+constant unit weights. A program decides the atom for a geometric block by inspecting the
+mean of the canonical market's forecasts for that very atom throughout the block. -/
+theorem eventually_decided_bias_need_not_tendsto_zero :
+    ∃ φ : ℕ → Sent EvalAtom, Primrec φ ∧
+      (∀ j, ∃ n, decidedAt D_eval (φ j) n = true) ∧
+      ¬ Tendsto (fun n : ℕ => (∑ j ∈ range n,
+        ((((φ j).eval trueVal).toNat : ℚ) - logicalInductor D_eval j (φ j))) / n) atTop (𝓝 0)
+```
+
+```lean
+/-- A unary weight expressible in the continuous arithmetic of the trading language.
+The compiler operates on a price expression and preserves the rest of its operand stack. -/
+structure ExpressibleWeight (Atom : Type) [Primcodable Atom] (w : ℚ → ℚ) where
+  compile : PriceExpr Atom → PriceExpr Atom
+  primrec : Primrec compile
+  produces {e t P x} : Produces e t P x → Produces (compile e) t P (w x)
+  bounds {x} : x ∈ Set.Icc 0 1 → w x ∈ Set.Icc 0 1
+```
+
+```lean
+/-- A constant filter in the unit interval. -/
+def ExpressibleWeight.const (q : ℚ) (hq : q ∈ Set.Icc 0 1) :
+    ExpressibleWeight Atom (fun _ => q) where
+  compile _
+```
+
+```lean
+/-- Use the quoted probability itself as the weight. -/
+def ExpressibleWeight.id : ExpressibleWeight Atom (fun x => x) where
+  compile e
+```
+
+```lean
+/-- Multiply two filters pointwise. -/
+def ExpressibleWeight.mul {w u : ℚ → ℚ} (a : ExpressibleWeight Atom w)
+    (b : ExpressibleWeight Atom u) : ExpressibleWeight Atom (fun x => w x * u x) where
+  compile e
+```
+
+```lean
+/-- Complement a filter within the unit interval. -/
+def ExpressibleWeight.one_sub {w : ℚ → ℚ} (a : ExpressibleWeight Atom w) :
+    ExpressibleWeight Atom (fun x => 1-w x) where
+  compile e
+```
+
+```lean
+/-- Empirical weighted mean through the first `k` observations. -/
+def weightedMean (W x : ℕ → ℚ) (k : ℕ) : ℚ
+```
+
+```lean
+theorem weightedMean_sub (W x y : ℕ → ℚ) (k : ℕ) :
+    weightedMean W (fun i => x i - y i) k = weightedMean W x k - weightedMean W y k
+```
+
+```lean
+theorem weightedMean_const (W : ℕ → ℚ) (c : ℚ) (k : ℕ) (hk : (∑ i ∈ range k, W i) ≠ 0) :
+    weightedMean W (fun _ => c) k = c
+```
+
+```lean
+/-- Recurring unbiasedness for arbitrary primitive recursive sequences of weight expressions
+(Garrabrant et al., Theorem 4.3.6). The block example above shows why recurrence is sharp. -/
+theorem frequently_expressible_weighted_calibration [DecidableEq Atom] (hLI : IsLogicalInductor D P)
+    (hN : StrictMono N) (hcN : Primrec N) (hcφ : Primrec φ) (hcD : Primrec D)
+    {v : Atom → Bool} (hv : ∀ n, IsWorld D n v) (hend : ∀ i, ∃ n, decidedAt D (φ i) n = true)
+    (hc : Primrec weight) (hp : ∀ i t, N i ≤ t → (weight i).Produces t P (W i))
+    (hb : ∀ i, W i ∈ Set.Icc 0 1) (hdiv : Tendsto (fun k => ∑ i ∈ range k, W i) atTop atTop)
+    {ε : ℚ} (hε : 0 < ε) :
+    ∃ᶠ k in atTop, |weightedMean W
+      (fun i => (((φ i).eval v).toNat : ℚ) - P (N i) (φ i)) k| < ε
+```
+
+```lean
+/-- Recurring unbiasedness for continuous weights selected by the market's own prices
+(Garrabrant et al., Theorem 4.3.6). The block example above shows why recurrence is sharp. -/
+theorem frequently_dynamic_weighted_calibration [DecidableEq Atom] (hLI : IsLogicalInductor D P)
+    (hN : StrictMono N) (hcN : Primrec N) (hcφ : Primrec φ) (hcD : Primrec D)
+    {v : Atom → Bool} (hv : ∀ n, IsWorld D n v) (hend : ∀ i, ∃ n, decidedAt D (φ i) n = true)
+    {w : ℚ → ℚ} (hw : ExpressibleWeight Atom w)
+    (hdiv : Tendsto (fun k => ∑ i ∈ range k, w (P (N i) (φ i))) atTop atTop)
+    {ε : ℚ} (hε : 0 < ε) :
+    ∃ᶠ k in atTop, |weightedMean (fun i => w (P (N i) (φ i)))
+      (fun i => (((φ i).eval v).toNat : ℚ) - P (N i) (φ i)) k| < ε
+```
+
+```lean
+/-- Feedback calibration for programs compiled from the sample index and today's date.
+The same weight must be produced on every day from its observation onward. This allows
+compilers to recover a past observation date by a search bounded by the current day. -/
+theorem expressible_dynamic_weighted_calibration.onDay [DecidableEq Atom]
+    (hLI : IsLogicalInductor D P)
+    (hN : StrictMono N) (hr : Primrec₂ fun i t => decide (N i ≤ t)) (hcφ : Primrec φ)
+    (hcD : Primrec D) {v : Atom → Bool} (hv : ∀ n, IsWorld D n v)
+    (hfb : ∀ i, decidedAt D (φ i) (N (i+1)) = true)
+    {prog : ℕ → ℕ → PriceExpr Atom} (hc : Primrec₂ prog)
+    (hp : ∀ i t, N i ≤ t → (prog i t).Produces t P (W i))
+    (hb : ∀ i, W i ∈ Set.Icc 0 1) (hdiv : Tendsto (fun k => ∑ i ∈ range k, W i) atTop atTop) :
+    Tendsto (weightedMean W (fun i => (((φ i).eval v).toNat : ℚ) - P (N i) (φ i)))
+      atTop (𝓝 0)
+```
+
+```lean
+/-- With feedback by the next recognizable date, every expressible sequence of weights
+of divergent mass has limiting weighted bias zero (Garrabrant et al., Theorem 4.3.8). -/
+theorem expressible_dynamic_weighted_calibration [DecidableEq Atom] (hLI : IsLogicalInductor D P)
+    (hN : StrictMono N) (hr : Primrec₂ fun i t => decide (N i ≤ t)) (hcφ : Primrec φ)
+    (hcD : Primrec D) {v : Atom → Bool} (hv : ∀ n, IsWorld D n v)
+    (hfb : ∀ i, decidedAt D (φ i) (N (i+1)) = true)
+    (hc : Primrec weight) (hp : ∀ i t, N i ≤ t → (weight i).Produces t P (W i))
+    (hb : ∀ i, W i ∈ Set.Icc 0 1) (hdiv : Tendsto (fun k => ∑ i ∈ range k, W i) atTop atTop) :
+    Tendsto (weightedMean W (fun i => (((φ i).eval v).toNat : ℚ) - P (N i) (φ i)))
+      atTop (𝓝 0)
+```
+
+```lean
+/-- Next-forecast feedback gives convergence for price-dependent continuous weights
+(Garrabrant et al., Theorem 4.3.8). On day `t` only elapsed dates are reconstructed. -/
+theorem dynamic_weighted_calibration [DecidableEq Atom] (hLI : IsLogicalInductor D P)
+    (hN : StrictMono N) (hcN : Primrec₂ fun i t => decide (N i ≤ t))
+    (hcφ : Primrec φ) (hcD : Primrec D)
+    {v : Atom → Bool} (hv : ∀ n, IsWorld D n v)
+    (hfb : ∀ i, decidedAt D (φ i) (N (i+1)) = true)
+    {w : ℚ → ℚ} (hw : ExpressibleWeight Atom w)
+    (hdiv : Tendsto (fun k => ∑ i ∈ range k, w (P (N i) (φ i))) atTop atTop) :
+    Tendsto (weightedMean (fun i => w (P (N i) (φ i)))
+      (fun i => (((φ i).eval v).toNat : ℚ) - P (N i) (φ i))) atTop (𝓝 0)
+```
+
+```lean
+/-- Trapezoidal price filter with plateau `[a,b]` and linear shoulders of width `δ`. -/
+def trapezoidWeight (a b δ x : ℚ) : ℚ
+```
+
+```lean
+theorem trapezoidWeight_mem_Icc (a b δ x : ℚ) : trapezoidWeight a b δ x ∈ Set.Icc 0 1
+```
+
+```lean
+theorem trapezoidWeight_one {a b δ x : ℚ} (hδ : 0 < δ) (hx : x ∈ Set.Icc a b) :
+    trapezoidWeight a b δ x = 1
+```
+
+```lean
+theorem trapezoidWeight_pos_iff {a b δ x : ℚ} (hδ : 0 < δ) :
+    0 < trapezoidWeight a b δ x ↔ x ∈ Set.Ioo (a-δ) (b+δ)
+```
+
+```lean
+theorem trapezoidWeight_eq_zero_iff {a b δ x : ℚ} (hδ : 0 < δ) :
+    trapezoidWeight a b δ x = 0 ↔ x ∉ Set.Ioo (a-δ) (b+δ)
+```
+
+```lean
+/-- A postfix expression for the trapezoid, applicable to any current or historical quote. -/
+def trapezoidWeightExpr (Atom : Type) [Primcodable Atom] (a b δ : ℚ) :
+    ExpressibleWeight Atom (trapezoidWeight a b δ) where
+  compile e
+```
+
+```lean
+/-- Under unrestricted decision delays (Garrabrant et al., Theorem 4.3.3), the truth frequency
+returns arbitrarily close to the buffered interval. Prices beyond the shoulders have zero weight. -/
+theorem frequently_dynamic_interval_calibration [DecidableEq Atom] (hLI : IsLogicalInductor D P)
+    (hN : StrictMono N) (hcN : Primrec N) (hcφ : Primrec φ) (hcD : Primrec D)
+    {v : Atom → Bool} (hv : ∀ n, IsWorld D n v) (hend : ∀ i, ∃ n, decidedAt D (φ i) n = true)
+    (a b : ℚ) {δ : ℚ} (hδ : 0 < δ)
+    (hdiv : Tendsto (fun k => ∑ i ∈ range k, trapezoidWeight a b δ (P (N i) (φ i))) atTop atTop)
+    {ε : ℚ} (hε : 0 < ε) :
+    ∃ᶠ k in atTop, weightedMean (fun i => trapezoidWeight a b δ (P (N i) (φ i)))
+      (fun i => (((φ i).eval v).toNat : ℚ)) k ∈ Set.Ioo (a-δ-ε) (b+δ+ε)
+```
+
+```lean
+/-- With next-forecast feedback, the dynamically filtered frequency eventually belongs to
+every open enlargement of the buffered interval, regardless of prices on the other dates. -/
+theorem dynamic_interval_calibration [DecidableEq Atom] (hLI : IsLogicalInductor D P)
+    (hN : StrictMono N) (hcN : Primrec₂ fun i t => decide (N i ≤ t))
+    (hcφ : Primrec φ) (hcD : Primrec D)
+    {v : Atom → Bool} (hv : ∀ n, IsWorld D n v) (hfb : ∀ i, decidedAt D (φ i) (N (i+1)) = true)
+    (a b : ℚ) {δ : ℚ} (hδ : 0 < δ)
+    (hdiv : Tendsto (fun k => ∑ i ∈ range k, trapezoidWeight a b δ (P (N i) (φ i))) atTop atTop)
+    {ε : ℚ} (hε : 0 < ε) :
+    ∀ᶠ k in atTop, weightedMean (fun i => trapezoidWeight a b δ (P (N i) (φ i)))
+      (fun i => (((φ i).eval v).toNat : ℚ)) k ∈ Set.Ioo (a-δ-ε) (b+δ+ε)
+```
+
+```lean
+/-- All the feedback and divergent-mass hypotheses hold simultaneously on the canonical
+market for the interior plateau `[1/3, 2/3]`, with shoulders ending at `1/4` and `3/4`.
+The program settles its atom against its own forecast. Betting towards one half then
+bounds the total squared deviation of the sampled prices from one half. -/
+theorem exists_nonvacuous_dynamic_interval_calibration :
+    ∃ (N : ℕ → ℕ) (φ : ℕ → Sent EvalAtom),
+      IsLogicalInductor D_eval (logicalInductor D_eval) ∧ Primrec D_eval ∧
+      (∀ t, IsWorld D_eval t trueVal) ∧ StrictMono N ∧
+      (Primrec₂ fun i t => decide (N i ≤ t)) ∧ Primrec φ ∧
+      (∀ i, decidedAt D_eval (φ i) (N (i+1)) = true) ∧
+      0 < (1/3 - 1/12 : ℚ) ∧ (2/3 + 1/12 : ℚ) < 1 ∧
+      let W i
+```
+
+```lean
+/-- One fixed buffered interval fails eventual calibration for the geometric-block
+sequence. Its accumulated filter weight diverges, yet the truth frequency leaves even
+a strictly wider interval infinitely often. -/
+theorem eventually_decided_interval_need_not_converge :
+    ∃ (φ : ℕ → Sent EvalAtom) (a b : ℚ), Primrec φ ∧
+      (∀ j, ∃ n, decidedAt D_eval (φ j) n = true) ∧ 0 ≤ a ∧ a ≤ b ∧ b ≤ 1 ∧
+      let W i
+```
+
+
 ## `SOA/Agency/LogicalInduction/Inductor.lean`
 
 ```lean
@@ -4690,95 +5028,6 @@ theorem exists_dyadic_clearing (w₀ : W) (v : W → S → Bool) (d : (S → ℝ
 ```
 
 ```lean
-/-- An unreduced rational represented by a difference of natural numerators and a
-positive denominator. All grid tests use natural arithmetic on this representation. -/
-abbrev Fraction
-```
-
-```lean
-def den (q : Fraction)
-```
-
-```lean
-def val (q : Fraction) : ℚ
-```
-
-```lean
-def plus (a b : Fraction) : Fraction
-```
-
-```lean
-def neg (a : Fraction) : Fraction
-```
-
-```lean
-def times (a b : Fraction) : Fraction
-```
-
-```lean
-def leTest (a b : Fraction) : Bool
-```
-
-```lean
-@[simp] theorem val_plus (a b : Fraction) : (plus a b).val = a.val + b.val
-```
-
-```lean
-@[simp] theorem val_neg (a : Fraction) : (neg a).val = -a.val
-```
-
-```lean
-@[simp] theorem val_times (a b : Fraction) : (times a b).val = a.val * b.val
-```
-
-```lean
-@[simp] theorem leTest_eq_true (a b : Fraction) : leTest a b = true ↔ a.val ≤ b.val
-```
-
-```lean
-/-- Canonical signed numerator and denominator-minus-one of a rational. -/
-def ofRat (q : ℚ) : Fraction
-```
-
-```lean
-@[simp] theorem val_ofRat (q : ℚ) : (ofRat q).val = q
-```
-
-```lean
-theorem primrec_ofRat : Primrec ofRat
-```
-
-```lean
-/-- Conversion of an unreduced fraction to its rational value is computable, including
-for redundant signed numerators. Search recognizes the unique reduced value by cross-products. -/
-theorem computable_val : Computable val
-```
-
-```lean
-theorem computable_add : Computable₂ ((·+·) : ℚ → ℚ → ℚ)
-```
-
-```lean
-theorem computable_neg : Computable (fun a : ℚ => -a)
-```
-
-```lean
-theorem computable_mul : Computable₂ ((·*·) : ℚ → ℚ → ℚ)
-```
-
-```lean
-theorem primrec_le : PrimrecRel ((·≤·) : ℚ → ℚ → Prop)
-```
-
-```lean
-theorem computable_natCast : Computable (fun n : ℕ => (n:ℚ))
-```
-
-```lean
-theorem computable_inv : Computable (fun a : ℚ => a⁻¹)
-```
-
-```lean
 /-- Evaluating the same price expression over real and rational prices commutes with casting. -/
 theorem cast_value {Atom : Type} (e : PriceExpr Atom) (n : ℕ) (p : ℕ → Sent Atom → ℚ) :
     ((e.value n p : ℚ) : ℝ) = e.value n (fun j s => (p j s : ℝ))
@@ -5126,6 +5375,18 @@ theorem primrec_order (hN : Primrec N) (hs : Primrec₂ settled) (he : Primrec e
 ```
 
 ```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem pending_produces (xs : List (PriceExpr Atom)) (t day : ℕ) (p : ℕ → Sent Atom → ℚ)
+    (settled : ℕ → ℕ → Bool) (s : ℕ → ℚ)
+    (hx : ∀ i < xs.length, (xs.getD i (literal 0)).Produces t p (s i)) :
+    (pending settled day xs).Produces t p
+      (∑ i ∈ range xs.length, if settled i day then 0 else s i)
+```
+
+```lean
 /-- On each date combine all active legs using the share count chosen at each bet's opening. -/
 def Defer (N : ℕ → ℕ) (settled : ℕ → ℕ → Bool) (edge : ℕ → PriceExpr Atom) (δ : ℚ)
     (leg : ℕ → ℕ → Trade Atom) (t : ℕ) : Trade Atom
@@ -5162,6 +5423,24 @@ theorem primrec_decidedAt [DecidableEq Atom] (hD : Primrec D) : Primrec₂ (deci
 ```
 
 ```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem decidedAt_mono [DecidableEq Atom] (D : ℕ → List (Sent Atom)) (s : Sent Atom)
+    {j n : ℕ} (hj : j ≤ n) (h : decidedAt D s j = true) : decidedAt D s n = true
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem decidedAt_agree [DecidableEq Atom] {s : Sent Atom} {n : ℕ} {w v : Atom → Bool}
+    (hw : IsWorld D n w) (hv : IsWorld D n v) (hs : decidedAt D s n = true) : s.eval w = s.eval v
+```
+
+```lean
 /-- A program computing the canonical market with the same rational coding as its price queries. -/
 noncomputable def chooseCode_logicalInductor : Code
 ```
@@ -5170,6 +5449,15 @@ noncomputable def chooseCode_logicalInductor : Code
 theorem chooseCode_logicalInductor_spec (m : ℕ) (s : Sent EvalAtom) :
     chooseCode_logicalInductor.eval (Nat.pair m (encode s)) = Part.some
       (encode (logicalInductor D_eval m s))
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem observe_produces (n t : ℕ) (hn : n ≤ t) (s : Sent Atom) (p : ℕ → Sent Atom → ℚ) :
+    (observe n s).Produces t p (p n s)
 ```
 
 ```lean
@@ -9314,6 +9602,64 @@ theorem exists_high_sophistication_graph {M : PrefixMachine Code} (hM : M.Optima
 ```
 
 
+## `SOA/Bounded/LogicalDepthWitness.lean`
+
+```lean
+/-- Enumerate the programs whose complete binary descriptions have fewer than `n` bits. -/
+def shortPrograms (n : ℕ) : List Prog
+```
+
+```lean
+/-- The enumeration contains exactly the programs whose binary descriptions are shorter than `n`. -/
+theorem mem_shortPrograms {n : ℕ} {p : Prog} : p ∈ shortPrograms n ↔ progLen p < n
+```
+
+```lean
+/-- Injectivity of the binary encoding bounds the number of distinct short programs by `2 ^ n - 1`. -/
+theorem card_shortPrograms_le (n : ℕ) : (shortPrograms n).toFinset.card ≤ 2 ^ n - 1
+```
+
+```lean
+/-- The first missing word in lexicographic order. Reversal converts the
+least-coordinate-first enumeration in `bitWords` to lexicographic order. -/
+def diagDeep (f : ℕ → ℕ) (n : ℕ) : List Bool
+```
+
+```lean
+/-- A computable deadline makes the diagonal word computable from its length. -/
+theorem computable_diagDeep {f : ℕ → ℕ} (hf : Computable f) : Computable (diagDeep f)
+```
+
+```lean
+/-- The diagonal word has length `n`, and every program shorter than `n` misses it by time `f n`. -/
+theorem diagDeep_spec (f : ℕ → ℕ) (n : ℕ) :
+    (diagDeep f n).length = n ∧ ∀ p : Prog, progLen p < n →
+      progEvaln (List Bool) (f n) p ≠ some (diagDeep f n)
+```
+
+```lean
+/-- The diagonal word is the least omitted word in the usual lexicographic order. -/
+theorem diagDeep_le_of_omitted (f : ℕ → ℕ) {n : ℕ} {x : List Bool} (hx : x ∈ bitWords n)
+    (ho : ∀ p : Prog, progLen p < n → progEvaln (List Bool) (f n) p ≠ some x) :
+    diagDeep f n ≤ x
+```
+
+```lean
+/-- For computable `f`, the prefix complexity of the diagonal word is at most twice the binary
+length of `n` plus a constant depending only on `f`. -/
+theorem progKP_diagDeep_le {f : ℕ → ℕ} (hf : Computable f) :
+    ∃ C : ℕ, ∀ n, progKP (diagDeep f n) ≤ (2 * n.size + C : ℕ)
+```
+
+```lean
+/-- At fixed significance, every sufficiently large length admits a word of finite logical
+depth greater than the prescribed computable deadline. -/
+theorem exists_arbitrarily_logically_deep (f : ℕ → ℕ) (hf : Computable f) (s : ℕ) :
+    ∃ N : ℕ, ∀ n ≥ N, ∃ x : List Bool,
+      x.length = n ∧ (f n : ℕ∞) < logicalDepth s x ∧ logicalDepth s x < ⊤
+```
+
+
 ## `SOA/Bounded/SophisticationDepth.lean`
 
 ```lean
@@ -9806,34 +10152,6 @@ theorem path_locked_searchCost_ge {v : Code} {z L m : ℕ} (hL : 1 ≤ L)
     (hLen : ∀ n b, (codeTask v z).ok n b → L ≤ gammaLen n)
     (hTime : ∀ y b, 0 ∈ Code.evaln b v (Nat.pair z y) → 2 ^ m ≤ b) :
     2 ^ (L - 1) * 2 ^ m ≤ searchCost gamma (codeTask v z)
-```
-
-```lean
-/-- A verifier that demands a large materialized answer incurs a fuel lower bound
-independently of how it checks the answer. -/
-theorem two_pow_le_searchCost_of_output_ge {v : Code} {z m : ℕ}
-    (hsol : ∃ y, 0 ∈ Code.eval v (Nat.pair z y))
-    (hsize : ∀ y, 0 ∈ Code.eval v (Nat.pair z y) → 2 ^ m ≤ y) :
-    2 ^ m ≤ searchCost gamma (codeTask v z)
-```
-
-```lean
-/-- On the same instance `pair z m`, the local certificates are the initial state
-`w = z + 1` and its successor `θ = w + 1`. The forward certificate materializes
-the state after `m` doublings of `θ`. Two fixed candidate programs give a joint
-polynomial Levin bound for local search. The forward verifier costs at least
-`2 ^ m` in the numeric-input fuel model of `Code.evaln`. -/
-theorem cegis_exponential_separation :
-    ∃ (localStep compat forward : Code) (C : ℕ),
-      (∀ z m w, 0 ∈ localStep.eval (Nat.pair (Nat.pair z m) w) ↔ w = z + 1) ∧
-      (∀ u w θ, 0 ∈ compat.eval (Nat.pair (Nat.pair u w) θ) ↔ θ = w + 1) ∧
-      (∀ z m y, 0 ∈ forward.eval (Nat.pair (Nat.pair z m) y) ↔ y = (2 * ·)^[m] (z + 2)) ∧
-      (∀ z m, (z + 1, z + 2) ∈ cegisSearch localStep compat (Nat.pair z m) ∧
-        cegisCost localStep compat (Nat.pair z m) (z + 1) < C * (z + m + 4) ^ 8 ∧
-        2 ^ m ≤ searchCost gamma (codeTask forward (Nat.pair z m))) ∧
-      ∀ z, ∀ᶠ m in atTop, C * (z + m + 4) ^ 8 < 2 ^ m ∧
-        cegisCost localStep compat (Nat.pair z m) (z + 1) <
-          searchCost gamma (codeTask forward (Nat.pair z m))
 ```
 
 ```lean
@@ -10548,6 +10866,47 @@ theorem runTape_parityDistStep {fuel : ℕ} {c : Code}
 `ε < 1 / 2`). -/
 theorem not_isTapePRG_parityPRG_four {ε : ℝ} (hε : ε < 1 / 2) :
     ¬ IsTapePRG 4 ε parityPRG
+```
+
+```lean
+/-- The coordinates are all the nonzero binary linear functionals on the seed. -/
+def hadamardPRG (k : ℕ) (s : BitVec k) : BitVec (2 ^ k - 1)
+```
+
+```lean
+/-- Two distinct output bits realize all four possible values. -/
+theorem hadamardPRG_pair_surjective {k : ℕ} (i j : Fin (2 ^ k - 1)) (h : i ≠ j) :
+    Function.Surjective fun s : BitVec k =>
+      ((hadamardPRG k s).getLsbD i, (hadamardPRG k s).getLsbD j)
+```
+
+```lean
+/-- Every assignment to two distinct output coordinates has exactly `2^(k-2)` seeds. -/
+theorem card_hadamardPRG_pair {k : ℕ} (hk : 2 ≤ k) {i j : Fin (2 ^ k - 1)} (hij : i ≠ j)
+    (u v : Bool) :
+    (univ.filter fun s : BitVec k => (hadamardPRG k s).getLsbD i = u ∧
+      (hadamardPRG k s).getLsbD j = v).card = 2 ^ (k - 2)
+```
+
+```lean
+/-- For `k ≥ 2`, every three-step tape test has the same acceptance probability on Hadamard
+output from a uniform seed as on uniform output. -/
+theorem isTapePRG_hadamardPRG {k : ℕ} (hk : 2 ≤ k) : IsTapePRG 3 0 (hadamardPRG k)
+```
+
+```lean
+/-- Hadamard expansion can increase time-bounded entropy by more than any prescribed `M`
+when the seed and output distributions are evaluated under the same budget. -/
+theorem exists_sameBudget_timeEntropy_creation (M : ℝ) :
+    ∃ (k : ℕ) (b : TimeBudget),
+      M < timeEntropy b ((Dist.uniform k).map (hadamardPRG k)) - timeEntropy b (Dist.uniform k)
+```
+
+```lean
+/-- The first three masks satisfy the relation `1 ⊕ 2 = 3`. Three queries
+and a halt detect it with advantage exactly one half. -/
+theorem not_isTapePRG_hadamardPRG_four {k : ℕ} (hk : 2 ≤ k) {ε : ℝ} (hε : ε < 1/2) :
+    ¬ IsTapePRG 4 ε (hadamardPRG k)
 ```
 
 ```lean
@@ -11922,8 +12281,10 @@ theorem dualPenalty_le_offset (H : InfraDist X) {p : InfraPair X} (hp : p ∈ H.
 ```
 
 ```lean
-/-- Fenchel biconjugation over all finite measures. A carrier point supplies an affine
-majorant, while every test payoff supplies the reverse inequality for every measure. -/
+/-- Recover the evaluation of an existing infra-measure from its dual penalty. Each carrier
+point supplies an affine majorant. Each test payoff gives a lower bound on every dual penalty.
+The finite-state Hahn–Banach converses for an independently specified functional appear in
+`SOA.Embedded.InfraRepresentation`. -/
 theorem eval_eq_iInf_dualPenalty (H : InfraDist X) {f : X → ℝ} (hf : BoundedMeasurable f) :
     (H.eval f : EReal) = ⨅ μ : FiniteMeasure X, ((∫ x, f x ∂(μ : Measure X) : ℝ) : EReal) +
       H.dualPenalty μ
@@ -12195,12 +12556,9 @@ theorem nirvana_invariant {H : InfraMeasure PhysState} (hU : H.IsUnitSum)
 ```
 
 ```lean
-/-- **Zero Bridge-Complexity Penalty (`dominance_without_locator_cost`)**:
-For any `[0, 1]`-valued world utility `u`, prefix machine `V : PrefixMachine LawIdx`, and family of
-unit-sum physical infra-hypotheses `Φ : LawIdx → InfraMeasure PhysState`, the universal infra-prior
-`universalInfraPrior V Φ hU` dominates every candidate law `i_true` after `Bridge.transform` with weight
-`(twoPowNeg (V.KP i_true)).toReal = 2^{-KP(i_true)}` — **paying zero bits to locate the agent inside
-the world**, regardless of how many `2^L` physical subsystems `PhysState` contains! -/
+/-- For a fixed bridge, computation and policy, the transformed mixture dominates each
+transformed component on utilities in `[0,1]`. Its coefficient is the prefix weight of the law
+index in `V`. The bridge, computation and policy are supplied as parameters. -/
 theorem dominance_without_locator_cost
     (B : Bridge PhysState Comp Inp Out)
     (V : PrefixMachine LawIdx) {Φ : LawIdx → InfraMeasure PhysState}
@@ -12213,9 +12571,8 @@ theorem dominance_without_locator_cost
 ```
 
 ```lean
-/-- **Exact Loss Decomposition Under `universalInfraPrior`**:
-Because Nirvāṇa utility is `1`, Kraft slack cancels out of `1 - eval`, giving exact countable loss
-decomposition `1 - eval_prior = ∑' i, 2^{-KP(i)} * (1 - eval_i)` and single-law regret bound. -/
+/-- With unit-sum components and unit Nirvāṇa payoff, Kraft slack cancels from the
+mixture loss `1 - eval`. Each weighted component loss is bounded by their sum. -/
 theorem loss_bridgeTransform_universalInfraPrior
     (B : Bridge PhysState Comp Inp Out)
     (V : PrefixMachine LawIdx) {Φ : LawIdx → InfraMeasure PhysState}
@@ -12230,11 +12587,9 @@ theorem loss_bridgeTransform_universalInfraPrior
 ```
 
 ```lean
-/-- **Contrast Theorem (`cartesian_locator_penalty_contrast`)**:
-Any Cartesian hypothesis prior `V_cart : PrefixMachine (LawIdx × Fin (2 ^ L))` that must jointly
-encode the physical law `i_true` AND an explicit observer/subsystem locator `loc ∈ Fin (2 ^ L)` is
-forced by Kraft's inequality to assign weight `≤ 2^{-L}` to at least one physical location, whereas
-`dominance_without_locator_cost` achieves `L`-independent weight `2^{-KP(i_true)}`. -/
+/-- Fix a law in a joint prefix machine for laws and `2^L` locators. Kraft's inequality
+bounds the total weight, so at least one locator paired with that law has weight at most
+`2^{-L}`. The witness can depend on the law and the machine. -/
 theorem cartesian_locator_penalty_contrast
     (L : ℕ) (V_cart : PrefixMachine (LawIdx × Fin (2 ^ L))) (i_true : LawIdx) :
     ∃ loc : Fin (2 ^ L), (twoPowNeg (V_cart.KP (i_true, loc))).toReal ≤ (2⁻¹ : ℝ) ^ L
@@ -12532,6 +12887,78 @@ theorem sia_pumping_vs_infra_immunity (k : ℕ) (hk : 0 < k) (π : Unit → Act)
     (pumped.addressBridge.worldPosterior ()).real X = 6 / 11 ∧
     ((marivenCopyBridge Act k hk).transform (marivenPumpedInfra Act) () π).eval
       (fun s => X.indicator (1 : (Bool × Bool) → ℝ) s.1) = 1 / 2
+```
+
+
+## `SOA/Embedded/InfraRepresentation.lean`
+
+```lean
+/-- Positive constant shifts and monotonicity control all differences in the sup norm. -/
+theorem lipschitzWith_of_monotone_subshift (hm : Monotone E)
+    (hs : ∀ f (c : ℝ), 0 ≤ c → E (fun x => f x + c) ≤ E f + c) : LipschitzWith 1 E
+```
+
+```lean
+/-- Coordinate form of the Lipschitz bound, with the finite product's supremum norm. -/
+theorem abs_sub_le_supNorm_of_monotone_subshift (hm : Monotone E)
+    (hs : ∀ f (c : ℝ), 0 ≤ c → E (fun x => f x + c) ≤ E f + c) (f g : X → ℝ) :
+    |E f - E g| ≤ ‖f - g‖
+```
+
+```lean
+/-- A strict hypograph separator, normalized to have vertical coefficient one. -/
+theorem exists_affine_majorant_lt (hc : ConcaveOn ℝ univ E) (hcont : Continuous E)
+    (f : X → ℝ) {r : ℝ} (hr : E f < r) :
+    ∃ (L : (X → ℝ) →ₗ[ℝ] ℝ) (b : ℝ), (∀ g, E g ≤ L g + b) ∧ L f + b < r
+```
+
+```lean
+/-- Lower expectations of finite subprobability measures with nonnegative offsets. -/
+theorem exists_infraDist_eval_eq_iff (E : (X → ℝ) → ℝ) :
+    (∃ H : InfraDist X, ∀ f, H.eval f = E f) ↔
+    ConcaveOn ℝ univ E ∧ Monotone E ∧
+    (∀ f (c : ℝ), 0 ≤ c → E (fun x => f x + c) ≤ E f + c) ∧ 0 ≤ E 0
+```
+
+```lean
+/-- Grounding the lower envelope is equivalent to assigning zero to the zero payoff. -/
+theorem exists_grounded_infraDist_eval_eq_iff (E : (X → ℝ) → ℝ) :
+    (∃ H : InfraDist X, H.IsGrounded ∧ ∀ f, H.eval f = E f) ↔
+    ConcaveOn ℝ univ E ∧ Monotone E ∧
+    (∀ f (c : ℝ), 0 ≤ c → E (fun x => f x + c) ≤ E f + c) ∧ E 0 = 0
+```
+
+```lean
+/-- With homogeneity about one, midpoint concavity at `f + c` and `1 - c` gives the
+positive constant-shift bound as soon as the value at zero is nonnegative. -/
+theorem subshift_of_nirvana_homogeneous (hc : ConcaveOn ℝ univ E) (hz : 0 ≤ E 0)
+    (hom : ∀ f (t : ℝ), 0 ≤ t → E (fun x => t * f x + (1-t)) = t * E f + (1-t))
+    (f : X → ℝ) (c : ℝ) (hc₀ : 0 ≤ c) : E (fun x => f x + c) ≤ E f + c
+```
+
+```lean
+/-- Kosoy–Appel unit-sum lower expectations are homogeneous about the constant one payoff. -/
+theorem exists_unitSum_infraDist_eval_eq_iff (E : (X → ℝ) → ℝ) :
+    (∃ H : InfraDist X, H.IsUnitSum ∧ ∀ f, H.eval f = E f) ↔
+    ConcaveOn ℝ univ E ∧ Monotone E ∧
+    0 ≤ E 0 ∧
+    (∀ f (t : ℝ), 0 ≤ t → E (fun x => t * f x + (1-t)) = t * E f + (1-t))
+```
+
+```lean
+/-- Huber–Walley coherent lower previsions are lower envelopes of probability expectations. -/
+theorem exists_crisp_zeroOffset_infraDist_eval_eq_iff (E : (X → ℝ) → ℝ) :
+    (∃ H : InfraDist X, (∀ p ∈ H.carrier, p.m univ = 1 ∧ p.b = 0) ∧ ∀ f, H.eval f = E f) ↔
+    ConcaveOn ℝ univ E ∧ Monotone E ∧
+    (∀ f (c : ℝ), E (fun x => f x + c) = E f + c) ∧
+    (∀ f (t : ℝ), 0 ≤ t → E (t • f) = t * E f)
+```
+
+```lean
+/-- On a singleton the capped affine payoff has a general representation and fixes one,
+but its kink at one half prevents any unit-sum representation. -/
+theorem not_unitSum_of_eval_one_eq_one :
+    let E (f : Fin 1 → ℝ)
 ```
 
 
@@ -27569,6 +27996,168 @@ theorem exists_scenario_siblingIncompressible_map
 ```
 
 
+## `SOA/Quantum/AsymptoticRank.lean`
+
+```lean
+/-- The zeroth tensor power is the unit tensor. -/
+def tensorPow [One K] [Mul K] (X : PartyTensor K J) : ℕ → PartyTensor K J
+  | 0 => one
+  | n + 1 => (tensorPow X n).tensorProd X
+```
+
+```lean
+/-- The least dimension of a full-party diagonal from which `X` can be obtained. -/
+noncomputable def tensorRank [Nontrivial J] (X : PartyTensor K J) : ℕ
+```
+
+```lean
+theorem restricts_of_tensorRank (X : PartyTensor K J) :
+    X.Restricts (sharedRecord univ (tensorRank X))
+```
+
+```lean
+theorem tensorRank_le_iff (X : PartyTensor K J) (r : ℕ) :
+    tensorRank X ≤ r ↔ X.Restricts (sharedRecord univ r)
+```
+
+```lean
+/-- A diagonal restriction is exactly a sum of simple tensors, indexed by the
+diagonal entries. Zero summands allow the decomposition to be padded. -/
+theorem tensorRank_le_iff_sum_simple (X : PartyTensor K J) (r : ℕ) :
+    tensorRank X ≤ r ↔ ∃ v : Fin r → ∀ j, Fin (X.dim j) → K,
+      ∀ a, X.coeff a = ∑ i, ∏ j, v i j (a j)
+```
+
+```lean
+theorem tensorRank_le_prod_dim (X : PartyTensor K J) : tensorRank X ≤ ∏ j, X.dim j
+```
+
+```lean
+theorem tensorRank_mono_of_restricts {X Y : PartyTensor K J} (h : X.Restricts Y) :
+    tensorRank X ≤ tensorRank Y
+```
+
+```lean
+theorem tensorRank_eq_zero_iff (X : PartyTensor K J) :
+    tensorRank X = 0 ↔ ∀ i, X.coeff i = 0
+```
+
+```lean
+@[simp] theorem tensorRank_zero : tensorRank (zero : PartyTensor K J) = 0
+```
+
+```lean
+theorem spectralPoint_le_tensorRank (X : PartyTensor K J) (F : SpectralPoint K J) :
+    F X ≤ tensorRank X
+```
+
+```lean
+@[simp] theorem tensorRank_sharedRecord (r : ℕ) :
+    tensorRank (sharedRecord (K := K) (univ : Finset J) r) = r
+```
+
+```lean
+@[simp] theorem tensorRank_one : tensorRank (one : PartyTensor K J) = 1
+```
+
+```lean
+theorem tensorRank_directSum_le (X Y : PartyTensor K J) :
+    tensorRank (X.directSum Y) ≤ tensorRank X + tensorRank Y
+```
+
+```lean
+theorem tensorRank_tensorProd_le (X Y : PartyTensor K J) :
+    tensorRank (X.tensorProd Y) ≤ tensorRank X * tensorRank Y
+```
+
+```lean
+omit [Nontrivial J] in
+```
+
+```lean
+@[simp] theorem mk_tensorPow (X : PartyTensor K J) (n : ℕ) :
+    TensorSemiring.mk (tensorPow X n) = TensorSemiring.mk X ^ n
+```
+
+```lean
+/-- The exponential of the limiting logarithmic rank per copy, with value zero
+when all coefficients vanish. -/
+noncomputable def asympRank (X : PartyTensor K J) : ℝ
+```
+
+```lean
+theorem tendsto_tensorRank_rpow_inv (X : PartyTensor K J) :
+    Tendsto (fun n : ℕ => (tensorRank (tensorPow X n) : ℝ) ^ (1 / (n : ℝ)))
+      atTop (𝓝 (asympRank X))
+```
+
+```lean
+theorem asympRank_mono_of_restricts {X Y : PartyTensor K J} (h : X.Restricts Y) :
+    asympRank X ≤ asympRank Y
+```
+
+```lean
+theorem asympRank_tensorProd_le (X Y : PartyTensor K J) :
+    asympRank (X.tensorProd Y) ≤ asympRank X * asympRank Y
+```
+
+```lean
+@[simp] theorem asympRank_sharedRecord (r : ℕ) :
+    asympRank (sharedRecord (K := K) (univ : Finset J) r) = r
+```
+
+```lean
+@[simp] theorem asympRank_zero : asympRank (zero : PartyTensor K J) = 0
+```
+
+```lean
+@[simp] theorem asympRank_one : asympRank (one : PartyTensor K J) = 1
+```
+
+```lean
+theorem asympRank_nonneg (X : PartyTensor K J) : 0 ≤ asympRank X
+```
+
+```lean
+theorem spectralPoint_tensorPow (F : SpectralPoint K J) (X : PartyTensor K J) (n : ℕ) :
+    F (X.tensorPow n) = F X ^ n
+```
+
+```lean
+theorem spectralPoint_le_asympRank (F : SpectralPoint K J) (X : PartyTensor K J) :
+    F X ≤ asympRank X
+```
+
+```lean
+@[simp] theorem asympRank_tensorPow (X : PartyTensor K J) (k : ℕ) :
+    (X.tensorPow k).asympRank = X.asympRank ^ k
+```
+
+```lean
+/-- Evaluation at a tensor attains its maximum on the compact spectrum. -/
+theorem exists_max_spectralPoint (X : PartyTensor K J) :
+    ∃ F : SpectralPoint K J, ∀ G : SpectralPoint K J, G X ≤ F X
+```
+
+```lean
+/-- A spectral point attaining the asymptotic rank. Compare the kth power to
+the integer ceiling of the kth power of the largest spectral value. -/
+theorem exists_spectralPoint_eq_asympRank (X : PartyTensor K J) :
+    ∃ F : SpectralPoint K J, F X = X.asympRank
+```
+
+```lean
+/-- Strassen's maximum formula for asymptotic tensor rank. -/
+theorem asympRank_eq_ciSup_spectralPoint (X : PartyTensor K J) :
+    asympRank X = ⨆ F : SpectralPoint K J, F X
+```
+
+```lean
+theorem asympRank_directSum_le (X Y : PartyTensor K J) :
+    (X.directSum Y).asympRank ≤ X.asympRank + Y.asympRank
+```
+
+
 ## `SOA/Quantum/DarwinismEntropy.lean`
 
 ```lean
@@ -30281,6 +30870,430 @@ theorem quantum_violates_noncontextualFriendliness :
 ```
 
 
+## `SOA/Quantum/PinskerFidelity.lean`
+
+```lean
+/-- The Schatten one-norm of an arbitrary complex square matrix. -/
+def traceNorm (A : Matrix n n ℂ) : ℝ
+```
+
+```lean
+/-- Trace distance between normalized states. -/
+def traceDist (ρ σ : DensityOp n) : ℝ
+```
+
+```lean
+/-- Root fidelity in the Nielsen–Chuang convention (square root of Uhlmann's transition
+probability). -/
+def fidelity (ρ σ : DensityOp n) : ℝ
+```
+
+```lean
+theorem traceNorm_nonneg (A : Matrix n n ℂ) : 0 ≤ traceNorm A
+```
+
+```lean
+/-- The Schatten one-norm separates matrices from zero. -/
+theorem traceNorm_eq_zero_iff (A : Matrix n n ℂ) : traceNorm A = 0 ↔ A = 0
+```
+
+```lean
+/-- For a Hermitian observable the singular values are the absolute eigenvalues. -/
+theorem traceNorm_eq_sum_abs_eigenvalues {H : Matrix n n ℂ} (hH : H.IsHermitian) :
+    traceNorm H = ∑ i, |hH.eigenvalues i|
+```
+
+```lean
+@[simp] theorem traceNorm_zero : traceNorm (0 : Matrix n n ℂ) = 0
+```
+
+```lean
+/-- Complex homogeneity of the Schatten one-norm. -/
+theorem traceNorm_smul (z : ℂ) (A : Matrix n n ℂ) : traceNorm (z • A) = ‖z‖ * traceNorm A
+```
+
+```lean
+theorem traceNorm_neg (A : Matrix n n ℂ) : traceNorm (-A) = traceNorm A
+```
+
+```lean
+theorem traceNorm_real_smul (r : ℝ) (A : Matrix n n ℂ) :
+    traceNorm (r • A) = |r| * traceNorm A
+```
+
+```lean
+/-- Isometric embeddings preserve all singular values up to extra zeros. -/
+theorem traceNorm_conjIsometry (A : Matrix n n ℂ) (V : Matrix m n ℂ) (hv : Vᴴ * V = 1) :
+    traceNorm (V * A * Vᴴ) = traceNorm A
+```
+
+```lean
+/-- Independent isometric embeddings of the input and output spaces preserve the trace norm. -/
+theorem traceNorm_isometries (A : Matrix n n ℂ) (V W : Matrix m n ℂ)
+    (hv : Vᴴ * V = 1) (hw : Wᴴ * W = 1) :
+    traceNorm (V * A * Wᴴ) = traceNorm A
+```
+
+```lean
+theorem traceNorm_unitary_mul (U : unitary (Matrix n n ℂ)) (A : Matrix n n ℂ) :
+    traceNorm ((U : Matrix n n ℂ) * A) = traceNorm A
+```
+
+```lean
+theorem traceNorm_mul_unitary (A : Matrix n n ℂ) (U : unitary (Matrix n n ℂ)) :
+    traceNorm (A * (U : Matrix n n ℂ)) = traceNorm A
+```
+
+```lean
+theorem traceDist_nonneg (ρ σ : DensityOp n) : 0 ≤ traceDist ρ σ
+```
+
+```lean
+/-- Trace distance is symmetric. -/
+theorem traceDist_symm (ρ σ : DensityOp n) : traceDist ρ σ = traceDist σ ρ
+```
+
+```lean
+/-- Two states have zero trace distance exactly when they coincide. -/
+theorem traceDist_eq_zero_iff (ρ σ : DensityOp n) : traceDist ρ σ = 0 ↔ ρ = σ
+```
+
+```lean
+@[simp] theorem traceDist_self (ρ : DensityOp n) : traceDist ρ ρ = 0
+```
+
+```lean
+/-- An isometric change of the state space preserves trace distance. -/
+theorem traceDist_conjIsometry (V : Matrix m n ℂ) (hv : Vᴴ * V = 1) (ρ σ : DensityOp n) :
+    traceDist (ρ.conjIsometry V hv) (σ.conjIsometry V hv) = traceDist ρ σ
+```
+
+```lean
+theorem fidelity_nonneg (ρ σ : DensityOp n) : 0 ≤ fidelity ρ σ
+```
+
+```lean
+/-- Sandwich formula for the root fidelity. -/
+theorem fidelity_eq_trace_sqrt (ρ σ : DensityOp n) :
+    fidelity ρ σ = (CFC.sqrt (CFC.sqrt σ.mat * ρ.mat * CFC.sqrt σ.mat)).trace.re
+```
+
+```lean
+/-- Indicator of the closed nonnegative half-line. -/
+def nonnegIndicator (x : ℝ) : ℝ
+```
+
+```lean
+/-- The spectral test of a Hermitian observable, assigning its kernel to the positive outcome. -/
+def spectralTest (H : Matrix n n ℂ) (hH : H.IsHermitian) : POVM n Bool where
+  effect b
+```
+
+```lean
+theorem spectralTest_isProjective (H : Matrix n n ℂ) (hH : H.IsHermitian) :
+    (spectralTest H hH).IsProjective
+```
+
+```lean
+/-- Prior-weighted difference of the two state matrices. -/
+def priorDiff (ρ σ : DensityOp n) (p : ℝ) : Matrix n n ℂ
+```
+
+```lean
+theorem priorDiff_hermitian (ρ σ : DensityOp n) (p : ℝ) :
+    (priorDiff ρ σ p).IsHermitian
+```
+
+```lean
+/-- Helstrom's binary projective measurement for the prior probability `p` of `ρ`. -/
+def helstromPOVM (ρ σ : DensityOp n) (p : ℝ) : POVM n Bool
+```
+
+```lean
+theorem helstromPOVM_isProjective (ρ σ : DensityOp n) (p : ℝ) :
+    (helstromPOVM ρ σ p).IsProjective
+```
+
+```lean
+/-- The signed bias of a binary test on an unnormalized Hermitian input. -/
+def testBias (H : Matrix n n ℂ) (E : POVM n Bool) : ℝ
+```
+
+```lean
+theorem testBias_le_traceNorm {H : Matrix n n ℂ} (hH : H.IsHermitian) (E : POVM n Bool) :
+    testBias H E ≤ traceNorm H
+```
+
+```lean
+theorem testBias_spectralTest {H : Matrix n n ℂ} (hH : H.IsHermitian) :
+    testBias H (spectralTest H hH) = traceNorm H
+```
+
+```lean
+/-- Helstrom's optimal success bound, for all real weights, including priors in `[0, 1]`. -/
+theorem helstrom_upper_bound (ρ σ : DensityOp n) (p : ℝ)
+    (E : POVM n Bool) : p * bornProb ρ E true + (1-p) * bornProb σ E false ≤
+      (1 + traceNorm (p • ρ.mat - (1-p) • σ.mat)) / 2
+```
+
+```lean
+/-- The spectral test attains the bound for every real weight. -/
+theorem helstrom_attained (ρ σ : DensityOp n) (p : ℝ) :
+    p * bornProb ρ (helstromPOVM ρ σ p) true + (1-p) * bornProb σ (helstromPOVM ρ σ p) false =
+      (1 + traceNorm (p • ρ.mat - (1-p) • σ.mat)) / 2
+```
+
+```lean
+theorem bornProb_sub_le_traceDist (ρ σ : DensityOp n) (E : POVM n Bool) :
+    bornProb ρ E true - bornProb σ E true ≤ traceDist ρ σ
+```
+
+```lean
+theorem abs_bornProb_sub_le_traceDist (ρ σ : DensityOp n) (E : POVM n Bool) :
+    |bornProb ρ E true - bornProb σ E true| ≤ traceDist ρ σ
+```
+
+```lean
+/-- The equal-prior Helstrom measurement attains the trace distance. -/
+theorem traceDist_attained (ρ σ : DensityOp n) :
+    bornProb ρ (helstromPOVM ρ σ (1/2)) true - bornProb σ (helstromPOVM ρ σ (1/2)) true =
+      traceDist ρ σ
+```
+
+```lean
+/-- Trace distance is the largest probability discrepancy in a binary measurement. -/
+theorem traceDist_eq_iSup (ρ σ : DensityOp n) :
+    traceDist ρ σ = ⨆ E : POVM n Bool, |bornProb ρ E true - bornProb σ E true|
+```
+
+```lean
+theorem traceDist_le_one (ρ σ : DensityOp n) : traceDist ρ σ ≤ 1
+```
+
+```lean
+/-- Discarding a subsystem contracts trace distance. -/
+theorem traceDist_partialTraceRight_le (ρ σ : DensityOp (n × m)) :
+    traceDist ρ.partialTraceRight σ.partialTraceRight ≤ traceDist ρ σ
+```
+
+```lean
+/-- The nonselective channel of an instrument contracts trace distance. -/
+theorem traceDist_applyState_le {α : Type*} [Fintype α] (I : QuantumInstrument n α)
+    (ρ σ : DensityOp n) :
+    traceDist (I.applyState ρ) (I.applyState σ) ≤ traceDist ρ σ
+```
+
+```lean
+/-- Quantum Pinsker inequality for relative entropy measured in bits. -/
+theorem quantum_pinsker_real (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ) :
+    traceNorm (ρ.mat - σ.mat) ^ 2 ≤ (2 * Real.log 2) * quantumRelEntropyReal ρ σ
+```
+
+```lean
+/-- Pinsker's inequality in the half-trace-distance convention, with entropy in bits. -/
+theorem traceDist_sq_le_quantumRelEntropyReal (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ) :
+    traceDist ρ σ ^ 2 ≤ (Real.log 2 / 2) * quantumRelEntropyReal ρ σ
+```
+
+```lean
+theorem quantum_pinsker (ρ σ : DensityOp n) :
+    ((traceNorm (ρ.mat - σ.mat) ^ 2 : ℝ) : EReal) ≤
+      ((2 * Real.log 2 : ℝ) : EReal) * quantumRelEntropy ρ σ
+```
+
+```lean
+/-- The Hilbert–Schmidt norm, expressed as the Euclidean norm of all entries. -/
+def frobeniusNorm (A : Matrix n n ℂ) : ℝ
+```
+
+```lean
+theorem frobeniusNorm_eq_norm (A : Matrix n n ℂ) : frobeniusNorm A = ‖A‖
+```
+
+```lean
+omit [DecidableEq n] in
+```
+
+```lean
+theorem frobeniusNorm_sq (A : Matrix n n ℂ) :
+    frobeniusNorm A ^ 2 = (Aᴴ * A).trace.re
+```
+
+```lean
+omit [DecidableEq n] in
+```
+
+```lean
+theorem re_trace_le_frobenius (A B : Matrix n n ℂ) :
+    (Aᴴ * B).trace.re ≤ frobeniusNorm A * frobeniusNorm B
+```
+
+```lean
+omit [DecidableEq n] in
+```
+
+```lean
+theorem frobeniusNorm_nonneg (A : Matrix n n ℂ) : 0 ≤ frobeniusNorm A
+```
+
+```lean
+/-- Every square matrix admits a unitary polar factor, including at singular amplitudes. -/
+theorem exists_unitary_polar (A : Matrix n n ℂ) :
+    ∃ U : unitary (Matrix n n ℂ), A = (U : Matrix n n ℂ) * CFC.abs A
+```
+
+```lean
+theorem re_trace_unitary_mul_le (U : unitary (Matrix n n ℂ)) (A : Matrix n n ℂ) :
+    ((U : Matrix n n ℂ) * A).trace.re ≤ traceNorm A
+```
+
+```lean
+/-- A unitary left factor attains the trace norm through the real trace pairing. -/
+theorem traceNorm_attained (A : Matrix n n ℂ) :
+    ∃ U : unitary (Matrix n n ℂ), ((U : Matrix n n ℂ) * A).trace.re = traceNorm A
+```
+
+```lean
+/-- Triangle inequality for the Schatten one-norm. -/
+theorem traceNorm_add_le (A B : Matrix n n ℂ) :
+    traceNorm (A+B) ≤ traceNorm A + traceNorm B
+```
+
+```lean
+/-- Triangle inequality for trace distance. -/
+theorem traceDist_triangle (ρ σ τ : DensityOp n) :
+    traceDist ρ τ ≤ traceDist ρ σ + traceDist σ τ
+```
+
+```lean
+/-- Taking the adjoint preserves the trace norm. -/
+theorem traceNorm_conjTranspose (A : Matrix n n ℂ) : traceNorm Aᴴ = traceNorm A
+```
+
+```lean
+/-- Exchanging the two states preserves root fidelity. -/
+theorem fidelity_symm (ρ σ : DensityOp n) : fidelity ρ σ = fidelity σ ρ
+```
+
+```lean
+theorem traceNorm_mul_le_frobenius (A B : Matrix n n ℂ) :
+    traceNorm (A * B) ≤ frobeniusNorm A * frobeniusNorm B
+```
+
+```lean
+/-- The trace norm is bounded by the Frobenius norm times the square root of the dimension. -/
+theorem traceNorm_le_sqrt_card_mul_frobenius (A : Matrix n n ℂ) :
+    traceNorm A ≤ Real.sqrt (Fintype.card n) * frobeniusNorm A
+```
+
+```lean
+/-- Root fidelity between normalized states is at most one. -/
+theorem fidelity_le_one (ρ σ : DensityOp n) : fidelity ρ σ ≤ 1
+```
+
+```lean
+/-- Powers–Størmer's square-root inequality in Hilbert–Schmidt norm. -/
+theorem powers_stormer {A B : Matrix n n ℂ} (ha : A.PosSemidef) (hb : B.PosSemidef) :
+    frobeniusNorm (CFC.sqrt A - CFC.sqrt B) ^ 2 ≤ traceNorm (A-B)
+```
+
+```lean
+/-- Dimension-dependent continuity estimate for the positive square root in trace norm. -/
+theorem traceNorm_sub_sqrt_le {A B : Matrix n n ℂ} (ha : A.PosSemidef) (hb : B.PosSemidef) :
+    traceNorm (CFC.sqrt A - CFC.sqrt B) ≤
+      Real.sqrt (Fintype.card n) * Real.sqrt (traceNorm (A-B))
+```
+
+```lean
+/-- A dimension-independent modulus for perturbing both arguments of root fidelity. -/
+theorem abs_fidelity_sub_le (ρ σ τ υ : DensityOp n) :
+    |fidelity ρ σ - fidelity τ υ| ≤
+      Real.sqrt (traceNorm (ρ.mat-τ.mat)) + Real.sqrt (traceNorm (σ.mat-υ.mat))
+```
+
+```lean
+/-- The pure-state trace distance is determined by the squared overlap of the unit vectors. -/
+theorem traceDist_pureState (u v : n → ℂ) (hu : ∑ i, Complex.normSq (u i) = 1)
+    (hv : ∑ i, Complex.normSq (v i) = 1) :
+    traceDist (DensityOp.pureState u hu) (DensityOp.pureState v hv) =
+      Real.sqrt (1 - Complex.normSq (star u ⬝ᵥ v))
+```
+
+```lean
+/-- The root fidelity of pure states is the absolute value of their vector overlap. -/
+@[simp] theorem fidelity_pureState (u v : n → ℂ) (hu : ∑ i, Complex.normSq (u i) = 1)
+    (hv : ∑ i, Complex.normSq (v i) = 1) :
+    fidelity (DensityOp.pureState u hu) (DensityOp.pureState v hv) = ‖star u ⬝ᵥ v‖
+```
+
+```lean
+/-- For an invertible amplitude the polar unitary is explicitly `A |A|⁻¹`. -/
+theorem invertible_polar (A : Matrix n n ℂ) (ha : IsUnit A) :
+    A * (CFC.abs A)⁻¹ ∈ unitary (Matrix n n ℂ) ∧
+      (A * (CFC.abs A)⁻¹)ᴴ * A = CFC.abs A
+```
+
+```lean
+/-- Unit vectors purifying both states with real overlap equal to their root fidelity. -/
+theorem uhlmann_purification (ρ σ : DensityOp n) :
+    ∃ (u v : n × n → ℂ) (hu : ∑ i, Complex.normSq (u i) = 1)
+      (hv : ∑ i, Complex.normSq (v i) = 1),
+      (DensityOp.pureState u hu).partialTraceRight = ρ ∧
+      (DensityOp.pureState v hv).partialTraceRight = σ ∧ star u ⬝ᵥ v = (fidelity ρ σ : ℂ)
+```
+
+```lean
+/-- Monotonicity under partial trace gives the upper bound even for singular states. -/
+theorem traceDist_le_sqrt_one_sub_fidelity_sq (ρ σ : DensityOp n) :
+    traceDist ρ σ ≤ Real.sqrt (1 - fidelity ρ σ ^ 2)
+```
+
+```lean
+/-- A finite measurement contracts trace distance to classical total variation. -/
+theorem l1_bornProb_sub_le_two_mul_traceDist {α : Type*} [Fintype α]
+    (ρ σ : DensityOp n) (E : POVM n α) :
+    ∑ a, |bornProb ρ E a - bornProb σ E a| ≤ 2 * traceDist ρ σ
+```
+
+```lean
+/-- The classical Bhattacharyya coefficient of any measurement is bounded below
+by one minus the quantum trace distance. -/
+theorem one_sub_bhattacharyya_le_traceDist {α : Type*} [Fintype α] (ρ σ : DensityOp n)
+    (E : POVM n α) :
+    1 - ∑ i, Real.sqrt (bornProb ρ E i * bornProb σ E i) ≤ traceDist ρ σ
+```
+
+```lean
+/-- The eigenbasis PVM of the likelihood-ratio observable attains root fidelity
+as its classical Bhattacharyya coefficient. -/
+theorem exists_projective_bhattacharyya_eq_fidelity (ρ σ : DensityOp n) (hσ : σ.mat.PosDef) :
+    ∃ E : POVM n n, E.IsProjective ∧
+      ∑ i, Real.sqrt (bornProb ρ E i * bornProb σ E i) = fidelity ρ σ
+```
+
+```lean
+/-- Depolarizing both arguments by a vanishing amount preserves root fidelity in the limit. -/
+theorem tendsto_fidelity_depolarize [Nonempty n] (ρ σ : DensityOp n) {ι : Type*} {l : Filter ι}
+    (ε : ι → Set.Icc (0:ℝ) 1) (hε : Tendsto (fun i => (ε i).val) l (𝓝 0)) :
+    Tendsto (fun i => fidelity (depolarize ρ (ε i)) (depolarize σ (ε i))) l (𝓝 (fidelity ρ σ))
+```
+
+```lean
+/-- Both Fuchs–van de Graaf inequalities, with root fidelity and half trace norm. -/
+theorem fuchs_van_de_graaf (ρ σ : DensityOp n) :
+    1 - fidelity ρ σ ≤ traceDist ρ σ ∧ traceDist ρ σ ≤ Real.sqrt (1 - fidelity ρ σ ^ 2)
+```
+
+```lean
+/-- Root fidelity equals one exactly for identical states. -/
+theorem fidelity_eq_one_iff (ρ σ : DensityOp n) : fidelity ρ σ = 1 ↔ ρ = σ
+```
+
+```lean
+@[simp] theorem fidelity_self (ρ : DensityOp n) : fidelity ρ ρ = 1
+```
+
+
 ## `SOA/Quantum/QuantumDarwinism.lean`
 
 ```lean
@@ -31727,6 +32740,187 @@ theorem mixed_vs_pure_cosmos_indistinguishable :
       streamProb pureCosmosState
         (globalAgentInstrument (liftHorizon (Fin 2) cnotEnvToAgent)
           (liftHorizon_unitary cnotEnvToAgent_unitary) qubitZInstrument) ([1, 0] : List (Fin 2)) = 1 / 2
+```
+
+
+## `SOA/Quantum/SliceRank.lean`
+
+```lean
+/-- Data of a factorization across a singleton cut. -/
+structure SliceTerm (K : Type*) {J : Type*} (d : J → ℕ) where
+  site : J
+  vector : Fin (d site) → K
+  rest : (∀ j : {j // j ≠ site}, Fin (d j)) → K
+```
+
+```lean
+/-- The coefficient array of a slice. -/
+def SliceTerm.eval {d : J → ℕ} (s : SliceTerm K d) (a : ∀ j, Fin (d j)) : K
+```
+
+```lean
+/-- A tensor admitting a factorization along some party. -/
+def IsSlice [Nontrivial J] (X : PartyTensor K J) : Prop
+```
+
+```lean
+/-- Minimum number of slices in a decomposition of the coefficient array.
+At least two parties are required. With one party every nonzero tensor is already a single slice,
+and with no parties there is no site along which to take a slice. -/
+noncomputable def sliceRank [Nontrivial J] (X : PartyTensor K J) : ℕ
+```
+
+```lean
+/-- Any finite family of slices summing to the coefficient array gives an upper bound. -/
+theorem sliceRank_le_sum [Nontrivial J] (X : PartyTensor K J) {I : Type*} [Fintype I]
+    (s : I → SliceTerm K X.dim) (h : ∀ a, X.coeff a = ∑ i, (s i).eval a) :
+    sliceRank X ≤ Fintype.card I
+```
+
+```lean
+/-- Splitting off the coordinate at one party gives a slice decomposition
+with one term per local basis vector. -/
+theorem sliceRank_le_dim [Nontrivial J] (X : PartyTensor K J) (j : J) : sliceRank X ≤ X.dim j
+```
+
+```lean
+omit [DecidableEq J] in
+```
+
+```lean
+theorem IsSlice.sliceRank_le_one [Nontrivial J] {X : PartyTensor K J} (h : IsSlice X) :
+    sliceRank X ≤ 1
+```
+
+```lean
+@[simp] theorem sliceRank_zero [Nontrivial J] : sliceRank (zero : PartyTensor K J) = 0
+```
+
+```lean
+theorem sliceRank_eq_zero_iff [Nontrivial J] (X : PartyTensor K J) :
+    X.sliceRank = 0 ↔ ∀ a, X.coeff a = 0
+```
+
+```lean
+theorem sliceRank_le_one_iff [Nontrivial J] (X : PartyTensor K J) :
+    sliceRank X ≤ 1 ↔ IsSlice X
+```
+
+```lean
+theorem sliceRank_mono_of_restricts [Nontrivial J] {X Y : PartyTensor K J} (h : X.Restricts Y) :
+    sliceRank X ≤ sliceRank Y
+```
+
+```lean
+theorem sliceRank_le_tensorRank [Nontrivial J] (X : PartyTensor K J) :
+    sliceRank X ≤ tensorRank X
+```
+
+```lean
+theorem sliceRank_directSum_le [Nontrivial J] (X Y : PartyTensor K J) :
+    sliceRank (X.directSum Y) ≤ sliceRank X + sliceRank Y
+```
+
+```lean
+/-- Some set of coordinate evaluations is a basis of the dual of `V`.
+In particular, arbitrary values on these coordinates extend to an element of `V`. -/
+theorem exists_coordinate_basis (V : Submodule K (D → K)) :
+    ∃ P : Finset D, P.card = Module.finrank K V ∧
+      ∀ f : D → K, ∃ c : V, ∀ x ∈ P, c.val x = f x
+```
+
+```lean
+/-- A subspace over any field has a vector with at least its dimension
+in nonzero coordinates. -/
+theorem exists_large_support [DecidableEq K] (V : Submodule K (D → K)) :
+    ∃ c : V, Module.finrank K V ≤ (univ.filter fun x => c.val x ≠ 0).card
+```
+
+```lean
+/-- Tao's diagonal lemma, valid over arbitrary fields. -/
+@[simp] theorem sliceRank_sharedRecord [Nontrivial J] (r : ℕ) :
+    sliceRank (sharedRecord (K := K) (univ : Finset J) r) = r
+```
+
+```lean
+/-- Every obtainable full-party diagonal has dimension at most the slice rank. -/
+theorem diagonal_le_sliceRank [Nontrivial J] {X : PartyTensor K J} {r : ℕ}
+    (h : (sharedRecord univ r).Restricts X) : r ≤ sliceRank X
+```
+
+```lean
+/-- The largest dimension of a full-party diagonal obtainable from a tensor. -/
+noncomputable def subrank [Nontrivial J] (X : PartyTensor K J) : ℕ
+```
+
+```lean
+/-- The diagonal of dimension equal to the subrank is obtainable. -/
+theorem restricts_of_subrank [Nontrivial J] (X : PartyTensor K J) :
+    (sharedRecord univ X.subrank).Restricts X
+```
+
+```lean
+theorem le_subrank_iff [Nontrivial J] (X : PartyTensor K J) (r : ℕ) :
+    r ≤ subrank X ↔ (sharedRecord univ r).Restricts X
+```
+
+```lean
+theorem subrank_le_sliceRank [Nontrivial J] (X : PartyTensor K J) : subrank X ≤ sliceRank X
+```
+
+```lean
+@[simp] theorem subrank_sharedRecord [Nontrivial J] (r : ℕ) :
+    subrank (sharedRecord (K := K) (univ : Finset J) r) = r
+```
+
+```lean
+/-- A nontrivial cut gives a matrix-rank lower bound on tensor rank. -/
+theorem flatteningRank_le_tensorRank [Nontrivial J] (X : PartyTensor K J) (C : Finset J)
+    (hC : C.Nonempty) (hCc : Cᶜ.Nonempty) : flatteningRank C X ≤ X.tensorRank
+```
+
+```lean
+/-- Adjacent two-dimensional wires each have slice rank one. Their product
+restricts to the two-dimensional three-party diagonal. -/
+theorem not_sliceRank_submultiplicative (K : Type*) [Field K] :
+    let X
+```
+
+```lean
+/-- The cut separating the two ends of a wire is a spectral point strictly
+larger than its slice rank. -/
+theorem exists_sliceRank_lt_spectralPoint (K : Type*) [Field K] :
+    ∃ F : SpectralPoint K (Fin 3),
+      (wire (K := K) (0 : Fin 3) 1 2).sliceRank = 1 ∧ F (wire 0 1 2) = 2 ∧
+      ((wire (K := K) (0 : Fin 3) 1 2).sliceRank : ℝ) < F (wire 0 1 2)
+```
+
+```lean
+/-- Every zero-sum triple in the set is constant. -/
+def IsCapSet {n : ℕ} (A : Finset (Fin n → ZMod 3)) : Prop
+```
+
+```lean
+/-- Total degree of a monomial with ternary exponents. -/
+def degree {n : ℕ} (a : Fin n → Fin 3) : ℕ
+```
+
+```lean
+/-- Ternary exponent vectors of total degree at most `⌊2n/3⌋`. -/
+def lowExponents (n : ℕ) : Finset (Fin n → Fin 3)
+```
+
+```lean
+/-- The diagonal indexed by a cap set is a sum of at most three slices
+per low-degree exponent vector. -/
+theorem card_le_three_mul_lowExponents (n : ℕ) (A : Finset (Fin n → ZMod 3)) (hA : IsCapSet A) :
+    A.card ≤ 3 * (lowExponents n).card
+```
+
+```lean
+/-- The Ellenberg–Gijswijt bound for ternary cap sets. -/
+theorem capSet_card_le (n : ℕ) (A : Finset (Fin n → ZMod 3)) (hA : IsCapSet A) :
+    (A.card : ℝ) ≤ 3 * (2.756 : ℝ)^n
 ```
 
 
@@ -33202,6 +34396,391 @@ theorem exists_spectralPoint_midpoint_broadcast {D : ℕ} (v : EuclideanSpace �
       RealizesRecordGeometry F (fun j => if j = a then 0 else if j = b then v else midpoint ℝ 0 v) ∧
       wireDist F a m = 1/2 ∧ wireDist F m b = 1/2 ∧ wireDist F a b = 1 ∧ ∀ C : Finset J,
       price F (broadcastTensor (insert m {a,b}) C) = price F (broadcastTensor {a,b} C)
+```
+
+
+## `SOA/Quantum/TrajectoryMerging.lean`
+
+```lean
+/-- In finite dimension, inclusion of supports gives a uniform positive
+Loewner domination constant, including when the reference is singular. -/
+theorem hasDominatedSupport_iff_exists_loewner (ρ σ : DensityOp n) :
+    HasDominatedSupport ρ σ ↔ ∃ c : ℝ, 0 < c ∧ (σ.mat - c • ρ.mat).PosSemidef
+```
+
+```lean
+/-- Pull back an effect through the completely positive map for a single outcome. -/
+noncomputable def SelectiveInstrument.pullEffect (I : SelectiveInstrument n α) (a : α)
+    (B : Matrix n n ℂ) :
+    Matrix n n ℂ
+```
+
+```lean
+/-- The Heisenberg effect of reading an entire word. -/
+noncomputable def SelectiveInstrument.wordEffect (I : SelectiveInstrument n α) :
+    List α → Matrix n n ℂ
+  | [] => 1
+  | a :: w => I.pullEffect a (I.wordEffect w)
+```
+
+```lean
+omit [DecidableEq α] in
+```
+
+```lean
+@[simp] theorem SelectiveInstrument.wordEffect_nil (I : SelectiveInstrument n α) :
+    I.wordEffect [] = 1
+```
+
+```lean
+omit [DecidableEq α] in
+```
+
+```lean
+@[simp] theorem SelectiveInstrument.wordEffect_cons (I : SelectiveInstrument n α)
+    (a : α) (w : List α) : I.wordEffect (a :: w) = I.pullEffect a (I.wordEffect w)
+```
+
+```lean
+/-- The instrument observed for a fixed number of consecutive time steps. -/
+noncomputable def iterPOVM (I : QuantumInstrument n α) (N : ℕ) : POVM n (Fin N → α) where
+  effect w
+```
+
+```lean
+/-- The Born probability of a word effect equals its Kraus cylinder mass. -/
+theorem bornProb_iterPOVM_eq_streamProb (ρ : DensityOp n) (I : QuantumInstrument n α)
+    (N : ℕ) (w : Fin N → α) :
+    bornProb ρ (iterPOVM I N) w = (streamProb ρ I (List.ofFn w)).toReal
+```
+
+```lean
+/-- Distribution of the first `N` outcomes, indexed by finite tuples. -/
+noncomputable def streamDist (ρ : DensityOp n) (I : QuantumInstrument n α) (N : ℕ) :
+    Bounded.Dist (Fin N → α)
+```
+
+```lean
+omit [DecidableEq α] in
+```
+
+```lean
+theorem streamDist_pmf (ρ : DensityOp n) (I : QuantumInstrument n α) (N : ℕ) (w : Fin N → α) :
+    (streamDist ρ I N).pmf w = (streamProb ρ I.toSelectiveInstrument (List.ofFn w)).toReal
+```
+
+```lean
+/-- The KL divergence in bits of any finite readout is bounded by the input relative entropy. -/
+theorem klDiv2_streamDist_le (ρ σ : DensityOp n) (h : HasDominatedSupport ρ σ)
+    (I : QuantumInstrument n α) (N : ℕ) :
+    Bounded.klDiv2 (streamDist ρ I N) (streamDist σ I N).pmf ≤ quantumRelEntropyReal ρ σ
+```
+
+```lean
+/-- A Loewner lower bound persists through every finite sequence of Kraus updates. -/
+theorem streamProbReal_dominates (ρ σ : DensityOp n) (I : SelectiveInstrument n α)
+    {c : ℝ} (h : (σ.mat - c • ρ.mat).PosSemidef) (w : List α) :
+    c * streamProbReal ρ I w ≤ streamProbReal σ I w
+```
+
+```lean
+/-- Support inclusion implies absolute continuity of the induced infinite-stream measures. -/
+theorem absolutelyContinuous_quantumInstrument [Nonempty α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ)
+    (I : QuantumInstrument n α) : seqMeasureOf (streamProbReal ρ I.toSelectiveInstrument) ≪
+      seqMeasureOf (streamProbReal σ I.toSelectiveInstrument)
+```
+
+```lean
+/-- The two conditional trajectory measures converge in total variation almost surely. -/
+theorem ae_condVariation_quantumInstrument [Nonempty α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α]
+    (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ) (I : QuantumInstrument n α) :
+    ∀ᵐ ω ∂seqMeasureOf (streamProbReal ρ I.toSelectiveInstrument),
+      Tendsto (fun t => condVariationSeq (seqMeasureOf (streamProbReal ρ I.toSelectiveInstrument))
+        (seqMeasureOf (streamProbReal σ I.toSelectiveInstrument)) (seqTake ω t)) atTop (𝓝 0)
+```
+
+```lean
+/-- Blackwell–Dubins merging of the two output laws on every finite alphabet. -/
+theorem ae_mergesAlong_quantumInstrument [Nonempty α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α]
+    (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ) (I : QuantumInstrument n α) :
+    ∀ᵐ ω ∂seqMeasureOf (streamProbReal ρ I.toSelectiveInstrument),
+      MergesAlongSeq (streamProbReal σ I.toSelectiveInstrument)
+        (streamProbReal ρ I.toSelectiveInstrument) ω
+```
+
+```lean
+/-- At each history of positive one-step survival mass, the normalized transition
+is the post-selected prediction of the stream death model. -/
+theorem solomonoffStep_eq_normPred (ρ : DensityOp n) (I : SelectiveInstrument n α) (w : List α)
+    (h : 0 < ∑ a, streamProbReal ρ I (w ++ [a])) (a : α) :
+    solomonoffStep (streamProbReal ρ I) w a = (Stream.normPred (streamProb ρ I) w a).toReal
+```
+
+```lean
+/-- The measure of eternally surviving paths is nonzero exactly when their root mass is
+positive. The root cylinder is the whole trajectory space. -/
+theorem seqMeasureOf_measurePartSeq_ne_zero_iff [Nonempty α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] (ρ : DensityOp n) (I : SelectiveInstrument n α) :
+    seqMeasureOf (measurePartSeq (streamProbReal ρ I)) ≠ 0 ↔
+      0 < measurePartSeq (streamProbReal ρ I) []
+```
+
+```lean
+/-- Along trajectories that survive indefinitely, the normalized selective predictor
+merges with the law of the surviving trajectories, including when the instrument
+has genuine probability loss. The reference measure is nonzero exactly when
+`0 < measurePartSeq (streamProbReal ρ I) []`. -/
+theorem ae_mergesAlong_surviving_selectiveInstrument [Nonempty α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ)
+    (I : SelectiveInstrument n α) :
+    let μ
+```
+
+```lean
+/-- On surviving paths, the one-step-normalized predictors from the two initial
+states also merge with each other, uniformly over the prediction horizon. This law is nonzero
+exactly when `0 < measurePartSeq (streamProbReal ρ I) []`. -/
+theorem ae_mergesAlong_normalized_selectiveInstrument [Nonempty α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ)
+    (I : SelectiveInstrument n α) :
+    ∀ᵐ ω ∂seqMeasureOf (measurePartSeq (streamProbReal ρ I)),
+      MergesAlongSeq (solomonoffNormSeq (streamProbReal σ I))
+        (solomonoffNormSeq (streamProbReal ρ I)) ω
+```
+
+```lean
+/-- Classical law of the cylinder probabilities of a normalized instrument. -/
+theorem isSeqMeasure_streamProbReal (ρ : DensityOp n) (I : QuantumInstrument n α) :
+    IsSeqMeasure (streamProbReal ρ I.toSelectiveInstrument)
+```
+
+```lean
+/-- Selective cylinder masses form a semimeasure, allowing loss at any step. -/
+theorem isSeqSemimeasure_streamProbReal (ρ : DensityOp n) (I : SelectiveInstrument n α) :
+    IsSeqSemimeasure (streamProbReal ρ I)
+```
+
+```lean
+/-- If the true state survives every step almost surely, support inclusion suffices
+for pathwise merging of the normalized post-selection predictor. -/
+theorem ae_mergesAlong_selectiveInstrument [Nonempty α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α]
+    (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ) (I : SelectiveInstrument n α)
+    (hsurv : IsSeqMeasure (streamProbReal ρ I)) :
+    ∀ᵐ ω ∂seqMeasureOf (streamProbReal ρ I),
+      MergesAlongSeq (solomonoffNormSeq (streamProbReal σ I)) (streamProbReal ρ I) ω ∧
+        Tendsto (fun t => condVariationSeq (seqMeasureOf (streamProbReal ρ I))
+          (seqMeasureOf (solomonoffNormSeq (streamProbReal σ I))) (seqTake ω t)) atTop (𝓝 0)
+```
+
+```lean
+/-- At each prefix length the divergence in nats is at most the input divergence in bits
+times the natural logarithm of two. -/
+theorem relEntropy_streamProbReal_le (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ)
+    (I : QuantumInstrument n α) (N : ℕ) :
+    relEntropy (streamProbReal ρ I.toSelectiveInstrument)
+        (streamProbReal σ I.toSelectiveInstrument) N ≤
+      Real.log 2 * quantumRelEntropyReal ρ σ
+```
+
+```lean
+/-- Cumulative expected squared conditional ℓ¹ error over all starting times below `N`,
+with prediction horizon `k`. -/
+theorem sum_expectedSqBlockDist_quantum_le (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ)
+    (I : QuantumInstrument n α) (N k : ℕ) :
+    ∑ t ∈ range N, expectedSqBlockDist (streamProbReal ρ I.toSelectiveInstrument)
+        (streamProbReal σ I.toSelectiveInstrument) t k ≤
+      (2 * Real.log 2) * k * quantumRelEntropyReal ρ σ
+```
+
+```lean
+/-- Gaussian rationals are coded by the reduced rational real and imaginary coordinates. -/
+abbrev GaussianRat
+```
+
+```lean
+/-- Additive embedding of the exact coordinates into the complex plane. -/
+noncomputable def value : GaussianRat →+ ℂ where
+  toFun z
+```
+
+```lean
+def times (x y : GaussianRat) : GaussianRat
+```
+
+```lean
+def conjugate (x : GaussianRat) : GaussianRat
+```
+
+```lean
+@[simp] theorem value_times (x y : GaussianRat) : value (times x y) = value x * value y
+```
+
+```lean
+@[simp] theorem value_conjugate (x : GaussianRat) : value (conjugate x) = star (value x)
+```
+
+```lean
+theorem computable_times : Computable₂ times
+```
+
+```lean
+theorem computable_add : Computable₂ ((· + ·) : GaussianRat → GaussianRat → GaussianRat)
+```
+
+```lean
+/-- Every entry of the density matrix is Gaussian rational. -/
+def IsGaussianRatDensityOp (ρ : DensityOp n) : Prop
+```
+
+```lean
+/-- Every entry of every Kraus operator is Gaussian rational. -/
+def IsGaussianRatInstrument (I : QuantumInstrument n α) : Prop
+```
+
+```lean
+/-- Exact rational evaluation of all cylinder probabilities by iterated Kraus updates.
+The entries need only be rational pointwise since each matrix table is finite. -/
+theorem exists_computable_rat_streamProb [Primcodable α] (ρ : DensityOp n)
+    (I : QuantumInstrument n α)
+    (hρ : IsGaussianRatDensityOp ρ) (hI : IsGaussianRatInstrument I) :
+    ∃ q : List α → ℚ, Computable q ∧
+        ∀ w, (q w : ℝ) = streamProbReal ρ I.toSelectiveInstrument w
+```
+
+```lean
+/-- Rational cylinders admit constant computable lower approximations. -/
+theorem lowerSemicomputable_streamProb [Primcodable α] (ρ : DensityOp n) (I : QuantumInstrument n α)
+    (hρ : IsGaussianRatDensityOp ρ) (hI : IsGaussianRatInstrument I) :
+    LowerSemicomputable (streamProb ρ I.toSelectiveInstrument)
+```
+
+```lean
+/-- Every universal monotone machine dominates the complete rational instrument law. -/
+theorem universal_dominates_quantumInstrument [Primcodable α] {U : MonoMachine α}
+    (hU : Universal U) (ρ : DensityOp n) (I : QuantumInstrument n α)
+    (hρ : IsGaussianRatDensityOp ρ) (hI : IsGaussianRatInstrument I) :
+    ∃ c : ℝ, 0 < c ∧ ∀ w, c * streamProbReal ρ I.toSelectiveInstrument w ≤ (M U w).toReal
+```
+
+```lean
+/-- Universal Solomonoff predictions merge uniformly over future block lengths along
+almost every trajectory of a finite Gaussian-rational quantum instrument. -/
+theorem ae_mergesAlong_universal_quantumInstrument [Primcodable α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α] {U : MonoMachine α} (hU : Universal U)
+    (ρ : DensityOp n) (I : QuantumInstrument n α)
+    (hρ : IsGaussianRatDensityOp ρ) (hI : IsGaussianRatInstrument I) :
+    ∀ᵐ ω ∂seqMeasureOf (streamProbReal ρ I.toSelectiveInstrument),
+      MergesAlongSeq (fun w => (M U w).toReal) (streamProbReal ρ I.toSelectiveInstrument) ω
+```
+
+```lean
+/-- The step-normalized universal prior merges both on finite blocks and in total variation. -/
+theorem ae_mergesAlong_solomonoffNorm_universal_quantumInstrument [Primcodable α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α] {U : MonoMachine α} (hU : Universal U)
+    (ρ : DensityOp n) (I : QuantumInstrument n α)
+    (hρ : IsGaussianRatDensityOp ρ) (hI : IsGaussianRatInstrument I) :
+    let μ
+```
+
+```lean
+/-- A single universal domination constant controls every finite prediction horizon. -/
+theorem sum_expectedSqBlockDist_universal_quantum_le [Primcodable α] {U : MonoMachine α}
+    (hU : Universal U) (ρ : DensityOp n) (I : QuantumInstrument n α)
+    (hρ : IsGaussianRatDensityOp ρ) (hI : IsGaussianRatInstrument I) :
+    let μ
+```
+
+```lean
+/-- Measuring the output register after a Gaussian-rational unitary preserves
+Gaussian rationality of every Lüders Kraus entry. -/
+theorem isGaussianRat_ludersInstrument (V : Matrix (n × α) (n × α) ℂ) (hv : V * Vᴴ = 1)
+    (hV : ∀ i j, ∃ q : GaussianRat, GaussianRat.value q = V i j) :
+    IsGaussianRatInstrument (ludersInstrument V hv)
+```
+
+```lean
+/-- Universal prediction for the finite-register, Gaussian-rational instance of
+Müller's repeated unitary evolution and computational-basis output readout. -/
+theorem ae_mergesAlong_universal_ludersInstrument [Primcodable α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α] {U : MonoMachine α} (hU : Universal U)
+    (ρ : DensityOp (n × α)) (hρ : IsGaussianRatDensityOp ρ)
+    (V : Matrix (n × α) (n × α) ℂ) (hv : V * Vᴴ = 1)
+    (hV : ∀ i j, ∃ q : GaussianRat, GaussianRat.value q = V i j) :
+    let μ
+```
+
+```lean
+/-- Conditional total-variation convergence for the normalized universal Lüders predictor. -/
+theorem ae_mergesAlong_solomonoffNorm_universal_ludersInstrument [Primcodable α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α] {U : MonoMachine α} (hU : Universal U)
+    (ρ : DensityOp (n × α)) (hρ : IsGaussianRatDensityOp ρ)
+    (V : Matrix (n × α) (n × α) ℂ) (hv : V * Vᴴ = 1)
+    (hV : ∀ i j, ∃ q : GaussianRat, GaussianRat.value q = V i j) :
+    let μ
+```
+
+```lean
+/-- Every computational basis projector has entries in the Gaussian rationals. -/
+theorem isGaussianRat_basisState (i : n) : IsGaussianRatDensityOp (DensityOp.basisState i)
+```
+
+```lean
+/-- Equal mixture of the two computational basis states. -/
+noncomputable def halfQubit : DensityOp (Fin 2)
+```
+
+```lean
+/-- Half the mixed qubit is lost at the first step. The other half survives forever. -/
+theorem absorbingQubit_surviving_mass :
+    streamProbReal halfQubit absorbingQubitInstrument [()] = 1/2 ∧
+    measurePartSeq (streamProbReal halfQubit absorbingQubitInstrument) [] = 1/2
+```
+
+```lean
+/-- The absorbing instrument has a nonzero reference measure for surviving-path merging. -/
+theorem absorbingQubit_surviving_merges (σ : DensityOp (Fin 2))
+    (hs : HasDominatedSupport halfQubit σ) :
+    let I
+```
+
+```lean
+/-- Diagonal Kraus operators with attenuations `(1/2,1/4)` and `(1/2,0)`. -/
+noncomputable def attenuatingQubitInstrument : SelectiveInstrument (Fin 2) Bool where
+  krausRank
+```
+
+```lean
+/-- Eternal survival has mass zero for the attenuating instrument started at `|1⟩`. -/
+theorem attenuatingQubit_surviving_mass_zero :
+    measurePartSeq (streamProbReal (DensityOp.basisState 1) attenuatingQubitInstrument) [] = 0
+```
+
+```lean
+/-- Step normalization can change the reference law enough to destroy merging. With the same
+diagonal instrument, `|1⟩` predicts only true, while the mixed state's normalized probability
+of false stays at least `1/4` at every history. -/
+theorem attenuatingQubit_normalized_fails :
+    let ρ
+```
+
+```lean
+/-- Rotation of a qubit through an angle with cosine `3/5` and sine `4/5`. -/
+noncomputable def pythagoreanUnitary : Matrix (Unit × Bool) (Unit × Bool) ℂ
+```
+
+```lean
+/-- The Pythagorean identity makes the rational rotation unitary. -/
+theorem pythagoreanUnitary_mul_adjoint : pythagoreanUnitary * pythagoreanUnitaryᴴ = 1
+```
+
+```lean
+/-- Universal prediction merges for repeated readout of the rational qubit rotation. -/
+theorem ae_mergesAlong_pythagorean_ludersInstrument {U : MonoMachine Bool} (hU : Universal U) :
+    let ρ
 ```
 
 
@@ -45692,6 +47271,184 @@ theorem not_isMLRandom_of_computable {ω : Tape} (hω : Computable ω) :
 ```lean
 /-- The constant sequences are not Martin-Löf random for the fair coin. -/
 theorem not_isMLRandom_const (b : Bool) : ¬IsMLRandom tapeMeasure fun _ => b
+```
+
+
+## `SOA/Solomonoff/Randomness/VanLambalgen.lean`
+
+```lean
+abbrev OracleRelation
+```
+
+```lean
+/-- Target words enumerated using a prefix of the oracle. -/
+def sectionSet (R : OracleRelation) (α : Tape) (n : ℕ) : Set (List Bool)
+```
+
+```lean
+/-- A uniformly enumerable family of rectangles with a measure bound at oracle `α`. -/
+structure RelMLTest (α : Tape) where
+  R : OracleRelation
+  re : REPred R
+  measure_le : ∀ n, tapeMeasure (cover (sectionSet R α n)) ≤ 2⁻¹ ^ n
+```
+
+```lean
+/-- No Martin-Löf test relative to `α` captures `β` at all levels. -/
+def IsMLRandomRel (α β : Tape) : Prop
+```
+
+```lean
+/-- A tape that is Martin-Löf random relative to an oracle is fair-coin Martin-Löf random. -/
+theorem IsMLRandomRel.random {α β : Tape} (h : IsMLRandomRel α β) : IsMLRandom tapeMeasure β
+```
+
+```lean
+/-- For a computable oracle, relative Martin-Löf randomness coincides with fair-coin randomness. -/
+theorem isMLRandomRel_iff_of_computable {α : Tape} (hα : Computable α) (β : Tape) :
+    IsMLRandomRel α β ↔ IsMLRandom tapeMeasure β
+```
+
+```lean
+/-- The test formed from an oracle’s own prefixes captures that oracle at every level. -/
+theorem not_isMLRandomRel_self (α : Tape) : ¬ IsMLRandomRel α α
+```
+
+```lean
+/-- Interleaving reads the first tape at even indices and the second tape at odd indices. -/
+def interleave : Tape × Tape ≃ Tape where
+  toFun p i
+```
+
+```lean
+@[simp] theorem interleave_even (p : Tape × Tape) (j : ℕ) : interleave p (2 * j) = p.1 j
+```
+
+```lean
+@[simp] theorem interleave_odd (p : Tape × Tape) (j : ℕ) : interleave p (2 * j + 1) = p.2 j
+```
+
+```lean
+/-- Interleaving two independent fair-coin tapes gives a fair-coin tape. -/
+theorem measurePreserving_interleave :
+    MeasurePreserving interleave (tapeMeasure.prod tapeMeasure) tapeMeasure
+```
+
+```lean
+/-- At each oracle extension, inherit all earlier admissions before trying new words. -/
+noncomputable def accepted {R : OracleRelation} (hr : REPred R) (n : ℕ) (τ : List Bool) : Words
+```
+
+```lean
+/-- Uniformize any oracle test, preserving every level at its designated oracle. -/
+theorem trim {α : Tape} (T : RelMLTest α) :
+    ∃ R' : OracleRelation, REPred R' ∧
+      (∀ γ n, tapeMeasure (cover (sectionSet R' γ n)) ≤ 2⁻¹ ^ n) ∧
+      ∀ n, cover (sectionSet R' α n) = cover (sectionSet T.R α n)
+```
+
+```lean
+/-- Van Lambalgen's theorem for interleaving under the fair-coin measure. -/
+theorem isMLRandom_interleave_iff (α β : Tape) :
+    IsMLRandom tapeMeasure (interleave (α, β)) ↔
+      IsMLRandom tapeMeasure α ∧ IsMLRandomRel α β
+```
+
+```lean
+/-- Repeating each bit of a tape twice produces a tape that fails a fair-coin Martin-Löf test. -/
+theorem not_isMLRandom_interleave_self (α : Tape) : ¬ IsMLRandom tapeMeasure (interleave (α, α))
+```
+
+
+## `SOA/Solomonoff/Rat.lean`
+
+```lean
+/-- An unreduced rational represented by a difference of natural numerators and a
+positive denominator. All grid tests use natural arithmetic on this representation. -/
+abbrev Fraction
+```
+
+```lean
+def den (q : Fraction) : ℕ
+```
+
+```lean
+def val (q : Fraction) : ℚ
+```
+
+```lean
+def plus (a b : Fraction) : Fraction
+```
+
+```lean
+def neg (a : Fraction) : Fraction
+```
+
+```lean
+def times (a b : Fraction) : Fraction
+```
+
+```lean
+def leTest (a b : Fraction) : Bool
+```
+
+```lean
+@[simp] theorem val_plus (a b : Fraction) : (plus a b).val = a.val + b.val
+```
+
+```lean
+@[simp] theorem val_neg (a : Fraction) : (neg a).val = -a.val
+```
+
+```lean
+@[simp] theorem val_times (a b : Fraction) : (times a b).val = a.val * b.val
+```
+
+```lean
+@[simp] theorem leTest_eq_true (a b : Fraction) : leTest a b = true ↔ a.val ≤ b.val
+```
+
+```lean
+/-- Canonical signed numerator and denominator-minus-one of a rational. -/
+def ofRat (q : ℚ) : Fraction
+```
+
+```lean
+@[simp] theorem val_ofRat (q : ℚ) : (ofRat q).val = q
+```
+
+```lean
+theorem primrec_ofRat : Primrec ofRat
+```
+
+```lean
+/-- Conversion of an unreduced fraction to its rational value is computable, including
+for redundant signed numerators. Search recognizes the unique reduced value by cross-products. -/
+theorem computable_val : Computable val
+```
+
+```lean
+theorem computable_add : Computable₂ ((·+·) : ℚ → ℚ → ℚ)
+```
+
+```lean
+theorem computable_neg : Computable (fun a : ℚ => -a)
+```
+
+```lean
+theorem computable_mul : Computable₂ ((·*·) : ℚ → ℚ → ℚ)
+```
+
+```lean
+theorem primrec_le : PrimrecRel ((·≤·) : ℚ → ℚ → Prop)
+```
+
+```lean
+theorem computable_natCast : Computable (fun n : ℕ => (n:ℚ))
+```
+
+```lean
+theorem computable_inv : Computable (fun a : ℚ => a⁻¹)
 ```
 
 

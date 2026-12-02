@@ -257,7 +257,7 @@ namespace Reversal
 /-- Two fair independent coins: `ω.1` is the mediator, `ω.2` a second cause. -/
 abbrev Ω : Type := Bool × Bool
 
-instance : MeasurableSpace Ω := ⊤
+local instance : MeasurableSpace Ω := ⊤
 
 /-- The mediating event. -/
 def s : Set Ω := {ω | ω.1 = true}

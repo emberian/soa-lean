@@ -66,6 +66,8 @@ import SOA.Solomonoff.Randomness.LevinSchnorr
 import SOA.Solomonoff.Randomness.Omega
 import SOA.Solomonoff.Randomness.Prediction
 import SOA.Solomonoff.Randomness.Test
+import SOA.Solomonoff.Randomness.VanLambalgen
+import SOA.Solomonoff.Rat
 import SOA.Papers.DeSe.Rules
 import SOA.Papers.DeSe.Tagging
 import SOA.Papers.DeSe.Instances
@@ -129,6 +131,7 @@ import SOA.Agency.LogicalInduction.Basic
 import SOA.Agency.LogicalInduction.Market
 import SOA.Agency.LogicalInduction.Inductor
 import SOA.Agency.LogicalInduction.Properties
+import SOA.Agency.LogicalInduction.Bridge
 import SOA.Agency.LogicalInduction
 import SOA.Agency.MarkovBlanket
 import SOA.Agency.BlanketChronologicalBridge
@@ -137,8 +140,10 @@ import SOA.Embedded.CausalSelfLocation
 import SOA.Embedded.InfraPhysicalism
 import SOA.Embedded.InfraUpdating
 import SOA.Embedded.InfraMDP
+import SOA.Embedded.InfraRepresentation
 import SOA.Bounded.Dist
 import SOA.Bounded.SophisticationDepth
+import SOA.Bounded.LogicalDepthWitness
 import SOA.Bounded.HighSophistication
 import SOA.Bounded.TimeBoundedMDL
 import SOA.Bounded.SporeFrontier
@@ -148,10 +153,14 @@ import SOA.Quantum.LocalFriendliness
 import SOA.Quantum.SelfEvidence
 import SOA.Quantum.Entropy
 import SOA.Quantum.RelativeEntropyDPI
+import SOA.Quantum.PinskerFidelity
+import SOA.Quantum.TrajectoryMerging
 import SOA.Quantum.GaussianMeanWidth
 import SOA.Quantum.FermionicFock
 import SOA.Quantum.SpectralGeometry
 import SOA.Quantum.StrassenSpectrum
+import SOA.Quantum.AsymptoticRank
+import SOA.Quantum.SliceRank
 import SOA.Quantum.QuantumDarwinism
 import SOA.Quantum.DarwinismEntropy
 import SOA.Quantum.SupportFunctional

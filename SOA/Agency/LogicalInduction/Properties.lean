@@ -12,7 +12,7 @@ are independent of the world whenever the relevant propositional identity is kno
 
 namespace SOA.Agency.LogicalInduction
 
-open Finset Filter _root_.Topology Encodable Denumerable
+open Finset Filter _root_.Topology Encodable Denumerable SOA.Solomonoff
 open Nat.Partrec (Code)
 
 variable {Atom : Type} [Primcodable Atom]
@@ -338,10 +338,11 @@ private def openMass (s : ℕ → ℚ) (settled : ℕ → ℕ → Bool) (k t : �
   ∑ i ∈ range k, if settled i t then 0 else s i
 
 omit [Primcodable Atom] in
-private theorem pending_produces (xs : List (PriceExpr Atom)) (t day : ℕ) (p : ℕ → Sent Atom → ℚ)
+theorem pending_produces (xs : List (PriceExpr Atom)) (t day : ℕ) (p : ℕ → Sent Atom → ℚ)
     (settled : ℕ → ℕ → Bool) (s : ℕ → ℚ)
     (hx : ∀ i < xs.length, (xs.getD i (literal 0)).Produces t p (s i)) :
-    (pending settled day xs).Produces t p (openMass s settled xs.length day) := by
+    (pending settled day xs).Produces t p
+      (∑ i ∈ range xs.length, if settled i day then 0 else s i) := by
   have hh (l : List ℕ) (hl : ∀ i ∈ l, i < xs.length) :
       Produces (l.foldr (fun i acc => if settled i day then acc else
         binary 0 (xs.getD i (literal 0)) acc) (literal 0)) t p
@@ -353,7 +354,7 @@ private theorem pending_produces (xs : List (PriceExpr Atom)) (t day : ℕ) (p :
       cases he : settled i day
       · exact (by simpa [he,combine] using produces_binary (hx i (hl i List.mem_cons_self)) h 0)
       · simpa [he] using h
-  simpa only [pending,openMass,sum_range_eq] using hh (List.range xs.length) (fun _ => List.mem_range.mp)
+  simpa only [pending,sum_range_eq] using hh (List.range xs.length) (fun _ => List.mem_range.mp)
 
 private def stake (N : ℕ → ℕ) (settled : ℕ → ℕ → Bool) (edge : ℕ → PriceExpr Atom) (δ : ℚ)
     (p : ℕ → Sent Atom → ℚ) (i : ℕ) : ℚ := (order N settled edge δ i).value (N i) p
@@ -618,7 +619,7 @@ theorem primrec_decidedAt [DecidableEq Atom] (hD : Primrec D) : Primrec₂ (deci
   primrec_tac [primrec_cumThms hD,Sent.primrec_not]
 
 omit [Primcodable Atom] in
-private theorem decidedAt_mono [DecidableEq Atom] (D : ℕ → List (Sent Atom)) (s : Sent Atom)
+theorem decidedAt_mono [DecidableEq Atom] (D : ℕ → List (Sent Atom)) (s : Sent Atom)
     {j n : ℕ} (hj : j ≤ n) (h : decidedAt D s j = true) : decidedAt D s n = true := by
   have hp (s : Sent Atom) (hs : s ∈ cumThms D j) : s ∈ cumThms D n := by
     obtain ⟨l,hl,hs⟩ := mem_cumThms_iff.mp hs
@@ -627,7 +628,7 @@ private theorem decidedAt_mono [DecidableEq Atom] (D : ℕ → List (Sent Atom))
   exact h.imp (hp _) (hp _)
 
 omit [Primcodable Atom] in
-private theorem decidedAt_agree [DecidableEq Atom] {s : Sent Atom} {n : ℕ} {w v : Atom → Bool}
+theorem decidedAt_agree [DecidableEq Atom] {s : Sent Atom} {n : ℕ} {w v : Atom → Bool}
     (hw : IsWorld D n w) (hv : IsWorld D n v) (hs : decidedAt D s n = true) : s.eval w = s.eval v := by
   simp [decidedAt] at hs
   rcases hs with h | h
@@ -685,7 +686,7 @@ private def hedge {Atom : Type} (m : ℕ) (ψ : Sent Atom) (a ε : ℚ) : PriceE
   minimum (literal 1) (binary 3 (literal 0) (binary 2 (binary 1 (literal a) (observe m ψ)) (literal ε⁻¹)))
 
 omit [Primcodable Atom] in
-private theorem observe_produces (n t : ℕ) (hn : n ≤ t) (s : Sent Atom) (p : ℕ → Sent Atom → ℚ) :
+theorem observe_produces (n t : ℕ) (hn : n ≤ t) (s : Sent Atom) (p : ℕ → Sent Atom → ℚ) :
     (observe n s).Produces t p (p n s) := by
   intro st
   change p (min n t) s :: st = _

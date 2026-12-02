@@ -1,7 +1,8 @@
 import SOA.Solomonoff.Search.CodeSpace
 import SOA.Bounded.Dist
-import SOA.Bounded.SophisticationDepth
-import SOA.Solomonoff.Tactic
+import Mathlib.GroupTheory.Coset.Basic
+import Mathlib.Data.Matrix.Mul
+import Mathlib.Data.ZMod.Basic
 
 set_option autoImplicit false
 
@@ -11,10 +12,9 @@ set_option autoImplicit false
 This module formalizes computationally bounded information theory on real step-counted partial
 recursive programs (`Nat.Partrec.Code.evaln`), following Finzi, Qiu, Jiang, Izmailov, Kolter, and
 Wilson (*From Entropy to Epiplexity: Rethinking Information for Computationally Bounded
-Intelligence*, arXiv:2601.03220, 2026). It imports and re-exports the Polish code program space
-(`SOA.Solomonoff.Search.CodeSpace`), finite distributions and bit-denominated information
-functionals (`SOA.Bounded.Dist`), and Koppel sophistication / Bennett logical depth
-(`SOA.Bounded.SophisticationDepth`).
+Intelligence*, arXiv:2601.03220, 2026). The models use the Polish code program space
+(`SOA.Solomonoff.Search.CodeSpace`) and finite distributions with information measured in bits
+(`SOA.Bounded.Dist`).
 
 ## Main definitions
 
@@ -44,6 +44,10 @@ functionals (`SOA.Bounded.Dist`), and Koppel sophistication / Bennett logical de
   sharpness** — the 3-bit parity generator `BitVec 2 → BitVec 3` is an exact `(evalSteps = 3,
   ε = 0)`-PRG against all `Code.evaln` distinguishers (at most 2 adaptive bit queries), while 1
   additional step (`evalSteps = 4`) breaks it with advantage `1 / 2`.
+* The Hadamard generator stretches `k` bits to `2^k - 1` bits. Its exact two-bit marginals
+  yield arbitrarily large entropy increases at a common budget for seed and output
+  (`exists_sameBudget_timeEntropy_creation`). The first three coordinates give a four-step
+  distinguisher with advantage `1/2` (`not_isTapePRG_hadamardPRG_four`).
 * `owp_breaks_symmetry_of_information`, `owp_violates_bayes`: **Theorem 25 & Corollary 26** of
   `2601.03220` — one-way permutations break time-bounded symmetry of information and force every
   forward-accurate bidirectional model to violate Bayes' rule.
@@ -950,17 +954,19 @@ private theorem exists_two_queries_runTape_three (fuel : ℕ) (c : Code) (reg : 
       simp only [h0, h1, h2, ↓reduceIte]
       exact h3_eq t₁ t₂ hb₁
 
-/-- **Unconditional Non-Vacuity**: `parityPRG : BitVec 2 → BitVec 3` is a `(steps = 3, ε = 0)`-PRG
-against *every* `Code.evaln` distinguisher (of any fuel and any code length), with zero axioms. -/
-theorem isTapePRG_parityPRG : IsTapePRG 3 0 parityPRG := by
-  refine ⟨by decide, le_rfl, fun fuel c reg pred => ?_⟩
+private theorem isTapePRG_of_two_query_marginal {k n : ℕ} {G : BitVec k → BitVec n}
+    (hk : k < n) (hm : ∀ i j (u v : Bool),
+      ((Dist.uniform k).map G).expect (fun x => if wordTape x i = u ∧ wordTape x j = v then 1 else 0) =
+      (Dist.uniform n).expect (fun x => if wordTape x i = u ∧ wordTape x j = v then 1 else 0)) :
+    IsTapePRG 3 0 G := by
+  refine ⟨hk, le_rfl, fun fuel c reg pred => ?_⟩
   obtain ⟨i₁, i₂, hdet⟩ := exists_two_queries_runTape_three fuel c reg []
-  let key (x : BitVec 3) : Bool × Bool := (wordTape x i₁, wordTape x (i₂ (wordTape x i₁)))
+  let key (x : BitVec n) : Bool × Bool := (wordTape x i₁, wordTape x (i₂ (wordTape x i₁)))
   let canonicalTape (p : Bool × Bool) : ℕ → Bool := fun j =>
     if j = i₁ then p.1 else if j = i₂ p.1 then p.2 else false
   let g (p : Bool × Bool) : ℝ :=
     if pred (runTape 3 fuel c (canonicalTape p) reg []) then 1 else 0
-  have hfactor : ∀ x : BitVec 3,
+  have hfactor : ∀ x : BitVec n,
       (if pred (runTape 3 fuel c (wordTape x) reg []) then (1 : ℝ) else 0) = g (key x) := by
     intro x
     have hc1 : wordTape x i₁ = canonicalTape (key x) i₁ := by simp [canonicalTape, key]
@@ -969,18 +975,23 @@ theorem isTapePRG_parityPRG : IsTapePRG 3 0 parityPRG := by
     simp [g, hdet (wordTape x) (canonicalTape (key x)) hc1 hc2]
   simp_rw [hfactor, Dist.expect_eq_sum_fiber _ key g]
   have hfiber : ∀ p : Bool × Bool,
-      ((Dist.uniform 2).map parityPRG).probSet (univ.filter fun x => key x = p) =
-        (Dist.uniform 3).probSet (univ.filter fun x => key x = p) := by
+      ((Dist.uniform k).map G).probSet (univ.filter fun x => key x = p) =
+        (Dist.uniform n).probSet (univ.filter fun x => key x = p) := by
     intro ⟨v₁, v₂⟩
-    have hfilt : (univ.filter fun x : BitVec 3 => key x = (v₁, v₂)) =
-        univ.filter (fun x : BitVec 3 => wordTape x i₁ = v₁ ∧ wordTape x (i₂ v₁) = v₂) := by
+    have hfilt : (univ.filter fun x : BitVec n => key x = (v₁, v₂)) =
+        univ.filter (fun x : BitVec n => wordTape x i₁ = v₁ ∧ wordTape x (i₂ v₁) = v₂) := by
       ext x
       simp only [mem_filter, mem_univ, true_and, key, Prod.mk.injEq]
       exact ⟨fun ⟨h1, h2⟩ => ⟨h1, h1 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨h1, h1.symm ▸ h2⟩⟩
     rw [hfilt, ← Dist.expect_boole, ← Dist.expect_boole]
-    exact parityPRG_two_query_marginal i₁ (i₂ v₁) v₁ v₂
+    exact hm i₁ (i₂ v₁) v₁ v₂
   simp_rw [hfiber]
   rw [sub_self, abs_zero]
+
+/-- **Unconditional Non-Vacuity**: `parityPRG : BitVec 2 → BitVec 3` is a `(steps = 3, ε = 0)`-PRG
+against *every* `Code.evaln` distinguisher (of any fuel and any code length), with zero axioms. -/
+theorem isTapePRG_parityPRG : IsTapePRG 3 0 parityPRG :=
+  isTapePRG_of_two_query_marginal (by decide) parityPRG_two_query_marginal
 
 /-- Non-vacuity corollary: at budget `b = ⟨3, 7, unifFuelBound 3⟩`, `parityPRG(U_2)` has
 `H_b(parityPRG(U_2)) > 1` and `S_b(parityPRG(U_2)) < unifModelConst + 2` unconditionally. -/
@@ -1165,6 +1176,265 @@ theorem not_isTapePRG_parityPRG_four {ε : ℝ} (hε : ε < 1 / 2) :
     norm_num
   rw [hG_one, hU_half] at hadv
   norm_num at hadv
+  linarith
+
+/-! #### Hadamard PRG and Same-Budget Entropy Creation -/
+
+private abbrev BinarySpace (k : ℕ) := Fin k → ZMod 2
+
+private def binaryBit : Bool ≃ ZMod 2 where
+  toFun b := if b then 1 else 0
+  invFun x := decide (x = 1)
+  left_inv := by decide
+  right_inv := by decide
+
+private def binaryWord (k : ℕ) : BitVec k ≃ BinarySpace k where
+  toFun s j := binaryBit (s.getLsbD j)
+  invFun v := (BitVec.ofBoolListLE (List.ofFn fun j => binaryBit.symm (v j))).cast (by simp)
+  left_inv s := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [BitVec.getLsbD_cast, BitVec.getLsbD_ofBoolListLE]
+    simp [List.getD_eq_getElem?_getD, hi]
+  right_inv v := by
+    funext i
+    dsimp only
+    rw [BitVec.getLsbD_cast, BitVec.getLsbD_ofBoolListLE]
+    simp [List.getD_eq_getElem?_getD]
+
+private def mask {k : ℕ} (i : Fin (2 ^ k - 1)) : BitVec k :=
+  BitVec.ofNatLT (i.val + 1) (by omega)
+
+/-- The coordinates are all the nonzero binary linear functionals on the seed. -/
+def hadamardPRG (k : ℕ) (s : BitVec k) : BitVec (2 ^ k - 1) :=
+  (binaryWord _).symm fun i => dotProduct (binaryWord k (mask i)) (binaryWord k s)
+
+private def dotHom {k : ℕ} (a : BinarySpace k) : BinarySpace k →+ ZMod 2 where
+  toFun := dotProduct a
+  map_zero' := by simp [dotProduct]
+  map_add' _ _ := by simp [dotProduct, mul_add, Finset.sum_add_distrib]
+
+private theorem dot_pair_surjective {k : ℕ} {a b : BinarySpace k} (ha : a ≠ 0) (hb : b ≠ 0)
+    (hab : a ≠ b) : Function.Surjective ((dotHom a).prod (dotHom b)) := by
+  have binary : ∀ x : ZMod 2, x = 0 ∨ x = 1 := by decide
+  have solve (r t : BinarySpace k) (ht : t ≠ 0) (i : Fin k) (hr : r i = 1) (hz : t i = 0)
+      (u v : ZMod 2) : ∃ x, dotProduct r x = u ∧ dotProduct t x = v := by
+    obtain ⟨j, hj⟩ : ∃ j, t j ≠ 0 := by simpa [funext_iff] using ht
+    have htj := (binary (t j)).resolve_left hj
+    refine ⟨Pi.single i (u - r j * v) + Pi.single j v, ?_⟩
+    simp [dotProduct_add, dotProduct_single, hr, hz, htj]
+  obtain ⟨i, hi⟩ : ∃ i, a i ≠ b i := by simpa [funext_iff] using hab
+  rintro ⟨u, v⟩
+  rcases binary (a i) with h | h
+  · obtain ⟨x, hv, hu⟩ := solve b a ha i ((binary _).resolve_left (by grind)) h v u
+    exact ⟨x, Prod.ext hu hv⟩
+  · obtain ⟨x, hu, hv⟩ := solve a b hb i h ((binary _).resolve_right (by grind)) u v
+    exact ⟨x, Prod.ext hu hv⟩
+
+private theorem mask_pair_surjective {k : ℕ} {i j : Fin (2 ^ k - 1)} (h : i ≠ j) :
+    Function.Surjective ((dotHom (binaryWord k (mask i))).prod (dotHom (binaryWord k (mask j)))) := by
+  have hz : binaryWord k 0 = 0 := by ext t; simp [binaryWord, binaryBit]
+  have hn (v : Fin (2 ^ k - 1)) : binaryWord k (mask v) ≠ 0 := by
+    rw [← hz]
+    intro he
+    have := congrArg BitVec.toNat ((binaryWord k).injective he)
+    simp [mask] at this
+  apply dot_pair_surjective (hn i) (hn j)
+  intro he
+  have he' := congrArg BitVec.toNat ((binaryWord k).injective he)
+  exact h (Fin.ext (by simpa [mask] using he'))
+
+/-- Two distinct output bits realize all four possible values. -/
+theorem hadamardPRG_pair_surjective {k : ℕ} (i j : Fin (2 ^ k - 1)) (h : i ≠ j) :
+    Function.Surjective fun s : BitVec k =>
+      ((hadamardPRG k s).getLsbD i, (hadamardPRG k s).getLsbD j) := by
+  rintro ⟨u, v⟩
+  obtain ⟨z, hz⟩ := mask_pair_surjective h (binaryBit u, binaryBit v)
+  refine ⟨(binaryWord k).symm z, Prod.ext (binaryBit.injective ?_) (binaryBit.injective ?_)⟩
+  all_goals change binaryWord _ (hadamardPRG k _) _ = _
+  all_goals simp only [hadamardPRG, Equiv.apply_symm_apply]
+  exacts [congrArg Prod.fst hz, congrArg Prod.snd hz]
+
+/-- Uniform expectation through a surjective homomorphism. Translation identifies
+each fiber with the kernel, so its cardinal cancels in the mean. -/
+private theorem expect_binary_hom {k : ℕ} {B : Type} [AddCommGroup B] [Fintype B]
+    (f : BinarySpace k →+ B) (hf : Function.Surjective f) (g : B → ℝ) :
+    (Dist.uniform k).expect (fun x => g (f (binaryWord k x))) =
+      (∑ y, g y) / Fintype.card B := by
+  classical
+  let e : BitVec k ≃ B × f.ker := (binaryWord k).trans <| (Equiv.sigmaFiberEquiv f).symm.trans <|
+    Equiv.sigmaEquivProdOfEquiv fun y => AddMonoidHom.fiberEquivKerOfSurjective hf y
+  have hsum := Fintype.sum_equiv e (fun x => g (f (binaryWord k x))) (fun y => g y.1) (fun _ => rfl)
+  have hc : (2 : ℝ) ^ k = (Fintype.card B : ℝ) * Fintype.card f.ker := by
+    exact_mod_cast (by simpa using Fintype.card_congr e : 2 ^ k = Fintype.card B * Fintype.card f.ker)
+  rw [Dist.expect_uniform, hsum, Fintype.sum_prod_type, inv_pow]
+  simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← Finset.mul_sum]
+  rw [hc]
+  have hB : (Fintype.card B : ℝ) ≠ 0 := by positivity
+  have hK : (Fintype.card f.ker : ℝ) ≠ 0 := by positivity
+  field_simp
+
+/-- Every assignment to two distinct output coordinates has exactly `2^(k-2)` seeds. -/
+theorem card_hadamardPRG_pair {k : ℕ} (hk : 2 ≤ k) {i j : Fin (2 ^ k - 1)} (hij : i ≠ j)
+    (u v : Bool) :
+    (univ.filter fun s : BitVec k => (hadamardPRG k s).getLsbD i = u ∧
+      (hadamardPRG k s).getLsbD j = v).card = 2 ^ (k - 2) := by
+  let F := (dotHom (binaryWord k (mask i))).prod (dotHom (binaryWord k (mask j)))
+  let t := (binaryBit u, binaryBit v)
+  let g (z : ZMod 2 × ZMod 2) : ℝ := if z = t then 1 else 0
+  have h := expect_binary_hom F (mask_pair_surjective hij) g
+  have he (s : BitVec k) : g (F (binaryWord k s)) =
+      (if (hadamardPRG k s).getLsbD i = u ∧ (hadamardPRG k s).getLsbD j = v then 1 else 0) := by
+    have bit (l : Fin (2 ^ k - 1)) : dotHom (binaryWord k (mask l)) (binaryWord k s) =
+        binaryBit ((hadamardPRG k s).getLsbD l) := by
+      change _ = binaryWord _ (hadamardPRG k s) l
+      simp only [hadamardPRG, Equiv.apply_symm_apply]
+      rfl
+    simp [g, F, t, Prod.ext_iff, bit]
+  simp_rw [he] at h
+  rw [Dist.expect_boole, Dist.probSet_uniform, inv_pow, ← div_eq_mul_inv] at h
+  simp [g] at h
+  have hpow : (2 : ℝ) ^ k = 2 ^ (k - 2) * 4 := by
+    calc (2 : ℝ) ^ k = 2 ^ ((k - 2) + 2) := by congr 1; omega
+         _ = _ := by rw [pow_add]; norm_num
+  rw [hpow] at h
+  field_simp at h
+  apply Nat.cast_injective (R := ℝ)
+  push_cast
+  simpa only [BitVec.getLsbD_eq_getElem i.isLt, BitVec.getLsbD_eq_getElem j.isLt] using h
+
+private def coordHom {n : ℕ} (i : Fin n) : BinarySpace n →+ ZMod 2 :=
+  { toFun := fun x => x i, map_zero' := rfl, map_add' := fun _ _ => rfl }
+
+private theorem marginals {k : ℕ} {i j : Fin (2 ^ k - 1)} (h : i ≠ j) (g : Bool × Bool → ℝ) :
+    ((Dist.uniform k).map (hadamardPRG k)).expect
+      (fun x => g (x.getLsbD i, x.getLsbD j)) =
+    (Dist.uniform (2 ^ k - 1)).expect (fun x => g (x.getLsbD i, x.getLsbD j)) := by
+  let F := (dotHom (binaryWord k (mask i))).prod (dotHom (binaryWord k (mask j)))
+  let P := (coordHom i).prod (coordHom j)
+  have hP : Function.Surjective P := by
+    rintro ⟨a, b⟩
+    exact ⟨fun t => if t = i then a else b, Prod.ext (ite_eq_left rfl) (ite_eq_right (Ne.symm h))⟩
+  let G := fun y : ZMod 2 × ZMod 2 => g (binaryBit.symm y.1, binaryBit.symm y.2)
+  have he := (expect_binary_hom F (mask_pair_surjective h) G).trans (expect_binary_hom P hP G).symm
+  rw [Dist.expect_map]
+  convert he using 2 <;> funext x
+  · change g (_, _) = g (_, _)
+    congr 1
+    apply Prod.ext <;> apply binaryBit.injective
+    all_goals change binaryWord _ (hadamardPRG k x) _ = binaryBit (binaryBit.symm _)
+    all_goals simp only [hadamardPRG, Equiv.apply_symm_apply]; rfl
+  · change g (_, _) = g (binaryBit.symm (binaryBit _), binaryBit.symm (binaryBit _))
+    simp
+
+private theorem hadamard_stretch (k : ℕ) (hk : 2 ≤ k) : 2 * k ≤ 2 ^ k := by
+  induction k, hk using Nat.le_induction with
+  | base => decide
+  | succ k _ ih => rw [pow_succ]; omega
+
+/-- For `k ≥ 2`, every three-step tape test has the same acceptance probability on Hadamard
+output from a uniform seed as on uniform output. -/
+theorem isTapePRG_hadamardPRG {k : ℕ} (hk : 2 ≤ k) : IsTapePRG 3 0 (hadamardPRG k) := by
+  let n := 2 ^ k - 1
+  have hn : 2 ≤ n := by have := hadamard_stretch k hk; dsimp [n]; omega
+  apply isTapePRG_of_two_query_marginal (by have := hadamard_stretch k hk; omega)
+  intro i j u v
+  let a : Fin n := ⟨if i < n then i else 0, by split <;> omega⟩
+  let c : Fin n := ⟨if j < n then j else 0, by split <;> omega⟩
+  obtain ⟨b, hab, hc⟩ : ∃ b : Fin n, a ≠ b ∧ (c = a ∨ c = b) := by
+    by_cases h : c = a
+    · by_cases h₀ : a.val = 0
+      · exact ⟨⟨1, by omega⟩, fun e => by have := congrArg Fin.val e; dsimp at this; omega, Or.inl h⟩
+      · exact ⟨⟨0, by omega⟩, fun e => h₀ (congrArg Fin.val e), Or.inl h⟩
+    · exact ⟨c, Ne.symm h, Or.inr rfl⟩
+  let g (z : Bool × Bool) : ℝ :=
+    if (if i < n then z.1 else false) = u ∧
+       (if j < n then (if c = a then z.1 else z.2) else false) = v then 1 else 0
+  have he (x : BitVec n) : (if wordTape x i = u ∧ wordTape x j = v then (1 : ℝ) else 0) =
+      g (x.getLsbD a, x.getLsbD b) := by
+    have hi : wordTape x i = (if i < n then x.getLsbD a else false) := by split <;> simp_all [wordTape, a]
+    have hj : wordTape x j = (if j < n then x.getLsbD c else false) := by split <;> simp_all [wordTape, c]
+    rw [hi, hj]
+    rcases hc with h | h <;> simp [g, h, hab.symm]
+  simp_rw [he]
+  exact marginals hab g
+
+/-- Hadamard expansion can increase time-bounded entropy by more than any prescribed `M`
+when the seed and output distributions are evaluated under the same budget. -/
+theorem exists_sameBudget_timeEntropy_creation (M : ℝ) :
+    ∃ (k : ℕ) (b : TimeBudget),
+      M < timeEntropy b ((Dist.uniform k).map (hadamardPRG k)) - timeEntropy b (Dist.uniform k) := by
+  obtain ⟨t, ht⟩ := exists_nat_gt (M + unifModelConst + 4)
+  let k := t + 2
+  let n := 2 ^ k - 1
+  let b : TimeBudget := ⟨3, 2 * n + 1, max (unifFuelBound k) (unifFuelBound n)⟩
+  have hk : 2 ≤ k := by dsimp [k]; omega
+  have hn : 2 * k ≤ n + 1 := by have := hadamard_stretch k hk; dsimp [n]; omega
+  have h := timeEntropy_prg_sub_uniform_gt (b := b) (bSeed := b) (by omega : 1 ≤ n)
+    ⟨show 1 ≤ 3 by decide, le_rfl, le_max_right ..⟩ ⟨show 1 ≤ 3 by decide, by dsimp [b, unifBudget]; omega, le_max_left ..⟩
+    (isTapePRG_hadamardPRG hk)
+  refine ⟨k, b, lt_trans ?_ h⟩
+  have h' : (2 : ℝ) * k ≤ n + 1 := by exact_mod_cast hn
+  dsimp [k] at h' ⊢
+  push_cast at *
+  linarith
+
+/-- The first three masks satisfy the relation `1 ⊕ 2 = 3`. Three queries
+and a halt detect it with advantage exactly one half. -/
+theorem not_isTapePRG_hadamardPRG_four {k : ℕ} (hk : 2 ≤ k) {ε : ℝ} (hε : ε < 1/2) :
+    ¬ IsTapePRG 4 ε (hadamardPRG k) := by
+  intro hprg
+  let n := 2 ^ k - 1
+  have hn : 3 ≤ n := by have := hadamard_stretch k hk; dsimp [n]; omega
+  let i : Fin n := ⟨0, by omega⟩
+  let j : Fin n := ⟨1, by omega⟩
+  let l : Fin n := ⟨2, by omega⟩
+  let parity := coordHom i + coordHom j + coordHom l
+  have hx : ∀ a b, binaryBit (bne a b) = binaryBit a + binaryBit b := by decide
+  have masks : binaryWord k (mask l) = binaryWord k (mask i) + binaryWord k (mask j) := by
+    have hxor : mask i ^^^ mask j = mask l := by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_xor, mask, BitVec.toNat_ofNatLT, i, j, l]; decide
+    rw [← hxor]
+    funext t
+    exact (congrArg binaryBit (BitVec.getLsbD_xor ..)).trans (hx _ _)
+  have hzero (s : BitVec k) : parity (binaryWord n (hadamardPRG k s)) = 0 := by
+    change binaryWord n (hadamardPRG k s) i + binaryWord n (hadamardPRG k s) j +
+      binaryWord n (hadamardPRG k s) l = 0
+    simp only [n, hadamardPRG, Equiv.apply_symm_apply, masks, add_dotProduct]
+    exact (by decide : ∀ z : ZMod 2, z + z = 0) _
+  have hsurj : Function.Surjective parity := by
+    intro z
+    refine ⟨Pi.single i z, ?_⟩
+    change (Pi.single i z : BinarySpace n) i + (Pi.single i z : BinarySpace n) j + (Pi.single i z : BinarySpace n) l = z
+    simp [Pi.single_eq_of_ne (show j ≠ i from fun e => by have := congrArg Fin.val e; contradiction),
+      Pi.single_eq_of_ne (show l ≠ i from fun e => by have := congrArg Fin.val e; contradiction)]
+  obtain ⟨c, _, fuel, hstep⟩ := Code.exists_evaln_finset_of_partrec
+    (Partrec.nat_iff.1 primrec_parityDistStep.to_comp.partrec) parityRegs
+  let pred : Option (List Bool × ℕ) → Bool
+    | some (_, 0) => true
+    | _ => false
+  let g (z : ZMod 2) : ℝ := if z = 0 then 1 else 0
+  have hobs (x : BitVec n) : (if pred (runTape 4 fuel c (wordTape x) (parityReg false .init) [])
+      then (1 : ℝ) else 0) = g (parity (binaryWord n x)) := by
+    rw [runTape_parityDistStep hstep]
+    change (if pred (some ([], (bne (bne (wordTape x 0) (wordTape x 1)) (wordTape x 2)).toNat)) = true then (1 : ℝ) else 0) =
+      g (binaryBit (x.getLsbD 0) + binaryBit (x.getLsbD 1) + binaryBit (x.getLsbD 2))
+    simp only [wordTape, ite_eq_left (show 0 < n by omega), ite_eq_left (show 1 < n by omega),
+      ite_eq_left (show 2 < n by omega)]
+    generalize x.getLsbD 0 = a
+    generalize x.getLsbD 1 = b
+    generalize x.getLsbD 2 = d
+    cases a <;> cases b <;> cases d <;> norm_num [pred, g, binaryBit] <;> decide
+  have h := hprg.2.2 fuel c (parityReg false .init) pred
+  simp_rw [hobs] at h
+  rw [expect_binary_hom parity hsurj g, Dist.expect_map] at h
+  have hG : (fun s : BitVec k => g (parity (binaryWord n (hadamardPRG k s)))) = fun _ => 1 := by
+    funext s; simp [hzero, g]
+  change |(Dist.uniform k).expect (fun s => g (parity (binaryWord n (hadamardPRG k s)))) -
+    (∑ y, g y) / Fintype.card (ZMod 2)| ≤ ε at h
+  rw [hG, Dist.expect_const] at h
+  norm_num [g, ZMod.card] at h
   linarith
 
 /-! ### 6. Conditional Epiplexity & One-Way Permutations (Theorem 25 & Corollary 26) -/
@@ -1484,6 +1754,11 @@ end SOA.Bounded
 #print axioms SOA.Bounded.timeEntropy_prg_gt
 #print axioms SOA.Bounded.timeEntropy_prg_sub_uniform_gt
 #print axioms SOA.Bounded.epiplexity_prg_lt
+#print axioms SOA.Bounded.card_hadamardPRG_pair
+#print axioms SOA.Bounded.hadamardPRG_pair_surjective
+#print axioms SOA.Bounded.isTapePRG_hadamardPRG
+#print axioms SOA.Bounded.exists_sameBudget_timeEntropy_creation
+#print axioms SOA.Bounded.not_isTapePRG_hadamardPRG_four
 #print axioms SOA.Bounded.isTapePRG_parityPRG
 #print axioms SOA.Bounded.not_isTapePRG_parityPRG_four
 #print axioms SOA.Bounded.owp_breaks_symmetry_of_information
