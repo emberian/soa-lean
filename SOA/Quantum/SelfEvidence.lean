@@ -570,6 +570,7 @@ theorem partialTraceRight_bulk_isometry {V : Matrix k₂ k₁ ℂ} (hV : Vᴴ * 
   · intro b' _ hb'; simp [hb']
   · intro hb; exact absurd (Finset.mem_univ b) hb
 
+omit [DecidableEq k₂] in
 /-- Bulk-isometry intertwining of reduced agent dynamics: if `(1_m ⊗ₖ V) * U₁ = U₂ * (1_m ⊗ₖ V)`
 for an isometry `V`, then `U₂` and `U₁` induce the exact same reduced agent state `partialTraceRight`. -/
 theorem partialTraceRight_intertwine_bulk_isometry {V : Matrix k₂ k₁ ℂ} (hV : Vᴴ * V = 1)
@@ -762,7 +763,6 @@ lemma partialTraceFar_conj_liftHorizon (A : Matrix (m × k₁) (m × k₁) ℂ)
       · intro f' _ hf'; simp [liftHorizon, Ne.symm hf']
       · intro hf; exact absurd (Finset.mem_univ f) hf
     simp_rw [hf_col]
-    exact (Fintype.sum_prod_type (fun x : m × k₁ => A (a₁, e₁) x * M (x.1, (x.2, f)) q)).symm
   have hentry : ∀ (p q : m × k₁) (f : k_far),
       (liftHorizon k_far A * M * (liftHorizon k_far A)ᴴ) (p.1, (p.2, f)) (q.1, (q.2, f)) =
         ∑ y : m × k₁, ∑ x : m × k₁, A p x * M (x.1, (x.2, f)) (y.1, (y.2, f)) * Aᴴ y q := by
@@ -779,16 +779,14 @@ lemma partialTraceFar_conj_liftHorizon (A : Matrix (m × k₁) (m × k₁) ℂ)
       · simp [liftHorizon, conjTranspose_apply]
       · intro f' _ hf'; simp [liftHorizon, conjTranspose_apply, Ne.symm hf']
       · intro hf; exact absurd (Finset.mem_univ f) hf
-    simp_rw [hf_col, hL, Finset.sum_mul]
-    exact (Fintype.sum_prod_type (fun y : m × k₁ =>
-      ∑ x : m × k₁, A (a₁, e₁) x * M (x.1, (x.2, f)) (y.1, (y.2, f)) * Aᴴ y (a₂, e₂))).symm
+    simp_rw [hf_col, hL, Finset.sum_mul, Fintype.sum_prod_type]
   ext p q
   simp only [partialTraceFar, hentry]
   rw [Finset.sum_comm]
   conv_lhs => enter [2, y]; rw [Finset.sum_comm]
   simp only [Matrix.mul_apply, Finset.sum_mul]
   refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x _ => ?_
-  simp only [Finset.mul_sum]
+  simp only [partialTraceFar, Finset.mul_sum, Finset.sum_mul]
 
 theorem partialTraceFar_applyList {U₁ : Matrix (m × k₁) (m × k₁) ℂ} (hU₁ : U₁ * U₁ᴴ = 1)
     (instA : SelectiveInstrument m α)
@@ -893,26 +891,45 @@ lemma partialTraceFar_pureCosmosState :
   have hsq : ((Real.sqrt 2 : ℂ))⁻¹ * ((Real.sqrt 2 : ℂ))⁻¹ = 2⁻¹ := by
     norm_cast
     rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
+    norm_num
   ext ⟨a₁, e₁⟩ ⟨a₂, e₂⟩
   fin_cases a₁ <;> fin_cases e₁ <;> fin_cases a₂ <;> fin_cases e₂ <;>
     simp [partialTraceFar, pureCosmosState, DensityOp.pureState, vecMulVec_apply, pureCosmosVec,
       mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
-      DensityOp.basisState_mat_apply, Fin.sum_univ_two, Complex.real_smul, hsq] <;>
-    norm_num
+      DensityOp.basisState_mat_apply, Fin.sum_univ_two, Complex.real_smul, hsq]
 
 private lemma applyMat_cnotEnv_qubitZ (M : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ)
     (a : Fin 2) (p q : Fin 2 × Fin 2) :
     (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument).applyMat
       M a p q =
       if p.1 = a ∧ q.1 = a then M (a + p.2, p.2) (a + q.2, q.2) else 0 := by
-  rw [SelectiveInstrument.applyMat]
-  simp only [globalAgentInstrument, qubitZInstrument, Fin.sum_univ_one, Matrix.sum_apply,
-    Finset.sum_singleton]
+  dsimp only [SelectiveInstrument.applyMat, globalAgentInstrument, qubitZInstrument]
+  rw [Matrix.sum_apply, Fin.sum_univ_one]
   rcases p with ⟨a₁, e₁⟩
   rcases q with ⟨a₂, e₂⟩
   fin_cases a <;> fin_cases a₁ <;> fin_cases e₁ <;> fin_cases a₂ <;> fin_cases e₂ <;>
     simp [cnotEnvToAgent, Matrix.mul_apply, Fintype.sum_prod_type, Fin.sum_univ_two,
       Matrix.diagonal_apply, conjTranspose_apply]
+
+private lemma streamProb_mixedCosmos_two (a b : Fin 2) :
+    streamProb mixedCosmosState
+      (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [a, b] =
+      if b = 0 then 1 / 2 else 0 := by
+  have hofReal_half : ENNReal.ofReal (1 / 2 : ℝ) = 1 / 2 := by
+    rw [one_div, ENNReal.ofReal_inv_of_pos zero_lt_two, ENNReal.ofReal_ofNat, ← one_div]
+  have hr : streamProbReal mixedCosmosState
+      (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [a, b] =
+      if b = 0 then 1 / 2 else 0 := by
+    fin_cases a <;> fin_cases b <;>
+      (simp only [streamProbReal, SelectiveInstrument.applyList_cons,
+        SelectiveInstrument.applyList_nil, Matrix.trace, Matrix.diag_apply,
+        Fintype.sum_prod_type, Fin.sum_univ_two, applyMat_cnotEnv_qubitZ,
+        mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
+        DensityOp.basisState_mat_apply, Matrix.kronecker_apply, Matrix.add_apply,
+        Matrix.smul_apply, Complex.real_smul, Fin.isValue, one_ne_zero, ↓reduceIte];
+       norm_num)
+  rw [streamProb, hr]
+  fin_cases b <;> simp [hofReal_half]
 
 /-- **Classical Mixture vs. Pure Entangled Cosmos Witness (`mixed_vs_pure_cosmos_indistinguishable`)**:
 1. World 1 (`mixedCosmosState`, bulk `Fin 2` of dimension `2`) is a globally mixed classical
@@ -959,52 +976,13 @@ theorem mixed_vs_pure_cosmos_indistinguishable :
     fun α _ U₁ hU₁ instA h =>
       horizon_partialTrace_indistinguishability mixedCosmosState pureCosmosState
         partialTraceFar_pureCosmosState hU₁ instA h
-  have hofReal_half : ENNReal.ofReal (1 / 2 : ℝ) = 1 / 2 := by
-    rw [one_div, ENNReal.ofReal_inv_of_pos zero_lt_two, ENNReal.ofReal_ofNat]
-  have hmem00 : streamProb mixedCosmosState
-      (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [0, 0] =
-      1 / 2 := by
-    have hr : streamProbReal mixedCosmosState
-        (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [0, 0] =
-        1 / 2 := by
-      simp only [streamProbReal, SelectiveInstrument.applyList_cons,
-        SelectiveInstrument.applyList_nil, Matrix.trace, Matrix.diag_apply,
-        Fintype.sum_prod_type, Fin.sum_univ_two, applyMat_cnotEnv_qubitZ,
-        mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
-        DensityOp.basisState_mat_apply, Matrix.kronecker_apply, Matrix.add_apply,
-        Matrix.smul_apply, Complex.real_smul]
-      norm_num
-    rw [streamProb, hr, hofReal_half]
-  have hmem01 : streamProb mixedCosmosState
-      (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [0, 1] = 0 := by
-    have hr : streamProbReal mixedCosmosState
-        (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [0, 1] = 0 := by
-      simp only [streamProbReal, SelectiveInstrument.applyList_cons,
-        SelectiveInstrument.applyList_nil, Matrix.trace, Matrix.diag_apply,
-        Fintype.sum_prod_type, Fin.sum_univ_two, applyMat_cnotEnv_qubitZ,
-        mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
-        DensityOp.basisState_mat_apply, Matrix.kronecker_apply, Matrix.add_apply,
-        Matrix.smul_apply, Complex.real_smul]
-      norm_num
-    rw [streamProb, hr, ENNReal.ofReal_zero]
-  have hmem10 : streamProb mixedCosmosState
-      (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [1, 0] =
-      1 / 2 := by
-    have hr : streamProbReal mixedCosmosState
-        (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [1, 0] =
-        1 / 2 := by
-      simp only [streamProbReal, SelectiveInstrument.applyList_cons,
-        SelectiveInstrument.applyList_nil, Matrix.trace, Matrix.diag_apply,
-        Fintype.sum_prod_type, Fin.sum_univ_two, applyMat_cnotEnv_qubitZ,
-        mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
-        DensityOp.basisState_mat_apply, Matrix.kronecker_apply, Matrix.add_apply,
-        Matrix.smul_apply, Complex.real_smul]
-      norm_num
-    rw [streamProb, hr, hofReal_half]
   refine ⟨hp1, hp2, hcard, hind, ?_, ?_, ?_⟩
-  · rw [hind (Fin 2) cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument [0, 0], hmem00]
-  · rw [hind (Fin 2) cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument [0, 1], hmem01]
-  · rw [hind (Fin 2) cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument [1, 0], hmem10]
+  · rw [hind (Fin 2) cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument [0, 0]]
+    simp [streamProb_mixedCosmos_two]
+  · rw [hind (Fin 2) cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument [0, 1]]
+    simp [streamProb_mixedCosmos_two]
+  · rw [hind (Fin 2) cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument [1, 0]]
+    simp [streamProb_mixedCosmos_two]
 
 end BulkIsometryAndHorizon
 
@@ -1038,8 +1016,8 @@ conditionally independent given `(Sensory, Active)` blanket states:
 def IsMarkovBlanket (P : Ext → Sens → Act → IntSt → ℝ) : Prop :=
   ∀ e s a i, P e s a i * blanketProb P s a = extBlanketProb P e s a * intBlanketProb P s a i
 
-/-- Conditional-probability form of `IsMarkovBlanket` whenever `P(s, a) ≠ 0`. -/
 omit [Fintype Sens] [Fintype Act] in
+/-- Conditional-probability form of `IsMarkovBlanket` whenever `P(s, a) ≠ 0`. -/
 theorem isMarkovBlanket_iff_cond (P : Ext → Sens → Act → IntSt → ℝ)
     (hpos : ∀ s a, blanketProb P s a ≠ 0) :
     IsMarkovBlanket P ↔
@@ -1127,7 +1105,6 @@ theorem leakingBlanket_not_markovBlanket :
     fun hMB => ?_, ?_⟩
   · have h := hMB true true true true
     simp [leakingBlanket, blanketProb, extBlanketProb, intBlanketProb] at h
-    norm_num at h
   · simp [posteriorExt, intBlanketProb, leakingBlanket]
 
 end MarkovBlanket
@@ -1153,7 +1130,7 @@ def Traj.last {X : Type u} : ∀ {T : ℕ}, Traj X T → X
   | 0, x => x
   | _ + 1, (_, x) => x
 
-lemma sum_traj_succ {X : Type u} [Fintype X] (T : ℕ) (f : Traj X (T + 1) → ℝ) :
+lemma sum_traj_succ {X : Type u} [Fintype X] {T : ℕ} (f : Traj X (T + 1) → ℝ) :
     ∑ p : Traj X (T + 1), f p = ∑ h : Traj X T, ∑ x : X, f (h, x) :=
   Fintype.sum_prod_type f
 
@@ -1203,6 +1180,39 @@ noncomputable def trajDist (D : DynamicalBlanket Ext Sens Act IntSt) :
       (∑ e : Ext, D.trajDist T e sh ah ih * D.envStep e sh.last ah.last e' s') *
         D.agentStep sh.last ah.last ih.last s' a' i'
 
+private def trajSplitEquiv (E SH S AH A IH I : Type*) :
+    (E × (SH × S) × (AH × A) × (IH × I)) ≃ ((SH × AH × IH) × (E × S × A × I)) where
+  toFun | (e', (sh, s'), (ah, a'), (ih, i')) => ((sh, ah, ih), (e', s', a', i'))
+  invFun | ((sh, ah, ih), (e', s', a', i')) => (e', (sh, s'), (ah, a'), (ih, i'))
+  left_inv := fun ⟨_, ⟨_, _⟩, ⟨_, _⟩, ⟨_, _⟩⟩ => rfl
+  right_inv := fun ⟨⟨_, _, _⟩, ⟨_, _, _, _⟩⟩ => rfl
+
+private lemma sum_trajSplit {E SH S AH A IH I : Type*}
+    [Fintype E] [Fintype SH] [Fintype S] [Fintype AH] [Fintype A] [Fintype IH] [Fintype I]
+    (f : E → SH × S → AH × A → IH × I → ℝ) :
+    (∑ e', ∑ sh, ∑ s', ∑ ah, ∑ a', ∑ ih, ∑ i', f e' (sh, s') (ah, a') (ih, i')) =
+      ∑ sh, ∑ ah, ∑ ih, ∑ e', ∑ s', ∑ a', ∑ i', f e' (sh, s') (ah, a') (ih, i') := by
+  simpa only [Fintype.sum_prod_type] using
+    Fintype.sum_equiv (trajSplitEquiv E SH S AH A IH I)
+      (fun p => f p.1 p.2.1 p.2.2.1 p.2.2.2)
+      (fun q => f q.2.1 (q.1.1, q.2.2.1) (q.1.2.1, q.2.2.2.1) (q.1.2.2, q.2.2.2.2))
+      (fun ⟨_, ⟨_, _⟩, ⟨_, _⟩, ⟨_, _⟩⟩ => rfl)
+
+private lemma sum_rotate_right3 {A B C : Type*} [Fintype A] [Fintype B] [Fintype C]
+    (f : A → B → C → ℝ) :
+    (∑ a, ∑ b, ∑ c, f a b c) = ∑ c, ∑ a, ∑ b, f a b c := by
+  simpa only [Fintype.sum_prod_type] using
+    Fintype.sum_equiv (Equiv.prodComm (A × B) C)
+      (fun p => f p.1.1 p.1.2 p.2) (fun q => f q.2.1 q.2.2 q.1) (fun ⟨⟨_, _⟩, _⟩ => rfl)
+
+private lemma sum_rotate_right4 {A B C D : Type*}
+    [Fintype A] [Fintype B] [Fintype C] [Fintype D] (f : A → B → C → D → ℝ) :
+    (∑ a, ∑ b, ∑ c, ∑ d, f a b c d) = ∑ d, ∑ a, ∑ b, ∑ c, f a b c d := by
+  simpa only [Fintype.sum_prod_type] using
+    Fintype.sum_equiv (Equiv.prodComm (A × B × C) D)
+      (fun p => f p.1.1 p.1.2.1 p.1.2.2 p.2) (fun q => f q.2.1 q.2.2.1 q.2.2.2 q.1)
+      (fun ⟨⟨_, _, _⟩, _⟩ => rfl)
+
 /-- At every horizon `T : ℕ`, `D.trajDist T` is a normalised probability distribution. -/
 theorem isJointDist_trajDist (D : DynamicalBlanket Ext Sens Act IntSt) :
     ∀ T : ℕ, IsJointDist (D.trajDist T)
@@ -1216,63 +1226,18 @@ theorem isJointDist_trajDist (D : DynamicalBlanket Ext Sens Act IntSt) :
       exact mul_nonneg
         (Finset.sum_nonneg fun e _ => mul_nonneg (h0 e sh ah ih) (D.envStep_nonneg _ _ _ _ _))
         (D.agentStep_nonneg _ _ _ _ _ _)
-    · simp_rw [sum_traj_succ]
-      have hinner_ai : ∀ (e' : Ext) (sh : Traj Sens T) (s' : Sens) (ah : Traj Act T)
-          (ih : Traj IntSt T),
-          ∑ a' : Act, ∑ i' : IntSt, D.trajDist (T + 1) e' (sh, s') (ah, a') (ih, i') =
-            ∑ e : Ext, D.trajDist T e sh ah ih * D.envStep e sh.last ah.last e' s' := by
-        intro e' sh s' ah ih
-        simp only [trajDist, ← Finset.mul_sum, D.agentStep_sum_one, mul_one]
-      have hswap :
-          (∑ e' : Ext, ∑ sh : Traj Sens T, ∑ s' : Sens, ∑ ah : Traj Act T, ∑ a' : Act,
-              ∑ ih : Traj IntSt T, ∑ i' : IntSt,
-                D.trajDist (T + 1) e' (sh, s') (ah, a') (ih, i')) =
-          ∑ sh : Traj Sens T, ∑ ah : Traj Act T, ∑ ih : Traj IntSt T,
-            ∑ e' : Ext, ∑ s' : Sens, ∑ a' : Act, ∑ i' : IntSt,
-              D.trajDist (T + 1) e' (sh, s') (ah, a') (ih, i') := by
-        rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun sh _ => ?_
-        rw [Finset.sum_comm]
-        conv_lhs => enter [2, s']; rw [Finset.sum_comm]
-        rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun ah _ => ?_
-        have hstep : ∀ e' s',
-            (∑ a' : Act, ∑ ih : Traj IntSt T, ∑ i' : IntSt,
+    · simp_rw [Fintype.sum_prod_type]
+      rw [sum_trajSplit (D.trajDist (T + 1))]
+      have hstep : ∀ (sh : Traj Sens T) (ah : Traj Act T) (ih : Traj IntSt T),
+          (∑ e' : Ext, ∑ s' : Sens, ∑ a' : Act, ∑ i' : IntSt,
               D.trajDist (T + 1) e' (sh, s') (ah, a') (ih, i')) =
-            ∑ ih : Traj IntSt T, ∑ a' : Act, ∑ i' : IntSt,
-              D.trajDist (T + 1) e' (sh, s') (ah, a') (ih, i') :=
-          fun _ _ => Finset.sum_comm
-        simp_rw [hstep]
-        rw [Finset.sum_comm]
-        conv_lhs => enter [2, e']; rw [Finset.sum_comm]
-        rw [Finset.sum_comm]
-      rw [hswap]
-      simp_rw [hinner_ai]
-      have hinner_es : ∀ (sh : Traj Sens T) (ah : Traj Act T) (ih : Traj IntSt T),
-          ∑ e' : Ext, ∑ s' : Sens, ∑ e : Ext,
-            D.trajDist T e sh ah ih * D.envStep e sh.last ah.last e' s' =
-          ∑ e : Ext, D.trajDist T e sh ah ih := by
+            ∑ e : Ext, D.trajDist T e sh ah ih := by
         intro sh ah ih
-        have hc1 : (∑ e' : Ext, ∑ s' : Sens, ∑ e : Ext,
-            D.trajDist T e sh ah ih * D.envStep e sh.last ah.last e' s') =
-          ∑ e : Ext, ∑ e' : Ext, ∑ s' : Sens,
-            D.trajDist T e sh ah ih * D.envStep e sh.last ah.last e' s' := by
-          rw [Finset.sum_comm]
-          conv_lhs => enter [2, s']; rw [Finset.sum_comm]
-          rw [Finset.sum_comm]
-        rw [hc1]
-        refine Finset.sum_congr rfl fun e _ => ?_
+        simp only [trajDist, ← Finset.mul_sum, D.agentStep_sum_one, mul_one]
+        rw [sum_rotate_right3]
         simp only [← Finset.mul_sum, D.envStep_sum_one, mul_one]
-      simp_rw [hinner_es]
-      have hfinal :
-          (∑ sh : Traj Sens T, ∑ ah : Traj Act T, ∑ ih : Traj IntSt T, ∑ e : Ext,
-            D.trajDist T e sh ah ih) =
-          ∑ e : Ext, ∑ sh : Traj Sens T, ∑ ah : Traj Act T, ∑ ih : Traj IntSt T,
-            D.trajDist T e sh ah ih := by
-        conv_lhs => enter [2, sh, 2, ah]; rw [Finset.sum_comm]
-        conv_lhs => enter [2, sh]; rw [Finset.sum_comm]
-        rw [Finset.sum_comm]
-      rw [hfinal, h1]
+      simp_rw [hstep]
+      rw [sum_rotate_right4 fun sh ah ih e => D.trajDist T e sh ah ih, h1]
 
 /-- **Inductive Multi-Step Markov Blanket Theorem (`dynamicalBlanket_isMarkovBlanket`)**:
 at **every** finite horizon `T : ℕ`, conditioned on the sensory-active blanket trajectory
@@ -1409,10 +1374,10 @@ theorem trajDist_ofGenerative_eq {Ext Sens Act IntSt : Type*}
         agentCausalKernel agentInit agentStep T sh ah ih
   | 0, e₀, s₀, a₀, i₀ => rfl
   | T + 1, e', (sh, s'), (ah, a'), (ih, i') => by
-    simp only [DynamicalBlanket.trajDist,
-      trajDist_ofGenerative_eq envInit henv0 henv1 agentInit hag0 hag1
-        envStep henvStep0 henvStep1 agentStep hagStep0 hagStep1 T,
-      envCausalState, agentCausalKernel, Finset.sum_mul]
+    rw [DynamicalBlanket.trajDist]
+    simp only [trajDist_ofGenerative_eq envInit henv0 henv1 agentInit hag0 hag1
+      envStep henvStep0 henvStep1 agentStep hagStep0 hagStep1 T]
+    simp only [DynamicalBlanket.ofGenerative, envCausalState, agentCausalKernel, Finset.sum_mul]
     exact Finset.sum_congr rfl fun e _ => by ring
 
 /-- **Multi-Step Environment Indistinguishability Across a Dynamical Markov Blanket**:
@@ -1479,7 +1444,9 @@ theorem dynamicalBlanket_nonvacuity_witness :
       rintro ⟨sh, s'⟩ ⟨ah, a'⟩
       have h := ih sh ah
       simp only [sensoryCausalMarginal, Fintype.univ_punit, Finset.sum_singleton] at h
-      simp [sensoryCausalMarginal, envCausalState, envStep₁, h, pow_succ]
+      simp only [sensoryCausalMarginal, envCausalState, Fintype.univ_punit,
+        Finset.sum_singleton, envStep₁, h]
+      ring
   have hval₂ : ∀ (t : ℕ) (sh : Traj Bool t) (ah : Traj Bool t),
       sensoryCausalMarginal envInit₂ envStep₂ t sh ah = (1 / 2 : ℝ) ^ (t + 1) := by
     intro t
@@ -1503,7 +1470,8 @@ theorem dynamicalBlanket_nonvacuity_witness :
         cases e <;> cases ah.last <;> simp [envStep₂]
       simp_rw [hsum_e', ← Finset.sum_mul]
       change sensoryCausalMarginal envInit₂ envStep₂ t sh ah * (1 / 2 : ℝ) = _
-      rw [h, pow_succ]
+      rw [h]
+      ring
   funext sh ah
   rw [hval₁, hval₂]
 
@@ -1641,11 +1609,11 @@ theorem variationalFreeEnergy_binary_witness :
       variationalFreeEnergy P (bayesPosterior P true) true = surprisal P true := by
   intro P q_unif
   have hP_pos : ∀ e s : Bool, 0 < P e s := fun e s => by
-    cases e <;> cases s <;> simp [P] <;> norm_num
+    cases e <;> cases s <;> simp [P]
   have hq_pos : ∀ e : Bool, 0 < q_unif e := fun _ => by norm_num [q_unif]
-  have hq_sum : ∑ e : Bool, q_unif e = 1 := by simp [q_unif, Fintype.sum_bool]
+  have hq_sum : ∑ e : Bool, q_unif e = 1 := by simp [q_unif]
   have hpost_val : bayesPosterior P true true = 3 / 4 := by
-    simp [bayesPosterior, modelEvidence, P, Fintype.sum_bool]
+    simp [bayesPosterior, modelEvidence, P]
     norm_num
   have hne : q_unif ≠ bayesPosterior P true := by
     intro heq
@@ -1660,7 +1628,7 @@ theorem variationalFreeEnergy_binary_witness :
     (variationalFreeEnergy_eq_surprisal_iff hP_pos
       (bayesPosterior_pos hP_pos hq_sum true)
       (bayesPosterior_sum_one hP_pos hq_sum true) true).mpr rfl
-  exact ⟨by simp [P, Fintype.sum_bool]; norm_num, hpost_val, hlt, heq_opt⟩
+  exact ⟨by simp [P]; norm_num, hpost_val, hlt, heq_opt⟩
 
 end VariationalFreeEnergy
 
@@ -1728,7 +1696,7 @@ noncomputable def postSelect (P₀ : ExtTable) : SOA.Bell.Table :=
 
 lemma sum_option_bool (f : Option Bool → ℝ) :
     ∑ oa : Option Bool, f oa = f none + ∑ a : Bool, f (some a) := by
-  simp [Fintype.sum_option, Fintype.sum_bool, add_assoc]
+  simp [Fintype.sum_option]
 
 theorem postSelect_isBehaviour {P₀ : ExtTable} (hb : IsExtBehaviour P₀)
     (hab : ∀ x y, abortProb P₀ x y < 1) : SOA.Bell.IsBehaviour (postSelect P₀) := by
@@ -1738,7 +1706,7 @@ theorem postSelect_isBehaviour {P₀ : ExtTable} (hb : IsExtBehaviour P₀)
   have hpos : 1 - abortProb P₀ x y ≠ 0 := by linarith [hab x y]
   simp only [postSelect, ← Finset.sum_div]
   rw [div_eq_iff hpos, one_mul]
-  unfold abortProb at htot ⊢
+  unfold abortProb
   linarith
 
 /-- **One-way no-signalling from Bob to Alice is automatic** under `ExtNoSignalling`
@@ -1815,9 +1783,9 @@ theorem mullerLoopProb_isExtLocal : IsExtLocal mullerLoopProb :=
     fun y l b => if mullerBobOut l y = b then 1 else 0,
     fun _ => by norm_num,
     by norm_num [Fin.sum_univ_four],
-    fun _ _ _ => by split_ifs <;> norm_num,
+    fun _ _ _ => by dsimp only; split_ifs <;> norm_num,
     fun x l => by fin_cases l <;> cases x <;> simp [mullerAliceOut, Fintype.sum_option],
-    fun _ _ _ => by split_ifs <;> norm_num,
+    fun _ _ _ => by dsimp only; split_ifs <;> norm_num,
     fun y l => by fin_cases l <;> cases y <;> simp [mullerBobOut],
     fun _ _ _ _ => rfl⟩
 
@@ -1873,7 +1841,7 @@ theorem exists_extLocal_signalling_postSelect :
   have hLocal : IsExtLocal P₀ :=
     ⟨Bool, inferInstance, fun _ => 1 / 2, A, B,
       fun _ => by norm_num,
-      by simp; norm_num,
+      by simp,
       fun x l oa => by dsimp only [A]; split_ifs <;> norm_num,
       fun x l => by cases x <;> cases l <;> simp [A, Fintype.sum_option],
       fun _ l b => by dsimp only [B]; split_ifs <;> norm_num,
@@ -1886,7 +1854,6 @@ theorem exists_extLocal_signalling_postSelect :
   · intro hind
     have h := hind true false true
     simp [abortProb, P₀, A, B, Fintype.sum_option] at h
-    norm_num at h
   · rintro ⟨-, hAB⟩
     have h := hAB false true
     simp [postSelect, abortProb, P₀, A, B] at h

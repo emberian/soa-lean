@@ -1,6 +1,7 @@
 import SOA.Stream.Death
 import SOA.Stream.UniversalSemicomputable
 import SOA.Solomonoff.Levin
+import SOA.Solomonoff.Prefix.Semicomputable
 import SOA.Solomonoff.Randomness.Prediction
 
 /-!
@@ -14,12 +15,8 @@ Solomonoff-normalised joint AIXI:
    For every universal monotone machine `U` over a finite alphabet `α`, every lower-semicomputable
    discrete semimeasure `m : List α → ℝ≥0∞` (`∑' x, m x ≤ 1`), and every infinite sequence
    `ω : ℕ → α`,
-   `(m (List.ofFn fun i : Fin n => ω i)).toReal / (M U (List.ofFn fun i : Fin n => ω i)).toReal → 0`
-   as `n → ∞` (specialised to `ω : Tape` as `Universal.tendsto_discrete_div_M_tape_zero`).
-   The proof constructs, for each integer multiplier `B ≥ 1`, an explicit bounded-credit cascade
-   stream semimeasure `cascade` that recycles dead mass `m y` at every proper prefix `y` into
-   stage-clamped copies of `M U / B`, bounding the total number of indices `n` where
-   `M U (ω_{<n}) < B * m (ω_{<n})`.
+   `(m (streamTake ω n)).toReal / (M U (streamTake ω n)).toReal → 0` as `n → ∞`
+   (specialised to `ω : Tape` as `Universal.tendsto_discrete_div_M_tape_zero`).
 
 2. **Selected-Bits Convergence for `normPred (M U)` (`Universal.tendsto_normPred_selected_bits`,
    LHG11 Theorem 10 / Wyeth–Hutter Theorem 10)**:
@@ -45,59 +42,16 @@ namespace SOA.Agency
 
 open SOA.Solomonoff SOA.Stream
 
-/-! ## Helper closure properties for `LowerSemicomputable` -/
+/-! ## Helper congruence lemma for `LowerSemicomputable` -/
 
 section LSCClosure
 
 variable {β : Type} [Primcodable β]
 
-theorem lowerSemicomputable_add {f g : β → ℝ≥0∞}
-    (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
-    LowerSemicomputable fun b => f b + g b := by
-  obtain ⟨qf, hqf, hpf, hmf, hsf⟩ := hf.standard
-  obtain ⟨qg, hqg, hpg, hmg, hsg⟩ := hg.standard
-  have hcomp : Computable₂ fun b n => addFrac (qf b n) (qg b n) := by
-    have hF : Computable fun p : β × ℕ => qf p.1 p.2 := hqf
-    have hG : Computable fun p : β × ℕ => qg p.1 p.2 := hqg
-    exact (Computable.pair
-      (Primrec.nat_add.to_comp.comp
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hF) (Computable.snd.comp hG))
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hG) (Computable.snd.comp hF)))
-      (Primrec.nat_mul.to_comp.comp (Computable.snd.comp hF) (Computable.snd.comp hG))).to₂
-  refine LowerSemicomputable.of_iSup hcomp
-    (fun b n => mul_ne_zero (hpf b n) (hpg b n)) fun b => ?_
-  have heq : ∀ n, ((addFrac (qf b n) (qg b n)).1 : ℝ≥0∞) / (addFrac (qf b n) (qg b n)).2 =
-      ((qf b n).1 : ℝ≥0∞) / (qf b n).2 + ((qg b n).1 : ℝ≥0∞) / (qg b n).2 :=
-    fun n => (natCast_div_add_div _ _ (hpf b n) (hpg b n)).symm
-  simp only [heq]
-  rw [hsf b, hsg b]
-  refine le_antisymm ?_ (iSup_le fun n => add_le_add (le_iSup _ n) (le_iSup _ n))
-  rw [ENNReal.iSup_add]
-  refine iSup_le fun i => ?_
-  rw [ENNReal.add_iSup]
-  refine iSup_le fun j => ?_
-  exact (add_le_add (hmf b (le_max_left i j)) (hmg b (le_max_right i j))).trans
-    (le_iSup (fun n => ((qf b n).1 : ℝ≥0∞) / (qf b n).2 + ((qg b n).1 : ℝ≥0∞) / (qg b n).2)
-      (max i j))
-
-theorem lowerSemicomputable_cond {c : β → Bool} (hc : Computable c)
-    {f g : β → ℝ≥0∞} (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
-    LowerSemicomputable fun b => bif c b then f b else g b := by
-  obtain ⟨qf, hqf, hmf, hsf⟩ := hf
-  obtain ⟨qg, hqg, hmg, hsg⟩ := hg
-  refine ⟨fun b n => bif c b then qf b n else qg b n,
-    (Computable.cond (hc.comp Computable.fst) hqf hqg).to₂,
-    fun b => ?_, fun b => ?_⟩
-  · cases h : c b
-    · simpa [h] using hmg b
-    · simpa [h] using hmf b
-  · cases h : c b
-    · simpa [h] using hsg b
-    · simpa [h] using hsf b
-
-theorem lowerSemicomputable_const (c : ℕ) (d : ℕ) :
-    LowerSemicomputable fun _ : β => (c : ℝ≥0∞) / d :=
-  ⟨fun _ _ => (c, d), Computable.const (c, d), fun _ => monotone_const, fun _ => by simp⟩
+theorem lowerSemicomputable_congr_fn {f g : β → ℝ≥0∞}
+    (hf : LowerSemicomputable f) (h : ∀ b, f b = g b) : LowerSemicomputable g := by
+  obtain ⟨q, hq, hm, hs⟩ := hf
+  exact ⟨q, hq, hm, fun b => (h b).symm.trans (hs b)⟩
 
 end LSCClosure
 
@@ -126,7 +80,7 @@ theorem approxMPair_snd_ne_zero (U : MonoMachine α) (t : ℕ) (x : List α) :
 
 omit [Fintype α] in
 theorem computable_approxMPair (U : MonoMachine α) :
-    Computable fun p : ℕ × List α => approxMPair U p.1 p.2 := by
+    Computable₂ (approxMPair U) := by
   let : DecidableEq α := Encodable.decidableEqOfEncodable α
   have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
   have ht0 : Computable fun p : ℕ × List α => decide (p.1 = 0) :=
@@ -136,7 +90,7 @@ theorem computable_approxMPair (U : MonoMachine α) :
   have hbranch0 : Computable fun p : ℕ × List α =>
       if p.2 = [] then (1, 1) else (0, 1) :=
     (Computable.cond hxnil (Computable.const (1, 1)) (Computable.const (0, 1))).of_eq
-      fun p => by simp [Bool.cond_decide]
+      fun p => by simp
   have hsub : Computable fun p : ℕ × List α => p.1 - 1 :=
     (Primrec.nat_sub.comp Primrec.fst (Primrec.const 1)).to_comp
   have hbranchS : Computable fun p : ℕ × List α =>
@@ -144,8 +98,9 @@ theorem computable_approxMPair (U : MonoMachine α) :
     Computable.pair
       ((computable_prefixCount U).comp Computable.snd hsub)
       (hpow.to_comp.comp (Computable.const 2) hsub)
-  refine (Computable.cond ht0 hbranch0 hbranchS).of_eq fun p => ?_
-  simp [approxMPair, Bool.cond_decide]
+  refine ((Computable.cond ht0 hbranch0 hbranchS).of_eq
+    (g := fun p : ℕ × List α => approxMPair U p.1 p.2) fun p => ?_).to₂
+  simp [approxMPair]
 
 /-- Value in `ℝ≥0∞` of `approxMPair U t x`. -/
 noncomputable def approxM (U : MonoMachine α) (t : ℕ) (x : List α) : ℝ≥0∞ :=
@@ -179,11 +134,9 @@ theorem monotone_approxM (U : MonoMachine α) (x : List α) :
     by_cases hx : x = []
     · subst hx
       rw [approxM_zero_nil, approxM_succ_eq_tapeMeasure]
-      have huniv : {ω : Tape | ω.take 0 ∈ {p : List Bool | ([] : List α) <+: U.run p}} = Set.univ := by
-        ext ω; simp
-      simp [huniv]
+      simp
     · rw [approxM_zero_of_ne_nil U hx]
-      exact zero_le _
+      exact zero_le
   | succ s =>
     rw [approxM_succ, approxM_succ]
     exact monotone_prefixCount_mul U x (Nat.le_succ s)
@@ -195,7 +148,7 @@ theorem approxM_le_M (U : MonoMachine α) (t : ℕ) (x : List α) :
   | zero =>
     by_cases hx : x = []
     · subst hx; simp [M_nil]
-    · rw [approxM_zero_of_ne_nil U hx]; exact zero_le _
+    · rw [approxM_zero_of_ne_nil U hx]; exact zero_le
   | succ s =>
     rw [approxM_succ, M_eq_iSup_prefixCount]
     exact le_iSup (fun n => (prefixCount U x n : ℝ≥0∞) * 2⁻¹ ^ n) s
@@ -222,8 +175,8 @@ theorem sum_approxM_append_le (U : MonoMachine α) (t : ℕ) (x : List α) :
     change ∑ a ∈ Finset.univ, tapeMeasure (S a) ≤ _
     rw [← measure_biUnion_finset]
     · refine measure_mono fun ω hω => ?_
-      simp only [Set.mem_iUnion, Finset.mem_univ, true_and, S] at hω
-      obtain ⟨a, ha⟩ := hω
+      simp only [Set.mem_iUnion, S] at hω
+      obtain ⟨a, _, ha⟩ := hω
       exact (List.prefix_append x [a]).trans ha
     · intro a _ b _ hab
       rw [Function.onFun, Set.disjoint_left]
@@ -260,10 +213,12 @@ theorem stageOK_iff (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
   have hd2 : (d2 : ℝ≥0∞) ≠ 0 := by exact_mod_cast hqm_pos y T
   have hd1_top : (d1 : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top d1
   have hd2_top : (d2 : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top d2
+  have hswap : ((B : ℝ≥0∞) * n2 / d2) * d1 = ((B : ℝ≥0∞) * n2 * d1) / d2 := by
+    simp only [div_eq_mul_inv]
+    ac_rfl
   rw [mul_div_assoc', ENNReal.div_le_iff_le_mul (Or.inl hd1) (Or.inl hd1_top),
-    div_mul_eq_mul_div, ENNReal.le_div_iff_mul_le (Or.inl hd2) (Or.inl hd2_top)]
+    hswap, ENNReal.le_div_iff_mul_le (Or.inl hd2) (Or.inl hd2_top)]
   norm_cast
-  rw [mul_assoc]
 
 /-- Largest stage `t ≤ T` satisfying `stageOK U qm B y T t`. -/
 def activeStage (U : MonoMachine α) (qm : List α → ℕ → ℕ × ℕ) (B : ℕ)
@@ -271,40 +226,66 @@ def activeStage (U : MonoMachine α) (qm : List α → ℕ → ℕ × ℕ) (B : 
   (List.range (T + 1)).foldl
     (fun best t => if stageOK U qm B y T t then max best t else best) 0
 
+omit [Primcodable α] [Fintype α] in
+private def stepOKPrim (B : ℕ) (u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ)) : ℕ :=
+  if u.1.1 * u.2.1.2 ≤ B * u.2.1.1 * u.1.2 then max u.2.2.2 u.2.2.1 else u.2.2.2
+
+omit [Primcodable α] [Fintype α] in
+private theorem primrec_stepOKPrim (B : ℕ) : Primrec (stepOKPrim B) := by
+  have hm1 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.1.1 := Primrec.fst.comp Primrec.fst
+  have hm2 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.1.2 := Primrec.snd.comp Primrec.fst
+  have hq1 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.1.1 :=
+    Primrec.fst.comp (Primrec.fst.comp Primrec.snd)
+  have hq2 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.1.2 :=
+    Primrec.snd.comp (Primrec.fst.comp Primrec.snd)
+  have ht : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.2.1 :=
+    Primrec.fst.comp (Primrec.snd.comp Primrec.snd)
+  have hb : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.2.2 :=
+    Primrec.snd.comp (Primrec.snd.comp Primrec.snd)
+  exact Primrec.ite
+    (Primrec.nat_le.comp (Primrec.nat_mul.comp hm1 hq2)
+      (Primrec.nat_mul.comp (Primrec.nat_mul.comp (Primrec.const B) hq1) hm2))
+    (Primrec.nat_max.comp hb ht) hb
+
+omit [Fintype α] in
+private def activeStageAux (ap : ℕ → List α → ℕ × ℕ) (qm : List α → ℕ → ℕ × ℕ)
+    (B : ℕ) (y : List α) (T : ℕ) : ℕ :=
+  Nat.rec 0 (fun t best => stepOKPrim B (ap t y, qm y T, (t, best))) (T + 1)
+
+omit [Fintype α] in
+private theorem computable_activeStageAux {ap : ℕ → List α → ℕ × ℕ}
+    (hap : Computable₂ ap)
+    {qm : List α → ℕ → ℕ × ℕ} (hqm : Computable₂ qm) (B : ℕ) :
+    Computable₂ (activeStageAux ap qm B) := by
+  have hpairM : Computable fun z : (List α × ℕ) × (ℕ × ℕ) => ap z.2.1 z.1.1 :=
+    hap.comp (Computable.fst.comp Computable.snd) (Computable.fst.comp Computable.fst)
+  have hpairQ : Computable fun z : (List α × ℕ) × (ℕ × ℕ) => qm z.1.1 z.1.2 :=
+    hqm.comp (Computable.fst.comp Computable.fst) (Computable.snd.comp Computable.fst)
+  have hok : Computable₂ fun (yT : List α × ℕ) (bt : ℕ × ℕ) =>
+      stepOKPrim B (ap bt.1 yT.1, qm yT.1 yT.2, bt) :=
+    ((primrec_stepOKPrim B).to_comp.comp
+      (Computable.pair hpairM (Computable.pair hpairQ Computable.snd))).to₂
+  exact ((Computable.nat_rec (Computable.succ.comp Computable.snd) (Computable.const 0) hok).of_eq
+    (g := fun p : List α × ℕ => activeStageAux ap qm B p.1 p.2)
+    fun ⟨_, _⟩ => rfl).to₂
+
 omit [Fintype α] in
 theorem computable_activeStage (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
     (hqm : Computable₂ qm) (B : ℕ) :
     Computable₂ (activeStage U qm B) := by
-  have hok : Computable₂ fun (yT : List α × ℕ) (bt : ℕ × ℕ) =>
-      if stageOK U qm B yT.1 yT.2 bt.1 then max bt.2 bt.1 else bt.2 := by
-    let Z := (List α × ℕ) × (ℕ × ℕ)
-    have hpairM : Computable fun z : Z => approxMPair U z.2.1 z.1.1 :=
-      (computable_approxMPair U).comp
-        (Computable.pair (Computable.fst.comp Computable.snd) (Computable.fst.comp Computable.fst))
-    have hpairQ : Computable fun z : Z => qm z.1.1 z.1.2 :=
-      hqm.comp (Computable.fst.comp Computable.fst) (Computable.snd.comp Computable.fst)
-    have hcond : Computable fun z : Z => stageOK U qm B z.1.1 z.1.2 z.2.1 :=
-      Primrec.nat_le.decide.to_comp.comp
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hpairM) (Computable.snd.comp hpairQ))
-        (Primrec.nat_mul.to_comp.comp
-          (Primrec.nat_mul.to_comp.comp (Computable.const B) (Computable.fst.comp hpairQ))
-          (Computable.snd.comp hpairM))
-    have hmax : Computable fun z : Z => max z.2.2 z.2.1 :=
-      Primrec.nat_max.to_comp.comp
-        (Computable.snd.comp Computable.snd) (Computable.fst.comp Computable.snd)
-    refine (Computable.cond hcond hmax (Computable.snd.comp Computable.snd)).of_eq
-      (g := fun z : Z => if stageOK U qm B z.1.1 z.1.2 z.2.1 then max z.2.2 z.2.1 else z.2.2)
-      (fun z => by cases stageOK U qm B z.1.1 z.1.2 z.2.1 <;> rfl) |>.to₂
   have hrec : ∀ (y : List α) (T k : ℕ),
       (List.range k).foldl
         (fun best t => if stageOK U qm B y T t then max best t else best) 0 =
-      Nat.rec 0 (fun t best => if stageOK U qm B y T t then max best t else best) k := by
+      Nat.rec 0 (fun t best => stepOKPrim B (approxMPair U t y, qm y T, (t, best))) k := by
     intro y T k
     induction k with
     | zero => rfl
-    | succ k ih => rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ih]
-  exact ((Computable.nat_rec (Computable.succ.comp Computable.snd) (Computable.const 0) hok).of_eq
-    (g := fun p : List α × ℕ => activeStage U qm B p.1 p.2)
+    | succ k ih =>
+      rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ih]
+      simp [stepOKPrim, stageOK]
+  have haux : Computable fun p : List α × ℕ => activeStageAux (approxMPair U) qm B p.1 p.2 :=
+    computable_activeStageAux (computable_approxMPair U) hqm B
+  exact (haux.of_eq (g := fun p : List α × ℕ => activeStage U qm B p.1 p.2)
     fun ⟨y, T⟩ => (hrec y T (T + 1)).symm).to₂
 
 omit [Primcodable α] [Fintype α] in
@@ -323,36 +304,25 @@ private theorem foldl_cond_max_prop {P : ℕ → Bool} {l : List ℕ} {init : �
       exact ih hinit
 
 omit [Primcodable α] [Fintype α] in
+private theorem foldl_cond_max_self (P : ℕ → Bool) :
+    ∀ (l : List ℕ) (v : ℕ), v ≤ l.foldl (fun best u => if P u then max best u else best) v
+  | [], _ => le_rfl
+  | u :: l, v => by
+    simp only [List.foldl_cons]
+    split_ifs
+    · exact (le_max_left v u).trans (foldl_cond_max_self P l _)
+    · exact foldl_cond_max_self P l v
+
+omit [Primcodable α] [Fintype α] in
 private theorem le_foldl_cond_max {P : ℕ → Bool} :
     ∀ (l : List ℕ) (init t : ℕ), t ∈ l → P t = true →
       t ≤ l.foldl (fun best s => if P s then max best s else best) init
   | [], _, _, h, _ => by simp at h
   | s :: l, init, t, hmem, ht => by
-    have hmono_init : ∀ a b : ℕ, a ≤ b →
-        l.foldl (fun best u => if P u then max best u else best) a ≤
-          l.foldl (fun best u => if P u then max best u else best) b := by
-      intro a b hab
-      induction l generalizing a b with
-      | nil => exact hab
-      | cons u l' ih =>
-        simp only [List.foldl_cons]
-        split_ifs
-        · exact ih _ _ (max_le_max_right u hab)
-        · exact ih a b hab
     simp only [List.foldl_cons]
     rcases List.mem_cons.1 hmem with rfl | htail
     · rw [ite_eq_left ht]
-      have hself : ∀ (l' : List ℕ) (v : ℕ),
-          v ≤ l'.foldl (fun best u => if P u then max best u else best) v := by
-        intro l' v
-        induction l' generalizing v with
-        | nil => exact le_rfl
-        | cons u l'' ih =>
-          simp only [List.foldl_cons]
-          split_ifs
-          · exact (le_max_left v u).trans (ih _)
-          · exact ih v
-      exact (le_max_right init t).trans (hself l _)
+      exact (le_max_right init t).trans (foldl_cond_max_self P l _)
     · exact le_foldl_cond_max l _ t htail ht
 
 omit [Primcodable α] [Fintype α] in
@@ -380,7 +350,7 @@ theorem approxM_activeStage_le (U : MonoMachine α) {qm : List α → ℕ → �
   rw [← stageOK_iff U hqm_pos B y T]
   have h0 : stageOK U qm B y T 0 = true := by
     rw [stageOK_iff U hqm_pos B y T 0, approxM_zero_of_ne_nil U hy]
-    exact zero_le _
+    exact zero_le
   exact foldl_cond_max_prop h0
 
 omit [Fintype α] in
@@ -462,8 +432,8 @@ theorem sum_credit_self_append_le (U : MonoMachine α) {m : List α → ℝ≥0�
     {B : ℕ} (hB : B ≠ 0) {y : List α} (hy : y ≠ []) :
     ∑ a : α, credit U qm B y (y ++ [a]) ≤ m y := by
   simp only [credit]
-  rw [← ENNReal.finsetSum_iSup_of_monotone
-    (fun a _ => monotone_creditStage U hqm_pos hqm_mono B y (y ++ [a]))]
+  rw [ENNReal.finsetSum_iSup_of_monotone
+    (fun a => monotone_creditStage U hqm_pos hqm_mono B y (y ++ [a]))]
   rw [hqm_sup y]
   refine iSup_le fun T => le_trans ?_ (le_iSup _ T)
   simp only [creditStage, div_eq_mul_inv]
@@ -485,8 +455,8 @@ theorem sum_credit_append_le (U : MonoMachine α) {qm : List α → ℕ → ℕ 
     (B : ℕ) (y z : List α) :
     ∑ a : α, credit U qm B y (z ++ [a]) ≤ credit U qm B y z := by
   simp only [credit]
-  rw [← ENNReal.finsetSum_iSup_of_monotone
-    (fun a _ => monotone_creditStage U hqm_pos hqm_mono B y (z ++ [a]))]
+  rw [ENNReal.finsetSum_iSup_of_monotone
+    (fun a => monotone_creditStage U hqm_pos hqm_mono B y (z ++ [a]))]
   refine iSup_le fun T => le_trans ?_ (le_iSup (creditStage U qm B y z) T)
   simp only [creditStage, div_eq_mul_inv]
   rw [← Finset.sum_mul]
@@ -501,6 +471,7 @@ noncomputable def cascade (U : MonoMachine α) (m : List α → ℝ≥0∞)
     (∑' w : List α, m (z ++ w)) +
       ∑ k ∈ (Finset.range z.length).erase 0, credit U qm B (z.take k) z
 
+omit [Fintype α] in
 @[simp] theorem cascade_nil (U : MonoMachine α) (m : List α → ℝ≥0∞)
     (qm : List α → ℕ → ℕ × ℕ) (B : ℕ) :
     cascade U m qm B [] = 1 := by
@@ -513,36 +484,53 @@ theorem sum_cascade_append_le (U : MonoMachine α) {m : List α → ℝ≥0∞}
     (hqm_sup : ∀ y, m y = ⨆ T, ((qm y T).1 : ℝ≥0∞) / (qm y T).2)
     {B : ℕ} (hB : B ≠ 0) (z : List α) :
     ∑ a : α, cascade U m qm B (z ++ [a]) ≤ cascade U m qm B z := by
+  classical
   have htail_split : ∀ u : List α,
       m u + ∑ a : α, ∑' w : List α, m ((u ++ [a]) ++ w) = ∑' w : List α, m (u ++ w) := by
     intro u
-    let e : Option (α × List α) ≃ List α :=
-      { toFun := fun o => match o with | none => [] | some (a, w) => a :: w
-        invFun := fun l => match l with | [] => none | a :: w => some (a, w)
-        left_inv := fun o => by rcases o with _ | ⟨a, w⟩ <;> rfl
-        right_inv := fun l => by rcases l with _ | ⟨a, w⟩ <;> rfl }
-    rw [← e.tsum_eq (fun w => m (u ++ w)), ENNReal.tsum_option, ENNReal.tsum_prod, tsum_fintype]
-    simp [e, List.append_assoc]
+    rw [tsum_eq_add_tsum_ite ([] : List α), List.append_nil]
+    congr 1
+    let S := {l : List α // l ≠ []}
+    let e : (α × List α) ≃ S :=
+      { toFun := fun p => ⟨p.1 :: p.2, by simp⟩
+        invFun := fun s =>
+          match s with
+          | ⟨a :: w, _⟩ => (a, w)
+        left_inv := fun ⟨a, w⟩ => rfl
+        right_inv := fun ⟨l, hl⟩ => by cases l with | nil => contradiction | cons a w => rfl }
+    have hfintype : (∑' a : α, ∑' w : List α, m (u ++ a :: w)) =
+        ∑ a : α, ∑' w : List α, m (u ++ a :: w) :=
+      tsum_fintype fun a => ∑' w : List α, m (u ++ a :: w)
+    convert calc (∑ a : α, ∑' w : List α, m ((u ++ [a]) ++ w))
+        = ∑ a : α, ∑' w : List α, m (u ++ a :: w) := by simp [List.append_assoc]
+      _ = ∑' a : α, ∑' w : List α, m (u ++ a :: w) := hfintype.symm
+      _ = ∑' p : α × List α, m (u ++ p.1 :: p.2) :=
+          (tsum_prod' (f := fun p : α × List α => m (u ++ p.1 :: p.2))).symm
+      _ = ∑' s : S, m (u ++ s.1) := e.tsum_eq (fun s : S => m (u ++ s.1))
+      _ = ∑' x : List α, ({l : List α | l ≠ []}).indicator (fun l => m (u ++ l)) x :=
+          tsum_subtype ({l : List α | l ≠ []}) (fun l => m (u ++ l))
+      _ = ∑' w : List α, if w = [] then 0 else m (u ++ w) := by
+          refine tsum_congr fun w => ?_
+          by_cases hw : w = [] <;> simp [Set.indicator, hw]
   by_cases hz : z = []
   · subst hz
     rw [cascade_nil]
     have h1 : ∀ a : α, cascade U m qm B ([] ++ [a]) = ∑' w : List α, m ([a] ++ w) := by
       intro a
-      have herase : (Finset.range ([a] : List α).length).erase 0 = ∅ := by ext k; simp; omega
-      simp [cascade, herase]
+      simp [cascade]
     simp only [h1]
     calc ∑ a : α, ∑' w : List α, m ([a] ++ w)
         ≤ m [] + ∑ a : α, ∑' w : List α, m (([] ++ [a]) ++ w) := by
           simp only [List.nil_append]
-          exact le_self_add
+          exact le_add_self
       _ = ∑' w : List α, m ([] ++ w) := htail_split []
       _ = ∑' w : List α, m w := by simp
       _ ≤ 1 := hm_sum
-  · have hz_pos : 0 < z.length := List.length_pos_iff.2 hz
-    have herase_succ : (Finset.range (z.length + 1)).erase 0 =
+  · have herase_succ : (Finset.range (z.length + 1)).erase 0 =
         insert z.length ((Finset.range z.length).erase 0) := by
       ext k
       simp only [Finset.mem_erase, Finset.mem_range, Finset.mem_insert]
+      have hz_pos : 0 < z.length := List.length_pos_iff.2 hz
       omega
     have hnotmem : z.length ∉ (Finset.range z.length).erase 0 := by simp
     have heach_a : ∀ a : α, cascade U m qm B (z ++ [a]) =
@@ -586,65 +574,47 @@ theorem lowerSemicomputable_cascade (U : MonoMachine α) {m : List α → ℝ≥
     {B : ℕ} (hB : B ≠ 0) :
     LowerSemicomputable (cascade U m qm B) := by
   let : DecidableEq α := Encodable.decidableEqOfEncodable α
-  -- First part: `z ↦ ∑' w, m (z ++ w)` is l.s.c. via `LowerSemicomputable.tsum_fst`:
   have htail : LowerSemicomputable fun z : List α => ∑' w : List α, m (z ++ w) := by
-    have hpair : LowerSemicomputable fun p : List α × List α => m (p.2 ++ p.1) := by
+    have hpair : LowerSemicomputable fun p : List α × List α => m (p.1 ++ p.2) := by
       obtain ⟨q0, hq0, hm0, hs0⟩ := hm
-      exact ⟨fun p n => q0 (p.2 ++ p.1) n,
-        (hq0.comp (Computable.list_append.comp (Computable.snd.comp Computable.fst)
-          (Computable.fst.comp Computable.fst)) Computable.snd).to₂,
-        fun p => hm0 (p.2 ++ p.1), fun p => hs0 (p.2 ++ p.1)⟩
-    exact hpair.tsum_fst
-  -- Second part: finite sum of `creditStage` at stage `T`:
-  let cTerm (z : List α) (T j : ℕ) : ℕ × ℕ :=
-    let p := approxMPair U (activeStage U qm B (z.take (j + 1)) T) z
+      exact ⟨fun p n => q0 (p.1 ++ p.2) n,
+        (hq0.comp (Computable.list_append.comp (Computable.fst.comp Computable.fst)
+          (Computable.snd.comp Computable.fst)) Computable.snd).to₂,
+        fun p => hm0 (p.1 ++ p.2), fun p => hs0 (p.1 ++ p.2)⟩
+    exact hpair.tsum
+  let cTerm (zT : List α × ℕ) (j : ℕ) : ℕ × ℕ :=
+    let p := approxMPair U (activeStage U qm B (zT.1.take (j + 1)) zT.2) zT.1
     (p.1, B * p.2)
-  have hcTerm_pos : ∀ z T j, (cTerm z T j).2 ≠ 0 :=
-    fun z T j => mul_ne_zero hB (approxMPair_snd_ne_zero U _ z)
+  have hcTerm_pos : ∀ z T j, (cTerm (z, T) j).2 ≠ 0 :=
+    fun z _ _ => mul_ne_zero hB (approxMPair_snd_ne_zero U _ z)
   have hcTerm_val : ∀ z T j,
-      ((cTerm z T j).1 : ℝ≥0∞) / (cTerm z T j).2 =
+      ((cTerm (z, T) j).1 : ℝ≥0∞) / (cTerm (z, T) j).2 =
         creditStage U qm B (z.take (j + 1)) z T := by
     intro z T j
-    simp only [cTerm, creditStage, approxM, Nat.cast_mul, div_div, mul_comm (B : ℝ≥0∞)]
+    simp only [cTerm, creditStage, approxM, Nat.cast_mul, div_eq_mul_inv]
+    rw [ENNReal.mul_inv (Or.inl (by exact_mod_cast hB)) (Or.inl (ENNReal.natCast_ne_top B))]
+    ac_rfl
+  have hcTerm_comp : Computable₂ cTerm := by
+    have htake : Computable fun u : (List α × ℕ) × ℕ => u.1.1.take (u.2 + 1) :=
+      Primrec.list_take.to_comp.comp
+        (Computable.succ.comp Computable.snd)
+        (Computable.fst.comp Computable.fst)
+    have hact : Computable fun u : (List α × ℕ) × ℕ =>
+        activeStage U qm B (u.1.1.take (u.2 + 1)) u.1.2 :=
+      (computable_activeStage U hqm B).comp htake (Computable.snd.comp Computable.fst)
+    have hp : Computable fun u : (List α × ℕ) × ℕ =>
+        approxMPair U (activeStage U qm B (u.1.1.take (u.2 + 1)) u.1.2) u.1.1 :=
+      (computable_approxMPair U).comp hact (Computable.fst.comp Computable.fst)
+    exact (Computable.pair (Computable.fst.comp hp)
+      (Primrec.nat_mul.to_comp.comp (Computable.const B) (Computable.snd.comp hp))).to₂
   have hcreditSum : LowerSemicomputable fun z : List α =>
       ∑ k ∈ (Finset.range z.length).erase 0, credit U qm B (z.take k) z := by
-    let g (z : List α) (T : ℕ) : ℕ × ℕ := fracSum (cTerm z T) (z.length - 1)
-    have hg_pos : ∀ z T, (g z T).2 ≠ 0 :=
-      fun z T => fracSum_snd_ne_zero (hcTerm_pos z T) (z.length - 1)
-    have hg_comp : Computable₂ g := by
-      have hstep : Computable₂ fun (zT : List α × ℕ) (ja : ℕ × (ℕ × ℕ)) =>
-          addFrac ja.2 (cTerm zT.1 zT.2 ja.1) := by
-        let Z := (List α × ℕ) × (ℕ × (ℕ × ℕ))
-        have htake : Computable fun u : Z => u.1.1.take (u.2.1 + 1) :=
-          Primrec.list_take.to_comp.comp
-            (Computable.succ.comp (Computable.fst.comp Computable.snd))
-            (Computable.fst.comp Computable.fst)
-        have hact : Computable fun u : Z => activeStage U qm B (u.1.1.take (u.2.1 + 1)) u.1.2 :=
-          (computable_activeStage U hqm B).comp htake (Computable.snd.comp Computable.fst)
-        have hp : Computable fun u : Z =>
-            approxMPair U (activeStage U qm B (u.1.1.take (u.2.1 + 1)) u.1.2) u.1.1 :=
-          (computable_approxMPair U).comp
-            (Computable.pair hact (Computable.fst.comp Computable.fst))
-        have hct : Computable fun u : Z => cTerm u.1.1 u.1.2 u.2.1 :=
-          Computable.pair (Computable.fst.comp hp)
-            (Primrec.nat_mul.to_comp.comp (Computable.const B) (Computable.snd.comp hp))
-        have hacc : Computable fun u : Z => u.2.2 := Computable.snd.comp Computable.snd
-        exact (Computable.pair
-          (Primrec.nat_add.to_comp.comp
-            (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hacc) (Computable.snd.comp hct))
-            (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hct) (Computable.snd.comp hacc)))
-          (Primrec.nat_mul.to_comp.comp (Computable.snd.comp hacc) (Computable.snd.comp hct))).to₂
-      have hlen1 : Computable fun zT : List α × ℕ => zT.1.length - 1 :=
-        Primrec.nat_sub.to_comp.comp
-          (Computable.list_length.comp Computable.fst) (Computable.const 1)
-      refine ((Computable.nat_rec hlen1 (Computable.const (0, 1)) hstep).of_eq
-        (g := fun zT : List α × ℕ => g zT.1 zT.2) fun ⟨z, T⟩ => ?_).to₂
-      dsimp only [g]
-      generalize z.length - 1 = k
-      induction k with
-      | zero => rfl
-      | succ k ih => simp only [fracSum]; rw [← ih]
-    refine LowerSemicomputable.of_iSup hg_comp hg_pos fun z => ?_
+    have hpSum : Computable₂ fun (z : List α) (T : ℕ) => pairSum (cTerm (z, T)) (z.length - 1) :=
+      ((computable₂_pairSum hcTerm_comp).comp Computable.id
+        ((Primrec.nat_sub.comp (Primrec.list_length.comp Primrec.fst)
+          (Primrec.const 1)).to_comp)).to₂
+    refine LowerSemicomputable.of_iSup hpSum
+      (fun z T => pairSum_snd_ne_zero (hcTerm_pos z T) (z.length - 1)) fun z => ?_
     have herase_eq : (Finset.range z.length).erase 0 =
         (Finset.range (z.length - 1)).map ⟨(· + 1), add_left_injective 1⟩ := by
       ext k
@@ -656,16 +626,17 @@ theorem lowerSemicomputable_cascade (U : MonoMachine α) {m : List α → ℝ≥
         omega
     rw [herase_eq, Finset.sum_map]
     simp only [Function.Embedding.coeFn_mk, credit]
-    rw [← ENNReal.finsetSum_iSup_of_monotone
-      (fun j _ => monotone_creditStage U hqm_pos hqm_mono B (z.take (j + 1)) z)]
+    rw [ENNReal.finsetSum_iSup_of_monotone
+      (fun j => monotone_creditStage U hqm_pos hqm_mono B (z.take (j + 1)) z)]
     refine iSup_congr fun T => ?_
-    rw [fracSum_eq (hcTerm_pos z T) (z.length - 1)]
+    rw [pairSum_div (hcTerm_pos z T) (z.length - 1)]
     exact Finset.sum_congr rfl fun j _ => (hcTerm_val z T j).symm
   have hcond : Computable fun z : List α => decide (z = []) :=
     (Primrec.eq.decide.comp Primrec.id (Primrec.const ([] : List α))).to_comp
-  refine (lowerSemicomputable_cond hcond
-    (lowerSemicomputable_const 1 1) (lowerSemicomputable_add htail hcreditSum)).of_eq ?_
-  ext z
+  refine lowerSemicomputable_congr_fn
+    (LowerSemicomputable.ite hcond
+      LowerSemicomputable.const_one (htail.add hcreditSum))
+    fun z => ?_
   by_cases hz : z = [] <;> simp [cascade, hz]
 
 end Cascade
@@ -693,12 +664,12 @@ theorem streamTake_take {α : Type*} (ω : ℕ → α) {k n : ℕ} (h : k ≤ n)
 `U` over a finite alphabet `α`, every lower-semicomputable discrete semimeasure `m : List α → ℝ≥0∞`
 (`∑' x, m x ≤ 1`), and every infinite stream `ω : ℕ → α`,
 `(m (streamTake ω n)).toReal / (M U (streamTake ω n)).toReal → 0` as `n → ∞`. -/
-theorem Universal.tendsto_discrete_div_M_zero {α : Type} [Primcodable α] [Fintype α]
+theorem _root_.SOA.Solomonoff.Universal.tendsto_discrete_div_M_zero
+    {α : Type} [Primcodable α] [Fintype α]
     {U : MonoMachine α} (hU : Universal U) {m : List α → ℝ≥0∞}
     (hm : LowerSemicomputable m) (hm_sum : ∑' x : List α, m x ≤ 1) (ω : ℕ → α) :
     Tendsto (fun n => (m (streamTake ω n)).toReal / (M U (streamTake ω n)).toReal)
       atTop (𝓝 0) := by
-  -- Suffices to show that for every integer `B ≥ 1`, eventually `M U (streamTake ω n) ≥ B * m (...)`:
   have hfin_hits : ∀ (B : ℕ), B ≠ 0 →
       ∀ᶠ n in atTop, (B : ℝ≥0∞) * m (streamTake ω n) ≤ M U (streamTake ω n) := by
     intro B hB
@@ -713,7 +684,6 @@ theorem Universal.tendsto_discrete_div_M_zero {α : Type} [Primcodable α] [Fint
       simpa [hT_casc] using hdom z
     by_contra hnot_ev
     rw [Filter.not_eventually] at hnot_ev
-    -- Extract a finite set `S` of arbitrary size `K` of positive indices `k` with `M U < B * m`:
     have hc_real_pos : 0 < c.toReal := by
       have hle1 : c ≤ 1 := by
         simpa [M_nil] using hdom' []
@@ -731,27 +701,28 @@ theorem Universal.tendsto_discrete_div_M_zero {α : Type} [Primcodable α] [Fint
         obtain ⟨k, hk_bad, hk_ge⟩ := (hnot_ev.and_eventually hev_ge).exists
         have hk_not_mem : k ∉ S := by
           intro hmem
-          have hle : k ≤ S.sup id := Finset.le_sup (f := id) hmem
+          have hle : id k ≤ S.sup id := Finset.le_sup (f := id) hmem
+          change k ≤ S.sup id at hle
           omega
-        refine ⟨insert k S, Finset.card_insert_of_notMem hk_not_mem ▸ congrArg (· + 1) hcard, ?_⟩
+        refine ⟨insert k S, by simp [Finset.card_insert_of_notMem hk_not_mem, hcard], ?_⟩
         intro j hj
         rcases Finset.mem_insert.1 hj with rfl | hjS
         · exact ⟨by omega, not_le.1 hk_bad⟩
         · exact hS j hjS
     obtain ⟨S, hScard, hS⟩ := hex_finset K
     let N := S.sup id + 1
-    have hN_pos : 0 < N := by omega
     have hS_sub : S ⊆ (Finset.range N).erase 0 := by
       intro k hk
       have hk1 := (hS k hk).1
-      have hkle : k ≤ S.sup id := Finset.le_sup (f := id) hk
+      have hkle : id k ≤ S.sup id := Finset.le_sup (f := id) hk
+      change k ≤ S.sup id at hkle
       simp only [Finset.mem_erase, Finset.mem_range]
       omega
     let z := streamTake ω N
     have hz_ne : z ≠ [] := by
       intro hnil
       have := congrArg List.length hnil
-      simp [z] at this
+      simp only [z, length_streamTake, List.length_nil] at this
       omega
     have hz_len : z.length = N := length_streamTake ω N
     have hcredit_S : (K : ℝ≥0∞) * (M U z / B) ≤ SelectedBits.cascade U m qm B z := by
@@ -761,7 +732,8 @@ theorem Universal.tendsto_discrete_div_M_zero {α : Type} [Primcodable α] [Fint
             = ∑ _k ∈ S, (M U z / B) := by
               refine Finset.sum_congr rfl fun k hk => ?_
               have hkle : k ≤ N := by
-                have := Finset.le_sup (f := id) hk
+                have h : id k ≤ S.sup id := Finset.le_sup (f := id) hk
+                change k ≤ S.sup id at h
                 omega
               rw [streamTake_take ω hkle]
               exact SelectedBits.credit_eq_M_div_of_lt U hqm_pos hqm_mono hqm_sup B (hS k hk).2 z
@@ -792,9 +764,6 @@ theorem Universal.tendsto_discrete_div_M_zero {α : Type} [Primcodable α] [Fint
         (ENNReal.mul_le_mul_iff_left hMz_pos.ne' hMz_top).1 h1
       rwa [ENNReal.div_le_iff_le_mul (Or.inl hB0) (Or.inl hBtop), one_mul] at h2
     have hcK_real := ENNReal.toReal_mono hBtop hcK_le
-    have hc_ne_top : c ≠ ⊤ := by
-      have hle1 : c ≤ 1 := by simpa [M_nil] using hdom' []
-      exact ne_top_of_le_ne_top ENNReal.one_ne_top hle1
     rw [ENNReal.toReal_mul, ENNReal.toReal_natCast, ENNReal.toReal_natCast] at hcK_real
     have hdiv_le : (K : ℝ) ≤ (B : ℝ) / c.toReal := by
       rw [le_div_iff₀ hc_real_pos, mul_comm]
@@ -813,8 +782,6 @@ theorem Universal.tendsto_discrete_div_M_zero {α : Type} [Primcodable α] [Fint
   have hle := hN n hn
   have hMn_pos : 0 < M U (streamTake ω n) := hU.M_pos _
   have hMn_top : M U (streamTake ω n) ≠ ⊤ := M_ne_top U _
-  have hmn_top : m (streamTake ω n) ≠ ⊤ :=
-    ne_top_of_le_ne_top ENNReal.one_ne_top ((le_tsum (CompleteLattice.summable) _).trans hm_sum)
   have hMr_pos : 0 < (M U (streamTake ω n)).toReal := ENNReal.toReal_pos hMn_pos.ne' hMn_top
   have hreal_le : (B : ℝ) * (m (streamTake ω n)).toReal ≤ (M U (streamTake ω n)).toReal := by
     have h := ENNReal.toReal_mono hMn_top hle
@@ -831,7 +798,8 @@ theorem Universal.tendsto_discrete_div_M_zero {α : Type} [Primcodable α] [Fint
   simpa using h1
 
 /-- Specialisation of `Universal.tendsto_discrete_div_M_zero` to binary `Tape`s. -/
-theorem Universal.tendsto_discrete_div_M_tape_zero {U : MonoMachine Bool} (hU : Universal U)
+theorem _root_.SOA.Solomonoff.Universal.tendsto_discrete_div_M_tape_zero
+    {U : MonoMachine Bool} (hU : Universal U)
     {m : List Bool → ℝ≥0∞} (hm : LowerSemicomputable m)
     (hm_sum : ∑' x : List Bool, m x ≤ 1) (ω : Tape) :
     Tendsto (fun n => (m (ω.take n)).toReal / (M U (ω.take n)).toReal) atTop (𝓝 0) :=
@@ -889,37 +857,36 @@ def noErrBefore (f : List Bool → Option Bool) (x : List Bool) : Bool :=
   (List.range x.length).all fun j =>
     match f (x.take j) with
     | none => true
-    | some b => b == x.getI j
+    | some b => decide (b = x.getI j)
 
 /-- `isFirstErr f z` holds when `z = x ++ [b]` makes its very first `f`-prediction mistake at its
 final bit (`noErrBefore f x` and `f x = some (!b)`). -/
 def isFirstErr (f : List Bool → Option Bool) (z : List Bool) : Bool :=
   !decide (z = []) &&
     noErrBefore f z.dropLast &&
-    (f z.dropLast == some (!z.getLastD false))
+    decide (f z.dropLast = some (!z.getLastD false))
 
 theorem isFirstErr_nil (f : List Bool → Option Bool) : isFirstErr f [] = false := rfl
 
 theorem isFirstErr_append_singleton (f : List Bool → Option Bool) (x : List Bool) (b : Bool) :
-    isFirstErr f (x ++ [b]) = (noErrBefore f x && (f x == some (!b))) := by
+    isFirstErr f (x ++ [b]) = (noErrBefore f x && decide (f x = some (!b))) := by
   simp [isFirstErr]
 
 theorem computable_isFirstErr {f : List Bool → Option Bool} (hf : Computable f) :
     Computable (isFirstErr f) := by
-  -- Express `noErrBefore f u` via `Computable.list_countP` on `List.range u.length`:
   have hstep_ok : Computable₂ fun (u : List Bool) (j : ℕ) =>
       match f (u.take j) with
       | none => true
-      | some b => b == u.getI j := by
+      | some b => decide (b = u.getI j) := by
     have hfj : Computable fun p : List Bool × ℕ => f (p.1.take p.2) :=
       hf.comp (Primrec.list_take.to_comp.comp Computable.snd Computable.fst)
-    have hsome : Computable₂ fun (p : List Bool × ℕ) (b : Bool) => b == p.1.getI p.2 :=
-      (Primrec.beq.to_comp.comp Computable.snd
+    have hsome : Computable₂ fun (p : List Bool × ℕ) (b : Bool) => decide (b = p.1.getI p.2) :=
+      (Primrec.eq.decide.to_comp.comp Computable.snd
         (Primrec.list_getI.to_comp.comp
           (Computable.fst.comp Computable.fst) (Computable.snd.comp Computable.fst))).to₂
     refine ((Computable.option_casesOn hfj (Computable.const true) hsome).of_eq
       (g := fun p : List Bool × ℕ =>
-        match f (p.1.take p.2) with | none => true | some b => b == p.1.getI p.2)
+        match f (p.1.take p.2) with | none => true | some b => decide (b = p.1.getI p.2))
       fun ⟨u, j⟩ => ?_).to₂
     rcases f (u.take j) <;> rfl
   have hnoErr : Computable (noErrBefore f) := by
@@ -927,8 +894,10 @@ theorem computable_isFirstErr {f : List Bool → Option Bool} (hf : Computable f
       (f := fun u : List Bool => List.range u.length)
       (Primrec.list_range.to_comp.comp Computable.list_length) hstep_ok
     refine (Primrec.eq.decide.to_comp.comp hcnt Computable.list_length).of_eq fun u => ?_
-    rw [Bool.eq_iff_iff]
-    simp [noErrBefore, List.countP_eq_length, List.all_eq_true]
+    rw [Bool.eq_iff_iff, decide_eq_true_eq]
+    conv_lhs => rhs; rw [← List.length_range (n := u.length)]
+    rw [List.countP_eq_length]
+    simp [noErrBefore, List.all_eq_true]
   have hlast : Primrec fun z : List Bool => z.getLastD false :=
     ((Primrec.list_getD false).comp Primrec.id
       (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun z => by
@@ -938,8 +907,8 @@ theorem computable_isFirstErr {f : List Bool → Option Bool} (hf : Computable f
     Primrec.not.to_comp.comp (Primrec.eq.decide.comp Primrec.id (Primrec.const ([] : List Bool))).to_comp
   have hc2 : Computable fun z : List Bool => noErrBefore f z.dropLast :=
     hnoErr.comp Levin.primrec_dropLast.to_comp
-  have hc3 : Computable fun z : List Bool => f z.dropLast == some (!z.getLastD false) :=
-    Primrec.beq.to_comp.comp (hf.comp Levin.primrec_dropLast.to_comp)
+  have hc3 : Computable fun z : List Bool => decide (f z.dropLast = some (!z.getLastD false)) :=
+    Primrec.eq.decide.to_comp.comp (hf.comp Levin.primrec_dropLast.to_comp)
       (Primrec.option_some.to_comp.comp (Primrec.not.to_comp.comp hlast.to_comp))
   exact Primrec.and.to_comp.comp (Primrec.and.to_comp.comp hc1 hc2) hc3
 
@@ -959,9 +928,10 @@ theorem isPrefixFree_isFirstErr (f : List Bool → Option Bool) :
   have hpre_x : x₁ ++ [b₁] <+: x₂ := by
     obtain ⟨t, ht⟩ := hpre
     rcases List.eq_nil_or_concat' t with rfl | ⟨t', c, rfl⟩
-    · exact absurd ht.symm hne
+    · rw [List.append_nil] at ht
+      exact absurd ht hne
     · rw [← List.append_assoc] at ht
-      exact ⟨t', (List.append_inj_left' ht rfl).1⟩
+      exact ⟨t', (List.append_singleton_inj.1 ht).1⟩
   have htake_x₂ : x₂.take x₁.length = x₁ := by
     have := List.prefix_iff_eq_take.1 ((List.prefix_append x₁ [b₁]).trans hpre_x)
     simpa using this.symm
@@ -969,7 +939,7 @@ theorem isPrefixFree_isFirstErr (f : List Bool → Option Bool) :
     obtain ⟨t', rfl⟩ := hpre_x
     rw [List.getI_eq_getElem _ hx₁_len]
     simp [List.getElem_append_right]
-  rw [Set.mem_setOf_eq, isFirstErr_append_singleton, Bool.and_eq_true, beq_iff_eq] at hz₁ hz₂
+  rw [Set.mem_ofPred_eq, isFirstErr_append_singleton, Bool.and_eq_true, decide_eq_true_eq] at hz₁ hz₂
   have hno := List.all_eq_true.1 hz₂.1 x₁.length (List.mem_range.2 hx₁_len)
   rw [htake_x₂, hz₁.2, hget_x₂] at hno
   simp at hno
@@ -979,7 +949,7 @@ theorem tsum_M_isFirstErr_le_one (U : MonoMachine Bool) (f : List Bool → Optio
     (∑' z : List Bool, if isFirstErr f z = true then M U z else 0) ≤ 1 := by
   let E : Set (List Bool) := {z | isFirstErr f z = true}
   have hpf := isPrefixFree_isFirstErr f
-  have hdisj : Pairwise (Disjoint on fun z : E => Produces U z.1) := by
+  have hdisj : Pairwise (Function.onFun Disjoint fun z : E => Produces U z.1) := by
     rintro ⟨z₁, hz₁⟩ ⟨z₂, hz₂⟩ hne
     rw [Function.onFun, Set.disjoint_left]
     rintro ω ⟨n₁, hn₁⟩ ⟨n₂, hn₂⟩
@@ -990,9 +960,9 @@ theorem tsum_M_isFirstErr_le_one (U : MonoMachine Bool) (f : List Bool → Optio
     · exact hne (Subtype.ext (hpf _ hz₂ _ hz₁ (List.prefix_of_prefix_length_le hn₂' hn₁' hle)).symm)
   have hind : (∑' z : List Bool, if isFirstErr f z = true then M U z else 0) =
       ∑' z : E, M U z.1 := by
-    rw [← tsum_subtype E (fun z => M U z)]
-    congr 1; ext z
-    by_cases hz : z ∈ E <;> simp [E, Set.indicator, hz]
+    rw [tsum_subtype E (fun z => M U z)]
+    refine tsum_congr fun z => ?_
+    by_cases hz : isFirstErr f z = true <;> simp [E, Set.indicator, hz]
   rw [hind]
   simp only [M]
   rw [← measure_iUnion hdisj (fun z => measurableSet_produces U z.1)]
@@ -1006,7 +976,8 @@ satisfy `ω n = b` whenever `f (ω.take n) = some b`. Along any strictly increas
 indices `idx : ℕ → ℕ` where `f (ω.take (idx i)) = some (ω (idx i))`, the Solomonoff-normalised
 predictor `normPred (M U) (ω.take (idx i)) (ω (idx i))` converges to `1` as `i → ∞` for every
 universal monotone machine `U`. -/
-theorem Universal.tendsto_normPred_selected_bits {U : MonoMachine Bool} (hU : Universal U)
+theorem _root_.SOA.Solomonoff.Universal.tendsto_normPred_selected_bits
+    {U : MonoMachine Bool} (hU : Universal U)
     {f : List Bool → Option Bool} (hf : Computable f) {ω : Tape}
     (hcons : ∀ n b, f (ω.take n) = some b → ω n = b)
     {idx : ℕ → ℕ} (hmono : StrictMono idx)
@@ -1023,26 +994,29 @@ theorem Universal.tendsto_normPred_selected_bits {U : MonoMachine Bool} (hU : Un
       exact ⟨fun x n => q (SelectedBits.flipLast x) n,
         (hq.comp (SelectedBits.primrec_flipLast.to_comp.comp Computable.fst) Computable.snd).to₂,
         fun x => hqm _, fun x => hqs _⟩
-    exact lowerSemicomputable_cond
-      ((SelectedBits.computable_isFirstErr hf).comp SelectedBits.primrec_flipLast.to_comp)
-      hfl (lowerSemicomputable_const 0 1) |>.of_eq (by ext x; cases SelectedBits.isFirstErr _ _ <;> simp [mErr])
+    refine lowerSemicomputable_congr_fn
+      (LowerSemicomputable.ite
+        ((SelectedBits.computable_isFirstErr hf).comp SelectedBits.primrec_flipLast.to_comp)
+        hfl LowerSemicomputable.const_zero)
+      fun x => ?_
+    dsimp only [mErr]
+    cases SelectedBits.isFirstErr f (SelectedBits.flipLast x) <;> simp
   have hm_sum : (∑' x : List Bool, mErr x) ≤ 1 := by
-    let e : List Bool ≃ List Bool :=
-      SelectedBits.flipLast_involutive.toPerm
-    calc (∑' x : List Bool, mErr x)
-        = ∑' z : List Bool, mErr (e z) := (e.tsum_eq mErr).symm
-      _ = ∑' z : List Bool,
-            if SelectedBits.isFirstErr f z = true then M U z else 0 := by
-          refine tsum_congr fun z => ?_
-          have hz : SelectedBits.flipLast (e z) = z := SelectedBits.flipLast_involutive z
-          simp only [mErr, hz]
-          cases SelectedBits.isFirstErr f z <;> rfl
-      _ ≤ 1 := SelectedBits.tsum_M_isFirstErr_le_one U f
-  -- At `x_i = ω.take (idx i + 1)`, `flipLast x_i = ω.take (idx i) ++ [!ω (idx i)]` is a first error:
+    let ePerm : List Bool ≃ List Bool := SelectedBits.flipLast_involutive.toPerm
+    have hbij := (ePerm.tsum_eq mErr).symm
+    rw [hbij]
+    refine (le_of_eq ?_).trans (SelectedBits.tsum_M_isFirstErr_le_one U f)
+    refine tsum_congr fun z => ?_
+    have hz : SelectedBits.flipLast (ePerm z) = z := by
+      simpa [ePerm] using SelectedBits.flipLast_involutive z
+    dsimp only [mErr]
+    rw [hz]
+    cases SelectedBits.isFirstErr f z <;> rfl
   have hm_at_idx : ∀ i,
       mErr (ω.take (idx i + 1)) = M U (ω.take (idx i) ++ [!ω (idx i)]) := by
     intro i
-    rw [Tape.take_succ, mErr, SelectedBits.flipLast_append_singleton]
+    dsimp only [mErr]
+    rw [Tape.take_succ, SelectedBits.flipLast_append_singleton]
     have hno : SelectedBits.noErrBefore f (ω.take (idx i)) = true := by
       rw [SelectedBits.noErrBefore, List.all_eq_true]
       intro j hj
@@ -1050,14 +1024,13 @@ theorem Universal.tendsto_normPred_selected_bits {U : MonoMachine Bool} (hU : Un
       rw [Tape.take_take ω hj.le]
       rcases hfj : f (ω.take j) with _ | b
       · rfl
-      · simp only [beq_iff_eq]
+      · simp only [decide_eq_true_eq]
         rw [List.getI_eq_getElem _ (by simpa using hj), Tape.getElem_take]
         exact (hcons j b hfj).symm
     have herr : SelectedBits.isFirstErr f (ω.take (idx i) ++ [!ω (idx i)]) = true := by
-      rw [SelectedBits.isFirstErr_append_singleton, hno, Bool.true_and, beq_iff_eq, hsel i,
-        Bool.not_not]
+      rw [SelectedBits.isFirstErr_append_singleton, hno, Bool.true_and, decide_eq_true_eq,
+        hsel i, Bool.not_not]
     simp [herr]
-  -- Apply Lempp–Miller–Ng–Turetsky along `i ↦ idx i + 1`:
   have hsubseq : StrictMono fun i => idx i + 1 := fun i j hij => Nat.add_lt_add_right (hmono hij) 1
   have hratio0 : Tendsto
       (fun i => (M U (ω.take (idx i) ++ [!ω (idx i)])).toReal /
@@ -1065,8 +1038,8 @@ theorem Universal.tendsto_normPred_selected_bits {U : MonoMachine Bool} (hU : Un
       atTop (𝓝 0) := by
     have h0 := (hU.tendsto_discrete_div_M_tape_zero hm_lsc hm_sum ω).comp hsubseq.tendsto_atTop
     refine h0.congr fun i => ?_
-    simp only [Function.comp_apply, hm_at_idx i, Tape.take_succ]
-  -- Express `(normPred (M U) (ω.take (idx i)) (ω (idx i))).toReal` as `1 / (1 + ratio_i)`:
+    dsimp only [Function.comp_apply]
+    rw [hm_at_idx i, Tape.take_succ]
   have h1 : Tendsto
       (fun i => (1 : ℝ) / (1 + (M U (ω.take (idx i) ++ [!ω (idx i)])).toReal /
         (M U (ω.take (idx i) ++ [ω (idx i)])).toReal))
@@ -1076,13 +1049,15 @@ theorem Universal.tendsto_normPred_selected_bits {U : MonoMachine Bool} (hU : Un
           (M U (ω.take (idx i) ++ [ω (idx i)])).toReal)
         atTop (𝓝 (1 + 0)) := tendsto_const_nhds.add hratio0
     rw [add_zero] at hadd
-    simpa using tendsto_const_nhds.div hadd one_ne_zero
+    have hdiv := (tendsto_const_nhds (x := (1 : ℝ))).div hadd one_ne_zero
+    rw [div_one] at hdiv
+    exact hdiv.congr fun _ => rfl
   refine h1.congr fun i => ?_
   set x := ω.take (idx i)
   set b := ω (idx i)
   have hnorm := normPred_eq_div (isSemimeasure_M U) x b
   have hsum_b : ∑ b' : Bool, M U (x ++ [b']) = M U (x ++ [b]) + M U (x ++ [!b]) := by
-    cases b <;> simp [Fintype.sum_bool, add_comm]
+    cases b <;> simp [add_comm]
   rw [hsum_b] at hnorm
   have hA_pos : 0 < M U (x ++ [b]) := hU.M_pos _
   have hA_top : M U (x ++ [b]) ≠ ⊤ := M_ne_top U _
@@ -1109,14 +1084,15 @@ theorem selectedBits_echo_witness :
   have hf : Computable f := by
     have hlast : Primrec fun x : List Bool => x.getLastD false :=
       ((Primrec.list_getD false).comp Primrec.id
-        (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun x => by
-        rcases List.eq_nil_or_concat' x with rfl | ⟨xs, b, rfl⟩ <;>
+        (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun z => by
+        rcases List.eq_nil_or_concat' z with rfl | ⟨xs, b, rfl⟩ <;>
           simp [List.getD_eq_getElem?_getD]
     have hodd : Primrec fun x : List Bool => decide (x.length % 2 = 1) :=
       Primrec.eq.decide.comp
         (Primrec.nat_mod.comp Primrec.list_length (Primrec.const 2))
         (Primrec.const 1)
-    exact (Primrec.ite hodd (Primrec.option_some.comp hlast) (Primrec.const none)).to_comp.of_eq
+    exact (Computable.cond hodd.to_comp
+      (Primrec.option_some.to_comp.comp hlast.to_comp) (Computable.const none)).of_eq
       fun x => by simp [f]
   let ω : Tape := fun _ => true
   let idx : ℕ → ℕ := fun i => 2 * i + 1
@@ -1126,13 +1102,16 @@ theorem selectedBits_echo_witness :
     dsimp only [f] at hfn
     split_ifs at hfn with hodd
     simp only [Option.some.injEq] at hfn
+    have hlen_n : (ω.take n).length = n := Tape.length_take ω n
     have hne : n ≠ 0 := by omega
     obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hne
     rw [Tape.take_succ, List.getLastD_concat] at hfn
-    exact hfn.symm
+    simpa [ω] using hfn.symm
   have hsel : ∀ i, f (ω.take (idx i)) = some (ω (idx i)) := by
     intro i
-    have hodd : (ω.take (2 * i + 1)).length % 2 = 1 := by simp; omega
+    have hodd : (ω.take (2 * i + 1)).length % 2 = 1 := by
+      rw [Tape.length_take]
+      omega
     simp only [f, idx, hodd, ↓reduceIte, Option.some.injEq]
     rw [Tape.take_succ, List.getLastD_concat]
   exact ⟨universalMachine Bool, f, ω, idx, universalMachine_universal Bool, hf, hmono, hsel,
@@ -1147,11 +1126,9 @@ theorem not_tendsto_normPred_one_without_computable_predictor :
       ¬ Tendsto (fun i => (normPred (M U) (ω.take i) (ω i)).toReal) atTop (𝓝 1) := by
   let U := universalMachine Bool
   have hU := universalMachine_universal Bool
-  -- Almost every fair-coin tape has `M U` predictions (and hence `normPred (M U)`) converge to `1/2`:
   have hae := hU.ae_isMLRandom_and_tendsto
   obtain ⟨ω, _, hconv⟩ := hae.exists
   refine ⟨U, ω, hU, fun h1 => ?_⟩
-  -- Compare `normPred (M U) (ω.take i) (ω i)` with `cond U (ω.take i) [ω i] / survNext`:
   have h0_f : Tendsto (fun i => (SOA.Solomonoff.cond U (ω.take i) [false]).toReal) atTop (𝓝 (2⁻¹ ^ 1)) :=
     hconv [false]
   have h0_t : Tendsto (fun i => (SOA.Solomonoff.cond U (ω.take i) [true]).toReal) atTop (𝓝 (2⁻¹ ^ 1)) :=
@@ -1180,6 +1157,9 @@ theorem not_tendsto_normPred_one_without_computable_predictor :
     have ht_top := ne_top_of_le_ne_top ENNReal.one_ne_top (cond_le_one U (ω.take i) [true])
     have hc_eq : ∀ b : Bool, SOA.Stream.cond (M U) (ω.take i) [b] = SOA.Solomonoff.cond U (ω.take i) [b] :=
       fun _ => rfl
+    change (SOA.Solomonoff.cond U (ω.take i) [ω i]).toReal /
+        ((SOA.Solomonoff.cond U (ω.take i) [false]).toReal +
+          (SOA.Solomonoff.cond U (ω.take i) [true]).toReal) = _
     simp only [normPred, survNext, Fintype.sum_bool, hc_eq]
     rw [ENNReal.toReal_div, ENNReal.toReal_add ht_top hf_top, add_comm]
   have heq : (1 : ℝ) = 2⁻¹ := tendsto_nhds_unique h1 hhalf
@@ -1187,8 +1167,8 @@ theorem not_tendsto_normPred_one_without_computable_predictor :
 
 end SOA.Agency
 
-#print axioms SOA.Agency.Universal.tendsto_discrete_div_M_zero
-#print axioms SOA.Agency.Universal.tendsto_discrete_div_M_tape_zero
-#print axioms SOA.Agency.Universal.tendsto_normPred_selected_bits
+#print axioms SOA.Solomonoff.Universal.tendsto_discrete_div_M_zero
+#print axioms SOA.Solomonoff.Universal.tendsto_discrete_div_M_tape_zero
+#print axioms SOA.Solomonoff.Universal.tendsto_normPred_selected_bits
 #print axioms SOA.Agency.selectedBits_echo_witness
 #print axioms SOA.Agency.not_tendsto_normPred_one_without_computable_predictor

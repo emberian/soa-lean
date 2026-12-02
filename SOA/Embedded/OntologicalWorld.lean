@@ -1358,21 +1358,35 @@ theorem isProbabilityMeasure_publicLaw (hSurv : tapeMeasure C.SurvivesPublic ≠
     rw [publicLaw, Measure.map_apply (measurable_outSeq C.publicMachine) MeasurableSet.univ,
       Set.preimage_univ, measure_univ]⟩
 
-theorem outSeq_alice_eq_public {ω : Tape} (hω : ω ∈ C.SurvivesPublic) :
-    C.alicePublicMachine.outSeq ω = C.publicMachine.outSeq ω := by
-  have hrun : ∀ n, C.alicePublicMachine.run (ω.take n) = C.publicMachine.run (ω.take n) :=
-    fun n => C.alice_reads_public ω hω.1 n
+theorem outSeq_eq_of_forall_run_take {T₁ T₂ : MonoMachine Bool} {ω : Tape}
+    (hrun : ∀ n, T₁.run (ω.take n) = T₂.run (ω.take n)) :
+    T₁.outSeq ω = T₂.outSeq ω := by
   funext k
   unfold MonoMachine.outSeq
-  simp_rw [hrun]
+  have hex : (∃ n, k < (T₁.run (ω.take n)).length) ↔ (∃ n, k < (T₂.run (ω.take n)).length) :=
+    exists_congr fun n => by rw [hrun n]
+  split_ifs with h₁ h₂ h₂
+  · have hfind : Nat.find h₁ = Nat.find h₂ := by
+      refine le_antisymm (Nat.find_min' h₁ ?_) (Nat.find_min' h₂ ?_)
+      · rw [hrun]; exact Nat.find_spec h₂
+      · rw [← hrun]; exact Nat.find_spec h₁
+    have hp₁ := Nat.find_spec h₁
+    change (T₁.run (ω.take (Nat.find h₁)))[k]'hp₁ = _
+    revert hp₁
+    rw [hfind, hrun]
+    intro _
+    rfl
+  · exact absurd (hex.1 h₁) h₂
+  · exact absurd (hex.2 h₂) h₁
+  · rfl
+
+theorem outSeq_alice_eq_public {ω : Tape} (hω : ω ∈ C.SurvivesPublic) :
+    C.alicePublicMachine.outSeq ω = C.publicMachine.outSeq ω :=
+  outSeq_eq_of_forall_run_take fun n => C.alice_reads_public ω hω.1 n
 
 theorem outSeq_bob_eq_public {ω : Tape} (hω : ω ∈ C.SurvivesPublic) :
-    C.bobPublicMachine.outSeq ω = C.publicMachine.outSeq ω := by
-  have hrun : ∀ n, C.bobPublicMachine.run (ω.take n) = C.publicMachine.run (ω.take n) :=
-    fun n => C.bob_reads_public ω hω.1 n
-  funext k
-  unfold MonoMachine.outSeq
-  simp_rw [hrun]
+    C.bobPublicMachine.outSeq ω = C.publicMachine.outSeq ω :=
+  outSeq_eq_of_forall_run_take fun n => C.bob_reads_public ω hω.1 n
 
 theorem survivesPublic_inter_preimage_cyl (x : List Bool) :
     C.SurvivesPublic ∩ C.publicMachine.outSeq ⁻¹' cyl x =
@@ -1534,26 +1548,34 @@ theorem meteoritePublicChannel_nonvacuous :
   obtain ⟨_, hB⟩ := meteoriteWorld_survival_probs
   have heq : meteoritePublicChannel.SurvivesPublic = meteoriteWorld.SurvivesB := by
     ext ω
-    simp only [OntologicalWorld.PublicChannel.SurvivesPublic, meteoritePublicChannel,
-      OntologicalWorld.PublicChannel.publicMachine, OntologicalWorld.SurvivesB,
-      OntologicalWorld.bobMachine, Set.mem_inter_iff, and_iff_left_iff_imp]
-    intro hωB
-    refine ⟨fun m => ⟨m + 1, ?_⟩, hωB⟩
+    refine ⟨fun h => h.1.2, fun hωB => ⟨⟨fun m => ⟨m + 1, ?_⟩, hωB⟩, hωB⟩⟩
     rw [Tape.take, List.ofFn_succ]
     simp [OntologicalWorld.aliceMachine, meteoriteWorld]
   rw [heq, hB]
 
 /-! ### Dynamic Private-Information Bayesian Agreement via Bounded-Precision Reports -/
 
-section BoundedPrecisionBayesianAgreement
-
-variable {X : Type*} [mX : MeasurableSpace X] {μ : Measure X} [IsProbabilityMeasure μ]
+/-- Any squared difference `(f - g)²` of `AEStronglyMeasurable` functions bounded almost everywhere
+by `B₁` and `B₂` is integrable on a finite measure space. -/
+theorem integrable_sq_sub_of_ae_bdd {X : Type*} {mX : MeasurableSpace X} {μ : Measure X}
+    [IsFiniteMeasure μ] {f g : X → ℝ} {B₁ B₂ : ℝ}
+    (hf : AEStronglyMeasurable f μ) (hg : AEStronglyMeasurable g μ)
+    (hf_bdd : ∀ᵐ ω ∂μ, ‖f ω‖ ≤ B₁) (hg_bdd : ∀ᵐ ω ∂μ, ‖g ω‖ ≤ B₂) :
+    Integrable (fun ω => (f ω - g ω) ^ 2) μ := by
+  refine Integrable.of_bound ((hf.sub hg).pow 2) ((B₁ + B₂) ^ 2) ?_
+  filter_upwards [hf_bdd, hg_bdd] with ω h₁ h₂
+  have hd : |f ω - g ω| ≤ B₁ + B₂ := by
+    rw [← Real.norm_eq_abs]
+    exact (norm_sub_le _ _).trans (add_le_add h₁ h₂)
+  rw [Real.norm_eq_abs, abs_pow]
+  nlinarith [abs_nonneg (f ω - g ω)]
 
 /-- **Pythagorean Identity for Conditional Expectation (`pythagoras_condExp_bounded`)**:
 For any sub-σ-algebra `m ≤ mX`, bounded random variable `Y` (`|Y| ≤ 1` a.e.), and `m`-strongly
 measurable bounded `Z` (`|Z| ≤ 2` a.e.), `Y - μ[Y | m]` is orthogonal in `L²(μ)` to `μ[Y | m] - Z`:
 `∫ (Y - Z)² dμ = ∫ (Y - μ[Y | m])² dμ + ∫ (μ[Y | m] - Z)² dμ`. -/
-theorem pythagoras_condExp_bounded {m : MeasurableSpace X} (hm : m ≤ mX)
+theorem pythagoras_condExp_bounded {X : Type*} {m mX : MeasurableSpace X} {μ : Measure X}
+    [IsProbabilityMeasure μ] (hm : m ≤ mX)
     {Y Z : X → ℝ} (hY_meas : AEStronglyMeasurable Y μ) (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1)
     (hZ_meas : StronglyMeasurable[m] Z) (hZ_bdd : ∀ᵐ ω ∂μ, ‖Z ω‖ ≤ 2) :
     ∫ ω, (Y ω - Z ω) ^ 2 ∂μ =
@@ -1561,56 +1583,128 @@ theorem pythagoras_condExp_bounded {m : MeasurableSpace X} (hm : m ≤ mX)
   set p := μ[Y | m]
   have hp_meas : StronglyMeasurable[m] p := stronglyMeasurable_condExp
   have hp_ae : AEStronglyMeasurable p μ := (hp_meas.mono hm).aestronglyMeasurable
+  have hZ_ae : AEStronglyMeasurable Z μ := (hZ_meas.mono hm).aestronglyMeasurable
   have hp_bdd : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
   have hY_int : Integrable Y μ := Integrable.of_bound hY_meas 1 hY_bdd
   have hp_int : Integrable p μ := integrable_condExp
   have hdiff_meas : StronglyMeasurable[m] (p - Z) := hp_meas.sub hZ_meas
   have hdiff_bdd : ∀ᵐ ω ∂μ, ‖(p - Z) ω‖ ≤ 3 := by
     filter_upwards [hp_bdd, hZ_bdd] with ω h1 h2
-    calc ‖p ω - Z ω‖ ≤ ‖p ω‖ + ‖Z ω‖ := norm_sub_le _ _
-      _ ≤ 1 + 2 := add_le_add h1 h2
-      _ = 3 := by norm_num
-  have h1_int : Integrable (fun ω => (Y ω - p ω) ^ 2) μ := by
-    refine Integrable.of_bound ((hY_meas.sub hp_ae).pow 2) 4 ?_
-    filter_upwards [hY_bdd, hp_bdd] with ω hy hp'
-    have habs : |Y ω - p ω| ≤ 2 := by
-      calc |Y ω - p ω| = ‖Y ω - p ω‖ := (Real.norm_eq_abs _).symm
-        _ ≤ ‖Y ω‖ + ‖p ω‖ := norm_sub_le _ _
-        _ ≤ 1 + 1 := add_le_add hy hp'
-        _ = 2 := by norm_num
-    rw [Real.norm_eq_abs, abs_pow, sq_le_sq]
-    simpa using habs
-  have h2_int : Integrable (fun ω => (p ω - Z ω) ^ 2) μ := by
-    refine Integrable.of_bound (((hdiff_meas.mono hm).aestronglyMeasurable).pow 2) 9 ?_
-    filter_upwards [hdiff_bdd] with ω hd
-    rw [Real.norm_eq_abs, abs_pow]
-    have hd' : |p ω - Z ω| ≤ 3 := by rwa [← Real.norm_eq_abs]
-    nlinarith [abs_nonneg (p ω - Z ω)]
+    exact (norm_sub_le (p ω) (Z ω)).trans (by linarith)
+  have h1_int := integrable_sq_sub_of_ae_bdd hY_meas hp_ae hY_bdd hp_bdd
+  have h2_int := integrable_sq_sub_of_ae_bdd hp_ae hZ_ae hp_bdd hZ_bdd
   have hcross_int : Integrable (fun ω => 2 * ((p ω - Z ω) * (Y ω - p ω))) μ := by
     refine Integrable.of_bound
-      (aestronglyMeasurable_const.mul
-        (((hdiff_meas.mono hm).aestronglyMeasurable).mul (hY_meas.sub hp_ae))) 12 ?_
+      (aestronglyMeasurable_const.mul ((hp_ae.sub hZ_ae).mul (hY_meas.sub hp_ae))) 12 ?_
     filter_upwards [hdiff_bdd, hY_bdd, hp_bdd] with ω hd hy hp'
+    change ‖p ω - Z ω‖ ≤ 3 at hd
     have hYp : ‖Y ω - p ω‖ ≤ 2 := (norm_sub_le _ _).trans (by linarith)
     rw [norm_mul, norm_mul, Real.norm_ofNat]
     nlinarith [norm_nonneg (p ω - Z ω), norm_nonneg (Y ω - p ω)]
   have horth : ∫ ω, (p ω - Z ω) * (Y ω - p ω) ∂μ = 0 := by
-    have hpull : μ[(p - Z) * (Y - p) | m] =ᵐ[μ] (p - Z) * μ[Y - p | m] :=
-      condExp_stronglyMeasurable_mul_of_bound hm hdiff_meas (hY_int.sub hp_int) 3 hdiff_bdd
+    have hpull := condExp_stronglyMeasurable_mul_of_bound hm hdiff_meas (hY_int.sub hp_int) 3 hdiff_bdd
     have hsub : μ[Y - p | m] =ᵐ[μ] p - μ[p | m] := condExp_sub hY_int hp_int m
     have hidem : μ[p | m] = p := condExp_of_stronglyMeasurable hm hp_meas hp_int
     have hzero : μ[(p - Z) * (Y - p) | m] =ᵐ[μ] 0 := by
       filter_upwards [hpull, hsub] with ω hp1 hp2
-      simp only [Pi.mul_apply, Pi.sub_apply, hidem, sub_self, mul_zero, Pi.zero_apply] at hp1 hp2 ⊢
-      rw [hp1, hp2, sub_self, mul_zero]
+      simp only [Pi.mul_apply, Pi.sub_apply, hidem, sub_self, Pi.zero_apply] at hp1 hp2 ⊢
+      rw [hp1, hp2, mul_zero]
     have hint_ce := integral_condExp hm (f := (p - Z) * (Y - p)) (μ := μ)
-    rw [integral_congr_ae hzero, integral_zero] at hint_ce
+    rw [integral_congr_ae hzero] at hint_ce
+    simp only [Pi.zero_apply, integral_zero] at hint_ce
     exact hint_ce.symm
-  have hexpand : (fun ω => (Y ω - Z ω) ^ 2) =
-      fun ω => ((Y ω - p ω) ^ 2 + (p ω - Z ω) ^ 2) + 2 * ((p ω - Z ω) * (Y ω - p ω)) := by
-    funext ω; ring
-  rw [hexpand, integral_add (h1_int.add h2_int) hcross_int, integral_add h1_int h2_int,
-    integral_const_mul, horth, mul_zero, add_zero]
+  calc ∫ ω, (Y ω - Z ω) ^ 2 ∂μ
+      = ∫ ω, (((Y ω - p ω) ^ 2 + (p ω - Z ω) ^ 2) + 2 * ((p ω - Z ω) * (Y ω - p ω))) ∂μ :=
+        integral_congr_ae (ae_of_all _ fun ω => by ring)
+    _ = ∫ ω, ((Y ω - p ω) ^ 2 + (p ω - Z ω) ^ 2) ∂μ +
+          ∫ ω, 2 * ((p ω - Z ω) * (Y ω - p ω)) ∂μ :=
+        integral_add (h1_int.add h2_int) hcross_int
+    _ = (∫ ω, (Y ω - p ω) ^ 2 ∂μ + ∫ ω, (p ω - Z ω) ^ 2 ∂μ) +
+          2 * ∫ ω, (p ω - Z ω) * (Y ω - p ω) ∂μ := by
+        rw [integral_add h1_int h2_int, integral_const_mul]
+    _ = ∫ ω, (Y ω - p ω) ^ 2 ∂μ + ∫ ω, (p ω - Z ω) ^ 2 ∂μ := by
+        rw [horth, mul_zero, add_zero]
+
+section BoundedPrecisionBayesianAgreement
+
+variable {X : Type*} {mX : MeasurableSpace X} {μ : Measure X} [IsProbabilityMeasure μ]
+
+/-- **L² Upward Martingale Convergence for Bounded Random Variables (`tendsto_l2_condExp_filtration`)**:
+for any filtration `ℱ : Filtration ℕ mX` and bounded `Y` (`‖Y‖ ≤ 1` a.e.), the mean-square residual
+`∫ (μ[Y | ⨆ k, ℱ k] - μ[Y | ℱ n])² dμ` converges to `0` as `n → ∞`. -/
+theorem tendsto_l2_condExp_filtration (ℱ : Filtration ℕ mX) {Y : X → ℝ}
+    (hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1) :
+    Tendsto (fun n => ∫ ω, (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2 ∂μ) atTop (𝓝 0) := by
+  have hm : (⨆ k, ℱ k) ≤ mX := iSup_le fun k => ℱ.le k
+  have hp_bdd : ∀ᵐ ω ∂μ, ‖μ[Y | ⨆ k, ℱ k] ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
+  have hconv : ∀ᵐ ω ∂μ,
+      Tendsto (fun n => (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2) atTop (𝓝 0) := by
+    filter_upwards [tendsto_ae_condExp (ℱ := ℱ) Y] with ω hω
+    simpa using ((tendsto_const_nhds (x := μ[Y | ⨆ k, ℱ k] ω)).sub hω).pow 2
+  have hmeas_n : ∀ n, AEStronglyMeasurable
+      (fun ω => (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2) μ :=
+    fun n => (((stronglyMeasurable_condExp.mono hm).sub
+      (stronglyMeasurable_condExp.mono (ℱ.le n))).pow 2).aestronglyMeasurable
+  have hbound_n : ∀ n, ∀ᵐ ω ∂μ, ‖(μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω) ^ 2‖ ≤ 4 := fun n => by
+    filter_upwards [hp_bdd, ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ n) hY_bdd] with ω h1 h2
+    have hd : |μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω| ≤ 2 := by
+      rw [← Real.norm_eq_abs]; exact (norm_sub_le _ _).trans (by linarith)
+    rw [Real.norm_eq_abs, abs_pow]
+    nlinarith [abs_nonneg (μ[Y | ⨆ k, ℱ k] ω - μ[Y | ℱ n] ω)]
+  simpa using tendsto_integral_of_dominated_convergence (fun _ => (4 : ℝ)) hmeas_n
+    (integrable_const 4) hbound_n hconv
+
+private theorem integral_sq_sub_le_of_ae_abs_le {f g : X → ℝ} {δ : ℝ} (hδ1 : δ ≤ 1)
+    (hf : AEStronglyMeasurable f μ) (hg : AEStronglyMeasurable g μ)
+    (herr : ∀ᵐ ω ∂μ, |g ω - f ω| ≤ δ) :
+    ∫ ω, (f ω - g ω) ^ 2 ∂μ ≤ δ ^ 2 := by
+  calc ∫ ω, (f ω - g ω) ^ 2 ∂μ
+      ≤ ∫ _ : X, δ ^ 2 ∂μ := by
+        refine integral_mono_ae ?_ (integrable_const _) ?_
+        · refine Integrable.of_bound ((hf.sub hg).pow 2) 1 ?_
+          filter_upwards [herr] with ω h
+          have h1 : |g ω - f ω| ≤ 1 := h.trans hδ1
+          rw [Real.norm_eq_abs, abs_pow, abs_sub_comm]
+          nlinarith [abs_nonneg (g ω - f ω)]
+        · filter_upwards [herr] with ω h
+          rw [← sq_abs, abs_sub_comm]
+          nlinarith [abs_nonneg (g ω - f ω)]
+    _ = δ ^ 2 := by simp
+
+omit [IsProbabilityMeasure μ] in
+private theorem ae_norm_le_two_of_err {p q : X → ℝ} {δ : ℝ} (hδ1 : δ ≤ 1)
+    (hp : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ 1) (herr : ∀ᵐ ω ∂μ, |q ω - p ω| ≤ δ) :
+    ∀ᵐ ω ∂μ, ‖q ω‖ ≤ 2 := by
+  filter_upwards [herr, hp] with ω he h1
+  have he1 : ‖q ω - p ω‖ ≤ 1 := by rw [Real.norm_eq_abs]; exact he.trans hδ1
+  calc ‖q ω‖ = ‖(q ω - p ω) + p ω‖ := by ring_nf
+    _ ≤ ‖q ω - p ω‖ + ‖p ω‖ := norm_add_le _ _
+    _ ≤ 1 + 1 := add_le_add he1 h1
+    _ = 2 := by norm_num
+
+private theorem integral_sq_sub_le_three_mul {a b p q : X → ℝ}
+    (ha : AEStronglyMeasurable a μ) (hb : AEStronglyMeasurable b μ)
+    (hp : AEStronglyMeasurable p μ) (hq : AEStronglyMeasurable q μ)
+    (ha_bdd : ∀ᵐ ω ∂μ, ‖a ω‖ ≤ 1) (hb_bdd : ∀ᵐ ω ∂μ, ‖b ω‖ ≤ 1)
+    (hp_bdd : ∀ᵐ ω ∂μ, ‖p ω‖ ≤ 1) (hq_bdd : ∀ᵐ ω ∂μ, ‖q ω‖ ≤ 2) :
+    ∫ ω, (a ω - b ω) ^ 2 ∂μ ≤
+      3 * (∫ ω, (b ω - q ω) ^ 2 ∂μ + ∫ ω, (p ω - q ω) ^ 2 ∂μ + ∫ ω, (a ω - p ω) ^ 2 ∂μ) := by
+  have hint_ab := integrable_sq_sub_of_ae_bdd ha hb ha_bdd hb_bdd
+  have hint_t1 := integrable_sq_sub_of_ae_bdd hb hq hb_bdd hq_bdd
+  have hint_t2 := integrable_sq_sub_of_ae_bdd hp hq hp_bdd hq_bdd
+  have hint_t3 := integrable_sq_sub_of_ae_bdd ha hp ha_bdd hp_bdd
+  calc ∫ ω, (a ω - b ω) ^ 2 ∂μ
+      ≤ ∫ ω, 3 * (((b ω - q ω) ^ 2 + (p ω - q ω) ^ 2) + (a ω - p ω) ^ 2) ∂μ := by
+        refine integral_mono hint_ab (((hint_t1.add hint_t2).add hint_t3).const_mul 3) fun ω => ?_
+        nlinarith [sq_nonneg ((a ω - p ω) - (p ω - q ω)),
+          sq_nonneg ((p ω - q ω) - (q ω - b ω)),
+          sq_nonneg ((q ω - b ω) - (a ω - p ω))]
+    _ = 3 * ∫ ω, (((b ω - q ω) ^ 2 + (p ω - q ω) ^ 2) + (a ω - p ω) ^ 2) ∂μ :=
+        integral_const_mul _ _
+    _ = 3 * (∫ ω, ((b ω - q ω) ^ 2 + (p ω - q ω) ^ 2) ∂μ + ∫ ω, (a ω - p ω) ^ 2 ∂μ) :=
+        congrArg (3 * ·) (integral_add (hint_t1.add hint_t2) hint_t3)
+    _ = 3 * (∫ ω, (b ω - q ω) ^ 2 ∂μ + ∫ ω, (p ω - q ω) ^ 2 ∂μ + ∫ ω, (a ω - p ω) ^ 2 ∂μ) :=
+        congrArg (fun x => 3 * (x + _)) (integral_add hint_t1 hint_t2)
 
 /-- **Quantitative Bounded-Precision Bayesian Agreement (`l2_disagreement_le_of_bounded_precision_reports`)**:
 Let `ℱ_A, ℱ_B : Filtration ℕ mX` be two Bayesian observers' growing information filtrations on a
@@ -1634,182 +1728,50 @@ theorem l2_disagreement_le_of_bounded_precision_reports
         μ[E.indicator (1 : X → ℝ) | ⨆ n, ℱ_B n] ω) ^ 2 ∂μ ≤
       9 * δ ^ 2 := by
   set Y : X → ℝ := E.indicator (1 : X → ℝ)
-  set mA : MeasurableSpace X := ⨆ n, ℱ_A n
-  set mB : MeasurableSpace X := ⨆ n, ℱ_B n
-  have hmA : mA ≤ mX := iSup_le fun n => ℱ_A.le n
-  have hmB : mB ≤ mX := iSup_le fun n => ℱ_B.le n
-  set pA_inf := μ[Y | mA]
-  set pB_inf := μ[Y | mB]
+  have hmA : (⨆ n, ℱ_A n) ≤ mX := iSup_le fun n => ℱ_A.le n
+  have hmB : (⨆ n, ℱ_B n) ≤ mX := iSup_le fun n => ℱ_B.le n
+  set pA_inf := μ[Y | ⨆ n, ℱ_A n]
+  set pB_inf := μ[Y | ⨆ n, ℱ_B n]
   have hY_meas : AEStronglyMeasurable Y μ :=
-    ((stronglyMeasurable_const (c := (1 : ℝ))).indicator hE).aestronglyMeasurable
-  have hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1 := ae_of_all _ fun ω => by
-    by_cases h : ω ∈ E <;> simp [Y, h]
-  have hpA_inf_meas : StronglyMeasurable[mA] pA_inf := stronglyMeasurable_condExp
-  have hpB_inf_meas : StronglyMeasurable[mB] pB_inf := stronglyMeasurable_condExp
-  have hpA_inf_bdd : ∀ᵐ ω ∂μ, ‖pA_inf ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
-  have hpB_inf_bdd : ∀ᵐ ω ∂μ, ‖pB_inf ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
-  -- Martingale L² error `e_n := ∫ (pA_inf - pA n)² + ∫ (pB_inf - pB n)² → 0` by Dominated Convergence:
+    ((stronglyMeasurable_const (b := (1 : ℝ))).indicator hE).aestronglyMeasurable
+  have hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1 := ae_of_all _ fun ω => by by_cases h : ω ∈ E <;> simp [Y, h]
   let e : ℕ → ℝ := fun n =>
     ∫ ω, (pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2 ∂μ + ∫ ω, (pB_inf ω - μ[Y | ℱ_B n] ω) ^ 2 ∂μ
   have he_tendsto : Tendsto e atTop (𝓝 0) := by
-    have htA : Tendsto (fun n => ∫ ω, (pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2 ∂μ) atTop (𝓝 0) := by
-      have hconv : ∀ᵐ ω ∂μ,
-          Tendsto (fun n => (pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2) atTop (𝓝 0) := by
-        filter_upwards [tendsto_ae_condExp (ℱ := ℱ_A) Y] with ω hω
-        have := (tendsto_const_nhds.sub hω).pow 2
-        simpa [pA_inf, mA] using this
-      have hmeas_n : ∀ n, AEStronglyMeasurable (fun ω => (pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2) μ :=
-        fun n => (((hpA_inf_meas.mono hmA).sub
-          (stronglyMeasurable_condExp.mono (ℱ_A.le n))).pow 2).aestronglyMeasurable
-      have hbound_n : ∀ n, ∀ᵐ ω ∂μ, ‖(pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2‖ ≤ 4 := fun n => by
-        filter_upwards [hpA_inf_bdd, ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ_A n) hY_bdd]
-          with ω h1 h2
-        have hd : |pA_inf ω - μ[Y | ℱ_A n] ω| ≤ 2 := by
-          rw [← Real.norm_eq_abs]
-          exact (norm_sub_le _ _).trans (by linarith)
-        rw [Real.norm_eq_abs, abs_pow]
-        nlinarith [abs_nonneg (pA_inf ω - μ[Y | ℱ_A n] ω)]
-      simpa using tendsto_integral_of_dominated_convergence (fun _ => (4 : ℝ)) hmeas_n
-        (integrable_const 4) hbound_n hconv
-    have htB : Tendsto (fun n => ∫ ω, (pB_inf ω - μ[Y | ℱ_B n] ω) ^ 2 ∂μ) atTop (𝓝 0) := by
-      have hconv : ∀ᵐ ω ∂μ,
-          Tendsto (fun n => (pB_inf ω - μ[Y | ℱ_B n] ω) ^ 2) atTop (𝓝 0) := by
-        filter_upwards [tendsto_ae_condExp (ℱ := ℱ_B) Y] with ω hω
-        have := (tendsto_const_nhds.sub hω).pow 2
-        simpa [pB_inf, mB] using this
-      have hmeas_n : ∀ n, AEStronglyMeasurable (fun ω => (pB_inf ω - μ[Y | ℱ_B n] ω) ^ 2) μ :=
-        fun n => (((hpB_inf_meas.mono hmB).sub
-          (stronglyMeasurable_condExp.mono (ℱ_B.le n))).pow 2).aestronglyMeasurable
-      have hbound_n : ∀ n, ∀ᵐ ω ∂μ, ‖(pB_inf ω - μ[Y | ℱ_B n] ω) ^ 2‖ ≤ 4 := fun n => by
-        filter_upwards [hpB_inf_bdd, ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ_B n) hY_bdd]
-          with ω h1 h2
-        have hd : |pB_inf ω - μ[Y | ℱ_B n] ω| ≤ 2 := by
-          rw [← Real.norm_eq_abs]
-          exact (norm_sub_le _ _).trans (by linarith)
-        rw [Real.norm_eq_abs, abs_pow]
-        nlinarith [abs_nonneg (pB_inf ω - μ[Y | ℱ_B n] ω)]
-      simpa using tendsto_integral_of_dominated_convergence (fun _ => (4 : ℝ)) hmeas_n
-        (integrable_const 4) hbound_n hconv
-    simpa using htA.add htB
-  -- Show for every `n` that `∫ (pA_inf - pB_inf)² ≤ 6 * e n + 9 * δ ^ 2`:
-  have hstep : ∀ n : ℕ, ∫ ω, (pA_inf ω - pB_inf ω) ^ 2 ∂μ ≤ 6 * e n + 9 * δ ^ 2 := by
-    intro n
-    have hqA_bdd : ∀ᵐ ω ∂μ, ‖q_A n ω‖ ≤ 2 := by
-      filter_upwards [hqA_err n, ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ_A n) hY_bdd]
-        with ω herr hp
-      have h1 : ‖q_A n ω - μ[Y | ℱ_A n] ω‖ ≤ 1 := by
-        rw [Real.norm_eq_abs]; exact herr.trans hδ1
-      calc ‖q_A n ω‖ = ‖(q_A n ω - μ[Y | ℱ_A n] ω) + μ[Y | ℱ_A n] ω‖ := by ring_nf
-        _ ≤ ‖q_A n ω - μ[Y | ℱ_A n] ω‖ + ‖μ[Y | ℱ_A n] ω‖ := norm_add_le _ _
-        _ ≤ 1 + 1 := add_le_add h1 hp
-        _ = 2 := by norm_num
-    have hqB_bdd : ∀ᵐ ω ∂μ, ‖q_B n ω‖ ≤ 2 := by
-      filter_upwards [hqB_err n, ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ_B n) hY_bdd]
-        with ω herr hp
-      have h1 : ‖q_B n ω - μ[Y | ℱ_B n] ω‖ ≤ 1 := by
-        rw [Real.norm_eq_abs]; exact herr.trans hδ1
-      calc ‖q_B n ω‖ = ‖(q_B n ω - μ[Y | ℱ_B n] ω) + μ[Y | ℱ_B n] ω‖ := by ring_nf
-        _ ≤ ‖q_B n ω - μ[Y | ℱ_B n] ω‖ + ‖μ[Y | ℱ_B n] ω‖ := norm_add_le _ _
-        _ ≤ 1 + 1 := add_le_add h1 hp
-        _ = 2 := by norm_num
-    have hpAn_bdd : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_A n] ω‖ ≤ 2 := by
-      filter_upwards [ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ_A n) hY_bdd] with ω h
-      linarith
-    have hpBn_bdd : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_B n] ω‖ ≤ 2 := by
-      filter_upwards [ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ_B n) hY_bdd] with ω h
-      linarith
-    -- Four Pythagorean decompositions:
+    simpa [e, pA_inf, pB_inf] using
+      (tendsto_l2_condExp_filtration ℱ_A hY_bdd).add (tendsto_l2_condExp_filtration ℱ_B hY_bdd)
+  have hstep : ∀ n : ℕ, ∫ ω, (pA_inf ω - pB_inf ω) ^ 2 ∂μ ≤ 6 * e n + 9 * δ ^ 2 := fun n => by
+    have hpAn_bdd1 : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_A n] ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
+    have hpBn_bdd1 : ∀ᵐ ω ∂μ, ‖μ[Y | ℱ_B n] ω‖ ≤ 1 := ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd
+    have hqA_bdd := ae_norm_le_two_of_err hδ1 hpAn_bdd1 (hqA_err n)
+    have hqB_bdd := ae_norm_le_two_of_err hδ1 hpBn_bdd1 (hqB_err n)
     have hPyth1 := pythagoras_condExp_bounded hmB hY_meas hY_bdd
       ((hqA_hear n).mono (le_iSup ℱ_B (n + 1))) hqA_bdd
     have hPyth2 := pythagoras_condExp_bounded (ℱ_A.le n) hY_meas hY_bdd (hqA_self n) hqA_bdd
     have hPyth3 := pythagoras_condExp_bounded hmA hY_meas hY_bdd
-      (stronglyMeasurable_condExp.mono (le_iSup ℱ_A n)) hpAn_bdd
+      (stronglyMeasurable_condExp.mono (le_iSup ℱ_A n)) (hpAn_bdd1.mono fun _ h => by linarith)
     have hPyth4 := pythagoras_condExp_bounded hmA hY_meas hY_bdd
       ((hqB_hear n).mono (le_iSup ℱ_A (n + 1))) hqB_bdd
     have hPyth5 := pythagoras_condExp_bounded (ℱ_B.le n) hY_meas hY_bdd (hqB_self n) hqB_bdd
     have hPyth6 := pythagoras_condExp_bounded hmB hY_meas hY_bdd
-      (stronglyMeasurable_condExp.mono (le_iSup ℱ_B n)) hpBn_bdd
-    have herrA_sq : ∫ ω, (μ[Y | ℱ_A n] ω - q_A n ω) ^ 2 ∂μ ≤ δ ^ 2 := by
-      calc ∫ ω, (μ[Y | ℱ_A n] ω - q_A n ω) ^ 2 ∂μ
-          ≤ ∫ _ : X, δ ^ 2 ∂μ := by
-            refine integral_mono_ae ?_ (integrable_const _) ?_
-            · refine Integrable.of_bound
-                (((stronglyMeasurable_condExp.sub (hqA_self n)).mono (ℱ_A.le n)).pow 2).aestronglyMeasurable
-                1 ?_
-              filter_upwards [hqA_err n] with ω herr
-              rw [Real.norm_eq_abs, abs_pow, abs_sub_comm]
-              nlinarith [abs_nonneg (q_A n ω - μ[Y | ℱ_A n] ω)]
-            · filter_upwards [hqA_err n] with ω herr
-              rw [← abs_sub_comm (q_A n ω)] at *
-              nlinarith [abs_nonneg (q_A n ω - μ[Y | ℱ_A n] ω)]
-        _ = δ ^ 2 := by simp
-    have herrB_sq : ∫ ω, (μ[Y | ℱ_B n] ω - q_B n ω) ^ 2 ∂μ ≤ δ ^ 2 := by
-      calc ∫ ω, (μ[Y | ℱ_B n] ω - q_B n ω) ^ 2 ∂μ
-          ≤ ∫ _ : X, δ ^ 2 ∂μ := by
-            refine integral_mono_ae ?_ (integrable_const _) ?_
-            · refine Integrable.of_bound
-                (((stronglyMeasurable_condExp.sub (hqB_self n)).mono (ℱ_B.le n)).pow 2).aestronglyMeasurable
-                1 ?_
-              filter_upwards [hqB_err n] with ω herr
-              rw [Real.norm_eq_abs, abs_pow, abs_sub_comm]
-              nlinarith [abs_nonneg (q_B n ω - μ[Y | ℱ_B n] ω)]
-            · filter_upwards [hqB_err n] with ω herr
-              nlinarith [abs_nonneg (q_B n ω - μ[Y | ℱ_B n] ω),
-                show |μ[Y | ℱ_B n] ω - q_B n ω| = |q_B n ω - μ[Y | ℱ_B n] ω| from abs_sub_comm _ _]
-        _ = δ ^ 2 := by simp
-    have hnonneg_B : 0 ≤ ∫ ω, (pA_inf ω - q_B n ω) ^ 2 ∂μ :=
-      integral_nonneg fun _ => sq_nonneg _
+      (stronglyMeasurable_condExp.mono (le_iSup ℱ_B n)) (hpBn_bdd1.mono fun _ h => by linarith)
+    have herrA_sq := integral_sq_sub_le_of_ae_abs_le hδ1
+      (stronglyMeasurable_condExp.mono (ℱ_A.le n)).aestronglyMeasurable
+      ((hqA_self n).mono (ℱ_A.le n)).aestronglyMeasurable (hqA_err n)
+    have herrB_sq := integral_sq_sub_le_of_ae_abs_le hδ1
+      (stronglyMeasurable_condExp.mono (ℱ_B.le n)).aestronglyMeasurable
+      ((hqB_self n).mono (ℱ_B.le n)).aestronglyMeasurable (hqB_err n)
+    have hnonneg_B : 0 ≤ ∫ ω, (pA_inf ω - q_B n ω) ^ 2 ∂μ := integral_nonneg fun _ => sq_nonneg _
     have hnonneg_eB : 0 ≤ ∫ ω, (pB_inf ω - μ[Y | ℱ_B n] ω) ^ 2 ∂μ :=
       integral_nonneg fun _ => sq_nonneg _
-    have hB_qA : ∫ ω, (pB_inf ω - q_A n ω) ^ 2 ∂μ ≤ e n + 2 * δ ^ 2 := by
-      dsimp only [e]
-      linarith
-    -- Pointwise `(pA_inf - pB_inf)² ≤ 3 * ((pB_inf - q_A n)² + (q_A n - pA n)² + (pA_inf - pA n)²)`:
-    have hint_AB : Integrable (fun ω => (pA_inf ω - pB_inf ω) ^ 2) μ := by
-      refine Integrable.of_bound
-        (((hpA_inf_meas.mono hmA).sub (hpB_inf_meas.mono hmB)).pow 2).aestronglyMeasurable 4 ?_
-      filter_upwards [hpA_inf_bdd, hpB_inf_bdd] with ω h1 h2
-      have hd : |pA_inf ω - pB_inf ω| ≤ 2 := by
-        rw [← Real.norm_eq_abs]; exact (norm_sub_le _ _).trans (by linarith)
-      rw [Real.norm_eq_abs, abs_pow]
-      nlinarith [abs_nonneg (pA_inf ω - pB_inf ω)]
-    have hint_t1 : Integrable (fun ω => (pB_inf ω - q_A n ω) ^ 2) μ := by
-      refine Integrable.of_bound
-        (((hpB_inf_meas.mono hmB).sub ((hqA_self n).mono (ℱ_A.le n))).pow 2).aestronglyMeasurable
-        9 ?_
-      filter_upwards [hpB_inf_bdd, hqA_bdd] with ω h1 h2
-      have hd : |pB_inf ω - q_A n ω| ≤ 3 := by
-        rw [← Real.norm_eq_abs]; exact (norm_sub_le _ _).trans (by linarith)
-      rw [Real.norm_eq_abs, abs_pow]
-      nlinarith [abs_nonneg (pB_inf ω - q_A n ω)]
-    have hint_t2 : Integrable (fun ω => (μ[Y | ℱ_A n] ω - q_A n ω) ^ 2) μ := by
-      refine Integrable.of_bound
-        (((stronglyMeasurable_condExp.sub (hqA_self n)).mono (ℱ_A.le n)).pow 2).aestronglyMeasurable
-        1 ?_
-      filter_upwards [hqA_err n] with ω herr
-      rw [Real.norm_eq_abs, abs_pow, abs_sub_comm]
-      nlinarith [abs_nonneg (q_A n ω - μ[Y | ℱ_A n] ω)]
-    have hint_t3 : Integrable (fun ω => (pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2) μ := by
-      refine Integrable.of_bound
-        (((hpA_inf_meas.mono hmA).sub
-          (stronglyMeasurable_condExp.mono (ℱ_A.le n))).pow 2).aestronglyMeasurable 4 ?_
-      filter_upwards [hpA_inf_bdd, ae_bdd_norm_condExp_of_ae_bdd_norm (m := ℱ_A n) hY_bdd]
-        with ω h1 h2
-      have hd : |pA_inf ω - μ[Y | ℱ_A n] ω| ≤ 2 := by
-        rw [← Real.norm_eq_abs]; exact (norm_sub_le _ _).trans (by linarith)
-      rw [Real.norm_eq_abs, abs_pow]
-      nlinarith [abs_nonneg (pA_inf ω - μ[Y | ℱ_A n] ω)]
-    have htri : ∫ ω, (pA_inf ω - pB_inf ω) ^ 2 ∂μ ≤
-        3 * (∫ ω, (pB_inf ω - q_A n ω) ^ 2 ∂μ +
-          ∫ ω, (μ[Y | ℱ_A n] ω - q_A n ω) ^ 2 ∂μ +
-          ∫ ω, (pA_inf ω - μ[Y | ℱ_A n] ω) ^ 2 ∂μ) := by
-      rw [← integral_add (hint_t1.add hint_t2) hint_t3, ← integral_add hint_t1 hint_t2,
-        ← integral_const_mul]
-      refine integral_mono hint_AB (((hint_t1.add hint_t2).add hint_t3).const_mul 3) fun ω => ?_
-      nlinarith [sq_nonneg ((pB_inf ω - q_A n ω) + (μ[Y | ℱ_A n] ω - pA_inf ω)),
-        sq_nonneg ((pB_inf ω - q_A n ω) - (q_A n ω - μ[Y | ℱ_A n] ω)),
-        sq_nonneg ((q_A n ω - μ[Y | ℱ_A n] ω) + (μ[Y | ℱ_A n] ω - pA_inf ω))]
-    dsimp only [e] at hB_qA ⊢
+    have htri := integral_sq_sub_le_three_mul
+      (stronglyMeasurable_condExp.mono hmA).aestronglyMeasurable
+      (stronglyMeasurable_condExp.mono hmB).aestronglyMeasurable
+      (stronglyMeasurable_condExp.mono (ℱ_A.le n)).aestronglyMeasurable
+      ((hqA_self n).mono (ℱ_A.le n)).aestronglyMeasurable
+      (ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd) (ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd)
+      hpAn_bdd1 hqA_bdd
+    dsimp only [e] at *
     linarith
   have hlim_rhs : Tendsto (fun n => 6 * e n + 9 * δ ^ 2) atTop (𝓝 (9 * δ ^ 2)) := by
     simpa using (he_tendsto.const_mul 6).add_const (9 * δ ^ 2)
@@ -1823,8 +1785,7 @@ then for `μ`-almost every `ω`, `|μ[E.indicator 1 | ℱ_A n] ω - μ[E.indicat
 and for every `ε > 0`, they **cannot disagree by `≥ ε` infinitely often**. -/
 theorem ae_no_i_o_disagreement_of_refining_reports
     (ℱ_A ℱ_B : Filtration ℕ mX) {E : Set X} (hE : MeasurableSet E)
-    (q_A q_B : ℕ → X → ℝ) (δ : ℕ → ℝ)
-    (hδ1 : ∀ n, δ n ≤ 1) (hδ_lim : Tendsto δ atTop (𝓝 0))
+    (q_A q_B : ℕ → X → ℝ) (δ : ℕ → ℝ) (hδ_lim : Tendsto δ atTop (𝓝 0))
     (hqA_self : ∀ n, StronglyMeasurable[ℱ_A n] (q_A n))
     (hqA_hear : ∀ n, StronglyMeasurable[ℱ_B (n + 1)] (q_A n))
     (hqB_self : ∀ n, StronglyMeasurable[ℱ_B n] (q_B n))
@@ -1839,26 +1800,15 @@ theorem ae_no_i_o_disagreement_of_refining_reports
         ¬ ∃ᶠ n in atTop,
           ε ≤ |μ[E.indicator (1 : X → ℝ) | ℱ_A n] ω - μ[E.indicator (1 : X → ℝ) | ℱ_B n] ω| := by
   set Y : X → ℝ := E.indicator (1 : X → ℝ)
-  set mA : MeasurableSpace X := ⨆ n, ℱ_A n
-  set mB : MeasurableSpace X := ⨆ n, ℱ_B n
-  have hmA : mA ≤ mX := iSup_le fun n => ℱ_A.le n
-  have hmB : mB ≤ mX := iSup_le fun n => ℱ_B.le n
-  set pA_inf := μ[Y | mA]
-  set pB_inf := μ[Y | mB]
-  -- Apply `l2_disagreement_le_of_bounded_precision_reports` to the shifted filtrations `n ↦ ℱ (N + n)`
-  -- for every `ε' > 0` where `δ (N + n) ≤ ε'`!
-  have hint_sq : Integrable (fun ω => (pA_inf ω - pB_inf ω) ^ 2) μ := by
-    have hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1 := ae_of_all _ fun ω => by
-      by_cases h : ω ∈ E <;> simp [Y, h]
-    refine Integrable.of_bound
-      ((((stronglyMeasurable_condExp (m := mA)).mono hmA).sub
-        ((stronglyMeasurable_condExp (m := mB)).mono hmB)).pow 2).aestronglyMeasurable 4 ?_
-    filter_upwards [ae_bdd_norm_condExp_of_ae_bdd_norm (m := mA) hY_bdd,
-      ae_bdd_norm_condExp_of_ae_bdd_norm (m := mB) hY_bdd] with ω h1 h2
-    have hd : |pA_inf ω - pB_inf ω| ≤ 2 := by
-      rw [← Real.norm_eq_abs]; exact (norm_sub_le _ _).trans (by linarith)
-    rw [Real.norm_eq_abs, abs_pow]
-    nlinarith [abs_nonneg (pA_inf ω - pB_inf ω)]
+  have hmA : (⨆ n, ℱ_A n) ≤ mX := iSup_le fun n => ℱ_A.le n
+  have hmB : (⨆ n, ℱ_B n) ≤ mX := iSup_le fun n => ℱ_B.le n
+  set pA_inf := μ[Y | ⨆ n, ℱ_A n]
+  set pB_inf := μ[Y | ⨆ n, ℱ_B n]
+  have hY_bdd : ∀ᵐ ω ∂μ, ‖Y ω‖ ≤ 1 := ae_of_all _ fun ω => by by_cases h : ω ∈ E <;> simp [Y, h]
+  have hint_sq := integrable_sq_sub_of_ae_bdd
+    ((stronglyMeasurable_condExp (m := ⨆ n, ℱ_A n)).mono hmA).aestronglyMeasurable
+    ((stronglyMeasurable_condExp (m := ⨆ n, ℱ_B n)).mono hmB).aestronglyMeasurable
+    (ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd) (ae_bdd_norm_condExp_of_ae_bdd_norm hY_bdd)
   have hL2_zero : ∫ ω, (pA_inf ω - pB_inf ω) ^ 2 ∂μ = 0 := by
     refine le_antisymm ?_ (integral_nonneg fun _ => sq_nonneg _)
     refine le_of_forall_pos_lt_add fun η hη => ?_
@@ -1875,10 +1825,10 @@ theorem ae_no_i_o_disagreement_of_refining_reports
       { seq := fun k => ℱ_B (N + k)
         mono' := fun i j hij => ℱ_B.mono (Nat.add_le_add_left hij N)
         le' := fun k => ℱ_B.le (N + k) }
-    have hiSupA' : (⨆ k, shiftA k) = mA :=
+    have hiSupA' : (⨆ k, shiftA k) = ⨆ n, ℱ_A n :=
       le_antisymm (iSup_le fun k => le_iSup ℱ_A (N + k))
         (iSup_le fun n => (ℱ_A.mono (Nat.le_add_left n N)).trans (le_iSup shiftA n))
-    have hiSupB' : (⨆ k, shiftB k) = mB :=
+    have hiSupB' : (⨆ k, shiftB k) = ⨆ n, ℱ_B n :=
       le_antisymm (iSup_le fun k => le_iSup ℱ_B (N + k))
         (iSup_le fun n => (ℱ_B.mono (Nat.le_add_left n N)).trans (le_iSup shiftB n))
     have hle := l2_disagreement_le_of_bounded_precision_reports (μ := μ) shiftA shiftB hE
@@ -1902,7 +1852,7 @@ theorem ae_no_i_o_disagreement_of_refining_reports
   have heq_inf : pA_inf ω = pB_inf ω := sub_eq_zero.1 (sq_eq_zero_iff.1 hsq)
   have hlim : Tendsto (fun n => |μ[Y | ℱ_A n] ω - μ[Y | ℱ_B n] ω|) atTop (𝓝 0) := by
     have := (hA.sub hB).abs
-    simpa [pA_inf, pB_inf, mA, mB, heq_inf] using this
+    simpa [pA_inf, pB_inf, heq_inf] using this
   refine ⟨hlim, fun {ε} hε hfreq => ?_⟩
   have hev := hlim.eventually (gt_mem_nhds hε)
   exact (hfreq.and_eventually hev).exists.elim fun _ ⟨hge, hlt⟩ => not_lt_of_ge hge hlt
@@ -1931,7 +1881,7 @@ theorem private_filtrations_disagree_without_reports :
   have hE_f1 : MeasurableSet[prefixFiltration 1] E :=
     measurableSet_prefixFiltration_iff.2 ⟨{[true]}, rfl⟩
   have hY_sm : StronglyMeasurable[prefixFiltration 1] (E.indicator (1 : Tape → ℝ)) :=
-    (stronglyMeasurable_const (c := (1 : ℝ))).indicator hE_f1
+    (stronglyMeasurable_const (b := (1 : ℝ))).indicator hE_f1
   have hY_int : Integrable (E.indicator (1 : Tape → ℝ)) tapeMeasure :=
     (integrable_const (1 : ℝ)).indicator hEm
   have hE_prob : tapeMeasure.real E = 1 / 2 := by
@@ -1944,7 +1894,9 @@ theorem private_filtrations_disagree_without_reports :
   have hB : tapeMeasure[E.indicator (1 : Tape → ℝ) | ℱ_B n] = fun _ => (1 / 2 : ℝ) := by
     rw [show ℱ_B n = ⊥ from rfl, condExp_bot, integral_indicator_one hEm, hE_prob]
   rw [congrFun hA ω, congrFun hB ω]
-  by_cases hω : ω ∈ E <;> simp [hω] <;> norm_num
+  by_cases hω : ω ∈ E
+  · simp [hω]; norm_num
+  · simp [hω]
 
 end IntersubjectiveCommunication
 
@@ -1962,6 +1914,8 @@ end SOA.Embedded
 #print axioms SOA.Embedded.ae_shared_reports_no_i_o_disagreement
 #print axioms SOA.Embedded.OntologicalWorld.PublicChannel.ae_intersubjective_public_prediction
 #print axioms SOA.Embedded.meteoritePublicChannel_nonvacuous
+#print axioms SOA.Embedded.integrable_sq_sub_of_ae_bdd
+#print axioms SOA.Embedded.tendsto_l2_condExp_filtration
 #print axioms SOA.Embedded.l2_disagreement_le_of_bounded_precision_reports
 #print axioms SOA.Embedded.ae_no_i_o_disagreement_of_refining_reports
 #print axioms SOA.Embedded.private_filtrations_disagree_without_reports

@@ -2,6 +2,7 @@ import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Prefix.DescriptionCount
 import SOA.Solomonoff.Search.Levin
 import SOA.Solomonoff.Pinsker
+import SOA.Solomonoff.Tactic
 
 /-!
 # Time-Bounded MDL, Epiplexity, Sophistication, and Logical Depth
@@ -505,33 +506,7 @@ def unifStepFn (reg : ℕ) : ℕ :=
     Nat.pair 3 (Nat.pair 3 (Nat.pair (i + 1) n))
 
 theorem primrec_unifStepFn : Primrec unifStepFn := by
-  have hmode : Primrec fun r : ℕ => r.unpair.1 := Primrec.fst.comp Primrec.unpair
-  have hpay : Primrec fun r : ℕ => r.unpair.2 := Primrec.snd.comp Primrec.unpair
-  have hi : Primrec fun r : ℕ => r.unpair.2.unpair.1 := Primrec.fst.comp (Primrec.unpair.comp hpay)
-  have hn : Primrec fun r : ℕ => r.unpair.2.unpair.2 := Primrec.snd.comp (Primrec.unpair.comp hpay)
-  have hnext : Primrec fun r : ℕ =>
-      Nat.pair 3 (Nat.pair (r.unpair.2.unpair.1 + 1) r.unpair.2.unpair.2) :=
-    Primrec₂.natPair.comp (Primrec.const 3)
-      (Primrec₂.natPair.comp (Primrec.succ.comp hi) hn)
-  have hbr2 : Primrec fun r : ℕ => Nat.pair 0 (Nat.pair 1 r.unpair.2) :=
-    Primrec₂.natPair.comp (Primrec.const 0) (Primrec₂.natPair.comp (Primrec.const 1) hpay)
-  have hbr3 : Primrec fun r : ℕ =>
-      if r.unpair.2.unpair.2 ≤ r.unpair.2.unpair.1 then Nat.pair 0 0
-      else Nat.pair (4 * r.unpair.2.unpair.1 + 1)
-        (Nat.pair r.unpair.2.unpair.1 r.unpair.2.unpair.2) :=
-    Primrec.ite (Primrec.nat_le.comp hn hi) (Primrec.const (Nat.pair 0 0))
-      (Primrec₂.natPair.comp
-        (Primrec.succ.comp (Primrec.nat_mul.comp (Primrec.const 4) hi))
-        (Primrec₂.natPair.comp hi hn))
-  have hbr0 : Primrec fun r : ℕ =>
-      Nat.pair 2 (Nat.pair 3 (Nat.pair (r.unpair.2.unpair.1 + 1) r.unpair.2.unpair.2)) :=
-    Primrec₂.natPair.comp (Primrec.const 2) hnext
-  have hbr1 : Primrec fun r : ℕ =>
-      Nat.pair 3 (Nat.pair 3 (Nat.pair (r.unpair.2.unpair.1 + 1) r.unpair.2.unpair.2)) :=
-    Primrec₂.natPair.comp (Primrec.const 3) hnext
-  refine (Primrec.ite (Primrec.eq.comp hmode (Primrec.const 2)) hbr2
-    (Primrec.ite (Primrec.eq.comp hmode (Primrec.const 3)) hbr3
-      (Primrec.ite (Primrec.eq.comp hmode (Primrec.const 0)) hbr0 hbr1))).of_eq fun _ => rfl
+  primrec_tac
 
 /-- Fixed constant-size `Nat.Partrec.Code` computing `unifStepFn`. -/
 noncomputable def unifCode : Code :=
@@ -736,6 +711,44 @@ theorem map_bijective_uniform {n : ℕ} {f : BitVec n → BitVec n}
   rw [h₁, h₂] at hext
   congr
 
+@[ext] theorem ext {X Y : Dist α} (h : ∀ x, X.pmf x = Y.pmf x) : X = Y := by
+  cases X; cases Y; simp only [mk.injEq]; funext x; exact h x
+
+/-- Convert a finite distribution `Dist α` into Mathlib's `PMF α`. -/
+noncomputable def toPMF (X : Dist α) : PMF α :=
+  PMF.ofFintype (fun x => ENNReal.ofReal (X.pmf x)) (by
+    rw [← ENNReal.ofReal_sum_of_nonneg (fun x _ => X.nonneg x), X.sum_eq_one, ENNReal.ofReal_one])
+
+@[simp] theorem toPMF_apply (X : Dist α) (x : α) : X.toPMF x = ENNReal.ofReal (X.pmf x) := rfl
+
+@[simp] theorem toReal_toPMF (X : Dist α) (x : α) : (X.toPMF x).toReal = X.pmf x :=
+  ENNReal.toReal_ofReal (X.nonneg x)
+
+/-- Convert Mathlib's `PMF α` on a finite type into `Dist α`. -/
+noncomputable def ofPMF (p : PMF α) : Dist α where
+  pmf x := (p x).toReal
+  nonneg _ := ENNReal.toReal_nonneg
+  sum_eq_one := by
+    have hsum : ∑ x : α, p x = 1 := by simpa using p.tsum_coe
+    rw [← ENNReal.toReal_sum (fun x _ => p.apply_ne_top x), hsum, ENNReal.toReal_one]
+
+@[simp] theorem ofPMF_pmf (p : PMF α) (x : α) : (ofPMF p).pmf x = (p x).toReal := rfl
+
+/-- Canonical equivalence `Dist α ≃ PMF α` on any finite type `α`. -/
+noncomputable def equivPMF (α : Type*) [Fintype α] : Dist α ≃ PMF α where
+  toFun := toPMF
+  invFun := ofPMF
+  left_inv X := ext fun x => ENNReal.toReal_ofReal (X.nonneg x)
+  right_inv p := PMF.ext fun x => ENNReal.ofReal_toReal (p.apply_ne_top x)
+
+theorem expect_eq_sum_toPMF (X : Dist α) (f : α → ℝ) :
+    X.expect f = ∑ x, (X.toPMF x).toReal * f x := by
+  unfold expect
+  refine Finset.sum_congr rfl fun x _ => by rw [toReal_toPMF]
+
+theorem expect_ofPMF (p : PMF α) (f : α → ℝ) :
+    (ofPMF p).expect f = ∑ x, (p x).toReal * f x := rfl
+
 end Dist
 
 /-- Shannon entropy `H(X) = ∑_x X(x) log₂ (1 / X(x))` in bits. -/
@@ -778,6 +791,22 @@ theorem shannonEntropy_le_crossEntropy {α : Type*} [Fintype α] (P : Dist α) {
     shannonEntropy P ≤ crossEntropy P Q := by
   rw [crossEntropy_eq_shannon_add_kl P hQpos]
   linarith [klDiv2_nonneg P hQ0 hQ1 hQpos]
+
+/-- **Pinsker's inequality in bits (`pinsker_klDiv2`)**, bridging `Dist` / `klDiv2` directly to
+`SOA.Solomonoff.sq_sum_abs_sub_le_two_mul_sum_mul_log`: for any finite distribution `P : Dist α`
+and subprobability reference `Q` (`Q ≥ 0`, `∑ Q ≤ 1`, `Q > 0` on `supp P`),
+`2 * (∑ x, |P.pmf x - Q x|) ^ 2 ≤ (4 * Real.log 2) * klDiv2 P Q`. -/
+theorem pinsker_klDiv2 {α : Type*} [Fintype α] (P : Dist α) {Q : α → ℝ}
+    (hQ0 : ∀ x, 0 ≤ Q x) (hQ1 : ∑ x, Q x ≤ 1) (hQpos : ∀ x, 0 < P.pmf x → 0 < Q x) :
+    2 * (∑ x, |P.pmf x - Q x|) ^ 2 ≤ (4 * Real.log 2) * klDiv2 P Q := by
+  have hp := SOA.Solomonoff.sq_sum_abs_sub_le_two_mul_sum_mul_log
+    P.nonneg P.sum_eq_one hQ0 hQ1 hQpos
+  have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hkl : ∑ x, P.pmf x * Real.log (P.pmf x / Q x) = Real.log 2 * klDiv2 P Q := by
+    unfold klDiv2
+    simp only [Real.logb, div_eq_mul_inv _ (Real.log 2), ← mul_assoc, ← Finset.sum_mul]
+    rw [mul_comm (Real.log 2), mul_assoc, mul_inv_cancel₀ hlog2.ne', mul_one]
+  linarith
 
 theorem shannonEntropy_uniform (n : ℕ) : shannonEntropy (Dist.uniform n) = n := by
   unfold shannonEntropy Dist.uniform
@@ -1460,26 +1489,7 @@ def parityDistStep (reg : ℕ) : ℕ :=
     Nat.pair 0 xor012
 
 theorem primrec_parityDistStep : Primrec parityDistStep := by
-  have hst : Primrec fun r : ℕ => r.unpair.1 := Primrec.fst.comp Primrec.unpair
-  have hacc : Primrec fun r : ℕ => r.unpair.2 := Primrec.snd.comp Primrec.unpair
-  have hmod2 : Primrec fun n : ℕ => n % 2 :=
-    Primrec.nat_mod.comp Primrec.id (Primrec.const 2)
-  have hb3 : Primrec fun r : ℕ =>
-      Nat.pair 9 (40 + ((r.unpair.2 - 30 + r.unpair.1) % 2)) :=
-    Primrec₂.natPair.comp (Primrec.const 9)
-      (Primrec.nat_add.comp (Primrec.const 40)
-        (hmod2.comp (Primrec.nat_add.comp (Primrec.nat_sub.comp hacc (Primrec.const 30)) hst)))
-  have hb4 : Primrec fun r : ℕ =>
-      Nat.pair 0 ((r.unpair.2 - 40 + r.unpair.1) % 2) :=
-    Primrec₂.natPair.comp (Primrec.const 0)
-      (hmod2.comp (Primrec.nat_add.comp (Primrec.nat_sub.comp hacc (Primrec.const 40)) hst))
-  refine (Primrec.ite (Primrec.eq.comp hst (Primrec.const 10))
-    (Primrec.const (Nat.pair 1 20))
-    (Primrec.ite (Primrec.eq.comp hacc (Primrec.const 20))
-      (Primrec₂.natPair.comp (Primrec.const 5) (Primrec.nat_add.comp (Primrec.const 30) hst))
-      (Primrec.ite (PrimrecPred.or (Primrec.eq.comp hacc (Primrec.const 30))
-          (Primrec.eq.comp hacc (Primrec.const 31)))
-        hb3 hb4))).of_eq fun _ => rfl
+  primrec_tac
 
 /-- **Sharpness Test**: 1 additional step (`evalSteps = 4`, allowing 3 bit queries) breaks
 `parityPRG` with distinguishing advantage `1 / 2` (so `IsTapePRG 4 ε parityPRG` is false for all
@@ -1967,22 +1977,7 @@ theorem timeSoph_le_const [Inhabited α] (V : PrefixMachine α) (t : ℕ) :
     else
       (decode (α := α) (natOfBits d.tail)).getD default
   have hcomp_f : Computable f_tl := by
-    have htrue : Computable fun q : List Bool =>
-        ((Code.evaln t V.code (encode q)).bind (decode (α := α))).getD default := by
-      have hev : Primrec fun q : List Bool => Code.evaln t V.code (encode q) :=
-        Code.primrec_evaln.comp
-          ((Primrec.pair (Primrec.const t) (Primrec.const V.code)).pair Primrec.encode)
-      exact Computable.option_getD
-        (Computable.option_bind hev.to_comp (Computable.decode.comp Computable.snd).to₂)
-        (Computable.const default)
-    have hfalse : Computable fun b : List Bool =>
-        (decode (α := α) (natOfBits b)).getD default :=
-      Computable.option_getD (Computable.decode.comp primrec_natOfBits.to_comp)
-        (Computable.const default)
-    have hhd : Computable fun d : List Bool => d.head?.getD false :=
-      Computable.option_getD Primrec.list_head?.to_comp (Computable.const false)
-    exact Computable.cond hhd (htrue.comp Primrec.list_tail.to_comp)
-      (hfalse.comp Primrec.list_tail.to_comp)
+    computable_tac [primrec_natOfBits]
   have hpart : Nat.Partrec fun n : ℕ =>
       Part.some (encode (f_tl ((decode (α := List Bool) n).getD []))) :=
     Partrec.nat_iff.1
@@ -2131,19 +2126,7 @@ theorem treeMachineStage_unique {α : Type} [Primcodable α] {q : List Bool} {k�
 
 theorem computable₂_treeMachineStage (α : Type) [Primcodable α] :
     Computable₂ (treeMachineStage α) := by
-  have hc : Computable fun p : List Bool × ℕ => ofNat Code p.2.unpair.1 :=
-    (Primrec.ofNat Code).to_comp.comp (Computable.fst.comp (Computable.unpair.comp Computable.snd))
-  have hcond : Computable fun p : List Bool × ℕ =>
-      decide (treeCode (ofNat Code p.2.unpair.1) = p.1) :=
-    Primrec.eq.decide.to_comp.comp (computable_treeCode.comp hc) Computable.fst
-  have hev : Computable fun p : List Bool × ℕ =>
-      Code.evaln p.2.unpair.2 (ofNat Code p.2.unpair.1) 0 :=
-    Code.primrec_evaln.to_comp.comp
-      (((Computable.snd.comp (Computable.unpair.comp Computable.snd)).pair hc).pair
-        (Computable.const 0))
-  exact Computable.cond hcond
-    (Computable.option_bind hev (Primrec.decode₂.to_comp.comp Computable.snd).to₂)
-    (Computable.const none)
+  computable_tac [computable_treeCode]
 
 /-- `PrefixMachine α` of Polish-encoded `Nat.Partrec.Code` programs executed on input `0`. -/
 def treePrefixMachine (α : Type) [Primcodable α] : PrefixMachine α where
@@ -2302,91 +2285,223 @@ theorem selfDelimBits_append_inj (w₁ w₂ r₁ r₂ : List Bool)
   rw [hw_eq, List.append_cancel_left_eq] at h
   exact ⟨hw_eq, h⟩
 
-/-- Code-plus-seed program `Prog := Code × List Bool` with prefix-free encoding `encodeProg`. -/
-abbrev Prog := Code × List Bool
+/-- Two-mode self-delimiting program `Prog := Bool × Code × List Bool`:
+* `(false, c, w)`: fast seeded mode (`0 ++ treeCode c ++ selfDelimBits w`), running `Code.evaln`
+  directly on `encode w`;
+* `(true, c, q)`: prefix-trimmed interpreter mode (`1 ++ treeCode c ++ q`), running
+  `CondPrefixMachine.Trim.stage` on `q` so that any prefix machine `V` is simulated with `O(1)`
+  additive description overhead. -/
+abbrev Prog := Bool × Code × List Bool
 
-def encodeProg (p : Prog) : List Bool := treeCode p.1 ++ selfDelimBits p.2
+def encodeProg (p : Prog) : List Bool :=
+  bif p.1 then
+    true :: (treeCode p.2.1 ++ p.2.2)
+  else
+    false :: (treeCode p.2.1 ++ selfDelimBits p.2.2)
 
 def progLen (p : Prog) : ℕ := (encodeProg p).length
 
-theorem progLen_eq (c : Code) (w : List Bool) :
-    progLen (c, w) = codeLen c + w.length + 2 * w.length.size + 1 := by
-  simp only [progLen, encodeProg, List.length_append, codeLen, length_selfDelimBits]
+theorem progLen_seeded (c : Code) (w : List Bool) :
+    progLen (false, c, w) = codeLen c + w.length + 2 * w.length.size + 2 := by
+  simp only [progLen, encodeProg, Bool.cond_false, List.length_cons, List.length_append,
+    codeLen, length_selfDelimBits]
   ring
 
+theorem progLen_trimmed (c : Code) (q : List Bool) :
+    progLen (true, c, q) = codeLen c + q.length + 1 := by
+  simp only [progLen, encodeProg, Bool.cond_true, List.length_cons, List.length_append, codeLen]
+
 theorem encodeProg_injective : Function.Injective encodeProg := by
-  rintro ⟨c₁, w₁⟩ ⟨c₂, w₂⟩ h
-  obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ (selfDelimBits w₁) (selfDelimBits w₂) h
-  obtain ⟨rfl, -⟩ := selfDelimBits_append_inj w₁ w₂ [] [] (by simpa using hrest)
-  rfl
+  rintro ⟨b₁, c₁, w₁⟩ ⟨b₂, c₂, w₂⟩ h
+  cases b₁ <;> cases b₂ <;> simp [encodeProg] at h
+  · obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ (selfDelimBits w₁) (selfDelimBits w₂) h
+    obtain ⟨rfl, -⟩ := selfDelimBits_append_inj w₁ w₂ [] [] (by simpa using hrest)
+    rfl
+  · obtain ⟨rfl, rfl⟩ := treeCode_append_inj c₁ c₂ w₁ w₂ h
+    rfl
 
-theorem isPrefixFree_range_encodeProg : IsPrefixFree (Set.range encodeProg) := by
-  rintro _ ⟨⟨c₁, w₁⟩, rfl⟩ _ ⟨⟨c₂, w₂⟩, rfl⟩ ⟨t, ht⟩
-  simp only [encodeProg, List.append_assoc] at ht
-  obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ _ _ ht
-  obtain ⟨rfl, -⟩ := selfDelimBits_append_inj w₁ w₂ t [] (by simpa using hrest)
-  rfl
+theorem primrec_selfDelimBits : Primrec selfDelimBits := by
+  primrec_tac
 
+theorem computable_encodeProg : Computable encodeProg := by
+  computable_tac [computable_treeCode, primrec_selfDelimBits]
 
-/-- Step-bounded evaluation of a code-plus-seed program `p = (c, w)`. -/
-def progEvaln (fuel : ℕ) (p : Prog) : Option ℕ :=
-  Code.evaln fuel p.1 (encode p.2)
+/-- Step-bounded evaluation of `p : Prog` at fuel `fuel` producing an output in `α`. -/
+def progEvaln (α : Type) [Primcodable α] (fuel : ℕ) (p : Prog) : Option α :=
+  bif p.1 then
+    CondPrefixMachine.Trim.stage p.2.1 fuel () p.2.2
+  else
+    (Code.evaln fuel p.2.1 (encode p.2.2)).bind (decode₂ α)
 
-/-- Unbounded partial evaluation of a code-plus-seed program `p = (c, w)`. -/
-def progEval (p : Prog) : Part ℕ :=
-  Code.eval p.1 (encode p.2)
+theorem progEvaln_unique {α : Type} [Primcodable α] {fuel₁ fuel₂ : ℕ} {p : Prog} {x₁ x₂ : α}
+    (h₁ : progEvaln α fuel₁ p = some x₁) (h₂ : progEvaln α fuel₂ p = some x₂) : x₁ = x₂ := by
+  rcases p with ⟨b, c, w⟩
+  cases b
+  · simp only [progEvaln, Bool.cond_false, Option.bind_eq_some_iff] at h₁ h₂
+    obtain ⟨v₁, hv₁, hx₁⟩ := h₁
+    obtain ⟨v₂, hv₂, hx₂⟩ := h₂
+    obtain rfl := Part.mem_unique (Code.evaln_sound hv₁) (Code.evaln_sound hv₂)
+    exact Option.some_injective _ (hx₁.symm.trans hx₂)
+  · simp only [progEvaln, Bool.cond_true] at h₁ h₂
+    exact CondPrefixMachine.Trim.stage_unique h₁ h₂
 
-/-- Prefix-free program complexity `progKP(x)` over self-delimiting `(Code, List Bool)` pairs. -/
+theorem primrec₂_progEvaln (α : Type) [Primcodable α] : Primrec₂ (progEvaln α) := by
+  have hf_tup : Primrec fun fp : ℕ × Prog => (fp.2.2.1, fp.1, (), fp.2.2.2) := by primrec_tac
+  have htrim : Primrec fun fp : ℕ × Prog =>
+      CondPrefixMachine.Trim.stage (β := α) fp.2.2.1 fp.1 () fp.2.2.2 :=
+    CondPrefixMachine.Trim.primrec_stage.comp hf_tup
+  refine SOA.Solomonoff.Tactic.primrec₂_of_uncurry ?_
+  unfold progEvaln
+  primrec_tac [htrim]
+
+/-- Stage `k = ⟨idx, fuel⟩` of the universal `Prog` prefix machine on raw bitstring `raw`. -/
+def progMachineStage (α : Type) [Primcodable α] (raw : List Bool) (k : ℕ) : Option α :=
+  (decode (α := Prog) k.unpair.1).bind fun p =>
+    bif decide (encodeProg p = raw) then
+      progEvaln α k.unpair.2 p
+    else none
+
+theorem progMachineStage_unique {α : Type} [Primcodable α] {raw : List Bool} {k₁ k₂ : ℕ}
+    {x₁ x₂ : α} (h₁ : progMachineStage α raw k₁ = some x₁)
+    (h₂ : progMachineStage α raw k₂ = some x₂) : x₁ = x₂ := by
+  unfold progMachineStage at h₁ h₂
+  rw [Option.bind_eq_some_iff] at h₁ h₂
+  obtain ⟨p₁, -, h₁⟩ := h₁
+  obtain ⟨p₂, -, h₂⟩ := h₂
+  by_cases hc₁ : encodeProg p₁ = raw <;> by_cases hc₂ : encodeProg p₂ = raw
+  · simp only [hc₁, decide_true, Bool.cond_true] at h₁
+    simp only [hc₂, decide_true, Bool.cond_true] at h₂
+    obtain rfl := encodeProg_injective (hc₁.trans hc₂.symm)
+    exact progEvaln_unique h₁ h₂
+  · simp [hc₂] at h₂
+  · simp [hc₁] at h₁
+  · simp [hc₁] at h₁
+
+theorem computable₂_progMachineStage (α : Type) [Primcodable α] :
+    Computable₂ (progMachineStage α) := by
+  computable_tac [computable_encodeProg, primrec₂_progEvaln α]
+
+/-- Canonical `SOA.Solomonoff.PrefixMachine α` backed by `Prog` (`encodeProg` / `progEvaln`). -/
+def progPrefixMachine (α : Type) [Primcodable α] : PrefixMachine α where
+  run raw := Nat.rfindOpt (progMachineStage α raw)
+  prefixFree := by
+    intro raw₁ h₁ raw₂ h₂ ⟨t, ht⟩
+    obtain ⟨x₁, hx₁⟩ := Part.dom_iff_mem.1 h₁
+    obtain ⟨x₂, hx₂⟩ := Part.dom_iff_mem.1 h₂
+    obtain ⟨k₁, hk₁⟩ := Nat.rfindOpt_spec hx₁
+    obtain ⟨k₂, hk₂⟩ := Nat.rfindOpt_spec hx₂
+    unfold progMachineStage at hk₁ hk₂
+    rw [Option.mem_def, Option.bind_eq_some_iff] at hk₁ hk₂
+    obtain ⟨⟨b₁, c₁, w₁⟩, -, hk₁⟩ := hk₁
+    obtain ⟨⟨b₂, c₂, w₂⟩, -, hk₂⟩ := hk₂
+    by_cases hc₁ : encodeProg (b₁, c₁, w₁) = raw₁ <;>
+      by_cases hc₂ : encodeProg (b₂, c₂, w₂) = raw₂
+    · simp only [hc₁, decide_true, Bool.cond_true] at hk₁
+      simp only [hc₂, decide_true, Bool.cond_true] at hk₂
+      rw [← hc₁, ← hc₂] at ht
+      cases b₁ <;> cases b₂ <;> simp [encodeProg, List.append_assoc] at ht
+      · obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ _ _ ht
+        obtain ⟨rfl, rfl⟩ := selfDelimBits_append_inj w₁ w₂ t [] (by simpa using hrest)
+        simp [← hc₁, ← hc₂, encodeProg]
+      · obtain ⟨rfl, hrest⟩ := treeCode_append_inj c₁ c₂ (w₁ ++ t) w₂ ht
+        simp only [progEvaln, Bool.cond_true] at hk₁ hk₂
+        have hd₁ : w₁ ∈ {q | (CondPrefixMachine.Trim.run (β := α) c₁ () q).Dom} :=
+          Part.dom_iff_mem.2 ⟨x₁, CondPrefixMachine.Trim.mem_run.2 ⟨k₁.unpair.2, hk₁⟩⟩
+        have hd₂ : w₂ ∈ {q | (CondPrefixMachine.Trim.run (β := α) c₁ () q).Dom} :=
+          Part.dom_iff_mem.2 ⟨x₂, CondPrefixMachine.Trim.mem_run.2 ⟨k₂.unpair.2, hk₂⟩⟩
+        have hw_eq : w₁ = w₂ :=
+          CondPrefixMachine.Trim.isPrefixFree_dom_run c₁ () w₁ hd₁ w₂ hd₂ ⟨t, hrest⟩
+        subst hw_eq
+        simp [← hc₁, ← hc₂, encodeProg]
+    · simp [hc₂] at hk₂
+    · simp [hc₁] at hk₁
+    · simp [hc₁] at hk₁
+  comp := Partrec.rfindOpt (computable₂_progMachineStage α)
+
+theorem mem_progPrefixMachine_iff {α : Type} [Primcodable α] {raw : List Bool} {x : α} :
+    x ∈ (progPrefixMachine α).run raw ↔
+      ∃ p : Prog, encodeProg p = raw ∧ ∃ fuel, progEvaln α fuel p = some x := by
+  change x ∈ Nat.rfindOpt (progMachineStage α raw) ↔ _
+  rw [SOA.Solomonoff.mem_rfindOpt_of_unique (fun h₁ h₂ => progMachineStage_unique h₁ h₂)]
+  constructor
+  · rintro ⟨k, hk⟩
+    unfold progMachineStage at hk
+    rw [Option.bind_eq_some_iff] at hk
+    obtain ⟨p, -, hk⟩ := hk
+    by_cases hc : encodeProg p = raw
+    · simp only [hc, decide_true, Bool.cond_true] at hk
+      exact ⟨p, hc, k.unpair.2, hk⟩
+    · simp [hc] at hk
+  · rintro ⟨p, rfl, fuel, hfuel⟩
+    refine ⟨Nat.pair (encode p) fuel, ?_⟩
+    unfold progMachineStage
+    simp [encodek, hfuel]
+
+/-- **`progPrefixMachine α` is universal by simulation (`SimUniversal`)**: every prefix machine
+`G : PrefixMachine α` is simulated verbatim under the constant prefix `true :: treeCode c_G`. -/
+theorem simUniversal_progPrefixMachine (α : Type) [Primcodable α] :
+    (progPrefixMachine α).SimUniversal := by
+  intro G
+  obtain ⟨c, hc⟩ := Partrec.exists_code_eval (G.toCond Unit).comp
+  refine ⟨true :: treeCode c, fun q => Part.ext fun x => ?_⟩
+  have hraw : (true :: treeCode c) ++ q = encodeProg (true, c, q) := by
+    simp [encodeProg]
+  rw [hraw, mem_progPrefixMachine_iff]
+  constructor
+  · rintro ⟨p, hp, fuel, hfuel⟩
+    obtain rfl := encodeProg_injective hp
+    simp only [progEvaln, Bool.cond_true] at hfuel
+    exact CondPrefixMachine.Trim.mem_of_mem_run hc (CondPrefixMachine.Trim.mem_run.2 ⟨fuel, hfuel⟩)
+  · intro hx
+    obtain ⟨fuel, hfuel⟩ := CondPrefixMachine.Trim.mem_run.1
+      (CondPrefixMachine.Trim.mem_run_of_code hc hx)
+    exact ⟨(true, c, q), rfl, fuel, hfuel⟩
+
+/-- **`progPrefixMachine α` is an optimal `SOA.Solomonoff.PrefixMachine`**. -/
+theorem optimal_progPrefixMachine (α : Type) [Primcodable α] :
+    (progPrefixMachine α).Optimal :=
+  (simUniversal_progPrefixMachine α).optimal
+
+/-- Prefix-free program complexity `progKP(x)` on `progPrefixMachine α`. -/
 noncomputable def progKP {α : Type} [Primcodable α] (x : α) : ℕ∞ :=
-  sInf ((fun p : Prog => (progLen p : ℕ∞)) '' { p : Prog | encode x ∈ progEval p })
+  (progPrefixMachine α).KP x
+
+/-- **`progKP` upper-bounds every `SOA.Solomonoff.PrefixMachine` up to `O(1)` (`progKP_le_KP_add`)**. -/
+theorem progKP_le_KP_add {α : Type} [Primcodable α] (V : PrefixMachine α) :
+    ∃ c₁ : ℕ, ∀ x : α, progKP x ≤ V.KP x + c₁ :=
+  optimal_progPrefixMachine α V
+
+/-- **Every optimal `V : SOA.Solomonoff.PrefixMachine α` upper-bounds `progKP` up to `O(1)`
+(`KP_le_progKP_add`)**. -/
+theorem KP_le_progKP_add {α : Type} [Primcodable α] {V : PrefixMachine α} (hV : V.Optimal) :
+    ∃ c₂ : ℕ, ∀ x : α, V.KP x ≤ progKP x + c₂ :=
+  hV (progPrefixMachine α)
+
+/-- **Bidirectional `O(1)` Invariance Equivalence (`progKP_equiv_KP`)** between `progKP` in
+`SOA.Bounded` and any optimal `V : SOA.Solomonoff.PrefixMachine α`. -/
+theorem progKP_equiv_KP {α : Type} [Primcodable α] {V : PrefixMachine α} (hV : V.Optimal) :
+    ∃ c₁ c₂ : ℕ, ∀ x : α, progKP x ≤ V.KP x + c₁ ∧ V.KP x ≤ progKP x + c₂ := by
+  obtain ⟨c₁, h₁⟩ := progKP_le_KP_add V
+  obtain ⟨c₂, h₂⟩ := KP_le_progKP_add hV
+  exact ⟨c₁, c₂, fun x => ⟨h₁ x, h₂ x⟩⟩
+
+theorem progKP_le_of_progEvaln {α : Type} [Primcodable α] {fuel : ℕ} {p : Prog} {x : α}
+    (h : progEvaln α fuel p = some x) : progKP x ≤ progLen p :=
+  (progPrefixMachine α).KP_le (mem_progPrefixMachine_iff.2 ⟨p, rfl, fuel, h⟩)
 
 /-- Kraft counting bound for `progKP`: at most `2 ^ m` elements `y` in any finite set satisfy
 `progKP y ≤ m`. -/
 theorem card_le_two_pow_of_progKP_le {α : Type} [Primcodable α] [DecidableEq α]
     (S : Finset α) (m : ℕ) (hS : ∀ y ∈ S, progKP y ≤ m) :
-    S.card ≤ 2 ^ m := by
-  classical
-  have hex : ∀ y ∈ S, ∃ p : Prog, encode y ∈ progEval p ∧ progLen p ≤ m := by
-    intro y hy
-    have hlt : progKP y < ⊤ := lt_of_le_of_lt (hS y hy) (ENat.natCast_lt_top m)
-    have hne : ((fun p : Prog => (progLen p : ℕ∞)) ''
-        { p : Prog | encode y ∈ progEval p }).Nonempty := by
-      by_contra hempty
-      rw [Set.not_nonempty_iff_eq_empty] at hempty
-      exact hlt.ne (by rw [progKP, hempty, _root_.sInf_empty])
-    obtain ⟨p, hp, hlen_eq⟩ := csInf_mem hne
-    refine ⟨p, hp, ?_⟩
-    have hle : (progLen p : ℕ∞) ≤ m := hlen_eq.trans_le (hS y hy)
-    exact_mod_cast hle
-  choose f hf_ev hf_len using hex
-  let pick : α → Prog := fun y => if hy : y ∈ S then f y hy else (Code.zero, [])
-  have hpick_inj : Set.InjOn pick (S : Set α) := by
-    intro y₁ hy₁ y₂ hy₂ heq
-    have h1 : pick y₁ = f y₁ hy₁ := dite_eq_left hy₁
-    have h2 : pick y₂ = f y₂ hy₂ := dite_eq_left hy₂
-    rw [h1, h2] at heq
-    have hev₁ := hf_ev y₁ hy₁
-    have hev₂ := hf_ev y₂ hy₂
-    rw [← heq] at hev₂
-    exact encode_injective (Part.mem_unique hev₁ hev₂)
-  have hkraft := kraft_of_prefixFree_encode encodeProg encodeProg_injective
-    isPrefixFree_range_encodeProg (S.image pick) m (by
-      intro p hp
-      obtain ⟨y, hy, rfl⟩ := Finset.mem_image.1 hp
-      rw [show pick y = f y hy from dite_eq_left hy]
-      exact hf_len y hy)
-  calc S.card
-      = (S.image pick).card := (Finset.card_image_of_injOn hpick_inj).symm
-    _ = ∑ _p ∈ S.image pick, 1 := by simp
-    _ ≤ ∑ p ∈ S.image pick, 2 ^ (m - (encodeProg p).length) :=
-          Finset.sum_le_sum fun p _ => Nat.one_le_two_pow
-    _ ≤ 2 ^ m := hkraft
+    S.card ≤ 2 ^ m :=
+  (progPrefixMachine α).card_le_two_pow_of_KP_le hS
 
-/-- Bennett logical depth over code-plus-seed programs `Prog := Code × List Bool`. -/
+/-- Bennett logical depth over self-delimiting programs `Prog`, anchored to the optimal prefix
+complexity `progKP`. -/
 noncomputable def progLogicalDepth {α : Type} [Primcodable α] (s : ℕ) (x : α) : ℕ∞ :=
   sInf ((fun fuel : ℕ => (fuel : ℕ∞)) ''
     { fuel : ℕ | ∃ p : Prog,
-      progEvaln fuel p = some (encode x) ∧ (progLen p : ℕ∞) ≤ progKP x + s })
+      progEvaln α fuel p = some x ∧ (progLen p : ℕ∞) ≤ progKP x + s })
 
 /-- Bitlist representation of `s : BitVec k` of exact length `k`. -/
 def bitVecToList {k : ℕ} (s : BitVec k) : List Bool :=
@@ -2400,13 +2515,13 @@ open Classical in
 /-- **Bennett's Probabilistic / Seeded Slow-Growth Law (`card_deep_seeds_lt`)**:
 for any injective `k`-bit seeded generator `G : BitVec k → α` computed by `c_G : Code` within
 `Code.evaln` fuel `t_G` on `encode (bitVecToList s)` (with overhead
-`C_G = codeLen c_G + 2 * k.size + 1`), strictly fewer than `2 ^ (k - r)` seeds out of `2 ^ k`
+`C_G = codeLen c_G + 2 * k.size + 2`), strictly fewer than `2 ^ (k - r)` seeds out of `2 ^ k`
 produce outputs of logical depth `> t_G` at significance `r + C_G` (probability `< 2^{-r}`). -/
 theorem card_deep_seeds_lt {α : Type} [Primcodable α] {k : ℕ} {G : BitVec k → α}
     (hG_inj : Function.Injective G) {c_G : Code} {t_G : ℕ}
     (hG_eval : ∀ s : BitVec k, Code.evaln t_G c_G (encode (bitVecToList s)) = some (encode (G s)))
     (r : ℕ) :
-    let C_G := codeLen c_G + 2 * k.size + 1
+    let C_G := codeLen c_G + 2 * k.size + 2
     (univ.filter fun s : BitVec k => (t_G : ℕ∞) < progLogicalDepth (r + C_G) (G s)).card <
       2 ^ (k - r) := by
   intro C_G
@@ -2416,12 +2531,13 @@ theorem card_deep_seeds_lt {α : Type} [Primcodable α] {k : ℕ} {G : BitVec k 
     have hdeep : (t_G : ℕ∞) < progLogicalDepth (r + C_G) (G s) := (Finset.mem_filter.1 hs).2
     by_contra hge
     push Not at hge
-    let p_s : Prog := (c_G, bitVecToList s)
+    let p_s : Prog := (false, c_G, bitVecToList s)
     have hp_len : progLen p_s = k + C_G := by
-      rw [progLen_eq, length_bitVecToList]
+      rw [progLen_seeded, length_bitVecToList]
       dsimp [C_G]
       ring
-    have hp_ev : progEvaln t_G p_s = some (encode (G s)) := hG_eval s
+    have hp_ev : progEvaln α t_G p_s = some (G s) := by
+      simp [progEvaln, p_s, hG_eval s]
     have hle : progLogicalDepth (r + C_G) (G s) ≤ t_G := by
       refine sInf_le ⟨t_G, ⟨p_s, hp_ev, ?_⟩, rfl⟩
       rwa [hp_len]
@@ -2456,6 +2572,8 @@ end LogicalDepth
 
 end SOA.Bounded
 
+#print axioms SOA.Bounded.Dist.equivPMF
+#print axioms SOA.Bounded.pinsker_klDiv2
 #print axioms SOA.Bounded.epiplexity_add_timeEntropy_le
 #print axioms SOA.Bounded.timeEntropy_uniform_bounds
 #print axioms SOA.Bounded.prob_heavySet_ge_half
@@ -2472,4 +2590,8 @@ end SOA.Bounded
 #print axioms SOA.Bounded.timeSoph_zero_eq_top
 #print axioms SOA.Bounded.logicalDepth_map_le
 #print axioms SOA.Bounded.logicalDepth_slow_growth
+#print axioms SOA.Bounded.optimal_progPrefixMachine
+#print axioms SOA.Bounded.progKP_le_KP_add
+#print axioms SOA.Bounded.KP_le_progKP_add
+#print axioms SOA.Bounded.progKP_equiv_KP
 #print axioms SOA.Bounded.card_deep_seeds_lt

@@ -1,4 +1,8 @@
 name = "soa"
+version = "0.1.0"
+description = "Algorithmic probability, universal induction, embedded agency, quantum observer boundaries, and anthropic reasoning in Lean 4"
+keywords = ["math", "probability", "computability", "kolmogorov-complexity", "quantum", "decision-theory"]
+license = "Apache-2.0"
 defaultTargets = ["SOA"]
 
 [[require]]

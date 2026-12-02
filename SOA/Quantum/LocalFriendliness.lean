@@ -566,8 +566,11 @@ noncomputable def phiPlusMatReal : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℝ 
 
 lemma phiPlusDensity_mat_eq_map :
     phiPlusDensity.mat = phiPlusMatReal.map Complex.ofRealHom := by
-  unfold phiPlusDensity phiPlusVec
-  rw [pureState_mat_ofReal]
+  have hpure : phiPlusDensity.mat =
+      (vecMulVec phiPlusVecReal phiPlusVecReal).map Complex.ofRealHom := by
+    unfold phiPlusDensity phiPlusVec
+    exact pureState_mat_ofReal _ _
+  rw [hpure]
   have hsq : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = 2⁻¹ := by
     rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
   ext ⟨a₁, b₁⟩ ⟨a₂, b₂⟩
@@ -869,14 +872,10 @@ lemma ewfsInitVec_norm : ∑ pq : Lab × Lab, Complex.normSq (ewfsInitVec pq) = 
   have hinner : ∀ r : Fin 2, ∑ c : Fin 2, ∑ s : Fin 2, ∑ d : Fin 2,
       Complex.normSq (ewfsInitVec ((r, c), (s, d))) =
       ∑ s : Fin 2, Complex.normSq (ewfsSpinVec (r, s)) := fun r => by
-    rw [Fin.sum_univ_two]
-    simp only [ewfsInitVec, Fin.isValue, true_and, one_ne_zero, false_and, ↓reduceIte,
-      Complex.normSq_zero, Finset.sum_const_zero, add_zero]
-    refine Finset.sum_congr rfl fun s _ => ?_
-    rw [Fin.sum_univ_two]
-    simp only [Fin.isValue, one_ne_zero, ↓reduceIte, Complex.normSq_zero, add_zero]
-  simp_rw [hinner, ← Fintype.sum_prod_type]
-  exact ewfsSpinVec_norm
+    simp [Fin.sum_univ_two, ewfsInitVec]
+  simp_rw [hinner]
+  exact (Fintype.sum_prod_type
+    (fun p : Fin 2 × Fin 2 => Complex.normSq (ewfsSpinVec p))).symm.trans ewfsSpinVec_norm
 
 /-- Joint unitary `U_C ⊗ U_D = cnotLab ⊗ₖ cnotLab` modelling Charlie's and Debbie's lab
 measurements. -/
@@ -904,7 +903,7 @@ lemma cnotLab_heisenberg_block (u : Bool) (r₁ r₂ : Fin 2) :
     (cnotLabᴴ * povmObs (superobserverPOVM u) * cnotLab) (r₁, 0) (r₂, 0) =
       povmObs (if u then xQubitPOVM else zQubitPOVM) r₁ r₂ := by
   cases u
-  · dsimp only [Bool.false_eq_true, ↓reduceIte]
+  · simp only [Bool.false_eq_true, ↓reduceIte]
     have hpovm : povmObs (superobserverPOVM false) =
         (1 : Matrix (Fin 2) (Fin 2) ℂ) ⊗ₖ povmObs zQubitPOVM := by
       simp only [povmObs, superobserverPOVM, Bool.false_eq_true, ↓reduceIte, ← kronecker_sub]
@@ -912,7 +911,7 @@ lemma cnotLab_heisenberg_block (u : Bool) (r₁ r₂ : Fin 2) :
       map_ofReal_kronecker, cnotLab, ← Matrix.map_mul, ← Matrix.map_mul]
     fin_cases r₁ <;> fin_cases r₂ <;>
       simp [cnotLabReal, SOA.Bell.pauliZ, Matrix.mul_apply, Fintype.sum_prod_type, Fin.sum_univ_two]
-  · dsimp only [↓reduceIte]
+  · simp only [↓reduceIte]
     have hpovm : povmObs (superobserverPOVM true) =
         cnotLab * (povmObs xQubitPOVM ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ)) * cnotLabᴴ := by
       simp only [povmObs, superobserverPOVM, ↓reduceIte]
@@ -1218,7 +1217,7 @@ private lemma nfPostCharlie_mat_eq (a : Bool) :
     (nfPostCharlie a).mat = (nfPostMatReal a).map Complex.ofRealHom := by
   have hsq : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = 2⁻¹ := by
     rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
-  have hreal : cnotLabReal * vecMulVec (nfPrepVecReal a) (nfPrepVecReal a) * cnotLabRealᵀ =
+  have hreal : cnotLabReal * vecMulVec (nfPrepVecReal a) (nfPrepVecReal a) * cnotLabReal =
       nfPostMatReal a := by
     ext ⟨s₁, m₁⟩ ⟨s₂, m₂⟩
     cases a <;> fin_cases s₁ <;> fin_cases m₁ <;> fin_cases s₂ <;> fin_cases m₂ <;>
@@ -1229,8 +1228,7 @@ private lemma nfPostCharlie_mat_eq (a : Bool) :
       (vecMulVec (nfPrepVecReal a) (nfPrepVecReal a)).map Complex.ofRealHom := by
     unfold nfPrepVec; exact pureState_mat_ofReal _ _
   rw [nfPostCharlie, DensityOp.conjUnitary_mat, hpure,
-    cnotLab_conjTranspose, cnotLab, ← Matrix.map_mul, ← Matrix.map_mul, ← cnotLabReal_transpose,
-    hreal]
+    cnotLab_conjTranspose, cnotLab, ← Matrix.map_mul, ← Matrix.map_mul, hreal]
 
 lemma nfQuantumProb_false_eq (y outA b : Bool) :
     nfQuantumProb false y outA b =
@@ -1277,14 +1275,20 @@ lemma nfQuantumProb_true_eq (y outA b : Bool) :
     unfold nfPrepVec; exact pureState_mat_ofReal _ _
   rw [htr, hpure, hrot, ← map_ofReal_one (Fin 2), map_ofReal_kronecker,
     ← Matrix.map_mul, trace_re_map_ofReal]
-  have hsq : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = 2⁻¹ := by
-    rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
+  have hsq2 : ((Real.sqrt 2)⁻¹) ^ 2 = (2⁻¹ : ℝ) := by
+    rw [inv_pow, Real.sq_sqrt (by norm_num)]
+  have hsq3 : ((Real.sqrt 2)⁻¹) ^ 3 = (2⁻¹ : ℝ) * (Real.sqrt 2)⁻¹ := by
+    calc ((Real.sqrt 2)⁻¹) ^ 3 = ((Real.sqrt 2)⁻¹) ^ 2 * (Real.sqrt 2)⁻¹ := by ring
+      _ = (2⁻¹ : ℝ) * (Real.sqrt 2)⁻¹ := by rw [hsq2]
   simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, Fintype.sum_prod_type,
     Fin.sum_univ_two, vecMulVec_apply, nfPrepVecReal, Matrix.kronecker_apply, Matrix.one_apply,
     Fin.isValue, one_ne_zero, zero_ne_one, ↓reduceIte]
   cases y <;> cases outA <;> cases b <;>
-    simp [SOA.Bell.specProj, SOA.Bell.obsB0, SOA.Bell.obsB1, SOA.Bell.sgn] <;>
-    nlinarith [hsq]
+    (simp [SOA.Bell.specProj, SOA.Bell.obsB0, SOA.Bell.obsB1, SOA.Bell.sgn, div_eq_mul_inv];
+     generalize (Real.sqrt 2)⁻¹ = s at hsq2 hsq3 ⊢;
+     ring_nf;
+     simp only [hsq2, hsq3];
+     ring)
 
 /-- **Exact Operational Equivalence (`℘(b | x = 0, y) = ℘(b | x = 1, y) = 1/2`)**: Bob's marginal
 statistics are completely independent of whether superobserver Alice reads Charlie's memory

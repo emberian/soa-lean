@@ -3383,7 +3383,8 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
         (integral_nonneg fun _ => sq_nonneg _)
         (mul_nonneg hC₀_nn (pow_nonneg htr.pos.le n))
     rw [hdiv_eq]
-    have h1 := mul_le_mul_of_nonneg_left (hstep.2.2.2.trans hsum_step) (inv_nonneg.2 (sq_nonneg _))
+    have hnn_inv : 0 ≤ ((r ^ (n + 1)) ^ 2)⁻¹ := inv_nonneg.2 (sq_nonneg _)
+    have h1 := mul_le_mul_of_nonneg_left (hstep.2.2.2.trans hsum_step) hnn_inv
     refine h1.trans_eq ?_
     have hr0 : r ≠ 0 := htr.pos.ne'
     have hrn : r ^ n ≠ 0 := pow_ne_zero n hr0
@@ -3410,7 +3411,7 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
       ≤ ∑' n : ℕ, ENNReal.ofReal ((C₀ / r ^ 2) * ∑ s : T, ∑' c : T → ℕ,
           (p s c).toReal * ((if offspringSize c ≤ A * r ^ n then (r⁻¹) ^ n else 0) *
             (offspringSize c) ^ 2)) :=
-        ENNReal.tsum_le_tsum fun n => ENNReal.ofReal_le_ofReal (ha_le n)
+        tsum_le_tsum (fun n => ENNReal.ofReal_le_ofReal (ha_le n))
     _ = ENNReal.ofReal (C₀ / r ^ 2) * ∑ s : T, ∑' c : T → ℕ, ∑' n : ℕ,
           ENNReal.ofReal ((p s c).toReal *
             ((if offspringSize c ≤ A * r ^ n then (r⁻¹) ^ n else 0) * (offspringSize c) ^ 2)) := by
@@ -3442,7 +3443,7 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
         simp_rw [hrew]
         rw [ENNReal.tsum_mul_left, ennreal_tsum_finsetSum]
         congr 1
-        exact sum_congr rfl fun s _ => ENNReal.tsum_comm
+        exact sum_congr rfl fun s _ => _root_.tsum_comm
     _ ≤ ENNReal.ofReal B := by
         have hinner : ∀ (s : T) (c : T → ℕ),
             (∑' n : ℕ, ENNReal.ofReal ((p s c).toReal *
@@ -3466,7 +3467,8 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
                 ((if offspringSize c ≤ A * r ^ n then (r⁻¹) ^ n else 0) * (offspringSize c) ^ 2))
             ≤ ENNReal.ofReal (C₀ / r ^ 2) * ∑ s : T, ∑' c : T → ℕ,
                 ENNReal.ofReal (((r / (r - 1)) * A) * ((p s c).toReal * offspringSize c)) :=
-              mul_le_mul_left' (sum_le_sum fun s _ => ENNReal.tsum_le_tsum (hinner s)) _
+              mul_le_mul_of_nonneg_left
+                (sum_le_sum fun s _ => tsum_le_tsum (hinner s)) zero_le
           _ = ENNReal.ofReal B := by
               have hr_sub : 0 ≤ r - 1 := (sub_pos.2 hr).le
               have hs_eq : ∀ s : T, (∑' c : T → ℕ,
@@ -3604,7 +3606,7 @@ theorem summable_tail_and_drift_le [Nonempty T] {p : T → PMF (T → ℕ)}
         ≤ ∑' n : ℕ, ENNReal.ofReal ((C₀ / r) * ∑ s : T, ∑' c : T → ℕ,
             (p s c).toReal * offspringSize c *
               (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) :=
-          ENNReal.tsum_le_tsum fun n => ENNReal.ofReal_le_ofReal (ha_le n)
+          tsum_le_tsum (fun n => ENNReal.ofReal_le_ofReal (ha_le n))
       _ = ENNReal.ofReal (C₀ / r) * ∑ s : T, ∑' c : T → ℕ, ∑' n : ℕ,
             ENNReal.ofReal ((p s c).toReal * offspringSize c *
               (if A * r ^ n < offspringSize c then (1 : ℝ) else 0)) := by
@@ -3634,7 +3636,7 @@ theorem summable_tail_and_drift_le [Nonempty T] {p : T → PMF (T → ℕ)}
           simp_rw [hrew]
           rw [ENNReal.tsum_mul_left, ennreal_tsum_finsetSum]
           congr 1
-          exact sum_congr rfl fun s _ => ENNReal.tsum_comm
+          exact sum_congr rfl fun s _ => _root_.tsum_comm
       _ = ENNReal.ofReal ((C₀ / r) * llogLDefect p r A) := by
           have hinner : ∀ (s : T) (c : T → ℕ),
               (∑' n : ℕ, ENNReal.ofReal ((p s c).toReal * offspringSize c *
@@ -3719,14 +3721,13 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
           _ = r * ((gwZ z₀ k ω s : ℝ) * v s) := by rw [hs]; ring
       have hstep_W : W (k + 1) ω - W k ω =
           ∑ t, v t * ksDelta (gwZ z₀) (offspringMean p) r k ω t := by
-        simp only [W, perronMartingale, ksDelta, mul_div_assoc', ← sum_div, mul_sub,
-          sum_sub_distrib]
-        have h1 : ∑ t, v t * (gwZ z₀ (k + 1) ω t : ℝ) = ∑ t, (gwZ z₀ (k + 1) ω t : ℝ) * v t :=
+        have hcomm : ∑ t, v t * ksDelta (gwZ z₀) (offspringMean p) r k ω t =
+            ∑ t, ksDelta (gwZ z₀) (offspringMean p) r k ω t * v t :=
           sum_congr rfl fun _ _ => mul_comm _ _
-        have h2 : ∑ t, v t * ∑ s, (gwZ z₀ k ω s : ℝ) * offspringMean p s t =
-            r * ∑ s, (gwZ z₀ k ω s : ℝ) * v s := by
-          rw [← hrv]; exact sum_congr rfl fun _ _ => mul_comm _ _
-        rw [h1, h2, sub_div, pow_succ', mul_div_mul_left _ _ htr.pos.ne']
+        rw [hcomm]
+        simp only [W, ksDelta, div_mul_eq_mul_div, ← sum_div, sub_mul, sum_sub_distrib,
+          hrv, perronMartingale]
+        rw [sub_div, pow_succ', mul_div_mul_left _ _ htr.pos.ne']
       rw [hstep_W]
       simp only [d, e, d_t, ← sum_add_distrib]
       refine sum_congr rfl fun t _ => ?_
@@ -3745,7 +3746,7 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
             ((r ^ (k + 1)) ^ 2)⁻¹ *
               (gwStepSum (fun s c => truncFn A r k t c -
                 ∫ c', truncFn A r k t c' ∂(p s).toMeasure) z₀ k ω) ^ 2 := by
-          ext ω; simp [d_t, div_pow, div_eq_inv_mul]
+          ext ω; dsimp only [d_t]; rw [div_pow, div_eq_inv_mul]
         rw [this]; exact hc.2.1.const_mul _
       have hce : P[d_t t k | gwFiltration T k] =ᵐ[P] 0 := by
         have hm : d_t t k = (r ^ (k + 1))⁻¹ • gwStepSum (fun s c => truncFn A r k t c -
@@ -3753,13 +3754,14 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
           ext ω; simp [d_t, div_eq_inv_mul]
         rw [hm]
         refine (condExp_smul _ _ _).trans (hc.2.2.1.mono fun ω hω => ?_)
-        simp [hω]
+        rw [Pi.smul_apply, hω, Pi.zero_apply, smul_zero]
       exact ⟨hc.1.div_const _, hsq, hce⟩
     have hd_sm : ∀ k, StronglyMeasurable[gwFiltration T (k + 1)] (d k) := fun k => by
-      refine Finset.stronglyMeasurable_sum univ fun t _ => ?_
-      exact (measurable_comp_at (g := fun x : ℝ => v t * (x / r ^ (k + 1)))
+      refine (Finset.measurable_sum univ fun t _ => ?_).stronglyMeasurable
+      exact measurable_comp_at (g := fun x : ℝ => v t * (x / r ^ (k + 1)))
+        (f := gwStepSum _ z₀ k)
         ((continuous_const.mul (continuous_id.div_const _)).measurable)
-        (measurable_gwStepSum_filt _ z₀ k)).stronglyMeasurable
+        (measurable_gwStepSum_filt _ z₀ k)
     have hd_int : ∀ k, Integrable (d k) P := fun k =>
       integrable_finsetSum univ fun t _ => (hd_t_props t k).1.const_mul (v t)
     have hd_sq : ∀ k, Integrable (fun ω => (d k ω) ^ 2) P := fun k =>
@@ -3777,7 +3779,8 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
       have h2 : ∀ t, P[fun ω => v t * d_t t k ω | gwFiltration T k] =ᵐ[P] 0 := fun t => by
         have hm : (fun ω => v t * d_t t k ω) = v t • d_t t k := rfl
         rw [hm]
-        exact (condExp_smul (v t) _ _).trans ((hd_t_props t k).2.2.mono fun _ h => by simp [h])
+        exact (condExp_smul (v t) _ _).trans ((hd_t_props t k).2.2.mono fun _ h => by
+          rw [Pi.smul_apply, h, Pi.zero_apply, smul_zero])
       filter_upwards [h1, eventually_all.2 h2] with ω hω1 hω2
       rw [hω1]
       simp [hω2]
@@ -3787,7 +3790,7 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
     have hb_sum : Summable b := by
       have hdom : Summable fun k : ℕ =>
           (∑ t, (v t) ^ 2) * ∑ t, ∫ ω, (d_t t k ω) ^ 2 ∂P :=
-        (Summable.sum fun t _ => summable_truncCentered_div_sq hL.1 htr hr hA_pos z₀ t).mul_left _
+        (summable_sum fun t _ => summable_truncCentered_div_sq hL.1 htr hr hA_pos z₀ t).mul_left _
       refine Summable.of_nonneg_of_le hb_nn (fun k => ?_) hdom
       have hcs : ∀ ω, (d k ω) ^ 2 ≤ (∑ t, (v t) ^ 2) * ∑ t, (d_t t k ω) ^ 2 := fun ω =>
         sum_mul_sq_le_sq_mul_sq univ v (fun t => d_t t k ω)
@@ -3825,13 +3828,16 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
             ∫ ω, ((∑ s, (gwZ z₀ k ω s : ℝ) *
               ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1)) ∂P) := fun k => by
         dsimp only [e_abs]
-        rw [integral_finsetSum univ fun t _ =>
-          (((he_props t).1 k).add ((he_props t).2.1 k)).const_mul (v t)]
+        have hterm_int : ∀ t, Integrable (fun ω =>
+            v t * (gwStepSum (fun _ c => tailFn A r k t c) z₀ k ω / r ^ (k + 1) +
+              (∑ s, (gwZ z₀ k ω s : ℝ) * ∫ c', tailFn A r k t c' ∂(p s).toMeasure) / r ^ (k + 1))) P :=
+          fun t => (((he_props t).1 k).add ((he_props t).2.1 k)).const_mul (v t)
+        rw [integral_finsetSum univ fun t _ => hterm_int t]
         refine sum_congr rfl fun t _ => ?_
         rw [integral_const_mul, integral_add ((he_props t).1 k) ((he_props t).2.1 k)]
       have hsum_e : Summable (fun k => ∫ ω, e_abs k ω ∂P) := by
         simp_rw [hval]
-        exact Summable.sum fun t _ =>
+        exact summable_sum fun t _ =>
           (((he_props t).2.2.1.add (he_props t).2.2.2.1).mul_left (v t))
       refine ⟨hsum_e, ?_⟩
       simp_rw [hval]
@@ -3887,7 +3893,10 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
         (integrable_finsetSum _ fun k _ => hd_int k).abs
       have hint_e : Integrable (fun ω => ∑ k ∈ Finset.Ico n (m + n), e_abs k ω) P :=
         integrable_finsetSum _ fun k _ => he_abs_int k
-      have hint_m := integral_mono hint_lhs (hint_d.add hint_e) hp_le
+      have hint_de : Integrable (fun ω =>
+          |∑ k ∈ Finset.Ico n (m + n), d k ω| + ∑ k ∈ Finset.Ico n (m + n), e_abs k ω) P :=
+        hint_d.add hint_e
+      have hint_m := integral_mono hint_lhs hint_de hp_le
       rw [integral_add hint_d hint_e, integral_finsetSum _ fun k _ => he_abs_int k] at hint_m
       -- Bound `∫ |∑ d|` by `Real.sqrt (∑' j, b (j + n))` via Cauchy–Schwarz + orthogonality
       have hd_l1_le : ∫ ω, |∑ k ∈ Finset.Ico n (m + n), d k ω| ∂P ≤
@@ -3960,7 +3969,8 @@ theorem tendsto_l1_perronMartingale_llogL [Nonempty T] {p : T → PMF (T → ℕ
         (sum_nonneg fun t _ => (htr.right_pos t).le))
         (div_nonneg hC₀_nn htr.pos.le)) (llogLDefect_nonneg p r _)
     rwa [Real.dist_eq, sub_zero, abs_of_nonneg hnn] at hk
-  obtain ⟨b, hb_nn, _hb_sum, hb_le⟩ := hl1_bound (A := (K : ℝ) + 1) (by positivity)
+  obtain ⟨b, hb_nn, _hb_sum, hb_le⟩ :=
+    hl1_bound (A := (K : ℝ) + 1) (by linarith [Nat.cast_nonneg (α := ℝ) K])
   have htail_sqrt : Tendsto (fun n : ℕ => Real.sqrt (∑' j : ℕ, b (j + n))) atTop (𝓝 0) := by
     have hc := (Real.continuous_sqrt.tendsto 0).comp (_root_.tendsto_sum_nat_add b)
     rwa [Real.sqrt_zero] at hc
@@ -4027,11 +4037,11 @@ theorem measureReal_perronLimit_pos_llogL [Nonempty T] {p : T → PMF (T → ℕ
   have hae_le0 : ∀ᵐ ω ∂P, Wlim ω ≤ 0 := by
     rw [ae_iff]
     simpa [not_le] using hP0
-  have hae0 : Wlim =ᵐ[P] 0 := by
+  have hae0 : Wlim =ᵐ[P] fun _ => (0 : ℝ) := by
     filter_upwards [hgw.ae_nonneg_perronLimit htr, hae_le0] with ω h1 h2
     exact le_antisymm h2 h1
-  rw [integral_congr_ae hae0, integral_zero] at hmean_pos
-  exact lt_irrefl 0 hmean_pos
+  rw [integral_congr_ae hae0] at hmean_pos
+  simp at hmean_pos
 
 /-- **Supercritical survival under `HasLLogLMoment` (`1 < r` ⇒ `∀ s, extinctProb p s < 1`)**:
 generalizes `extinctProb_lt_one_of_supercritical` by dropping finite second moments. -/
@@ -4099,7 +4109,7 @@ theorem ae_tendsto_gwZ_perron_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
       have : f1 k = fun ω => ((r ^ (k + 1)) ^ 2)⁻¹ *
           (gwStepSum (fun s c => truncFn 1 r k u c -
             ∫ c', truncFn 1 r k u c' ∂(p s).toMeasure) z₀ k ω) ^ 2 := by
-        ext ω; simp [f1, div_pow, div_eq_inv_mul]
+        ext ω; dsimp only [f1]; rw [div_pow, div_eq_inv_mul]
       rw [this]; exact hc.2.1.const_mul _
     have hae1 := ae_tendsto_zero_of_summable_integral_nonneg hf1_meas
       (fun _ _ => sq_nonneg _) hf1_int
@@ -4494,8 +4504,7 @@ theorem summable_heavyWeight : Summable heavyWeight := by
   calc heavyWeight m
       ≤ 1 / (2 : ℝ) ^ (m + 1) := one_div_le_one_div_of_le (by positivity) hden_ge
     _ = (1 / 2 : ℝ) * (1 / 2 : ℝ) ^ m := by
-        rw [pow_succ', one_div_mul_one_div]
-        simp [one_div, inv_pow]
+        rw [← pow_succ', div_pow, one_pow]
 
 noncomputable def heavyNorm : ℝ :=
   ∑' m : ℕ, heavyWeight m
@@ -4511,7 +4520,7 @@ noncomputable def heavyIndexPMF : PMF ℕ :=
   ⟨fun m => ENNReal.ofReal (heavyWeight m / heavyNorm), by
     have hsum_real : Summable fun m : ℕ => heavyWeight m / heavyNorm :=
       summable_heavyWeight.div_const heavyNorm
-    rw [ENNReal.summable.hasSum_iff,
+    rw [CompleteLattice.summable.hasSum_iff,
       ← ENNReal.ofReal_tsum_of_nonneg (fun m => div_nonneg (heavyWeight_nonneg m) heavyNorm_pos.le)
         hsum_real, tsum_div_const, ← heavyNorm, div_self heavyNorm_pos.ne', ENNReal.ofReal_one]⟩
 
@@ -4529,10 +4538,11 @@ theorem integrable_heavyLaw_nonneg_iff (s : Fin 2) {g : (Fin 2 → ℕ) → ℝ}
     Integrable g (heavyLaw s).toMeasure ↔
       Summable fun m : ℕ => (heavyWeight m / heavyNorm) * g (heavyVec m) := by
   have hmap : (heavyLaw s).toMeasure = Measure.map heavyVec heavyIndexPMF.toMeasure :=
-    (heavyIndexPMF.toMeasure_map (Measurable.of_discrete : Measurable heavyVec)).symm
+    (PMF.toMeasure_map heavyVec heavyIndexPMF (Measurable.of_discrete : Measurable heavyVec)).symm
   rw [hmap, integrable_map_measure Measurable.of_discrete.aestronglyMeasurable
     (Measurable.of_discrete : Measurable heavyVec).aemeasurable,
-    pmf_integrable_nonneg_iff_summable heavyIndexPMF (fun m => hg (heavyVec m))]
+    pmf_integrable_nonneg_iff_summable heavyIndexPMF (f := g ∘ heavyVec)
+      (fun m => hg (heavyVec m))]
   exact summable_congr fun m => by rw [heavyIndexPMF_toReal]; rfl
 
 theorem hasFirstMoment_heavyLaw : HasFirstMoment heavyLaw := by
@@ -4560,7 +4570,7 @@ theorem hasLLogLMoment_heavyLaw : HasLLogLMoment heavyLaw := by
       (heavyLaw s c).toReal * offspringSize c * Real.log (max 1 (offspringSize c))) ↔
       Integrable g (heavyLaw s).toMeasure := by
     rw [← hiff]
-    exact summable_congr fun c => (mul_assoc _ _ _).symm
+    exact summable_congr fun c => by dsimp only [g]; exact mul_assoc _ _ _
   rw [hsum_equiv, integrable_heavyLaw_nonneg_iff s hg_nn]
   have hp2 : Summable fun m : ℕ => 1 / (((m + 1 : ℕ) : ℝ) ^ 2) :=
     (summable_nat_add_iff 1).2 ((Real.summable_one_div_nat_pow (p := 2)).2 (by norm_num))
@@ -4582,7 +4592,7 @@ theorem hasLLogLMoment_heavyLaw : HasLLogLMoment heavyLaw := by
         = 2 ^ 1 * (m + 1) ^ 4 * 2 ^ (m + 1) := by simp [heavyCount, mul_assoc]
       _ ≤ 2 ^ 1 * (2 ^ (m + 1)) ^ 4 * 2 ^ (m + 1) :=
           Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ h4)
-      _ = 2 ^ (1 + 4 * (m + 1) + (m + 1)) := by rw [← Nat.pow_mul, ← Nat.pow_add, ← Nat.pow_add]
+      _ = 2 ^ (1 + (m + 1) * 4 + (m + 1)) := by rw [← Nat.pow_mul, ← Nat.pow_add, ← Nat.pow_add]
       _ ≤ 2 ^ (6 * (m + 1)) := Nat.pow_le_pow_right (by norm_num) (by omega)
   have hpow_real : offspringSize (heavyVec m) ≤ (2 : ℝ) ^ (6 * (m + 1)) := by
     rw [hsize]; exact_mod_cast hpow_nat
@@ -4598,7 +4608,7 @@ theorem hasLLogLMoment_heavyLaw : HasLLogLMoment heavyLaw := by
       ≤ (heavyWeight m / heavyNorm) *
           ((2 * (heavyCount m : ℝ)) * (6 * ((m : ℝ) + 1) * Real.log 2)) := by
         refine mul_le_mul_of_nonneg_left ?_ (div_nonneg (heavyWeight_nonneg m) heavyNorm_pos.le)
-        rw [hsize]
+        nth_rw 1 [hsize]
         exact mul_le_mul_of_nonneg_left hlog_le (by positivity)
     _ = (12 * Real.log 2 / heavyNorm) * (1 / (((m + 1 : ℕ) : ℝ) ^ 2)) := by
         have hc_pos : (heavyCount m : ℝ) ≠ 0 := by linarith
@@ -4626,15 +4636,16 @@ theorem not_hasSecondMoment_heavyLaw : ¬ HasSecondMoment heavyLaw := by
       rw [show (heavyCount m : ℝ) = ((m : ℝ) + 1) ^ 4 * (2 : ℝ) ^ (m + 1) by simp [heavyCount],
         hc_eq]
       field_simp [hm1_ne, h2m_ne, heavyNorm_pos.ne']
-      ring
     rw [hval]
     refine div_le_div_of_nonneg_right ?_ heavyNorm_pos.le
     have hm1 : 1 ≤ (m : ℝ) + 1 := by linarith [Nat.cast_nonneg (α := ℝ) m]
     have h2m : (2 : ℝ) ≤ (2 : ℝ) ^ (m + 1) := by
-      have : (2 : ℕ) ≤ 2 ^ (m + 1) := Nat.pow_le_pow_right (by norm_num) (Nat.succ_pos m)
-      exact_mod_cast this
+      have hnat : (2 : ℕ) ≤ 2 ^ (m + 1) := by
+        calc 2 = 2 ^ 1 := rfl
+          _ ≤ 2 ^ (m + 1) := Nat.pow_le_pow_right (by norm_num) (Nat.succ_pos m)
+      exact_mod_cast hnat
     nlinarith
-  have hle0 : 2 / heavyNorm ≤ 0 := le_of_tendsto' ht0 hge
+  have hle0 : 2 / heavyNorm ≤ 0 := ge_of_tendsto' ht0 hge
   linarith [div_pos two_pos heavyNorm_pos]
 
 /-- Explicit Perron root `r_heavy = 2 * E[c 0] ≥ 4 > 1` of `offspringMean heavyLaw`. -/
@@ -4644,7 +4655,7 @@ noncomputable def heavyPerronRoot : ℝ :=
 theorem one_lt_heavyPerronRoot : 1 < heavyPerronRoot := by
   have h2 : (2 : ℝ) ≤ ∫ c, (c 0 : ℝ) ∂(heavyLaw 0).toMeasure := by
     have hmap : (heavyLaw 0).toMeasure = Measure.map heavyVec heavyIndexPMF.toMeasure :=
-      (heavyIndexPMF.toMeasure_map (Measurable.of_discrete : Measurable heavyVec)).symm
+      (PMF.toMeasure_map heavyVec heavyIndexPMF (Measurable.of_discrete : Measurable heavyVec)).symm
     have hint_nat : Integrable (fun m : ℕ => (heavyCount m : ℝ)) heavyIndexPMF.toMeasure := by
       have h := hasFirstMoment_heavyLaw 0 0
       rw [hmap, integrable_map_measure Measurable.of_discrete.aestronglyMeasurable
@@ -4672,11 +4683,16 @@ theorem isPrimitive_and_perron_heavyLaw :
     unfold heavyPerronRoot at this
     linarith
   have hM : offspringMean heavyLaw = !![μ, μ; μ, μ] := by
-    have h10 : ∫ c, (c 1 : ℝ) ∂(heavyLaw 0).toMeasure = μ := by
-      have hmap : (heavyLaw 0).toMeasure = Measure.map heavyVec heavyIndexPMF.toMeasure :=
-        (heavyIndexPMF.toMeasure_map (Measurable.of_discrete : Measurable heavyVec)).symm
-      simp only [μ, hmap, integral_map (Measurable.of_discrete : Measurable heavyVec).aemeasurable
-        Measurable.of_discrete.aestronglyMeasurable]
+    have h10 : ∫ c, (c 1 : ℝ) ∂(PMF.map heavyVec heavyIndexPMF).toMeasure =
+        ∫ c, (c 0 : ℝ) ∂(PMF.map heavyVec heavyIndexPMF).toMeasure := by
+      have hmap : (PMF.map heavyVec heavyIndexPMF).toMeasure =
+          Measure.map heavyVec heavyIndexPMF.toMeasure :=
+        (PMF.toMeasure_map heavyVec heavyIndexPMF
+          (Measurable.of_discrete : Measurable heavyVec)).symm
+      rw [hmap, integral_map (Measurable.of_discrete : Measurable heavyVec).aemeasurable
+        Measurable.of_discrete.aestronglyMeasurable,
+        integral_map (Measurable.of_discrete : Measurable heavyVec).aemeasurable
+          Measurable.of_discrete.aestronglyMeasurable]
       rfl
     ext s t
     fin_cases s <;> fin_cases t <;> simp [offspringMean, heavyLaw, μ, h10]

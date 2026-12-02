@@ -1,5 +1,6 @@
 import Mathlib
 import SOA.Solomonoff.Prefix.Bounds
+import SOA.Solomonoff.Tactic
 import SOA.Bounded.TimeBoundedMDL
 
 /-!
@@ -1262,15 +1263,7 @@ theorem encodeGraph_pathGraph_eq (N : ℕ) : encodeGraph (pathGraph N) = pathGra
   omega
 
 theorem primrec_pathGraphBits : Primrec pathGraphBits := by
-  unfold pathGraphBits
-  refine Primrec.list_flatMap Primrec.list_range ?_
-  have hdrop : Primrec fun ni : ℕ × ℕ => (List.range ni.1).drop (ni.2 + 1) :=
-    Primrec.list_drop.comp (Primrec.succ.comp Primrec.snd) (Primrec.list_range.comp Primrec.fst)
-  have hmap : Primrec fun ni : ℕ × ℕ =>
-      ((List.range ni.1).drop (ni.2 + 1)).map fun j => decide (ni.2 + 1 = j) :=
-    Primrec.list_map hdrop
-      (Primrec.eq.decide.comp (Primrec.succ.comp (Primrec.snd.comp Primrec.fst)) Primrec.snd).to₂
-  exact hmap.to₂
+  primrec_tac
 
 /-- **Structured graphs have `O(log N)` prefix Kolmogorov complexity**: on any optimal prefix
 machine `V`, `KP(encodeGraph (pathGraph N)) ≤ log₂ N + 2 log₂ log₂ N + c`, exponentially smaller
@@ -1462,9 +1455,9 @@ theorem soph_encodeGraph_le_nine_of_incompressible (V : PrefixMachine (List Bool
     rw [hid_len, length_encodeGraph]
     calc ((9 + N.choose 2 : ℕ) : ℕ∞)
         = (N.choose 2 : ℕ∞) + 9 := by push_cast; rw [add_comm]
-      _ ≤ (V.KP (encodeGraph G) + d) + 9 := add_le_add_right hinc 9
+      _ ≤ (V.KP (encodeGraph G) + d) + 9 := by gcongr
       _ = V.KP (encodeGraph G) + ((d + 9 : ℕ) : ℕ∞) := by push_cast; rw [add_assoc]
-      _ ≤ V.KP (encodeGraph G) + c := add_le_add_left (Nat.cast_le.2 hc) _
+      _ ≤ V.KP (encodeGraph G) + c := by gcongr
   simpa [hid_len] using hs
 
 open Classical in
@@ -1626,21 +1619,15 @@ theorem clampWord_of_length_eq {m : ℕ} {d : List Bool} (hd : d.length = m) :
   subst hd
   exact take_append_eq_self d _
 
-theorem primrec₂_clampWord : Primrec₂ clampWord :=
-  Primrec.list_take.comp Primrec.fst
-    (Primrec.list_append.comp Primrec.snd
-      ((Primrec.list_map Primrec.list_range (Primrec.const false).to₂).comp Primrec.fst))
+theorem primrec₂_clampWord : Primrec₂ clampWord := by
+  primrec_tac
 
 /-- Encoded `ℕ → ℕ` wrapper around `clampWord`. -/
 def clampWordNat (x : ℕ) : ℕ :=
   Encodable.encode (clampWord x.unpair.1 ((Encodable.decode (α := List Bool) x.unpair.2).getD []))
 
 theorem computable_clampWordNat : Computable clampWordNat := by
-  have hm : Computable fun x : ℕ => x.unpair.1 := (Primrec.fst.comp Primrec.unpair).to_comp
-  have hd : Computable fun x : ℕ => (Encodable.decode (α := List Bool) x.unpair.2).getD [] :=
-    Computable.option_getD (Computable.decode.comp (Primrec.snd.comp Primrec.unpair).to_comp)
-      (Computable.const [])
-  exact Computable.encode.comp (primrec₂_clampWord.to_comp.comp hm hd)
+  computable_tac [primrec₂_clampWord]
 
 /-- Fixed `Nat.Partrec.Code` implementing `clampWordNat`. -/
 noncomputable def cClampWord : Nat.Partrec.Code :=
@@ -1660,8 +1647,8 @@ theorem eval_cClampWord (m : ℕ) (d : List Bool) :
 noncomputable def unifWordModel (m : ℕ) : Nat.Partrec.Code :=
   Nat.Partrec.Code.curry cClampWord m
 
-theorem primrec_unifWordModel : Primrec unifWordModel :=
-  Nat.Partrec.Code.primrec₂_curry.comp (Primrec.const cClampWord) Primrec.id
+theorem primrec_unifWordModel : Primrec unifWordModel := by
+  primrec_tac
 
 theorem eval_unifWordModel (m : ℕ) (d : List Bool) :
     Nat.Partrec.Code.eval (unifWordModel m) (Encodable.encode d) =
@@ -1685,10 +1672,8 @@ theorem eval_unifGraphCode_encodeGraph {N : ℕ} (G : SimpleGraph (Fin N)) :
   rw [unifGraphCode, eval_unifWordModel, clampWord_of_length_eq (length_encodeGraph G)]
   exact Part.mem_some _
 
-theorem primrec_choose_two : Primrec (fun N : ℕ => N.choose 2) :=
-  (Primrec.nat_div.comp
-    (Primrec.nat_mul.comp Primrec.id (Primrec.nat_sub.comp Primrec.id (Primrec.const 1)))
-    (Primrec.const 2)).of_eq fun N => (Nat.choose_two_right N).symm
+theorem primrec_choose_two : Primrec (fun N : ℕ => N.choose 2) := by
+  primrec_tac
 
 open Classical in
 /-- **Parameter-free `O(log N)` typed Koppel sophistication of random & maximal-variety graphs**:
@@ -1761,8 +1746,11 @@ theorem eventually_maxVariety_low_typedGraphSoph_fraction_gt
           have hlt_nat : N.choose 2 + Km < Kx + (d + c₀ + 1) := by exact_mod_cast hgood
           have hle_opt : (Km + c₁ + N.choose 2 : ℕ) ≤ Kx + c := by
             dsimp [c_base] at hc; omega
+          have hKm_le : M.KP (unifGraphCode N) ≤ (Km + c₁ : ℕ∞) := by
+            rw [unifGraphCode, hKm]
+            exact hc₁ (N.choose 2)
           calc M.KP (unifGraphCode N) + (N.choose 2 : ℕ∞)
-              ≤ (Km + c₁ : ℕ∞) + N.choose 2 := add_le_add_right (hc₁ (N.choose 2)) _
+              ≤ (Km + c₁ : ℕ∞) + N.choose 2 := by gcongr
             _ = ((Km + c₁ + N.choose 2 : ℕ) : ℕ∞) := by push_cast; ring
             _ ≤ ((Kx + c : ℕ) : ℕ∞) := Nat.cast_le.2 hle_opt
             _ = Kx + c := by push_cast; rfl
