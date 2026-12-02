@@ -2,6 +2,7 @@ import SOA.Topology.Brouwer
 import SOA.Agency.Nash
 import SOA.Agency.ReflectiveOracle
 import SOA.Agency.GrainOfTruth
+import SOA.Agency.DiscountedGrainOfTruth
 
 set_option autoImplicit false
 

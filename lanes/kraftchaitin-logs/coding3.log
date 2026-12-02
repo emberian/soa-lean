@@ -1,6 +1,0 @@
-'SOA.Solomonoff.PrefixMachine.KP_ofSemimeasure_le' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.PrefixMachine.le_twoPowNeg_KP_ofSemimeasure' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.PrefixMachine.exists_optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.PrefixMachine.Optimal.le_twoPowNeg_KP' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.Universal.KP_le_KU_and_KU_le_KP' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.Universal.twoPowNeg_KP_le_M_and_M_le' depends on axioms: [propext, Classical.choice, Quot.sound]

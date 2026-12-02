@@ -1,4 +1,0 @@
-'SOA.Solomonoff.KraftChaitin.exists_code' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.KraftChaitin.eq_of_code_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.KraftChaitin.computable_code' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.PrefixMachine.KP_ofRequests_le' depends on axioms: [propext, Classical.choice, Quot.sound]

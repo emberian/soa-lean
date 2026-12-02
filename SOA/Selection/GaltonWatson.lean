@@ -1,6 +1,8 @@
 import SOA.Selection.GaltonWatson.Basic
 import SOA.Selection.GaltonWatson.KestenStigumL2
 import SOA.Selection.GaltonWatson.KestenStigumLLogL
+import SOA.Selection.GaltonWatson.Extinction
+import SOA.Selection.GaltonWatson.Spine
 
 set_option autoImplicit false
 
@@ -10,6 +12,8 @@ set_option autoImplicit false
 For a multitype Galton–Watson process, the offspring matrix governs the expected population
 and its Perron vectors determine the limiting type proportions. The connection to the deterministic
 cosmological model is `MultitypeGW.integral_Z_eq_genR` in `SOA.Selection.TimelessDAG`.
+
+## Main results
 
 * `SOA.Selection.GaltonWatson.Basic`: $L^2$/Paley–Zygmund helpers, multitype PGF and minimal
   extinction fixed point (`pgf`, `extinctProb`), canonical construction on `Measure.infinitePi`
@@ -25,12 +29,16 @@ cosmological model is `MultitypeGW.integral_Z_eq_genR` in `SOA.Selection.Timeles
   `extinctProb_lt_one_of_supercritical_llogL`, `ae_tendsto_gwZ_perron_llogL`,
   `ae_tendsto_gwZ_proportions_llogL`), plus concrete non-vacuity and infinite-variance sharpness
   witnesses (`GaltonWatsonExample`).
-
-The moment conditions are sufficient for the scaled population limit. On the event where
-the limiting Perron martingale is positive, population proportions converge to the normalized
-left Perron vector. The extinction bounds follow from positive probability of that event.
+* `SOA.Selection.GaltonWatson.Extinction` proves the branching law on offspring arrays,
+  uniqueness of the nontrivial PGF fixed point, positive survival probability under first
+  moments, and convergence of type proportions on survival under the $L \log L$ condition.
+* `SOA.Selection.GaltonWatson.Spine` proves finite-horizon size bias, almost-sure collapse
+  when the log moment fails, and the four equivalent conditions in `kesten_stigum_multitype_iff`.
+  `GaltonWatsonExample.not_llogL_collapse_witness` realizes survival with almost-sure collapse.
 
 ## Convention Alignment with `SOA.LinearAlgebra.PerronFrobenius`
+
+The `measureReal_*` theorems report real-valued probabilities under the canonical law `gwMeasure p`.
 
 Throughout `SOA`, `M.IsPerronTriple r v w` means `M *ᵥ v = r • v` (`v > 0`, reproductive value),
 `w ᵥ* M = r • w` (`w > 0`, asymptotic type proportions), and `w ⬝ᵥ v = 1`.
@@ -73,3 +81,32 @@ Throughout `SOA`, `M.IsPerronTriple r v w` means `M *ᵥ v = r • v` (`v > 0`, 
 #print axioms SOA.Selection.GaltonWatsonExample.subcritical_martingale_collapse_witness
 #print axioms SOA.Selection.GaltonWatsonExample.llogL_infinite_variance_witness
 
+#print axioms SOA.Selection.measurePreserving_gwShift
+#print axioms SOA.Selection.indepFun_gwShift
+#print axioms SOA.Selection.gwZ_single_succ_gwShift
+#print axioms SOA.Selection.gwZ_gwSplice
+#print axioms SOA.Selection.measurableSet_zeroGrowth
+#print axioms SOA.Selection.preimage_zeroGrowth_gwSplice
+#print axioms SOA.Selection.measurePreserving_gwSplice
+#print axioms SOA.Selection.measureReal_zeroGrowth
+#print axioms SOA.Selection.pgf_zeroGrowthProb_eq
+#print axioms SOA.Selection.perronLimit_zero_ae_eq_zeroGrowth
+#print axioms SOA.Selection.eq_extinctProb_of_pgf_fixedPoint
+#print axioms SOA.Selection.measureReal_eventual_extinction
+#print axioms SOA.Selection.measureReal_perronLimit_eq_zero
+#print axioms SOA.Selection.ae_iff_perronLimit_pos_survival
+#print axioms SOA.Selection.ae_tendsto_gwZ_proportions_on_survival
+#print axioms SOA.Selection.extinctProb_lt_one_of_supercritical_firstMoment
+
+#print axioms SOA.Selection.initSpinePMF
+#print axioms SOA.Selection.spineStepPMF
+#print axioms SOA.Selection.spineStepPMF_map_snd
+#print axioms SOA.Selection.spineStepPMF_child_pos
+#print axioms SOA.Selection.spineMeasure
+#print axioms SOA.Selection.spineMeasure_eq_prod
+#print axioms SOA.Selection.ae_spineZ_eq_nonSpineZ_add_single
+#print axioms SOA.Selection.lintegral_spineZ_history
+#print axioms SOA.Selection.spineMeasure_exists_perronMartingale_gt
+#print axioms SOA.Selection.perronLimit_ae_eq_zero_of_not_hasLLogLMoment
+#print axioms SOA.Selection.kesten_stigum_multitype_iff
+#print axioms SOA.Selection.GaltonWatsonExample.not_llogL_collapse_witness

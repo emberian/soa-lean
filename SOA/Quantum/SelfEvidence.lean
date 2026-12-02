@@ -200,6 +200,41 @@ theorem partialTraceRight_phiPlusDensity : phiPlusDensity.partialTraceRight = ma
 
 end PartialTraceAndPurity
 
+/-- Relabeling basis indices pulls a computational readout back along the same equivalence. -/
+theorem bornProb_reindex_ofFunction {m n α : Type*} [Fintype m] [DecidableEq m]
+    [Fintype n] [DecidableEq n] [Fintype α] [DecidableEq α] (ρ : DensityOp m) (e : m ≃ n)
+    (f : n → α) (a : α) :
+    bornProb (ρ.reindex e) (POVM.ofFunction f) a = bornProb ρ (POVM.ofFunction (f ∘ e)) a := by
+  unfold bornProb
+  congr 1
+  simp only [Matrix.trace, Matrix.diag_apply, POVM.ofFunction, Matrix.mul_diagonal,
+    DensityOp.reindex, submatrix_apply, Function.comp_apply]
+  exact (e.sum_comp _).symm.trans (sum_congr rfl fun i _ => by simp)
+
+/-- The product of two computational readouts measures their product function. -/
+theorem kronecker_ofFunction {m n α β : Type*} [Fintype m] [DecidableEq m]
+    [Fintype n] [DecidableEq n] [Fintype α] [DecidableEq α] [Fintype β] [DecidableEq β]
+    (f : m → α) (g : n → β) :
+    (POVM.ofFunction f).kronecker (POVM.ofFunction g) = POVM.ofFunction (Prod.map f g) := by
+  apply POVM.ext
+  intro x
+  change diagonal _ ⊗ₖ diagonal _ = diagonal _
+  rw [diagonal_kronecker_diagonal]
+  congr 1
+  funext i
+  rcases i with ⟨i,j⟩
+  rcases x with ⟨a,b⟩
+  by_cases ha : f i = a <;> by_cases hb : g j = b <;> simp [ha,hb]
+
+/-- Local measurement probabilities on a product state factor into their two Born probabilities. -/
+theorem bornProb_productState {n m α β : Type*} [Fintype n] [DecidableEq n]
+    [Fintype m] [DecidableEq m] [Fintype α] [Fintype β] (ρ : DensityOp n) (σ : DensityOp m)
+    (E : POVM n α) (F : POVM m β) (a : α) (b : β) :
+    bornProb (ρ.kronecker σ) (E.kronecker F) (a,b) = bornProb ρ E a * bornProb σ F b := by
+  have him := (Complex.nonneg_iff.mp (trace_mul_posSemidef_nonneg ρ.posSemidef (E.posSemidef a))).2
+  simp only [bornProb, DensityOp.kronecker, POVM.kronecker, ← mul_kronecker_mul, Matrix.trace_kronecker,
+    Complex.mul_re, ← him, zero_mul, sub_zero]
+
 section UnitaryBoundaryIndistinguishability
 
 variable {n m k α : Type*} [Fintype n] [DecidableEq n] [Fintype m] [DecidableEq m]
@@ -835,3 +870,6 @@ end SOA.Quantum
 #print axioms SOA.Quantum.fixed_agent_bulk_isometry_indistinguishability
 #print axioms SOA.Quantum.horizon_partialTrace_indistinguishability
 #print axioms SOA.Quantum.mixed_vs_pure_cosmos_indistinguishable
+#print axioms SOA.Quantum.bornProb_reindex_ofFunction
+#print axioms SOA.Quantum.kronecker_ofFunction
+#print axioms SOA.Quantum.bornProb_productState

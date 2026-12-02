@@ -2131,6 +2131,571 @@ theorem chron_agency_witness :
 ## `SOA/Agency/Chronological.lean`
 
 
+## `SOA/Agency/DiscountedGrainOfTruth.lean`
+
+```lean
+/-- Conditional expected payoff at offset `k` (offset zero is the next round). -/
+noncomputable def stepExpectedPayoff (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞)
+    (h : List (A × E)) (k : ℕ) : ℝ
+```
+
+```lean
+/-- Unnormalised geometrically discounted continuation payoff. -/
+noncomputable def discountedValue (γ : ℝ) (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞)
+    (h : List (A × E)) : ℝ
+```
+
+```lean
+/-- The gain available by deviating after the observed history. -/
+noncomputable def discountedRegret (γ : ℝ) (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞)
+    (h : List (A × E)) : ℝ
+```
+
+```lean
+theorem abs_stepExpectedPayoff_le (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B)
+    (hμ : IsChronMeasure μ) (hπ : IsPolicyMeasure π) (h : List (A × E)) (k : ℕ) :
+    |stepExpectedPayoff u μ π h k| ≤ B
+```
+
+```lean
+/-- Uniform geometric error bound for a finite lookahead, also valid at discount zero. -/
+theorem discountedValue_truncation (hγ : 0 ≤ γ) (hγ' : γ < 1) (hB : 0 ≤ B)
+    (hu : ∀ a e, |u a e| ≤ B) (hμ : IsChronMeasure μ) (hπ : IsPolicyMeasure π)
+    (h : List (A × E)) (K : ℕ) :
+    |discountedValue γ u μ π h - ∑ k ∈ range K, γ ^ k * stepExpectedPayoff u μ π h k| ≤
+      B * γ ^ K / (1 - γ)
+```
+
+```lean
+/-- For nonnegative bounded rewards the continuation regret at a supported history
+also equals the supremum taken over all policy measures, including measures assigning
+the observed action prefix mass zero. -/
+theorem discountedRegret_eq_all_policies (hγ : 0 ≤ γ) (hg : γ < 1) (hμ : IsChronMeasure μ)
+    (hπ : IsPolicyMeasure π) (hB : 0 ≤ B) (hu : ∀ a e, u a e ∈ Set.Icc (0:ℝ) B)
+    (h : List (A × E)) (hp : 0 < (π (h.map Prod.fst) (h.map Prod.snd)).toReal) :
+    discountedRegret γ u μ π h =
+      (⨆ p : List A → List E → ℝ≥0∞, ⨆ _ : IsPolicyMeasure p, discountedValue γ u μ p h) -
+        discountedValue γ u μ π h
+```
+
+```lean
+/-- Merging along a single trajectory transfers the complete discounted continuation value. -/
+theorem tendsto_discountedValue_sub_of_mergesAlong (hγ : 0 ≤ γ) (hγ' : γ < 1)
+    (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B) (hμ : IsChronMeasure μ)
+    (hξ : IsChronMeasure ξ) (hπ : IsPolicyMeasure π) {z : ℕ → A × E}
+    (hm : MergesAlongSeq (fun h => (dual μ π h).toReal) (fun h => (dual ξ π h).toReal) z) :
+    Tendsto (fun t => discountedValue γ u μ π (seqTake z t) -
+      discountedValue γ u ξ π (seqTake z t)) atTop (𝓝 0)
+```
+
+```lean
+/-- A vanishing allowance for suboptimal decisions. The comparison ranges over all
+continuations at the history, including mixed and history-dependent deviations. -/
+def IsApproxDiscountedBayesOptimal (γ : ℝ) (u : A → E → ℝ) (ξ π : List A → List E → ℝ≥0∞)
+    (ε : ℕ → ℝ) : Prop
+```
+
+```lean
+theorem IsApproxDiscountedBayesOptimal.regret_bounds {ε : ℕ → ℝ}
+    (ho : IsApproxDiscountedBayesOptimal γ u ξ π ε) (hp : IsPolicyMeasure π)
+    {h : List (A × E)} (hs : 0 < (π (h.map Prod.fst) (h.map Prod.snd)).toReal) :
+    discountedRegret γ u ξ π h ∈ Set.Icc 0 (ε h.length)
+```
+
+```lean
+/-- Almost surely, subjective optimality and predictive merging give vanishing subjective
+regret plus absolute discounted value-estimation error for each player in a completed game. -/
+theorem ae_subjectiveEpsNash_of_discountedBayesOptimal [Nonempty A] [Nonempty E]
+    {n : ℕ} (world : Code) (players : Fin n → Code) {O : Query → ℝ}
+    (hO : IsReflectiveOracle O) (i : Fin n) (hγ : 0 ≤ γ) (hγ' : γ < 1)
+    (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B)
+    {ε : ℕ → ℝ} (hε : Tendsto ε atTop (𝓝 0))
+    (hopt : IsApproxDiscountedBayesOptimal γ u (reflectiveGrainPrior n A E O i)
+      (completedPolicy (players i) O) ε) :
+    letI : MeasurableSpace (A × E)
+```
+
+```lean
+/-- Ratio of the extended cylinder mass to the prefix mass, for a policy or an environment. -/
+noncomputable def blockCylinderRatio (π : List A → List E → ℝ≥0∞) (h z : List (A × E)) : ℝ
+```
+
+```lean
+omit [Fintype E] [DecidableEq A] [DecidableEq E] in
+```
+
+```lean
+theorem blockCylinderRatio_le_one_of_policy (hπ : IsPolicyMeasure π) (h z : List (A × E)) :
+    blockCylinderRatio π h z ≤ 1
+```
+
+```lean
+/-- A lower bound on exploratory action mass transfers the observed block distance to
+every counterfactual policy, including policies that react to intermediate percepts. -/
+theorem offPolicy_blockL1Dist_le {π' : List A → List E → ℝ≥0∞} (hπ' : IsPolicyMeasure π')
+    (h : List (A × E)) (K : ℕ) {δ : ℝ} (hδ : 0 < δ)
+    (hex : ∀ z ∈ words (A × E) K, δ ≤ blockCylinderRatio π h z) :
+    blockL1Dist (fun x => (dual μ π' x).toReal) (fun x => (dual ξ π' x).toReal) h K ≤
+      δ⁻¹ * blockL1Dist (fun x => (dual μ π x).toReal) (fun x => (dual ξ π x).toReal) h K
+```
+
+```lean
+/-- A bounded terminal payoff tests at most its supremum norm times the block distance. -/
+theorem abs_stepExpectedPayoff_sub_le (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B)
+    (h : List (A × E)) (k : ℕ) :
+    |stepExpectedPayoff u μ π h k - stepExpectedPayoff u ξ π h k| ≤
+      B * blockL1Dist (fun x => (dual μ π x).toReal) (fun x => (dual ξ π x).toReal) h (k+1)
+```
+
+```lean
+/-- Finite-block importance weighting plus the two geometric tails bounds the value
+error for an arbitrary deviation at positive discount. -/
+theorem offPolicy_discountedValue_sub_le {π' : List A → List E → ℝ≥0∞} (hπ' : IsPolicyMeasure π')
+    (hμ : IsChronMeasure μ) (hξ : IsChronMeasure ξ) (hγ : 0 ≤ γ) (hγ' : γ < 1)
+    (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B) (h : List (A × E)) (K : ℕ) {δ : ℝ}
+    (hδ : 0 < δ) (hex : ∀ k < K, ∀ z ∈ words (A × E) (k+1), δ ≤ blockCylinderRatio π h z) :
+    |discountedValue γ u μ π' h - discountedValue γ u ξ π' h| ≤
+      2 * (B * γ^K / (1-γ)) + ∑ k ∈ range K, γ^k * (B * (δ⁻¹ *
+        blockL1Dist (fun x => (dual μ π x).toReal) (fun x => (dual ξ π x).toReal) h (k+1)))
+```
+
+```lean
+/-- At a supported history, one observable block discrepancy controls the objective regret
+against all alternative continuation policies. -/
+theorem discountedRegret_le_block {ε : ℕ → ℝ} (hopt : IsApproxDiscountedBayesOptimal γ u ξ π ε)
+    (hμ : IsChronMeasure μ) (hξ : IsChronMeasure ξ) (hπ : IsPolicyMeasure π)
+    (hγ : 0 ≤ γ) (hγ' : γ < 1) (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B)
+    (h : List (A × E)) (hs : 0 < (π (h.map Prod.fst) (h.map Prod.snd)).toReal)
+    (K : ℕ) {δ : ℝ} (hδ : 0 < δ)
+    (hex : ∀ k < K, ∀ z ∈ words (A × E) (k+1), δ ≤ blockCylinderRatio π h z) :
+    discountedRegret γ u μ π h ∈ Set.Icc 0 (ε h.length + 4 * B * γ^K / (1-γ) +
+      2 * B / (1-γ) * δ⁻¹ * blockL1Dist (fun x => (dual μ π x).toReal)
+        (fun x => (dual ξ π x).toReal) h K)
+```
+
+```lean
+/-- The least probability assigned to a prescribed action block before round `T` can
+decrease with `T`. For each fixed length its inverse square must grow sublinearly. -/
+def ExploresBlocks (π : List A → List E → ℝ≥0∞) (δ : ℕ → ℕ → ℝ) : Prop
+```
+
+```lean
+/-- Block prediction at arbitrary fixed horizon, coverage of deviations, and a vanishing
+geometric tail imply Cesàro mean-square convergence of objective discounted regret. -/
+theorem tendsto_meanSq_discountedRegret {ε : ℕ → ℝ} {δ : ℕ → ℕ → ℝ} {c : ℝ}
+    (hopt : IsApproxDiscountedBayesOptimal γ u ξ π ε) (hε : Tendsto ε atTop (𝓝 0))
+    (hex : ExploresBlocks π δ) (hc : 0 < c) (hdom : ∀ as es, c*(μ as es).toReal ≤ (ξ as es).toReal)
+    (hμ : IsChronMeasure μ) (hξ : IsChronMeasure ξ) (hπ : IsPolicyMeasure π)
+    (hγ : 0 ≤ γ) (hγ' : γ < 1) (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B) :
+    Tendsto (fun T : ℕ => (T:ℝ)⁻¹ * ∑ t ∈ range T, ∑ h ∈ words (A × E) t,
+      (dual μ π h).toReal * discountedRegret γ u μ π h ^ 2) atTop (𝓝 0)
+```
+
+```lean
+/-- The exploration probability on date `t`. -/
+noncomputable def logExploration (t : ℕ) : ℝ
+```
+
+```lean
+theorem logExploration_pos (t : ℕ) : 0 < logExploration t
+```
+
+```lean
+theorem logExploration_le_one (t : ℕ) : logExploration t ≤ 1
+```
+
+```lean
+theorem antitone_logExploration : Antitone logExploration
+```
+
+```lean
+theorem tendsto_logExploration : Tendsto logExploration atTop (𝓝 0)
+```
+
+```lean
+/-- Uniform logarithmic exploration of each action gives the required coverage of every
+fixed counterfactual block, even when the policy reacts to intermediate observations. -/
+theorem exploresBlocks_of_logExploration [Nonempty A]
+    (explore : ∀ (h : List (A × E)), 0 < (π (h.map Prod.fst) (h.map Prod.snd)).toReal →
+      ∀ ae, logExploration h.length / Fintype.card A ≤ blockCylinderRatio π h [ae]) :
+    ExploresBlocks π (fun K T => (logExploration (T+K) / Fintype.card A)^K)
+```
+
+```lean
+/-- All completed players satisfying approximate subjective optimality and logarithmic
+exploration simultaneously have vanishing mean-square objective regret. -/
+theorem reflective_discounted_regret_of_exploration [Nonempty A] [Nonempty E] {n : ℕ}
+    (world : Code) (players : Fin n → Code) (O : Query → ℝ)
+    (payoff : Fin n → A → E → ℝ) (hγ : 0 ≤ γ) (hγ' : γ < 1) (hB : 0 ≤ B)
+    (hu : ∀ i a e, |payoff i a e| ≤ B) (ε : Fin n → ℕ → ℝ) (hε : ∀ i, Tendsto (ε i) atTop (𝓝 0))
+    (ho : ∀ i, IsApproxDiscountedBayesOptimal γ (payoff i) (reflectiveGrainPrior n A E O i)
+      (completedPolicy (players i) O) (ε i))
+    (hex : ∀ i (h : List (A × E)), 0 < ((completedPolicy (players i) O)
+      (h.map Prod.fst) (h.map Prod.snd)).toReal → ∀ ae,
+      logExploration h.length / Fintype.card A ≤ blockCylinderRatio (completedPolicy (players i) O) h [ae]) :
+    let π
+```
+
+```lean
+/-- Probability of a large regret at a uniformly sampled past round. This is the
+probability statement implied by Cesàro mean-square convergence. -/
+theorem tendsto_uniformRound_prob_large {α : Type} [Fintype α] [DecidableEq α]
+    (P r : List α → ℝ) (hP : ∀ h, 0 ≤ P h)
+    (hm : Tendsto (fun T : ℕ => (T:ℝ)⁻¹ * ∑ t ∈ range T, ∑ h ∈ words α t, P h * r h^2) atTop (𝓝 0))
+    {e : ℝ} (he : 0 < e) :
+    Tendsto (fun T : ℕ => (T:ℝ)⁻¹ * ∑ t ∈ range T, ∑ h ∈ (words α t).filter (fun h => e < |r h|), P h)
+      atTop (𝓝 0)
+```
+
+```lean
+/-- A single computable family of reflective queries samples the exact real exploration
+probability on every date. No transcendental real is passed to a rational coin. -/
+theorem samplable_logExploration : OracleSamplable fun _ (t : ℕ) => logExploration t
+```
+
+```lean
+/-- The least horizon with `γ^K ≤ 1/(t+2)`, i.e. rounded-up logarithmic lookahead at
+positive discount. At zero discount it is one. -/
+def discountLookahead (r : RatThresh) (hr : threshVal r < 1) (t : ℕ) : ℕ
+```
+
+```lean
+theorem computable_discountLookahead (r : RatThresh) (hr : threshVal r < 1) :
+    Computable (discountLookahead r hr)
+```
+
+```lean
+theorem discountLookahead_spec (r : RatThresh) (hr : threshVal r < 1) (t : ℕ) :
+    threshVal r^(discountLookahead r hr t) ≤ 1/((t:ℝ)+2) ∧
+    ∀ j < discountLookahead r hr t, 1/((t:ℝ)+2) < threshVal r^j
+```
+
+```lean
+theorem tendsto_discountLookahead_tail (r : RatThresh) (hr : threshVal r < 1) :
+    Tendsto (fun t => threshVal r^(discountLookahead r hr t)) atTop (𝓝 0)
+```
+
+```lean
+/-- Compile one conditional Bernoulli experiment. -/
+noncomputable def mix
+```
+
+```lean
+theorem computable_mix : Computable mix
+```
+
+```lean
+theorem mix_spec {O} (hO : IsReflectiveOracle O) (s a b : OracleDraw) :
+    O (mix (s,a,b)) = s.prob O * a.prob O + (1-s.prob O) * b.prob O
+```
+
+```lean
+noncomputable def compare
+```
+
+```lean
+theorem computable_compare : Computable compare
+```
+
+```lean
+theorem compare_spec {O} (hO : IsReflectiveOracle O) (x y : Query) :
+    (O x < O y → O (compare (x,y)) = 0) ∧ (O y < O x → O (compare (x,y)) = 1)
+```
+
+```lean
+noncomputable def coin (r : RatThresh)
+```
+
+```lean
+noncomputable def product (x y : Query)
+```
+
+```lean
+noncomputable def maximum (x y : Query)
+```
+
+```lean
+theorem coin_spec {O} (hO : IsReflectiveOracle O) (r : RatThresh) : O (coin r) = clamp01 (threshVal r)
+```
+
+```lean
+theorem product_spec {O} (hO : IsReflectiveOracle O) (x y : Query) : O (product x y) = O x * O y
+```
+
+```lean
+theorem maximum_spec {O} (hO : IsReflectiveOracle O) (x y : Query) : O (maximum x y) = max (O x) (O y)
+```
+
+```lean
+/-- Addition compiles uniformly; the caller proves the two disjoint masses sum to at most one. -/
+noncomputable def add
+```
+
+```lean
+theorem computable_add : Computable add
+```
+
+```lean
+theorem add_spec {O} (hO : IsReflectiveOracle O) (x y : Query) (hu : O x + O y ≤ 1) :
+    O (add (x,y)) = O x + O y
+```
+
+```lean
+noncomputable def sum (qs : List Query)
+```
+
+```lean
+theorem computable_sum : Computable sum
+```
+
+```lean
+theorem sum_spec {O} (hO : IsReflectiveOracle O) (qs : List Query) (hu : (qs.map O).sum ≤ 1) :
+    O (sum qs) = (qs.map O).sum
+```
+
+```lean
+noncomputable def complement (q : Query)
+```
+
+```lean
+noncomputable def prod (qs : List Query)
+```
+
+```lean
+theorem prod_spec {O} (hO : IsReflectiveOracle O) (qs : List Query) : O (prod qs) = (qs.map O).prod
+```
+
+```lean
+theorem complement_spec {O} (hO : IsReflectiveOracle O) (q : Query) : O (complement q) = 1-O q
+```
+
+```lean
+noncomputable def stick (qs : List Query) (j : ℕ) : Query
+```
+
+```lean
+theorem computable_stick : Computable₂ stick
+```
+
+```lean
+theorem stick_spec {O} (hO : IsReflectiveOracle O) (qs : List Query) {m : ℕ} (hm : qs.length = m)
+    (f : ℕ → ℝ) (hf : ∀ j < m, O (qs.getD j (coin ⟨0,0⟩)) = f j) (i : Fin m) :
+    O (stick qs i.val) = stickBreak f i
+```
+
+```lean
+omit [DecidableEq A] [DecidableEq E] in
+```
+
+```lean
+theorem samplable_completedPolicy [Primcodable A] [Primcodable E] [Nonempty A] [Nonempty E] :
+    OracleSamplable fun O (x : Code × List (A × E)) =>
+      (completedPolicy x.1 O (x.2.map Prod.fst) (x.2.map Prod.snd)).toReal
+```
+
+```lean
+omit [DecidableEq A] [DecidableEq E] in
+```
+
+```lean
+theorem samplable_completedChronEnv [Primcodable A] [Primcodable E] [Nonempty A] [Nonempty E] :
+    OracleSamplable fun O (x : Code × List (A × E)) =>
+      (completedChronEnv x.1 O (x.2.map Prod.fst) (x.2.map Prod.snd)).toReal
+```
+
+```lean
+/-- The full subjective prior has a single oracle sampler over all histories. It sums
+the joint action and percept cylinders of the other players before mixing over codes. -/
+theorem samplable_reflectiveGrainPrior [Nonempty A] [Nonempty E] [Primcodable A] [Primcodable E]
+    {n : ℕ} (i : Fin n) :
+    OracleSamplable fun O (h : List (A × E)) =>
+      (reflectiveGrainPrior n A E O i (h.map Prod.fst) (h.map Prod.snd)).toReal
+```
+
+```lean
+noncomputable def mass (ξ : List A → List E → ℝ≥0∞) (h : List (A × E))
+```
+
+```lean
+noncomputable def score (v : List (A × E) → ℝ) (γ : ℝ) (u : A → E → ℝ)
+    (ξ : List A → List E → ℝ≥0∞) (h : List (A × E)) (a : A)
+```
+
+```lean
+noncomputable def best (γ : ℝ) (u : A → E → ℝ) (ξ : List A → List E → ℝ≥0∞) :
+    ℕ → List (A × E) → ℝ
+```
+
+```lean
+/-- The oracle compiles a single family of finite-horizon expectimax scores, uniformly in
+the horizon, history, and first action. Scores use the unnormalised history mass and the
+reward normalization `1-γ`. -/
+theorem samplable_discounted_scores [Primcodable A] [Primcodable E]
+    (d : RatThresh) (reward : A → E → RatThresh) (hd : threshVal d ∈ Set.Icc (0:ℝ) 1)
+    (hu : ∀ a e, threshVal (reward a e) ∈ Set.Icc (0:ℝ) 1)
+    (env : (Query → ℝ) → List A → List E → ℝ≥0∞) (hm : ∀ O, IsChronMeasure (env O))
+    (hξ : OracleSamplable fun O h => mass (env O) h) :
+    OracleSamplable fun O (x : ℕ × List (A × E) × A) =>
+      score (best (threshVal d) (fun a e => threshVal (reward a e)) (env O) x.1)
+        (threshVal d) (fun a e => threshVal (reward a e)) (env O) x.2.1 x.2.2
+```
+
+```lean
+/-- An oracle-independent sampler for a finite greedy action distribution. The returned
+distribution has total mass one and its expected score dominates every single action. -/
+theorem samplable_greedy {X : Type} [Primcodable X] [Primcodable A] [Nonempty A]
+    {s : (Query → ℝ) → X → A → ℝ} (hs : OracleSamplable fun O (z : X × A) => s O z.1 z.2) :
+    ∃ g : (Query → ℝ) → X → A → ℝ, (OracleSamplable fun O (z : X × A) => g O z.1 z.2) ∧
+      ∀ {O}, IsReflectiveOracle O → ∀ x, (∑ a, g O x a) = 1 ∧
+        ∀ a, s O x a ≤ ∑ b, g O x b * s O x b
+```
+
+```lean
+/-- Compile a samplable probability distribution on a finite action alphabet into an
+almost surely halting policy machine. Its completed cylinder masses have the prescribed
+transition at every history, including histories of probability zero. -/
+theorem exists_completedPolicy_kernel [Nonempty A] [Nonempty E] [Primcodable A] [Primcodable E]
+    (p : (Query → ℝ) → List (A × E) → A → ℝ)
+    (hp : OracleSamplable fun O (x : List (A × E) × A) => p O x.1 x.2)
+    (hnorm : ∀ {O}, IsReflectiveOracle O → ∀ h, ∑ a : A, p O h a = 1) :
+    ∃ M : Code, ∀ {O}, IsReflectiveOracle O →
+      (∀ x, acceptProb M x O + rejectProb M x O = 1) ∧
+      ∀ (h : List (A × E)) (ae : A × E), mass (completedPolicy M O) (h++[ae]) =
+        mass (completedPolicy M O) h * p O h ae.1
+```
+
+```lean
+/-- An observation kernel on finite alphabets can be compiled into a chronological
+environment machine. The current action is an input to its observation draw. -/
+theorem exists_completedChronEnv_kernel [Nonempty A] [Nonempty E] [Primcodable A] [Primcodable E]
+    (p : (Query → ℝ) → List (A × E) → A → E → ℝ)
+    (hp : OracleSamplable fun O (x : (List (A × E) × A) × E) => p O x.1.1 x.1.2 x.2)
+    (hnorm : ∀ {O}, IsReflectiveOracle O → ∀ h a, ∑ e : E, p O h a e = 1) :
+    ∃ C : Code, ∀ {O}, IsReflectiveOracle O → ∀ (h : List (A × E)) (a : A) (e : E),
+      mass (completedChronEnv C O) (h++[(a,e)]) = mass (completedChronEnv C O) h * p O h a e
+```
+
+```lean
+/-- Compile an exploring finite-lookahead policy. At every history its one-step
+expected lookahead score lies within the exploration probability times the subjective
+history mass of every action score. -/
+theorem exists_discounted_planningPolicy [Nonempty A] [Nonempty E] [Primcodable A] [Primcodable E]
+    (d : RatThresh) (hd : threshVal d < 1) (r : A → E → RatThresh)
+    (hu : ∀ a e, threshVal (r a e) ∈ Set.Icc (0:ℝ) 1)
+    (env : (Query → ℝ) → List A → List E → ℝ≥0∞) (hm : ∀ O, IsChronMeasure (env O))
+    (hξ : OracleSamplable fun O h => mass (env O) h) :
+    ∃ (M : Code) (p : (Query → ℝ) → List (A × E) → A → ℝ),
+      (OracleSamplable fun O (x : List (A × E) × A) => p O x.1 x.2) ∧
+      ∀ {O}, IsReflectiveOracle O → (∀ z, acceptProb M z O + rejectProb M z O = 1) ∧
+      ∀ h : List (A × E), (∑ a, p O h a) = 1 ∧
+        (∀ a, logExploration h.length / Fintype.card A ≤ p O h a) ∧
+        (∀ ae : A × E, mass (completedPolicy M O) (h++[ae]) = mass (completedPolicy M O) h * p O h ae.1) ∧
+        ∀ a, let γ
+```
+
+```lean
+/-- The time-dependent expectimax machine has a vanishing subjective discounted
+optimality gap. Its transition sampler is available uniformly even off its realized path. -/
+theorem exists_exploring_bayesPolicy [Nonempty A] [Nonempty E] [Primcodable A] [Primcodable E]
+    (d : RatThresh) (hd : threshVal d < 1) (u : A → E → RatThresh)
+    (hu : ∀ a e, threshVal (u a e) ∈ Set.Icc (0:ℝ) 1)
+    (env : (Query → ℝ) → List A → List E → ℝ≥0∞) (hm : ∀ O, IsChronMeasure (env O))
+    (hξ : OracleSamplable fun O h => mass (env O) h) :
+    ∃ (M : Code) (p : (Query → ℝ) → List (A × E) → A → ℝ),
+      (OracleSamplable fun O (x : List (A × E) × A) => p O x.1 x.2) ∧ ∀ {O}, IsReflectiveOracle O →
+      (∀ z, acceptProb M z O + rejectProb M z O = 1) ∧
+      IsApproxDiscountedBayesOptimal (threshVal d) (fun a e => threshVal (u a e)) (env O) (completedPolicy M O)
+        (fun t => (logExploration t + 1/((t:ℝ)+2))/(1-threshVal d)^2) ∧
+      ∀ h : List (A × E), (∑ a, p O h a) = 1 ∧
+        (∀ a, logExploration h.length / Fintype.card A ≤ p O h a) ∧ ∀ ae : A × E,
+        mass (completedPolicy M O) (h++[ae]) = mass (completedPolicy M O) h * p O h ae.1
+```
+
+```lean
+/-- Bounded signed rational payoffs are rescaled before compiling the oracle machine.
+Positive affine rescaling preserves continuation comparisons at every supported prefix. -/
+theorem exists_rational_bayesPolicy [Nonempty A] [Nonempty E] [Primcodable A] [Primcodable E]
+    (d : RatThresh) (hd : threshVal d < 1) (r : A → E → ℚ)
+    (env : (Query → ℝ) → List A → List E → ℝ≥0∞) (hm : ∀ O, IsChronMeasure (env O))
+    (hξ : OracleSamplable fun O h => mass (env O) h) :
+    ∃ (M : Code) (p : (Query → ℝ) → List (A × E) → A → ℝ) (ε : ℕ → ℝ),
+      Tendsto ε atTop (𝓝 0) ∧ (OracleSamplable fun O (x : List (A × E) × A) => p O x.1 x.2) ∧
+      ∀ {O}, IsReflectiveOracle O → (∀ z, acceptProb M z O + rejectProb M z O = 1) ∧
+      IsApproxDiscountedBayesOptimal (threshVal d) (fun a e => (r a e:ℝ)) (env O) (completedPolicy M O) ε ∧
+      ∀ h : List (A × E), (∑ a, p O h a) = 1 ∧ (∀ a, logExploration h.length / Fintype.card A ≤ p O h a) ∧
+        ∀ ae : A × E, mass (completedPolicy M O) (h++[ae]) = mass (completedPolicy M O) h * p O h ae.1
+```
+
+```lean
+/-- One profile of almost surely halting oracle machines works at every reflective
+oracle and against every completed world. Its total expected squared discounted
+unilateral improvement, averaged over the first T rounds, tends to zero. -/
+theorem exists_reflective_discounted_epsNash [Nonempty A] [Nonempty E] {n : ℕ}
+    (d : RatThresh) (hd : threshVal d < 1) (r : Fin n → A → E → RatThresh)
+    (hu : ∀ i a e, threshVal (r i a e) ∈ Set.Icc (0:ℝ) 1) :
+    ∃ players : Fin n → Code, ∀ {O}, IsReflectiveOracle O →
+      (∀ i, RealizesCompletion (players i) (players i) O) ∧
+      ∀ world : Code,
+      let π
+```
+
+```lean
+/-- One action choice for each player. -/
+abbrev JointAction (S : Fin n → Type)
+```
+
+```lean
+/-- A public joint-action history viewed from a single player's policy interface. -/
+def history (i : Fin n) (ys : List (JointAction S)) : List (S i × (JointAction S))
+```
+
+```lean
+/-- The objective environment of a player in a simultaneous repeated game with full
+monitoring. On a history consistent with its own moves, the cylinder mass is the
+product of the other players' action probabilities. -/
+noncomputable def opponentEnv (M : Fin n → Code) (O : Query → ℝ) (i : Fin n)
+    (as : List (S i)) (ys : List (JointAction S)) : ℝ≥0∞
+```
+
+```lean
+/-- The cylinder law of public play when all players follow the machine profile. -/
+noncomputable def playMass (M : Fin n → Code) (O : Query → ℝ) (ys : List (JointAction S)) : ℝ
+```
+
+```lean
+omit [∀ i, DecidableEq (S i)] in
+```
+
+```lean
+theorem isSeqMeasure_playMass (M : Fin n → Code) (O : Query → ℝ) :
+    IsSeqMeasure (playMass (S := S) M O) where
+  nonneg _
+```
+
+```lean
+/-- Unilateral improvement evaluated against the actual opponents, after the public history. -/
+noncomputable def regret (γ : ℝ) (u : ∀ j, S j → (JointAction S) → ℚ) (M : Fin n → Code)
+    (O : Query → ℝ) (i : Fin n) (ys : List (JointAction S)) : ℝ
+```
+
+```lean
+/-- In a repeated game with full monitoring, players can have different finite action
+alphabets and arbitrary signed rational stage payoffs. One machine profile works at
+every reflective oracle. Under its public play law, the Cesàro mean of the total
+squared objective regret vanishes. At a uniform past round the probability that any
+player can gain more than a fixed positive amount vanishes as well. -/
+theorem exists_discounted_epsNash (γ : ℚ) (hγ : 0 ≤ γ) (hg : γ < 1)
+    (u : ∀ j, S j → (JointAction S) → ℚ) :
+    ∃ M : Fin n → Code, ∀ {O}, IsReflectiveOracle O →
+      (∀ i, RealizesCompletion (M i) (M i) O) ∧
+      Tendsto (fun T : ℕ => (T:ℝ)⁻¹ * ∑ t ∈ range T, ∑ ys ∈ words (JointAction S) t,
+        playMass M O ys * (∑ i, regret (γ:ℝ) u M O i ys^2)) atTop (𝓝 0) ∧
+      ∀ e : ℝ, 0 < e → Tendsto (fun T : ℕ => (T:ℝ)⁻¹ * ∑ t ∈ range T,
+        ∑ ys ∈ (words (JointAction S) t).filter (fun ys => ∃ i, e < |regret (γ:ℝ) u M O i ys|),
+        playMass M O ys) atTop (𝓝 0)
+```
+
+
 ## `SOA/Agency/GrainOfTruth.lean`
 
 ```lean
@@ -3448,6 +4013,1242 @@ environment `echoEnv` (`μ_id`):
 theorem jointAIXI_embeddedness_witness :
     let U
 ```
+
+
+## `SOA/Agency/LogicalInduction/Basic.lean`
+
+```lean
+/-- Finite Boolean formulas over the given atom language. -/
+inductive Sent (Atom : Type)
+  | atom : Atom → Sent Atom
+  | bot
+  | not : Sent Atom → Sent Atom
+  | and : Sent Atom → Sent Atom → Sent Atom
+  | or : Sent Atom → Sent Atom → Sent Atom
+  | imp : Sent Atom → Sent Atom → Sent Atom
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+/-- Structural interpretation of Boolean formulas. -/
+def eval (w : Atom → Bool) : Sent Atom → Bool
+  | .atom a => w a
+  | .bot => false
+  | .not s => !(s.eval w)
+  | .and s t => s.eval w && t.eval w
+  | .or s t => s.eval w || t.eval w
+  | .imp s t => !(s.eval w) || t.eval w
+```
+
+```lean
+/-- Atom occurrences in left-to-right order. -/
+def atoms : Sent Atom → List Atom
+  | .atom a => [a]
+  | .bot => []
+  | .not s => s.atoms
+  | .and s t | .or s t | .imp s t => s.atoms ++ t.atoms
+```
+
+```lean
+theorem eval_congr {w v : Atom → Bool} (s : Sent Atom) (h : ∀ a ∈ s.atoms, w a = v a) :
+    s.eval w = s.eval v
+```
+
+```lean
+def toCode : Sent Atom → Code
+  | .atom a => .comp .left (ofNat Code (encode a))
+  | .bot => .zero
+  | .not s => .rfind' s.toCode
+  | .and s t => .pair s.toCode t.toCode
+  | .or s t => .comp s.toCode t.toCode
+  | .imp s t => .prec s.toCode t.toCode
+```
+
+```lean
+def ofCode (c : Code) : Sent Atom
+```
+
+```lean
+@[simp] theorem ofCode_toCode (s : Sent Atom) : ofCode s.toCode = s
+```
+
+```lean
+theorem primrec_toCode : Primrec (toCode (Atom := Atom))
+```
+
+```lean
+theorem primrec_atom : Primrec (atom (Atom := Atom))
+```
+
+```lean
+theorem primrec_not : Primrec (not (Atom := Atom))
+```
+
+```lean
+theorem primrec_and : Primrec₂ (and (Atom := Atom))
+```
+
+```lean
+theorem primrec_or : Primrec₂ (or (Atom := Atom))
+```
+
+```lean
+theorem primrec_imp : Primrec₂ (imp (Atom := Atom))
+```
+
+```lean
+/-- Fold over a Boolean formula, with an external parameter available at each node. -/
+def fold {Y : Type} (a : Atom → Y) (b : Y) (n : Y → Y) (d o i : Y → Y → Y) :
+    Sent Atom → Y
+  | .atom v => a v
+  | .bot => b
+  | .not s => n (fold a b n d o i s)
+  | .and s t => d (fold a b n d o i s) (fold a b n d o i t)
+  | .or s t => o (fold a b n d o i s) (fold a b n d o i t)
+  | .imp s t => i (fold a b n d o i s) (fold a b n d o i t)
+```
+
+```lean
+theorem primrec_fold {X Y : Type} [Primcodable X] [Primcodable Y] {s : X → Sent Atom}
+    (hs : Primrec s) {a : X → Atom → Y} (ha : Primrec₂ a) (b : Y) {n : Y → Y}
+    (hn : Primrec n) {d o i : Y → Y → Y} (hd : Primrec₂ d) (ho : Primrec₂ o)
+    (hi : Primrec₂ i) : Primrec fun x => fold (a x) b n d o i (s x)
+```
+
+```lean
+theorem primrec_atoms : Primrec (atoms (Atom := Atom))
+```
+
+```lean
+theorem primrec_eval {X : Type} [Primcodable X] {s : X → Sent Atom} (hs : Primrec s)
+    {w : X → Atom → Bool} (hw : Primrec₂ w) : Primrec fun x => (s x).eval (w x)
+```
+
+```lean
+/-- Codes for precisely the primitive recursive unary functions. -/
+inductive PrimCode
+  | zero | succ | left | right
+  | pair : PrimCode → PrimCode → PrimCode
+  | comp : PrimCode → PrimCode → PrimCode
+  | prec : PrimCode → PrimCode → PrimCode
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+def toCode : PrimCode → Code
+  | .zero => .zero
+  | .succ => .succ
+  | .left => .left
+  | .right => .right
+  | .pair f g => .pair f.toCode g.toCode
+  | .comp f g => .comp f.toCode g.toCode
+  | .prec f g => .prec f.toCode g.toCode
+```
+
+```lean
+def ofCode (c : Code) : PrimCode
+```
+
+```lean
+@[simp] theorem ofCode_toCode (c : PrimCode) : ofCode c.toCode = c
+```
+
+```lean
+theorem primrec_toCode : Primrec toCode
+```
+
+```lean
+/-- Total evaluation; each use of primitive recursion has a finite input counter. -/
+def evalPrim : PrimCode → ℕ → ℕ
+  | .zero => fun _ => 0
+  | .succ => Nat.succ
+  | .left => fun x => x.unpair.1
+  | .right => fun x => x.unpair.2
+  | .pair f g => fun x => Nat.pair (evalPrim f x) (evalPrim g x)
+  | .comp f g => fun x => evalPrim f (evalPrim g x)
+  | .prec f g => Nat.unpaired fun a n =>
+      n.rec (evalPrim f a) (fun j ih => evalPrim g (Nat.pair a (Nat.pair j ih)))
+```
+
+```lean
+theorem evalPrim_spec (c : PrimCode) (n : ℕ) : c.toCode.eval n = Part.some (evalPrim c n)
+```
+
+```lean
+theorem computable_evalPrim : Computable₂ evalPrim
+```
+
+```lean
+theorem primrec_evalPrim_fixed (c : PrimCode) : Nat.Primrec (evalPrim c)
+```
+
+```lean
+theorem exists_evalPrim {f : ℕ → ℕ} (hf : Nat.Primrec f) : ∃ c, evalPrim c = f
+```
+
+```lean
+/-- The theorems issued through day `n`, including that day. -/
+def cumThms (D : ℕ → List (Sent Atom)) (n : ℕ) : List (Sent Atom)
+```
+
+```lean
+theorem mem_cumThms_iff {D : ℕ → List (Sent Atom)} {n : ℕ} {φ : Sent Atom} :
+    φ ∈ cumThms D n ↔ ∃ j ≤ n, φ ∈ D j
+```
+
+```lean
+/-- A global assignment whose restriction is propositionally consistent on day `n`. -/
+def IsWorld (D : ℕ → List (Sent Atom)) (n : ℕ) (w : Atom → Bool) : Prop
+```
+
+```lean
+theorem IsWorld.anti {D : ℕ → List (Sent Atom)} {m n : ℕ} {w : Atom → Bool}
+    (hw : IsWorld D n w) (hm : m ≤ n) : IsWorld D m w
+```
+
+```lean
+def Consistent (D : ℕ → List (Sent Atom)) : Prop
+```
+
+```lean
+/-- Enumerate all subsets by deciding in turn whether each listed atom is true. -/
+def assignments (as : List Atom) : List (List Atom)
+```
+
+```lean
+theorem filter_mem_assignments (as : List Atom) (w : Atom → Bool) :
+    as.filter w ∈ assignments as
+```
+
+```lean
+/-- The finite sentence scope for a day's clearing, including price references and holdings
+supplied in `active`. -/
+def dayScope [Primcodable Atom] (D : ℕ → List (Sent Atom)) (n : ℕ) (active : List (Sent Atom))
+```
+
+```lean
+/-- Finite enumeration of the restrictions of all consistent worlds to the active atoms. -/
+def PC [Primcodable Atom] [DecidableEq Atom] (D : ℕ → List (Sent Atom)) (n : ℕ)
+    (active : List (Sent Atom)) : List (List Atom)
+```
+
+```lean
+theorem mem_PC_world [Primcodable Atom] [DecidableEq Atom] {D : ℕ → List (Sent Atom)}
+    {n : ℕ} {active : List (Sent Atom)} {v : List Atom} (hv : v ∈ PC D n active) :
+    IsWorld D n (fun a => decide (a ∈ v))
+```
+
+```lean
+theorem exists_mem_PC [Primcodable Atom] [DecidableEq Atom] {D : ℕ → List (Sent Atom)}
+    {n : ℕ} {w : Atom → Bool} (hw : IsWorld D n w) (active : List (Sent Atom)) :
+    ∃ v ∈ PC D n active, ∀ s ∈ dayScope D n active, s.eval (fun a => decide (a ∈ v)) = s.eval w
+```
+
+```lean
+theorem primrec_cumThms [Primcodable Atom] {D : ℕ → List (Sent Atom)} (hD : Primrec D) :
+    Primrec (cumThms D)
+```
+
+```lean
+theorem primrec_dedup {α : Type} [Primcodable α] [DecidableEq α] : Primrec (@List.dedup α _)
+```
+
+```lean
+theorem primrec_PC [Primcodable Atom] [DecidableEq Atom] {D : ℕ → List (Sent Atom)}
+    (hD : Primrec D) : Primrec₂ (PC D)
+```
+
+```lean
+/-- A postfix price expression. Literals encode `(p - n)/(d + 1)`, references carry a date
+and a sentence, and the five operations are addition, subtraction, multiplication, maximum,
+and the continuous protected reciprocal `1 / max 1 x`. -/
+abbrev PriceExpr (Atom : Type)
+```
+
+```lean
+/-- A finite list of sentence holdings and expressions for the number of shares. -/
+abbrev Trade (Atom : Type)
+```
+
+```lean
+/-- Interpret a postfix program, with the arithmetic and the price observations supplied
+by the caller. Reading an empty stack returns the supplied zero. -/
+def run {R : Type} (z : R) (lit : ℕ × ℕ × ℕ → R) (quote : ℕ × Sent Atom → R)
+    (inv : R → R) (bin : Fin 5 → R → R → R) (e : PriceExpr Atom) : R
+```
+
+```lean
+/-- Interpretations commuting with the elementary operations commute with an entire trade
+expression, even for a program that reads from an empty stack. -/
+theorem map_run {R S : Type} (f : R → S) (z : R) (l : ℕ × ℕ × ℕ → R)
+    (q : ℕ × Sent Atom → R) (u : R → R) (b : Fin 5 → R → R → R)
+    (U : S → S) (B : Fin 5 → S → S → S) (hu : ∀ x, f (u x) = U (f x))
+    (hb : ∀ i x y, f (b i x y) = B i (f x) (f y)) (e : PriceExpr Atom) :
+    f (run z l q u b e) = run (f z) (f ∘ l) (f ∘ q) U B e
+```
+
+```lean
+/-- Evaluate an expression over any ordered field. Dates beyond the trading day refer
+to the current day's candidate price. -/
+def value {R : Type} [Field R] [LinearOrder R] (e : PriceExpr Atom)
+    (n : ℕ) (p : ℕ → Sent Atom → R) : R
+```
+
+```lean
+/-- Liquidation value of a day's zero-cost trade in a world. -/
+def tradeValue {R : Type} [Field R] [LinearOrder R] (w : Atom → Bool) (n : ℕ)
+    (p : ℕ → Sent Atom → R) (τ : Trade Atom) : R
+```
+
+```lean
+def wealth (w : Atom → Bool) (p : ℕ → Sent Atom → ℚ) (T : ℕ → Trade Atom) (n : ℕ) : ℚ
+```
+
+```lean
+def Plausible (D : ℕ → List (Sent Atom)) (p : ℕ → Sent Atom → ℚ) (T : ℕ → Trade Atom) : Prop
+```
+
+```lean
+def BoundedWealth (D : ℕ → List (Sent Atom)) (p : ℕ → Sent Atom → ℚ) (T : ℕ → Trade Atom) : Prop
+```
+
+```lean
+def IsLogicalInductor [Primcodable Atom] (D : ℕ → List (Sent Atom))
+    (p : ℕ → Sent Atom → ℚ) : Prop
+```
+
+```lean
+/-- Decode the primitive recursive program indexed by `k` and run it on the date. -/
+def primTrader [Primcodable Atom] (k n : ℕ) : Trade Atom
+```
+
+```lean
+theorem computable_primTrader [Primcodable Atom] : Computable₂ (primTrader (Atom := Atom))
+```
+
+```lean
+theorem exists_primTrader [Primcodable Atom] {T : ℕ → Trade Atom} (hT : Primrec T) :
+    ∃ k, primTrader k = T
+```
+
+
+## `SOA/Agency/LogicalInduction/Inductor.lean`
+
+```lean
+/-- The largest admissible fraction of a position at one world when opening capital is
+`u > 0` and today's change in liquidation value is `v`. -/
+def budgetFraction {R : Type} [Field R] [LinearOrder R] (u v : R) : R
+```
+
+```lean
+theorem budgetFraction_mem_Icc {R : Type} [Field R] [LinearOrder R] [IsStrictOrderedRing R]
+    {u : R} (hu : 0 < u) (v : R) : budgetFraction u v ∈ Set.Icc (0:R) 1
+```
+
+```lean
+theorem budgetFraction_eq_one {R : Type} [Field R] [LinearOrder R] [IsStrictOrderedRing R]
+    {u v : R} (hu : 0 < u) (h : 0 ≤ u+v) : budgetFraction u v = 1
+```
+
+```lean
+theorem continuous_budgetFraction {P : Type} [TopologicalSpace P] {u : ℝ} (hu : 0 < u)
+    {v : P → ℝ} (hv : Continuous v) : Continuous fun p => budgetFraction u (v p)
+```
+
+```lean
+/-- The common scale applied to all shares today. The list contains the opening capital and gain
+in each currently plausible world. -/
+def budgeter {R : Type} [Field R] [LinearOrder R] (uv : List (R × R)) : R
+```
+
+```lean
+theorem budgeter_mem_Icc {R : Type} [Field R] [LinearOrder R] [IsStrictOrderedRing R]
+    (uv : List (R × R)) (hu : ∀ t ∈ uv, 0 < t.1) :
+    budgeter uv ∈ Set.Icc (0:R) 1
+```
+
+```lean
+/-- Even a loss exhausting one possible world's capital leaves every world solvent. -/
+theorem budgeter_solvent {R : Type} [Field R] [LinearOrder R] [IsStrictOrderedRing R]
+    {uv : List (R × R)} (hu : ∀ t ∈ uv, 0 < t.1) {t : R × R} (ht : t ∈ uv) :
+    0 ≤ t.1 + budgeter uv * t.2
+```
+
+```lean
+theorem budgeter_eq_one {R : Type} [Field R] [LinearOrder R] [IsStrictOrderedRing R]
+    {uv : List (R × R)} (hu : ∀ t ∈ uv, 0 < t.1 ∧ 0 ≤ t.1+t.2) : budgeter uv = 1
+```
+
+```lean
+theorem continuous_budgeter {P : Type} [TopologicalSpace P] {W : Type} (ws : List W)
+    (u : W → ℝ) (v : P → W → ℝ) (hu : ∀ w ∈ ws, 0 < u w)
+    (hv : ∀ w ∈ ws, Continuous fun p => v p w) :
+    Continuous fun p => budgeter (ws.map fun w => (u w, v p w))
+```
+
+```lean
+/-- Ignore all trades through the entry date. -/
+def afterDay {Atom : Type} (m : ℕ) (T : ℕ → Trade Atom) (n : ℕ) : Trade Atom
+```
+
+```lean
+def accountWeight (k m : ℕ) : ℚ
+```
+
+```lean
+/-- Normalize by the largest absolute past liquidation value across earlier dates and worlds. -/
+def entryCapital (pastWealth : List ℚ) : ℚ
+```
+
+```lean
+theorem entryCapital_ge_one (xs : List ℚ) : 1 ≤ entryCapital xs
+```
+
+```lean
+theorem abs_lt_entryCapital {x : ℚ} {xs : List ℚ} (hx : x ∈ xs) : |x| < entryCapital xs
+```
+
+```lean
+def accountScale (m : ℕ) (pastWealth : List ℚ) : ℚ
+```
+
+```lean
+theorem accountScale_pos (m : ℕ) (xs : List ℚ) : 0 < accountScale m xs
+```
+
+```lean
+/-- A trader with global downside at most the entry day has strictly positive capital after
+discarding its pre-entry holdings and applying the fixed entry scale. -/
+theorem normalized_capital_pos {m : ℕ} {xs : List ℚ} {opening later : ℚ}
+    (ho : opening ∈ xs) (hl : -(m:ℚ) ≤ later) :
+    0 < 1 + accountScale m xs * (later-opening)
+```
+
+```lean
+theorem sum_accountWeight_le_one (n : ℕ) :
+    (∑ m ∈ range n, ∑ k ∈ range (m+1), accountWeight k m) ≤ 1
+```
+
+```lean
+def literal (q : ℚ) : PriceExpr Atom
+```
+
+```lean
+def observe (n : ℕ) (s : Sent Atom) : PriceExpr Atom
+```
+
+```lean
+def binary (i : Fin 5) (a b : PriceExpr Atom) : PriceExpr Atom
+```
+
+```lean
+def reciprocal (a : PriceExpr Atom) : PriceExpr Atom
+```
+
+```lean
+/-- Make a program independent of the stack below its operands. This is needed when
+a trader-supplied program (which may read an empty stack) is embedded in another expression. -/
+def normalize (e : PriceExpr Atom) : PriceExpr Atom
+```
+
+```lean
+def minimum (a b : PriceExpr Atom) : PriceExpr Atom
+```
+
+```lean
+def combine (i : Fin 5) (y x : ℚ) : ℚ
+```
+
+```lean
+/-- An expression leaves one result on the stack and preserves all earlier operands. -/
+def Produces (e : PriceExpr Atom) (n : ℕ) (p : ℕ → Sent Atom → ℚ) (v : ℚ) : Prop
+```
+
+```lean
+theorem Produces.value_eq {e : PriceExpr Atom} {n p v} (he : Produces e n p v) :
+    e.value n p = v
+```
+
+```lean
+theorem produces_literal (v : ℚ) (n : ℕ) (p : ℕ → Sent Atom → ℚ) :
+    Produces (literal v) n p v
+```
+
+```lean
+theorem produces_binary {e f : PriceExpr Atom} {n p x y} (he : Produces e n p y)
+    (hf : Produces f n p x) (i : Fin 5) : Produces (binary i e f) n p (combine i y x)
+```
+
+```lean
+theorem produces_reciprocal {e : PriceExpr Atom} {n p x} (he : Produces e n p x) :
+    Produces (reciprocal e) n p (max 1 x)⁻¹
+```
+
+```lean
+/-- Normalization preserves the original price-dependent value for arbitrary input programs. -/
+theorem produces_normalize (e : PriceExpr Atom) (n : ℕ) (p : ℕ → Sent Atom → ℚ) :
+    Produces e.normalize n p (e.value n p)
+```
+
+```lean
+theorem produces_minimum {e f : PriceExpr Atom} {n p x y} (he : Produces e n p x)
+    (hf : Produces f n p y) : Produces (minimum e f) n p (min x y)
+```
+
+```lean
+/-- All traded securities through date `j`. Their truth values determine the liquidation
+value of the entire history, including positions on previously inactive securities. -/
+def heldThrough (T : ℕ → Trade Atom) (j : ℕ) : List (Sent Atom)
+```
+
+```lean
+def wealthWorlds (D : ℕ → List (Sent Atom)) (T : ℕ → Trade Atom) (j : ℕ) : List (List Atom)
+```
+
+```lean
+/-- The raw trader's historical liquidation values used to size an entering account. -/
+def entryWealths (D : ℕ → List (Sent Atom)) (h : PriceHistory Atom) (k m : ℕ) : List ℚ
+```
+
+```lean
+/-- Raw wealth since the close of the entry day, at fixed position size `c`. -/
+def accountWealth (h : PriceHistory Atom) (k m : ℕ) (c : ℚ) (j : ℕ) (v : List Atom) : ℚ
+```
+
+```lean
+/-- Expression for the change in liquidation value at today's candidate prices. -/
+def profitExpr (v : List Atom) (n : ℕ) (τ : Trade Atom) : PriceExpr Atom
+```
+
+```lean
+def exhausted (D : ℕ → List (Sent Atom)) (h : PriceHistory Atom) (k m : ℕ) (c : ℚ) : Bool
+```
+
+```lean
+/-- One account in the daily order. Closed accounts submit the empty portfolio. For an
+open account the scale for world `w` is `1 / max 1 (-change / openingCapital)`. -/
+def accountOrder (D : ℕ → List (Sent Atom)) (h : PriceHistory Atom) (k m : ℕ) : Trade Atom
+```
+
+```lean
+/-- The finite joint order for today contains all accounts admitted before today. -/
+def tradingFirm (D : ℕ → List (Sent Atom)) (h : PriceHistory Atom) : Trade Atom
+```
+
+```lean
+def dailyBook (D : ℕ → List (Sent Atom)) (h : PriceHistory Atom) : OrderBook Atom
+```
+
+```lean
+/-- Tables for all completed days, in chronological order. -/
+def priceHistory (D : ℕ → List (Sent Atom)) : ℕ → PriceHistory Atom
+```
+
+```lean
+/-- The market price on date `n` is determined by clearing the funded aggregate order
+against that day's finite set of consistent worlds. -/
+def logicalInductor (D : ℕ → List (Sent Atom)) (n : ℕ) (s : Sent Atom) : ℚ
+```
+
+```lean
+@[simp] theorem length_priceHistory (D : ℕ → List (Sent Atom)) (n : ℕ) :
+    (priceHistory D n).length = n
+```
+
+```lean
+theorem logicalInductor_mem_Icc (D : ℕ → List (Sent Atom)) (n : ℕ) (s : Sent Atom) :
+    logicalInductor D n s ∈ Set.Icc (0:ℚ) 1
+```
+
+```lean
+/-- Uniform computability in the trading day and the quoted sentence. The input deductive
+process is given by its primitive recursiveness proof. -/
+theorem computable_logicalInductor {D : ℕ → List (Sent Atom)} (hD : Primrec D) :
+    Computable₂ (logicalInductor D)
+```
+
+```lean
+theorem pastPrice_priceHistory (D : ℕ → List (Sent Atom)) {j n : ℕ} (hj : j < n) (s : Sent Atom) :
+    pastPrice (priceHistory D n) j s = logicalInductor D j s
+```
+
+```lean
+/-- The actual recursive price process clears the firm's daily order in every consistent world. -/
+theorem logicalInductor_clears (D : ℕ → List (Sent Atom)) (n : ℕ) {w : Atom → Bool}
+    (hw : IsWorld D n w) :
+    tradeValue w n (logicalInductor D) (tradingFirm D (priceHistory D n)) ≤ (2:ℚ)⁻¹^(n+1)
+```
+
+```lean
+theorem sum_range_eq (f : ℕ → ℚ) (n : ℕ) :
+    ((List.range n).map f).sum = ∑ i ∈ range n, f i
+```
+
+```lean
+/-- The world's cumulative liquidation value for the whole firm is at most one. -/
+theorem logicalInductor_firm_wealth_le (D : ℕ → List (Sent Atom)) (n : ℕ) {w : Atom → Bool}
+    (hw : IsWorld D n w) :
+    wealth w (logicalInductor D) (fun j => tradingFirm D (priceHistory D j)) n ≤ 1
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem produces_profit (v : List Atom) (n : ℕ) (p : ℕ → Sent Atom → ℚ) (τ : Trade Atom) :
+    (profitExpr v n τ).Produces n p (tradeValue (fun a => decide (a ∈ v)) n p τ)
+```
+
+```lean
+omit [Primcodable Atom] in
+```
+
+```lean
+theorem produces_budget (vs : List (List Atom)) (n : ℕ) (p : ℕ → Sent Atom → ℚ)
+    (τ : Trade Atom) (c : ℚ) (u : List Atom → ℚ) (hu : ∀ v ∈ vs, 0 < u v) :
+    PriceExpr.Produces (vs.foldr (fun v acc => PriceExpr.minimum
+      (PriceExpr.reciprocal (PriceExpr.binary 2 (PriceExpr.literal (-c/u v)) (profitExpr v n τ))) acc)
+      (PriceExpr.literal 1)) n p (budgeter (vs.map fun v =>
+        (u v,c*tradeValue (fun a => decide (a ∈ v)) n p τ)))
+```
+
+```lean
+omit [Primcodable Atom] [DecidableEq Atom] in
+```
+
+```lean
+theorem value_scaled_order (p : ℕ → Sent Atom → ℚ) (n : ℕ) (w : Atom → Bool)
+    (τ : Trade Atom) (c b : ℚ) (f : PriceExpr Atom) (hf : f.Produces n p b) :
+    tradeValue w n p (τ.map fun t => (t.1,PriceExpr.binary 2 (PriceExpr.literal c)
+      (PriceExpr.binary 2 f t.2.normalize))) = c * b * tradeValue w n p τ
+```
+
+```lean
+omit [Primcodable Atom] [DecidableEq Atom] in
+```
+
+```lean
+theorem tradeValue_flatMap {α : Type} (w : Atom → Bool) (p : ℕ → Sent Atom → ℚ)
+    (n : ℕ) (f : α → Trade Atom) (l : List α) :
+    tradeValue w n p (l.flatMap f) = (l.map fun a => tradeValue w n p (f a)).sum
+```
+
+```lean
+/-- Every primitive recursive trader with a uniform lower wealth bound has a uniform
+upper wealth bound at the prices produced by the computable market. -/
+theorem isLogicalInductor_logicalInductor (D : ℕ → List (Sent Atom)) :
+    IsLogicalInductor D (logicalInductor D)
+```
+
+
+## `SOA/Agency/LogicalInduction/Market.lean`
+
+```lean
+abbrev PriceCube (S : Type)
+```
+
+```lean
+/-- A vector of coherent prices from the settlement values and a distribution on worlds. -/
+def coherentPrice (v : W → S → Bool) (μ : W → ℝ) (s : S) : ℝ
+```
+
+```lean
+/-- Payoff after purchasing the chosen holdings at current prices. -/
+def marketProfit (v : W → S → Bool) (d : (S → ℝ) → S → ℝ) (p : S → ℝ) (w : W) : ℝ
+```
+
+```lean
+/-- Brouwer map on world weights, adding each world's positive gain then normalizing. -/
+noncomputable def marketMap (w₀ : W) (v : W → S → Bool) (d : (S → ℝ) → S → ℝ)
+    (x : PriceCube W) : PriceCube W
+```
+
+```lean
+/-- Exact simultaneous clearing for arbitrary continuous holdings on finitely many securities. -/
+theorem exists_clearing_distribution (w₀ : W) (v : W → S → Bool) (d : (S → ℝ) → S → ℝ)
+    (hd : ∀ s, Continuous fun p => d p s) :
+    ∃ μ : PriceCube W, (∑ w, (μ w : ℝ)) = 1 ∧
+      ∀ w, marketProfit v d (coherentPrice v (fun j => (μ j : ℝ))) w ≤ 0
+```
+
+```lean
+omit [Fintype S] [DecidableEq W] in
+```
+
+```lean
+theorem coherentPrice_mem_Icc (v : W → S → Bool) (μ : PriceCube W) (hm : ∑ w, (μ w : ℝ) = 1)
+    (s : S) : coherentPrice v (fun j => (μ j : ℝ)) s ∈ Set.Icc (0 : ℝ) 1
+```
+
+```lean
+/-- Approximate clearing on a common dyadic grid, including boundary prices zero and one. -/
+theorem exists_dyadic_clearing (w₀ : W) (v : W → S → Bool) (d : (S → ℝ) → S → ℝ)
+    (hd : ∀ s, Continuous fun p => d p s) (ε : ℝ) (hε : 0 < ε) :
+    ∃ (k : ℕ) (a : S → ℕ), (∀ s, a s ≤ 2^k) ∧
+      ∀ w, marketProfit v d (fun s => (a s : ℝ) / 2^k) w ≤ ε
+```
+
+```lean
+/-- An unreduced rational represented by a difference of natural numerators and a
+positive denominator. All grid tests use natural arithmetic on this representation. -/
+abbrev Fraction
+```
+
+```lean
+def den (q : Fraction)
+```
+
+```lean
+def val (q : Fraction) : ℚ
+```
+
+```lean
+def plus (a b : Fraction) : Fraction
+```
+
+```lean
+def neg (a : Fraction) : Fraction
+```
+
+```lean
+def times (a b : Fraction) : Fraction
+```
+
+```lean
+def leTest (a b : Fraction) : Bool
+```
+
+```lean
+@[simp] theorem val_plus (a b : Fraction) : (plus a b).val = a.val + b.val
+```
+
+```lean
+@[simp] theorem val_neg (a : Fraction) : (neg a).val = -a.val
+```
+
+```lean
+@[simp] theorem val_times (a b : Fraction) : (times a b).val = a.val * b.val
+```
+
+```lean
+@[simp] theorem leTest_eq_true (a b : Fraction) : leTest a b = true ↔ a.val ≤ b.val
+```
+
+```lean
+/-- Canonical signed numerator and denominator-minus-one of a rational. -/
+def ofRat (q : ℚ) : Fraction
+```
+
+```lean
+@[simp] theorem val_ofRat (q : ℚ) : (ofRat q).val = q
+```
+
+```lean
+theorem primrec_ofRat : Primrec ofRat
+```
+
+```lean
+/-- Conversion of an unreduced fraction to its rational value is computable, including
+for redundant signed numerators. Search recognizes the unique reduced value by cross-products. -/
+theorem computable_val : Computable val
+```
+
+```lean
+theorem computable_add : Computable₂ ((·+·) : ℚ → ℚ → ℚ)
+```
+
+```lean
+theorem computable_neg : Computable (fun a : ℚ => -a)
+```
+
+```lean
+theorem computable_mul : Computable₂ ((·*·) : ℚ → ℚ → ℚ)
+```
+
+```lean
+theorem primrec_le : PrimrecRel ((·≤·) : ℚ → ℚ → Prop)
+```
+
+```lean
+theorem computable_natCast : Computable (fun n : ℕ => (n:ℚ))
+```
+
+```lean
+theorem computable_inv : Computable (fun a : ℚ => a⁻¹)
+```
+
+```lean
+/-- Evaluating the same price expression over real and rational prices commutes with casting. -/
+theorem cast_value {Atom : Type} (e : PriceExpr Atom) (n : ℕ) (p : ℕ → Sent Atom → ℚ) :
+    ((e.value n p : ℚ) : ℝ) = e.value n (fun j s => (p j s : ℝ))
+```
+
+```lean
+/-- The current price dependence is continuous, even at the clipping threshold. -/
+theorem continuous_value {X Atom : Type} [TopologicalSpace X] (e : PriceExpr Atom) (n : ℕ)
+    (p : X → ℕ → Sent Atom → ℝ) (hp : ∀ j s, Continuous fun x => p x j s) :
+    Continuous fun x => e.value n (p x)
+```
+
+```lean
+theorem computable_value {X Atom : Type} [Primcodable X] [Primcodable Atom]
+    {e : X → PriceExpr Atom} (he : Computable e) {n : X → ℕ} (hn : Computable n)
+    {p : X → ℕ → Sent Atom → ℚ} (hp : Computable fun t : X × ℕ × Sent Atom => p t.1 t.2.1 t.2.2) :
+    Computable fun x => (e x).value (n x) (p x)
+```
+
+```lean
+/-- Common dyadic denominator exponent and the numerators in security order. -/
+abbrev DyadicGrid
+```
+
+```lean
+def gridPrice (q : DyadicGrid) (i : ℕ) : Fraction
+```
+
+```lean
+theorem gridPrice_mem_Icc (q : DyadicGrid) (i : ℕ) : (gridPrice q i).val ∈ Set.Icc (0:ℚ) 1
+```
+
+```lean
+/-- A finite market with variable numbers of securities and worlds. The holdings evaluator
+returns a rational share count for each security after observing the candidate grid. -/
+structure FiniteMarket (X : Type) where
+  day : X → ℕ
+  securities : X → ℕ
+  worlds : X → ℕ
+  payout : X → ℕ → ℕ → Bool
+  holdings : X → DyadicGrid → ℕ → Fraction
+```
+
+```lean
+def profit (M : FiniteMarket X) (x : X) (q : DyadicGrid) (w : ℕ) : Fraction
+```
+
+```lean
+theorem profit_val (M : FiniteMarket X) (x : X) (q : DyadicGrid) (w : ℕ) :
+    (M.profit x q w).val = ∑ i ∈ range (M.securities x), (M.holdings x q i).val *
+      ((M.payout x w i).toNat - (gridPrice q i).val)
+```
+
+```lean
+def test (M : FiniteMarket X) (x : X) (q : DyadicGrid) : Bool
+```
+
+```lean
+theorem test_iff (M : FiniteMarket X) (x : X) (q : DyadicGrid) : M.test x q = true ↔
+    ∀ w < M.worlds x, (M.profit x q w).val ≤ (2:ℚ)⁻¹^(M.day x+1)
+```
+
+```lean
+/-- The evaluator on dyadic inputs is the restriction of a continuous finite-dimensional demand. -/
+def ContinuousDemand (M : FiniteMarket X) : Prop
+```
+
+```lean
+theorem exists_grid (M : FiniteMarket X) (hc : M.ContinuousDemand) (x : X) :
+    ∃ q, M.test x q = true
+```
+
+```lean
+/-- The effective operations needed to check one candidate grid. -/
+structure Effective [Primcodable X] (M : FiniteMarket X) : Prop where
+  day : Computable M.day
+  securities : Computable M.securities
+  worlds : Computable M.worlds
+  payout : Computable fun t : X × ℕ × ℕ => M.payout t.1 t.2.1 t.2.2
+  holdings : Computable fun t : X × DyadicGrid × ℕ => M.holdings t.1 t.2.1 t.2.2
+```
+
+```lean
+theorem computable_test [Primcodable X] {M : FiniteMarket X} (h : M.Effective) :
+    Computable₂ M.test
+```
+
+```lean
+/-- Enumerate rational grids until every world's liquidation value is within the day's tolerance. -/
+def marketMaker (M : FiniteMarket X) (hc : M.ContinuousDemand) (x : X) : DyadicGrid
+```
+
+```lean
+theorem marketMaker_clears (M : FiniteMarket X) (hc : M.ContinuousDemand) (x : X) :
+    ∀ w < M.worlds x, (M.profit x (marketMaker M hc x) w).val ≤ (2:ℚ)⁻¹^(M.day x+1)
+```
+
+```lean
+theorem computable_marketMaker [Primcodable X] (M : FiniteMarket X) (hc : M.ContinuousDemand)
+    (h : M.Effective) : Computable (marketMaker M hc)
+```
+
+```lean
+abbrev PriceTable (Atom : Type)
+```
+
+```lean
+abbrev PriceHistory (Atom : Type)
+```
+
+```lean
+/-- Finite table with price zero outside its quoted securities. -/
+def tablePrice [DecidableEq Atom] (t : PriceTable Atom) (s : Sent Atom) : ℚ
+```
+
+```lean
+def pastPrice [DecidableEq Atom] (h : PriceHistory Atom) (j : ℕ) (s : Sent Atom) : ℚ
+```
+
+```lean
+/-- Securities whose current or historical prices can enter a portfolio. -/
+def tradeScope (τ : Trade Atom) : List (Sent Atom)
+```
+
+```lean
+/-- A dated order book contains the list of quoted securities, the admissible worlds,
+the previous price tables, and the net order. -/
+abbrev OrderBook (Atom : Type)
+```
+
+```lean
+abbrev quoted (book : OrderBook Atom)
+```
+
+```lean
+abbrev worlds (book : OrderBook Atom)
+```
+
+```lean
+abbrev history (book : OrderBook Atom)
+```
+
+```lean
+abbrev orders (book : OrderBook Atom)
+```
+
+```lean
+def mark {R : Type} [Zero R] (book : OrderBook Atom) (v : ℕ → R) (s : Sent Atom) : R
+```
+
+```lean
+def price {R : Type} [Field R] [CharZero R] (book : OrderBook Atom) (v : ℕ → R)
+    (j : ℕ) (s : Sent Atom) : R
+```
+
+```lean
+def shares {R : Type} [Field R] [LinearOrder R] [CharZero R] (book : OrderBook Atom)
+    (v : ℕ → R) (i : ℕ) : R
+```
+
+```lean
+def finiteMarket (Atom : Type) [DecidableEq Atom] : FiniteMarket (OrderBook Atom) where
+  day b
+```
+
+```lean
+theorem continuousDemand : (finiteMarket Atom).ContinuousDemand
+```
+
+```lean
+theorem effective [Primcodable Atom] : (finiteMarket Atom).Effective
+```
+
+```lean
+/-- The concrete market search for a portfolio of price expressions. -/
+def clear (book : OrderBook Atom) : DyadicGrid
+```
+
+```lean
+theorem computable_clear [Primcodable Atom] : Computable (clear (Atom := Atom))
+```
+
+```lean
+def quotes (book : OrderBook Atom) : PriceTable Atom
+```
+
+```lean
+theorem computable_quotes [Primcodable Atom] : Computable (quotes (Atom := Atom))
+```
+
+```lean
+theorem profit_eq_tradeValue (book : OrderBook Atom) (q : DyadicGrid) (w : ℕ)
+    (hs : ∀ t ∈ book.orders, t.1 ∈ book.quoted) :
+    ((finiteMarket Atom).profit book q w).val = tradeValue
+      (fun a => decide (a ∈ book.worlds.getD w [])) book.history.length
+      (price book (fun j => (gridPrice q j).val)) book.orders
+```
+
+```lean
+theorem tablePrice_quotes (book : OrderBook Atom) (s : Sent Atom) :
+    tablePrice book.quotes s = mark book (fun i => (gridPrice book.clear i).val) s
+```
+
+```lean
+theorem clears_orders (book : OrderBook Atom) (v : List Atom) (hv : v ∈ book.worlds)
+    (hs : ∀ t ∈ book.orders, t.1 ∈ book.quoted) :
+    tradeValue (fun a => decide (a ∈ v)) book.history.length
+      (price book (fun i => (gridPrice book.clear i).val)) book.orders ≤ (2:ℚ)⁻¹^(book.history.length+1)
+```
+
+
+## `SOA/Agency/LogicalInduction/Properties.lean`
+
+```lean
+/-- If a primitive recursive trader earns a predictable nonnegative amount at every
+date in every world still possible at the terminal date, its daily gains tend to zero. -/
+theorem tendsto_gain_zero (hcons : Consistent D) (hLI : IsLogicalInductor D p)
+    {T : ℕ → Trade Atom} (hT : Primrec T) (g : ℕ → ℚ) (hg : ∀ n, 0 ≤ g n)
+    (hgain : ∀ n w, IsWorld D n w → ∀ j ≤ n, tradeValue w j p (T j) = g j) :
+    Tendsto (fun n => (g n : ℝ)) atTop (𝓝 0)
+```
+
+```lean
+/-- Every sentence issued by the deductive process has limiting price one. -/
+theorem tendsto_one_of_provable (hcons : Consistent D) (hLI : IsLogicalInductor D p)
+    {φ : Sent Atom} (hprov : ∃ n, φ ∈ D n) : Tendsto (fun n => (p n φ : ℝ)) atTop (𝓝 1)
+```
+
+```lean
+/-- Limiting complementarity and inclusion-exclusion, witnessed by trades whose payoffs
+are the squared discrepancies on each date. -/
+theorem coherence_not_and_or (hcons : Consistent D) (hLI : IsLogicalInductor D p)
+    (φ ψ : Sent Atom) :
+    Tendsto (fun n => (p n φ : ℝ) + (p n (.not φ) : ℝ)) atTop (𝓝 1) ∧
+    Tendsto (fun n => (p n (.or φ ψ) : ℝ) + (p n (.and φ ψ) : ℝ) -
+      (p n φ : ℝ) - (p n ψ : ℝ)) atTop (𝓝 0)
+```
+
+```lean
+/-- Atom `(c,x,y)` asserts that machine `c` returns `y` on input `x`. -/
+abbrev EvalAtom
+```
+
+```lean
+/-- A bounded trace enumeration, including negative output facts certified by a different
+observed return value. Each day also tests a candidate propositional tautology. -/
+def D_eval (n : ℕ) : List (Sent EvalAtom)
+```
+
+```lean
+theorem primrec_D_eval : Primrec D_eval
+```
+
+```lean
+noncomputable def trueVal (a : EvalAtom) : Bool
+```
+
+```lean
+theorem isWorld_D_eval (n : ℕ) : IsWorld D_eval n trueVal
+```
+
+```lean
+theorem consistent_D_eval : Consistent D_eval
+```
+
+```lean
+theorem provable_eval_output {c : Code} {x y : ℕ} (h : y ∈ c.eval x) :
+    ∃ n, Sent.atom (c,x,y) ∈ D_eval n
+```
+
+```lean
+theorem complete_D_eval {f : ℕ → ℕ} (hf : Computable f) :
+    ∃ c : Code, ∀ x, ∃ n, Sent.atom (c,x,f x) ∈ D_eval n
+```
+
+```lean
+theorem disprovable_other_eval_output {c : Code} {x y z : ℕ} (h : y ∈ c.eval x) (hz : y ≠ z) :
+    ∃ n, Sent.not (.atom (c,x,z)) ∈ D_eval n
+```
+
+```lean
+/-- The sentence that a price machine's output at a given date and sentence is below `a`. -/
+noncomputable def quotePriceLt (c : Code) (m : ℕ) (s : Sent EvalAtom) (a : ℚ) : Sent EvalAtom
+```
+
+```lean
+theorem primrec_quotePriceLt : Primrec fun x : Code × ℕ × Sent EvalAtom × ℚ =>
+    quotePriceLt x.1 x.2.1 x.2.2.1 x.2.2.2
+```
+
+```lean
+/-- Both sides of the comparison can be settled after a finite trace of the price machine. -/
+theorem quotePriceLt_decided {c : Code} {m : ℕ} {s : Sent EvalAtom} {p a : ℚ}
+    (hc : c.eval (Nat.pair m (encode s)) =
+      Part.some (encode p)) :
+    (p < a → ∃ n, quotePriceLt c m s a ∈ D_eval n) ∧
+    (a ≤ p → ∃ n, .not (quotePriceLt c m s a) ∈ D_eval n)
+```
+
+```lean
+/-- Fixed quoted comparisons about a total price computation become correctly priced. -/
+theorem tendsto_quotePriceLt {P : ℕ → Sent EvalAtom → ℚ} (hLI : IsLogicalInductor D_eval P)
+    {c : Code} {m : ℕ} {s : Sent EvalAtom} {p a : ℚ}
+    (hc : c.eval (Nat.pair m (encode s)) =
+      Part.some (encode p)) :
+    Tendsto (fun n => (P n (quotePriceLt c m s a) : ℝ)) atTop (𝓝 (if p < a then 1 else 0))
+```
+
+```lean
+/-- Share count in the future hedge at forecast price `x`. -/
+def reflectionWedge (a ε x : ℚ) : ℚ
+```
+
+```lean
+/-- Terminal liquidation of the hedge after both threshold comparisons settle. The
+opening prices of the two comparison securities are accounted for separately. -/
+theorem reflectionWedge_payoff_nonneg (a ε x : ℚ) (hε : 0 < ε)
+    (hx : x ∈ Set.Icc (0:ℚ) 1) (truth : Bool) :
+    0 ≤ -(if x < a-ε then (truth.toNat : ℚ) else 0) + (if x < a then a else 0) +
+      reflectionWedge a ε x * (truth.toNat-x)
+```
+
+```lean
+/-- Reserve the shares of earlier bets until the information certifying their payoffs arrives. -/
+def pending (settled : ℕ → ℕ → Bool) (day : ℕ) (xs : List (PriceExpr Atom)) : PriceExpr Atom
+```
+
+```lean
+def next (settled : ℕ → ℕ → Bool) (day : ℕ) (e : PriceExpr Atom) (δ : ℚ)
+    (xs : List (PriceExpr Atom)) : PriceExpr Atom
+```
+
+```lean
+def book (N : ℕ → ℕ) (settled : ℕ → ℕ → Bool) (edge : ℕ → PriceExpr Atom) (δ : ℚ) :
+    ℕ → List (PriceExpr Atom)
+```
+
+```lean
+def order (N : ℕ → ℕ) (settled : ℕ → ℕ → Bool) (edge : ℕ → PriceExpr Atom) (δ : ℚ) (i : ℕ)
+```
+
+```lean
+theorem primrec_order (hN : Primrec N) (hs : Primrec₂ settled) (he : Primrec edge) (δ : ℚ) :
+    Primrec (order N settled edge δ)
+```
+
+```lean
+/-- On each date combine all active legs using the share count chosen at each bet's opening. -/
+def Defer (N : ℕ → ℕ) (settled : ℕ → ℕ → Bool) (edge : ℕ → PriceExpr Atom) (δ : ℚ)
+    (leg : ℕ → ℕ → Trade Atom) (t : ℕ) : Trade Atom
+```
+
+```lean
+theorem primrec_Defer (hN : Primrec N) (hs : Primrec₂ settled) (he : Primrec edge)
+    (δ : ℚ) {leg : ℕ → ℕ → Trade Atom} (hl : Primrec₂ leg) :
+    Primrec (Defer N settled edge δ leg)
+```
+
+```lean
+/-- A repeatable price discrepancy vanishes if its bounded-risk hedge earns the discrepancy
+once an effectively recognizable, eventually available settlement certificate appears. -/
+theorem tendsto_positive_edge (hcons : Consistent D) (hLI : IsLogicalInductor D p)
+    (hN : StrictMono N) (hcN : Primrec N) (hcs : Primrec₂ settled) (hce : Primrec edge)
+    (hm : ∀ i j t, j ≤ t → settled i j = true → settled i t = true)
+    (hend : ∀ i, ∃ t, settled i t = true)
+    {g : ℕ → ℚ} (he : ∀ i t, N i ≤ t → (edge i).Produces t p (g i))
+    {leg : ℕ → ℕ → Trade Atom} (hcleg : Primrec₂ leg) (hstart : ∀ i t, t < N i → leg i t = [])
+    {C : ℚ} (hC : 0 ≤ C)
+    (hloss : ∀ n w, IsWorld D n w → ∀ i, -C ≤ wealth w p (leg i) n)
+    (hwin : ∀ n w, IsWorld D n w → ∀ i, settled i n = true → g i ≤ wealth w p (leg i) n) :
+    Tendsto (fun i => max 0 (g i : ℝ)) atTop (𝓝 0)
+```
+
+```lean
+/-- A settlement is witnessed by a deduction of either sign of the named sentence. -/
+def decidedAt [DecidableEq Atom] (D : ℕ → List (Sent Atom)) (s : Sent Atom) (t : ℕ) : Bool
+```
+
+```lean
+theorem primrec_decidedAt [DecidableEq Atom] (hD : Primrec D) : Primrec₂ (decidedAt D)
+```
+
+```lean
+/-- A program computing the canonical market with the same rational coding as its price queries. -/
+noncomputable def chooseCode_logicalInductor : Code
+```
+
+```lean
+theorem chooseCode_logicalInductor_spec (m : ℕ) (s : Sent EvalAtom) :
+    chooseCode_logicalInductor.eval (Nat.pair m (encode s)) = Part.some
+      (encode (logicalInductor D_eval m s))
+```
+
+```lean
+/-- Upper self-trust. A low quoted future price bounds the present price of the conjunction
+with that quote. The same inequality holds when the two dates coincide. -/
+theorem garrabrant_self_trust {P : ℕ → Sent EvalAtom → ℚ} (hLI : IsLogicalInductor D_eval P)
+    {c : Code} (hc : ∀ m s, c.eval (Nat.pair m (encode s)) = Part.some (encode (P m s)))
+    {N M : ℕ → ℕ} {ψ : ℕ → Sent EvalAtom} (hN : Primrec N) (hM : Primrec M) (hψ : Primrec ψ)
+    (hle : ∀ k, N k ≤ M k) (hmono : StrictMono N) (a ε : ℚ) (hε : 0 < ε) :
+    Tendsto (fun k => max (0:ℝ) ((P (N k) (.and (ψ k) (quotePriceLt c (M k) (ψ k) (a-ε))) : ℝ) -
+      (a:ℝ) * (P (N k) (quotePriceLt c (M k) (ψ k) a) : ℝ))) atTop (𝓝 0)
+```
+
+```lean
+/-- The increasing continuous hedge for lower self-trust. -/
+def reflectionWedgeGE (a ε x : ℚ) : ℚ
+```
+
+```lean
+theorem reflectionWedgeGE_payoff_nonneg (a ε x : ℚ) (hε : 0 < ε)
+    (hx : x ∈ Set.Icc (0:ℚ) 1) (truth : Bool) :
+    0 ≤ (if a ≤ x then (truth.toNat : ℚ) else 0) - (if a+ε ≤ x then a else 0) +
+      reflectionWedgeGE a ε x * (x-truth.toNat)
+```
+
+```lean
+/-- Lower self-trust. A high quoted future price gives a lower bound on the present
+price of the sentence conjoined with the weaker high-price comparison. -/
+theorem garrabrant_self_trust_ge {P : ℕ → Sent EvalAtom → ℚ} (hLI : IsLogicalInductor D_eval P)
+    {c : Code} (hc : ∀ m s, c.eval (Nat.pair m (encode s)) = Part.some (encode (P m s)))
+    {N M : ℕ → ℕ} {ψ : ℕ → Sent EvalAtom} (hN : Primrec N) (hM : Primrec M) (hψ : Primrec ψ)
+    (hle : ∀ k, N k ≤ M k) (hmono : StrictMono N) (a ε : ℚ) (hε : 0 < ε) :
+    Tendsto (fun k => max (0:ℝ) ((a:ℝ) * (P (N k) (.not (quotePriceLt c (M k) (ψ k) (a+ε))) : ℝ) -
+      (P (N k) (.and (ψ k) (.not (quotePriceLt c (M k) (ψ k) a))) : ℝ))) atTop (𝓝 0)
+```
+
+```lean
+/-- Upper self-trust for the explicitly constructed market and its price program. -/
+theorem logicalInductor_self_trust
+    {N M : ℕ → ℕ} {ψ : ℕ → Sent EvalAtom} (hN : Primrec N) (hM : Primrec M) (hψ : Primrec ψ)
+    (hle : ∀ k, N k ≤ M k) (hmono : StrictMono N) (a ε : ℚ) (hε : 0 < ε) :
+    let P
+```
+
+```lean
+/-- Zero is an accumulation point of the empirical calibration error on any primitive
+recursive subsequence of eventually settled forecasts, even if no empirical mean converges. -/
+theorem frequently_calibrated [DecidableEq Atom] {N : ℕ → ℕ} {φ : ℕ → Sent Atom}
+    (hN : StrictMono N) (hNc : Primrec N) (hφ : Primrec φ) (hD : Primrec D)
+    (hLI : IsLogicalInductor D p) {v : Atom → Bool} (hv : ∀ n, IsWorld D n v)
+    (hend : ∀ j, ∃ n, decidedAt D (φ j) n = true) {δ : ℚ} (hδ : 0 < δ) :
+    ∃ᶠ n : ℕ in atTop, |(∑ j ∈ range n, ((((φ j).eval v).toNat : ℚ) - p (N j) (φ j))) / n| < δ
+```
+
+```lean
+/-- If every price on a primitive recursive subsequence lies in an interval, the
+empirical truth frequency returns arbitrarily close to that interval. -/
+theorem frequently_in_price_interval [DecidableEq Atom] {N : ℕ → ℕ} {φ : ℕ → Sent Atom}
+    (hN : StrictMono N) (hNc : Primrec N) (hφ : Primrec φ) (hD : Primrec D)
+    (hLI : IsLogicalInductor D p) {v : Atom → Bool} (hv : ∀ n, IsWorld D n v)
+    (hend : ∀ j, ∃ n, decidedAt D (φ j) n = true) {a b : ℚ}
+    (hp : ∀ j, p (N j) (φ j) ∈ Set.Icc a b) {δ : ℚ} (hδ : 0 < δ) :
+    ∃ᶠ n : ℕ in atTop, (∑ j ∈ range n, (((φ j).eval v).toNat : ℚ)) / n ∈ Set.Ioo (a-δ) (b+δ)
+```
+
+```lean
+/-- If forecasts on a primitive recursive sequence lie in an interval and the frequency
+of its decided truths converges, the limiting frequency belongs to that interval. -/
+theorem provable_calibration [DecidableEq Atom] {N : ℕ → ℕ} {φ : ℕ → Sent Atom}
+    (hN : StrictMono N) (hNc : Primrec N) (hφ : Primrec φ) (hD : Primrec D)
+    (hLI : IsLogicalInductor D p) {v : Atom → Bool} (hv : ∀ n, IsWorld D n v)
+    (hend : ∀ j, ∃ n, decidedAt D (φ j) n = true) {a b : ℚ}
+    (hp : ∀ j, p (N j) (φ j) ∈ Set.Icc a b) {f : ℝ}
+    (hf : Tendsto (fun n : ℕ => (∑ j ∈ range n, (((φ j).eval v).toNat : ℝ)) / n) atTop (𝓝 f)) :
+    f ∈ Set.Icc (a:ℝ) (b:ℝ)
+```
+
+
+## `SOA/Agency/LogicalInduction.lean`
 
 
 ## `SOA/Agency/MarkovBlanket.lean`
@@ -7455,6 +9256,64 @@ theorem mutualInfo2_nonneg {α β : Type*} [Fintype α] [Fintype β] (XY : Dist 
 ```
 
 
+## `SOA/Bounded/HighSophistication.lean`
+
+```lean
+/-- A constant model uses the empty data word. Its complexity exceeds the
+complexity of its output by at most a uniform interpreter constant. -/
+theorem exists_soph_le_KP_add {α : Type} [Primcodable α] {M : PrefixMachine Code}
+    (hM : M.Optimal) (V : PrefixMachine α) :
+    ∃ a : ℕ, ∀ ⦃c : ℕ⦄, a ≤ c → ∀ x : α, soph M V c x ≤ V.KP x + a
+```
+
+```lean
+/-- At sufficiently large significance every output of an optimal machine
+has finite sophistication. -/
+theorem exists_soph_lt_top {α : Type} [Primcodable α] {M : PrefixMachine Code}
+    (hM : M.Optimal) {V : PrefixMachine α} (hV : V.Optimal) :
+    ∃ a : ℕ, ∀ ⦃c : ℕ⦄, a ≤ c → ∀ x : α, soph M V c x < ⊤
+```
+
+```lean
+/-- The identity model gives a uniform sophistication bound for all prefixes
+of every binary expansion of the halting probability. -/
+theorem soph_omega_take_le_const {M : PrefixMachine Code} (hM : M.Optimal)
+    {V : PrefixMachine (List Bool)} (hV : V.Optimal) {ω : Tape} (hω : binVal ω = V.Omega) :
+    ∃ c₀ B : ℕ, ∀ ⦃c : ℕ⦄, c₀ ≤ c → ∀ n : ℕ, soph M V c (ω.take n) ≤ B
+```
+
+```lean
+/-- At every length and sufficiently large significance there is a word `x` with high
+unrestricted sophistication. For the same word, `soph M V c x S ≤ n + C₁` for every
+output set `S` containing `x`, with constants independent of `S`, `n`, and `c`. -/
+theorem exists_high_soph_with_output_set {M : PrefixMachine Code} (hM : M.Optimal)
+    {V : PrefixMachine (List Bool)} (hV : V.Optimal) :
+    ∃ a C₀ C₁ : ℕ, ∀ c n : ℕ, a ≤ c → ∃ x : List Bool, x.length = n ∧
+      (n : ℕ∞) ≤ soph M V c x + (6 * n.size + c + C₀ : ℕ) ∧
+      ∀ S : Set (List Bool), x ∈ S → soph M V c x S ≤ (n + C₁ : ℕ)
+```
+
+```lean
+/-- Every length has a word of finite sophistication within a logarithmic
+additive term of its length, at each sufficiently large significance. -/
+theorem exists_high_sophistication_string {M : PrefixMachine Code} (hM : M.Optimal)
+    {V : PrefixMachine (List Bool)} (hV : V.Optimal) :
+    ∃ a C₀ C₁ : ℕ, ∀ c n : ℕ, a ≤ c → ∃ x : List Bool, x.length = n ∧
+      (n : ℕ∞) ≤ soph M V c x + (6 * n.size + c + C₀ : ℕ) ∧
+      soph M V c x ≤ (n + C₁ : ℕ)
+```
+
+```lean
+/-- The lower and finite upper bounds hold for the edge bits of a labeled
+`m`-vertex graph. The total models operate on the full binary word space. -/
+theorem exists_high_sophistication_graph {M : PrefixMachine Code} (hM : M.Optimal)
+    {V : PrefixMachine (List Bool)} (hV : V.Optimal) :
+    ∃ a C₀ C₁ : ℕ, ∀ c m : ℕ, a ≤ c → ∃ G : BitVec (m.choose 2),
+      (m.choose 2 : ℕ∞) ≤ soph M V c (bitVecToList G) + (6 * (m.choose 2).size + c + C₀ : ℕ) ∧
+      soph M V c (bitVecToList G) ≤ (m.choose 2 + C₁ : ℕ)
+```
+
+
 ## `SOA/Bounded/SophisticationDepth.lean`
 
 ```lean
@@ -9523,6 +11382,251 @@ theorem beautySailor_enriched_cones_thirder_limit
 ```
 
 
+## `SOA/Embedded/InfraMDP.lean`
+
+```lean
+/-- A finite discounted decision problem with an independent choice of transition pair
+after every state and action. -/
+structure InfraMDP (S A : Type*) [MeasurableSpace S] where
+  step : S → A → InfraDist S
+  reward : S → A → S → ℝ
+  discount : ℝ
+  discount_nonneg : 0 ≤ discount
+  discount_lt_one : discount < 1
+```
+
+```lean
+/-- A deterministic policy observes the previous states (most recent first) and current state. -/
+abbrev HistoryPolicy (S A : Type*)
+```
+
+```lean
+/-- One-step lower value of an action with continuation payoff `V`. -/
+noncomputable def actionValue (V : S → ℝ) (s : S) (a : A) : ℝ
+```
+
+```lean
+noncomputable def bellman (V : S → ℝ) (s : S) : ℝ
+```
+
+```lean
+theorem bellman_contracting : ContractingWith ⟨M.discount, M.discount_nonneg⟩ M.bellman
+```
+
+```lean
+/-- The finite-horizon value with zero terminal payoff. -/
+noncomputable def finiteValue (n : ℕ) : S → ℝ
+```
+
+```lean
+/-- One optimizing action at each state, for any supplied continuation. -/
+noncomputable def greedy (V : S → ℝ) (s : S) : A
+```
+
+```lean
+omit [Fintype S] [MeasurableSingletonClass S] in
+```
+
+```lean
+theorem greedy_eq (V : S → ℝ) (s : S) : M.actionValue V s (M.greedy V s) = M.bellman V s
+```
+
+```lean
+/-- For a payoff on two successive states, a maximizing first action and a
+state-contingent second action attain the backward-induction value on the joint law. -/
+theorem optimal_two_step_semidirect (s : S) (f : S × S → ℝ) :
+    ∃ a : A, ∃ k : S → A,
+      ((M.step s a).semidirect (fun x => M.step x (k x))).eval f =
+        univ.sup' univ_nonempty (fun b => (M.step s b).eval (fun x =>
+          univ.sup' univ_nonempty (fun c => (M.step x c).eval (fun y => f (x,y))))) ∧
+      ∀ (b : A) (l : S → A), ((M.step s b).semidirect (fun x => M.step x (l x))).eval f ≤
+        ((M.step s a).semidirect (fun x => M.step x (k x))).eval f
+```
+
+```lean
+/-- Finite-horizon worst-case value for a fixed history policy. At each history nature
+takes the lower envelope over the actual transition carrier. -/
+noncomputable def policyFiniteValue (π : HistoryPolicy S A) : ℕ → List S → S → ℝ
+  | 0, _, _ => 0
+  | n+1, h, s => M.actionValue (policyFiniteValue π n (s :: h)) s (π h s)
+```
+
+```lean
+theorem policyFiniteValue_le (π : HistoryPolicy S A) (n : ℕ) (h : List S) (s : S) :
+    M.policyFiniteValue π n h s ≤ M.finiteValue n s
+```
+
+```lean
+omit [Fintype S] [MeasurableSingletonClass S] in
+```
+
+```lean
+theorem finite_bellman_optimality (n : ℕ) :
+    ∃ π : HistoryPolicy S A, ∀ s, M.policyFiniteValue π n [] s = M.finiteValue n s
+```
+
+```lean
+/-- Nature selects a carrier member after observing the history, current state, and action. -/
+abbrev NatureStrategy
+```
+
+```lean
+/-- Truncated return for an actual pair of policies. -/
+noncomputable def selectedValue (π : HistoryPolicy S A) (ν : M.NatureStrategy) :
+    ℕ → List S → S → ℝ
+  | 0, _, _ => 0
+  | n+1, h, s => (ν h s (π h s)).1.eval (fun y => M.reward s (π h s) y +
+      M.discount * selectedValue π ν n (s :: h) y)
+```
+
+```lean
+omit [Fintype A] [Nonempty A] in
+```
+
+```lean
+theorem policyFiniteValue_le_selected (π : HistoryPolicy S A) (ν : M.NatureStrategy)
+    (n : ℕ) (h : List S) (s : S) : M.policyFiniteValue π n h s ≤ M.selectedValue π ν n h s
+```
+
+```lean
+/-- Rectangularity identifies backward induction with an infimum over complete,
+history-dependent nature strategies for the same horizon. -/
+theorem policyFiniteValue_eq_iInf_selected (π : HistoryPolicy S A) (n : ℕ) (h : List S) (s : S) :
+    M.policyFiniteValue π n h s = ⨅ ν : M.NatureStrategy, M.selectedValue π ν n h s
+```
+
+```lean
+/-- Taking the infimum after evaluating each infinite nature strategy also allows
+strategies whose unbounded offsets give infinite total return. -/
+noncomputable def policyWorstCaseValue (π : HistoryPolicy S A) (s : S) : EReal
+```
+
+```lean
+/-- A stationary greedy policy realizes the unique Bellman fixed point against all
+history-dependent nature strategies. Every history policy has lower value at most this fixed point. -/
+theorem bellman_optimality :
+    ∃! V : S → ℝ, M.bellman V = V ∧ ∃ π : S → A, ∀ s,
+      M.policyWorstCaseValue (fun _ => π) s = V s ∧ ∀ σ : HistoryPolicy S A,
+        M.policyWorstCaseValue σ s ≤ V s
+```
+
+```lean
+/-- A hidden bit rewards the matching first action for the entire interaction. -/
+def firstActionEnv (i : Bool) (as es : List Bool) : ℝ≥0∞
+```
+
+```lean
+theorem isChronMeasure_firstActionEnv (i : Bool) : IsChronMeasure (firstActionEnv i) where
+  nil
+```
+
+```lean
+/-- Unit reward on the true percept, extended to the history reward used by `policyValue`. -/
+def bitReward (_ : List Bool) (es : List Bool) : ℝ
+```
+
+```lean
+/-- Expected total reward in the absorbing environment is determined entirely by the
+first-action probability, even for a randomized history-dependent policy. -/
+theorem policyValue_firstActionEnv (i : Bool) {π : List Bool → List Bool → ℝ≥0∞}
+    (hπ : IsPolicyMeasure π) (T : ℕ) :
+    policyValue (firstActionEnv i) (fun _ => 1) bitReward T π = T * (π [i] []).toReal
+```
+
+```lean
+/-- In a two-element credal set of chronological probability measures, every causal
+policy incurs at least `T / 2` regret against some constant action. -/
+theorem knightian_credal_regret_lower_bound {π : List Bool → List Bool → ℝ≥0∞}
+    (hπ : IsPolicyMeasure π) (T : ℕ) : ∃ i : Bool,
+    (T : ℝ) / 2 ≤ policyValue (firstActionEnv i) (fun _ => 1) bitReward T
+      (detPolicy (fun _ _ => i)) - policyValue (firstActionEnv i) (fun _ => 1) bitReward T π
+```
+
+```lean
+/-- The proposed Hedge bound for arbitrary chronological measures already fails at
+horizon eight, with two environments and rewards bounded by one. -/
+theorem not_knightian_credal_regret_le :
+    ¬ ∃ π : List Bool → List Bool → ℝ≥0∞, IsPolicyMeasure π ∧ ∀ i : Bool,
+      policyValue (firstActionEnv i) (fun _ => 1) bitReward 8 (detPolicy (fun _ _ => i)) -
+        policyValue (firstActionEnv i) (fun _ => 1) bitReward 8 π ≤
+        Real.sqrt (2 * 8 * Real.log (Fintype.card Bool))
+```
+
+```lean
+/-- The environment observes time but its percept law is independent of past and present actions. -/
+def actionIndependentEnv (μ : List E → ℝ≥0∞) (as : List A) (es : List E) : ℝ≥0∞
+```
+
+```lean
+omit [Fintype A] [Inhabited A] in
+```
+
+```lean
+theorem isChronMeasure_actionIndependentEnv (μ : List E → ℝ≥0∞) (hμ : Stream.IsMeasure μ) :
+    IsChronMeasure (actionIndependentEnv (A := A) μ) where
+  nil
+```
+
+```lean
+/-- The one-stage payoff at an interaction history. -/
+def stagePayoff (u : A → E → ℝ) (as : List A) (es : List E) : ℝ
+```
+
+```lean
+/-- Hedge samples a fixed-action expert with probability proportional to its exponentiated
+cumulative payoff on the observed percepts. -/
+noncomputable def hedgePolicy [DecidableEq A] (expert : I → A) (u : A → E → ℝ) (η : ℝ) :
+    List A → List E → ℝ≥0∞
+```
+
+```lean
+omit [Fintype E] in
+```
+
+```lean
+theorem isPolicyMeasure_hedgePolicy [DecidableEq A] (expert : I → A) (u : A → E → ℝ) (η : ℝ) :
+    IsPolicyMeasure (hedgePolicy expert u η)
+```
+
+```lean
+/-- Expected external regret for every fixed expert under any action-independent percept law.
+The same chronological policy works for all such laws. -/
+theorem hedgePolicy_regret_le [DecidableEq A] (expert : I → A) (u : A → E → ℝ)
+    {B η : ℝ} (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B) (hη : 0 < η)
+    (μ : List E → ℝ≥0∞) (hμ : Stream.IsMeasure μ) (T : ℕ) (i : I) :
+    policyValue (actionIndependentEnv μ) (fun _ => 1) (stagePayoff u) T (detPolicy (fun _ _ => expert i)) -
+      policyValue (actionIndependentEnv μ) (fun _ => 1) (stagePayoff u) T (hedgePolicy expert u η) ≤
+      (Real.log (Fintype.card I) + T * B^2 * η^2 / 2) / η
+```
+
+```lean
+/-- Uniform minimax regret across a finite credal family of action-independent environments.
+For a positive horizon, payoff bound, and logarithmic cardinality the witness uses
+exponential weights over one optimal fixed action from each environment. -/
+theorem knightian_credal_regret_le_of_action_independent [DecidableEq A]
+    (μ : I → List E → ℝ≥0∞) (hμ : ∀ i, Stream.IsMeasure (μ i))
+    (u : A → E → ℝ) {B : ℝ} (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B) (T : ℕ) :
+    ∃ π : List A → List E → ℝ≥0∞, IsPolicyMeasure π ∧ ∀ i a,
+      policyValue (actionIndependentEnv (μ i)) (fun _ => 1) (stagePayoff u) T (detPolicy (fun _ _ => a)) -
+        policyValue (actionIndependentEnv (μ i)) (fun _ => 1) (stagePayoff u) T π ≤
+        B * Real.sqrt (2 * T * Real.log (Fintype.card I))
+```
+
+```lean
+/-- The same Hedge policy controls the difference of lower expected payoffs under
+every crisp infradistribution over the environment index. The comparator may depend
+on that index, and each environment keeps its index throughout the horizon. -/
+theorem knightian_credal_regret_le_crisp [DecidableEq A] [MeasurableSpace I] [MeasurableSingletonClass I]
+    (μ : I → List E → ℝ≥0∞) (hμ : ∀ i, Stream.IsMeasure (μ i))
+    (u : A → E → ℝ) {B : ℝ} (hB : 0 ≤ B) (hu : ∀ a e, |u a e| ≤ B) (T : ℕ) :
+    ∃ π : List A → List E → ℝ≥0∞, IsPolicyMeasure π ∧ ∀ (H : InfraDist I), H.IsCrisp → ∀ a : I → A,
+      H.eval (fun i => policyValue (actionIndependentEnv (μ i)) (fun _ => 1) (stagePayoff u) T
+        (detPolicy (fun _ _ => a i))) -
+      H.eval (fun i => policyValue (actionIndependentEnv (μ i)) (fun _ => 1) (stagePayoff u) T π) ≤
+        B * Real.sqrt (2 * T * Real.log (Fintype.card I))
+```
+
+
 ## `SOA/Embedded/InfraPhysicalism.lean`
 
 ```lean
@@ -10428,6 +12532,177 @@ theorem sia_pumping_vs_infra_immunity (k : ℕ) (hk : 0 < k) (π : Unit → Act)
     (pumped.addressBridge.worldPosterior ()).real X = 6 / 11 ∧
     ((marivenCopyBridge Act k hk).transform (marivenPumpedInfra Act) () π).eval
       (fun s => X.indicator (1 : (Bool × Bool) → ℝ) s.1) = 1 / 2
+```
+
+
+## `SOA/Embedded/InfraUpdating.lean`
+
+```lean
+@[ext] theorem InfraPair.ext_measure_offset {p q : InfraPair X} (hm : p.m = q.m) (hb : p.b = q.b) :
+    p = q
+```
+
+```lean
+@[ext] theorem InfraDist.ext_carrier {H G : InfraDist X} (h : H.carrier = G.carrier) : H = G
+```
+
+```lean
+/-- Bayesian probability with zero offset. -/
+def InfraPair.ofProb (P : Measure X) [IsProbabilityMeasure P] : InfraPair X
+```
+
+```lean
+/-- The largest event mass approached anywhere in the carrier. -/
+noncomputable def upperProb (H : InfraDist X) (E : Set X) : ℝ
+```
+
+```lean
+theorem upperProb_bdd (H : InfraDist X) (E : Set X) :
+    BddAbove (range fun p : H.carrier => p.1.m.real E)
+```
+
+```lean
+theorem le_upperProb {H : InfraDist X} {p : InfraPair X} (hp : p ∈ H.carrier) (E : Set X) :
+    p.m.real E ≤ H.upperProb E
+```
+
+```lean
+/-- On a unit-sum carrier, upper event probability is determined by lower
+expectation on its complement, even when the event has upper probability zero. -/
+theorem upperProb_eq_one_sub_eval_compl (H : InfraDist X) (hU : H.IsUnitSum)
+    {E : Set X} (hE : MeasurableSet E) :
+    H.upperProb E = 1 - H.eval (Eᶜ.indicator 1)
+```
+
+```lean
+theorem upperProb_mono (H : InfraDist X) {E F : Set X} (h : E ⊆ F) :
+    H.upperProb E ≤ H.upperProb F
+```
+
+```lean
+@[simp] theorem upperProb_singleton (p : InfraPair X) (E : Set X) :
+    (singleton p).upperProb E = p.m.real E
+```
+
+```lean
+/-- Normalize the restricted measures by the common upper probability of the evidence.
+The complementary mass is assigned utility one. -/
+noncomputable def update (H : InfraDist X) (_hU : H.IsUnitSum) (E : Set X)
+    (_hE : MeasurableSet E) (hpos : 0 < H.upperProb E) : InfraDist X where
+  carrier
+```
+
+```lean
+theorem update_isUnitSum (H : InfraDist X) (hU : H.IsUnitSum) (E : Set X)
+    (hE : MeasurableSet E) (hpos : 0 < H.upperProb E) : (H.update hU E hE hpos).IsUnitSum
+```
+
+```lean
+theorem update_isGrounded (H : InfraDist X) (hU : H.IsUnitSum) (E : Set X)
+    (hE : MeasurableSet E) (hpos : 0 < H.upperProb E) : (H.update hU E hE hpos).IsGrounded
+```
+
+```lean
+theorem singleton_ofProb_isUnitSum (P : Measure X) [IsProbabilityMeasure P] :
+    (singleton (InfraPair.ofProb P)).IsUnitSum
+```
+
+```lean
+theorem upperProb_ofProb_pos (P : Measure X) [IsProbabilityMeasure P] {E : Set X} (hP : P E ≠ 0) :
+    0 < (singleton (InfraPair.ofProb P)).upperProb E
+```
+
+```lean
+theorem update_singleton_eq_cond (P : Measure X) [IsProbabilityMeasure P] {E : Set X}
+    (hE : MeasurableSet E) (hP : P E ≠ 0) :
+    let _
+```
+
+```lean
+/-- Upper probabilities along a path telescope even if no pair attains the supremum. -/
+theorem upperProb_update (H : InfraDist X) (hU : H.IsUnitSum) {E F : Set X}
+    (hE : MeasurableSet E) (hF : MeasurableSet F) (he : 0 < H.upperProb E) :
+    (H.update hU E hE he).upperProb F = H.upperProb (E ∩ F) / H.upperProb E
+```
+
+```lean
+theorem update_update_eq_inter (H : InfraDist X) (hU : H.IsUnitSum) {E F : Set X}
+    (hE : MeasurableSet E) (hF : MeasurableSet F) (hef : 0 < H.upperProb (E ∩ F)) :
+    let he
+```
+
+```lean
+/-- Decomposition for a payoff that assigns utility one to the complement of the event. -/
+theorem eval_indicator_add_compl (H : InfraDist X) (hU : H.IsUnitSum) {E : Set X}
+    (hE : MeasurableSet E) (he : 0 < H.upperProb E) {u : X → ℝ} (hu : BoundedMeasurable u) :
+    H.eval (E.indicator u + Eᶜ.indicator 1) =
+      (1 - H.upperProb E) + H.upperProb E * (H.update hU E hE he).eval u
+```
+
+```lean
+theorem isGrounded_iff_eval_zero {Z : Type*} [MeasurableSpace Z] (G : InfraDist Z) :
+      G.IsGrounded ↔ G.eval (fun _ => 0) = 0
+```
+
+```lean
+/-- Push a carrier forward while retaining its offsets. -/
+noncomputable def map {Y : Type*} [MeasurableSpace Y] (H : InfraDist X) (f : X → Y)
+    (hf : Measurable f) : InfraDist Y
+```
+
+```lean
+/-- Evaluating a measurable payoff on a pushforward equals evaluating its pullback. -/
+theorem eval_map {Y : Type*} [MeasurableSpace Y] (H : InfraDist X) (f : X → Y)
+    (hf : Measurable f) (g : Y → ℝ) (hg : Measurable g) :
+    (H.map f hf).eval g = H.eval (g ∘ f)
+```
+
+```lean
+theorem _root_.SOA.Embedded.BoundedMeasurable.of_fintype (f : X → ℝ) : BoundedMeasurable f
+```
+
+```lean
+/-- The first marginal and the conditional carrier at each observed state can be chosen
+independently. All choices are retained as individual joint measures. -/
+noncomputable def semidirect (H : InfraDist X) (K : X → InfraDist Y) : InfraDist (X × Y) where
+  carrier
+```
+
+```lean
+/-- Iterated lower expectation for bounded measurable payoffs. Conditional infima need
+not be attained. -/
+theorem eval_semidirect (H : InfraDist X) (K : X → InfraDist Y) {f : X × Y → ℝ}
+    (hf : BoundedMeasurable f) :
+    (H.semidirect K).eval f = H.eval (fun x => (K x).eval (fun y => f (x,y)))
+```
+
+```lean
+theorem semidirect_isCrisp {H : InfraDist X} {K : X → InfraDist Y}
+    (hH : H.IsCrisp) (hK : ∀ x, (K x).IsCrisp) : (H.semidirect K).IsCrisp
+```
+
+```lean
+theorem semidirect_isUnitSum {H : InfraDist X} {K : X → InfraDist Y}
+    (hH : H.IsUnitSum) (hK : ∀ x, (K x).IsUnitSum) : (H.semidirect K).IsUnitSum
+```
+
+```lean
+theorem semidirect_isGrounded {H : InfraDist X} {K : X → InfraDist Y}
+    (hH : H.IsGrounded) (hK : ∀ x, (K x).IsGrounded) : (H.semidirect K).IsGrounded
+```
+
+```lean
+theorem upperProb_semidirect_fiber (P : Measure X) [IsProbabilityMeasure P] (K : X → InfraDist Y)
+    (x : X) (hU : (K x).IsUnitSum) (hG : (K x).IsGrounded) :
+    ((singleton (InfraPair.ofProb P)).semidirect K).upperProb ({x} ×ˢ univ) = P.real {x}
+```
+
+```lean
+/-- With a Bayesian first marginal, conditioning on a positive-mass state recovers the
+grounded unit-sum conditional carrier embedded in its fiber. -/
+theorem update_semidirect_fiber (P : Measure X) [IsProbabilityMeasure P] (K : X → InfraDist Y)
+    (x : X) (hx : 0 < P.real {x}) (hU : ∀ i, (K i).IsUnitSum) (hG : (K x).IsGrounded) :
+    let H
 ```
 
 
@@ -15845,6 +18120,16 @@ theorem eventually_maxVariety_low_graphModel_soph_fraction_gt
                 variety G = N.choose 2 ∧
                   soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model).card : ℝ) /
               (Fintype.card (SimpleGraph (Fin N)) : ℝ)))
+```
+
+```lean
+/-- There is a labeled simple graph whose edge word has high unrestricted
+sophistication and a finite upper bound even for total fixed-order graph models. -/
+theorem exists_high_sophistication_encodeGraph {M : PrefixMachine Code} (hM : M.Optimal)
+    {V : PrefixMachine (List Bool)} (hV : V.Optimal) :
+    ∃ a C₀ C₁ : ℕ, ∀ c m : ℕ, a ≤ c → ∃ G : SimpleGraph (Fin m),
+      (m.choose 2 : ℕ∞) ≤ soph M V c (encodeGraph G) + (6 * (m.choose 2).size + c + C₀ : ℕ) ∧
+      soph M V c (encodeGraph G) (graphWords m) ≤ (m.choose 2 + C₁ : ℕ)
 ```
 
 
@@ -25284,6 +27569,667 @@ theorem exists_scenario_siblingIncompressible_map
 ```
 
 
+## `SOA/Quantum/DarwinismEntropy.lean`
+
+```lean
+/-- Split the indices on a disjoint union into the indices on its two parts. -/
+def splitCutEquiv (d : J → ℕ) (h : Disjoint A B) :
+    CutIndex (A ∪ B) d ≃ CutIndex A d × CutIndex B d where
+  toFun x
+```
+
+```lean
+/-- Reduced joint state on a system and a disjoint fragment. -/
+def bipartiteCutState (hS : S.Nonempty) (A B : Finset J) (h : Disjoint A B)
+    (p : Bounded.Dist (Fin q)) : DensityOp (CutIndex A H.dim × CutIndex B H.dim)
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem vonNeumannEntropy_pointerMixture (h : (S ∩ A).Nonempty) (p : Bounded.Dist (Fin q)) :
+    vonNeumannEntropy (pointerMixture H A p) = Bounded.shannonEntropy p
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem pointerMixture_eq_basisState_of_no_record (hA : ¬ (S ∩ A).Nonempty) (p : Bounded.Dist (Fin q))
+    (a₀ : Fin q) : pointerMixture H A p = DensityOp.basisState (H.cut A a₀)
+```
+
+```lean
+omit [Fintype J] in
+```
+
+```lean
+theorem vonNeumannEntropy_pointerMixture_le (p : Bounded.Dist (Fin q)) :
+    vonNeumannEntropy (pointerMixture H A p) ≤ Bounded.shannonEntropy p
+```
+
+```lean
+/-- The uniform pointer law is the uniform finite law on its label type. -/
+theorem uniformLaw_fin (q : ℕ) [NeZero q] : uniformLaw (Fin q) = uniformPointer q
+```
+
+```lean
+/-- The cut entropy is the label entropy when both sides contain a record, and zero otherwise. -/
+theorem vonNeumannEntropy_reduced_broadcastState (hS : S.Nonempty) (A : Finset J)
+    (p : Bounded.Dist (Fin q)) :
+    vonNeumannEntropy (broadcastState H hS A p).partialTraceRight =
+      if (S ∩ A).Nonempty ∧ (S \ A).Nonempty then Bounded.shannonEntropy p else 0
+```
+
+```lean
+theorem partialTraceRight_bipartiteCutState (hS : S.Nonempty) (h : Disjoint A B)
+    (p : Bounded.Dist (Fin q)) :
+    (bipartiteCutState H hS A B h p).partialTraceRight = (broadcastState H hS A p).partialTraceRight
+```
+
+```lean
+theorem partialTraceLeft_bipartiteCutState (hS : S.Nonempty) (h : Disjoint A B)
+    (p : Bounded.Dist (Fin q)) :
+    (bipartiteCutState H hS A B h p).partialTraceLeft = (broadcastState H hS B p).partialTraceRight
+```
+
+```lean
+theorem mutualInfo_cut (hS : S.Nonempty) (h : Disjoint A B) (p : Bounded.Dist (Fin q)) :
+    quantumMutualInfo (bipartiteCutState H hS A B h p) =
+      vonNeumannEntropy (broadcastState H hS A p).partialTraceRight +
+      vonNeumannEntropy (broadcastState H hS B p).partialTraceRight -
+      vonNeumannEntropy (broadcastState H hS (A ∪ B) p).partialTraceRight
+```
+
+```lean
+/-- If either observer has no recording site, the two cuts share no information. -/
+theorem quantumMutualInfo_bipartiteCutState_of_disjoint (hS : S.Nonempty) (h : Disjoint A B)
+    (hd : Disjoint S A ∨ Disjoint S B) (p : Bounded.Dist (Fin q)) :
+    quantumMutualInfo (bipartiteCutState H hS A B h p) = 0
+```
+
+```lean
+theorem quantumMutualInfo_bipartiteCutState_plateau (h : Disjoint A B)
+    (hA : (S ∩ A).Nonempty) (hB : (S ∩ B).Nonempty) (hE : (S \ (A ∪ B)).Nonempty)
+    (p : Bounded.Dist (Fin q)) :
+    quantumMutualInfo (bipartiteCutState H (hA.mono inter_subset_left) A B h p) =
+      Bounded.shannonEntropy p
+```
+
+```lean
+theorem quantumMutualInfo_bipartiteCutState_fullCapture (h : Disjoint A B)
+    (hA : (S ∩ A).Nonempty) (hB : (S ∩ B).Nonempty) (hFull : S ⊆ A ∪ B)
+    (p : Bounded.Dist (Fin q)) :
+    quantumMutualInfo (bipartiteCutState H (hA.mono inter_subset_left) A B h p) =
+      2 * Bounded.shannonEntropy p
+```
+
+```lean
+/-- Mutual information of any two disjoint broadcast cuts, including spectator and empty cuts. -/
+theorem quantumMutualInfo_bipartiteCutState (hS : S.Nonempty) (h : Disjoint A B) (p : Bounded.Dist (Fin q)) :
+    quantumMutualInfo (bipartiteCutState H hS A B h p) =
+      if (S ∩ A).Nonempty ∧ (S ∩ B).Nonempty then
+        if S ⊆ A ∪ B then 2 * Bounded.shannonEntropy p else Bounded.shannonEntropy p
+      else 0
+```
+
+```lean
+/-- Full capture for arbitrary cuts, including an empty fragment or a system with no record. -/
+theorem quantumMutualInfo_bipartiteCutState_fullCapture_eq_ite (hS : S.Nonempty)
+    (h : Disjoint A B) (hFull : S ⊆ A ∪ B) (p : Bounded.Dist (Fin q)) :
+    quantumMutualInfo (bipartiteCutState H hS A B h p) =
+      if (S ∩ A).Nonempty ∧ (S ∩ B).Nonempty then 2 * Bounded.shannonEntropy p else 0
+```
+
+```lean
+/-- Two local pointer readouts recover the label information even after full capture. -/
+theorem mutualInfo_localPointer [NeZero q] (h : Disjoint A B) {j k : J}
+    (hj : j ∈ A) (hjs : j ∈ S) (hk : k ∈ B) (hks : k ∈ S) (p : Bounded.Dist (Fin q)) :
+    Bounded.mutualInfo2 (bornDist (bipartiteCutState H ⟨j,hjs⟩ A B h p)
+      ((observerPointerPOVM H hj).kronecker (observerPointerPOVM H hk))) = Bounded.shannonEntropy p
+```
+
+```lean
+/-- Local projective pointer readout attains the entire quantum mutual information
+on the redundancy plateau. -/
+theorem mutualInfo_localPointer_plateau [NeZero q] (h : Disjoint A B) {j k : J}
+    (hj : j ∈ A) (hjs : j ∈ S) (hk : k ∈ B) (hks : k ∈ S) (hE : (S \ (A ∪ B)).Nonempty)
+    (p : Bounded.Dist (Fin q)) :
+    let ρ
+```
+
+```lean
+/-- On the plateau the joint state is a mixture of matching local basis records. -/
+theorem bipartiteCutState_eq_recordMixture (hS : S.Nonempty) (h : Disjoint A B)
+    (hE : (S \ (A ∪ B)).Nonempty) (p : Bounded.Dist (Fin q)) :
+    bipartiteCutState H hS A B h p = DensityOp.convexSum p (fun a =>
+      (DensityOp.basisState (H.cut A a)).kronecker (DensityOp.basisState (H.cut B a)))
+```
+
+```lean
+/-- Conditioning on a local pointer label prepares its matching basis state on the fragment.
+This holds even when the state on the two cuts retains coherence between distinct labels. -/
+theorem bornDist_pointer_kronecker [NeZero q] {β : Type*} [Fintype β] (h : Disjoint A B)
+    {j : J} (hj : j ∈ A) (hs : j ∈ S) (p : Bounded.Dist (Fin q)) (E : POVM (CutIndex B H.dim) β) :
+    bornDist (bipartiteCutState H ⟨j,hs⟩ A B h p) ((observerPointerPOVM H hj).kronecker E) =
+      ensembleOutcomeDist p (fun a => DensityOp.basisState (H.cut B a)) E
+```
+
+```lean
+/-- Holevo's bound limits a pointer readout paired with any fragment POVM to the label entropy. -/
+theorem mutualInfo_pointer_kronecker_le_shannonEntropy [NeZero q] {β : Type*} [Fintype β]
+    (h : Disjoint A B) {j : J} (hj : j ∈ A) (hs : j ∈ S) (p : Bounded.Dist (Fin q))
+    (E : POVM (CutIndex B H.dim) β) :
+    Bounded.mutualInfo2 (bornDist (bipartiteCutState H ⟨j,hs⟩ A B h p)
+      ((observerPointerPOVM H hj).kronecker E)) ≤ Bounded.shannonEntropy p
+```
+
+```lean
+/-- On the plateau the Holevo limit coincides with the quantum mutual information. -/
+theorem mutualInfo_localPOVM_le_plateau [NeZero q] {β : Type*} [Fintype β]
+    (h : Disjoint A B) {j : J} (hj : j ∈ A) (hs : j ∈ S)
+    (hB : (S ∩ B).Nonempty) (hE : (S \ (A ∪ B)).Nonempty) (p : Bounded.Dist (Fin q))
+    (E : POVM (CutIndex B H.dim) β) :
+    Bounded.mutualInfo2 (bornDist (bipartiteCutState H ⟨j,hs⟩ A B h p)
+      ((observerPointerPOVM H hj).kronecker E)) ≤
+      quantumMutualInfo (bipartiteCutState H ⟨j,hs⟩ A B h p)
+```
+
+```lean
+/-- At full capture every fragment POVM leaves at least the label entropy inaccessible
+to a classical pointer readout. Measuring the fragment pointer attains this gap exactly. -/
+theorem fullCapture_pointer_discord_gap [NeZero q] {β : Type*} [Fintype β]
+    (h : Disjoint A B) {j k : J} (hj : j ∈ A) (hs : j ∈ S) (hk : k ∈ B) (hks : k ∈ S)
+    (hFull : S ⊆ A ∪ B) (p : Bounded.Dist (Fin q)) (E : POVM (CutIndex B H.dim) β) :
+    let ρ
+```
+
+
+## `SOA/Quantum/Entropy.lean`
+
+```lean
+/-- A finite probability law puts positive mass on at least one outcome. -/
+theorem SOA.Bounded.Dist.exists_pmf_pos {α : Type*} [Fintype α] (p : SOA.Bounded.Dist α) :
+    ∃ i, 0 < p.pmf i
+```
+
+```lean
+/-- The entropy contributed by a single eigenvalue, in bits. -/
+def eta2 (x : ℝ) : ℝ
+```
+
+```lean
+@[fun_prop] theorem continuous_eta2 : Continuous eta2
+```
+
+```lean
+@[simp] theorem eta2_zero : eta2 0 = 0
+```
+
+```lean
+@[simp] theorem eta2_one : eta2 1 = 0
+```
+
+```lean
+theorem eta2_eq (x : ℝ) : eta2 x = x * (-Real.logb 2 x)
+```
+
+```lean
+theorem shannonEntropy_eq_sum_eta2 {α : Type*} [Fintype α] (p : Bounded.Dist α) :
+    Bounded.shannonEntropy p = ∑ a, eta2 (p.pmf a)
+```
+
+```lean
+/-- The trace of the real functional calculus sums the function over the spectrum
+with multiplicities. This holds even for functions discontinuous at zero. -/
+theorem trace_cfc_eq_sum_eigenvalues {A : Matrix n n ℂ} (hA : A.IsHermitian) (f : ℝ → ℝ) :
+    (cfc f A).trace = ∑ i, (f (hA.eigenvalues i) : ℂ)
+```
+
+```lean
+/-- Base-two von Neumann entropy. -/
+def vonNeumannEntropy (ρ : DensityOp n) : ℝ
+```
+
+```lean
+theorem vonNeumannEntropy_eq_sum_eigenvalues (ρ : DensityOp n) :
+    vonNeumannEntropy ρ = ∑ i, eta2 (ρ.isHermitian.eigenvalues i)
+```
+
+```lean
+/-- The spectral distribution of a density operator, counting multiplicity. -/
+def DensityOp.spectralDist (ρ : DensityOp n) : Bounded.Dist n where
+  pmf
+```
+
+```lean
+theorem vonNeumannEntropy_nonneg (ρ : DensityOp n) : 0 ≤ vonNeumannEntropy ρ
+```
+
+```lean
+theorem vonNeumannEntropy_le_logb_card (ρ : DensityOp n) :
+    vonNeumannEntropy ρ ≤ Real.logb 2 (Fintype.card n)
+```
+
+```lean
+/-- Inclusion of operator supports, expressed contravariantly on kernels. -/
+def HasDominatedSupport (ρ σ : DensityOp n) : Prop
+```
+
+```lean
+/-- The finite trace expression for Umegaki relative entropy in bits. -/
+def quantumRelEntropyReal (ρ σ : DensityOp n) : ℝ
+```
+
+```lean
+/-- Umegaki relative entropy with its value on singular pairs. -/
+def quantumRelEntropy (ρ σ : DensityOp n) : EReal
+```
+
+```lean
+theorem quantumRelEntropy_eq_top_iff (ρ σ : DensityOp n) :
+    quantumRelEntropy ρ σ = ⊤ ↔ ¬ HasDominatedSupport ρ σ
+```
+
+```lean
+/-- Mutual information of the two quantum registers, in bits. -/
+def quantumMutualInfo (ρ : DensityOp (m × k)) : ℝ
+```
+
+```lean
+/-- A classical register with conditional quantum states. -/
+def cqState {α : Type*} [Fintype α] [DecidableEq α] (p : Bounded.Dist α) (ρ : α → DensityOp n) :
+    DensityOp (α × n)
+```
+
+```lean
+/-- A classical probability distribution as a density operator in the computational basis. -/
+def diagState (p : Bounded.Dist n) : DensityOp n where
+  mat
+```
+
+```lean
+/-- Isometric conjugation as a nonunital star algebra homomorphism. -/
+def isometryConjugation (V : Matrix m n ℂ) (hV : Vᴴ * V = 1) :
+    Matrix n n ℂ →⋆ₙₐ[ℝ] Matrix m m ℂ where
+  toFun A
+```
+
+```lean
+/-- If `f 0 = 0`, the orthogonal complement of the isometry's image contributes
+zero to the functional calculus. -/
+theorem cfc_conjIsometry (ρ : DensityOp n) (V : Matrix m n ℂ) (hV : Vᴴ * V = 1)
+    (f : ℝ → ℝ) (hf : ContinuousOn f (quasispectrum ℝ ρ.mat)) (hf0 : f 0 = 0) :
+    cfc f (ρ.conjIsometry V hV).mat = V * cfc f ρ.mat * Vᴴ
+```
+
+```lean
+@[simp] theorem vonNeumannEntropy_conjIsometry (ρ : DensityOp n) (V : Matrix m n ℂ)
+    (hV : Vᴴ * V = 1) : vonNeumannEntropy (ρ.conjIsometry V hV) = vonNeumannEntropy ρ
+```
+
+```lean
+@[simp] theorem vonNeumannEntropy_conjUnitary (ρ : DensityOp n) (U : Matrix n n ℂ)
+    (hU : U * Uᴴ = 1) : vonNeumannEntropy (ρ.conjUnitary U hU) = vonNeumannEntropy ρ
+```
+
+```lean
+/-- Diagonal entries determine the trace functional calculus, with multiplicity. -/
+theorem trace_cfc_diagonal_re (d : n → ℝ) (f : ℝ → ℝ) :
+    (cfc f (diagonal (fun i => (d i : ℂ)))).trace.re = ∑ i, f (d i)
+```
+
+```lean
+@[simp] theorem vonNeumannEntropy_diagState (p : Bounded.Dist n) :
+    vonNeumannEntropy (diagState p) = Bounded.shannonEntropy p
+```
+
+```lean
+@[simp] theorem vonNeumannEntropy_reindex (ρ : DensityOp n) (e : n ≃ m) :
+    vonNeumannEntropy (ρ.reindex e) = vonNeumannEntropy ρ
+```
+
+```lean
+@[simp] theorem vonNeumannEntropy_pureState (ψ : n → ℂ) (hψ : ∑ i, Complex.normSq (ψ i) = 1) :
+    vonNeumannEntropy (DensityOp.pureState ψ hψ) = 0
+```
+
+```lean
+/-- Mixing computational basis states is the diagonal state of the pushed-forward law. -/
+theorem convexSum_basisState_eq_diagState_map {α : Type*} [Fintype α]
+    (p : Bounded.Dist α) (e : α → n) :
+    DensityOp.convexSum p (fun a => DensityOp.basisState (e a)) = diagState (p.map e)
+```
+
+```lean
+theorem vonNeumannEntropy_convexSum_basisState {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    {e : α → n} (he : Function.Injective e) :
+    vonNeumannEntropy (DensityOp.convexSum p fun a => DensityOp.basisState (e a)) =
+      Bounded.shannonEntropy p
+```
+
+```lean
+theorem eta2_mul (x y : ℝ) : eta2 (x * y) = y * eta2 x + x * eta2 y
+```
+
+```lean
+/-- Entropy computed from any normalized diagonalization by an isometry. -/
+theorem vonNeumannEntropy_of_diagonalization (ρ : DensityOp n) (p : Bounded.Dist m)
+    (V : Matrix n m ℂ) (hv : Vᴴ * V = 1)
+    (h : ρ.mat = V * (diagState p).mat * Vᴴ) :
+    vonNeumannEntropy ρ = ∑ i, eta2 (p.pmf i)
+```
+
+```lean
+/-- Product probability distribution. -/
+def independentDist {a b : Type*} [Fintype a] [Fintype b] (p : Bounded.Dist a)
+    (q : Bounded.Dist b) : Bounded.Dist (a × b) where
+  pmf x
+```
+
+```lean
+theorem diagState_independentDist (p : Bounded.Dist m) (q : Bounded.Dist k) :
+    diagState (independentDist p q) = (diagState p).kronecker (diagState q)
+```
+
+```lean
+theorem vonNeumannEntropy_kronecker (ρ : DensityOp n) (σ : DensityOp m) :
+    vonNeumannEntropy (ρ.kronecker σ) = vonNeumannEntropy ρ + vonNeumannEntropy σ
+```
+
+```lean
+/-- Change of basis from the second state's eigenvectors to the first state's. -/
+def eigenbasisTransition (ρ σ : DensityOp n) : unitary (Matrix n n ℂ)
+```
+
+```lean
+/-- Probabilities of the eigenbasis transition, with row index in the first basis. -/
+def eigenbasisOverlap (ρ σ : DensityOp n) : Matrix n n ℝ
+```
+
+```lean
+theorem eigenbasisOverlap_doublyStochastic (ρ σ : DensityOp n) :
+    eigenbasisOverlap ρ σ ∈ doublyStochastic ℝ n
+```
+
+```lean
+/-- Trace pairing in two different eigenbases. -/
+theorem trace_mul_cfc_re (ρ σ : DensityOp n) (f : ℝ → ℝ) :
+    (ρ.mat * cfc f σ.mat).trace.re =
+      ∑ i, ∑ j, eigenbasisOverlap ρ σ i j * ρ.spectralDist.pmf i * f (σ.spectralDist.pmf j)
+```
+
+```lean
+theorem hasDominatedSupport_iff_mulVec (ρ σ : DensityOp n) :
+    HasDominatedSupport ρ σ ↔ ∀ v : n → ℂ, σ.mat *ᵥ v = 0 → ρ.mat *ᵥ v = 0
+```
+
+```lean
+theorem eigenbasisOverlap_eq_zero_of_not_supported (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ)
+    (i j : n) (hi : ρ.spectralDist.pmf i ≠ 0) (hj : σ.spectralDist.pmf j = 0) :
+    eigenbasisOverlap ρ σ i j = 0
+```
+
+```lean
+/-- Scalar remainder in Klein's inequality in bits, with the linear term removed. -/
+def kleinRemainder (x y : ℝ) : ℝ
+```
+
+```lean
+theorem relativeEntropy_eq_sum_remainder (ρ σ : DensityOp n) :
+    quantumRelEntropyReal ρ σ = ∑ i, ∑ j, eigenbasisOverlap ρ σ i j *
+      kleinRemainder (ρ.spectralDist.pmf i) (σ.spectralDist.pmf j)
+```
+
+```lean
+theorem quantumRelEntropyReal_nonneg (ρ σ : DensityOp n) (hs : HasDominatedSupport ρ σ) :
+    0 ≤ quantumRelEntropyReal ρ σ
+```
+
+```lean
+theorem quantumRelEntropy_nonneg (ρ σ : DensityOp n) : 0 ≤ quantumRelEntropy ρ σ
+```
+
+```lean
+theorem trace_mul_log_self (ρ : DensityOp n) :
+    (ρ.mat * cfc (Real.logb 2) ρ.mat).trace.re = -vonNeumannEntropy ρ
+```
+
+```lean
+@[simp] theorem quantumRelEntropyReal_self (ρ : DensityOp n) : quantumRelEntropyReal ρ ρ = 0
+```
+
+```lean
+@[simp] theorem quantumRelEntropy_self (ρ : DensityOp n) : quantumRelEntropy ρ ρ = 0
+```
+
+```lean
+theorem quantumRelEntropy_eq_zero_iff (ρ σ : DensityOp n) :
+    quantumRelEntropy ρ σ = 0 ↔ ρ = σ
+```
+
+```lean
+theorem hasDominatedSupport_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ : α → DensityOp n) {a : α} (ha : 0 < p.pmf a) :
+    HasDominatedSupport (ρ a) (DensityOp.convexSum p ρ)
+```
+
+```lean
+/-- The mixture is supported on the reference precisely when every occupied component is. -/
+theorem hasDominatedSupport_convexSum_left_iff {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ : α → DensityOp n) (ω : DensityOp n) :
+    HasDominatedSupport (DensityOp.convexSum p ρ) ω ↔ ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) ω
+```
+
+```lean
+/-- The ensemble entropy gain equals its mean relative entropy to the mixture. -/
+theorem holevoChi_eq_sum_relEntropy {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n) :
+    vonNeumannEntropy (DensityOp.convexSum p ρ) - ∑ a, p.pmf a * vonNeumannEntropy (ρ a) =
+      ∑ a with 0 < p.pmf a, p.pmf a * quantumRelEntropyReal (ρ a) (DensityOp.convexSum p ρ)
+```
+
+```lean
+/-- The weighted extended-real sum reduces to the trace formula on occupied, supported pairs. -/
+theorem sum_quantumRelEntropy_of_supported {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ σ : α → DensityOp n) (hs : ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)) :
+    ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a) =
+      ((∑ a, p.pmf a * quantumRelEntropyReal (ρ a) (σ a) : ℝ) : EReal)
+```
+
+```lean
+/-- One occupied, unsupported component makes the extended-real mean infinite. -/
+theorem sum_quantumRelEntropy_of_not_supported {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ σ : α → DensityOp n) (hs : ¬ ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)) :
+    ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a) = ⊤
+```
+
+```lean
+/-- Donald's identity for an arbitrary reference state, including infinite relative entropies. -/
+theorem donald_identity {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n) (ω : DensityOp n) :
+    ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) ω =
+      (∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (DensityOp.convexSum p ρ)) +
+        quantumRelEntropy (DensityOp.convexSum p ρ) ω
+```
+
+```lean
+/-- Donald's identity in real values when the average state is supported on the reference. -/
+theorem donald_identity_real {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n)
+    (ω : DensityOp n) (hs : HasDominatedSupport (DensityOp.convexSum p ρ) ω) :
+    ∑ a, p.pmf a * quantumRelEntropyReal (ρ a) ω =
+      (∑ a, p.pmf a * quantumRelEntropyReal (ρ a) (DensityOp.convexSum p ρ)) +
+        quantumRelEntropyReal (DensityOp.convexSum p ρ) ω
+```
+
+```lean
+theorem vonNeumannEntropy_concave {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n) :
+    (∑ a, p.pmf a * vonNeumannEntropy (ρ a)) ≤ vonNeumannEntropy (DensityOp.convexSum p ρ)
+```
+
+```lean
+theorem hasDominatedSupport_conjIsometry (ρ σ : DensityOp n) (V : Matrix m n ℂ)
+    (hv : Vᴴ * V = 1) : HasDominatedSupport (ρ.conjIsometry V hv) (σ.conjIsometry V hv) ↔
+      HasDominatedSupport ρ σ
+```
+
+```lean
+theorem quantumRelEntropyReal_conjIsometry (ρ σ : DensityOp n) (V : Matrix m n ℂ)
+    (hv : Vᴴ * V = 1) : quantumRelEntropyReal (ρ.conjIsometry V hv) (σ.conjIsometry V hv) =
+      quantumRelEntropyReal ρ σ
+```
+
+```lean
+@[simp] theorem quantumRelEntropy_conjIsometry (ρ σ : DensityOp n) (V : Matrix m n ℂ)
+    (hv : Vᴴ * V = 1) :
+    quantumRelEntropy (ρ.conjIsometry V hv) (σ.conjIsometry V hv) = quantumRelEntropy ρ σ
+```
+
+```lean
+@[simp] theorem quantumRelEntropy_conjUnitary (ρ σ : DensityOp n) (U : Matrix n n ℂ)
+    (hu : U * Uᴴ = 1) :
+    quantumRelEntropy (ρ.conjUnitary U hu) (σ.conjUnitary U hu) = quantumRelEntropy ρ σ
+```
+
+```lean
+@[simp] theorem quantumRelEntropy_reindex (ρ σ : DensityOp n) (e : n ≃ m) :
+    quantumRelEntropy (ρ.reindex e) (σ.reindex e) = quantumRelEntropy ρ σ
+```
+
+```lean
+/-- Functional calculus acts entrywise on a real diagonal, including at zero. -/
+theorem cfc_real_diagonal (d : n → ℝ) (f : ℝ → ℝ) :
+    cfc f (diagonal (fun i => (d i : ℂ))) = diagonal (fun i => (f (d i) : ℂ))
+```
+
+```lean
+/-- Distribution of the computational basis measurement. -/
+def DensityOp.diagonalDist (ρ : DensityOp n) : Bounded.Dist n where
+  pmf i
+```
+
+```lean
+theorem trace_mul_cfc_diagState (ρ : DensityOp n) (q : Bounded.Dist n) (f : ℝ → ℝ) :
+    (ρ.mat * cfc f (diagState q).mat).trace.re = ∑ i, ρ.diagonalDist.pmf i * f (q.pmf i)
+```
+
+```lean
+theorem hasDominatedSupport_diagState_iff (ρ : DensityOp n) (q : Bounded.Dist n) :
+    HasDominatedSupport ρ (diagState q) ↔ ∀ i, q.pmf i = 0 → ρ.diagonalDist.pmf i = 0
+```
+
+```lean
+@[simp] theorem unitary_mul_conjTranspose (U : unitary (Matrix n n ℂ)) :
+    (U : Matrix n n ℂ) * (U : Matrix n n ℂ)ᴴ = 1
+```
+
+```lean
+@[simp] theorem unitary_conjTranspose_mul (U : unitary (Matrix n n ℂ)) :
+    (U : Matrix n n ℂ)ᴴ * (U : Matrix n n ℂ) = 1
+```
+
+```lean
+/-- In the eigenbasis, a state is the diagonal of its spectral distribution. -/
+theorem DensityOp.toEigenbasis_eq_diagState (ρ : DensityOp n) :
+    ρ.conjIsometry (ρ.isHermitian.eigenvectorUnitary : Matrix n n ℂ)ᴴ (by simp) = diagState ρ.spectralDist
+```
+
+```lean
+theorem partialTraceRight_local_conjugation (M : Matrix (m × k) (m × k) ℂ) (U : Matrix m m ℂ)
+    (V : Matrix k k ℂ) (hv : Vᴴ * V = 1) :
+    partialTraceRight ((U ⊗ₖ V) * M * (U ⊗ₖ V)ᴴ) = U * partialTraceRight M * Uᴴ
+```
+
+```lean
+/-- Express a bipartite state in the product of its marginal eigenbases. -/
+def DensityOp.inMarginalEigenbasis (ρ : DensityOp (m × k)) : DensityOp (m × k)
+```
+
+```lean
+theorem marginalEigenbasis_partialTraceRight (ρ : DensityOp (m × k)) :
+    ρ.inMarginalEigenbasis.partialTraceRight = diagState ρ.partialTraceRight.spectralDist
+```
+
+```lean
+theorem marginalEigenbasis_partialTraceLeft (ρ : DensityOp (m × k)) :
+    ρ.inMarginalEigenbasis.partialTraceLeft = diagState ρ.partialTraceLeft.spectralDist
+```
+
+```lean
+@[simp] theorem diagonalDist_diagState (p : Bounded.Dist n) : (diagState p).diagonalDist = p
+```
+
+```lean
+theorem hasDominatedSupport_kronecker_marginals (ρ : DensityOp (m × k)) :
+    HasDominatedSupport ρ (ρ.partialTraceRight.kronecker ρ.partialTraceLeft)
+```
+
+```lean
+theorem quantumMutualInfo_eq_relEntropy (ρ : DensityOp (m × k)) :
+    quantumMutualInfo ρ = quantumRelEntropyReal ρ (ρ.partialTraceRight.kronecker ρ.partialTraceLeft)
+```
+
+```lean
+theorem quantumMutualInfo_nonneg (ρ : DensityOp (m × k)) : 0 ≤ quantumMutualInfo ρ
+```
+
+```lean
+theorem quantumMutualInfo_eq_zero_iff (ρ : DensityOp (m × k)) :
+    quantumMutualInfo ρ = 0 ↔ ρ = ρ.partialTraceRight.kronecker ρ.partialTraceLeft
+```
+
+```lean
+theorem vonNeumannEntropy_subadditive (ρ : DensityOp (m × k)) :
+    vonNeumannEntropy ρ ≤ vonNeumannEntropy ρ.partialTraceRight + vonNeumannEntropy ρ.partialTraceLeft
+```
+
+```lean
+/-- The entropy of a classical register with conditional quantum states. -/
+theorem vonNeumannEntropy_cqState {α : Type*} [Fintype α] [DecidableEq α]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) :
+    vonNeumannEntropy (cqState p ρ) = Bounded.shannonEntropy p + ∑ a, p.pmf a * vonNeumannEntropy (ρ a)
+```
+
+```lean
+theorem partialTraceRight_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp (m × k)) :
+    (DensityOp.convexSum p ρ).partialTraceRight = DensityOp.convexSum p (fun a => (ρ a).partialTraceRight)
+```
+
+```lean
+theorem partialTraceLeft_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp (m × k)) :
+    (DensityOp.convexSum p ρ).partialTraceLeft = DensityOp.convexSum p (fun a => (ρ a).partialTraceLeft)
+```
+
+```lean
+@[simp] theorem partialTraceLeft_kronecker (ρ : DensityOp m) (σ : DensityOp k) :
+    (ρ.kronecker σ).partialTraceLeft = σ
+```
+
+```lean
+@[simp] theorem partialTraceRight_cqState {α : Type*} [Fintype α] [DecidableEq α]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) : (cqState p ρ).partialTraceRight = diagState p
+```
+
+```lean
+@[simp] theorem partialTraceLeft_cqState {α : Type*} [Fintype α] [DecidableEq α]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) : (cqState p ρ).partialTraceLeft = DensityOp.convexSum p ρ
+```
+
+```lean
+/-- Mutual information of a classical label and its quantum preparation is the Holevo quantity. -/
+theorem quantumMutualInfo_cqState {α : Type*} [Fintype α] [DecidableEq α] (p : Bounded.Dist α)
+    (ρ : α → DensityOp n) : quantumMutualInfo (cqState p ρ) =
+      vonNeumannEntropy (DensityOp.convexSum p ρ) - ∑ a, p.pmf a * vonNeumannEntropy (ρ a)
+```
+
+```lean
+theorem quantumRelEntropy_kronecker (ρ₁ σ₁ : DensityOp m) (ρ₂ σ₂ : DensityOp k) :
+    quantumRelEntropy (ρ₁.kronecker ρ₂) (σ₁.kronecker σ₂) =
+      quantumRelEntropy ρ₁ σ₁ + quantumRelEntropy ρ₂ σ₂
+```
+
+
 ## `SOA/Quantum/FermionicFock.lean`
 
 ```lean
@@ -27981,6 +30927,265 @@ lemma cnotEnvToAgent_unitary : cnotEnvToAgent * cnotEnvToAgentᴴ = 1
 ```
 
 
+## `SOA/Quantum/RelativeEntropyDPI.lean`
+
+```lean
+/-- Completing the square in the matrix fractional function leaves a positive
+quadratic form for every trial matrix. -/
+theorem matrixFractional_tangent_le {Y : Matrix n n ℂ} (hY : Y.PosDef)
+    (X W : Matrix n k ℂ) :
+    Xᴴ * W + Wᴴ * X - Wᴴ * Y * W ≤ Xᴴ * Y⁻¹ * X
+```
+
+```lean
+/-- Finite joint convexity of the matrix fractional function in the positive-semidefinite order. -/
+theorem matrixFractional_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (X : α → Matrix n k ℂ) (Y : α → Matrix n n ℂ) (hY : ∀ i, (Y i).PosDef) :
+    let x
+```
+
+```lean
+/-- Kiefer's joint convexity of the matrix fractional function, in the
+positive-semidefinite order, for rectangular numerators. -/
+theorem matrixFractional_jointConvex {Y₁ Y₂ : Matrix n n ℂ} (h₁ : Y₁.PosDef)
+    (h₂ : Y₂.PosDef) (X₁ X₂ : Matrix n k ℂ) {t u : ℝ} (ht : 0 ≤ t) (hu : 0 ≤ u)
+    (htu : t + u = 1) :
+    let Y
+```
+
+```lean
+/-- The scalar relative-entropy remainder on a compact integration interval. -/
+theorem integral_relativeEntropy_remainder {u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
+    (∫ s in (0 : ℝ)..1, s * (u - v)^2 / ((1 - s) * u + s * v)) =
+      u * Real.log (u / v) - (u - v)
+```
+
+```lean
+/-- The positive operator on Hilbert–Schmidt space sending Z to
+(1-s)ρZ + sZσ, in column-major coordinates. -/
+def relativeEntropyKernel (s : ℝ) (ρ σ : DensityOp n) : Matrix (n × n) (n × n) ℂ
+```
+
+```lean
+theorem relativeEntropyKernel_mulVec (s : ℝ) (ρ σ : DensityOp n) (Z : Matrix n n ℂ) :
+    relativeEntropyKernel s ρ σ *ᵥ Z.vec = ((1-s) • (ρ.mat * Z) + s • (Z * σ.mat)).vec
+```
+
+```lean
+theorem relativeEntropyKernel_posDef {s : ℝ} (hs : s ∈ Set.Icc 0 1) (ρ σ : DensityOp n)
+    (hρ : ρ.mat.PosDef) (hσ : σ.mat.PosDef) : (relativeEntropyKernel s ρ σ).PosDef
+```
+
+```lean
+/-- Hilbert–Schmidt quadratic form of the inverse kernel on the difference of the two states. -/
+def relativeEntropyQuadratic (s : ℝ) (ρ σ : DensityOp n) : ℝ
+```
+
+```lean
+/-- Spectral expansion of the Hilbert–Schmidt quadratic form in the two eigenbases. -/
+theorem relativeEntropyQuadratic_spectral {s : ℝ} (hs : s ∈ Set.Icc 0 1) (ρ σ : DensityOp n)
+    (hρ : ρ.mat.PosDef) (hσ : σ.mat.PosDef) :
+    relativeEntropyQuadratic s ρ σ = ∑ j, ∑ i, eigenbasisOverlap ρ σ i j *
+      (ρ.spectralDist.pmf i - σ.spectralDist.pmf j)^2 /
+      ((1 - s) * ρ.spectralDist.pmf i + s * σ.spectralDist.pmf j)
+```
+
+```lean
+/-- Compact-interval representation of Umegaki relative entropy on faithful states. -/
+theorem quantumRelEntropyReal_integral (ρ σ : DensityOp n) (hρ : ρ.mat.PosDef) (hσ : σ.mat.PosDef) :
+    Real.log 2 * quantumRelEntropyReal ρ σ =
+      ∫ s in (0:ℝ)..1, s * relativeEntropyQuadratic s ρ σ
+```
+
+```lean
+/-- Finite joint convexity on positive-definite states. -/
+theorem quantumRelEntropyReal_jointConvex_posDef {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ σ : α → DensityOp n) (hρ : ∀ a, (ρ a).mat.PosDef) (hσ : ∀ a, (σ a).mat.PosDef) :
+    quantumRelEntropyReal (DensityOp.convexSum p ρ) (DensityOp.convexSum p σ) ≤
+      ∑ a, p.pmf a * quantumRelEntropyReal (ρ a) (σ a)
+```
+
+```lean
+/-- The normalized identity on a nonempty finite register. -/
+def tracialState (n : Type*) [Fintype n] [DecidableEq n] [Nonempty n] : DensityOp n where
+  mat
+```
+
+```lean
+theorem tracialState_posDef [Nonempty n] : (tracialState n).mat.PosDef
+```
+
+```lean
+/-- Depolarization with weight ε in the normalized identity. -/
+def depolarize [Nonempty n] (ρ : DensityOp n) (ε : Set.Icc (0:ℝ) 1) : DensityOp n
+```
+
+```lean
+theorem depolarize_posDef [Nonempty n] (ρ : DensityOp n) (ε : Set.Icc (0:ℝ) 1) (hε : 0 < ε.val) :
+    (depolarize ρ ε).mat.PosDef
+```
+
+```lean
+/-- Depolarizing both arguments has the finite Umegaki limit on every
+support-dominated pair, including singular reference states. -/
+theorem tendsto_quantumRelEntropyReal_depolarize [Nonempty n] (ρ σ : DensityOp n)
+    (hs : HasDominatedSupport ρ σ) {ι : Type*} {l : Filter ι} (ε : ι → Set.Icc (0:ℝ) 1)
+    (he : Tendsto (fun i => (ε i).val) l (𝓝 0)) :
+    Tendsto (fun i => quantumRelEntropyReal (depolarize ρ (ε i)) (depolarize σ (ε i))) l
+      (𝓝 (quantumRelEntropyReal ρ σ))
+```
+
+```lean
+theorem quantumRelEntropyReal_jointConvex {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ σ : α → DensityOp n) (hs : ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)) :
+    quantumRelEntropyReal (DensityOp.convexSum p ρ) (DensityOp.convexSum p σ) ≤
+      ∑ a, p.pmf a * quantumRelEntropyReal (ρ a) (σ a)
+```
+
+```lean
+/-- Joint convexity of extended-real relative entropy for arbitrary finite ensembles. -/
+theorem quantumRelEntropy_jointConvex {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ σ : α → DensityOp n) :
+    quantumRelEntropy (DensityOp.convexSum p ρ) (DensityOp.convexSum p σ) ≤
+      ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a)
+```
+
+```lean
+/-- Uniform law on a finite nonempty label space. -/
+def uniformLaw (α : Type*) [Fintype α] [Nonempty α] : Bounded.Dist α where
+  pmf _
+```
+
+```lean
+/-- A generalized Pauli shift and clock in the computational basis labeled by e. -/
+def weylOperator {d : ℕ} [NeZero d] (e : k ≃ ZMod d) (a b : ZMod d) : Matrix k k ℂ
+```
+
+```lean
+theorem weylOperator_unitary {d : ℕ} [NeZero d] (e : k ≃ ZMod d) (a b : ZMod d) :
+    weylOperator e a b * (weylOperator e a b)ᴴ = 1
+```
+
+```lean
+/-- Averaging over the d² Weyl operators traces out the right register and
+replaces it with the normalized identity. -/
+theorem weyl_twirl {d : ℕ} [NeZero d] [Nonempty k] (e : k ≃ ZMod d)
+    (M : Matrix (n × k) (n × k) ℂ) :
+    (∑ ab : ZMod d × ZMod d, (uniformLaw (ZMod d × ZMod d)).pmf ab •
+      (((1 : Matrix n n ℂ) ⊗ₖ weylOperator e ab.1 ab.2) * M *
+        ((1 : Matrix n n ℂ) ⊗ₖ weylOperator e ab.1 ab.2)ᴴ)) =
+      partialTraceRight M ⊗ₖ (tracialState k).mat
+```
+
+```lean
+theorem quantumRelEntropy_partialTraceRight_le (ρ σ : DensityOp (n × k)) :
+    quantumRelEntropy ρ.partialTraceRight σ.partialTraceRight ≤ quantumRelEntropy ρ σ
+```
+
+```lean
+theorem quantumRelEntropy_partialTraceLeft_le (ρ σ : DensityOp (n × k)) :
+    quantumRelEntropy ρ.partialTraceLeft σ.partialTraceLeft ≤ quantumRelEntropy ρ σ
+```
+
+```lean
+theorem coe_quantumMutualInfo (ρ : DensityOp (n × k)) :
+    (quantumMutualInfo ρ : EReal) = quantumRelEntropy ρ (ρ.partialTraceRight.kronecker ρ.partialTraceLeft)
+```
+
+```lean
+/-- Strong subadditivity of von Neumann entropy on three arbitrary finite registers. -/
+theorem strong_subadditivity (ρ : DensityOp ((a × b) × c)) :
+    vonNeumannEntropy ρ + vonNeumannEntropy ρ.partialTraceRight.partialTraceLeft ≤
+      vonNeumannEntropy ρ.partialTraceRight + vonNeumannEntropy (ρ.reindex (Equiv.prodAssoc a b c)).partialTraceLeft
+```
+
+```lean
+/-- Store the outcome and the Kraus index coherently in the environment. -/
+def stinespringMatrix (I : QuantumInstrument n α) : Matrix (n × (α × Fin I.krausRank)) n ℂ
+```
+
+```lean
+theorem stinespringMatrix_isometry (I : QuantumInstrument n α) :
+    I.stinespringMatrixᴴ * I.stinespringMatrix = 1
+```
+
+```lean
+/-- The nonselective state after applying a trace-preserving instrument. -/
+def applyState (I : QuantumInstrument n α) (ρ : DensityOp n) : DensityOp n
+```
+
+```lean
+/-- The reduced dilation is the sum of the original instrument's Kraus branches. -/
+theorem applyState_mat (I : QuantumInstrument n α) (ρ : DensityOp n) :
+    (I.applyState ρ).mat = ∑ a, I.toSelectiveInstrument.applyMat ρ.mat a
+```
+
+```lean
+/-- Data processing for the nonselective channel of any trace-preserving instrument. -/
+theorem quantumRelEntropy_applyState_le (I : QuantumInstrument n α) (ρ σ : DensityOp n) :
+    quantumRelEntropy (I.applyState ρ) (I.applyState σ) ≤ quantumRelEntropy ρ σ
+```
+
+```lean
+/-- Diagonal states realize classical relative entropy, including infinity on unsupported outcomes. -/
+theorem quantumRelEntropy_diagState (p q : Bounded.Dist n) :
+    quantumRelEntropy (diagState p) (diagState q) =
+      if ∀ i, q.pmf i = 0 → p.pmf i = 0 then (Bounded.klDiv2 p q.pmf : EReal) else ⊤
+```
+
+```lean
+/-- A measurement cannot increase extended-real relative entropy, including when
+an outcome has zero probability in the reference state. -/
+theorem quantumRelEntropy_bornDist_le {α : Type*} [Fintype α] [DecidableEq α]
+    (ρ σ : DensityOp n) (E : POVM n α) :
+    quantumRelEntropy (diagState (bornDist ρ E)) (diagState (bornDist σ E)) ≤ quantumRelEntropy ρ σ
+```
+
+```lean
+/-- A measurement preserves support domination and bounds the finite classical outcome divergence. -/
+theorem klDiv2_bornDist_le_quantumRelEntropyReal {α : Type*} [Fintype α] (ρ σ : DensityOp n)
+    (hs : HasDominatedSupport ρ σ) (E : POVM n α) :
+    (∀ a, bornProb σ E a = 0 → bornProb ρ E a = 0) ∧
+      Bounded.klDiv2 (bornDist ρ E) (bornDist σ E).pmf ≤ quantumRelEntropyReal ρ σ
+```
+
+```lean
+/-- Measuring the right register alone gives the probabilities of its reduced state. -/
+theorem bornProb_liftRight_eq_partialTraceLeft {α : Type*} [Fintype α] (ρ : DensityOp (n × k))
+    (E : POVM k α) (a : α) : bornProb ρ (E.liftRight n) a = bornProb ρ.partialTraceLeft E a
+```
+
+```lean
+/-- Classical mutual information after arbitrary independent local measurements
+is bounded by the mutual information of the input bipartite state. -/
+theorem mutualInfo2_bornDist_kronecker_le_quantumMutualInfo {α β : Type*} [Fintype α] [Fintype β]
+    (ρ : DensityOp (n × k)) (EA : POVM n α) (EB : POVM k β) :
+    Bounded.mutualInfo2 (bornDist ρ (EA.kronecker EB)) ≤ quantumMutualInfo ρ
+```
+
+```lean
+/-- Joint law of the preparation label and the measurement outcome. -/
+def ensembleOutcomeDist {α β : Type*} [Fintype α] [Fintype β] (p : Bounded.Dist α)
+    (ρ : α → DensityOp n) (E : POVM n β) : Bounded.Dist (α × β) where
+  pmf xy
+```
+
+```lean
+/-- Holevo's bound in bits, for any finite ensemble and any finite POVM. -/
+theorem holevo_bound {α β : Type*} [Fintype α] [Fintype β]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) (E : POVM n β) :
+    Bounded.mutualInfo2 (ensembleOutcomeDist p ρ E) ≤
+      vonNeumannEntropy (DensityOp.convexSum p ρ) - ∑ a, p.pmf a * vonNeumannEntropy (ρ a)
+```
+
+```lean
+/-- Measuring the quantum register of a classical–quantum state obeys Holevo's bound. -/
+theorem holevo_bound_cqState {α β : Type*} [Fintype α] [DecidableEq α] [Fintype β]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) (E : POVM n β) :
+    Bounded.mutualInfo2 (ensembleOutcomeDist p ρ E) ≤ quantumMutualInfo (cqState p ρ)
+```
+
+
 ## `SOA/Quantum/SelfEvidence.lean`
 
 ```lean
@@ -28060,6 +31265,17 @@ noncomputable def DensityOp.partialTraceRight (ρ : DensityOp (m × k)) : Densit
 ```
 
 ```lean
+/-- Transport a density operator along a relabeling of its computational basis. -/
+noncomputable def DensityOp.reindex (ρ : DensityOp m) (e : m ≃ k) : DensityOp k where
+  mat
+```
+
+```lean
+/-- Trace out the left factor of a bipartite state. -/
+noncomputable def DensityOp.partialTraceLeft (ρ : DensityOp (m × k)) : DensityOp k
+```
+
+```lean
 /-- Local Born probabilities on `E_a ⊗ I_k` coincide with Born probabilities on `Tr_E(ρ)`. -/
 theorem bornProb_liftLeft_eq_partialTraceRight (ρ : DensityOp (m × k)) (E : POVM m α) (a : α) :
     bornProb ρ (E.liftLeft k) a = bornProb ρ.partialTraceRight E a
@@ -28098,6 +31314,30 @@ theorem purity_pureState (ψ : m → ℂ) (hψ : ∑ i, Complex.normSq (ψ i) = 
 ```lean
 /-- Either qubit of the Bell pair has the maximally mixed marginal. -/
 theorem partialTraceRight_phiPlusDensity : phiPlusDensity.partialTraceRight = maximallyMixedQubit
+```
+
+```lean
+/-- Relabeling basis indices pulls a computational readout back along the same equivalence. -/
+theorem bornProb_reindex_ofFunction {m n α : Type*} [Fintype m] [DecidableEq m]
+    [Fintype n] [DecidableEq n] [Fintype α] [DecidableEq α] (ρ : DensityOp m) (e : m ≃ n)
+    (f : n → α) (a : α) :
+    bornProb (ρ.reindex e) (POVM.ofFunction f) a = bornProb ρ (POVM.ofFunction (f ∘ e)) a
+```
+
+```lean
+/-- The product of two computational readouts measures their product function. -/
+theorem kronecker_ofFunction {m n α β : Type*} [Fintype m] [DecidableEq m]
+    [Fintype n] [DecidableEq n] [Fintype α] [DecidableEq α] [Fintype β] [DecidableEq β]
+    (f : m → α) (g : n → β) :
+    (POVM.ofFunction f).kronecker (POVM.ofFunction g) = POVM.ofFunction (Prod.map f g)
+```
+
+```lean
+/-- Local measurement probabilities on a product state factor into their two Born probabilities. -/
+theorem bornProb_productState {n m α β : Type*} [Fintype n] [DecidableEq n]
+    [Fintype m] [DecidableEq m] [Fintype α] [Fintype β] (ρ : DensityOp n) (σ : DensityOp m)
+    (E : POVM n α) (F : POVM m β) (a : α) (b : β) :
+    bornProb (ρ.kronecker σ) (E.kronecker F) (a,b) = bornProb ρ E a * bornProb σ F b
 ```
 
 ```lean
@@ -29201,6 +32441,767 @@ alphabet size $q \ge 1$, $\operatorname{price}_F(\Delta_S(q)) = \delta_F(S) \log
 theorem price_sharedRecord_eq (F : SpectralPoint K J) {S : Finset J}
     (hS : S.Nonempty) {q : ℕ} (hq : 1 ≤ q) :
     price F (PartyTensor.sharedRecord S q) = recordPrice F S * Real.logb 2 q
+```
+
+
+## `SOA/Quantum/StrassenSpectrum.lean`
+
+```lean
+/-- A compatible semiring preorder with least element zero and cofinal natural numbers. -/
+class StrassenSemiring (S : Type*) extends CommSemiring S, Preorder S, IsOrderedAddMonoid S,
+    IsOrderedMonoid S where
+  zero_le (x : S) : 0 ≤ x
+  archimedean_nat (x : S) : ∃ N : ℕ, x ≤ (N : S)
+```
+
+```lean
+/-- Comparison of all powers up to a subexponential natural factor. -/
+def MultAsympLe (a b : S) : Prop
+```
+
+```lean
+/-- Asymptotic comparison with an arbitrarily small dyadic additive tolerance. -/
+def AsympLe (a b : S) : Prop
+```
+
+```lean
+/-- A normalized monotone character of the semiring. -/
+@[ext] structure SemiringSpectrum (S : Type*) [StrassenSemiring S] extends S →+* ℝ where
+  mono' : Monotone toRingHom
+```
+
+```lean
+theorem SemiringSpectrum.nonneg (φ : SemiringSpectrum S) (x : S) : 0 ≤ φ x
+```
+
+```lean
+theorem SemiringSpectrum.isClosed_range :
+    IsClosed (range fun φ : SemiringSpectrum S => (φ : S → ℝ))
+```
+
+```lean
+/-- Tychonoff compactness in the topology of pointwise convergence. -/
+theorem SemiringSpectrum.isCompact_range :
+    IsCompact (range fun φ : SemiringSpectrum S => (φ : S → ℝ))
+```
+
+```lean
+theorem multAsympLe_of_le {a b : S} (h : a ≤ b) : MultAsympLe a b
+```
+
+```lean
+theorem asympLe_of_le {a b : S} (h : a ≤ b) : AsympLe a b
+```
+
+```lean
+theorem MultAsympLe.apply_le {a b : S} (h : MultAsympLe a b) (φ : SemiringSpectrum S) :
+    φ a ≤ φ b
+```
+
+```lean
+theorem AsympLe.apply_le {a b : S} (h : AsympLe a b) (φ : SemiringSpectrum S) : φ a ≤ φ b
+```
+
+```lean
+/-- Multiplying two order differences costs a constant factor two on every power. -/
+theorem strassen_rearrangement {x₁ y₁ x₂ y₂ : S} (h₁ : x₁ ≤ y₁) (h₂ : x₂ ≤ y₂) (n : ℕ) :
+    (x₁ * y₂ + y₁ * x₂) ^ n ≤ 2 * (y₁ * y₂ + x₁ * x₂) ^ n
+```
+
+```lean
+/-- A bounded additive catalyst can be paid for once when comparing any number of copies. -/
+theorem strassen_catalytic_cancellation {a b z : S} {M : ℕ}
+    (h : a + z ≤ b + z) (hz : z ≤ (M : S)) (hb : 1 ≤ b) (k : ℕ) :
+    (k : S) * a ≤ ((k + M : ℕ) : S) * b
+```
+
+```lean
+/-- All tensor powers can be compared using the same number of extra copies. -/
+def PowerBoundedLe (a b : S) : Prop
+```
+
+```lean
+theorem of_le {a b : S} (h : a ≤ b) : PowerBoundedLe a b
+```
+
+```lean
+theorem multAsympLe {a b : S} (h : PowerBoundedLe a b) : MultAsympLe a b
+```
+
+```lean
+theorem trans {a b c : S} (h : PowerBoundedLe a b) (g : PowerBoundedLe b c) : PowerBoundedLe a c
+```
+
+```lean
+theorem add {a b c d : S} (h : PowerBoundedLe a b) (g : PowerBoundedLe c d) : PowerBoundedLe (a+c) (b+d)
+```
+
+```lean
+theorem mul {a b c d : S} (h : PowerBoundedLe a b) (g : PowerBoundedLe c d) : PowerBoundedLe (a*c) (b*d)
+```
+
+```lean
+theorem rearrange {a b c d : S} (h : PowerBoundedLe a b) (g : PowerBoundedLe c d) :
+    PowerBoundedLe (a*d+b*c) (b*d+a*c)
+```
+
+```lean
+/-- A single spare copy absorbs the uniform power overhead and clears a common
+natural-number coefficient. -/
+theorem cancel_nat_of_slack {a b w : S} {c : ℕ} (hc : 0 < c) (h : PowerBoundedLe ((c:S)*a) w)
+    (hw : w+1 ≤ (c:S)*b) (hb : 1 ≤ b) : PowerBoundedLe a b
+```
+
+```lean
+/-- A common coefficient and an additive catalyst can both be removed in the
+presence of a strict natural-number margin. -/
+theorem cancel_catalyst_of_slack {a b z : S} {d : ℕ} (hd : 0 < d)
+    (h : PowerBoundedLe ((d:S)*(2*a)+z) ((d:S)*(2*b+1)+z)) :
+    PowerBoundedLe a (b+1)
+```
+
+```lean
+/-- Additive relations in the real algebra of the multiplicative monoid of the semiring.
+The basis element indexed by zero is also killed. -/
+noncomputable def additiveRelations : Ideal (MonoidAlgebra ℝ S)
+```
+
+```lean
+/-- Real scalar extension of the additive Grothendieck ring. -/
+abbrev GrothendieckAlgebra
+```
+
+```lean
+/-- The canonical semiring homomorphism into the real Grothendieck algebra. -/
+noncomputable def grothendieckMap : S →+* GrothendieckAlgebra S where
+  toFun x
+```
+
+```lean
+/-- The multiplicative cone generated by asymptotic differences and nonnegative real scalars. -/
+noncomputable def P_alg : Subsemiring (GrothendieckAlgebra S)
+```
+
+```lean
+/-- The multiplicative cone generated by primitive order differences and nonnegative real scalars. -/
+noncomputable def orderPreordering : Subsemiring (GrothendieckAlgebra S)
+```
+
+```lean
+theorem scalar_mem_orderPreordering {c : ℝ} (hc : 0 ≤ c) : algebraMap ℝ (GrothendieckAlgebra S) c ∈ orderPreordering S
+```
+
+```lean
+theorem sub_mem_orderPreordering {a b : S} (h : a ≤ b) :
+    grothendieckMap S b - grothendieckMap S a ∈ orderPreordering S
+```
+
+```lean
+theorem grothendieckMap_mem_orderPreordering (x : S) : grothendieckMap S x ∈ orderPreordering S
+```
+
+```lean
+/-- Positive scalar multiplication, as required by Riesz extension. -/
+noncomputable def orderCone : PointedCone ℝ (GrothendieckAlgebra S) where
+  carrier
+```
+
+```lean
+/-- Extension of a spectral point by real linearity. -/
+noncomputable def SemiringSpectrum.toAlgHom (φ : SemiringSpectrum S) : GrothendieckAlgebra S →ₐ[ℝ] ℝ
+```
+
+```lean
+@[simp] theorem SemiringSpectrum.toAlgHom_grothendieckMap (φ : SemiringSpectrum S) (x : S) :
+    φ.toAlgHom (grothendieckMap S x) = φ x
+```
+
+```lean
+theorem SemiringSpectrum.nonneg_on_orderPreordering (φ : SemiringSpectrum S) {x : GrothendieckAlgebra S}
+    (hx : x ∈ orderPreordering S) : 0 ≤ φ.toAlgHom x
+```
+
+```lean
+theorem StrassenSemiring.orderPreordering_le_P_alg : orderPreordering S ≤ P_alg S
+```
+
+```lean
+theorem SemiringSpectrum.nonneg_on_P_alg (φ : SemiringSpectrum S) {x : GrothendieckAlgebra S}
+    (hx : x ∈ P_alg S) : 0 ≤ φ.toAlgHom x
+```
+
+```lean
+/-- Normalized positive real linear functionals in the topology of pointwise convergence. -/
+def states (S : Type*) [StrassenSemiring S] : Set (GrothendieckAlgebra S → ℝ)
+```
+
+```lean
+theorem isClosed_states : IsClosed (states S)
+```
+
+```lean
+theorem isCompact_states : IsCompact (states S)
+```
+
+```lean
+theorem convex_states : Convex ℝ (states S)
+```
+
+```lean
+/-- Extreme states are multiplicative on the semiring generators. The perturbation by the
+centered multiplication operator stays positive in both directions because the cone is
+closed under products. -/
+theorem extreme_state_mul {f : GrothendieckAlgebra S → ℝ} (hf : f ∈ (states S).extremePoints ℝ)
+    (a : S) (y : GrothendieckAlgebra S) : f (grothendieckMap S a * y) = f (grothendieckMap S a) * f y
+```
+
+```lean
+/-- The character furnished by an extreme normalized state. -/
+noncomputable def spectrumOfExtremeState {f : GrothendieckAlgebra S → ℝ}
+    (hf : f ∈ (states S).extremePoints ℝ) : SemiringSpectrum S where
+  toFun x
+```
+
+```lean
+/-- Krein–Milman promotes a strict inequality witnessed by a positive state to one
+witnessed by a monotone semiring homomorphism. -/
+theorem exists_spectrum_of_state_lt {a b : S} {f : GrothendieckAlgebra S → ℝ} (hf : f ∈ states S)
+    (hlt : f (grothendieckMap S a) < f (grothendieckMap S b)) :
+    ∃ φ : SemiringSpectrum S, φ a < φ b
+```
+
+```lean
+/-- The unit bounds every element of the real algebra on both sides in the cone order. -/
+theorem orderUnit_bounds (x : GrothendieckAlgebra S) :
+    ∃ C : ℝ, C • (1 : GrothendieckAlgebra S) + x ∈ orderPreordering S ∧ C • (1 : GrothendieckAlgebra S) - x ∈ orderPreordering S
+```
+
+```lean
+/-- Algebraic Riesz separation. On the boundary the separating state may vanish at `w`. -/
+theorem exists_state_nonpos_of_notMem {w : GrothendieckAlgebra S}
+    (hw : w ∉ orderPreordering S) : ∃ f ∈ states S, f w ≤ 0
+```
+
+```lean
+/-- Spectral inequalities detect the Archimedean closure of the multiplicative cone. -/
+theorem spectral_le_iff_forall_pos_mem_orderPreordering (a b : S) :
+    (∀ φ : SemiringSpectrum S, φ a ≤ φ b) ↔ ∀ ε : ℝ, 0 < ε →
+      grothendieckMap S b - grothendieckMap S a + ε • (1 : GrothendieckAlgebra S) ∈ orderPreordering S
+```
+
+```lean
+/-- The preordering using all asymptotic differences has the same Archimedean
+closure on semiring differences as the one generated by primitive comparisons. -/
+theorem spectral_le_iff_forall_pos_mem_P_alg (a b : S) :
+    (∀ φ : SemiringSpectrum S, φ a ≤ φ b) ↔ ∀ ε : ℝ, 0 < ε →
+      grothendieckMap S b - grothendieckMap S a + ε • (1 : GrothendieckAlgebra S) ∈ P_alg S
+```
+
+```lean
+/-- Extreme states agree on the entire real algebra with the algebra homomorphism
+induced by their restriction to the original semiring. -/
+theorem extreme_state_eq_algHom {f : GrothendieckAlgebra S → ℝ} (hf : f ∈ (states S).extremePoints ℝ)
+    (x : GrothendieckAlgebra S) : f x = (spectrumOfExtremeState hf).toAlgHom x
+```
+
+```lean
+/-- Squares have nonnegative expectation under every state by the Krein–Milman theorem. -/
+theorem state_square_nonneg {f : GrothendieckAlgebra S → ℝ} (hf : f ∈ states S)
+    (x : GrothendieckAlgebra S) : 0 ≤ f (x^2)
+```
+
+```lean
+/-- The variance inequality for a normalized state, including states on the boundary. -/
+theorem state_sq_le {f : GrothendieckAlgebra S → ℝ} (hf : f ∈ states S) (x : GrothendieckAlgebra S) :
+    (f x)^2 ≤ f (x^2)
+```
+
+```lean
+/-- Uniform power bounds after adding one spare copy. -/
+theorem powerBoundedLe_of_forall_spectral_le (a b : S) (h : ∀ φ : SemiringSpectrum S, φ a ≤ φ b) (n : ℕ) :
+    PowerBoundedLe ((n:S)*a) ((n:S)*b+1)
+```
+
+```lean
+/-- Strassen's Positivstellensatz for the unconditional dyadic comparison. -/
+theorem strassen_positivstellensatz (a b : S) : AsympLe a b ↔ ∀ φ : SemiringSpectrum S, φ a ≤ φ b
+```
+
+```lean
+/-- Above the multiplicative unit, dyadic asymptotic comparison is equivalent to
+pure multiplicative comparison. At power `n`, take the smallest of the first `n+1`
+block bounds. Every fixed block length then bounds the limiting logarithmic rate. -/
+theorem AsympLe.multAsympLe_of_one_le {a b : S} (hb : 1 ≤ b) (h : AsympLe a b) : MultAsympLe a b
+```
+
+```lean
+theorem StrassenSemiring.mem_P_alg_imp_asympLe {a b : S}
+    (h : grothendieckMap S b - grothendieckMap S a ∈ P_alg S) : AsympLe a b
+```
+
+```lean
+theorem Subsemiring.asympLe_coe_iff (R : Subsemiring S) (a b : R) : AsympLe (a:S) (b:S) ↔ AsympLe a b
+```
+
+```lean
+/-- Every semiring character on a subsemiring that respects ambient asymptotic
+comparisons extends to a monotone character of the entire semiring. -/
+theorem SemiringSpectrum.exists_extension (R : Subsemiring S) (φ₀ : R →+* ℝ)
+    (hmono : ∀ x y : R, AsympLe (x:S) (y:S) → φ₀ x ≤ φ₀ y) :
+    ∃ φ : SemiringSpectrum S, ∀ x : R, φ x.val = φ₀ x
+```
+
+```lean
+/-- A nonnegative monotone bound on a semiring, subadditive and submultiplicative. -/
+structure SemiringUpperFunctional (S : Type*) [StrassenSemiring S] where
+  val : S → ℝ
+  nonneg : ∀ x, 0 ≤ val x
+  mono : Monotone val
+  val_zero_le : val 0 ≤ 0
+  one_le : val 1 ≤ 1
+  add_le : ∀ x y, val (x+y) ≤ val x + val y
+  mul_le : ∀ x y, val (x*y) ≤ val x * val y
+```
+
+```lean
+theorem nat_le (n : ℕ) : U.val (n:S) ≤ n
+```
+
+```lean
+theorem pow_le (x : S) (n : ℕ) : U.val (x^n) ≤ U.val x^n
+```
+
+```lean
+theorem sum_le {I : Type*} (s : Finset I) (f : I → S) : U.val (∑ i ∈ s, f i) ≤ ∑ i ∈ s, U.val (f i)
+```
+
+```lean
+/-- A power-sharp reference element selects a single spectral point dominated
+by the upper functional everywhere, with equality at the reference element. -/
+theorem exists_dominated_spectrum [Nonempty (SemiringSpectrum S)] (z : S) {r : ℝ} (hr : 0 < r)
+    (hz : ∀ φ : SemiringSpectrum S, φ z ≤ r) (hl : ∀ m k : ℕ, (m:ℝ)*r^k ≤ U.val ((m:S)*z^k)) :
+    ∃ φ : SemiringSpectrum S, φ z = r ∧ ∀ x, φ x ≤ U.val x
+```
+
+```lean
+/-- Restriction of an upper functional to a subsemiring with its inherited order. -/
+def restrict (R : Subsemiring S) : SemiringUpperFunctional R where
+  val x
+```
+
+```lean
+/-- Equivalence under local linear restriction in both directions. -/
+def BiRestricts (X Y : PartyTensor K J) : Prop
+```
+
+```lean
+theorem biRestricts_of_equiv {X Y : PartyTensor K J}
+    (e : ∀ j, Fin (X.dim j) ≃ Fin (Y.dim j))
+    (h : ∀ i, X.coeff i = Y.coeff (fun j => e j (i j))) : X.BiRestricts Y
+```
+
+```lean
+theorem biRestricts_directSum_comm (X Y : PartyTensor K J) : (X.directSum Y).BiRestricts (Y.directSum X)
+```
+
+```lean
+theorem biRestricts_directSum_assoc (X Y Z : PartyTensor K J) :
+    ((X.directSum Y).directSum Z).BiRestricts (X.directSum (Y.directSum Z))
+```
+
+```lean
+theorem biRestricts_directSum_zero (X : PartyTensor K J) : (X.directSum zero).BiRestricts X
+```
+
+```lean
+theorem biRestricts_tensorProd_comm (X Y : PartyTensor K J) : (X.tensorProd Y).BiRestricts (Y.tensorProd X)
+```
+
+```lean
+theorem biRestricts_tensorProd_assoc (X Y Z : PartyTensor K J) :
+    ((X.tensorProd Y).tensorProd Z).BiRestricts (X.tensorProd (Y.tensorProd Z))
+```
+
+```lean
+theorem biRestricts_tensorProd_one (X : PartyTensor K J) : (X.tensorProd one).BiRestricts X
+```
+
+```lean
+theorem biRestricts_tensorProd_zero (X : PartyTensor K J) : (X.tensorProd zero).BiRestricts zero
+```
+
+```lean
+theorem biRestricts_tensorProd_add (X Y Z : PartyTensor K J) :
+    (X.tensorProd (Y.directSum Z)).BiRestricts ((X.tensorProd Y).directSum (X.tensorProd Z))
+```
+
+```lean
+/-- Every tensor is a restriction of the full-party diagonal indexed by its product basis. -/
+theorem restricts_diagonal_card [Nonempty J] (X : PartyTensor K J) :
+    X.Restricts (sharedRecord univ (Fintype.card (∀ j, Fin (X.dim j))))
+```
+
+```lean
+theorem biRestricts_diagonal_zero :
+    (sharedRecord (K := K) (univ : Finset J) 0).BiRestricts zero
+```
+
+```lean
+theorem biRestricts_diagonal_succ (n : ℕ) :
+    (sharedRecord (K := K) (univ : Finset J) (n+1)).BiRestricts ((sharedRecord univ n).directSum one)
+```
+
+```lean
+/-- Multipartite tensors modulo mutual local restriction. -/
+def TensorSemiring (K J : Type*) [Field K] [Fintype J] [DecidableEq J]
+```
+
+```lean
+def mk (X : PartyTensor K J) : TensorSemiring K J
+```
+
+```lean
+@[simp] theorem mk_sharedRecord_univ (n : ℕ) :
+    mk (PartyTensor.sharedRecord (K := K) (univ : Finset J) n) = n
+```
+
+```lean
+/-- Monotone semiring characters on the quotient coincide with the tensor spectrum in
+`SpectralGeometry`, including normalization on every full-party diagonal. -/
+noncomputable def spectrumEquiv [Nonempty J] : SemiringSpectrum (TensorSemiring K J) ≃ SpectralPoint K J where
+  toFun φ
+```
+
+```lean
+/-- The unconditional asymptotic restriction relation on multipartite tensors. -/
+def PartyTensor.AsympRestricts [Nonempty J] (X Y : PartyTensor K J)
+```
+
+```lean
+theorem PartyTensor.AsympRestricts.spectral_le [Nonempty J] {X Y : PartyTensor K J}
+    (h : X.AsympRestricts Y) (F : SpectralPoint K J) : F X ≤ F Y
+```
+
+```lean
+/-- Asymptotic tensor restriction is equivalent to comparison at all tensor spectral points. -/
+theorem PartyTensor.asympRestricts_iff_forall_spectralPoint [Nontrivial J] (X Y : PartyTensor K J) :
+    X.AsympRestricts Y ↔ ∀ F : SpectralPoint K J, F X ≤ F Y
+```
+
+```lean
+/-- A nonzero coefficient yields the scalar unit by coordinate projections and
+rescaling at one site. If all coefficients vanish the tensor represents zero. -/
+theorem TensorSemiring.mk_eq_zero_or_one_le [Nonempty J] (X : PartyTensor K J) :
+    TensorSemiring.mk X = 0 ∨ 1 ≤ TensorSemiring.mk X
+```
+
+```lean
+/-- Pure tensor-power restriction, with a subexponential diagonal overhead, is
+characterized by all spectral points once there are at least two parties. -/
+theorem PartyTensor.multAsympRestricts_iff_forall_spectralPoint [Nontrivial J] (X Y : PartyTensor K J) :
+    MultAsympLe (TensorSemiring.mk X) (TensorSemiring.mk Y) ↔ ∀ F : SpectralPoint K J, F X ≤ F Y
+```
+
+
+## `SOA/Quantum/SupportFunctional.lean`
+
+```lean
+/-- Product-basis indices with nonzero coefficient. -/
+noncomputable def PartyTensor.support (T : PartyTensor K J) : Finset (∀ j, Fin (T.dim j))
+```
+
+```lean
+/-- Weighted entropy of the two endpoint marginals, expressed as a multiplicative size. -/
+noncomputable def endpointSize {d : J → ℕ} {Φ : Finset (∀ j, Fin (d j))}
+    (a b : J) (t : ℝ) (P : Bounded.Dist Φ) : ℝ
+```
+
+```lean
+/-- Supremum over distributions on the support. The empty support has size zero. -/
+noncomputable def supportZeta {d : J → ℕ} (a b : J) (t : ℝ) (Φ : Finset (∀ j, Fin (d j))) : ℝ
+```
+
+```lean
+theorem shannonEntropy_le_logb_card {I : Type*} [Fintype I] (P : Bounded.Dist I) :
+    shannonEntropy P ≤ Real.logb 2 (Fintype.card I)
+```
+
+```lean
+omit [Fintype J] [DecidableEq J] in
+```
+
+```lean
+theorem supportZeta_nonneg {d : J → ℕ} (a b : J) (t : ℝ) (Φ : Finset (∀ j, Fin (d j))) :
+    0 ≤ supportZeta a b t Φ
+```
+
+```lean
+omit [Fintype J] [DecidableEq J] in
+```
+
+```lean
+theorem endpointSize_le_dims {d : J → ℕ} {Φ : Finset (∀ j, Fin (d j))} (a b : J)
+    {t : ℝ} (ht : t ∈ Set.Icc 0 1) (P : Bounded.Dist Φ) :
+    endpointSize a b t P ≤ 2 ^ (t * Real.logb 2 (d a) + (1-t) * Real.logb 2 (d b))
+```
+
+```lean
+omit [Fintype J] [DecidableEq J] in
+```
+
+```lean
+theorem endpointSize_le_supportZeta {d : J → ℕ} {Φ : Finset (∀ j, Fin (d j))} (a b : J)
+    {t : ℝ} (ht : t ∈ Set.Icc 0 1) (P : Bounded.Dist Φ) : endpointSize a b t P ≤ supportZeta a b t Φ
+```
+
+```lean
+/-- The upper support functional minimizes over all tensors locally restricting to the target. -/
+noncomputable def supportRho (a b : J) (t : ℝ) (T : PartyTensor K J) : ℝ
+```
+
+```lean
+theorem supportRho_nonneg (a b : J) (t : ℝ) (T : PartyTensor K J) : 0 ≤ supportRho a b t T
+```
+
+```lean
+theorem supportRho_le_of_restricts {T W : PartyTensor K J} (a b : J) (t : ℝ) (h : T.Restricts W) :
+    supportRho a b t T ≤ supportZeta a b t W.support
+```
+
+```lean
+theorem supportRho_mono {T W : PartyTensor K J} (a b : J) (t : ℝ) (h : T.Restricts W) :
+    supportRho a b t T ≤ supportRho a b t W
+```
+
+```lean
+/-- Shannon subadditivity for a joint alphabet given by any product encoding. -/
+theorem shannonEntropy_le_sum_marginals [DecidableEq L] [DecidableEq R] (P : Bounded.Dist I)
+    (e : I ≃ L × R) :
+    shannonEntropy P ≤ shannonEntropy (P.map (fun i => (e i).1)) +
+      shannonEntropy (P.map (fun i => (e i).2))
+```
+
+```lean
+theorem supportZeta_tensorProd_le (a b : J) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
+    (X Y : PartyTensor K J) :
+    supportZeta a b t (X.tensorProd Y).support ≤
+      supportZeta a b t X.support * supportZeta a b t Y.support
+```
+
+```lean
+theorem supportRho_tensorProd_le (a b : J) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
+    (X Y : PartyTensor K J) :
+    supportRho a b t (X.tensorProd Y) ≤ supportRho a b t X * supportRho a b t Y
+```
+
+```lean
+/-- Binary block entropy and Gibbs' inequality give subadditivity on direct sums. -/
+theorem supportZeta_directSum_le (a b : J) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
+    (X Y : PartyTensor K J) :
+    supportZeta a b t (X.directSum Y).support ≤ supportZeta a b t X.support + supportZeta a b t Y.support
+```
+
+```lean
+theorem supportRho_directSum_le (a b : J) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
+    (X Y : PartyTensor K J) :
+    supportRho a b t (X.directSum Y) ≤ supportRho a b t X + supportRho a b t Y
+```
+
+```lean
+/-- Hall's theorem with capacity `A` at each right vertex and `d` shared spare vertices.
+The output records the individual slots, so distinct left vertices assigned to the same
+right vertex must occupy different slots. -/
+theorem exists_capacity_matching {I L : Type*} [Fintype I] [DecidableEq L]
+    (N : I → Finset L) (A d : ℕ)
+    (h : ∀ U : Finset I, U.card ≤ (U.biUnion N).card * A + d) :
+    ∃ f : I → (L × Fin A) ⊕ Fin d, Function.Injective f ∧
+      ∀ i j k, f i = Sum.inl (j,k) → j ∈ N i
+```
+
+```lean
+/-- For an identity tensor on an `A × B` alphabet, cutting the input at a set of
+left vertices factors its flattening through the remaining left vertices and
+`A` copies of the neighboring right vertices. -/
+theorem card_le_of_identity_factorization {D I L : Type*} [Fintype D] [Fintype I] [Fintype L]
+    [DecidableEq I] [DecidableEq L] (A B : ℕ) (l : D → I) (r : D → L)
+    (u : I → Fin A × Fin B → K) (v : L → Fin B → K) (c : D → Fin A → K)
+    (hid : ∀ x y, (1 : Matrix (Fin A × Fin B) (Fin A × Fin B) K) x y =
+      ∑ k, u (l k) x * c k y.1 * v (r k) y.2)
+    (U : Finset I) (N : Finset L) (hN : ∀ k, l k ∈ U → r k ∈ N) :
+    A*B ≤ Uᶜ.card + A*N.card
+```
+
+```lean
+/-- A restriction producing the two wires gives an identity matrix on the two output
+labels. Its intermediate dimensions obey the capacitated Hall inequality. -/
+theorem wire_restriction_card_bound {a m b : J} (ham : a ≠ m) (hab : a ≠ b) (hmb : m ≠ b)
+    {A B : ℕ} {W : PartyTensor K J}
+    (h : ((PartyTensor.wire a m A).tensorProd (PartyTensor.wire a b B)).Restricts W)
+    (U : Finset (Fin (W.dim a))) (N : Finset (Fin (W.dim b)))
+    (hN : ∀ k : W.support, k.1 a ∈ U → k.1 b ∈ N) :
+    A*B ≤ Uᶜ.card + A*N.card
+```
+
+```lean
+/-- A wire restriction forces `A*B` distinct left vertices with matching support
+entries and at most `A` right-hand slots at any one right vertex. -/
+theorem exists_matching_of_wire_restriction {a m b : J} (ham : a ≠ m) (hab : a ≠ b) (hmb : m ≠ b)
+    {A B : ℕ} {W : PartyTensor K J}
+    (h : ((PartyTensor.wire a m A).tensorProd (PartyTensor.wire a b B)).Restricts W) :
+    ∃ s : Finset (Fin (W.dim a)), s.card = A*B ∧ ∃ (g : s → W.support) (slot : s → Fin A),
+      (∀ i, (g i).1 a = i.1) ∧ Function.Injective (fun i => ((g i).1 b,slot i))
+```
+
+```lean
+/-- The matching yields a distribution with a uniform left marginal on `A*B` indices
+and right marginal probabilities bounded by `1/B`. -/
+theorem wire_restriction_le_supportZeta {a m b : J} (ham : a ≠ m) (hab : a ≠ b) (hmb : m ≠ b)
+    {A B : ℕ} (hA : 0 < A) (hB : 0 < B) {t : ℝ} (ht : t ∈ Set.Icc 0 1) {W : PartyTensor K J}
+    (h : ((PartyTensor.wire a m A).tensorProd (PartyTensor.wire a b B)).Restricts W) :
+    (A:ℝ)^t * B ≤ supportZeta a b t W.support
+```
+
+```lean
+/-- Exact two-endpoint upper support functional on the tensor product of a wire
+to the middle site and a wire shared between the endpoints. -/
+theorem supportRho_wire_tensor_wire {a m b : J} (ham : a ≠ m) (hab : a ≠ b) (hmb : m ≠ b)
+    {A B : ℕ} (hA : 0 < A) (hB : 0 < B) {t : ℝ} (ht : t ∈ Set.Icc 0 1) :
+    supportRho a b t ((PartyTensor.wire (K := K) a m A).tensorProd (PartyTensor.wire a b B)) =
+      (A:ℝ)^t * B
+```
+
+```lean
+theorem supportRho_swap (a b : J) (t : ℝ) (T : PartyTensor K J) :
+    supportRho a b t T = supportRho b a (1-t) T
+```
+
+```lean
+theorem supportRho_wire_tensor_wire_right {a m b : J} (ham : a ≠ m) (hab : a ≠ b) (hmb : m ≠ b)
+    {A B : ℕ} (hA : 0 < A) (hB : 0 < B) {t : ℝ} (ht : t ∈ Set.Icc 0 1) :
+    supportRho a b t ((PartyTensor.wire (K := K) m b A).tensorProd (PartyTensor.wire a b B)) =
+      (A:ℝ)^(1-t) * B
+```
+
+```lean
+theorem supportRho_le_dims (a b : J) {t : ℝ} (ht : t ∈ Set.Icc 0 1) (T : PartyTensor K J) :
+    supportRho a b t T ≤ 2^(t*Real.logb 2 (T.dim a)+(1-t)*Real.logb 2 (T.dim b))
+```
+
+```lean
+/-- A zero local dimension forces the upper support functional to vanish. -/
+theorem supportRho_eq_zero_of_zero_dim (a b : J) (t : ℝ) (T : PartyTensor K J) {j : J}
+    (hj : T.dim j = 0) : supportRho a b t T = 0
+```
+
+```lean
+/-- At interior weights the wire formula includes rank-zero wires. -/
+theorem supportRho_wire_tensor_wire_of_interior {a m b : J} (ham : a ≠ m) (hab : a ≠ b) (hmb : m ≠ b)
+    (A B : ℕ) {t : ℝ} (ht : t ∈ Set.Ioo 0 1) :
+    supportRho a b t ((PartyTensor.wire (K := K) a m A).tensorProd (PartyTensor.wire a b B)) =
+      (A:ℝ)^t * B
+```
+
+```lean
+theorem supportRho_wire_tensor_wire_right_of_interior {a m b : J} (ham : a ≠ m) (hab : a ≠ b) (hmb : m ≠ b)
+    (A B : ℕ) {t : ℝ} (ht : t ∈ Set.Ioo 0 1) :
+    supportRho a b t ((PartyTensor.wire (K := K) m b A).tensorProd (PartyTensor.wire a b B)) =
+      (A:ℝ)^(1-t) * B
+```
+
+```lean
+/-- The two-endpoint upper support functional on mutual restriction classes. -/
+noncomputable def supportUpperFunctional [Nonempty J] (a b : J) {t : ℝ} (ht : t ∈ Set.Icc 0 1) :
+    SemiringUpperFunctional (TensorSemiring K J) where
+  val
+```
+
+```lean
+/-- Class of a shared record on the indicated set of parties. -/
+def record (T : Finset J) (q : ℕ) : TensorSemiring K J
+```
+
+```lean
+/-- The rank-`B` endpoint wire has upper support value `B`, including for two parties.
+Its coefficient matrix gives the capacity-one Hall bound directly. -/
+theorem supportRho_wire {a b : J} (hab : a ≠ b) (B : ℕ) {t : ℝ} (ht : t ∈ Set.Icc 0 1) :
+    supportRho a b t (PartyTensor.wire (K := K) a b B) = B
+```
+
+```lean
+/-- The subsemiring generated by nonempty binary shared records. It includes both
+endpoint-to-middle wires, the endpoint wire, and the full-party diagonal. -/
+noncomputable def recordSubsemiring (K J : Type*) [Field K] [Fintype J] [DecidableEq J] : Subsemiring (TensorSemiring K J)
+```
+
+```lean
+/-- Exactness of the upper support functional throughout the subsemiring of binary
+records. The same extending character realizes the endpoint weights on every record. -/
+theorem exists_spectralPoint_exact_on_recordSubsemiring [Nonempty J] {a b : J} (hab : a ≠ b)
+    {t : ℝ} (ht : t ∈ Set.Icc 0 1) :
+    ∃ φ : SemiringSpectrum (TensorSemiring K J),
+      (∀ x ∈ recordSubsemiring K J, (supportUpperFunctional a b ht).val x = φ x) ∧
+      wireDist (TensorSemiring.spectrumEquiv φ) a b = 1 ∧
+      ∀ T : Finset J, T.Nonempty → recordPrice (TensorSemiring.spectrumEquiv φ) T =
+        if T.card = 1 then 0 else (if a ∈ T then t else 0) + (if b ∈ T then 1-t else 0)
+```
+
+```lean
+/-- An interior weight determines one spectral point on all parties simultaneously. -/
+theorem exists_collinear_interior_spectralPoint {a b : J} (hab : a ≠ b) {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
+    ∃ F : SpectralPoint K J, wireDist F a b = 1 ∧ ∀ T : Finset J, T.Nonempty →
+      recordPrice F T = if T.card = 1 then 0 else (if a ∈ T then t else 0) + (if b ∈ T then 1-t else 0)
+```
+
+```lean
+/-- The mean width of every nonempty subset of a collinear three-position geometry.
+All nonendpoint parties occupy the same interior position. -/
+theorem meanWidth_image_collinear {D : ℕ} (v : EuclideanSpace ℝ (Fin D)) (hv : ‖v‖ = 1)
+    {a b : J} (hab : a ≠ b) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
+    (T : Finset J) (hT : T.Nonempty) :
+    let pos (j : J)
+```
+
+```lean
+/-- Endpoint weights suffice to realize the prescribed Gaussian geometry on every subset. -/
+theorem realizesRecordGeometry_of_endpoint_prices {D : ℕ} (F : SpectralPoint ℂ J)
+    (v : EuclideanSpace ℝ (Fin D)) (hv : ‖v‖ = 1) {a b : J} (hab : a ≠ b)
+    {t : ℝ} (ht : t ∈ Set.Icc 0 1)
+    (hprice : ∀ T : Finset J, T.Nonempty → recordPrice F T = if T.card = 1 then 0 else
+      (if a ∈ T then t else 0) + (if b ∈ T then 1-t else 0)) :
+    RealizesRecordGeometry F (fun j => if j = a then 0 else if j = b then v else t • v)
+```
+
+```lean
+/-- A spectral point realizes the entire collinear record geometry, for any interior
+position and any number of additional parties at that position. -/
+theorem exists_spectralPoint_realizes_collinear {D : ℕ} (v : EuclideanSpace ℝ (Fin D)) (hv : ‖v‖ = 1)
+    {a b : J} (hab : a ≠ b) {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
+    ∃ F : SpectralPoint ℂ J, RealizesRecordGeometry F (fun j => if j = a then 0 else if j = b then v else t • v)
+```
+
+```lean
+/-- A unit segment together with its midpoint is a nondegenerate realizing geometry. -/
+theorem exists_spectralPoint_realizes_midpoint {D : ℕ} (v : EuclideanSpace ℝ (Fin D)) (hv : ‖v‖ = 1)
+    {a b : J} (hab : a ≠ b) (pos : J → EuclideanSpace ℝ (Fin D))
+    (hpos : ∀ j, pos j = if j = a then 0 else if j = b then v else midpoint ℝ 0 v) :
+    ∃ F : SpectralPoint ℂ J, RealizesRecordGeometry F pos
+```
+
+```lean
+/-- A unit-segment midpoint cannot arise from a single flattening spectral point. -/
+theorem wireDist_flatteningSpectralPoint_ne_half {C : Finset J} (hC : C.Nonempty) (hCc : Cᶜ.Nonempty)
+    (a b : J) : wireDist (flatteningSpectralPoint (K := K) C hC hCc) a b ≠ 1/2
+```
+
+```lean
+/-- In the nondegenerate midpoint realization, inserting the middle site costs
+no extra broadcast price, for every choice of record sites. -/
+theorem exists_spectralPoint_midpoint_broadcast {D : ℕ} (v : EuclideanSpace ℝ (Fin D)) (hv : ‖v‖ = 1)
+    {a m b : J} (ham : a ≠ m) (hmb : m ≠ b) (hab : a ≠ b) :
+    ∃ F : SpectralPoint ℂ J,
+      RealizesRecordGeometry F (fun j => if j = a then 0 else if j = b then v else midpoint ℝ 0 v) ∧
+      wireDist F a m = 1/2 ∧ wireDist F m b = 1/2 ∧ wireDist F a b = 1 ∧ ∀ C : Finset J,
+      price F (broadcastTensor (insert m {a,b}) C) = price F (broadcastTensor {a,b} C)
 ```
 
 
@@ -30493,6 +34494,191 @@ theorem extinctProb_eq_one_of_perronRoot_lt_one [Nonempty T] {p : T → PMF (T �
 ```
 
 
+## `SOA/Selection/GaltonWatson/Extinction.lean`
+
+```lean
+/-- Offspring array beginning in the next generation. -/
+def gwShift (ω : GWSpc T) : GWSpc T
+```
+
+```lean
+/-- The generation shift preserves the offspring product law. -/
+theorem measurePreserving_gwShift (p : T → PMF (T → ℕ)) :
+    MeasurePreserving gwShift (gwMeasure p) (gwMeasure p)
+```
+
+```lean
+/-- The entire generation-zero array is independent of all subsequent generations. -/
+theorem indepFun_gwShift (p : T → PMF (T → ℕ)) :
+    IndepFun (fun (ω : GWSpc T) (i : T × ℕ) => ω (0, i)) gwShift (gwMeasure p)
+```
+
+```lean
+/-- Each generation is measurable in the product σ-algebra of the complete offspring array. -/
+theorem measurable_gwZ_pi (z : T → ℕ) (n : ℕ) : Measurable (gwZ z n)
+```
+
+```lean
+/-- Normalized reproductive value is measurable on the canonical offspring array. -/
+theorem measurable_perronMartingale_gwZ (z : T → ℕ) (r : ℝ) (v : T → ℝ) (n : ℕ) :
+    Measurable (perronMartingale (gwZ z) r v n)
+```
+
+```lean
+/-- Restarting after one generation keeps all later populations pointwise. -/
+theorem gwZ_succ_gwShift (z : T → ℕ) (m : ℕ) (ω : GWSpc T) :
+    gwZ z (m + 1) ω = gwZ (gwZ z 1 ω) m (gwShift ω)
+```
+
+```lean
+/-- After one reproduction, the shifted forest starts from the founding individual’s litter. -/
+theorem gwZ_single_succ_gwShift [DecidableEq T] (s : T) (m : ℕ) (ω : GWSpc T) :
+    gwZ (Pi.single s 1) (m + 1) ω = gwZ (gwOffspring (0, s, 0) ω) m (gwShift ω)
+```
+
+```lean
+/-- Concatenate each row at the current size of the first population. -/
+def gwSplice (z : T → ℕ) (a b : GWSpc T) : GWSpc T
+```
+
+```lean
+/-- Pathwise branching additivity for deterministic starting populations. -/
+theorem gwZ_gwSplice (z y : T → ℕ) (n : ℕ) (a b : GWSpc T) :
+    gwZ (z + y) n (gwSplice z a b) = gwZ z n a + gwZ y n b
+```
+
+```lean
+/-- Vanishing of the normalized total population. -/
+def ZeroGrowth (z : T → ℕ) (r : ℝ) : Set (GWSpc T)
+```
+
+```lean
+/-- Zero normalized growth is a measurable event on the offspring array. -/
+theorem measurableSet_zeroGrowth (z : T → ℕ) (r : ℝ) : MeasurableSet (ZeroGrowth z r)
+```
+
+```lean
+/-- The splice has zero growth exactly when both component populations do. -/
+theorem preimage_zeroGrowth_gwSplice (z y : T → ℕ) (r : ℝ) :
+    (fun q : GWSpc T × GWSpc T => gwSplice z q.1 q.2) ⁻¹' ZeroGrowth (z + y) r =
+      ZeroGrowth z r ×ˢ ZeroGrowth y r
+```
+
+```lean
+/-- Splicing two independent arrays preserves the complete offspring law. -/
+theorem measurePreserving_gwSplice (p : T → PMF (T → ℕ)) (z : T → ℕ) :
+    MeasurePreserving (fun q : GWSpc T × GWSpc T => gwSplice z q.1 q.2)
+      ((gwMeasure p).prod (gwMeasure p)) (gwMeasure p)
+```
+
+```lean
+/-- Zero-growth probabilities multiply when initial populations are added. -/
+theorem measureReal_zeroGrowth_add (p : T → PMF (T → ℕ)) (z y : T → ℕ) (r : ℝ) :
+    (gwMeasure p).real (ZeroGrowth (z+y) r) =
+      (gwMeasure p).real (ZeroGrowth z r) * (gwMeasure p).real (ZeroGrowth y r)
+```
+
+```lean
+/-- The probability of zero growth from one individual of each possible initial type. -/
+noncomputable def zeroGrowthProb [DecidableEq T] (p : T → PMF (T → ℕ)) (r : ℝ) (s : T) : ℝ
+```
+
+```lean
+/-- The single-seed zero-growth probabilities belong to the unit cube. -/
+theorem zeroGrowthProb_mem_unitCube [DecidableEq T] (p : T → PMF (T → ℕ)) (r : ℝ) :
+    zeroGrowthProb p r ∈ UnitCube T
+```
+
+```lean
+/-- The branching product for an arbitrary finite initial population. -/
+theorem measureReal_zeroGrowth [DecidableEq T] (p : T → PMF (T → ℕ)) (z : T → ℕ)
+    (r : ℝ) : (gwMeasure p).real (ZeroGrowth z r) =
+      ∏ s, zeroGrowthProb p r s ^ z s
+```
+
+```lean
+/-- A single seed has zero growth exactly when its offspring do in the shifted forest. -/
+theorem zeroGrowth_iff_shift [DecidableEq T] (s : T) {r : ℝ} (hr : 0 < r) (ω : GWSpc T) :
+    ω ∈ ZeroGrowth (Pi.single s 1) r ↔ gwShift ω ∈ ZeroGrowth (gwOffspring (0,s,0) ω) r
+```
+
+```lean
+/-- First-generation disintegration makes the vector of zero-growth probabilities a PGF fixed point. -/
+theorem pgf_zeroGrowthProb_eq [DecidableEq T] (p : T → PMF (T → ℕ)) {r : ℝ} (hr : 0 < r) :
+    (fun s => pgf p s (zeroGrowthProb p r)) = zeroGrowthProb p r
+```
+
+```lean
+/-- The pathwise zero-growth event represents the zero set of the martingale limit
+under first moments. Positive reproductive values make the two normalizations equivalent. -/
+theorem perronLimit_zero_ae_eq_zeroGrowth {p : T → PMF (T → ℕ)}
+    (hp : HasFirstMoment p) {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w)
+    (z : T → ℕ) :
+    {ω | perronLimit (gwZ z) (gwFiltration T) (gwMeasure p) r v ω = 0} =ᵐ[gwMeasure p]
+      ZeroGrowth z r
+```
+
+```lean
+/-- A product of numbers in the unit interval is bounded by each of its factors. -/
+theorem prod_le_factor {ι : Type*} {I : Finset ι} {f : ι → ℝ}
+    (h₀ : ∀ i ∈ I, 0 ≤ f i) (h₁ : ∀ i ∈ I, f i ≤ 1) {j : ι} (hj : j ∈ I) :
+    ∏ i ∈ I, f i ≤ f j
+```
+
+```lean
+/-- A nontrivial generating-function fixed point equals the extinction vector
+for a primitive supercritical mean with finite first moments. -/
+theorem eq_extinctProb_of_pgf_fixedPoint [DecidableEq T] [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hp : HasFirstMoment p) (hM : (offspringMean p).IsPrimitive)
+    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {y : T → ℝ} (hy : y ∈ UnitCube T) (hfix : (fun t => pgf p t y) = y) (hne : y ≠ 1) :
+    y = extinctProb p
+```
+
+```lean
+/-- The probability of eventual extinction from a deterministic population. -/
+theorem measureReal_eventual_extinction (p : T → PMF (T → ℕ)) (z : T → ℕ) :
+    (gwMeasure p).real {ω | ∃ n, gwZ z n ω = 0} = ∏ t, extinctProb p t ^ z t
+```
+
+```lean
+/-- The zero-limit mass is the product of the single-seed extinction probabilities. -/
+theorem measureReal_perronLimit_eq_zero [DecidableEq T] [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z : T → ℕ) :
+    (gwMeasure p).real {ω | perronLimit (gwZ z) (gwFiltration T) (gwMeasure p) r v ω = 0} =
+      ∏ t, extinctProb p t ^ z t
+```
+
+```lean
+/-- Positivity of the Perron limit agrees almost surely with survival under
+the `L log L` moment condition. -/
+theorem ae_iff_perronLimit_pos_survival [DecidableEq T] [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z : T → ℕ) :
+    ∀ᵐ ω ∂(gwMeasure p), 0 < perronLimit (gwZ z) (gwFiltration T) (gwMeasure p) r v ω ↔
+      ∀ n, gwZ z n ω ≠ 0
+```
+
+```lean
+/-- Type proportions converge along almost every surviving path. -/
+theorem ae_tendsto_gwZ_proportions_on_survival [DecidableEq T] [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z : T → ℕ) :
+    ∀ᵐ ω ∂(gwMeasure p), (∀ n, gwZ z n ω ≠ 0) → ∀ t,
+      Tendsto (fun n => (gwZ z n ω t : ℝ) / ∑ s, (gwZ z n ω s : ℝ)) atTop (𝓝 (w t / ∑ s, w s))
+```
+
+```lean
+/-- Finite first moments suffice for strictly positive survival from every
+type. Small exponential perturbations of one give a strict PGF supersolution. -/
+theorem extinctProb_lt_one_of_supercritical_firstMoment {p : T → PMF (T → ℕ)}
+    (hp : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (s : T) :
+    extinctProb p s < 1
+```
+
+
 ## `SOA/Selection/GaltonWatson/KestenStigumL2.lean`
 
 ```lean
@@ -31674,6 +35860,171 @@ theorem llogL_infinite_variance_witness :
 ```
 
 
+## `SOA/Selection/GaltonWatson/Spine.lean`
+
+```lean
+/-- The founding spine individual is chosen proportionally to reproductive value. -/
+noncomputable def initSpinePMF (z : T → ℕ) (v : T → ℝ) (hz : z ≠ 0) (hv : ∀ t, 0 < v t) :
+    PMF T
+```
+
+```lean
+/-- Joint law of the offspring vector and type of the next spine individual. -/
+noncomputable def spineStepPMF (p : T → PMF (T → ℕ)) (r : ℝ) (v : T → ℝ)
+    (hp : HasFirstMoment p) (hr : 0 < r) (hv : ∀ t, 0 < v t)
+    (he : offspringMean p *ᵥ v = r • v) (s : T) : PMF ((T → ℕ) × T)
+```
+
+```lean
+/-- The marked child's marginal is the Doob transform of the offspring mean. -/
+theorem spineStepPMF_map_snd (p : T → PMF (T → ℕ)) (r : ℝ) (v : T → ℝ)
+    (hp : HasFirstMoment p) (hr : 0 < r) (hv : ∀ t, 0 < v t)
+    (he : offspringMean p *ᵥ v = r • v) (s u : T) :
+    ((spineStepPMF p r v hp hr hv he s).map Prod.snd) u =
+      ENNReal.ofReal (doob (offspringMean p) r v s u)
+```
+
+```lean
+/-- A marked child necessarily exists in the sampled litter. -/
+theorem spineStepPMF_child_pos (p : T → PMF (T → ℕ)) {r : ℝ} {v : T → ℝ}
+    (hp : HasFirstMoment p) (hr : 0 < r) (hv : ∀ t, 0 < v t)
+    (he : offspringMean p *ᵥ v = r • v) (s u : T) (c : T → ℕ)
+    (h : spineStepPMF p r v hp hr hv he s (c,u) ≠ 0) : 0 < c u
+```
+
+```lean
+/-- Initial marked type, marked reproduction at each generation and type,
+and an independent ordinary offspring array. -/
+abbrev SpineSpc (T : Type*)
+```
+
+```lean
+/-- Successive types of the distinguished individual. -/
+def spineType : ℕ → SpineSpc T → T
+  | 0, ω => ω.1
+  | n+1, ω => (ω.2.1 n (spineType n ω)).2
+```
+
+```lean
+/-- Total population under the marked law. All unmarked parents use the ordinary array. -/
+def spineZ (z : T → ℕ) : ℕ → SpineSpc T → T → ℕ
+  | 0, _ => z
+  | n+1, ω => fun t =>
+    (∑ s, ∑ k ∈ range ((spineZ z n ω s - (Pi.single (spineType n ω) 1 : T → ℕ) s)),
+      gwOffspring (n,s,k) ω.2.2 t) + (ω.2.1 n (spineType n ω)).1 t
+```
+
+```lean
+/-- The population remaining when the distinguished individual is removed. -/
+def nonSpineZ (z : T → ℕ) (n : ℕ) (ω : SpineSpc T) : T → ℕ
+```
+
+```lean
+/-- Product law of an independent founding mark and independent generation
+rows. Each row consists of the marked reproduction table and ordinary offspring. -/
+noncomputable def spineMeasure [MeasurableSpace T] (p : T → PMF (Pop T)) (r : ℝ) (v : T → ℝ)
+    (z : Pop T) (hz : z ≠ 0) (hp : HasFirstMoment p) (hr : 0 < r) (hv : ∀ t, 0 < v t)
+    (he : offspringMean p *ᵥ v = r • v) : Measure (SpineSpc T)
+```
+
+```lean
+/-- The marked law for a Perron triple uses its root and right reproductive values. -/
+noncomputable abbrev _root_.Matrix.IsPerronTriple.spineMeasure [MeasurableSpace T]
+    {p : T → PMF (Pop T)} {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w)
+    (hp : HasFirstMoment p) {z : Pop T} (hz : z ≠ 0) : Measure (SpineSpc T)
+```
+
+```lean
+/-- The founding mark, all marked reproduction tables, and the ordinary
+offspring forest have the indicated independent product law. -/
+theorem spineMeasure_eq_prod [MeasurableSpace T] (p : T → PMF (T → ℕ)) (r : ℝ) (v : T → ℝ)
+    (z : T → ℕ) (hz : z ≠ 0) (hp : HasFirstMoment p) (hr : 0 < r) (hv : ∀ t, 0 < v t)
+    (he : offspringMean p *ᵥ v = r • v) :
+    spineMeasure p r v z hz hp hr hv he = (initSpinePMF z v hz hv).toMeasure.prod
+      ((Measure.infinitePi fun _ : ℕ => Measure.pi fun s => (spineStepPMF p r v hp hr hv he s).toMeasure).prod
+        (gwMeasure p))
+```
+
+```lean
+/-- Almost surely the marked forest has one distinguished individual in
+every generation and all the remaining individuals form the ordinary forest. -/
+theorem ae_spineZ_eq_nonSpineZ_add_single [MeasurableSpace T] [MeasurableSingletonClass T]
+    {p : T → PMF (T → ℕ)} (hp : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) {z : T → ℕ} (hz : z ≠ 0) :
+    ∀ᵐ ω ∂(htr.spineMeasure hp hz), ∀ n,
+      spineZ z n ω = nonSpineZ z n ω + Pi.single (spineType n ω) 1
+```
+
+```lean
+/-- Finite-horizon size bias on the entire population history. -/
+theorem lintegral_spineZ_history [MeasurableSpace T] [MeasurableSingletonClass T]
+    {p : T → PMF (Pop T)} (hp : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) {z : Pop T} (hz : z ≠ 0)
+    (n : ℕ) (F : (Fin (n+1) → Pop T) → ℝ≥0∞) :
+    ∫⁻ ω, F (fun i => spineZ z i ω) ∂(htr.spineMeasure hp hz) =
+      ∫⁻ ω, ENNReal.ofReal (perronMartingale (gwZ z) r v n ω / ∑ t, (z t : ℝ)*v t) *
+        F (fun i => gwZ z i ω) ∂(gwMeasure p)
+```
+
+```lean
+/-- Under failure of the offspring log moment the marked population exceeds
+every fixed normalized reproductive value almost surely. -/
+theorem spineMeasure_exists_perronMartingale_gt [MeasurableSpace T] [MeasurableSingletonClass T]
+    {p : T → PMF (T → ℕ)} (hp : HasFirstMoment p) (hM : (offspringMean p).IsPrimitive)
+    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    (hL : ¬ HasLLogLMoment p) {z : T → ℕ} (hz : z ≠ 0) (K : ℝ) :
+    htr.spineMeasure hp hz
+      {ω | ∃ n, K < perronMartingale (spineZ z) r v n ω} = 1
+```
+
+```lean
+/-- Without the offspring log moment the Perron martingale limit vanishes
+almost surely, for every deterministic initial population. -/
+theorem perronLimit_ae_eq_zero_of_not_hasLLogLMoment {p : T → PMF (T → ℕ)} (hp : HasFirstMoment p)
+    (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (hL : ¬ HasLLogLMoment p)
+    (z : T → ℕ) : perronLimit (gwZ z) (gwFiltration T) (gwMeasure p) r v =ᵐ[gwMeasure p] 0
+```
+
+```lean
+/-- For a primitive supercritical process with a nonzero initial population,
+the log moment, nondegeneracy, preservation of mean reproductive value, and
+identification of the zero-limit mass with extinction are equivalent. -/
+theorem kesten_stigum_multitype_iff {p : T → PMF (T → ℕ)} (hp : HasFirstMoment p)
+    (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) {z : T → ℕ} (hz : z ≠ 0) :
+    let P
+```
+
+```lean
+/-- At index `m`, a parent produces the same number of children of both types.
+The extra factor `m + 1` puts the log moment at the harmonic-series threshold. -/
+def collapseLitter (m : ℕ) (_ : Fin 2) : ℕ
+```
+
+```lean
+/-- A two-type offspring law obtained by sampling a litter from `heavyIndexPMF`. -/
+noncomputable def collapseLaw (_ : Fin 2) : PMF (Fin 2 → ℕ)
+```
+
+```lean
+/-- For the symmetric two-type law the Perron root is twice the mean count of either type. -/
+noncomputable def collapsePerronRoot : ℝ
+```
+
+```lean
+/-- A primitive supercritical two-type law has a positive chance of survival from each type
+despite almost-sure collapse of normalized reproductive value from every initial population. -/
+theorem not_llogL_collapse_witness :
+    HasFirstMoment collapseLaw ∧ ¬ HasLLogLMoment collapseLaw ∧
+    (offspringMean collapseLaw).IsPrimitive ∧
+    (offspringMean collapseLaw).IsPerronTriple collapsePerronRoot 1 (fun _ => 1/2) ∧
+    1 < collapsePerronRoot ∧ (∀ s, extinctProb collapseLaw s < 1) ∧
+    ∀ z : Fin 2 → ℕ, perronLimit (gwZ z) (gwFiltration (Fin 2))
+      (gwMeasure collapseLaw) collapsePerronRoot 1 =ᵐ[gwMeasure collapseLaw] 0
+```
+
+
 ## `SOA/Selection/GaltonWatson.lean`
 
 
@@ -32417,6 +36768,15 @@ theorem ae_observerLimits_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
     (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z₀ : T → ℕ) :
     ∀ᵐ ω ∂(gwMeasure p), 0 < perronLimit (gwZ z₀) (gwFiltration T) (gwMeasure p) r v ω →
+      Trajectory.ObserverLimits (fun n t => (gwZ z₀ n ω t : ℝ)) r w
+```
+
+```lean
+/-- On surviving paths the observer type and age laws satisfy all four Perron limits. -/
+theorem ae_observerLimits_llogL_on_survival [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z₀ : T → ℕ) :
+    ∀ᵐ ω ∂(gwMeasure p), (∀ n, gwZ z₀ n ω ≠ 0) →
       Trajectory.ObserverLimits (fun n t => (gwZ z₀ n ω t : ℝ)) r w
 ```
 

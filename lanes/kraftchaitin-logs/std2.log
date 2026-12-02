@@ -1,1 +1,0 @@
-'SOA.Solomonoff.lowerSemicomputable_iff_standard' depends on axioms: [propext, Classical.choice, Quot.sound]

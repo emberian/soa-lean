@@ -55,6 +55,7 @@ Two distinct measure-theoretic and dynamical tensions arise when self-locating a
    the event of positive limiting Perron mass. `BoundedVarianceGW.ae_observerLimits` and
    `ae_observerLimits_llogL` give the discounted type law, the single-type and pooled age
    ratios, and the normalised age law on one common event of probability one.
+   `ae_observerLimits_llogL_on_survival` gives these same limits on surviving paths.
 
 ## References
 
@@ -1005,6 +1006,16 @@ theorem ae_observerLimits_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
       Trajectory.ObserverLimits (fun n t => (gwZ z₀ n ω t : ℝ)) r w :=
   ae_observerLimits_of_perron hr htr.left_pos (ae_tendsto_gwZ_perron_llogL hL hM htr hr z₀)
 
+/-- On surviving paths the observer type and age laws satisfy all four Perron limits. -/
+theorem ae_observerLimits_llogL_on_survival [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) (hM : (offspringMean p).IsPrimitive) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z₀ : T → ℕ) :
+    ∀ᵐ ω ∂(gwMeasure p), (∀ n, gwZ z₀ n ω ≠ 0) →
+      Trajectory.ObserverLimits (fun n t => (gwZ z₀ n ω t : ℝ)) r w := by
+  filter_upwards [ae_observerLimits_llogL hL hM htr hr z₀,
+    ae_iff_perronLimit_pos_survival hL hM htr hr z₀] with ω hobs hsurv hs
+  exact hobs (hsurv.mpr hs)
+
 end SamplePathTimeless
 
 /-! ### Concrete non-vacuity witnesses -/
@@ -1141,3 +1152,5 @@ end SOA.Selection
 #print axioms SOA.Selection.Example.line_metastable_limits_ne
 #print axioms SOA.Selection.Example.two_fib_dichotomy_witness
 #print axioms SOA.Selection.Example.heavy_samplePath_timeless_and_youngness_witness
+
+#print axioms SOA.Selection.ae_observerLimits_llogL_on_survival

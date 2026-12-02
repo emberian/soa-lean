@@ -1,2 +1,0 @@
-'SOA.Solomonoff.CondPrefixMachine.universal_optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.CondPrefixMachine.K_ofRequests_le' depends on axioms: [propext, Classical.choice, Quot.sound]

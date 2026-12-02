@@ -1,6 +1,6 @@
 # Architecture
 
-`SOA` is organized as an acyclic layered hierarchy of **149 Lean 4 modules** on top of Mathlib (`v4.36.0`) with package-wide `autoImplicit = false` (`lakefile.toml`), `0` `sorry`, `0` `native_decide`, `0` bare `import Mathlib`, `0` custom axioms, and a single zero-definition umbrella module [`SOA.lean`](SOA.lean).
+`SOA` is organized as an acyclic layered hierarchy of **165 Lean 4 modules** on top of Mathlib (`v4.36.0`) with package-wide `autoImplicit = false` (`lakefile.toml`), `0` `sorry`, `0` `native_decide`, `0` bare `import Mathlib`, `0` custom axioms, and a single zero-definition umbrella module [`SOA.lean`](SOA.lean).
 
 ## Dependency DAG
 
@@ -33,35 +33,37 @@ Layer 2 — Frontier Pillars & Literature Formalisations
                          (`SelectedBits`), finite-alphabet Joint AIXI (`JointAIXI`), finite-game
                          Nash (`Nash`), reflective oracles (`ReflectiveOracle/{Machine,
                          Completion,Sampling}`, `ReflectiveOracle`), multi-agent Grain of Truth
-                         & Kalai–Lehrer regret (`GrainOfTruth`, umbrella `Reflective`), and
-                         classical active-inference Markov blankets (`MarkovBlanket`,
+                         & Kalai–Lehrer regret (`GrainOfTruth`, `DiscountedGrainOfTruth`,
+                         umbrella `Reflective`), computable Logical Induction
+                         (`LogicalInduction/{Basic,Market,Inductor,Properties}`), and classical
+                         active-inference Markov blankets (`MarkovBlanket`,
                          `BlanketChronologicalBridge`)
   SOA/Bounded/**         Time-bounded MDL / epiplexity (`TimeBoundedMDL`), unified optimal
-                         Koppel sophistication & Bennett deterministic/probabilistic logical
-                         depth (`SophisticationDepth`), and CEGIS / speed-prior frontiers
-                         (`SporeFrontier`)
-  SOA/Quantum/**         Quantum instruments (`QuantumInstrument extends SelectiveInstrument`,
-                         `Bounded.Dist` ensembles, `Instrument`), shared qubit gates
-                         (`QubitGates`), Local/Noncontextual Friendliness (`LocalFriendliness`),
-                         QRF & Stinespring bulk-isometry indistinguishability (`SelfEvidence`),
-                         Euclidean Gaussian mean width (`GaussianMeanWidth`), CAR / Fock-space
-                         projectors & Malus's law (`FermionicFock`), Strassen tensor spectrum
-                         (`SpectralGeometry`), and Quantum Darwinism pointer decoherence +
-                         spectral record-price bridge (`QuantumDarwinism`)
+                         Koppel sophistication & Bennett logical depth (`SophisticationDepth`),
+                         high-sophistication diagonalization (`HighSophistication`), and CEGIS /
+                         speed-prior frontiers (`SporeFrontier`)
+  SOA/Quantum/**         Quantum instruments (`Instrument`), shared qubit gates (`QubitGates`),
+                         Local/Noncontextual Friendliness (`LocalFriendliness`), QRF &
+                         Stinespring bulk-isometry indistinguishability (`SelfEvidence`),
+                         native `CFC` quantum entropy, DPI, SSA & Holevo (`Entropy`,
+                         `RelativeEntropyDPI`), Euclidean Gaussian mean width
+                         (`GaussianMeanWidth`), CAR / Fock-space projectors (`FermionicFock`),
+                         Strassen tensor spectrum & Positivstellensatz (`SpectralGeometry`,
+                         `StrassenSpectrum`, `SupportFunctional`), and Quantum Darwinism
+                         decoherence + Zurek entropy curve (`QuantumDarwinism`,
+                         `DarwinismEntropy`)
   SOA/Papers/**          Literature formalisations (Armstrong, Bostrom, Briggs, Neal, De Se,
                          Olum, Grace, Sandberg, Mariven, Müller, Incubator, Autodidactic)
-  SOA/Embedded/**        Multi-observer emergent worlds, sharp zombie bounds, interactive public
-                         channels & refining-report dyadic agreement (`OntologicalWorld`),
-                         coordinate-free causal cones & Beauty/Sailor unification
-                         (`CausalSelfLocation`), and `EReal` Legendre–Fenchel Infra-Bayesian
-                         physicalism (`InfraPhysicalism`)
+  SOA/Embedded/**        Multi-observer emergent worlds (`OntologicalWorld`), coordinate-free
+                         causal cones (`CausalSelfLocation`), and static + dynamic
+                         Infra-Bayesianism (`InfraPhysicalism`, `InfraUpdating`, `InfraMDP`)
   SOA/Selection/**       Cosmological natural selection (`CosmologicalSelection*`), speed prior,
                          multitype Galton–Watson (`GaltonWatson/{Basic,KestenStigumL2,
-                         KestenStigumLLogL}`), and timeless/cutoff stochastic DAGs
-                         (`TimelessDAG`)
+                         KestenStigumLLogL,Extinction,Spine}`), and timeless/cutoff stochastic
+                         DAGs (`TimelessDAG`)
 
 Layer 3 — Umbrella
-  SOA.lean               Imports all 149 modules; defines nothing
+  SOA.lean               Imports all 165 modules; defines nothing
 ```
 
 ## Design & Proof-Engineering Invariants

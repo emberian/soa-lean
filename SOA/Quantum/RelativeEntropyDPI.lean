@@ -1,9 +1,6 @@
 import SOA.Quantum.Entropy
 import Mathlib.Analysis.Matrix.Order
-import Mathlib.LinearAlgebra.Matrix.Vec
-import Mathlib.Data.EReal.BigOperators
 import Mathlib.Analysis.SpecialFunctions.Complex.CircleAddChar
-import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 set_option autoImplicit false
 
@@ -39,6 +36,31 @@ theorem matrixFractional_tangent_le {Y : Matrix n n ℂ} (hY : Y.PosDef)
     Matrix.nonsing_inv_mul_cancel_left _ _ hi]
   abel
 
+omit [Fintype n] [DecidableEq n] in
+private theorem posDef_weightedSum {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (Y : α → Matrix n n ℂ) (hY : ∀ i, (Y i).PosDef) : (∑ i, p.pmf i • Y i).PosDef := by
+  classical
+  obtain ⟨i, hi⟩ := p.exists_pmf_pos
+  rw [← add_sum_erase _ _ (mem_univ i)]
+  exact ((hY i).smul hi).add_posSemidef (posSemidef_sum _ fun j _ => (hY j).posSemidef.smul (p.nonneg j))
+
+/-- Finite joint convexity of the matrix fractional function in the positive-semidefinite order. -/
+theorem matrixFractional_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (X : α → Matrix n k ℂ) (Y : α → Matrix n n ℂ) (hY : ∀ i, (Y i).PosDef) :
+    let x := ∑ i, p.pmf i • X i
+    let y := ∑ i, p.pmf i • Y i
+    xᴴ * y⁻¹ * x ≤ ∑ i, p.pmf i • ((X i)ᴴ * (Y i)⁻¹ * X i) := by
+  intro x y
+  have hs := posDef_weightedSum p Y hY
+  let W := y⁻¹ * x
+  have hw : y * W = x := Matrix.mul_nonsing_inv_cancel_left _ _ (y.isUnit_iff_isUnit_det.mp hs.isUnit)
+  calc
+    _ = xᴴ * W + Wᴴ * x - Wᴴ * y * W := by rw [Matrix.mul_assoc Wᴴ y, hw, add_sub_cancel_right, Matrix.mul_assoc]
+    _ = ∑ i, p.pmf i • ((X i)ᴴ * W + Wᴴ * X i - Wᴴ * Y i * W) := by
+      simp only [x, y, conjTranspose_sum, conjTranspose_smul, star_trivial, Matrix.mul_sum,
+        Matrix.sum_mul, Matrix.smul_mul, Matrix.mul_smul, smul_add, smul_sub, sum_sub_distrib, sum_add_distrib]
+    _ ≤ _ := sum_le_sum fun i _ => smul_le_smul_of_nonneg_left (matrixFractional_tangent_le (hY i) _ _) (p.nonneg i)
+
 /-- Kiefer's joint convexity of the matrix fractional function, in the
 positive-semidefinite order, for rectangular numerators. -/
 theorem matrixFractional_jointConvex {Y₁ Y₂ : Matrix n n ℂ} (h₁ : Y₁.PosDef)
@@ -47,25 +69,10 @@ theorem matrixFractional_jointConvex {Y₁ Y₂ : Matrix n n ℂ} (h₁ : Y₁.P
     let Y := t • Y₁ + u • Y₂
     let X := t • X₁ + u • X₂
     Xᴴ * Y⁻¹ * X ≤ t • (X₁ᴴ * Y₁⁻¹ * X₁) + u • (X₂ᴴ * Y₂⁻¹ * X₂) := by
-  intro Y X
-  have hY : Y.PosDef := by
-    rcases ht.eq_or_lt with h | h
-    · have h' : u = 1 := by linarith
-      simpa [Y, ← h, h'] using h₂
-    · exact (h₁.smul h).add_posSemidef (h₂.posSemidef.smul hu)
-  let W := Y⁻¹ * X
-  have hyw : Y * W = X := Matrix.mul_nonsing_inv_cancel_left _ _ (Y.isUnit_iff_isUnit_det.mp hY.isUnit)
-  have hlin : Xᴴ * W + Wᴴ * X - Wᴴ * Y * W =
-      t • (X₁ᴴ * W + Wᴴ * X₁ - Wᴴ * Y₁ * W) + u • (X₂ᴴ * W + Wᴴ * X₂ - Wᴴ * Y₂ * W) := by
-    simp only [X, Y, conjTranspose_add, conjTranspose_smul, star_trivial, Matrix.add_mul,
-      Matrix.mul_add, Matrix.smul_mul, Matrix.mul_smul, smul_add, smul_sub]
-    abel
-  rw [Matrix.mul_assoc]
-  change Xᴴ * W ≤ _
-  rw [show Xᴴ * W = Xᴴ * W + Wᴴ * X - Wᴴ * Y * W by
-    rw [Matrix.mul_assoc, hyw, add_sub_cancel_right], hlin]
-  exact add_le_add (smul_le_smul_of_nonneg_left (matrixFractional_tangent_le h₁ X₁ W) ht)
-    (smul_le_smul_of_nonneg_left (matrixFractional_tangent_le h₂ X₂ W) hu)
+  let p : Bounded.Dist Bool := ⟨fun b => if b then t else u, fun b => by cases b <;> assumption,
+    by simpa [Fintype.sum_bool] using htu⟩
+  simpa [p, Fintype.sum_bool] using matrixFractional_convexSum p
+    (fun b => if b then X₁ else X₂) (fun b => if b then Y₁ else Y₂) (fun b => by cases b <;> assumption)
 
 /-- The scalar relative-entropy remainder on a compact integration interval. -/
 theorem integral_relativeEntropy_remainder {u v : ℝ} (hu : 0 < u) (hv : 0 < v) :
@@ -265,15 +272,8 @@ theorem quantumRelEntropyReal_integral (ρ σ : DensityOp n) (hρ : ρ.mat.PosDe
   unfold kleinRemainder Real.logb
   field_simp [(Real.log_pos (by norm_num : (1:ℝ) < 2)).ne']
 private theorem posDef_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α)
-    (ρ : α → DensityOp n) (h : ∀ a, (ρ a).mat.PosDef) : (DensityOp.convexSum p ρ).mat.PosDef := by
-  classical
-  obtain ⟨i,hi⟩ : ∃ i, 0 < p.pmf i := by
-    by_contra! hn
-    have hz := sum_eq_zero fun i (_ : i ∈ Finset.univ) => (hn i).antisymm (p.nonneg i)
-    linarith [p.sum_eq_one]
-  change (∑ i, p.pmf i • (ρ i).mat).PosDef
-  rw [← add_sum_erase _ _ (mem_univ i)]
-  exact ((h i).smul hi).add_posSemidef (posSemidef_sum _ fun j _ => (ρ j).posSemidef.smul (p.nonneg j))
+    (ρ : α → DensityOp n) (h : ∀ a, (ρ a).mat.PosDef) : (DensityOp.convexSum p ρ).mat.PosDef :=
+  posDef_weightedSum p _ h
 
 private def differenceColumn (ρ σ : DensityOp n) : Matrix (n × n) Unit ℂ :=
   replicateCol Unit (ρ.mat - σ.mat).vec
@@ -300,22 +300,6 @@ private theorem column_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α)
   ext
   simp [differenceColumn, DensityOp.convexSum, Matrix.sum_apply, Finset.sum_sub_distrib, smul_sub]
 
-private theorem matrixFractional_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α)
-    (X : α → Matrix n k ℂ) (Y : α → Matrix n n ℂ) (hY : ∀ i, (Y i).PosDef)
-    (hs : (∑ i, p.pmf i • Y i).PosDef) :
-    let x := ∑ i, p.pmf i • X i
-    let y := ∑ i, p.pmf i • Y i
-    xᴴ * y⁻¹ * x ≤ ∑ i, p.pmf i • ((X i)ᴴ * (Y i)⁻¹ * X i) := by
-  intro x y
-  let W := y⁻¹ * x
-  have hw : y * W = x := Matrix.mul_nonsing_inv_cancel_left _ _ (y.isUnit_iff_isUnit_det.mp hs.isUnit)
-  calc
-    _ = xᴴ * W + Wᴴ * x - Wᴴ * y * W := by rw [Matrix.mul_assoc Wᴴ y, hw, add_sub_cancel_right, Matrix.mul_assoc]
-    _ = ∑ i, p.pmf i • ((X i)ᴴ * W + Wᴴ * X i - Wᴴ * Y i * W) := by
-      simp only [x, y, conjTranspose_sum, conjTranspose_smul, star_trivial, Matrix.mul_sum,
-        Matrix.sum_mul, Matrix.smul_mul, Matrix.mul_smul, smul_add, smul_sub, sum_sub_distrib, sum_add_distrib]
-    _ ≤ _ := sum_le_sum fun i _ => smul_le_smul_of_nonneg_left (matrixFractional_tangent_le (hY i) _ _) (p.nonneg i)
-
 /-- Finite joint convexity on positive-definite states. -/
 theorem quantumRelEntropyReal_jointConvex_posDef {α : Type*} [Fintype α] (p : Bounded.Dist α)
     (ρ σ : α → DensityOp n) (hρ : ∀ a, (ρ a).mat.PosDef) (hσ : ∀ a, (σ a).mat.PosDef) :
@@ -327,11 +311,9 @@ theorem quantumRelEntropyReal_jointConvex_posDef {α : Type*} [Fintype α] (p : 
   have ht := posDef_convexSum p σ hσ
   have hpoint (s : ℝ) (hs : s ∈ Set.Icc 0 1) :
       relativeEntropyQuadratic s r t ≤ ∑ a, p.pmf a * relativeEntropyQuadratic s (ρ a) (σ a) := by
-    have hmix := relativeEntropyKernel_posDef hs r t hr ht
-    rw [show relativeEntropyKernel s r t = _ from kernel_convexSum s p ρ σ] at hmix
     have h := matrixFractional_convexSum p (fun a => differenceColumn (ρ a) (σ a))
       (fun a => relativeEntropyKernel s (ρ a) (σ a))
-      (fun a => relativeEntropyKernel_posDef hs _ _ (hρ a) (hσ a)) hmix
+      (fun a => relativeEntropyKernel_posDef hs _ _ (hρ a) (hσ a))
     have hdiag := (Complex.nonneg_iff.mp ((Matrix.le_iff.mp h).diag_nonneg (i := ()))).1
     simp only [Matrix.sub_apply, Complex.sub_re, Matrix.sum_apply, Matrix.smul_apply,
       Complex.re_sum, Complex.smul_re, smul_eq_mul, sub_nonneg] at hdiag
@@ -479,21 +461,12 @@ private theorem depolarize_convexSum {α : Type*} [Fintype α] [Nonempty n] (p :
 
 private theorem support_convexSum_pairs {α : Type*} [Fintype α] (p : Bounded.Dist α)
     (ρ σ : α → DensityOp n) (hs : ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)) :
-    HasDominatedSupport (DensityOp.convexSum p ρ) (DensityOp.convexSum p σ) := by
-  rw [hasDominatedSupport_iff_mulVec]
-  intro v hv
-  simp only [DensityOp.convexSum, sum_mulVec, smul_mulVec]
-  apply sum_eq_zero
-  intro a _
-  rcases (p.nonneg a).eq_or_lt with h | h
-  · rw [← h, zero_smul]
-  · have ha := (hasDominatedSupport_iff_mulVec ..).mp (hasDominatedSupport_convexSum p σ h) v hv
-    rw [(hasDominatedSupport_iff_mulVec ..).mp (hs a h) v ha, smul_zero]
+    HasDominatedSupport (DensityOp.convexSum p ρ) (DensityOp.convexSum p σ) :=
+  (hasDominatedSupport_convexSum_left_iff ..).mpr fun a ha =>
+    le_trans (hasDominatedSupport_convexSum p σ ha) (hs a ha)
 
-private theorem exists_state_index (ρ : DensityOp n) : Nonempty n := by
-  by_contra! h
-  have ht := ρ.trace_eq_one
-  simp [Matrix.trace] at ht
+private theorem exists_state_index (ρ : DensityOp n) : Nonempty n :=
+  ρ.spectralDist.exists_pmf_pos.elim fun i _ => ⟨i⟩
 
 theorem quantumRelEntropyReal_jointConvex {α : Type*} [Fintype α] (p : Bounded.Dist α)
     (ρ σ : α → DensityOp n) (hs : ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)) :
@@ -525,22 +498,12 @@ theorem quantumRelEntropy_jointConvex {α : Type*} [Fintype α] (p : Bounded.Dis
       ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a) := by
   classical
   by_cases hs : ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)
-  · have h i : (p.pmf i : EReal) * quantumRelEntropy (ρ i) (σ i) =
-        ((p.pmf i * quantumRelEntropyReal (ρ i) (σ i) : ℝ) : EReal) := by
-      rcases (p.nonneg i).eq_or_lt with h | h
-      · simp [← h]
-      · simp [quantumRelEntropy, hs i h]
-    simp_rw [h]
-    rw [← EReal.coe_finsetSum, quantumRelEntropy, ite_eq_left (support_convexSum_pairs p ρ σ hs), EReal.coe_le_coe_iff]
+  · rw [sum_quantumRelEntropy_of_supported p ρ σ hs, quantumRelEntropy,
+      ite_eq_left (support_convexSum_pairs p ρ σ hs), EReal.coe_le_coe_iff]
     exact quantumRelEntropyReal_jointConvex p ρ σ hs
-  · push Not at hs
-    obtain ⟨i,hi,hn⟩ := hs
-    have ht : (p.pmf i : EReal) * quantumRelEntropy (ρ i) (σ i) = ⊤ := by
-      simp [quantumRelEntropy, hn, EReal.coe_mul_top_of_pos hi]
-    apply le_trans le_top
-    rw [← ht]
-    exact single_le_sum (f := fun a => (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a))
-      (fun a _ => mul_nonneg (EReal.coe_nonneg.mpr (p.nonneg a)) (quantumRelEntropy_nonneg _ _)) (mem_univ i)
+  · rw [sum_quantumRelEntropy_of_not_supported p ρ σ hs]
+    exact le_top
+
 /-- Uniform law on a finite nonempty label space. -/
 def uniformLaw (α : Type*) [Fintype α] [Nonempty α] : Bounded.Dist α where
   pmf _ := (Fintype.card α : ℝ)⁻¹
@@ -646,6 +609,11 @@ theorem quantumRelEntropy_partialTraceRight_le (ρ σ : DensityOp (n × k)) :
       ← EReal.coe_mul, ← EReal.coe_finsetSum, ← sum_mul, p.sum_eq_one, one_mul] at h
     simpa only [quantumRelEntropy, hs, ite_true] using h
   · simp [quantumRelEntropy, hs]
+
+theorem quantumRelEntropy_partialTraceLeft_le (ρ σ : DensityOp (n × k)) :
+    quantumRelEntropy ρ.partialTraceLeft σ.partialTraceLeft ≤ quantumRelEntropy ρ σ :=
+  (quantumRelEntropy_partialTraceRight_le (ρ.reindex (Equiv.prodComm n k)) (σ.reindex _)).trans_eq
+    (quantumRelEntropy_reindex ρ σ _)
 
 theorem coe_quantumMutualInfo (ρ : DensityOp (n × k)) :
     (quantumMutualInfo ρ : EReal) = quantumRelEntropy ρ (ρ.partialTraceRight.kronecker ρ.partialTraceLeft) := by
@@ -761,19 +729,21 @@ private theorem quantumRelEntropy_diagonalDist_le (ρ σ : DensityOp n) :
   rw [← trace_copyBasis, ← trace_copyBasis]
   exact (quantumRelEntropy_partialTraceRight_le _ _).trans_eq (quantumRelEntropy_conjIsometry _ _ _ _)
 
-private theorem klDiv2_le_diagonal_relativeEntropy (p q : Bounded.Dist n) :
-    (Bounded.klDiv2 p q.pmf : EReal) ≤ quantumRelEntropy (diagState p) (diagState q) := by
-  classical
-  by_cases h : HasDominatedSupport (diagState p) (diagState q)
-  · have hs := (hasDominatedSupport_diagState_iff ..).mp h
-    rw [diagonalDist_diagState] at hs
+open Classical in
+/-- Diagonal states realize classical relative entropy, including infinity on unsupported outcomes. -/
+theorem quantumRelEntropy_diagState (p q : Bounded.Dist n) :
+    quantumRelEntropy (diagState p) (diagState q) =
+      if ∀ i, q.pmf i = 0 → p.pmf i = 0 then (Bounded.klDiv2 p q.pmf : EReal) else ⊤ := by
+  rw [quantumRelEntropy]
+  simp only [hasDominatedSupport_diagState_iff, diagonalDist_diagState]
+  split_ifs with hs
+  · apply congrArg ((↑) : ℝ → EReal)
     have hm := Bounded.crossEntropy_eq_shannon_add_kl p (Q := q.pmf) (fun i hi =>
       lt_of_le_of_ne (q.nonneg i) (fun hz => hi.ne' (hs i hz.symm)))
     simp only [Bounded.crossEntropy, mul_neg, sum_neg_distrib] at hm
-    simp only [quantumRelEntropy, h, ite_true, EReal.coe_le_coe_iff, quantumRelEntropyReal,
-      vonNeumannEntropy_diagState, trace_mul_cfc_diagState, diagonalDist_diagState]
+    rw [quantumRelEntropyReal, vonNeumannEntropy_diagState, trace_mul_cfc_diagState, diagonalDist_diagState]
     linarith
-  · simp [quantumRelEntropy, h]
+  · rfl
 
 private theorem bornDist_computationalBasis (ρ : DensityOp n) :
     bornDist ρ POVM.computationalBasis = ρ.diagonalDist := by
@@ -796,11 +766,52 @@ theorem quantumRelEntropy_bornDist_le {α : Type*} [Fintype α] [DecidableEq α]
   exact (quantumRelEntropy_diagonalDist_le _ _).trans
     ((quantumRelEntropy_partialTraceRight_le _ _).trans_eq (quantumRelEntropy_conjIsometry _ _ _ _))
 
-/-- Classical outcome KL is bounded by the input quantum relative entropy. -/
-theorem quantumRelEntropy_measurement_le {α : Type*} [Fintype α] [DecidableEq α]
-    (ρ σ : DensityOp n) (E : POVM n α) :
-    (Bounded.klDiv2 (bornDist ρ E) (bornDist σ E).pmf : EReal) ≤ quantumRelEntropy ρ σ :=
-  (klDiv2_le_diagonal_relativeEntropy _ _).trans (quantumRelEntropy_bornDist_le ρ σ E)
+/-- A measurement preserves support domination and bounds the finite classical outcome divergence. -/
+theorem klDiv2_bornDist_le_quantumRelEntropyReal {α : Type*} [Fintype α] (ρ σ : DensityOp n)
+    (hs : HasDominatedSupport ρ σ) (E : POVM n α) :
+    (∀ a, bornProb σ E a = 0 → bornProb ρ E a = 0) ∧
+      Bounded.klDiv2 (bornDist ρ E) (bornDist σ E).pmf ≤ quantumRelEntropyReal ρ σ := by
+  classical
+  have h := quantumRelEntropy_bornDist_le ρ σ E
+  rw [quantumRelEntropy_diagState, quantumRelEntropy, ite_eq_left hs] at h
+  split_ifs at h with hout
+  · exact ⟨hout, EReal.coe_le_coe_iff.mp h⟩
+  · exact ((EReal.coe_lt_top _).not_ge h).elim
+
+/-- Measuring the right register alone gives the probabilities of its reduced state. -/
+theorem bornProb_liftRight_eq_partialTraceLeft {α : Type*} [Fintype α] (ρ : DensityOp (n × k))
+    (E : POVM k α) (a : α) : bornProb ρ (E.liftRight n) a = bornProb ρ.partialTraceLeft E a := by
+  let e := Equiv.prodComm k n
+  rw [DensityOp.partialTraceLeft, ← bornProb_liftLeft_eq_partialTraceRight]
+  let M := (1 : Matrix n n ℂ) ⊗ₖ E a
+  have hm : M.submatrix e e = E a ⊗ₖ (1 : Matrix n n ℂ) := by
+    ext i j
+    exact mul_comm _ _
+  change (ρ.mat * M).trace.re = (ρ.mat.submatrix e e * (E a ⊗ₖ 1)).trace.re
+  rw [← hm, submatrix_mul_equiv]
+  exact congrArg Complex.re (e.sum_comp (fun i => (ρ.mat * M) i i)).symm
+
+/-- Classical mutual information after arbitrary independent local measurements
+is bounded by the mutual information of the input bipartite state. -/
+theorem mutualInfo2_bornDist_kronecker_le_quantumMutualInfo {α β : Type*} [Fintype α] [Fintype β]
+    (ρ : DensityOp (n × k)) (EA : POVM n α) (EB : POVM k β) :
+    Bounded.mutualInfo2 (bornDist ρ (EA.kronecker EB)) ≤ quantumMutualInfo ρ := by
+  let P := bornDist ρ (EA.kronecker EB)
+  have hl a : Bounded.fstMarginal P a = bornProb ρ.partialTraceRight EA a := by
+    rw [← bornProb_liftLeft_eq_partialTraceRight]
+    simp only [P, Bounded.fstMarginal, bornDist, bornProb, POVM.kronecker, ← Complex.re_sum,
+      ← Matrix.trace_sum, ← Finset.mul_sum, ← kronecker_sum, EB.sum_eq_one, POVM.liftLeft]
+  have hr b : Bounded.sndMarginal P b = bornProb ρ.partialTraceLeft EB b := by
+    rw [← bornProb_liftRight_eq_partialTraceLeft]
+    simp only [P, Bounded.sndMarginal, bornDist, bornProb, POVM.kronecker, ← Complex.re_sum,
+      ← Matrix.trace_sum, ← Finset.mul_sum, ← sum_kronecker, EA.sum_eq_one, POVM.liftRight]
+  have hprod : P.prodMarginal = bornDist (ρ.partialTraceRight.kronecker ρ.partialTraceLeft) (EA.kronecker EB) := by
+    apply Bounded.Dist.ext
+    rintro ⟨a,b⟩
+    exact (congrArg₂ (· * ·) (hl a) (hr b)).trans (bornProb_productState ..).symm
+  change Bounded.klDiv2 P P.prodMarginal.pmf ≤ _
+  rw [hprod, quantumMutualInfo_eq_relEntropy]
+  exact (klDiv2_bornDist_le_quantumRelEntropyReal _ _ (hasDominatedSupport_kronecker_marginals ρ) _).2
 
 /-- Joint law of the preparation label and the measurement outcome. -/
 def ensembleOutcomeDist {α β : Type*} [Fintype α] [Fintype β] (p : Bounded.Dist α)
@@ -831,20 +842,26 @@ private theorem mutualInfo_ensembleOutcomeDist {α β : Type*} [Fintype α] [Fin
   · simp [D, ensembleOutcomeDist, bornDist, mul_div_mul_left _ _ h, mul_assoc]
 
 /-- Holevo's bound in bits, for any finite ensemble and any finite POVM. -/
-theorem holevo_bound {α β : Type*} [Fintype α] [Fintype β] [DecidableEq β]
+theorem holevo_bound {α β : Type*} [Fintype α] [Fintype β]
     (p : Bounded.Dist α) (ρ : α → DensityOp n) (E : POVM n β) :
     Bounded.mutualInfo2 (ensembleOutcomeDist p ρ E) ≤
       vonNeumannEntropy (DensityOp.convexSum p ρ) - ∑ a, p.pmf a * vonNeumannEntropy (ρ a) := by
   classical
-  rw [mutualInfo_ensembleOutcomeDist, donald_identity, sum_filter]
+  rw [mutualInfo_ensembleOutcomeDist, holevoChi_eq_sum_relEntropy, sum_filter]
   apply sum_le_sum
   intro a _
   rcases (p.nonneg a).eq_or_lt with h | h
   · simp [← h]
   · rw [ite_eq_left h]
     apply mul_le_mul_of_nonneg_left _ h.le
-    have H := quantumRelEntropy_measurement_le (ρ a) (DensityOp.convexSum p ρ) E
-    simpa only [quantumRelEntropy, hasDominatedSupport_convexSum p ρ h, ite_true, EReal.coe_le_coe_iff] using H
+    exact (klDiv2_bornDist_le_quantumRelEntropyReal _ _ (hasDominatedSupport_convexSum p ρ h) E).2
+
+/-- Measuring the quantum register of a classical–quantum state obeys Holevo's bound. -/
+theorem holevo_bound_cqState {α β : Type*} [Fintype α] [DecidableEq α] [Fintype β]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) (E : POVM n β) :
+    Bounded.mutualInfo2 (ensembleOutcomeDist p ρ E) ≤ quantumMutualInfo (cqState p ρ) := by
+  rw [quantumMutualInfo_cqState]
+  exact holevo_bound p ρ E
 
 
 end
@@ -869,5 +886,10 @@ end SOA.Quantum
 #print axioms SOA.Quantum.QuantumInstrument.applyState_mat
 #print axioms SOA.Quantum.QuantumInstrument.quantumRelEntropy_applyState_le
 #print axioms SOA.Quantum.quantumRelEntropy_bornDist_le
-#print axioms SOA.Quantum.quantumRelEntropy_measurement_le
+#print axioms SOA.Quantum.quantumRelEntropy_diagState
+#print axioms SOA.Quantum.klDiv2_bornDist_le_quantumRelEntropyReal
+#print axioms SOA.Quantum.mutualInfo2_bornDist_kronecker_le_quantumMutualInfo
 #print axioms SOA.Quantum.holevo_bound
+#print axioms SOA.Quantum.matrixFractional_convexSum
+#print axioms SOA.Quantum.quantumRelEntropy_partialTraceLeft_le
+#print axioms SOA.Quantum.holevo_bound_cqState

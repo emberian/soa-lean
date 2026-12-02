@@ -1,5 +1,0 @@
-'SOA.Solomonoff.PrefixMachine.Optimal.KP_pair_le' depends on axioms: [propext, Classical.choice, Quot.sound]
-'SOA.Solomonoff.PrefixMachine.Optimal.exists_condPrefixMachine' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'SOA.Solomonoff.symmetry_of_information' depends on axioms: [propext, Classical.choice, Quot.sound]

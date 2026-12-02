@@ -18,7 +18,7 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Tauto
 import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Tactic
-import SOA.Bounded.SophisticationDepth
+import SOA.Bounded.HighSophistication
 
 set_option autoImplicit false
 
@@ -1568,6 +1568,19 @@ theorem eventually_maxVariety_low_graphModel_soph_fraction_gt
     (fun N G => soph M V c (encodeGraph G) (graphWords N) ≤ N.size + 2 * N.size.size + C_model)
     (fun N => hfrac d c hc N)
 
+/-- There is a labeled simple graph whose edge word has high unrestricted
+sophistication and a finite upper bound even for total fixed-order graph models. -/
+theorem exists_high_sophistication_encodeGraph {M : PrefixMachine Code} (hM : M.Optimal)
+    {V : PrefixMachine (List Bool)} (hV : V.Optimal) :
+    ∃ a C₀ C₁ : ℕ, ∀ c m : ℕ, a ≤ c → ∃ G : SimpleGraph (Fin m),
+      (m.choose 2 : ℕ∞) ≤ soph M V c (encodeGraph G) + (6 * (m.choose 2).size + c + C₀ : ℕ) ∧
+      soph M V c (encodeGraph G) (graphWords m) ≤ (m.choose 2 + C₁ : ℕ) := by
+  obtain ⟨a,C₀,C₁,h⟩ := exists_high_soph_with_output_set hM hV
+  refine ⟨a,C₀,C₁,fun c m hc => ?_⟩
+  obtain ⟨x,hlen,hlo,hhi⟩ := h c (m.choose 2) hc
+  obtain ⟨G,rfl⟩ := surjective_encodeGraph m x hlen
+  exact ⟨G,hlo,hhi _ (mem_graphWords.mpr hlen)⟩
+
 end GraphComplexityAndSophistication
 
 end SOA.Papers.Autodidactic
@@ -1585,3 +1598,5 @@ end SOA.Papers.Autodidactic
 #print axioms SOA.Papers.Autodidactic.not_isTotalGraphModel_id
 #print axioms SOA.Papers.Autodidactic.unbounded_KP_of_isTotalGraphModel
 #print axioms SOA.Papers.Autodidactic.eventually_maxVariety_low_graphModel_soph_fraction_gt
+
+#print axioms SOA.Papers.Autodidactic.exists_high_sophistication_encodeGraph

@@ -2,7 +2,7 @@ import SOA.Quantum.SelfEvidence
 import Mathlib.Analysis.Matrix.HermitianFunctionalCalculus
 import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import Mathlib.Analysis.Convex.DoublyStochasticMatrix
-import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Pi
+import Mathlib.Data.EReal.BigOperators
 
 set_option autoImplicit false
 
@@ -11,6 +11,14 @@ set_option autoImplicit false
 All entropies are in bits. The finite trace expression for relative entropy is
 extended by infinity when the second state vanishes on part of the first state's support.
 -/
+
+open Finset in
+/-- A finite probability law puts positive mass on at least one outcome. -/
+theorem SOA.Bounded.Dist.exists_pmf_pos {α : Type*} [Fintype α] (p : SOA.Bounded.Dist α) :
+    ∃ i, 0 < p.pmf i := by
+  by_contra! h
+  have hz := sum_eq_zero fun i (_ : i ∈ univ) => (h i).antisymm (p.nonneg i)
+  exact one_ne_zero (p.sum_eq_one.symm.trans hz)
 
 namespace SOA.Quantum
 
@@ -73,11 +81,8 @@ theorem vonNeumannEntropy_nonneg (ρ : DensityOp n) : 0 ≤ vonNeumannEntropy ρ
 theorem vonNeumannEntropy_le_logb_card (ρ : DensityOp n) :
     vonNeumannEntropy ρ ≤ Real.logb 2 (Fintype.card n) := by
   let p := ρ.spectralDist
-  have hn : (0 : ℝ) < Fintype.card n := by
-    rcases isEmpty_or_nonempty n with h | h
-    · have := p.sum_eq_one
-      simp at this
-    · exact_mod_cast Fintype.card_pos
+  have : Nonempty n := p.exists_pmf_pos.elim fun i _ => ⟨i⟩
+  have hn : (0 : ℝ) < Fintype.card n := by exact_mod_cast Fintype.card_pos
   have h := Bounded.shannonEntropy_le_crossEntropy p (Q := fun _ => (Fintype.card n : ℝ)⁻¹)
     (fun _ => (inv_pos.mpr hn).le) (by simp [hn.ne']) (fun _ _ => inv_pos.mpr hn)
   rw [vonNeumannEntropy_eq_sum_eigenvalues]
@@ -93,9 +98,10 @@ def HasDominatedSupport (ρ σ : DensityOp n) : Prop :=
 def quantumRelEntropyReal (ρ σ : DensityOp n) : ℝ :=
   -vonNeumannEntropy ρ - (ρ.mat * cfc (Real.logb 2) σ.mat).trace.re
 
+open Classical in
 /-- Umegaki relative entropy with its value on singular pairs. -/
-def quantumRelEntropy (ρ σ : DensityOp n) : EReal := by
-  classical exact if HasDominatedSupport ρ σ then (quantumRelEntropyReal ρ σ : EReal) else ⊤
+def quantumRelEntropy (ρ σ : DensityOp n) : EReal :=
+  if HasDominatedSupport ρ σ then (quantumRelEntropyReal ρ σ : EReal) else ⊤
 
 theorem quantumRelEntropy_eq_top_iff (ρ σ : DensityOp n) :
     quantumRelEntropy ρ σ = ⊤ ↔ ¬ HasDominatedSupport ρ σ := by
@@ -174,19 +180,15 @@ theorem trace_cfc_diagonal_re (d : n → ℝ) (f : ℝ → ℝ) :
   exact trace_cfc_diagonal_re _ _
 
 
-private def relabelMatrix (e : n ≃ m) : Matrix m n ℂ :=
-  (1 : Matrix n n ℂ).submatrix e.symm (Equiv.refl n)
-
-omit [DecidableEq m] in
-private theorem relabelMatrix_isometry (e : n ≃ m) : (relabelMatrix e)ᴴ * relabelMatrix e = 1 := by
-  simp [relabelMatrix, conjTranspose_submatrix]
-
 private theorem reindex_eq_conjIsometry (ρ : DensityOp n) (e : n ≃ m) :
-    ρ.reindex e = ρ.conjIsometry (relabelMatrix e) (relabelMatrix_isometry e) := by
+    ρ.reindex e = ρ.conjIsometry (DensityOp.basisInclusion e.toEmbedding)
+      (DensityOp.basisInclusion_isometry _) := by
   apply DensityOp.ext
-  change ρ.mat.submatrix _ _ = relabelMatrix e * ρ.mat * (relabelMatrix e)ᴴ
-  simp only [relabelMatrix, conjTranspose_submatrix, conjTranspose_one, one_submatrix_mul,
-    mul_submatrix_one, submatrix_submatrix]
+  have hv : DensityOp.basisInclusion e.toEmbedding = (DensityOp.basisInclusion e.symm.toEmbedding)ᴴ := by
+    ext i j
+    simp [DensityOp.basisInclusion, Matrix.one_apply, conjTranspose_apply, e.eq_symm_apply, eq_comm]
+  change _ = DensityOp.basisInclusion e.toEmbedding * ρ.mat * (DensityOp.basisInclusion e.toEmbedding)ᴴ
+  rw [hv, conjTranspose_conjTranspose, DensityOp.basisInclusion_compress]
   rfl
 
 @[simp] theorem vonNeumannEntropy_reindex (ρ : DensityOp n) (e : n ≃ m) :
@@ -256,24 +258,31 @@ theorem vonNeumannEntropy_of_diagonalization (ρ : DensityOp n) (p : Bounded.Dis
   have he : ρ = (diagState p).conjIsometry V hv := DensityOp.ext h
   rw [he, vonNeumannEntropy_conjIsometry, vonNeumannEntropy_diagState, shannonEntropy_eq_sum_eta2]
 
+/-- Product probability distribution. -/
+def independentDist {a b : Type*} [Fintype a] [Fintype b] (p : Bounded.Dist a)
+    (q : Bounded.Dist b) : Bounded.Dist (a × b) where
+  pmf x := p.pmf x.1 * q.pmf x.2
+  nonneg x := mul_nonneg (p.nonneg _) (q.nonneg _)
+  sum_eq_one := by simp [Fintype.sum_prod_type, ← Finset.mul_sum, q.sum_eq_one, p.sum_eq_one]
+
+theorem diagState_independentDist (p : Bounded.Dist m) (q : Bounded.Dist k) :
+    diagState (independentDist p q) = (diagState p).kronecker (diagState q) := by
+  apply DensityOp.ext
+  simp [diagState, DensityOp.kronecker, diagonal_kronecker_diagonal, independentDist, Complex.ofReal_mul]
+
 theorem vonNeumannEntropy_kronecker (ρ : DensityOp n) (σ : DensityOp m) :
     vonNeumannEntropy (ρ.kronecker σ) = vonNeumannEntropy ρ + vonNeumannEntropy σ := by
   let d := ρ.spectralDist
   let e := σ.spectralDist
-  let p : Bounded.Dist (n × m) :=
-    ⟨fun x => d.pmf x.1 * e.pmf x.2, fun x => mul_nonneg (d.nonneg _) (e.nonneg _),
-      by simp only [Fintype.sum_prod_type, ← Finset.mul_sum, e.sum_eq_one, mul_one, d.sum_eq_one]⟩
+  let p := independentDist d e
   let U : Matrix n n ℂ := ρ.isHermitian.eigenvectorUnitary
   let V : Matrix m m ℂ := σ.isHermitian.eigenvectorUnitary
   have hU : Uᴴ * U = 1 := Unitary.coe_star_mul_self _
   have hV : Vᴴ * V = 1 := Unitary.coe_star_mul_self _
   have hv : (U ⊗ₖ V)ᴴ * (U ⊗ₖ V) = 1 := by
     rw [conjTranspose_kronecker, ← mul_kronecker_mul, hU, hV, one_kronecker_one]
-  have hd : (diagState p).mat = (diagState d).mat ⊗ₖ (diagState e).mat := by
-    simp only [diagState, diagonal_kronecker_diagonal]
-    congr 1
-    funext i
-    exact Complex.ofReal_mul _ _
+  have hd : (diagState p).mat = (diagState d).mat ⊗ₖ (diagState e).mat :=
+    congrArg DensityOp.mat (diagState_independentDist d e)
   have hr : ρ.mat = U * (diagState d).mat * Uᴴ := ρ.isHermitian.spectral_theorem
   have hs : σ.mat = V * (diagState e).mat * Vᴴ := σ.isHermitian.spectral_theorem
   rw [vonNeumannEntropy_of_diagonalization (ρ.kronecker σ) p (U ⊗ₖ V) hv (by
@@ -517,28 +526,93 @@ theorem hasDominatedSupport_convexSum {α : Type*} [Fintype α] (p : Bounded.Dis
   exact (mul_eq_zero.mp ((sum_eq_zero_iff_of_nonneg (fun i _ => hn i)).mp hz a (mem_univ a))).resolve_left
     (Complex.ofReal_ne_zero.mpr ha.ne')
 
+/-- The mixture is supported on the reference precisely when every occupied component is. -/
+theorem hasDominatedSupport_convexSum_left_iff {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ : α → DensityOp n) (ω : DensityOp n) :
+    HasDominatedSupport (DensityOp.convexSum p ρ) ω ↔ ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) ω := by
+  constructor
+  · intro hs a ha
+    exact le_trans hs (hasDominatedSupport_convexSum p ρ ha)
+  · intro hs
+    rw [hasDominatedSupport_iff_mulVec]
+    intro v hv
+    simp only [DensityOp.convexSum, sum_mulVec, smul_mulVec]
+    apply sum_eq_zero
+    intro a _
+    rcases (p.nonneg a).eq_or_lt with h | h
+    · simp [← h]
+    · rw [(hasDominatedSupport_iff_mulVec ..).mp (hs a h) v hv, smul_zero]
+
+private theorem mean_relEntropyReal {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ : α → DensityOp n) (ω : DensityOp n) :
+    ∑ a, p.pmf a * quantumRelEntropyReal (ρ a) ω =
+      -(∑ a, p.pmf a * vonNeumannEntropy (ρ a)) -
+        ((DensityOp.convexSum p ρ).mat * cfc (Real.logb 2) ω.mat).trace.re := by
+  simp [quantumRelEntropyReal, DensityOp.convexSum, mul_sub, Finset.sum_mul, Complex.re_sum,
+    sum_sub_distrib, sum_neg_distrib]
+
 /-- The ensemble entropy gain equals its mean relative entropy to the mixture. -/
-theorem donald_identity {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n) :
+theorem holevoChi_eq_sum_relEntropy {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n) :
     vonNeumannEntropy (DensityOp.convexSum p ρ) - ∑ a, p.pmf a * vonNeumannEntropy (ρ a) =
       ∑ a with 0 < p.pmf a, p.pmf a * quantumRelEntropyReal (ρ a) (DensityOp.convexSum p ρ) := by
   classical
-  let σ := DensityOp.convexSum p ρ
-  have hsum : (∑ a with 0 < p.pmf a, p.pmf a * quantumRelEntropyReal (ρ a) σ) =
-      ∑ a, p.pmf a * quantumRelEntropyReal (ρ a) σ :=
-    sum_filter_of_ne fun a _ h => lt_of_le_of_ne (p.nonneg _) (fun he => h (by simp [← he]))
-  have htrace : (∑ a, p.pmf a * ((ρ a).mat * cfc (Real.logb 2) σ.mat).trace.re) =
-      -vonNeumannEntropy σ := by
-    rw [← trace_mul_log_self σ]
-    change _ = ((∑ a, p.pmf a • (ρ a).mat) * _).trace.re
-    simp [Finset.sum_mul, Complex.re_sum]
-  change vonNeumannEntropy σ - _ = _
-  rw [hsum]
-  simp only [quantumRelEntropyReal, mul_sub, mul_neg, sum_sub_distrib, sum_neg_distrib, htrace]
+  rw [sum_filter_of_ne (fun a _ h => lt_of_le_of_ne (p.nonneg a) (fun he => h (by simp [← he]))),
+    mean_relEntropyReal, trace_mul_log_self]
   ring
+
+/-- The weighted extended-real sum reduces to the trace formula on occupied, supported pairs. -/
+theorem sum_quantumRelEntropy_of_supported {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ σ : α → DensityOp n) (hs : ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)) :
+    ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a) =
+      ((∑ a, p.pmf a * quantumRelEntropyReal (ρ a) (σ a) : ℝ) : EReal) := by
+  rw [EReal.coe_finsetSum]
+  apply sum_congr rfl
+  intro a _
+  rcases (p.nonneg a).eq_or_lt with h | h
+  · simp [← h]
+  · simp [quantumRelEntropy, hs a h]
+
+/-- One occupied, unsupported component makes the extended-real mean infinite. -/
+theorem sum_quantumRelEntropy_of_not_supported {α : Type*} [Fintype α] (p : Bounded.Dist α)
+    (ρ σ : α → DensityOp n) (hs : ¬ ∀ a, 0 < p.pmf a → HasDominatedSupport (ρ a) (σ a)) :
+    ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a) = ⊤ := by
+  push Not at hs
+  obtain ⟨a,ha,h⟩ := hs
+  apply top_unique
+  have ht : (p.pmf a : EReal) * quantumRelEntropy (ρ a) (σ a) = ⊤ := by
+    simp [quantumRelEntropy, h, EReal.coe_mul_top_of_pos ha]
+  rw [← ht]
+  exact single_le_sum (fun i _ => mul_nonneg (EReal.coe_nonneg.mpr (p.nonneg i)) (quantumRelEntropy_nonneg _ _))
+    (mem_univ a)
+
+/-- Donald's identity for an arbitrary reference state, including infinite relative entropies. -/
+theorem donald_identity {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n) (ω : DensityOp n) :
+    ∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) ω =
+      (∑ a, (p.pmf a : EReal) * quantumRelEntropy (ρ a) (DensityOp.convexSum p ρ)) +
+        quantumRelEntropy (DensityOp.convexSum p ρ) ω := by
+  rw [sum_quantumRelEntropy_of_supported p ρ _ (fun _ ha => hasDominatedSupport_convexSum p ρ ha)]
+  by_cases hs : HasDominatedSupport (DensityOp.convexSum p ρ) ω
+  · rw [sum_quantumRelEntropy_of_supported p ρ _ ((hasDominatedSupport_convexSum_left_iff ..).mp hs)]
+    rw [quantumRelEntropy, ite_eq_left hs, ← EReal.coe_add, EReal.coe_eq_coe_iff,
+      mean_relEntropyReal, mean_relEntropyReal, trace_mul_log_self, quantumRelEntropyReal]
+    ring
+  · rw [sum_quantumRelEntropy_of_not_supported p ρ _ (mt (hasDominatedSupport_convexSum_left_iff ..).mpr hs)]
+    simp only [quantumRelEntropy, hs, ite_false, EReal.coe_add_top]
+
+/-- Donald's identity in real values when the average state is supported on the reference. -/
+theorem donald_identity_real {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n)
+    (ω : DensityOp n) (hs : HasDominatedSupport (DensityOp.convexSum p ρ) ω) :
+    ∑ a, p.pmf a * quantumRelEntropyReal (ρ a) ω =
+      (∑ a, p.pmf a * quantumRelEntropyReal (ρ a) (DensityOp.convexSum p ρ)) +
+        quantumRelEntropyReal (DensityOp.convexSum p ρ) ω := by
+  have h := donald_identity p ρ ω
+  rw [sum_quantumRelEntropy_of_supported p ρ _ ((hasDominatedSupport_convexSum_left_iff ..).mp hs),
+    sum_quantumRelEntropy_of_supported p ρ _ (fun _ ha => hasDominatedSupport_convexSum p ρ ha)] at h
+  simpa only [quantumRelEntropy, hs, ite_true, ← EReal.coe_add, EReal.coe_eq_coe_iff] using h
 
 theorem vonNeumannEntropy_concave {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp n) :
     (∑ a, p.pmf a * vonNeumannEntropy (ρ a)) ≤ vonNeumannEntropy (DensityOp.convexSum p ρ) := by
-  rw [← sub_nonneg, donald_identity]
+  rw [← sub_nonneg, holevoChi_eq_sum_relEntropy]
   exact sum_nonneg fun a ha => mul_nonneg (p.nonneg a)
     (quantumRelEntropyReal_nonneg _ _ (hasDominatedSupport_convexSum p ρ (mem_filter.mp ha).2))
 
@@ -662,18 +736,6 @@ theorem DensityOp.toEigenbasis_eq_diagState (ρ : DensityOp n) :
     ρ.conjIsometry (ρ.isHermitian.eigenvectorUnitary : Matrix n n ℂ)ᴴ (by simp) = diagState ρ.spectralDist := by
   apply DensityOp.ext
   exact ρ.isHermitian.conjStarAlgAut_star_eigenvectorUnitary
-
-/-- Product probability distribution. -/
-def independentDist {a b : Type*} [Fintype a] [Fintype b] (p : Bounded.Dist a)
-    (q : Bounded.Dist b) : Bounded.Dist (a × b) where
-  pmf x := p.pmf x.1 * q.pmf x.2
-  nonneg x := mul_nonneg (p.nonneg _) (q.nonneg _)
-  sum_eq_one := by simp [Fintype.sum_prod_type, ← Finset.mul_sum, q.sum_eq_one, p.sum_eq_one]
-
-theorem diagState_independentDist (p : Bounded.Dist m) (q : Bounded.Dist k) :
-    diagState (independentDist p q) = (diagState p).kronecker (diagState q) := by
-  apply DensityOp.ext
-  simp [diagState, DensityOp.kronecker, diagonal_kronecker_diagonal, independentDist, Complex.ofReal_mul]
 
 theorem partialTraceRight_local_conjugation (M : Matrix (m × k) (m × k) ℂ) (U : Matrix m m ℂ)
     (V : Matrix k k ℂ) (hv : Vᴴ * V = 1) :
@@ -851,11 +913,45 @@ theorem vonNeumannEntropy_cqState {α : Type*} [Fintype α] [DecidableEq α]
     ← Finset.mul_sum, vonNeumannEntropy_eq_sum_eigenvalues]
   rfl
 
-private theorem exists_diagonalDist_pos (ρ : DensityOp n) : ∃ i, 0 < ρ.diagonalDist.pmf i := by
-  by_contra! h
-  have hz := sum_eq_zero fun i (_ : i ∈ univ) => (h i).antisymm (ρ.diagonalDist.nonneg i)
-  rw [ρ.diagonalDist.sum_eq_one] at hz
-  exact one_ne_zero hz
+theorem partialTraceRight_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp (m × k)) :
+    (DensityOp.convexSum p ρ).partialTraceRight = DensityOp.convexSum p (fun a => (ρ a).partialTraceRight) := by
+  ext i j
+  simp only [DensityOp.partialTraceRight, partialTraceRight, DensityOp.convexSum, Matrix.sum_apply,
+    Matrix.smul_apply, Finset.smul_sum]
+  exact sum_comm
+
+theorem partialTraceLeft_convexSum {α : Type*} [Fintype α] (p : Bounded.Dist α) (ρ : α → DensityOp (m × k)) :
+    (DensityOp.convexSum p ρ).partialTraceLeft = DensityOp.convexSum p (fun a => (ρ a).partialTraceLeft) := by
+  ext i j
+  simp only [DensityOp.partialTraceLeft, DensityOp.reindex, DensityOp.partialTraceRight, partialTraceRight,
+    DensityOp.convexSum, submatrix_apply, Matrix.sum_apply, Matrix.smul_apply, Finset.smul_sum]
+  exact sum_comm
+
+@[simp] theorem partialTraceLeft_kronecker (ρ : DensityOp m) (σ : DensityOp k) :
+    (ρ.kronecker σ).partialTraceLeft = σ := by
+  ext i j
+  change (∑ a, ρ.mat a a * σ.mat i j) = _
+  rw [← Finset.sum_mul, show (∑ a, ρ.mat a a) = 1 from ρ.trace_eq_one, one_mul]
+
+@[simp] theorem partialTraceRight_cqState {α : Type*} [Fintype α] [DecidableEq α]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) : (cqState p ρ).partialTraceRight = diagState p := by
+  simp only [cqState, partialTraceRight_convexSum, partialTraceRight_kronecker]
+  rw [convexSum_basisState_eq_diagState_map]
+  congr 1
+  ext i
+  simp [Bounded.Dist.map, Finset.sum_filter]
+
+@[simp] theorem partialTraceLeft_cqState {α : Type*} [Fintype α] [DecidableEq α]
+    (p : Bounded.Dist α) (ρ : α → DensityOp n) : (cqState p ρ).partialTraceLeft = DensityOp.convexSum p ρ := by
+  simp [cqState, partialTraceLeft_convexSum]
+
+/-- Mutual information of a classical label and its quantum preparation is the Holevo quantity. -/
+theorem quantumMutualInfo_cqState {α : Type*} [Fintype α] [DecidableEq α] (p : Bounded.Dist α)
+    (ρ : α → DensityOp n) : quantumMutualInfo (cqState p ρ) =
+      vonNeumannEntropy (DensityOp.convexSum p ρ) - ∑ a, p.pmf a * vonNeumannEntropy (ρ a) := by
+  rw [quantumMutualInfo, partialTraceRight_cqState, partialTraceLeft_cqState, vonNeumannEntropy_diagState,
+    vonNeumannEntropy_cqState]
+  ring
 
 private theorem diagonalDist_kronecker (ρ : DensityOp m) (σ : DensityOp k) :
     (ρ.kronecker σ).diagonalDist = independentDist ρ.diagonalDist σ.diagonalDist := by
@@ -871,8 +967,8 @@ private theorem support_product_diagonal (ρ : DensityOp m) (σ : DensityOp k)
   simp only [hasDominatedSupport_diagState_iff, diagonalDist_kronecker, independentDist, Prod.forall]
   constructor
   · intro h
-    obtain ⟨j,hj⟩ := exists_diagonalDist_pos σ
-    obtain ⟨i,hi⟩ := exists_diagonalDist_pos ρ
+    obtain ⟨j,hj⟩ := σ.diagonalDist.exists_pmf_pos
+    obtain ⟨i,hi⟩ := ρ.diagonalDist.exists_pmf_pos
     exact ⟨fun a ha => (mul_eq_zero.mp (h a j (by simp [ha]))).resolve_right hj.ne',
       fun b hb => (mul_eq_zero.mp (h i b (by simp [hb]))).resolve_left hi.ne'⟩
   · rintro ⟨hp,hq⟩ i j hij
@@ -953,3 +1049,8 @@ end SOA.Quantum
 #print axioms SOA.Quantum.vonNeumannEntropy_cqState
 #print axioms SOA.Quantum.donald_identity
 #print axioms SOA.Quantum.vonNeumannEntropy_concave
+#print axioms SOA.Quantum.holevoChi_eq_sum_relEntropy
+#print axioms SOA.Quantum.donald_identity_real
+#print axioms SOA.Quantum.partialTraceRight_cqState
+#print axioms SOA.Quantum.partialTraceLeft_cqState
+#print axioms SOA.Quantum.quantumMutualInfo_cqState
