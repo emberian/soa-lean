@@ -1,5 +1,8 @@
 import SOA.Solomonoff.Convergence
 import SOA.Solomonoff.Muller.Prior
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Persistence of regularities (Müller 2020, Definition 4.1 and Theorem 4.2)
@@ -114,12 +117,8 @@ theorem IsSustainableTest.passes_testPath (hf : IsSustainableTest f) (n : ℕ) :
     · exact hb
 
 theorem computable_testPath (hf : Computable f) : Computable (testPath f) := by
-  have hstep : Computable₂ fun (_ : ℕ) (s : ℕ × List Bool) => s.2 ++ [f (s.2 ++ [true])] :=
-    Computable.list_append.comp (Computable.snd.comp Computable.snd)
-      (Computable.list_cons.comp
-        (hf.comp (Computable.list_append.comp (Computable.snd.comp Computable.snd)
-          (Computable.const [true])))
-        (Computable.const []))
+  have hstep : Computable₂ fun (_ : ℕ) (s : ℕ × List Bool) => s.2 ++ [f (s.2 ++ [true])] := by
+    computable_tac
   refine (Computable.nat_rec Computable.id (Computable.const []) hstep).of_eq fun n => ?_
   induction n with
   | zero => rfl
@@ -337,7 +336,7 @@ theorem allTrue_eq_true_iff {x : List Bool} :
   simp only [allTrue, List.all_eq_true, id_eq, List.eq_replicate_iff, true_and]
 
 theorem isSustainableTest_allTrue : IsSustainableTest allTrue where
-  computable := (Primrec.list_all Primrec.id Primrec.snd.to₂).to_comp
+  computable := by computable_tac
   nil := rfl
   extend x hx := ⟨true, by
     simp only [allTrue, List.all_eq_true, id_eq, List.mem_append, List.mem_singleton] at hx ⊢

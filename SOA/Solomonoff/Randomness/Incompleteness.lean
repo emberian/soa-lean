@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Randomness.Omega
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Chaitin's incompleteness theorems
@@ -108,38 +111,17 @@ noncomputable def factLevel (n : ℕ) (τ : List Bool) : Bool :=
   decide (n ≤ factCount hR τ.length) &&
     ((List.range τ.length).all fun j => decide (factCount hR j < n)) && factSat hR τ.length τ
 
-theorem primrec_factAt : Primrec₂ (factAt hR) :=
-  Primrec.or.comp
-    ((primrec_reStage hR).comp Primrec.fst (Primrec.snd.pair (Primrec.const false)))
-    ((primrec_reStage hR).comp Primrec.fst (Primrec.snd.pair (Primrec.const true)))
+theorem primrec_factAt : Primrec₂ (factAt hR) := by
+  primrec_tac [primrec_reStage hR]
 
-theorem primrec_factCount : Primrec (factCount hR) :=
-  Primrec.list_sum (Primrec.list_map Primrec.list_range
-    (Primrec.cond (primrec_factAt hR) (Primrec.const 1) (Primrec.const 0)).to₂)
+theorem primrec_factCount : Primrec (factCount hR) := by
+  primrec_tac [primrec_factAt hR]
 
 theorem primrec_factSat : Primrec₂ (factSat hR) := by
-  have hst : ∀ b : Bool, Primrec fun a : (ℕ × List Bool) × ℕ => reStage hR a.1.1 (a.2, b) :=
-    fun b => (primrec_reStage hR).comp (Primrec.fst.comp Primrec.fst)
-      (Primrec.snd.pair (Primrec.const b))
-  have hget : Primrec fun a : (ℕ × List Bool) × ℕ => a.1.2.getI a.2 :=
-    Primrec.list_getI.comp (Primrec.snd.comp Primrec.fst) Primrec.snd
-  refine Primrec.list_all (f := fun a : ℕ × List Bool => List.range a.1)
-    (p := fun a i => (!reStage hR a.1 (i, false) || !a.2.getI i) &&
-      (!reStage hR a.1 (i, true) || a.2.getI i))
-    (Primrec.list_range.comp Primrec.fst) ?_
-  exact (Primrec.and.comp
-    (Primrec.or.comp (Primrec.not.comp (hst false)) (Primrec.not.comp hget))
-    (Primrec.or.comp (Primrec.not.comp (hst true)) hget)).to₂
+  primrec_tac [primrec_reStage hR]
 
 theorem primrec_factLevel : Primrec₂ (factLevel hR) := by
-  have hlen : Primrec fun a : ℕ × List Bool => a.2.length := Primrec.list_length.comp Primrec.snd
-  refine Primrec.and.comp (Primrec.and.comp
-    (Primrec.nat_le.decide.comp Primrec.fst ((primrec_factCount hR).comp hlen)) ?_)
-    ((primrec_factSat hR).comp hlen Primrec.snd)
-  refine Primrec.list_all (f := fun a : ℕ × List Bool => List.range a.2.length)
-    (p := fun a j => decide (factCount hR j < a.1)) (Primrec.list_range.comp hlen) ?_
-  exact (Primrec.nat_lt.decide.comp ((primrec_factCount hR).comp Primrec.snd)
-    (Primrec.fst.comp Primrec.fst)).to₂
+  primrec_tac [primrec_factCount hR, primrec_factSat hR]
 
 theorem factCount_eq (s : ℕ) :
     factCount hR s = ((Finset.range s).filter fun i => factAt hR s i = true).card :=
@@ -218,9 +200,8 @@ theorem tapeMeasure_cover_factLevel_le (n : ℕ) :
 noncomputable def factTest : MLTest tapeMeasure where
   S n := {τ | factLevel hR n τ = true}
   re := by
-    have hf : Computable₂ fun (a : ℕ × List Bool) (_ : ℕ) => factLevel hR a.1 a.2 :=
-      ((primrec_factLevel hR).comp (Primrec.fst.comp Primrec.fst)
-        (Primrec.snd.comp Primrec.fst)).to_comp.to₂
+    have hf : Computable₂ fun (a : ℕ × List Bool) (_ : ℕ) => factLevel hR a.1 a.2 := by
+      computable_tac [primrec_factLevel hR]
     exact (rePred_exists_nat hf).of_eq fun a => by simp
   measure_le := tapeMeasure_cover_factLevel_le hR
 
@@ -294,10 +275,8 @@ theorem le_add_of_inv_two_pow_le {j c : ℕ} {k : ℕ∞}
 coding theorem for the weights `2^{-(m+1)}`). -/
 theorem PrefixMachine.Optimal.KP_nat_le_succ_add {W : PrefixMachine ℕ} (hW : W.Optimal) :
     ∃ c : ℕ, ∀ m : ℕ, W.KP m ≤ (m + 1 : ℕ) + c := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have hq : Computable₂ fun (m : ℕ) (_ : ℕ) => ((1 : ℕ), 2 ^ (m + 1)) :=
-    ((Primrec.const 1).pair (hpow.comp (Primrec.const 2)
-      (Primrec.succ.comp Primrec.fst))).to_comp.to₂
+  have hq : Computable₂ fun (m : ℕ) (_ : ℕ) => ((1 : ℕ), 2 ^ (m + 1)) := by
+    computable_tac
   have hlsc : LowerSemicomputable fun m : ℕ => (2⁻¹ : ℝ≥0∞) ^ (m + 1) := by
     refine ⟨_, hq, fun m => monotone_const, fun m => ?_⟩
     change (2⁻¹ : ℝ≥0∞) ^ (m + 1) = _
@@ -314,15 +293,7 @@ noncomputable def recordSearch (m k : ℕ) : Option α :=
     bif decide (2 * m ≤ a.1) && reStage hR k.unpair.1 a then some a.2 else none
 
 theorem primrec_recordSearch : Primrec₂ (recordSearch hR) := by
-  refine Primrec.option_bind
-    (Primrec.decode.comp (Primrec.snd.comp (Primrec.unpair.comp Primrec.snd))) ?_
-  exact (Primrec.cond
-    (Primrec.and.comp
-      (Primrec.nat_le.decide.comp (Primrec.nat_double.comp (Primrec.fst.comp Primrec.fst))
-        (Primrec.fst.comp Primrec.snd))
-      ((primrec_reStage hR).comp
-        (Primrec.fst.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.fst))) Primrec.snd))
-    (Primrec.option_some.comp (Primrec.snd.comp Primrec.snd)) (Primrec.const none)).to₂
+  primrec_tac [primrec_reStage hR]
 
 theorem of_recordSearch {m k : ℕ} {y : α} (h : recordSearch hR m k = some y) :
     ∃ n, 2 * m ≤ n ∧ R (n, y) := by

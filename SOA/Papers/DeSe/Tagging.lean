@@ -1,6 +1,8 @@
 import SOA.Papers.DeSe.Rules
 import SOA.Problems.Basic
 
+set_option autoImplicit false
+
 /-!
 # Distinguishing the centres: coloured papers and coloured rooms
 

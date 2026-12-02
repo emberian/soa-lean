@@ -1,5 +1,8 @@
 import SOA.Solomonoff.Randomness.Omega
 import SOA.Solomonoff.Prefix.ConditionalCoding
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Ω for an arbitrary maximal semimeasure (Shen–Uspensky–Vereshchagin, Theorem 100)
@@ -119,20 +122,9 @@ theorem omegaPair_div (hpos : ∀ x s, (q x s).2 ≠ 0) (s : ℕ) :
   simp
 
 theorem primrec_omegaPair (hq : Computable₂ q) : Computable (omegaPair q) := by
-  have hstep : Computable₂ fun (s : ℕ) (p : (ℕ × ℕ) × ℕ) => omegaStep q s p.1 p.2 := by
-    have hqx : Computable fun a : ℕ × (ℕ × ℕ) × ℕ => q a.2.2 a.1 :=
-      hq.comp (Computable.snd.comp Computable.snd) Computable.fst
-    exact (Computable.pair
-      (Primrec.nat_add.to_comp.comp
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp (Computable.fst.comp Computable.snd))
-          (Computable.snd.comp hqx))
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hqx)
-          (Computable.snd.comp (Computable.fst.comp Computable.snd))))
-      (Primrec.nat_mul.to_comp.comp (Computable.snd.comp (Computable.fst.comp Computable.snd))
-        (Computable.snd.comp hqx))).to₂
-  refine (Computable.nat_rec Computable.id (Computable.const (0, 1))
-    ((hstep.comp Computable.fst (Computable.pair (Computable.snd.comp Computable.snd)
-      (Computable.fst.comp Computable.snd))).to₂)).of_eq fun s => ?_
+  have hstep : Computable₂ fun (s : ℕ) (p : ℕ × (ℕ × ℕ)) => omegaStep q s p.2 p.1 := by
+    computable_tac
+  refine (Computable.nat_rec Computable.id (Computable.const (0, 1)) hstep).of_eq fun s => ?_
   rw [omegaPair, omegaAux_eq_rec]
   rfl
 
@@ -167,15 +159,7 @@ theorem closeAt_iff (hpos : ∀ x s, (q x s).2 ≠ 0) {σ : List Bool} {s : ℕ}
     e1, e2, Nat.cast_lt]
 
 theorem computable_closeAt (hq : Computable₂ q) : Computable₂ (closeAt q) := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have hp : Computable fun a : List Bool × ℕ => omegaPair q a.2 :=
-    (primrec_omegaPair hq).comp Computable.snd
-  exact (Primrec.nat_lt.decide.to_comp.comp
-    (Primrec.nat_mul.to_comp.comp (primrec_wordNum.to_comp.comp Computable.fst)
-      (Computable.snd.comp hp))
-    (Primrec.nat_add.to_comp.comp (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hp)
-      (hpow.to_comp.comp (Computable.const 2) (Computable.list_length.comp Computable.fst)))
-      (Computable.snd.comp hp)))
+  computable_tac [primrec_wordNum, primrec_omegaPair hq]
 
 variable {m : ℕ → ℝ≥0∞} (hmono : ∀ x, Monotone fun s => ((q x s).1 : ℝ≥0∞) / (q x s).2)
   (hsup : ∀ x, m x = ⨆ s, ((q x s).1 : ℝ≥0∞) / (q x s).2)

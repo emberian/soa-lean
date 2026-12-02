@@ -1,5 +1,7 @@
 import Mathlib
 
+set_option autoImplicit false
+
 /-!
 # The learning dynamics of *The Autodidactic Universe*: a conserved leaf, not a funnel onto the
 orthogonal group; and a cubic loop that leaves `so(N)`

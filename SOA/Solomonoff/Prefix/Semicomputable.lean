@@ -1,4 +1,7 @@
 import SOA.Solomonoff.ConditionalComplexity
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Closure properties of lower semicomputable functions
@@ -67,17 +70,11 @@ theorem pairMul_div (p r : ℕ × ℕ) :
   rw [ENNReal.mul_inv (.inr (ENNReal.natCast_ne_top _)) (.inl (ENNReal.natCast_ne_top _))]
   ring
 
-theorem primrec₂_pairAdd : Primrec₂ pairAdd :=
-  Primrec.pair
-    (Primrec.nat_add.comp
-      (Primrec.nat_mul.comp (Primrec.fst.comp Primrec.fst) (Primrec.snd.comp Primrec.snd))
-      (Primrec.nat_mul.comp (Primrec.fst.comp Primrec.snd) (Primrec.snd.comp Primrec.fst)))
-    (Primrec.nat_mul.comp (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd))
+theorem primrec₂_pairAdd : Primrec₂ pairAdd := by
+  primrec_tac
 
-theorem primrec₂_pairMul : Primrec₂ pairMul :=
-  Primrec.pair
-    (Primrec.nat_mul.comp (Primrec.fst.comp Primrec.fst) (Primrec.fst.comp Primrec.snd))
-    (Primrec.nat_mul.comp (Primrec.snd.comp Primrec.fst) (Primrec.snd.comp Primrec.snd))
+theorem primrec₂_pairMul : Primrec₂ pairMul := by
+  primrec_tac
 
 /-- The sum of the first `n` fractions of a sequence of numerator/denominator pairs. -/
 def pairSum (g : ℕ → ℕ × ℕ) : ℕ → ℕ × ℕ
@@ -99,9 +96,8 @@ theorem pairSum_div {g : ℕ → ℕ × ℕ} (hg : ∀ i, (g i).2 ≠ 0) :
 
 theorem computable₂_pairSum {γ : Type} [Primcodable γ] {g : γ → ℕ → ℕ × ℕ}
     (hg : Computable₂ g) : Computable₂ fun c n => pairSum (g c) n := by
-  have hh : Computable₂ fun (a : γ × ℕ) (x : ℕ × ℕ × ℕ) => pairAdd x.2 (g a.1 x.1) :=
-    primrec₂_pairAdd.to_comp.comp (Computable.snd.comp Computable.snd)
-      (hg.comp (Computable.fst.comp Computable.fst) (Computable.fst.comp Computable.snd))
+  have hh : Computable₂ fun (a : γ × ℕ) (x : ℕ × ℕ × ℕ) => pairAdd x.2 (g a.1 x.1) := by
+    computable_tac [primrec₂_pairAdd]
   refine (Computable.nat_rec (f := fun a : γ × ℕ => a.2) (g := fun _ => ((0, 1) : ℕ × ℕ))
     Computable.snd (Computable.const _) hh).of_eq fun a => ?_
   induction a.2 with
@@ -128,17 +124,13 @@ theorem const_one : LowerSemicomputable fun _ : β => (1 : ℝ≥0∞) := by
 /-- `b ↦ 2^{-g b}` is lower semicomputable for computable `g`. -/
 theorem inv_two_pow {g : β → ℕ} (hg : Computable g) :
     LowerSemicomputable fun b => (2⁻¹ : ℝ≥0∞) ^ g b := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have := of_computable (Computable.pair (Computable.const 1)
-    (hpow.to_comp.comp (Computable.const 2) hg))
+  have := of_computable (g := fun b => (1, 2 ^ g b)) (by computable_tac)
   simpa [ENNReal.inv_pow] using this
 
 /-- `b ↦ 2^{g b}` is lower semicomputable for computable `g`. -/
 theorem two_pow {g : β → ℕ} (hg : Computable g) :
     LowerSemicomputable fun b => (2 : ℝ≥0∞) ^ g b := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have := of_computable (Computable.pair (hpow.to_comp.comp (Computable.const 2) hg)
-    (Computable.const 1))
+  have := of_computable (g := fun b => (2 ^ g b, 1)) (by computable_tac)
   simpa using this
 
 variable {f g : β → ℝ≥0∞}
@@ -150,9 +142,7 @@ theorem add (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
   obtain ⟨r, hr, hr0, -, hrs⟩ := hg.standard
   refine of_iSup (g := fun b i => pairAdd (q b i.unpair.1) (r b i.unpair.2)) ?_
     (fun b i => pairAdd_snd_ne_zero (hq0 b _) (hr0 b _)) fun b => ?_
-  · exact primrec₂_pairAdd.to_comp.comp
-      (hq.comp Computable.fst (Computable.fst.comp (Computable.unpair.comp Computable.snd)))
-      (hr.comp Computable.fst (Computable.snd.comp (Computable.unpair.comp Computable.snd)))
+  · computable_tac [primrec₂_pairAdd]
   · simp only [pairAdd_div (hq0 b _) (hr0 b _)]
     rw [iSup_unpair fun i j => ((q b i).1 : ℝ≥0∞) / (q b i).2 + ((r b j).1 : ℝ≥0∞) / (r b j).2,
       hqs b, hrs b, ENNReal.iSup_add]
@@ -165,9 +155,7 @@ theorem mul (hf : LowerSemicomputable f) (hg : LowerSemicomputable g) :
   obtain ⟨r, hr, hr0, -, hrs⟩ := hg.standard
   refine of_iSup (g := fun b i => pairMul (q b i.unpair.1) (r b i.unpair.2)) ?_
     (fun b i => pairMul_snd_ne_zero (hq0 b _) (hr0 b _)) fun b => ?_
-  · exact primrec₂_pairMul.to_comp.comp
-      (hq.comp Computable.fst (Computable.fst.comp (Computable.unpair.comp Computable.snd)))
-      (hr.comp Computable.fst (Computable.snd.comp (Computable.unpair.comp Computable.snd)))
+  · computable_tac [primrec₂_pairMul]
   · simp only [pairMul_div]
     rw [iSup_unpair fun i j => ((q b i).1 : ℝ≥0∞) / (q b i).2 * (((r b j).1 : ℝ≥0∞) / (r b j).2),
       hqs b, hrs b, ENNReal.iSup_mul]
@@ -192,16 +180,15 @@ theorem ite {c : β → Bool} (hc : Computable c) (hf : LowerSemicomputable f)
 theorem tsum_nat {f : β → ℕ → ℝ≥0∞} (hf : LowerSemicomputable fun p : β × ℕ => f p.1 p.2) :
     LowerSemicomputable fun b => ∑' n, f b n := by
   obtain ⟨q, hq, hq0, hqm, hqs⟩ := hf.standard
-  have hcomp : Computable₂ fun (a : β × ℕ) (n : ℕ) => q (a.1, n) a.2 :=
-    hq.comp (Computable.pair (Computable.fst.comp Computable.fst) Computable.snd)
-      (Computable.snd.comp Computable.fst)
+  have hcomp : Computable₂ fun (a : β × ℕ) (n : ℕ) => q (a.1, n) a.2 := by
+    computable_tac
   refine of_iSup
     (g := fun b i => pairSum (fun n => q (b, n) i.unpair.2) i.unpair.1) ?_
     (fun b i => pairSum_snd_ne_zero (g := fun n => q (b, n) i.unpair.2) (fun n => hq0 _ _)
       i.unpair.1) fun b => ?_
   · exact (computable₂_pairSum hcomp).comp
-      (Computable.pair Computable.fst (Computable.snd.comp (Computable.unpair.comp Computable.snd)))
-      (Computable.fst.comp (Computable.unpair.comp Computable.snd))
+      (show Computable fun p : β × ℕ => (p.1, p.2.unpair.2) by computable_tac)
+      (by computable_tac)
   · have hval : ∀ i : ℕ, ((pairSum (fun n => q (b, n) i.unpair.2) i.unpair.1).1 : ℝ≥0∞) /
         (pairSum (fun n => q (b, n) i.unpair.2) i.unpair.1).2 =
         ∑ n ∈ Finset.range i.unpair.1,
@@ -221,14 +208,7 @@ theorem decode₂_elim {α : Type} [Primcodable α] {f : β → α → ℝ≥0�
   obtain ⟨q, hq, hqm, hqs⟩ := hf
   refine ⟨fun p n => (decode₂ α p.2).elim (0, 1) fun x => q (p.1, x) n, ?_, fun p => ?_,
     fun p => ?_⟩
-  · have : Computable fun a : (β × ℕ) × ℕ =>
-        @Option.casesOn α (fun _ => ℕ × ℕ) (decode₂ α a.1.2) (0, 1) fun x => q (a.1.1, x) a.2 :=
-      Computable.option_casesOn
-        (Primrec.decode₂.to_comp.comp (Computable.snd.comp Computable.fst))
-        (Computable.const _)
-        (hq.comp (Computable.pair (Computable.fst.comp (Computable.fst.comp Computable.fst))
-          Computable.snd) (Computable.snd.comp Computable.fst)).to₂
-    exact this.of_eq fun a => by cases h : decode₂ α a.1.2 <;> simp [h]
+  · computable_tac
   · rcases h : decode₂ α p.2 with - | x
     · simp only [h, Option.elim_none]
       exact monotone_const
@@ -255,10 +235,7 @@ theorem indicator_mem {σ τ : Type} [Primcodable σ] [Primcodable τ] {f : σ �
   refine of_iSup
     (g := fun p s => if stageEval hf s p.1 = some p.2 then (1, 1) else (0, 1)) ?_
     (fun p s => by split_ifs <;> simp) fun p => ?_
-  · exact (Primrec.ite
-      (Primrec.eq.comp ((primrec_stageEval hf).comp Primrec.snd (Primrec.fst.comp Primrec.fst))
-        (Primrec.option_some.comp (Primrec.snd.comp Primrec.fst)))
-      (Primrec.const (1, 1)) (Primrec.const (0, 1))).to_comp
+  · computable_tac [primrec_stageEval hf]
   · split_ifs with h
     · obtain ⟨s, hs⟩ := stageEval_complete (hf := hf) h
       refine le_antisymm ?_ (iSup_le fun s => by split_ifs <;> simp)

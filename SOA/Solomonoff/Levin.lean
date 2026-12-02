@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Semicomputable
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Levin's theorem: every lower semicomputable semimeasure is `M T`
@@ -316,11 +319,8 @@ theorem lookup_eq {L : List (Entry α)} (h : (L.map Prod.fst).Nodup) {p : List B
       exact this
 
 omit [DecidableEq α] in
-theorem primrec_lookup : Primrec₂ (lookup (α := α)) :=
-  Primrec.list_getI.comp
-    (Primrec.list_map Primrec.fst (Primrec.snd.comp Primrec.snd).to₂)
-    (Primrec.list_idxOf.comp Primrec.snd
-      (Primrec.list_map Primrec.fst (Primrec.fst.comp Primrec.snd).to₂))
+theorem primrec_lookup : Primrec₂ (lookup (α := α)) := by
+  primrec_tac
 
 /-! ### The table of owners, level by level -/
 
@@ -430,15 +430,8 @@ theorem run_mono (p r : List Bool) (h : p <+: r) : run q p <+: run q r := by
 /-! ### Computability of the run function -/
 
 omit [DecidableEq α] in
-theorem primrec_inherit : Primrec (inherit (α := α)) :=
-  Primrec.list_flatMap Primrec.id
-    (Primrec.list_cons.comp
-      (Primrec.pair (Primrec.list_concat.comp (Primrec.fst.comp Primrec.snd)
-        (Primrec.const false)) (Primrec.snd.comp Primrec.snd))
-      (Primrec.list_cons.comp
-        (Primrec.pair (Primrec.list_concat.comp (Primrec.fst.comp Primrec.snd)
-          (Primrec.const true)) (Primrec.snd.comp Primrec.snd))
-        (Primrec.const []))).to₂
+theorem primrec_inherit : Primrec (inherit (α := α)) := by
+  primrec_tac
 
 omit [Primcodable α] in
 theorem promote_eq_foldl (k : ℕ) (y x : List α) (L : List (Entry α)) (acc : List (Entry α)) :
@@ -457,70 +450,31 @@ theorem promote_eq_foldl (k : ℕ) (y x : List α) (L : List (Entry α)) (acc : 
 theorem primrec_promote :
     Primrec fun a : ℕ × List α × List α × List (Entry α) =>
       promote a.1 a.2.1 a.2.2.1 a.2.2.2 := by
-  have hh : Primrec₂ fun (a : ℕ × List α × List α × List (Entry α))
-      (se : (ℕ × List (Entry α)) × Entry α) =>
-      if se.2.2 = a.2.1 ∧ 0 < se.1.1 then (se.1.1 - 1, se.1.2 ++ [(se.2.1, a.2.2.1)])
-      else (se.1.1, se.1.2 ++ [se.2]) := by
-    have s1 : Primrec fun z : (ℕ × List α × List α × List (Entry α)) ×
-        ((ℕ × List (Entry α)) × Entry α) => z.2.1.1 := Primrec.fst.comp (Primrec.fst.comp Primrec.snd)
-    have s2 : Primrec fun z : (ℕ × List α × List α × List (Entry α)) ×
-        ((ℕ × List (Entry α)) × Entry α) => z.2.1.2 := Primrec.snd.comp (Primrec.fst.comp Primrec.snd)
-    have e0 : Primrec fun z : (ℕ × List α × List α × List (Entry α)) ×
-        ((ℕ × List (Entry α)) × Entry α) => z.2.2 := Primrec.snd.comp Primrec.snd
-    have ay : Primrec fun z : (ℕ × List α × List α × List (Entry α)) ×
-        ((ℕ × List (Entry α)) × Entry α) => z.1.2.1 := Primrec.fst.comp (Primrec.snd.comp Primrec.fst)
-    have ax : Primrec fun z : (ℕ × List α × List α × List (Entry α)) ×
-        ((ℕ × List (Entry α)) × Entry α) => z.1.2.2.1 :=
-      Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst))
-    exact Primrec.ite
-      ((Primrec.eq.comp (Primrec.snd.comp e0) ay).and (Primrec.nat_lt.comp (Primrec.const 0) s1))
-      (Primrec.pair (Primrec.nat_sub.comp s1 (Primrec.const 1))
-        (Primrec.list_concat.comp s2 (Primrec.pair (Primrec.fst.comp e0) ax)))
-      (Primrec.pair s1 (Primrec.list_concat.comp s2 e0))
-  have := Primrec.snd.comp (Primrec.list_foldl
-    (f := fun a : ℕ × List α × List α × List (Entry α) => a.2.2.2)
-    (g := fun a => (a.1, ([] : List (Entry α))))
-    (Primrec.snd.comp (Primrec.snd.comp Primrec.snd))
-    (Primrec.pair Primrec.fst (Primrec.const [])) hh)
-  exact this.of_eq fun a => by
+  have h : Primrec fun a : ℕ × List α × List α × List (Entry α) =>
+      (a.2.2.2.foldl (fun (s : ℕ × List (Entry α)) (e : Entry α) =>
+        if e.2 = a.2.1 ∧ 0 < s.1 then (s.1 - 1, s.2 ++ [(e.1, a.2.2.1)])
+        else (s.1, s.2 ++ [e])) (a.1, [])).2 := by
+    primrec_tac
+  exact h.of_eq fun a => by
     rw [promote_eq_foldl, List.nil_append]
 
 omit [DecidableEq α] in
-theorem primrec_req : Primrec (req α) :=
-  Primrec.option_getD.comp (Primrec.decode.comp (Primrec.fst.comp Primrec.unpair))
-    (Primrec.const [])
+theorem primrec_req : Primrec (req α) := by
+  primrec_tac
 
 omit [DecidableEq α] in
-theorem primrec_dropLast : Primrec (List.dropLast : List α → List α) :=
-  (Primrec.list_take.comp (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))
-    Primrec.id).of_eq fun _ => (List.dropLast_eq_take).symm
+theorem primrec_dropLast : Primrec (List.dropLast : List α → List α) := by
+  primrec_tac
 
 theorem primrec_decide_prefix :
-    Primrec₂ fun (h l : List α) => decide (h <+: l) :=
-  (Primrec.eq.decide.comp₂ Primrec₂.left
-    (Primrec.list_take.comp₂ (Primrec.list_length.comp₂ Primrec₂.left) Primrec₂.right)).of_eq
-    fun _ _ => decide_eq_decide.2 List.prefix_iff_eq_take.symm
+    Primrec₂ fun (h l : List α) => decide (h <+: l) := by
+  primrec_tac
 
 variable {q}
 
 theorem computable_step (hq : Computable₂ q) :
     Computable fun a : ℕ × List (Entry α) => step q a.1 a.2 := by
-  have hx : Computable fun a : ℕ × List (Entry α) => req α a.1 := primrec_req.to_comp.comp Computable.fst
-  have hL : Computable fun a : ℕ × List (Entry α) => inherit a.2 :=
-    primrec_inherit.to_comp.comp Computable.snd
-  have hqa : Computable fun a : ℕ × List (Entry α) => q (req α a.1) a.1 := hq.comp hx Computable.fst
-  have htarget : Computable fun a : ℕ × List (Entry α) => target q a.1 (req α a.1) (inherit a.2).length :=
-    Primrec.nat_div.to_comp.comp
-      (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hqa) (Computable.list_length.comp hL))
-      (Computable.snd.comp hqa)
-  have hcount : Computable fun a : ℕ × List (Entry α) =>
-      (inherit a.2).countP fun e => decide (req α a.1 <+: e.2) :=
-    Computable.list_countP hL
-      (primrec_decide_prefix.to_comp.comp (hx.comp Computable.fst)
-        (Computable.snd.comp Computable.snd)).to₂
-  exact primrec_promote.to_comp.comp
-    (Computable.pair (Primrec.nat_sub.to_comp.comp htarget hcount)
-      (Computable.pair (primrec_dropLast.to_comp.comp hx) (Computable.pair hx hL)))
+  computable_tac [primrec_promote, primrec_req, primrec_inherit]
 
 theorem computable_lev (hq : Computable₂ q) : Computable (lev q) := by
   refine (Computable.nat_rec Computable.id (Computable.const [(([] : List Bool), ([] : List α))])
@@ -529,8 +483,8 @@ theorem computable_lev (hq : Computable₂ q) : Computable (lev q) := by
   | zero => rfl
   | succ t ih => simp only [id_eq] at ih ⊢; rw [ih]; rfl
 
-theorem computable_run (hq : Computable₂ q) : Computable (run q) :=
-  primrec_lookup.to_comp.comp ((computable_lev hq).comp Computable.list_length) Computable.id
+theorem computable_run (hq : Computable₂ q) : Computable (run q) := by
+  computable_tac [primrec_lookup, computable_lev hq]
 
 /-! ### Counting owners -/
 

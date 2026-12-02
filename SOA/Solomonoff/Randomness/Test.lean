@@ -1,5 +1,8 @@
 import SOA.Solomonoff.KmStandard
 import SOA.Solomonoff.Muller.SeqMeasure
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Martin-Löf tests and Martin-Löf randomness
@@ -238,14 +241,7 @@ theorem hit_iff {n : ℕ} {τ : List Bool} :
   simp [hit]
 
 theorem primrec_hit : Primrec₂ T.hit := by
-  refine Primrec.list_any
-    (f := fun a : ℕ × List Bool => List.range (a.2.length + 1))
-    (p := fun a j => reStage T.re a.2.length (a.1, a.2.take j))
-    (Primrec.list_range.comp (Primrec.succ.comp (Primrec.list_length.comp Primrec.snd))) ?_
-  exact ((primrec_reStage T.re).comp
-    (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))
-    ((Primrec.fst.comp Primrec.fst).pair
-      (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst)))).to₂
+  primrec_tac [primrec_reStage T.re]
 
 /-- The decidable family `T.hit n` generates the same open set as `T.S n`. -/
 theorem cover_hit (n : ℕ) : cover {τ | T.hit n τ = true} = cover (T.S n) := by
@@ -277,13 +273,7 @@ theorem minHit_iff {n : ℕ} {τ : List Bool} :
   simp [minHit, minimalWords]
 
 theorem primrec_minHit : Primrec₂ T.minHit := by
-  refine Primrec.and.comp₂ T.primrec_hit ?_
-  refine Primrec.list_all
-    (f := fun a : ℕ × List Bool => List.range a.2.length)
-    (p := fun a j => !T.hit a.1 (a.2.take j))
-    (Primrec.list_range.comp (Primrec.list_length.comp Primrec.snd)) ?_
-  exact (Primrec.not.comp (T.primrec_hit.comp (Primrec.fst.comp Primrec.fst)
-    (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst)))).to₂
+  primrec_tac [T.primrec_hit]
 
 theorem isPrefixFree_minHit (n : ℕ) : IsPrefixFree {τ | T.minHit n τ = true} := by
   simp only [minHit_iff]
@@ -318,9 +308,8 @@ def MLTest.ofWords {μ : Measure Tape} (σ : ℕ → List Bool) (hσ : Computabl
     (hμ : ∀ n, μ (cyl (σ n)) ≤ 2⁻¹ ^ n) : MLTest μ where
   S n := {σ n}
   re := by
-    have hf : Computable₂ fun (a : ℕ × List Bool) (_ : ℕ) => decide (a.2 = σ a.1) :=
-      (Primrec.eq.decide.to_comp.comp (Computable.snd.comp Computable.fst)
-        (hσ.comp (Computable.fst.comp Computable.fst))).to₂
+    have hf : Computable₂ fun (a : ℕ × List Bool) (_ : ℕ) => decide (a.2 = σ a.1) := by
+      computable_tac
     exact (rePred_exists_nat hf).of_eq fun a => by simp
   measure_le n := by simpa [cover] using hμ n
 

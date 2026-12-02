@@ -1,5 +1,8 @@
 import SOA.Solomonoff.Randomness.Deficiency
 import SOA.Solomonoff.Convergence
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # The Levin–Schnorr theorem
@@ -236,19 +239,9 @@ noncomputable def weight (a : ℕ × List Bool) : ℝ≥0∞ :=
 theorem lowerSemicomputable_weight (hμ : LowerSemicomputable fun σ : List Bool => μ (cyl σ)) :
     LowerSemicomputable T.weight := by
   obtain ⟨q, hq, hmono, hsup⟩ := hμ
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have hQ : Computable fun x : (ℕ × List Bool) × ℕ => q x.1.2 x.2 :=
-    hq.comp (Computable.snd.comp Computable.fst) Computable.snd
   have hq' : Computable₂ fun (a : ℕ × List Bool) (s : ℕ) =>
-      bif T.minHit (2 * a.1 + 1) a.2 then (2 ^ a.1 * (q a.2 s).1, (q a.2 s).2) else (0, 1) :=
-    (Computable.cond
-      (T.primrec_minHit.to_comp.comp
-        (Primrec.nat_double_succ.to_comp.comp (Computable.fst.comp Computable.fst))
-        (Computable.snd.comp Computable.fst))
-      (Computable.pair (Primrec.nat_mul.to_comp.comp
-        (hpow.to_comp.comp (Computable.const 2) (Computable.fst.comp Computable.fst))
-        (Computable.fst.comp hQ)) (Computable.snd.comp hQ))
-      (Computable.const (0, 1))).to₂
+      bif T.minHit (2 * a.1 + 1) a.2 then (2 ^ a.1 * (q a.2 s).1, (q a.2 s).2) else (0, 1) := by
+    computable_tac [T.primrec_minHit]
   have hval : ∀ (n : ℕ) (τ : List Bool) (s : ℕ),
       ((2 ^ n * (q τ s).1 : ℕ) : ℝ≥0∞) / (q τ s).2 = 2 ^ n * (((q τ s).1 : ℝ≥0∞) / (q τ s).2) := by
     intro n τ s
@@ -552,11 +545,8 @@ theorem dirac_cyl (σ : List Bool) :
 /-- The point mass at the constant sequence is a computable measure. -/
 theorem isComputableMeasure_dirac : IsComputableMeasure (Measure.dirac fun _ => false) := by
   have hq : Computable₂ fun (σ : List Bool) (_ : ℕ) =>
-      (bif decide (σ = List.replicate σ.length false) then 1 else 0, (1 : ℕ)) :=
-    ((Primrec.cond (Primrec.eq.decide.comp Primrec.id
-      (KraftChaitin.primrec_replicate_false.comp Primrec.list_length))
-      (Primrec.const 1) (Primrec.const 0)).pair (Primrec.const 1)).comp Primrec.fst
-      |>.to_comp.to₂
+      (bif decide (σ = List.replicate σ.length false) then 1 else 0, (1 : ℕ)) := by
+    computable_tac
   have hval : ∀ σ : List Bool, Measure.dirac (fun _ => false : Tape) (cyl σ) =
       ((bif decide (σ = List.replicate σ.length false) then 1 else 0 : ℕ) : ℝ≥0∞) /
         ((1 : ℕ) : ℝ≥0∞) := fun σ => by
@@ -643,15 +633,7 @@ theorem thenCopyRun_mono (p p' : List Bool) (hpp : p <+: p') :
     exact List.prefix_append _ _
 
 theorem thenCopyRun_primrec : Primrec V.thenCopyRun := by
-  have hidx : Primrec V.idx :=
-    Primrec.nat_findGreatest Primrec.list_length
-      (Primrec.primrecPred ((Primrec.option_isSome.comp V.cand_primrec).of_eq fun _ => by simp))
-  refine (Primrec.option_casesOn (V.cand_primrec.comp (Primrec.id.pair hidx)) (Primrec.const [])
-    (Primrec.list_append.comp Primrec.snd
-      (Primrec.list_drop.comp (hidx.comp Primrec.fst) Primrec.fst)).to₂).of_eq fun p => ?_
-  rw [thenCopyRun]
-  dsimp only [id]
-  rcases V.cand p (V.idx p) <;> rfl
+  primrec_tac [V.cand_primrec]
 
 /-- The monotone machine that reads a program of `V`, writes its output and then copies its
 input. -/

@@ -1,6 +1,8 @@
 import SOA.Solomonoff.Merging.Semimeasure
 import SOA.Solomonoff.Muller.PriorMeasure
 
+set_option autoImplicit false
+
 /-!
 # Müller's Lemma 4.3 and Theorems 4.4, 5.2, for continuations of every length
 

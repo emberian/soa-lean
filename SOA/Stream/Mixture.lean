@@ -2,6 +2,8 @@ import SOA.Stream.Semimeasure
 import SOA.Solomonoff.Combinators
 import SOA.Solomonoff.Levin
 
+set_option autoImplicit false
+
 /-!
 # Mixtures of stream hypotheses and their posterior weights
 

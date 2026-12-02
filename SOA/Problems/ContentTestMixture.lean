@@ -2,6 +2,8 @@ import SOA.Problems.Basic
 import SOA.Solomonoff.Coding
 import SOA.Stream.Semimeasure
 
+set_option autoImplicit false
+
 /-!
 # Mixtures of content-test bridges under a universal prior over tests
 
@@ -56,7 +58,7 @@ The credence results are for evidence `h` that only subject `A` can have (`Exclu
   one tails mass, so some candidate has `cred ≤ 1/(3 - 2/(m+1))` (no content for `m ≤ 1`). The
   candidate is the one of least pair mass, chosen after the fact and depending on the weights.
 
-## What this does and does not show (audit)
+## What this does and does not show
 
 The comparison these results allow is between a *marked pair* (a cheap decidable class contains
 exactly the two subjects, which bounds `s` below at any history length) and an *unmarked crowd
@@ -65,9 +67,7 @@ Sailor's Child, and the counting theorem is a fact about content tests, not abou
 `unmarkedCrowd_sCred_eq_earlyBeauty`, `unmarkedCrowd_sCred_census`: with the stream-blind
 address bridge and the stream-blind census over the two subjects in the mixture, at any
 weights, every member of every crowd has exactly early-label Beauty's credence, and the census
-alone gives `1/2`. (Earlier versions of this file also proved the marked-pair/crowd comparison
-for named instances and its mirror image with the roles exchanged; they are instances of the
-results above and were removed.)
+alone gives `1/2`.
 
 No map between the subjects' histories is in the model, so Armstrong's condition 4 of §1.8 is
 not represented; the criterion here is a shared decidable mark.

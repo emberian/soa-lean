@@ -1,4 +1,7 @@
 import SOA.Solomonoff.DiscreteSemimeasure
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Conditional prefix complexity
@@ -78,10 +81,8 @@ def Optimal : Prop := ∀ W' : CondPrefixMachine γ β, ∃ c : ℕ, ∀ z y, W.
 
 namespace Trim
 
-theorem primrec_decide_prefix : Primrec₂ fun (h l : List Bool) => decide (h <+: l) :=
-  (Primrec.eq.decide.comp₂ Primrec₂.left
-    (Primrec.list_take.comp₂ (Primrec.list_length.comp₂ Primrec₂.left) Primrec₂.right)).of_eq
-    fun _ _ => decide_eq_decide.2 List.prefix_iff_eq_take.symm
+theorem primrec_decide_prefix : Primrec₂ fun (h l : List Bool) => decide (h <+: l) := by
+  primrec_tac
 
 /-- The word `q'` is comparable with `q`, different from it, and has halted (as input `(z, q')`
 of the code `c`) within `s` steps. -/
@@ -178,50 +179,15 @@ theorem mem_run_of_code {W : CondPrefixMachine γ β} {c : Code}
 
 theorem primrec_clashAt : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool =>
     clashAt d.1.1.1 d.1.1.2.1 d.1.1.2.2.1 d.1.1.2.2.2 d.2 := by
-  have hQ : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool => d.1.1.2.2.2 :=
-    Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst)))
-  have hZ : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool => d.1.1.2.2.1 :=
-    Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst)))
-  have hS : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool => d.1.1.2.1 :=
-    Primrec.fst.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))
-  have hC : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool => d.1.1.1 :=
-    Primrec.fst.comp (Primrec.fst.comp Primrec.fst)
-  have h1 : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool =>
-      !decide (d.2 = d.1.1.2.2.2) :=
-    Primrec.not.comp (Primrec.eq.decide.comp Primrec.snd hQ)
-  have h2 : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool =>
-      (decide (d.2 <+: d.1.1.2.2.2) || decide (d.1.1.2.2.2 <+: d.2)) :=
-    Primrec.or.comp (primrec_decide_prefix.comp Primrec.snd hQ)
-      (primrec_decide_prefix.comp hQ Primrec.snd)
-  have hn : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool =>
-      encode (d.1.1.2.2.1, d.2) := Primrec.encode.comp (hZ.pair Primrec.snd)
-  have h3 : Primrec fun d : ((Code × ℕ × γ × List Bool) × ℕ) × List Bool =>
-      (Code.evaln d.1.1.2.1 d.1.1.1 (encode (d.1.1.2.2.1, d.2))).isSome :=
-    Primrec.option_isSome.comp (Code.primrec_evaln.comp ((hS.pair hC).pair hn))
-  exact Primrec.and.comp h1 (Primrec.and.comp h2 h3)
+  primrec_tac
 
 theorem primrec_clash : Primrec fun a : Code × ℕ × γ × List Bool =>
     clash a.1 a.2.1 a.2.2.1 a.2.2.2 := by
-  have hp : Primrec fun b : (Code × ℕ × γ × List Bool) × ℕ =>
-      (decode (α := List Bool) b.2).elim false (clashAt b.1.1 b.1.2.1 b.1.2.2.1 b.1.2.2.2) := by
-    refine (Primrec.option_casesOn
-      (o := fun b : (Code × ℕ × γ × List Bool) × ℕ => decode (α := List Bool) b.2)
-      (Primrec.decode.comp Primrec.snd) (Primrec.const false)
-      primrec_clashAt.to₂).of_eq fun b => ?_
-    rcases decode (α := List Bool) b.2 with - | q' <;> rfl
-  exact Primrec.list_any (f := fun a : Code × ℕ × γ × List Bool => List.range a.2.1)
-    (p := fun a i => (decode (α := List Bool) i).elim false (clashAt a.1 a.2.1 a.2.2.1 a.2.2.2))
-    (Primrec.list_range.comp (Primrec.fst.comp Primrec.snd)) hp.to₂
+  primrec_tac
 
 theorem primrec_stage : Primrec fun a : Code × ℕ × γ × List Bool =>
     stage (β := β) a.1 a.2.1 a.2.2.1 a.2.2.2 := by
-  have hn : Primrec fun a : Code × ℕ × γ × List Bool => encode (a.2.2.1, a.2.2.2) :=
-    Primrec.encode.comp (Primrec.snd.comp Primrec.snd)
-  have hev : Primrec fun a : Code × ℕ × γ × List Bool =>
-      Code.evaln a.2.1 a.1 (encode (a.2.2.1, a.2.2.2)) :=
-    Code.primrec_evaln.comp (((Primrec.fst.comp Primrec.snd).pair Primrec.fst).pair hn)
-  exact Primrec.cond primrec_clash (Primrec.const none)
-    (Primrec.option_bind hev (Primrec.decode.comp Primrec.snd).to₂)
+  primrec_tac [primrec_clash]
 
 end Trim
 
@@ -235,16 +201,7 @@ def univStage (zp : γ × List Bool) (s : ℕ) : Option β :=
   else none
 
 theorem computable₂_univStage : Computable₂ (univStage (γ := γ) (β := β)) := by
-  have hidx : Primrec fun a : (γ × List Bool) × ℕ => a.1.2.findIdx id :=
-    Primrec.list_findIdx (Primrec.snd.comp Primrec.fst) Primrec.snd.to₂
-  have h : Primrec fun a : (γ × List Bool) × ℕ => univStage (β := β) a.1 a.2 :=
-    Primrec.cond
-      (Primrec.nat_lt.decide.comp hidx (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst)))
-      (Trim.primrec_stage.comp (Primrec.pair ((Primrec.ofNat Code).comp hidx)
-        (Primrec.pair Primrec.snd (Primrec.pair (Primrec.fst.comp Primrec.fst)
-          (Primrec.list_drop.comp (Primrec.succ.comp hidx) (Primrec.snd.comp Primrec.fst))))))
-      (Primrec.const none)
-  exact h.to_comp
+  computable_tac [Trim.primrec_stage]
 
 /-- The run of the universal conditional machine. -/
 def univRun (z : γ) (p : List Bool) : Part β := Nat.rfindOpt (univStage (z, p))
@@ -320,9 +277,8 @@ theorem exists_optimal (γ β : Type) [Primcodable γ] [Primcodable β] :
 theorem computable₂_free {R : γ → ℕ → Option ℕ} (hR : Computable₂ R) :
     Computable₂ fun z n => free (R z) n := by
   have hh : Computable₂ fun (a : γ × ℕ) (p : ℕ × List (List Bool)) =>
-      (step p.2 (R a.1 p.1)).2 :=
-    Computable.snd.comp (primrec_step.to_comp.comp (Computable.snd.comp Computable.snd)
-      (hR.comp (Computable.fst.comp Computable.fst) (Computable.fst.comp Computable.snd)))
+      (step p.2 (R a.1 p.1)).2 := by
+    computable_tac [primrec_step]
   refine (Computable.nat_rec Computable.snd (Computable.const [[]]) hh).of_eq fun a => ?_
   rcases a with ⟨z, n⟩
   induction n with
@@ -331,8 +287,8 @@ theorem computable₂_free {R : γ → ℕ → Option ℕ} (hR : Computable₂ R
 
 /-- The Kraft–Chaitin allocation is computable uniformly in a parameter of the request stream. -/
 theorem computable₂_code {R : γ → ℕ → Option ℕ} (hR : Computable₂ R) :
-    Computable₂ fun z n => code (R z) n :=
-  Computable.fst.comp (primrec_step.to_comp.comp (computable₂_free hR) hR)
+    Computable₂ fun z n => code (R z) n := by
+  computable_tac [primrec_step, computable₂_free hR]
 
 /-- The conditional prefix machine of a request stream depending computably on the condition:
 under the condition `z` it is the Kraft–Chaitin machine of the requests `r z`. -/
@@ -341,19 +297,10 @@ def ofRequests (r : γ → ℕ → Option (ℕ × β)) (hr : Computable₂ r) : 
   prefixFree z := isPrefixFree_dom_requestRun (r z)
   comp := by
     have hcode : Computable₂ fun z n => code (lengths (r z)) n :=
-      computable₂_code (Computable.option_map hr (Computable.fst.comp Computable.snd).to₂)
+      computable₂_code (by computable_tac)
     have hf : Computable₂ fun (a : γ × List Bool) (n : ℕ) =>
         if code (lengths (r a.1)) n = some a.2 then (r a.1 n).map Prod.snd else none := by
-      refine (Computable.cond
-        (c := fun a : (γ × List Bool) × ℕ => decide (code (lengths (r a.1.1)) a.2 = some a.1.2))
-        (Primrec.eq.decide.to_comp.comp
-          (hcode.comp (Computable.fst.comp Computable.fst) Computable.snd)
-          (Computable.option_some.comp (Computable.snd.comp Computable.fst)))
-        (Computable.option_map
-          (hr.comp (Computable.fst.comp Computable.fst) Computable.snd)
-          (Computable.snd.comp Computable.snd).to₂)
-        (Computable.const none)).of_eq fun a => ?_
-      simp only [Bool.cond_decide]
+      computable_tac [hcode]
     exact Partrec.rfindOpt hf
 
 /-- **Conditional Kraft–Chaitin.** Under a condition `z` whose requests have total weight at most
@@ -397,10 +344,8 @@ end CondPrefixMachine.Optimal
 output `z`. -/
 theorem CondPrefixMachine.Optimal.K_self_le {W : CondPrefixMachine γ γ} (hW : W.Optimal) :
     ∃ c : ℕ, ∀ z, W.K z z ≤ c := by
-  have hr : Computable₂ fun (z : γ) (n : ℕ) => if n = 0 then some (0, z) else none :=
-    (Primrec.ite (Primrec.eq.comp Primrec.snd (Primrec.const 0))
-      (Primrec.option_some.comp ((Primrec.const 0).pair Primrec.fst))
-      (Primrec.const none)).to_comp
+  have hr : Computable₂ fun (z : γ) (n : ℕ) => if n = 0 then some (0, z) else none := by
+    computable_tac
   obtain ⟨c, hc⟩ := hW (.ofRequests _ hr)
   refine ⟨c, fun z => (hc z z).trans ?_⟩
   have := CondPrefixMachine.K_ofRequests_le hr (z := z) (n := 0) (k := 0) (y := z) (by

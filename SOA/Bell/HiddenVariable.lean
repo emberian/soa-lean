@@ -1,5 +1,7 @@
 import SOA.Bell.Fine
 
+set_option autoImplicit false
+
 /-!
 # Hidden-variable models, factorisability and measurement (in)dependence
 
@@ -299,7 +301,7 @@ lemma corrAt_eq_of_factorisable {A B : Bool → Λ → Bool → ℝ}
   simp only [corrAt, hf, Fintype.sum_bool]; ring
 
 omit [MeasurableSpace Λ] in
-private lemma abs_local_le_one {A : Λ → Bool → ℝ} (h0 : ∀ a, 0 ≤ A l a) (h1 : ∑ a, A l a = 1) :
+private lemma abs_local_le_one {A : Λ → Bool → ℝ} {l : Λ} (h0 : ∀ a, 0 ≤ A l a) (h1 : ∑ a, A l a = 1) :
     |∑ a, sgn a * A l a| ≤ 1 := by
   simp only [Fintype.sum_bool, sgn_true, sgn_false] at h1 ⊢
   rw [abs_le]; constructor <;> linarith [h0 true, h0 false]

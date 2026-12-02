@@ -1,6 +1,8 @@
 import SOA.Solomonoff.Levin
 import SOA.Solomonoff.Universal
 
+set_option autoImplicit false
+
 /-!
 # Measures on infinite bit sequences from their cylinder functions
 

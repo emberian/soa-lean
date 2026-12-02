@@ -1,5 +1,7 @@
 import SOA.Solomonoff.Basic
 
+set_option autoImplicit false
+
 /-!
 # Measure theory of the fair-coin tape and basic facts about `M`
 

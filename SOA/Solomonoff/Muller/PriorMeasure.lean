@@ -1,5 +1,8 @@
 import SOA.Solomonoff.Muller.SeqMeasure
 import SOA.Solomonoff.Muller.OutputStream
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # The algorithmic prior as a measure; computable measures are machine laws
@@ -185,22 +188,16 @@ theorem ComputableApprox.lowerSemicomputable {β : Type} [Primcodable β] {f : �
     fun c n => by
       rw [length_bitWords, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
   have hnum : Computable₂ fun (b : β) (n : ℕ) => lowerNum (g b) n := by
-    have hstep : Computable₂ fun (a : β × ℕ) (s : ℕ × ℕ) => max (2 * s.2) (g a.1 (s.1 + 1) - 1) :=
-      (Primrec.nat_max.to_comp.comp
-        (Primrec.nat_double.to_comp.comp (Computable.snd.comp Computable.snd))
-        (Primrec.nat_sub.to_comp.comp
-          (hg.comp (Computable.fst.comp Computable.fst)
-            (Computable.succ.comp (Computable.fst.comp Computable.snd)))
-          (Computable.const 1))).to₂
-    have h0 : Computable fun a : β × ℕ => g a.1 0 - 1 :=
-      Primrec.nat_sub.to_comp.comp (hg.comp Computable.fst (Computable.const 0))
-        (Computable.const 1)
+    have hstep : Computable₂ fun (a : β × ℕ) (s : ℕ × ℕ) => max (2 * s.2) (g a.1 (s.1 + 1) - 1) := by
+      computable_tac
+    have h0 : Computable fun a : β × ℕ => g a.1 0 - 1 := by
+      computable_tac
     refine (Computable.nat_rec Computable.snd h0 hstep).of_eq fun a => ?_
     induction a.2 with
     | zero => rfl
     | succ n ih => simp only [lowerNum, ← ih]
   refine ⟨fun b n => (lowerNum (g b) n, (bitWords n).length),
-    hnum.pair ((Computable.list_length.comp primrec_bitWords.to_comp).comp Computable.snd).to₂,
+    by computable_tac [hnum, primrec_bitWords],
     fun b => ?_, fun b => ?_⟩
   · simpa only [hdiv] using monotone_lowerNum_mul (g b)
   · simp only [hdiv]

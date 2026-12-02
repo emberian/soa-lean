@@ -1,5 +1,7 @@
 import Mathlib
 
+set_option autoImplicit false
+
 /-!
 # Full non-indexical conditioning (Neal 2006)
 
@@ -59,7 +61,7 @@ of the project.
   `one_lt_beauty_predictive_mass`: the FNC weights of the possible complete details sum to
   `3/2 - (1/2) Σ ν{x}² > 1`.
 
-## Caveats (from the fidelity audit)
+## Modelling caveats
 
 * **Small `ε` is Neal's own assumption.** "FNC gives `1/3` for Beauty" is the limit `ε → 0`. The
   exact value is `1/(3 - ε)`. Neal says so (quoted above), and in §2.3: "Provided that
@@ -86,13 +88,12 @@ of the project.
 * The observers' details are independent of each other and of the world. Infinite populations
   (Neal §6, §7.2) are in `SOA.Papers.Neal.Infinite`.
 
-## Not ported from the toy module
+## Comparison with bridge formulations
 
-The identifications of the endpoints with bridges (`ε = 1` with a first-match bridge, `ε → 0`
-with a halting bridge, single-observer histories with the fixed-address bridge) were stated
-against the toy modules `ContentAddressed` and `General`. The audited foundations have no
-content-addressed bridge family yet, so these are not restated; the endpoint values themselves
-are (`fncPostOf_one`, `tendsto_fncPostOf_countPost`, `fncPostOf_of_le_one`).
+The endpoint values of FNC—the `ε = 1` limit (`fncPostOf_one`), the `ε → 0` counting limit
+(`tendsto_fncPostOf_countPost`), and the single-observer specialisation (`fncPostOf_of_le_one`)
+—are proved directly in the population model without committing to a separate content-addressed
+bridge family.
 -/
 
 open MeasureTheory Filter Topology Finset

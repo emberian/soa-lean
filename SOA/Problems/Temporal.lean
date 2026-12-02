@@ -1,11 +1,13 @@
 import Mathlib
 
+set_option autoImplicit false
+
 /-!
 # Temporal agents: stages, lineages, forks, death and forgetting
 
-The one-shot toy models (`SOA/FourWorld.lean`, `SOA/Duplication.lean`) have no time: an observer
-is a point with a kernel, "duplication" has no Sunday, and "memory loss = death" is the
-definition of the stream. This file is the replacement foundation.
+In a one-shot anthropic model without time, an observer is a single point with a kernel,
+duplication has no pre-fork Sunday stage, and equating memory loss with death is a stipulation
+rather than a consequence of lineage structure. This file provides the temporal foundation.
 
 ## The model
 

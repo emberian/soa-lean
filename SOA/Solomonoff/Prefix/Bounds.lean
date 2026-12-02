@@ -1,5 +1,8 @@
 import SOA.Solomonoff.SymmetryOfInformation
 import SOA.Solomonoff.Convergence
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Upper and lower bounds for prefix complexity
@@ -114,13 +117,8 @@ theorem natOfBits_bits (n : ℕ) : natOfBits n.bits = n := by
     rw [natOfBits] at ih ⊢
     rw [List.foldr_cons, ih, Nat.bit_val]
 
-theorem primrec_natOfBits : Primrec natOfBits :=
-  Primrec.list_foldr (f := fun l : List Bool => l) (g := fun _ => 0)
-    (h := fun _ (p : Bool × ℕ) => 2 * p.2 + p.1.toNat) Primrec.id (Primrec.const 0)
-    (Primrec.nat_add.comp
-      (Primrec.nat_mul.comp (Primrec.const 2) (Primrec.snd.comp Primrec.snd))
-      ((Primrec.cond (Primrec.fst.comp Primrec.snd) (Primrec.const 1) (Primrec.const 0)).of_eq
-        fun p => by rcases p.2.1 <;> rfl))
+theorem primrec_natOfBits : Primrec natOfBits := by
+  primrec_tac
 
 namespace PrefixMachine
 
@@ -324,7 +322,7 @@ theorem sum_words_bool_twoPowNeg_KP_le {N : PrefixMachine ℕ} (hN : N.Optimal)
   have hite : LowerSemicomputable fun p : ℕ × List Bool =>
       if (p.2.length == p.1) = true then twoPowNeg (V.KP p.2) else 0 :=
     .ite (c := fun p : ℕ × List Bool => p.2.length == p.1)
-      (Primrec.beq.comp (Primrec.list_length.comp Primrec.snd) Primrec.fst).to_comp
+      (by computable_tac)
       (V.lowerSemicomputable_twoPowNeg_KP.comp Computable.snd) .const_zero
   have hμ := LowerSemicomputable.tsum
     (f := fun (n : ℕ) (x : List Bool) =>

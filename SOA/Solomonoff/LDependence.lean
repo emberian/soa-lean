@@ -2,6 +2,8 @@ import SOA.Solomonoff.PrefixUniversal
 import SOA.Solomonoff.Combinators
 import SOA.Solomonoff.Complexity
 
+set_option autoImplicit false
+
 /-!
 # How much universality constrains one-shot conditional predictions
 

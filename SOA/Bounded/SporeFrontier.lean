@@ -2,6 +2,9 @@ import SOA.Bounded.TimeBoundedMDL
 import SOA.Selection.SpeedPrior
 import SOA.Solomonoff.Prefix.DescriptionCount
 import SOA.Solomonoff.Search.Levin
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Spore-First CEGIS Search, Attractor Basins, Physics Takeover, and Latching Consequencers
@@ -375,15 +378,17 @@ theorem cegisSearch_partrec :
     Partrec fun p : (Code × Code) × ℕ => cegisSearch p.1.1 p.1.2 p.2 := by
   unfold cegisSearch
   have hStage1 : Partrec fun p : (Code × Code) × ℕ => levinSearch p.1.1 p.2 :=
-    levinSearch_partrec.comp (Computable.fst.comp Computable.fst) Computable.snd
+    levinSearch_partrec.comp (g := fun p : (Code × Code) × ℕ => p.1.1) (by computable_tac)
+      Computable.snd
   have hStage2 : Partrec fun pw : ((Code × Code) × ℕ) × ℕ =>
       (levinSearch pw.1.1.2 (Nat.pair pw.1.2 pw.2)).map fun θ => (pw.2, θ) := by
     have hls : Partrec fun pw : ((Code × Code) × ℕ) × ℕ =>
         levinSearch pw.1.1.2 (Nat.pair pw.1.2 pw.2) :=
       levinSearch_partrec.comp
-        (Computable.snd.comp (Computable.fst.comp Computable.fst))
-        (Primrec₂.natPair.to_comp.comp (Computable.snd.comp Computable.fst) Computable.snd)
-    exact hls.map ((Computable.snd.comp Computable.fst).pair Computable.snd).to₂
+        (g := fun pw : ((Code × Code) × ℕ) × ℕ => pw.1.1.2) (by computable_tac)
+        (h := fun pw : ((Code × Code) × ℕ) × ℕ => Nat.pair pw.1.2 pw.2) (by computable_tac)
+    exact hls.map (g := fun (pw : ((Code × Code) × ℕ) × ℕ) (θ : ℕ) => (pw.2, θ))
+      (by computable_tac)
   exact hStage1.bind hStage2.to₂
 
 /-- **Soundness of `cegisSearch`**: every pair `(w, θ)` returned by `cegisSearch` passes both the

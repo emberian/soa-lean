@@ -1,6 +1,9 @@
 import SOA.Problems.BeautySailor
 import SOA.Solomonoff.Decomposition
 import SOA.Solomonoff.SymmetryOfInformation
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Coordinate-free causal self-location: Sleeping Beauty vs. the Sailor's Child inside `M`
@@ -308,16 +311,9 @@ private theorem primrec_equivSum_invFun {α : Type} [Primcodable α] :
 theorem computable_symmetricConeModel_swap {α : Type} [Primcodable α] :
     Computable (SymmetricConeModel.swap (α := α)) := by
   have hsumSwap : Primrec fun s : List α ⊕ (List α × List α × SelMode) =>
-      match s with
-      | .inl c => Sum.inl c
-      | .inr p => Sum.inr (p.2.1, p.1, p.2.2) :=
-    (Primrec.sumCasesOn Primrec.id
-      (Primrec.sumInl.comp Primrec.snd).to₂
-      (Primrec.sumInr.comp
-        (Primrec.pair (Primrec.fst.comp (Primrec.snd.comp Primrec.snd))
-          (Primrec.pair (Primrec.fst.comp Primrec.snd)
-            (Primrec.snd.comp (Primrec.snd.comp Primrec.snd))))).to₂).of_eq fun s => by
-      rcases s with _ | _ <;> rfl
+      (Sum.casesOn s (fun c => Sum.inl c) (fun p => Sum.inr (p.2.1, p.1, p.2.2)) :
+        List α ⊕ (List α × List α × SelMode)) := by
+    primrec_tac
   refine ((primrec_equivSum_invFun.comp
     (hsumSwap.comp primrec_equivSum_toFun)).to_comp).of_eq fun m => ?_
   cases m <;> rfl
@@ -463,48 +459,23 @@ private def unpackModel {α : Type} : SymmetricConeModel α → (Bool × Bool) �
 private theorem primrec_unpackModel : Primrec (unpackModel (α := α)) := by
   have hmode : Primrec SelMode.equivBool := Primrec.dom_finite SelMode.equivBool
   have hsum : Primrec fun s : List α ⊕ (List α × List α × SelMode) =>
-      match s with
-      | .inl c => ((false, false), (c, c))
-      | .inr p => ((true, SelMode.equivBool p.2.2), (p.1, p.2.1)) :=
-    (Primrec.sumCasesOn Primrec.id
-      (Primrec.pair (Primrec.const (false, false)) (Primrec.pair Primrec.snd Primrec.snd)).to₂
-      (Primrec.pair
-        (Primrec.pair (Primrec.const true)
-          (hmode.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.snd))))
-        (Primrec.pair (Primrec.fst.comp Primrec.snd)
-          (Primrec.fst.comp (Primrec.snd.comp Primrec.snd)))).to₂).of_eq fun s => by
-      rcases s with _ | _ <;> rfl
+      (Sum.casesOn s (fun c => ((false, false), (c, c)))
+        (fun p => ((true, SelMode.equivBool p.2.2), (p.1, p.2.1))) :
+        (Bool × Bool) × (List α × List α)) := by
+    primrec_tac [hmode]
   exact (hsum.comp primrec_equivSum_toFun).of_eq fun m => by cases m <;> rfl
 
 private theorem evalConeModel_computable :
     Computable fun x : SymmetricConeModel α × Bool × Bool × Bool =>
       evalConeModel x.1 x.2.1 x.2.2.1 x.2.2.2 := by
   have hwhich : Primrec whichCone := Primrec.dom_finite whichCone
-  have hobsFull : Primrec fun cb : List α × Bool => obsFull cb.1 cb.2 :=
-    Primrec.list_concat.comp
-      ((Primrec.list_map Primrec.id (Primrec.sumInl.comp Primrec.snd).to₂).comp Primrec.fst)
-      (Primrec.sumInr.comp Primrec.snd)
-  have hcones : Primrec fun x : SymmetricConeModel α × Bool × Bool × Bool =>
-      (unpackModel x.1).2 := Primrec.snd.comp (primrec_unpackModel.comp Primrec.fst)
-  have hflags : Primrec fun x : SymmetricConeModel α × Bool × Bool × Bool =>
-      ((unpackModel x.1).1.1, (unpackModel x.1).1.2, x.2.1, x.2.2.1, x.2.2.2) :=
-    Primrec.pair (Primrec.fst.comp (Primrec.fst.comp (primrec_unpackModel.comp Primrec.fst)))
-      (Primrec.pair (Primrec.snd.comp (Primrec.fst.comp (primrec_unpackModel.comp Primrec.fst)))
-        Primrec.snd)
-  have hstep : Primrec fun p : (List α × List α) × (Bool × Bool) =>
-      obsFull (bif p.2.1 then p.1.2 else p.1.1) p.2.2 :=
-    hobsFull.comp (Primrec.pair
-      (Primrec.cond (Primrec.fst.comp Primrec.snd)
-        (Primrec.snd.comp Primrec.fst) (Primrec.fst.comp Primrec.fst))
-      (Primrec.snd.comp Primrec.snd))
   have hall : Primrec fun x : SymmetricConeModel α × Bool × Bool × Bool =>
-      match whichCone ((unpackModel x.1).1.1, (unpackModel x.1).1.2, x.2.1, x.2.2.1, x.2.2.2) with
-      | none => ([] : List (ConeObs α))
-      | some sel => obsFull (bif sel.1 then (unpackModel x.1).2.2 else (unpackModel x.1).2.1) sel.2 :=
-    (Primrec.option_casesOn (hwhich.comp hflags) (Primrec.const [])
-      (hstep.comp (Primrec.pair (hcones.comp Primrec.fst) Primrec.snd)).to₂).of_eq fun x => by
-      cases whichCone ((unpackModel x.1).1.1, (unpackModel x.1).1.2, x.2.1, x.2.2.1, x.2.2.2) <;>
-        rfl
+      (Option.casesOn
+        (whichCone ((unpackModel x.1).1.1, (unpackModel x.1).1.2, x.2.1, x.2.2.1, x.2.2.2))
+        ([] : List (ConeObs α))
+        (fun sel => obsFull (bif sel.1 then (unpackModel x.1).2.2 else (unpackModel x.1).2.1)
+          sel.2) : List (ConeObs α)) := by
+    primrec_tac [hwhich, primrec_unpackModel]
   refine hall.to_comp.of_eq fun ⟨m, c, a, s⟩ => ?_
   cases m with
   | single cone =>
@@ -514,38 +485,7 @@ private theorem evalConeModel_computable :
 
 theorem coneMachineRun_computable (V : PrefixMachine (SymmetricConeModel α)) :
     Computable (coneMachineRun V) := by
-  have hidx : Computable V.idx :=
-    (Primrec.nat_findGreatest Primrec.list_length
-      (Primrec.primrecPred ((Primrec.option_isSome.comp V.cand_primrec).of_eq fun _ => by simp))).to_comp
-  have hvcand : Computable fun p : List Bool => V.cand p (V.idx p) :=
-    V.cand_primrec.to_comp.comp (Computable.id.pair hidx)
-  have hbody : Computable fun pm : List Bool × SymmetricConeModel α =>
-      bif decide (V.idx pm.1 + 3 ≤ pm.1.length) then
-        evalConeModel pm.2 (pm.1.getD (V.idx pm.1) false) (pm.1.getD (V.idx pm.1 + 1) false)
-          (pm.1.getD (V.idx pm.1 + 2) false)
-      else [] := by
-    have hj : Computable fun pm : List Bool × SymmetricConeModel α => V.idx pm.1 :=
-      hidx.comp Computable.fst
-    have hp : Computable fun pm : List Bool × SymmetricConeModel α => pm.1 := Computable.fst
-    have hcond : Computable fun pm : List Bool × SymmetricConeModel α =>
-        decide (V.idx pm.1 + 3 ≤ pm.1.length) :=
-      Primrec.nat_le.decide.to_comp.comp
-        (Primrec.nat_add.to_comp.comp hj (Computable.const 3))
-        (Computable.list_length.comp hp)
-    have hget : ∀ d : ℕ, Computable fun pm : List Bool × SymmetricConeModel α =>
-        pm.1.getD (V.idx pm.1 + d) false := fun d =>
-      (Primrec.list_getD false).to_comp.comp hp
-        (Primrec.nat_add.to_comp.comp hj (Computable.const d))
-    have hb0 : Computable fun pm : List Bool × SymmetricConeModel α =>
-        pm.1.getD (V.idx pm.1) false := by
-      simpa using hget 0
-    exact Computable.cond hcond
-      (evalConeModel_computable.comp
-        (Computable.snd.pair (hb0.pair ((hget 1).pair (hget 2)))))
-      (Computable.const [])
-  refine (Computable.option_casesOn hvcand (Computable.const []) hbody.to₂).of_eq fun p => ?_
-  unfold coneMachineRun
-  rcases V.cand p (V.idx p) <;> rfl
+  computable_tac [V.cand_primrec, evalConeModel_computable]
 
 /-- **The generative causal-cone monotone machine** of a prefix machine `V`. -/
 noncomputable def coneMachine (V : PrefixMachine (SymmetricConeModel α)) :
@@ -1341,10 +1281,8 @@ private theorem partrec_cond {γ σ : Type} [Primcodable γ] [Primcodable σ]
     Partrec fun a => bif c a then f a else g a := by
   let st : γ → ℕ → Option σ := fun a s =>
     bif c a then stageEval hf s a else stageEval hg s a
-  have hst : Computable₂ st :=
-    Computable.cond (hc.comp Computable.fst)
-      ((primrec_stageEval hf).to_comp.comp Computable.snd Computable.fst)
-      ((primrec_stageEval hg).to_comp.comp Computable.snd Computable.fst)
+  have hst : Computable₂ st := by
+    computable_tac [primrec_stageEval hf, primrec_stageEval hg]
   refine (Partrec.rfindOpt hst).of_eq fun a => Part.ext fun y => ?_
   rw [mem_rfindOpt_of_unique fun {m n y₁ y₂} h₁ h₂ => by
     cases hca : c a <;> simp only [st, hca, Bool.cond_true, Bool.cond_false] at h₁ h₂ <;>
@@ -1353,162 +1291,163 @@ private theorem partrec_cond {γ σ : Type} [Primcodable γ] [Primcodable σ]
   · exact ⟨fun ⟨_, hs⟩ => stageEval_sound hs, stageEval_complete⟩
   · exact ⟨fun ⟨_, hs⟩ => stageEval_sound hs, stageEval_complete⟩
 
-/-- **Existence of an optimal shared-origin model machine (`exists_cloned_machine_strictly_between`)**:
-for any computable map `f : List α → List α` (modeling the incubator room relabeling `A ↦ B`),
-there exist a generative prefix machine `V : PrefixMachine (SymmetricConeModel α)` (built on an
-optimal prefix machine `V₀`) and constants `δ₁, δ₂ > 0` such that for *every* nonempty pre-reveal
-cone `coneA : List α` (of arbitrarily large complexity!), `credHeads V coneA` lies strictly inside
-`[1/3 + δ₁, 1/2 - δ₂]`. -/
-theorem exists_cloned_machine_strictly_between (f : List α → List α) (hf : Computable f) :
-    ∃ (V : PrefixMachine (SymmetricConeModel α)) (δ₁ δ₂ : ℝ),
-      0 < δ₁ ∧ 0 < δ₂ ∧
-      ∀ coneA : List α, coneA ≠ [] →
-        1 / 3 + δ₁ ≤ (credHeads V coneA).toReal ∧
-          (credHeads V coneA).toReal ≤ 1 / 2 - δ₂ := by
-  obtain ⟨V₀, hV₀⟩ := PrefixMachine.exists_optimal (List α)
-  let V : PrefixMachine (SymmetricConeModel α) :=
-    { run := fun q => match q with
-        | false :: r => (V₀.run r).map SymmetricConeModel.single
-        | true :: false :: r => (V₀.run r).map fun c => SymmetricConeModel.pair c (f c) .slot
-        | true :: true :: r => (V₀.run r).map fun c => SymmetricConeModel.pair c (f c) .census
-        | _ => Part.none
-      prefixFree := by
-        intro q₁ h₁ q₂ h₂ hpre
-        rcases q₁ with _ | ⟨b₁, r₁⟩
-        · simp at h₁
-        · rcases q₂ with _ | ⟨b₂, r₂⟩
-          · simp at h₂
-          · obtain ⟨rfl, hpre₁⟩ := List.cons_prefix_cons.1 hpre
-            cases b₁
-            · simp only [mem_ofPred_eq, Part.dom_iff_mem, Part.mem_map_iff] at h₁ h₂
-              obtain ⟨_, c₁, hc₁, _⟩ := h₁
-              obtain ⟨_, c₂, hc₂, _⟩ := h₂
-              rw [V₀.prefixFree _ (Part.dom_iff_mem.2 ⟨c₁, hc₁⟩) _
-                (Part.dom_iff_mem.2 ⟨c₂, hc₂⟩) hpre₁]
-            · rcases r₁ with _ | ⟨m₁, s₁⟩
-              · simp at h₁
-              · rcases r₂ with _ | ⟨m₂, s₂⟩
-                · simp at h₂
-                · obtain ⟨rfl, hpre₂⟩ := List.cons_prefix_cons.1 hpre₁
-                  cases m₁ <;>
-                  · simp only [mem_ofPred_eq, Part.dom_iff_mem, Part.mem_map_iff] at h₁ h₂
-                    obtain ⟨_, c₁, hc₁, _⟩ := h₁
-                    obtain ⟨_, c₂, hc₂, _⟩ := h₂
-                    rw [V₀.prefixFree _ (Part.dom_iff_mem.2 ⟨c₁, hc₁⟩) _
-                      (Part.dom_iff_mem.2 ⟨c₂, hc₂⟩) hpre₂]
-      comp := by
-        have hb0 : Computable fun q : List Bool => q.getD 0 false :=
-          (Primrec.list_getD false).to_comp.comp Computable.id (Computable.const 0)
-        have hb1 : Computable fun q : List Bool => q.getD 1 false :=
-          (Primrec.list_getD false).to_comp.comp Computable.id (Computable.const 1)
-        have hlen1 : Computable fun q : List Bool => decide (1 ≤ q.length) :=
-          Primrec.nat_le.decide.to_comp.comp (Computable.const 1) Computable.list_length
-        have hlen2 : Computable fun q : List Bool => decide (2 ≤ q.length) :=
-          Primrec.nat_le.decide.to_comp.comp (Computable.const 2) Computable.list_length
-        have hmkSingle : Computable (SymmetricConeModel.single (α := α)) :=
-          (primrec_equivSum_invFun.comp Primrec.sumInl).to_comp
-        have hmkSlot : Computable fun c : List α => SymmetricConeModel.pair c (f c) .slot :=
-          primrec_equivSum_invFun.to_comp.comp
-            (Computable.sumInr.comp (Computable.id.pair (hf.pair (Computable.const SelMode.slot))))
-        have hmkCens : Computable fun c : List α => SymmetricConeModel.pair c (f c) .census :=
-          primrec_equivSum_invFun.to_comp.comp
-            (Computable.sumInr.comp (Computable.id.pair (hf.pair (Computable.const SelMode.census))))
-        have hsing : Partrec fun q : List Bool =>
-            (V₀.run (q.drop 1)).map SymmetricConeModel.single :=
-          (V₀.comp.comp (Primrec.list_drop.to_comp.comp (Computable.const 1) Computable.id)).map
-            (hmkSingle.comp Computable.snd).to₂
-        have hpslot : Partrec fun q : List Bool =>
-            (V₀.run (q.drop 2)).map fun c => SymmetricConeModel.pair c (f c) .slot :=
-          (V₀.comp.comp (Primrec.list_drop.to_comp.comp (Computable.const 2) Computable.id)).map
-            (hmkSlot.comp Computable.snd).to₂
-        have hpcens : Partrec fun q : List Bool =>
-            (V₀.run (q.drop 2)).map fun c => SymmetricConeModel.pair c (f c) .census :=
-          (V₀.comp.comp (Primrec.list_drop.to_comp.comp (Computable.const 2) Computable.id)).map
-            (hmkCens.comp Computable.snd).to₂
-        refine (partrec_cond hlen1
-          (partrec_cond hb0
-            (partrec_cond hlen2 (partrec_cond hb1 hpcens hpslot) Partrec.none)
-            hsing)
-          Partrec.none).of_eq fun q => ?_
-        rcases q with _ | ⟨b₁, _ | ⟨b₂, r⟩⟩
-        · rfl
-        · cases b₁ <;> rfl
-        · cases b₁ <;> cases b₂ <;> rfl }
-  have hpw_single : ∀ c, progWeight V (.single c) = 2⁻¹ * progWeight V₀ c := by
-    classical
-    intro c
-    unfold progWeight
-    have hsplit : (∑' q : List Bool, if SymmetricConeModel.single c ∈ V.run q then
+/-- Shared-origin model prefix machine built on `V₀` and computable relabeling `f`:
+`0 r ↦ single (V₀ r)`, `1 0 r ↦ pair (V₀ r) (f (V₀ r)) .slot`, `1 1 r ↦ pair (V₀ r) (f (V₀ r)) .census`. -/
+private def clonedModelMachine (V₀ : PrefixMachine (List α)) (f : List α → List α)
+    (hf : Computable f) : PrefixMachine (SymmetricConeModel α) where
+  run q := match q with
+    | false :: r => (V₀.run r).map SymmetricConeModel.single
+    | true :: false :: r => (V₀.run r).map fun c => SymmetricConeModel.pair c (f c) .slot
+    | true :: true :: r => (V₀.run r).map fun c => SymmetricConeModel.pair c (f c) .census
+    | _ => Part.none
+  prefixFree := by
+    intro q₁ h₁ q₂ h₂ hpre
+    rcases q₁ with _ | ⟨b₁, r₁⟩
+    · simp at h₁
+    · rcases q₂ with _ | ⟨b₂, r₂⟩
+      · simp at h₂
+      · obtain ⟨rfl, hpre₁⟩ := List.cons_prefix_cons.1 hpre
+        cases b₁
+        · simp only [mem_ofPred_eq, Part.dom_iff_mem, Part.mem_map_iff] at h₁ h₂
+          obtain ⟨_, c₁, hc₁, _⟩ := h₁
+          obtain ⟨_, c₂, hc₂, _⟩ := h₂
+          rw [V₀.prefixFree _ (Part.dom_iff_mem.2 ⟨c₁, hc₁⟩) _
+            (Part.dom_iff_mem.2 ⟨c₂, hc₂⟩) hpre₁]
+        · rcases r₁ with _ | ⟨m₁, s₁⟩
+          · simp at h₁
+          · rcases r₂ with _ | ⟨m₂, s₂⟩
+            · simp at h₂
+            · obtain ⟨rfl, hpre₂⟩ := List.cons_prefix_cons.1 hpre₁
+              cases m₁ <;>
+              · simp only [mem_ofPred_eq, Part.dom_iff_mem, Part.mem_map_iff] at h₁ h₂
+                obtain ⟨_, c₁, hc₁, _⟩ := h₁
+                obtain ⟨_, c₂, hc₂, _⟩ := h₂
+                rw [V₀.prefixFree _ (Part.dom_iff_mem.2 ⟨c₁, hc₁⟩) _
+                  (Part.dom_iff_mem.2 ⟨c₂, hc₂⟩) hpre₂]
+  comp := by
+    have hmkSingle : Computable (SymmetricConeModel.single (α := α)) :=
+      (primrec_equivSum_invFun.comp Primrec.sumInl).to_comp
+    have hmkSlot : Computable fun c : List α => SymmetricConeModel.pair c (f c) .slot := by
+      have h : Computable fun c : List α =>
+          (SymmetricConeModel.equivSum α).symm (Sum.inr (c, f c, SelMode.slot)) := by
+        computable_tac [primrec_equivSum_invFun]
+      exact h
+    have hmkCens : Computable fun c : List α => SymmetricConeModel.pair c (f c) .census := by
+      have h : Computable fun c : List α =>
+          (SymmetricConeModel.equivSum α).symm (Sum.inr (c, f c, SelMode.census)) := by
+        computable_tac [primrec_equivSum_invFun]
+      exact h
+    have hsing : Partrec fun q : List Bool =>
+        (V₀.run (q.drop 1)).map SymmetricConeModel.single :=
+      (V₀.comp.comp (by computable_tac)).map (hmkSingle.comp Computable.snd).to₂
+    have hpslot : Partrec fun q : List Bool =>
+        (V₀.run (q.drop 2)).map fun c => SymmetricConeModel.pair c (f c) .slot :=
+      (V₀.comp.comp (by computable_tac)).map (hmkSlot.comp Computable.snd).to₂
+    have hpcens : Partrec fun q : List Bool =>
+        (V₀.run (q.drop 2)).map fun c => SymmetricConeModel.pair c (f c) .census :=
+      (V₀.comp.comp (by computable_tac)).map (hmkCens.comp Computable.snd).to₂
+    refine (partrec_cond (c := fun q : List Bool => decide (1 ≤ q.length)) (by computable_tac)
+      (partrec_cond (c := fun q : List Bool => q.getD 0 false) (by computable_tac)
+        (partrec_cond (c := fun q : List Bool => decide (2 ≤ q.length)) (by computable_tac)
+          (partrec_cond (c := fun q : List Bool => q.getD 1 false) (by computable_tac)
+            hpcens hpslot)
+          Partrec.none)
+        hsing)
+      Partrec.none).of_eq fun q => ?_
+    rcases q with _ | ⟨b₁, _ | ⟨b₂, r⟩⟩
+    · rfl
+    · cases b₁ <;> rfl
+    · cases b₁ <;> cases b₂ <;> rfl
+
+omit [DecidableEq α] in
+private theorem progWeight_clonedModelMachine_single (V₀ : PrefixMachine (List α))
+    (f : List α → List α) (hf : Computable f) (c : List α) :
+    progWeight (clonedModelMachine V₀ f hf) (.single c) = 2⁻¹ * progWeight V₀ c := by
+  classical
+  set V := clonedModelMachine V₀ f hf
+  unfold progWeight
+  have hsplit : (∑' q : List Bool, if SymmetricConeModel.single c ∈ V.run q then
+      (2⁻¹ : ℝ≥0∞) ^ q.length else 0) =
+    ∑' r : List Bool, if SymmetricConeModel.single c ∈ V.run (false :: r) then
+      (2⁻¹ : ℝ≥0∞) ^ (false :: r).length else 0 := by
+    refine (Function.Injective.tsum_eq (List.cons_injective (a := false)) ?_).symm
+    intro q hq
+    rcases q with _ | ⟨b, _ | ⟨b', r⟩⟩
+    · simp [V, clonedModelMachine] at hq
+    · cases b
+      · exact ⟨[], rfl⟩
+      · simp [V, clonedModelMachine] at hq
+    · cases b
+      · exact ⟨b' :: r, rfl⟩
+      · cases b' <;> simp [V, clonedModelMachine] at hq
+  rw [hsplit, ← ENNReal.tsum_mul_left]
+  refine tsum_congr fun r => ?_
+  have hiff : SymmetricConeModel.single c ∈ V.run (false :: r) ↔ c ∈ V₀.run r := by
+    simp [V, clonedModelMachine]
+  by_cases hr : c ∈ V₀.run r
+  · rw [ite_eq_left (hiff.2 hr), ite_eq_left hr, List.length_cons, pow_succ']
+  · rw [ite_eq_right (mt hiff.1 hr), ite_eq_right hr, mul_zero]
+
+private theorem progWeight_clonedModelMachine_pair (V₀ : PrefixMachine (List α))
+    (f : List α → List α) (hf : Computable f) (mode : SelMode) (c0 c1 : List α) :
+    progWeight (clonedModelMachine V₀ f hf) (.pair c0 c1 mode) =
+      if c1 = f c0 then 4⁻¹ * progWeight V₀ c0 else 0 := by
+  classical
+  set V := clonedModelMachine V₀ f hf
+  unfold progWeight
+  set b2 : Bool := match mode with | .slot => false | .census => true
+  have h4 : (2⁻¹ : ℝ≥0∞) ^ 2 = 4⁻¹ := by rw [← ENNReal.inv_pow]; norm_num
+  by_cases heq : c1 = f c0
+  · subst heq
+    rw [ite_eq_left rfl]
+    have hsplit : (∑' q : List Bool, if SymmetricConeModel.pair c0 (f c0) mode ∈ V.run q then
         (2⁻¹ : ℝ≥0∞) ^ q.length else 0) =
-      ∑' r : List Bool, if SymmetricConeModel.single c ∈ V.run (false :: r) then
-        (2⁻¹ : ℝ≥0∞) ^ (false :: r).length else 0 := by
-      refine (Function.Injective.tsum_eq (List.cons_injective (a := false)) ?_).symm
+      ∑' r : List Bool, if SymmetricConeModel.pair c0 (f c0) mode ∈ V.run (true :: b2 :: r) then
+        (2⁻¹ : ℝ≥0∞) ^ (true :: b2 :: r).length else 0 := by
+      refine (Function.Injective.tsum_eq
+        ((List.cons_injective (a := true)).comp (List.cons_injective (a := b2))) ?_).symm
       intro q hq
       rcases q with _ | ⟨b, _ | ⟨b', r⟩⟩
-      · simp [V] at hq
+      · simp [V, clonedModelMachine] at hq
+      · cases b <;> simp [V, clonedModelMachine] at hq
       · cases b
-        · exact ⟨[], rfl⟩
-        · simp [V] at hq
-      · cases b
-        · exact ⟨b' :: r, rfl⟩
-        · cases b' <;> simp [V] at hq
+        · simp [V, clonedModelMachine] at hq
+        · cases mode <;> cases b' <;>
+            first | exact ⟨r, rfl⟩ | (simp [V, clonedModelMachine] at hq)
     rw [hsplit, ← ENNReal.tsum_mul_left]
     refine tsum_congr fun r => ?_
-    have hiff : SymmetricConeModel.single c ∈ V.run (false :: r) ↔ c ∈ V₀.run r := by simp [V]
-    by_cases hr : c ∈ V₀.run r
-    · rw [ite_eq_left (hiff.2 hr), ite_eq_left hr, List.length_cons, pow_succ']
+    have hiff : SymmetricConeModel.pair c0 (f c0) mode ∈ V.run (true :: b2 :: r) ↔
+        c0 ∈ V₀.run r := by
+      cases mode <;> simp [V, clonedModelMachine, b2]
+    by_cases hr : c0 ∈ V₀.run r
+    · rw [ite_eq_left (hiff.2 hr), ite_eq_left hr, List.length_cons, List.length_cons,
+        show r.length + 1 + 1 = 2 + r.length by omega, pow_add, h4]
     · rw [ite_eq_right (mt hiff.1 hr), ite_eq_right hr, mul_zero]
-  have hpw_pair : ∀ (mode : SelMode) (c0 c1 : List α),
-      progWeight V (.pair c0 c1 mode) =
-        if c1 = f c0 then 4⁻¹ * progWeight V₀ c0 else 0 := by
-    classical
-    intro mode c0 c1
-    unfold progWeight
-    set b2 : Bool := match mode with | .slot => false | .census => true
-    have h4 : (2⁻¹ : ℝ≥0∞) ^ 2 = 4⁻¹ := by rw [← ENNReal.inv_pow]; norm_num
-    by_cases heq : c1 = f c0
-    · subst heq
-      rw [ite_eq_left rfl]
-      have hsplit : (∑' q : List Bool, if SymmetricConeModel.pair c0 (f c0) mode ∈ V.run q then
-          (2⁻¹ : ℝ≥0∞) ^ q.length else 0) =
-        ∑' r : List Bool, if SymmetricConeModel.pair c0 (f c0) mode ∈ V.run (true :: b2 :: r) then
-          (2⁻¹ : ℝ≥0∞) ^ (true :: b2 :: r).length else 0 := by
-        refine (Function.Injective.tsum_eq
-          ((List.cons_injective (a := true)).comp (List.cons_injective (a := b2))) ?_).symm
-        intro q hq
-        rcases q with _ | ⟨b, _ | ⟨b', r⟩⟩
-        · simp [V] at hq
-        · cases b <;> simp [V] at hq
-        · cases b
-          · simp [V] at hq
-          · cases mode <;> cases b' <;>
-              first | exact ⟨r, rfl⟩ | (simp [V] at hq)
-      rw [hsplit, ← ENNReal.tsum_mul_left]
-      refine tsum_congr fun r => ?_
-      have hiff : SymmetricConeModel.pair c0 (f c0) mode ∈ V.run (true :: b2 :: r) ↔
-          c0 ∈ V₀.run r := by
-        cases mode <;> simp [V, b2]
-      by_cases hr : c0 ∈ V₀.run r
-      · rw [ite_eq_left (hiff.2 hr), ite_eq_left hr, List.length_cons, List.length_cons,
-          show r.length + 1 + 1 = 2 + r.length by omega, pow_add, h4]
-      · rw [ite_eq_right (mt hiff.1 hr), ite_eq_right hr, mul_zero]
-    · rw [ite_eq_right heq]
-      have h0 : ∀ q : List Bool, (if SymmetricConeModel.pair c0 c1 mode ∈ V.run q then
-          (2⁻¹ : ℝ≥0∞) ^ q.length else 0) = 0 := by
-        intro q
-        refine ite_eq_right ?_
-        rcases q with _ | ⟨b, _ | ⟨b', r⟩⟩
-        · simp [V]
-        · cases b <;> simp [V]
-        · cases b
-          · simp [V]
-          · cases b' <;> simp [V, Ne.symm heq]
-      simp_rw [h0]
-      exact tsum_zero
-  refine ⟨V, 2 / (9 * (2 : ℝ) ^ 3 + 12), 1 / (6 + 8 * (2 : ℝ) ^ 0), by positivity, by positivity,
-    fun coneA hne => ?_⟩
-  have hslot_eq_cens : pairSlotWeight V coneA = pairCensusWeight V coneA := by
-    unfold pairSlotWeight pairCensusWeight
+  · rw [ite_eq_right heq]
+    have h0 : ∀ q : List Bool, (if SymmetricConeModel.pair c0 c1 mode ∈ V.run q then
+        (2⁻¹ : ℝ≥0∞) ^ q.length else 0) = 0 := by
+      intro q
+      refine ite_eq_right ?_
+      rcases q with _ | ⟨b, _ | ⟨b', r⟩⟩
+      · simp [V, clonedModelMachine]
+      · cases b <;> simp [V, clonedModelMachine]
+      · cases b
+        · simp [V, clonedModelMachine]
+        · cases b' <;> simp [V, clonedModelMachine, Ne.symm heq]
+    simp_rw [h0]
+    exact tsum_zero
+
+private theorem clonedModelMachine_weights (V₀ : PrefixMachine (List α))
+    (f : List α → List α) (hf : Computable f) (coneA : List α) :
+    pairSlotWeight (clonedModelMachine V₀ f hf) coneA =
+      pairCensusWeight (clonedModelMachine V₀ f hf) coneA ∧
+    singleWeight (clonedModelMachine V₀ f hf) coneA ≤
+      2 * pairCensusWeight (clonedModelMachine V₀ f hf) coneA := by
+  have hpw_single := progWeight_clonedModelMachine_single V₀ f hf
+  have hpw_pair := progWeight_clonedModelMachine_pair V₀ f hf
+  set V := clonedModelMachine V₀ f hf
+  constructor
+  · unfold pairSlotWeight pairCensusWeight
     let flipMode : SymmetricConeModel α ≃ SymmetricConeModel α :=
       { toFun := fun m => match m with
           | .single c => .single c
@@ -1528,8 +1467,7 @@ theorem exists_cloned_machine_strictly_between (f : List α → List α) (hf : C
       cases mode <;>
       · dsimp only [flipMode]
         simp [hpw_pair]
-  have hsing_le : singleWeight V coneA ≤ 2 * pairCensusWeight V coneA := by
-    have hinj1 : Function.Injective (SymmetricConeModel.single (α := α)) :=
+  · have hinj1 : Function.Injective (SymmetricConeModel.single (α := α)) :=
       fun _ _ h => SymmetricConeModel.single.inj h
     have hinj2 : Function.Injective fun c : List α =>
         SymmetricConeModel.pair c (f c) .census :=
@@ -1578,6 +1516,24 @@ theorem exists_cloned_machine_strictly_between (f : List α → List α) (hf : C
         _ = 2 * (4⁻¹ * progWeight V₀ c *
               ((if coneA <+: c then 1 else 0) + (if coneA <+: f c then 1 else 0))) := by ring
     · simp [hc]
+
+/-- **Existence of an optimal shared-origin model machine (`exists_cloned_machine_strictly_between`)**:
+for any computable map `f : List α → List α` (modeling the incubator room relabeling `A ↦ B`),
+there exist a generative prefix machine `V : PrefixMachine (SymmetricConeModel α)` (built on an
+optimal prefix machine `V₀`) and constants `δ₁, δ₂ > 0` such that for *every* nonempty pre-reveal
+cone `coneA : List α` (of arbitrarily large complexity!), `credHeads V coneA` lies strictly inside
+`[1/3 + δ₁, 1/2 - δ₂]`. -/
+theorem exists_cloned_machine_strictly_between (f : List α → List α) (hf : Computable f) :
+    ∃ (V : PrefixMachine (SymmetricConeModel α)) (δ₁ δ₂ : ℝ),
+      0 < δ₁ ∧ 0 < δ₂ ∧
+      ∀ coneA : List α, coneA ≠ [] →
+        1 / 3 + δ₁ ≤ (credHeads V coneA).toReal ∧
+          (credHeads V coneA).toReal ≤ 1 / 2 - δ₂ := by
+  obtain ⟨V₀, hV₀⟩ := PrefixMachine.exists_optimal (List α)
+  let V := clonedModelMachine V₀ f hf
+  refine ⟨V, 2 / (9 * (2 : ℝ) ^ 3 + 12), 1 / (6 + 8 * (2 : ℝ) ^ 0), by positivity, by positivity,
+    fun coneA hne => ?_⟩
+  obtain ⟨hslot_eq_cens, hsing_le⟩ := clonedModelMachine_weights V₀ f hf coneA
   have ha0 : 2 * singleWeight V coneA + pairSlotWeight V coneA ≠ 0 := by
     intro h0
     have hs0 : singleWeight V coneA = 0 :=
@@ -1587,7 +1543,7 @@ theorem exists_cloned_machine_strictly_between (f : List α → List α) (hf : C
       refine le_trans (le_of_eq ?_)
         (CompleteLattice.summable.le_tsum (.single coneA) fun _ _ => zero_le)
       simp
-    rw [hs0, nonpos_iff_eq_zero, hpw_single, mul_eq_zero] at hle
+    rw [hs0, nonpos_iff_eq_zero, progWeight_clonedModelMachine_single, mul_eq_zero] at hle
     have hpw0 := hle.resolve_left (by simp)
     have hkp := (twoPowNeg_KP_le_progWeight V₀ coneA).trans_eq hpw0
     exact (hV₀.KP_lt_top coneA).ne (twoPowNeg_eq_zero_iff.1 (nonpos_iff_eq_zero.1 hkp))
@@ -1616,14 +1572,8 @@ def modelToPair {α : Type} : SymmetricConeModel α → List α × List α
 theorem computable_modelToPair {α : Type} [Primcodable α] :
     Computable (modelToPair (α := α)) := by
   have hsum : Primrec fun s : List α ⊕ (List α × List α × SelMode) =>
-      match s with
-      | .inl c => (c, c)
-      | .inr p => (p.1, p.2.1) :=
-    (Primrec.sumCasesOn Primrec.id
-      (Primrec.pair Primrec.snd Primrec.snd).to₂
-      (Primrec.pair (Primrec.fst.comp Primrec.snd)
-        (Primrec.fst.comp (Primrec.snd.comp Primrec.snd))).to₂).of_eq fun s => by
-      rcases s with _ | _ <;> rfl
+      (Sum.casesOn s (fun c => (c, c)) (fun p => (p.1, p.2.1)) : List α × List α) := by
+    primrec_tac
   exact (hsum.comp primrec_equivSum_toFun).to_comp.of_eq fun m => by cases m <;> rfl
 
 /-- **Coding + Symmetry of Information Bound on Pair-Census Sum-Weight
@@ -1872,54 +1822,34 @@ def sailorPairMachine (V₀ : PrefixMachine (List α)) (P : PrefixMachine (List 
               simp only [mem_ofPred_eq, Part.bind_dom] at h₁ h₂
               rw [P.prefixFree _ h₁.1 _ h₂.1 hpre₂]
   comp := by
-    have hb0 : Computable fun q : List Bool => q.getD 0 false :=
-      (Primrec.list_getD false).to_comp.comp Computable.id (Computable.const 0)
-    have hb1 : Computable fun q : List Bool => q.getD 1 false :=
-      (Primrec.list_getD false).to_comp.comp Computable.id (Computable.const 1)
-    have hlen1 : Computable fun q : List Bool => decide (1 ≤ q.length) :=
-      Primrec.nat_le.decide.to_comp.comp (Computable.const 1) Computable.list_length
-    have hlen2 : Computable fun q : List Bool => decide (2 ≤ q.length) :=
-      Primrec.nat_le.decide.to_comp.comp (Computable.const 2) Computable.list_length
     have hmkSingle : Computable (SymmetricConeModel.single (α := α)) :=
       (primrec_equivSum_invFun.comp Primrec.sumInl).to_comp
     have hsing : Partrec fun q : List Bool =>
         (V₀.run (q.drop 1)).map SymmetricConeModel.single :=
-      (V₀.comp.comp (Primrec.list_drop.to_comp.comp (Computable.const 1) Computable.id)).map
-        (hmkSingle.comp Computable.snd).to₂
+      (V₀.comp.comp (by computable_tac)).map (hmkSingle.comp Computable.snd).to₂
     have htarg : Computable (isSymmetricTargetPair coneA coneB) := by
-      have heqAB : Computable fun p : List α × List α =>
-          decide (p.1 = coneA ∧ p.2 = coneB) :=
-        Primrec.and.to_comp.comp
-          (Primrec.eq.decide.to_comp.comp Computable.fst (Computable.const coneA))
-          (Primrec.eq.decide.to_comp.comp Computable.snd (Computable.const coneB))
-      have heqBA : Computable fun p : List α × List α =>
-          decide (p.1 = coneB ∧ p.2 = coneA) :=
-        Primrec.and.to_comp.comp
-          (Primrec.eq.decide.to_comp.comp Computable.fst (Computable.const coneB))
-          (Primrec.eq.decide.to_comp.comp Computable.snd (Computable.const coneA))
-      exact (Primrec.or.to_comp.comp heqAB heqBA).of_eq fun ⟨x, y⟩ => by
-        by_cases hxA : x = coneA <;> by_cases hyB : y = coneB <;>
-          by_cases hxB : x = coneB <;> by_cases hyA : y = coneA <;>
-          simp [isSymmetricTargetPair, hxA, hyB, hxB, hyA]
+      computable_tac
     have hmodeSymm : Computable SelMode.equivBool.symm :=
       (Primrec.dom_finite SelMode.equivBool.symm).to_comp
     have hmkPair : Computable fun qp : List Bool × (List α × List α) =>
-        SymmetricConeModel.pair qp.2.1 qp.2.2 (SelMode.equivBool.symm (qp.1.getD 1 false)) :=
-      primrec_equivSum_invFun.to_comp.comp
-        (Computable.sumInr.comp
-          (Computable.pair (Computable.fst.comp Computable.snd)
-            (Computable.pair (Computable.snd.comp Computable.snd)
-              (hmodeSymm.comp (hb1.comp Computable.fst)))))
+        SymmetricConeModel.pair qp.2.1 qp.2.2 (SelMode.equivBool.symm (qp.1.getD 1 false)) := by
+      have h : Computable fun qp : List Bool × (List α × List α) =>
+          (SymmetricConeModel.equivSum α).symm
+            (Sum.inr (qp.2.1, qp.2.2, SelMode.equivBool.symm (qp.1.getD 1 false))) := by
+        computable_tac [primrec_equivSum_invFun, hmodeSymm]
+      exact h
     have hpairBranch : Partrec fun q : List Bool =>
         (P.run (q.drop 2)).bind fun p =>
           bif isSymmetricTargetPair coneA coneB p then
             Part.some (SymmetricConeModel.pair p.1 p.2 (SelMode.equivBool.symm (q.getD 1 false)))
           else Part.none :=
-      (P.comp.comp (Primrec.list_drop.to_comp.comp (Computable.const 2) Computable.id)).bind
-        (partrec_cond (htarg.comp Computable.snd)
-          hmkPair.partrec Partrec.none).to₂
-    refine (partrec_cond hlen1
-      (partrec_cond hb0 (partrec_cond hlen2 hpairBranch Partrec.none) hsing)
+      (P.comp.comp (by computable_tac)).bind
+        (partrec_cond (htarg.comp Computable.snd) hmkPair.partrec Partrec.none).to₂
+    refine (partrec_cond (c := fun q : List Bool => decide (1 ≤ q.length)) (by computable_tac)
+      (partrec_cond (c := fun q : List Bool => q.getD 0 false) (by computable_tac)
+        (partrec_cond (c := fun q : List Bool => decide (2 ≤ q.length)) (by computable_tac)
+          hpairBranch Partrec.none)
+        hsing)
       Partrec.none).of_eq fun q => ?_
     rcases q with _ | ⟨b₁, _ | ⟨m₁, r⟩⟩
     · rfl
@@ -2171,11 +2101,8 @@ theorem sailor_strictly_lt_cloned_beauty (coneA : List Bool) (hne : coneA ≠ []
       0 < δ₁ ∧
       (credHeads V_sailor coneA).toReal < 1 / 3 + δ₁ ∧
       1 / 3 + δ₁ ≤ (credHeads V_beauty coneA).toReal := by
-  have hf : Computable flipFirstBit :=
-    Computable.list_cons.comp
-      (Primrec.not.to_comp.comp ((Primrec.list_getD false).to_comp.comp Computable.id
-        (Computable.const 0) |>.of_eq fun c => by cases c <;> rfl))
-      Primrec.list_tail.to_comp
+  have hf : Computable flipFirstBit := by
+    computable_tac
   obtain ⟨V_beauty, δ₁, _, hδ₁, -, hB_bounds⟩ :=
     exists_cloned_machine_strictly_between flipFirstBit hf
   obtain ⟨V₀, hV₀⟩ := PrefixMachine.exists_optimal (List Bool)

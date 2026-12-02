@@ -1,5 +1,7 @@
 import SOA.Problems.Temporal
 
+set_option autoImplicit false
+
 /-!
 # Bostrom's canon on the temporal foundations
 
@@ -115,8 +117,8 @@ Humans differ by birth rank only; worlds are one-shot; populations are finite. B
 analysis of whether Adam *causes* anything (ch. 9, "predictions and counterfactuals") is not
 formalised: the theorems give the credences, which is what he grants ("All that was shown is
 that Adam would have reason to believe that his forming the intentions will have the desired
-outcome"). The identification of the philosopher's factor with a free copy index
-(`Multiverse`, toy) is not ported.
+outcome"). Free copy-index formulations of the Presumptuous Philosopher's factor are
+outside the scope of this finite single-world population model.
 -/
 
 open Finset

@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Complexity
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # The Kraft–Chaitin theorem
@@ -438,54 +441,34 @@ theorem code_congr {r r' : ℕ → Option ℕ} {n : ℕ} (h : ∀ i ≤ n, r i =
 
 /-! ### Computability -/
 
-theorem primrec_replicate_false : Primrec fun j : ℕ => List.replicate j false :=
-  (Primrec.list_map Primrec.list_range (Primrec.const false).to₂).of_eq fun j => by simp
+theorem primrec_replicate_false : Primrec fun j : ℕ => List.replicate j false := by
+  primrec_tac
 
-theorem primrec_split : Primrec₂ split :=
-  Primrec.list_reverse.comp (Primrec.list_map (Primrec.list_range.comp Primrec.snd)
-    (Primrec.list_append.comp (Primrec.fst.comp Primrec.fst)
-      (Primrec.list_append.comp (primrec_replicate_false.comp Primrec.snd)
-        (Primrec.const [true]))).to₂)
+theorem primrec_split : Primrec₂ split := by
+  primrec_tac
 
 theorem primrec_step : Primrec₂ step := by
-  have hidx : Primrec fun a : List (List Bool) × ℕ =>
-      a.1.findIdx fun σ => !decide (a.2 < σ.length) :=
-    Primrec.list_findIdx Primrec.fst (Primrec.not.comp
-      (Primrec.nat_lt.decide.comp (Primrec.snd.comp Primrec.fst)
-        (Primrec.list_length.comp Primrec.snd))).to₂
-  have hm : Primrec fun b : (List (List Bool) × ℕ) × List Bool × List (List Bool) =>
-      b.1.2 - b.2.1.length :=
-    Primrec.nat_sub.comp (Primrec.snd.comp Primrec.fst)
-      (Primrec.list_length.comp (Primrec.fst.comp Primrec.snd))
-  have hσ : Primrec fun b : (List (List Bool) × ℕ) × List Bool × List (List Bool) => b.2.1 :=
-    Primrec.fst.comp Primrec.snd
   have hsome : Primrec₂ fun (F : List (List Bool)) (ℓ : ℕ) => step F (some ℓ) := by
-    refine (Primrec.list_casesOn
-      (f := fun a : List (List Bool) × ℕ =>
-        a.1.drop (a.1.findIdx fun σ => !decide (a.2 < σ.length)))
-      (g := fun a => ((none : Option (List Bool)), a.1))
-      (h := fun a b => (some (b.1 ++ List.replicate (a.2 - b.1.length) false),
-        a.1.take (a.1.findIdx fun σ => !decide (a.2 < σ.length)) ++
-          (split b.1 (a.2 - b.1.length) ++ b.2)))
-      (Primrec.list_drop.comp hidx Primrec.fst)
-      ((Primrec.const none).pair Primrec.fst)
-      (Primrec.pair
-        (Primrec.option_some.comp (Primrec.list_append.comp hσ (primrec_replicate_false.comp hm)))
-        (Primrec.list_append.comp
-          (Primrec.list_take.comp (hidx.comp Primrec.fst) (Primrec.fst.comp Primrec.fst))
-          (Primrec.list_append.comp (primrec_split.comp hσ hm)
-            (Primrec.snd.comp Primrec.snd))))).of_eq fun a => ?_
+    have h : Primrec fun a : List (List Bool) × ℕ =>
+        let idx := a.1.findIdx fun σ => !decide (a.2 < σ.length)
+        (List.casesOn (a.1.drop idx)
+          ((none : Option (List Bool)), a.1)
+          (fun σ B =>
+            (some (σ ++ List.replicate (a.2 - σ.length) false),
+              a.1.take idx ++ (split σ (a.2 - σ.length) ++ B))) :
+          Option (List Bool) × List (List Bool)) := by
+      primrec_tac [primrec_split]
+    refine h.to₂.of_eq fun F ℓ => ?_
     simp only [step, List.takeWhile_eq_take_findIdx_not, List.dropWhile_eq_drop_findIdx_not]
-    rcases List.drop _ a.1 with - | ⟨σ, B⟩ <;> rfl
+    rcases List.drop _ F with - | ⟨σ, B⟩ <;> rfl
   refine (Primrec.option_casesOn Primrec.snd ((Primrec.const none).pair Primrec.fst)
     (hsome.comp (Primrec.fst.comp Primrec.fst) Primrec.snd).to₂).of_eq fun a => ?_
   rcases a with ⟨F, - | ℓ⟩ <;> rfl
 
 /-- The free lists of a computable request stream are computable. -/
 theorem computable_free {r : ℕ → Option ℕ} (hr : Computable r) : Computable (free r) := by
-  have hh : Computable₂ fun (_ : ℕ) (p : ℕ × List (List Bool)) => (step p.2 (r p.1)).2 :=
-    Computable.snd.comp (primrec_step.to_comp.comp (Computable.snd.comp Computable.snd)
-      (hr.comp (Computable.fst.comp Computable.snd)))
+  have hh : Computable₂ fun (_ : ℕ) (p : ℕ × List (List Bool)) => (step p.2 (r p.1)).2 := by
+    computable_tac [primrec_step]
   refine (Computable.nat_rec Computable.id (Computable.const [[]]) hh).of_eq fun n => ?_
   induction n with
   | zero => rfl
@@ -493,8 +476,8 @@ theorem computable_free {r : ℕ → Option ℕ} (hr : Computable r) : Computabl
 
 /-- **Kraft–Chaitin, computability.** The codewords of a computable request stream are
 computable. -/
-theorem computable_code {r : ℕ → Option ℕ} (hr : Computable r) : Computable (code r) :=
-  Computable.fst.comp (primrec_step.to_comp.comp (computable_free hr) hr)
+theorem computable_code {r : ℕ → Option ℕ} (hr : Computable r) : Computable (code r) := by
+  computable_tac [primrec_step, computable_free hr]
 
 /-! ### Requests with outputs -/
 
@@ -542,16 +525,10 @@ theorem isPrefixFree_dom_requestRun {α : Type} (r : ℕ → Option (ℕ × α))
 theorem partrec_requestRun {α : Type} [Primcodable α] {r : ℕ → Option (ℕ × α)} (hr : Computable r) :
     Partrec (requestRun r) := by
   have hcode : Computable (code (lengths r)) :=
-    computable_code (Computable.option_map hr (Computable.fst.comp Computable.snd).to₂)
+    computable_code (by computable_tac)
   have hf : Computable₂ fun (q : List Bool) (n : ℕ) =>
       if code (lengths r) n = some q then (r n).map Prod.snd else none := by
-    refine (Computable.cond
-      (c := fun a : List Bool × ℕ => decide (code (lengths r) a.2 = some a.1))
-      (Primrec.eq.decide.to_comp.comp (hcode.comp Computable.snd)
-        (Computable.option_some.comp Computable.fst))
-      (Computable.option_map (hr.comp Computable.snd) (Computable.snd.comp Computable.snd).to₂)
-      (Computable.const none)).of_eq fun a => ?_
-    simp only [Bool.cond_decide]
+    computable_tac [hcode]
   exact Partrec.rfindOpt hf
 
 end KraftChaitin
@@ -626,8 +603,7 @@ example : ∃ w : ℕ → List Bool, (∀ n, (w n).length = n + 1) ∧ ∀ i j, 
 /-- The request stream `(n + 1, n)` has total weight `1`, so `ofRequests` gives a prefix machine
 on which `n : ℕ` has complexity at most `n + 1`. -/
 example : ∃ V : PrefixMachine ℕ, ∀ n : ℕ, V.KP n ≤ n + 1 := by
-  have hr : Computable fun n : ℕ => some (n + 1, n) :=
-    Computable.option_some.comp (Computable.pair Computable.succ Computable.id)
+  have hr : Computable fun n : ℕ => some (n + 1, n) := by computable_tac
   refine ⟨.ofRequests _ hr, fun n => ?_⟩
   have := PrefixMachine.KP_ofRequests_le hr (n := n) (k := n + 1) (x := n) (by
     simp only [lengths, Option.map_some, reqWeight_some]

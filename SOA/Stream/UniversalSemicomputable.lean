@@ -1,6 +1,8 @@
 import SOA.Stream.Semimeasure
 import SOA.Solomonoff.Prefix.Semicomputable
 
+set_option autoImplicit false
+
 /-!
 # Computable stream rules are lower semicomputable semimeasures
 

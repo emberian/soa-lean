@@ -3,6 +3,8 @@ import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.Algebra.Field.GeomSum
 import Mathlib.Analysis.SpecificLimits.Basic
 
+set_option autoImplicit false
+
 /-!
 # Timeless causal trees, the youngness paradox, and non-commuting `(n, ε)` metastability
 

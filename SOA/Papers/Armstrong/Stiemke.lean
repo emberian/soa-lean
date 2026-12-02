@@ -1,6 +1,8 @@
 import Mathlib.Analysis.Convex.Cone.Dual
 import Mathlib.Analysis.Normed.Module.FiniteDimension
 
+set_option autoImplicit false
+
 /-!
 # Stiemke's transposition theorem
 

@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Prefix.ShortestProgram
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # The statistics of description length (Gács, Theorem 1.7.1)
@@ -305,29 +308,7 @@ theorem isPrefixFree_dom_padRun : IsPrefixFree {p | (padRun P p).Dom} := by
   exact hpre.eq_of_length this.2
 
 theorem computable₂_padStage : Computable₂ (padStage P) := by
-  have hidx : Primrec fun a : List Bool × ℕ => a.1.findIdx id :=
-    Primrec.list_findIdx Primrec.fst Primrec.snd.to₂
-  have hrest : Primrec fun a : List Bool × ℕ => a.1.drop (a.1.findIdx id + 1) :=
-    Primrec.list_drop.comp (Primrec.succ.comp hidx) Primrec.fst
-  have hi : Primrec fun a : List Bool × ℕ => a.2.unpair.2 :=
-    Primrec.snd.comp (Primrec.unpair.comp Primrec.snd)
-  have hs : Primrec fun a : List Bool × ℕ => a.2.unpair.1 :=
-    Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)
-  have hstage : Primrec fun a : List Bool × ℕ =>
-      stageEval P.comp a.2.unpair.1 ((a.1.drop (a.1.findIdx id + 1)).take a.2.unpair.2) :=
-    (primrec_stageEval P.comp).comp hs (Primrec.list_take.comp hi hrest)
-  have hcont : Primrec₂ fun (a : List Bool × ℕ) (xm : α × ℕ) =>
-      bif decide (xm.2 = a.1.length + a.1.findIdx id) then some xm.1 else none :=
-    (Primrec.cond (Primrec.eq.decide.comp (Primrec.snd.comp Primrec.snd)
-        (Primrec.nat_add.comp (Primrec.list_length.comp (Primrec.fst.comp Primrec.fst))
-          (hidx.comp Primrec.fst)))
-      (Primrec.option_some.comp (Primrec.fst.comp Primrec.snd)) (Primrec.const none)).to₂
-  have h : Primrec fun a : List Bool × ℕ => padStage P a.1 a.2 :=
-    Primrec.cond (Primrec.and.comp
-        (Primrec.nat_lt.decide.comp hidx (Primrec.list_length.comp Primrec.fst))
-        (Primrec.nat_le.decide.comp hi (Primrec.list_length.comp hrest)))
-      (Primrec.option_bind hstage hcont) (Primrec.const none)
-  exact h.to_comp
+  computable_tac [primrec_stageEval P.comp]
 
 variable (P) in
 /-- Gács's machine `G` as a prefix machine. -/
@@ -440,15 +421,7 @@ def padConst (x₀ : α) : PrefixMachine α where
     obtain ⟨t, rfl⟩ := hpre
     rw [List.findIdx_append, ite_eq_left h1.1] at h2
     exact (List.prefix_append p t).eq_of_length (by rw [h1.2, h2.2])
-  comp := by
-    have hb : Primrec evenPad :=
-      Primrec.and.comp
-        (Primrec.nat_lt.decide.comp (Primrec.list_findIdx Primrec.id Primrec.snd.to₂)
-          Primrec.list_length)
-        (Primrec.eq.decide.comp Primrec.list_length (Primrec.succ.comp (Primrec.nat_double.comp
-          (Primrec.list_findIdx Primrec.id Primrec.snd.to₂))))
-    exact (Computable.cond hb.to_comp (Computable.const (some x₀))
-      (Computable.const none)).ofOption
+  comp := Computable.ofOption (by computable_tac)
 
 /-- **Minimality cannot be dropped from `PrefixMachine.Optimal.K_length_le_K_program`.** On a
 prefix machine `V` universal by simulation, for every conditional machine `W` (conditions

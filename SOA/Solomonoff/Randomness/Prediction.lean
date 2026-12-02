@@ -1,5 +1,8 @@
 import SOA.Solomonoff.Randomness.LevinSchnorr
 import SOA.Solomonoff.Muller.Emergence
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Solomonoff prediction on Martin-Löf random sequences
@@ -199,10 +202,7 @@ theorem not_isMLRandom_of_eventually_true {ω : Tape} {N : ℕ} (h : ∀ n, N �
       rw [← add_assoc, Tape.take_succ, ih, h _ (Nat.le_add_right N n), List.replicate_succ',
         List.append_assoc]
   have hcomp : Computable fun n => ω.take N ++ List.replicate n true := by
-    have hrep : Primrec fun n : ℕ => List.replicate n true :=
-      (Primrec.list_map KraftChaitin.primrec_replicate_false
-        (Primrec.not.comp Primrec.snd).to₂).of_eq fun n => by simp
-    exact (Primrec.list_append.comp (Primrec.const _) hrep).to_comp
+    computable_tac
   intro hr
   refine hr (MLTest.ofWords _ hcomp fun n => ?_) (mem_iInter.2 fun n => ?_)
   · rw [tapeMeasure_cyl, List.length_append, Tape.length_take, List.length_replicate]
@@ -357,44 +357,22 @@ theorem hmNu_semimeasure (U : MonoMachine Bool) (x : List Bool) :
 /-- A computable test that every element of a computable list passes a computable check. -/
 theorem computable_list_all {β γ : Type} [Primcodable β] [Primcodable γ] [Inhabited γ]
     {f : β → List γ} {p : β → γ → Bool} (hf : Computable f) (hp : Computable₂ p) :
-    Computable fun b => (f b).all (p b) :=
-  (Primrec.eq.decide.to_comp.comp (Computable.list_countP hf hp)
-    (Computable.list_length.comp hf)).of_eq fun b => by
-      rw [Bool.eq_iff_iff]; simp [List.countP_eq_length]
+    Computable fun b => (f b).all (p b) := by
+  computable_tac
 
 theorem computable_stageBig (U : MonoMachine Bool) :
     Computable fun a : ℕ × List Bool => stageBig U a.1 a.2 := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  exact Primrec.nat_lt.decide.to_comp.comp
-    (hpow.to_comp.comp (Computable.const 2) Computable.fst)
-    (Primrec.nat_mul.to_comp.comp
-      ((computable_prefixCount U).comp Computable.snd Computable.fst)
-      (hpow.to_comp.comp (Computable.const 2) (Computable.list_length.comp Computable.snd)))
+  computable_tac [computable_prefixCount U]
 
 theorem computable_goodAt (U : MonoMachine Bool) :
     Computable fun a : ℕ × List Bool => goodAt U a.1 a.2 := by
-  refine computable_list_all (f := fun a : ℕ × List Bool => List.range a.2.length)
-    (p := fun a n => !a.2.getI n || stageBig U a.1 (a.2.take n ++ [false]))
-    (Primrec.list_range.to_comp.comp (Computable.list_length.comp Computable.snd)) ?_
-  have hget : Computable fun x : (ℕ × List Bool) × ℕ => x.1.2.getI x.2 :=
-    Primrec.list_getI.to_comp.comp (Computable.snd.comp Computable.fst) Computable.snd
-  have htake : Computable fun x : (ℕ × List Bool) × ℕ => x.1.2.take x.2 ++ [false] :=
-    Computable.list_append.comp
-      (Primrec.list_take.to_comp.comp Computable.snd (Computable.snd.comp Computable.fst))
-      (Computable.const [false])
-  exact (Primrec.or.to_comp.comp (Primrec.not.to_comp.comp hget)
-    ((computable_stageBig U).comp
-      (Computable.pair (Computable.fst.comp Computable.fst) htake))).to₂
+  computable_tac [computable_stageBig U]
 
 /-- The restricted semimeasure is lower semicomputable. -/
 theorem lowerSemicomputable_hmNu (U : MonoMachine Bool) : LowerSemicomputable (hmNu U) := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
   have hq : Computable₂ fun (x : List Bool) (s : ℕ) =>
-      bif goodAt U s x then (prefixCount U x s, 2 ^ s) else (0, 1) :=
-    (Computable.cond ((computable_goodAt U).comp (Computable.pair Computable.snd Computable.fst))
-      (Computable.pair (computable_prefixCount U)
-        (hpow.to_comp.comp (Computable.const 2) Computable.snd))
-      (Computable.const (0, 1))).to₂
+      bif goodAt U s x then (prefixCount U x s, 2 ^ s) else (0, 1) := by
+    computable_tac [computable_goodAt U, computable_prefixCount U]
   have hval : ∀ (x : List Bool) (s : ℕ),
       ((prefixCount U x s : ℕ) : ℝ≥0∞) / ((2 ^ s : ℕ) : ℝ≥0∞) = prefixCount U x s * 2⁻¹ ^ s := by
     intro x s

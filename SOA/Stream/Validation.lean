@@ -1,6 +1,8 @@
 import SOA.Stream.Mixture
 import SOA.Solomonoff.Muller.Emergence
 
+set_option autoImplicit false
+
 /-!
 # Validation of a world model by a history (Armstrong's §1.4)
 

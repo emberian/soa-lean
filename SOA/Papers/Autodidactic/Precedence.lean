@@ -1,6 +1,8 @@
 import Mathlib
 import SOA.Solomonoff.Merging.Density
 
+set_option autoImplicit false
+
 /-!
 # Smolin's Principle of Precedence is a Pólya urn: lock-in to a Beta/Dirichlet-random law
 
@@ -98,7 +100,7 @@ is `k` with probability `count k h / |h|`. With prior pseudo-counts `a : Ω → 
   states the lock-in of `litProb_cons`: "the first result with no precedence would be chosen
   randomly and that result would be the sole precedent for the second result, which would imply
   that all future measurements would repeat the first random choice".
-* (Background, not re-read for this lane and not relied on: G. Pólya, *Sur quelques points de la
+* (Background, not directly relied on: G. Pólya, *Sur quelques points de la
   théorie des probabilités*, Ann. Inst. H. Poincaré 1 (1930); D. Blackwell, J. B. MacQueen,
   *Ferguson distributions via Pólya urn schemes*, Ann. Statist. 1 (1973) 353–355.)
 -/

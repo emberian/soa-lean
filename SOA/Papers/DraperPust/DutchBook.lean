@@ -1,5 +1,7 @@
 import SOA.Papers.DeSe.Instances
 
+set_option autoImplicit false
+
 /-!
 # Draper and Pust (2008): diachronic Dutch books and Sleeping Beauty
 

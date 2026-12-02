@@ -1,5 +1,7 @@
 import SOA.Stream.Covariance
 
+set_option autoImplicit false
+
 /-!
 # Size-biased sampling
 

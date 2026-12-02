@@ -3,6 +3,8 @@ import Mathlib.LinearAlgebra.Matrix.Irreducible.Defs
 import Mathlib.Topology.Instances.Matrix
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 
+set_option autoImplicit false
+
 /-!
 # The ergodic theorem for primitive stochastic matrices
 

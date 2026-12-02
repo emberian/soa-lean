@@ -1,6 +1,8 @@
 import SOA.Solomonoff.Basic
 import Lean
 
+set_option autoImplicit false
+
 /-!
 # Structural Computability Tactics: `primrec_tac` and `computable_tac`
 
@@ -227,23 +229,30 @@ theorem computable_ite_decide {α σ : Type*} [Primcodable α] [Primcodable σ]
     Computable (fun a => if p a then f a else g a) :=
   (Computable.cond hp hf hg).of_eq fun a => by by_cases h : p a <;> simp [h]
 
-theorem primrec_decide_eq {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => decide (f a = g a)) := Primrec.eq.decide.comp hf hg
+theorem primrec_decide_eq {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a = g a)} (hf : Primrec f) (hg : Primrec g) :
+    Primrec (fun a => @decide (f a = g a) (inst a)) := by
+  let : DecidableEq β := Encodable.decidableEqOfEncodable β
+  exact (Primrec.eq.decide.comp hf hg).of_eq fun _ => by simp only [decide_eq_decide]
 
-theorem computable_decide_eq {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => decide (f a = g a)) := Primrec.eq.decide.to_comp.comp hf hg
+theorem computable_decide_eq {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a = g a)} (hf : Computable f) (hg : Computable g) :
+    Computable (fun a => @decide (f a = g a) (inst a)) := by
+  let : DecidableEq β := Encodable.decidableEqOfEncodable β
+  exact (Primrec.eq.decide.to_comp.comp hf hg).of_eq fun _ => by simp only [decide_eq_decide]
 
-theorem primrec_decide_ne {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => decide (f a ≠ g a)) :=
-  (Primrec.not.comp (primrec_decide_eq hf hg)).of_eq fun a => by by_cases h : f a = g a <;> simp [h]
+theorem primrec_decide_ne {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a ≠ g a)} (hf : Primrec f) (hg : Primrec g) :
+    Primrec (fun a => @decide (f a ≠ g a) (inst a)) := by
+  let : DecidableEq β := Encodable.decidableEqOfEncodable β
+  exact (Primrec.not.comp (Primrec.eq.decide.comp hf hg)).of_eq fun a => by
+    by_cases h : f a = g a <;> simp [h]
 
-theorem computable_decide_ne {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => decide (f a ≠ g a)) :=
-  (Primrec.not.to_comp.comp (computable_decide_eq hf hg)).of_eq fun a => by
+theorem computable_decide_ne {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a ≠ g a)} (hf : Computable f) (hg : Computable g) :
+    Computable (fun a => @decide (f a ≠ g a) (inst a)) := by
+  let : DecidableEq β := Encodable.decidableEqOfEncodable β
+  exact (Primrec.not.to_comp.comp (Primrec.eq.decide.to_comp.comp hf hg)).of_eq fun a => by
     by_cases h : f a = g a <;> simp [h]
 
 theorem primrec_decide_nat_lt {α : Type*} [Primcodable α] {f g : α → ℕ}
@@ -604,6 +613,463 @@ theorem computable_code_evaln {α : Type*} [Primcodable α]
     Computable (fun a => Nat.Partrec.Code.evaln (k a) (c a) (n a)) :=
   Nat.Partrec.Code.primrec_evaln.to_comp.comp ((hk.pair hc).pair hn)
 
+-- Additional expected-type-first wrappers (`id`, `Prod.swap`, `List.IsPrefix`, `Option.casesOn/rec/isNone`,
+-- `Sum.casesOn/rec/elim`, `List.getD/getI/concat/dropLast/isEmpty/casesOn/rec/all/any/countP/findIdx/
+-- filterMap/filter/foldl/foldr/sum`, `Nat.findGreatest`, and multi-argument uncurried composition)
+
+theorem primrec_id_lam {α : Type*} [Primcodable α] : Primrec (fun a : α => a) := Primrec.id
+
+theorem computable_id_lam {α : Type*} [Primcodable α] : Computable (fun a : α => a) :=
+  Computable.id
+
+theorem primrec_id_app {α σ : Type*} [Primcodable α] [Primcodable σ]
+    {f : α → σ} (hf : Primrec f) : Primrec (fun a => id (f a)) := hf
+
+theorem computable_id_app {α σ : Type*} [Primcodable α] [Primcodable σ]
+    {f : α → σ} (hf : Computable f) : Computable (fun a => id (f a)) := hf
+
+theorem primrec_prod_swap {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    {f : α → β × γ} (hf : Primrec f) : Primrec (fun a => (f a).swap) :=
+  (Primrec.snd.comp hf).pair (Primrec.fst.comp hf)
+
+theorem computable_prod_swap {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    {f : α → β × γ} (hf : Computable f) : Computable (fun a => (f a).swap) :=
+  (Computable.snd.comp hf).pair (Computable.fst.comp hf)
+
+theorem primrec_decide_list_prefix {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → List β} {inst : ∀ a, Decidable (f a <+: g a)}
+    (hf : Primrec f) (hg : Primrec g) :
+    Primrec (fun a => @decide (f a <+: g a) (inst a)) := by
+  let : DecidableEq β := Encodable.decidableEqOfEncodable β
+  exact (Primrec.eq.decide.comp hf (Primrec.list_take.comp (Primrec.list_length.comp hf) hg)).of_eq
+    fun _ => decide_eq_decide.2 List.prefix_iff_eq_take.symm
+
+theorem computable_decide_list_prefix {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → List β} {inst : ∀ a, Decidable (f a <+: g a)}
+    (hf : Computable f) (hg : Computable g) :
+    Computable (fun a => @decide (f a <+: g a) (inst a)) := by
+  let : DecidableEq β := Encodable.decidableEqOfEncodable β
+  exact (Primrec.eq.decide.to_comp.comp hf
+    (Primrec.list_take.to_comp.comp (Computable.list_length.comp hf) hg)).of_eq
+    fun _ => decide_eq_decide.2 List.prefix_iff_eq_take.symm
+
+theorem primrec_option_isNone {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
+    (hf : Primrec f) : Primrec (fun a => (f a).isNone) :=
+  (Primrec.not.comp (Primrec.option_isSome.comp hf)).of_eq fun a => by cases f a <;> rfl
+
+theorem computable_option_isNone {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
+    (hf : Computable f) : Computable (fun a => (f a).isNone) :=
+  (Primrec.not.to_comp.comp (Primrec.option_isSome.to_comp.comp hf)).of_eq fun a => by
+    cases f a <;> rfl
+
+theorem primrec_option_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (ho : Primrec o) (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
+    Primrec (fun a => @Option.casesOn β (fun _ => σ) (o a) (f a) (g a)) :=
+  Primrec.option_casesOn ho hf hg.to₂
+
+theorem computable_option_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (ho : Computable o) (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
+    Computable (fun a => @Option.casesOn β (fun _ => σ) (o a) (f a) (g a)) :=
+  Computable.option_casesOn ho hf hg.to₂
+
+theorem primrec_option_rec {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) (ho : Primrec o) :
+    Primrec (fun a => @Option.rec β (fun _ => σ) (f a) (g a) (o a)) :=
+  (Primrec.option_casesOn ho hf hg.to₂).of_eq fun a => by cases o a <;> rfl
+
+theorem computable_option_rec {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) (ho : Computable o) :
+    Computable (fun a => @Option.rec β (fun _ => σ) (f a) (g a) (o a)) :=
+  (Computable.option_casesOn ho hf hg.to₂).of_eq fun a => by cases o a <;> rfl
+
+theorem primrec_sum_casesOn {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hs : Primrec s) (hf : Primrec fun p : α × β => f p.1 p.2)
+    (hg : Primrec fun p : α × γ => g p.1 p.2) :
+    Primrec (fun a => @Sum.casesOn β γ (fun _ => σ) (s a) (f a) (g a)) :=
+  Primrec.sumCasesOn hs hf.to₂ hg.to₂
+
+theorem computable_sum_casesOn {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hs : Computable s) (hf : Computable fun p : α × β => f p.1 p.2)
+    (hg : Computable fun p : α × γ => g p.1 p.2) :
+    Computable (fun a => @Sum.casesOn β γ (fun _ => σ) (s a) (f a) (g a)) :=
+  Computable.sumCasesOn hs hf.to₂ hg.to₂
+
+theorem primrec_sum_rec {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hf : Primrec fun p : α × β => f p.1 p.2) (hg : Primrec fun p : α × γ => g p.1 p.2)
+    (hs : Primrec s) :
+    Primrec (fun a => @Sum.rec β γ (fun _ => σ) (f a) (g a) (s a)) :=
+  (Primrec.sumCasesOn hs hf.to₂ hg.to₂).of_eq fun a => by cases s a <;> rfl
+
+theorem computable_sum_rec {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hf : Computable fun p : α × β => f p.1 p.2) (hg : Computable fun p : α × γ => g p.1 p.2)
+    (hs : Computable s) :
+    Computable (fun a => @Sum.rec β γ (fun _ => σ) (f a) (g a) (s a)) :=
+  (Computable.sumCasesOn hs hf.to₂ hg.to₂).of_eq fun a => by cases s a <;> rfl
+
+theorem primrec_sum_elim {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {f : α → β → σ} {g : α → γ → σ} {s : α → β ⊕ γ}
+    (hf : Primrec fun p : α × β => f p.1 p.2) (hg : Primrec fun p : α × γ => g p.1 p.2)
+    (hs : Primrec s) :
+    Primrec (fun a => Sum.elim (f a) (g a) (s a)) :=
+  (Primrec.sumCasesOn hs hf.to₂ hg.to₂).of_eq fun a => by cases s a <;> rfl
+
+theorem computable_sum_elim {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {f : α → β → σ} {g : α → γ → σ} {s : α → β ⊕ γ}
+    (hf : Computable fun p : α × β => f p.1 p.2) (hg : Computable fun p : α × γ => g p.1 p.2)
+    (hs : Computable s) :
+    Computable (fun a => Sum.elim (f a) (g a) (s a)) :=
+  (Computable.sumCasesOn hs hf.to₂ hg.to₂).of_eq fun a => by cases s a <;> rfl
+
+theorem primrec_list_getD {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {i : α → ℕ} {d : α → β}
+    (hl : Primrec l) (hi : Primrec i) (hd : Primrec d) :
+    Primrec (fun a => (l a).getD (i a) (d a)) :=
+  (Primrec.option_getD.comp (Primrec.list_getElem?.comp hl hi) hd).of_eq fun a => by
+    simp [List.getD_eq_getElem?_getD]
+
+theorem computable_list_getD {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {i : α → ℕ} {d : α → β}
+    (hl : Computable l) (hi : Computable i) (hd : Computable d) :
+    Computable (fun a => (l a).getD (i a) (d a)) :=
+  (Computable.option_getD (Computable.list_getElem?.comp hl hi) hd).of_eq fun a => by
+    simp [List.getD_eq_getElem?_getD]
+
+theorem primrec_list_getI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
+    {l : α → List β} {i : α → ℕ} (hl : Primrec l) (hi : Primrec i) :
+    Primrec (fun a => (l a).getI (i a)) := Primrec.list_getI.comp hl hi
+
+theorem computable_list_getI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
+    {l : α → List β} {i : α → ℕ} (hl : Computable l) (hi : Computable i) :
+    Computable (fun a => (l a).getI (i a)) := Primrec.list_getI.to_comp.comp hl hi
+
+theorem primrec_list_concat {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {x : α → β} (hl : Primrec l) (hx : Primrec x) :
+    Primrec (fun a => (l a).concat (x a)) :=
+  (Primrec.list_concat.comp hl hx).of_eq fun _ => List.concat_eq_append.symm
+
+theorem computable_list_concat {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {x : α → β} (hl : Computable l) (hx : Computable x) :
+    Computable (fun a => (l a).concat (x a)) :=
+  (Primrec.list_concat.to_comp.comp hl hx).of_eq fun _ => List.concat_eq_append.symm
+
+theorem primrec_list_dropLast {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Primrec l) : Primrec (fun a => (l a).dropLast) :=
+  (Primrec.list_take.comp (Primrec.nat_sub.comp (Primrec.list_length.comp hl) (Primrec.const 1))
+    hl).of_eq fun _ => List.dropLast_eq_take.symm
+
+theorem computable_list_dropLast {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Computable l) : Computable (fun a => (l a).dropLast) :=
+  (Primrec.list_take.to_comp.comp
+    (Primrec.nat_sub.to_comp.comp (Computable.list_length.comp hl) (Computable.const 1))
+    hl).of_eq fun _ => List.dropLast_eq_take.symm
+
+theorem primrec_list_isEmpty {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Primrec l) : Primrec (fun a => (l a).isEmpty) :=
+  (Primrec.beq.comp (Primrec.list_length.comp hl) (Primrec.const 0)).of_eq fun a => by
+    cases l a <;> rfl
+
+theorem computable_list_isEmpty {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Computable l) : Computable (fun a => (l a).isEmpty) :=
+  (Primrec.beq.to_comp.comp (Computable.list_length.comp hl) (Computable.const 0)).of_eq fun a => by
+    cases l a <;> rfl
+
+theorem primrec_list_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {l : α → List β} {f : α → σ} {g : α → β → List β → σ}
+    (hl : Primrec l) (hf : Primrec f)
+    (hg : Primrec fun p : α × β × List β => g p.1 p.2.1 p.2.2) :
+    Primrec (fun a => @List.casesOn β (fun _ => σ) (l a) (f a) (g a)) :=
+  Primrec.list_casesOn hl hf hg.to₂
+
+theorem computable_list_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {l : α → List β} {f : α → σ} {g : α → β → List β → σ}
+    (hl : Computable l) (hf : Computable f)
+    (hg : Computable fun p : α × β × List β => g p.1 p.2.1 p.2.2) :
+    Computable (fun a => @List.casesOn β (fun _ => σ) (l a) (f a) (g a)) :=
+  (Computable.option_casesOn (computable_list_head? hl) hf
+    (hg.comp (Computable.fst.pair
+      (Computable.snd.pair (computable_list_tail (hl.comp Computable.fst))))).to₂).of_eq
+    fun a => by cases h : l a <;> simp [h]
+
+private theorem list_all_map_id {β : Type*} (p : β → Bool) :
+    ∀ l : List β, (l.map p).all id = l.all p
+  | [] => rfl
+  | b :: bs => by simp [list_all_map_id p bs]
+
+private theorem list_any_map_id {β : Type*} (p : β → Bool) :
+    ∀ l : List β, (l.map p).any id = l.any p
+  | [] => rfl
+  | b :: bs => by simp [list_any_map_id p bs]
+
+private theorem list_findIdx_map_id {β : Type*} (p : β → Bool) :
+    ∀ l : List β, (l.map p).findIdx id = l.findIdx p
+  | [] => rfl
+  | b :: bs => by simp only [List.map_cons, List.findIdx_cons, id_eq, list_findIdx_map_id p bs]
+
+private theorem list_countP_eq_sum_map {β : Type*} (p : β → Bool) :
+    ∀ l : List β, l.countP p = (l.map fun b => (p b).toNat).sum
+  | [] => rfl
+  | b :: bs => by
+    simp only [List.countP_cons, List.map_cons, List.sum_cons, list_countP_eq_sum_map p bs]
+    cases p b <;> simp [Nat.add_comm]
+
+private theorem list_filterMap_eq_flatMap {β σ : Type*} (g : β → Option σ) :
+    ∀ l : List β, l.filterMap g = l.flatMap fun b => (g b).toList
+  | [] => rfl
+  | b :: bs => by
+    simp only [List.filterMap_cons, List.flatMap_cons, list_filterMap_eq_flatMap g bs]
+    cases g b <;> simp
+
+private theorem list_filter_eq_flatMap {β : Type*} (p : β → Bool) :
+    ∀ l : List β, l.filter p = l.flatMap fun b => bif p b then [b] else []
+  | [] => rfl
+  | b :: bs => by
+    simp only [List.filter_cons, List.flatMap_cons, list_filter_eq_flatMap p bs]
+    cases p b <;> simp
+
+theorem primrec_list_all {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
+    Primrec (fun a => (l a).all (p a)) := Primrec.list_all hl hp.to₂
+
+theorem computable_list_all {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
+    Computable (fun a => (l a).all (p a)) :=
+  ((Primrec.list_all Primrec.id Primrec.snd.to₂).to_comp.comp
+    (computable_list_map hl hp)).of_eq fun a => list_all_map_id (p a) (l a)
+
+theorem primrec_list_any {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
+    Primrec (fun a => (l a).any (p a)) := Primrec.list_any hl hp.to₂
+
+theorem computable_list_any {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
+    Computable (fun a => (l a).any (p a)) :=
+  ((Primrec.list_any Primrec.id Primrec.snd.to₂).to_comp.comp
+    (computable_list_map hl hp)).of_eq fun a => list_any_map_id (p a) (l a)
+
+theorem primrec_list_findIdx {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
+    Primrec (fun a => (l a).findIdx (p a)) := Primrec.list_findIdx hl hp.to₂
+
+theorem computable_list_findIdx {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
+    Computable (fun a => (l a).findIdx (p a)) :=
+  ((Primrec.list_findIdx Primrec.id Primrec.snd.to₂).to_comp.comp
+    (computable_list_map hl hp)).of_eq fun a => list_findIdx_map_id (p a) (l a)
+
+theorem primrec_list_sum {α : Type*} [Primcodable α] {l : α → List ℕ}
+    (hl : Primrec l) : Primrec (fun a => (l a).sum) := Primrec.list_sum hl
+
+theorem computable_list_sum {α : Type*} [Primcodable α] {l : α → List ℕ}
+    (hl : Computable l) : Computable (fun a => (l a).sum) :=
+  (Primrec.list_sum Primrec.id).to_comp.comp hl
+
+theorem primrec_list_countP {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Primrec fun q : α × β => p q.1 q.2) (hl : Primrec l) :
+    Primrec (fun a => (l a).countP (p a)) :=
+  (Primrec.list_sum (Primrec.list_map hl (primrec_bool_toNat.comp hp).to₂)).of_eq fun a =>
+    (list_countP_eq_sum_map (p a) (l a)).symm
+
+theorem computable_list_countP {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Computable fun q : α × β => p q.1 q.2) (hl : Computable l) :
+    Computable (fun a => (l a).countP (p a)) :=
+  (computable_list_sum (computable_list_map hl (primrec_bool_toNat.to_comp.comp hp))).of_eq
+    fun a => (list_countP_eq_sum_map (p a) (l a)).symm
+
+theorem primrec_list_filterMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → List β} {g : α → β → Option σ}
+    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
+    Primrec (fun a => (f a).filterMap (g a)) := Primrec.listFilterMap hf hg.to₂
+
+theorem computable_list_filterMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → List β} {g : α → β → Option σ}
+    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
+    Computable (fun a => (f a).filterMap (g a)) :=
+  (computable_list_flatMap hf (computable_option_toList hg)).of_eq fun a =>
+    (list_filterMap_eq_flatMap (g a) (f a)).symm
+
+theorem primrec_list_filter {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Primrec fun q : α × β => p q.1 q.2) (hl : Primrec l) :
+    Primrec (fun a => (l a).filter (p a)) :=
+  (Primrec.list_flatMap hl
+    (Primrec.cond hp (Primrec.list_cons.comp Primrec.snd (Primrec.const []))
+      (Primrec.const [])).to₂).of_eq fun a => (list_filter_eq_flatMap (p a) (l a)).symm
+
+theorem computable_list_filter {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Computable fun q : α × β => p q.1 q.2) (hl : Computable l) :
+    Computable (fun a => (l a).filter (p a)) :=
+  (computable_list_flatMap hl
+    (Computable.cond hp (Computable.list_cons.comp Computable.snd (Computable.const []))
+      (Computable.const []))).of_eq fun a => (list_filter_eq_flatMap (p a) (l a)).symm
+
+private theorem nat_rec_foldl_take {β σ : Type*} (l : List β) (init : σ) (h : σ → β → σ) :
+    ∀ k ≤ l.length,
+      (Nat.rec init (fun i acc => (l[i]?).elim acc fun b => h acc b) k) =
+        (l.take k).foldl h init
+  | 0, _ => rfl
+  | k + 1, hk => by
+    change (l[k]?).elim
+        (Nat.rec init (fun i acc => (l[i]?).elim acc fun b => h acc b) k)
+        (fun b => h (Nat.rec init (fun i acc => (l[i]?).elim acc fun b => h acc b) k) b) =
+      (l.take (k + 1)).foldl h init
+    rw [nat_rec_foldl_take l init h k (by omega), List.getElem?_eq_getElem (by omega),
+      Option.elim_some, ← List.take_append_getElem (by omega), List.foldl_append, List.foldl_cons,
+      List.foldl_nil]
+
+theorem primrec_list_foldl {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → σ → β → σ} {init : α → σ} {l : α → List β}
+    (hf : Primrec fun p : α × σ × β => f p.1 p.2.1 p.2.2) (hi : Primrec init) (hl : Primrec l) :
+    Primrec (fun a => (l a).foldl (f a) (init a)) :=
+  Primrec.list_foldl hl hi hf.to₂
+
+theorem computable_list_foldl {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → σ → β → σ} {init : α → σ} {l : α → List β}
+    (hf : Computable fun p : α × σ × β => f p.1 p.2.1 p.2.2) (hi : Computable init)
+    (hl : Computable l) :
+    Computable (fun a => (l a).foldl (f a) (init a)) := by
+  have hstep : Computable fun p : α × ℕ × σ =>
+      ((l p.1)[p.2.1]?).elim p.2.2 fun b => f p.1 p.2.2 b :=
+    computable_option_elim
+      (Computable.list_getElem?.comp (hl.comp Computable.fst) (Computable.fst.comp Computable.snd))
+      (Computable.snd.comp Computable.snd)
+      (hf.comp ((Computable.fst.comp Computable.fst).pair
+        ((Computable.snd.comp (Computable.snd.comp Computable.fst)).pair Computable.snd)))
+  refine (Computable.nat_rec (Computable.list_length.comp hl) hi hstep.to₂).of_eq fun a => ?_
+  simpa [List.take_length] using nat_rec_foldl_take (l a) (init a) (f a) (l a).length le_rfl
+
+theorem primrec_list_foldr {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → β → σ → σ} {init : α → σ} {l : α → List β}
+    (hf : Primrec fun p : α × β × σ => f p.1 p.2.1 p.2.2) (hi : Primrec init) (hl : Primrec l) :
+    Primrec (fun a => (l a).foldr (f a) (init a)) :=
+  Primrec.list_foldr hl hi hf.to₂
+
+theorem computable_list_foldr {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → β → σ → σ} {init : α → σ} {l : α → List β}
+    (hf : Computable fun p : α × β × σ => f p.1 p.2.1 p.2.2) (hi : Computable init)
+    (hl : Computable l) :
+    Computable (fun a => (l a).foldr (f a) (init a)) :=
+  (computable_list_foldl
+    (hf.comp (Computable.fst.pair ((Computable.snd.comp Computable.snd).pair
+      (Computable.fst.comp Computable.snd))))
+    hi (Computable.list_reverse.comp hl)).of_eq fun a => by
+    rw [List.foldl_reverse]
+
+private theorem nat_rec_findGreatest (p : ℕ → Prop) [DecidablePred p] :
+    ∀ k : ℕ, (Nat.rec 0 (fun i acc => if p (i + 1) then i + 1 else acc) k) =
+      Nat.findGreatest p k
+  | 0 => rfl
+  | k + 1 => by
+    change (if p (k + 1) then k + 1 else
+        Nat.rec 0 (fun i acc => if p (i + 1) then i + 1 else acc) k) =
+      Nat.findGreatest p (k + 1)
+    rw [nat_rec_findGreatest p k, Nat.findGreatest_succ]
+
+theorem primrec_nat_findGreatest {α : Type*} [Primcodable α]
+    {p : α → ℕ → Prop} [∀ a, DecidablePred (p a)] {b : α → ℕ}
+    (hp : Primrec fun q : α × ℕ => decide (p q.1 q.2)) (hb : Primrec b) :
+    Primrec (fun a => Nat.findGreatest (p a) (b a)) :=
+  Primrec.nat_findGreatest hb (Primrec.primrecPred (hp.of_eq fun _ => by simp))
+
+theorem computable_nat_findGreatest {α : Type*} [Primcodable α]
+    {p : α → ℕ → Prop} [∀ a, DecidablePred (p a)] {b : α → ℕ}
+    (hp : Computable fun q : α × ℕ => decide (p q.1 q.2)) (hb : Computable b) :
+    Computable (fun a => Nat.findGreatest (p a) (b a)) := by
+  have hstep : Computable fun q : α × ℕ × ℕ =>
+      if p q.1 (q.2.1 + 1) then q.2.1 + 1 else q.2.2 :=
+    computable_ite_decide
+      (hp.comp (Computable.fst.pair (Computable.succ.comp (Computable.fst.comp Computable.snd))))
+      (Computable.succ.comp (Computable.fst.comp Computable.snd))
+      (Computable.snd.comp Computable.snd)
+  exact (Computable.nat_rec hb (Computable.const 0) hstep.to₂).of_eq fun a =>
+    nat_rec_findGreatest (p a) (b a)
+
+-- Multi-argument uncurried composition helpers for context hypotheses and hints
+theorem primrec₂_uncurry_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable σ] {f : α → β → σ}
+    (hf : Primrec fun p : α × β => f p.1 p.2)
+    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) :
+    Primrec fun i => f (g₁ i) (g₂ i) :=
+  hf.comp (hg₁.pair hg₂)
+
+theorem computable₂_uncurry_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable σ] {f : α → β → σ}
+    (hf : Computable fun p : α × β => f p.1 p.2)
+    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Computable g₁) (hg₂ : Computable g₂) :
+    Computable fun i => f (g₁ i) (g₂ i) :=
+  hf.comp (hg₁.pair hg₂)
+
+theorem primrec₂_uncurry_to_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable σ] {f : α → β → σ}
+    (hf : Primrec fun p : α × β => f p.1 p.2)
+    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Computable g₁) (hg₂ : Computable g₂) :
+    Computable fun i => f (g₁ i) (g₂ i) :=
+  hf.to_comp.comp (hg₁.pair hg₂)
+
+theorem primrec₃_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
+    (hf : Primrec fun p : α × β × γ => f p.1 p.2.1 p.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
+    (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) (hg₃ : Primrec g₃) :
+    Primrec fun i => f (g₁ i) (g₂ i) (g₃ i) :=
+  hf.comp (hg₁.pair (hg₂.pair hg₃))
+
+theorem computable₃_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
+    (hf : Computable fun p : α × β × γ => f p.1 p.2.1 p.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) :=
+  hf.comp (hg₁.pair (hg₂.pair hg₃))
+
+theorem primrec₃_to_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
+    (hf : Primrec fun p : α × β × γ => f p.1 p.2.1 p.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) :=
+  hf.to_comp.comp (hg₁.pair (hg₂.pair hg₃))
+
+theorem primrec₄_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
+    (hf : Primrec fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
+    (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) (hg₃ : Primrec g₃) (hg₄ : Primrec g₄) :
+    Primrec fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i) :=
+  hf.comp (hg₁.pair (hg₂.pair (hg₃.pair hg₄)))
+
+theorem computable₄_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
+    (hf : Computable fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) (hg₄ : Computable g₄) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i) :=
+  hf.comp (hg₁.pair (hg₂.pair (hg₃.pair hg₄)))
+
+theorem primrec₄_to_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
+    (hf : Primrec fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) (hg₄ : Computable g₄) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i) :=
+  hf.to_comp.comp (hg₁.pair (hg₂.pair (hg₃.pair hg₄)))
+
 /-! ### 3. Syntax-Directed `TacticM` Engine for `primrec_tac` and `computable_tac` -/
 
 section MetaEngine
@@ -611,10 +1077,11 @@ section MetaEngine
 open Lean Meta
 open _root_.Lean.Elab.Tactic
 
-/-- Try running a tactic script cleanly, rolling back both `MetaM` state and message log on
-failure (with error recovery disabled so type mismatches throw rather than log). -/
+/-- Try running a tactic script cleanly at `.instances` transparency (so `isDefEq` never unfolds
+`Computable`/`Partrec`/`Primrec`/`decode`/`Nat.sqrt` on mismatch), rolling back both `MetaM` state
+and message log on failure (with error recovery disabled so type mismatches throw rather than log). -/
 private def tryRunTactic (tac : TSyntax `tactic) : TacticM Bool :=
-  tryTactic (withoutRecover (evalTactic tac))
+  tryTactic (withTransparency .instances (withoutRecover (evalTactic tac)))
 
 /-- Apply a concrete unary `Primrec` theorem name in either `Primrec` or `Computable` mode. -/
 private def applyPrim1 (isComp : Bool) (thm : Name) : TacticM Bool := do
@@ -645,35 +1112,111 @@ private def applyPaired3 (isComp : Bool) (primThm compThm : Name) : TacticM Bool
   let id := mkIdent (if isComp then compThm else primThm)
   tryRunTactic (← `(tactic| refine $id ?_ ?_ ?_))
 
+/-- Compare the application heads of two expressions (ignoring universe levels on constants, and
+matching identical local fvars). -/
+private partial def headsMatch (a b : Expr) : Bool :=
+  match a, b with
+  | .proj t₁ i₁ inner₁, .proj t₂ i₂ inner₂ =>
+    t₁ == t₂ && i₁ == i₂ && headsMatch inner₁.getAppFn inner₂.getAppFn
+  | _, _ =>
+    match a.constName?, b.constName? with
+    | some na, some nb => na == nb
+    | none, none => a == b
+    | _, _ => false
+
+private def asProj0 (e : Expr) : Option Expr :=
+  match e with
+  | .proj ``Prod 0 inner => some inner
+  | _ => if e.isAppOfArity ``Prod.fst 3 then some e.appArg! else none
+
+private def asProj1 (e : Expr) : Option Expr :=
+  match e with
+  | .proj ``Prod 1 inner => some inner
+  | _ => if e.isAppOfArity ``Prod.snd 3 then some e.appArg! else none
+
+/-- Detect exact right-nested uncurried arity (`2`, `3`, or `4`) of `fun p => f ... p.1 p.2 ...`. -/
+private def uncurriedArity (tmFn : Expr) : MetaM Nat := do
+  if !tmFn.isLambda then return 1
+  lambdaBoundedTelescope tmFn 1 fun xs tmBody => do
+    let p := xs[0]!
+    let args := tmBody.getAppArgs
+    let isP1 (e : Expr) := asProj0 e == some p
+    let isP2 (e : Expr) := asProj1 e == some p
+    let isP21 (e : Expr) := match asProj0 e with | some inner => isP2 inner | none => false
+    let isP22 (e : Expr) := match asProj1 e with | some inner => isP2 inner | none => false
+    let isP221 (e : Expr) := match asProj0 e with | some inner => isP22 inner | none => false
+    let isP222 (e : Expr) := match asProj1 e with | some inner => isP22 inner | none => false
+    if args.size >= 4 then
+      let n := args.size
+      if isP1 args[n - 4]! && isP21 args[n - 3]! && isP221 args[n - 2]! && isP222 args[n - 1]! then
+        return 4
+    if args.size >= 3 then
+      let n := args.size
+      if isP1 args[n - 3]! && isP21 args[n - 2]! && isP22 args[n - 1]! then
+        return 3
+    if args.size >= 2 then
+      let n := args.size
+      if isP1 args[n - 2]! && isP2 args[n - 1]! then
+        return 2
+    return 1
+
 /-- Try composing against an arbitrary user/context term `tm` by inspecting its elaborated type
 head (`Primrec`, `Primrec₂`, `Computable`, `Computable₂`) and matching its target head against
-`bodyHead?` first to avoid expensive failed unifications. -/
-private def tryComposeTerm (isComp : Bool) (bodyHead? : Option Name) (tm : Term) : TacticM Bool := do
-  let some e ← tryTactic? (withoutRecover (elabTerm tm none)) | return false
+`bodyHead` first to avoid expensive failed unifications. Supports uncurried 2-, 3-, and 4-argument
+`Primrec`/`Computable` hypotheses on right-nested products as well as standard 1- and 2-arg forms. -/
+private def tryComposeTerm (isComp : Bool) (bodyHead : Expr) (tm : Term) : TacticM Bool := do
+  let saved ← saveState
+  let e? ← try
+    let e ← withoutRecover (Lean.Elab.Term.elabTerm tm none)
+    pure (some e)
+  catch _ =>
+    pure none
+  let some e := e? | do saved.restore; return false
   let ty ← instantiateMVars (← inferType e)
   let cls? := ty.getAppFn.constName?
   let tArgs := ty.getAppArgs
-  if let some bName := bodyHead? then
-    if tArgs.size > 0 then
-      if let some fName := tArgs.back!.getAppFn.constName? then
-        if fName != bName then return false
+  let matched ← if tArgs.isEmpty then pure false else do
+    let tmFn := tArgs.back!
+    let tmHead ← lambdaTelescope tmFn fun _ tmBody => pure tmBody.getAppFn
+    pure (headsMatch tmHead bodyHead)
+  let arity ← if matched then uncurriedArity tArgs.back! else pure 1
+  saved.restore
+  if !matched then return false
   if isComp then
     match cls? with
     | some ``Computable₂ =>
-      tryRunTactic (← `(tactic| refine Computable₂.comp $tm ?_ ?_))
+      tryRunTactic (← `(tactic| refine ($tm).comp ?_ ?_))
     | some ``Computable =>
-      tryRunTactic (← `(tactic| refine Computable.comp $tm ?_))
+      if ← tryRunTactic (← `(tactic| exact $tm)) then return true
+      match arity with
+      | 4 => if ← tryRunTactic (← `(tactic| refine computable₄_comp $tm ?_ ?_ ?_ ?_)) then return true
+      | 3 => if ← tryRunTactic (← `(tactic| refine computable₃_comp $tm ?_ ?_ ?_)) then return true
+      | 2 => if ← tryRunTactic (← `(tactic| refine computable₂_uncurry_comp $tm ?_ ?_)) then return true
+      | _ => pure ()
+      tryRunTactic (← `(tactic| refine ($tm).comp ?_))
     | some ``Primrec₂ =>
-      tryRunTactic (← `(tactic| refine (Primrec₂.to_comp $tm).comp ?_ ?_))
+      tryRunTactic (← `(tactic| refine ($tm).to_comp.comp ?_ ?_))
     | some ``Primrec =>
-      tryRunTactic (← `(tactic| refine (Primrec.to_comp $tm).comp ?_))
+      if ← tryRunTactic (← `(tactic| exact Primrec.to_comp $tm)) then return true
+      match arity with
+      | 4 => if ← tryRunTactic (← `(tactic| refine primrec₄_to_comp $tm ?_ ?_ ?_ ?_)) then return true
+      | 3 => if ← tryRunTactic (← `(tactic| refine primrec₃_to_comp $tm ?_ ?_ ?_)) then return true
+      | 2 => if ← tryRunTactic (← `(tactic| refine primrec₂_uncurry_to_comp $tm ?_ ?_)) then return true
+      | _ => pure ()
+      tryRunTactic (← `(tactic| refine ($tm).to_comp.comp ?_))
     | _ => return false
   else
     match cls? with
     | some ``Primrec₂ =>
-      tryRunTactic (← `(tactic| refine Primrec₂.comp $tm ?_ ?_))
+      tryRunTactic (← `(tactic| refine ($tm).comp ?_ ?_))
     | some ``Primrec =>
-      tryRunTactic (← `(tactic| refine Primrec.comp $tm ?_))
+      if ← tryRunTactic (← `(tactic| exact $tm)) then return true
+      match arity with
+      | 4 => if ← tryRunTactic (← `(tactic| refine primrec₄_comp $tm ?_ ?_ ?_ ?_)) then return true
+      | 3 => if ← tryRunTactic (← `(tactic| refine primrec₃_comp $tm ?_ ?_ ?_)) then return true
+      | 2 => if ← tryRunTactic (← `(tactic| refine primrec₂_uncurry_comp $tm ?_ ?_)) then return true
+      | _ => pure ()
+      tryRunTactic (← `(tactic| refine ($tm).comp ?_))
     | _ => return false
 
 private def isComputabilityDeclType (ty : Expr) : MetaM Bool := do
@@ -700,15 +1243,15 @@ private def tryDirectClose (isComp : Bool) (hints : Array Term) : TacticM Bool :
   return false
 
 /-- Try composing against explicit hints and local hypotheses. -/
-private def tryHintsAndContext (isComp : Bool) (bodyHead? : Option Name)
+private def tryHintsAndContext (isComp : Bool) (bodyHead : Expr)
     (hints : Array Term) : TacticM Bool := do
   for h in hints do
-    if ← tryComposeTerm isComp bodyHead? h then return true
+    if ← tryComposeTerm isComp bodyHead h then return true
   let lctx ← getLCtx
   for decl in lctx do
     if !decl.isImplementationDetail && (← isComputabilityDeclType decl.type) then
       let id := mkIdent decl.userName
-      if ← tryComposeTerm isComp bodyHead? id then return true
+      if ← tryComposeTerm isComp bodyHead id then return true
   return false
 
 /-- Dispatch a single structural step on the main goal `(Primrec (fun x => body))` or
@@ -716,7 +1259,7 @@ private def tryHintsAndContext (isComp : Bool) (bodyHead? : Option Name)
 private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : TacticM Bool := do
   let mvarId ← getMainGoal
   mvarId.withContext do
-    let target ← instantiateMVars (← mvarId.getType)
+    let target := (← instantiateMVars (← mvarId.getType)).consumeMData
     let headName? := target.getAppFn.constName?
     -- 1. Normalize `Primrec₂` and `Computable₂` to uncurried unary form
     if headName? == some ``Primrec₂ then
@@ -757,16 +1300,18 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
       -- Base Case B: `body == x`
       if body == x then
         if isComp then
-          return some (← tryRunTactic (← `(tactic| exact Computable.id)))
+          return some (← tryRunTactic (← `(tactic| exact computable_id_lam)))
         else
-          return some (← tryRunTactic (← `(tactic| exact Primrec.id)))
-      -- Primitive projections `.proj`
+          return some (← tryRunTactic (← `(tactic| exact primrec_id_lam)))
+      -- Primitive projections `.proj` (try explicit hints/context first on `Fin.val` wrappers)
       if let .proj typeName idx _ := body then
         if typeName == ``Prod && idx == 0 then
           return some (← applyPaired1 isComp ``primrec_fst ``computable_fst)
         if typeName == ``Prod && idx == 1 then
           return some (← applyPaired1 isComp ``primrec_snd ``computable_snd)
         if typeName == ``Fin && idx == 0 then
+          if ← tryHintsAndContext isComp body.getAppFn hints then
+            return some true
           return some (← applyPaired1 isComp ``primrec_fin_val ``computable_fin_val)
       let appHead := body.getAppFn
       let appArgs := body.getAppArgs
@@ -816,11 +1361,47 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
               if pName == ``Or then
                 if ← applyPaired2 isComp ``primrec_decide_or ``computable_decide_or then
                   return some true
-        -- Higher-order Option / List combinators
+              if pName == ``List.IsPrefix then
+                if ← applyPaired2 isComp ``primrec_decide_list_prefix
+                    ``computable_decide_list_prefix then
+                  return some true
+        -- Higher-order Option / Sum / List / Nat combinators
+        if cName == ``id then
+          if ← applyPaired1 isComp ``primrec_id_app ``computable_id_app then return some true
+        if cName == ``Prod.swap then
+          if ← applyPaired1 isComp ``primrec_prod_swap ``computable_prod_swap then return some true
         if cName == ``List.map then
           if ← applyPaired2 isComp ``primrec_list_map ``computable_list_map then return some true
         if cName == ``List.flatMap then
           if ← applyPaired2 isComp ``primrec_list_flatMap ``computable_list_flatMap then
+            return some true
+        if cName == ``List.filterMap then
+          if ← applyPaired2 isComp ``primrec_list_filterMap ``computable_list_filterMap then
+            return some true
+        if cName == ``List.filter then
+          if ← applyPaired2 isComp ``primrec_list_filter ``computable_list_filter then
+            return some true
+        if cName == ``List.all then
+          if ← applyPaired2 isComp ``primrec_list_all ``computable_list_all then return some true
+        if cName == ``List.any then
+          if ← applyPaired2 isComp ``primrec_list_any ``computable_list_any then return some true
+        if cName == ``List.findIdx then
+          if ← applyPaired2 isComp ``primrec_list_findIdx ``computable_list_findIdx then
+            return some true
+        if cName == ``List.countP then
+          if ← applyPaired2 isComp ``primrec_list_countP ``computable_list_countP then
+            return some true
+        if cName == ``List.foldl then
+          if ← applyPaired3 isComp ``primrec_list_foldl ``computable_list_foldl then
+            return some true
+        if cName == ``List.foldr then
+          if ← applyPaired3 isComp ``primrec_list_foldr ``computable_list_foldr then
+            return some true
+        if cName == ``List.casesOn then
+          if ← applyPaired3 isComp ``primrec_list_casesOn ``computable_list_casesOn then
+            return some true
+        if cName == ``Nat.findGreatest then
+          if ← applyPaired2 isComp ``primrec_nat_findGreatest ``computable_nat_findGreatest then
             return some true
         if cName == ``Option.bind then
           if ← applyPaired2 isComp ``primrec_option_bind ``computable_option_bind then
@@ -830,6 +1411,21 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
             return some true
         if cName == ``Option.elim then
           if ← applyPaired3 isComp ``primrec_option_elim ``computable_option_elim then
+            return some true
+        if cName == ``Option.casesOn then
+          if ← applyPaired3 isComp ``primrec_option_casesOn ``computable_option_casesOn then
+            return some true
+        if cName == ``Option.rec then
+          if ← applyPaired3 isComp ``primrec_option_rec ``computable_option_rec then
+            return some true
+        if cName == ``Sum.casesOn then
+          if ← applyPaired3 isComp ``primrec_sum_casesOn ``computable_sum_casesOn then
+            return some true
+        if cName == ``Sum.rec then
+          if ← applyPaired3 isComp ``primrec_sum_rec ``computable_sum_rec then
+            return some true
+        if cName == ``Sum.elim then
+          if ← applyPaired3 isComp ``primrec_sum_elim ``computable_sum_elim then
             return some true
         if cName == ``Bind.bind then
           if ← applyPaired2 isComp ``primrec_option_bind ``computable_option_bind then
@@ -849,6 +1445,7 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
           let id := mkIdent (if isComp then ``Computable.pair else ``Primrec.pair)
           if ← tryRunTactic (← `(tactic| refine $id ?_ ?_)) then return some true
         if cName == ``Fin.val then
+          if ← tryHintsAndContext isComp appHead hints then return some true
           if ← applyPaired1 isComp ``primrec_fin_val ``computable_fin_val then return some true
         if cName == ``Encodable.encode then
           if ← applyPaired1 isComp ``primrec_encode ``computable_encode then return some true
@@ -863,6 +1460,9 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
             return some true
         if cName == ``Option.isSome then
           if ← applyPaired1 isComp ``primrec_option_isSome ``computable_option_isSome then
+            return some true
+        if cName == ``Option.isNone then
+          if ← applyPaired1 isComp ``primrec_option_isNone ``computable_option_isNone then
             return some true
         if cName == ``Option.toList then
           if ← applyPaired1 isComp ``primrec_option_toList ``computable_option_toList then
@@ -882,6 +1482,9 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
         if cName == ``HAppend.hAppend || cName == ``List.append then
           if ← applyPaired2 isComp ``primrec_list_append ``computable_list_append then
             return some true
+        if cName == ``List.concat then
+          if ← applyPaired2 isComp ``primrec_list_concat ``computable_list_concat then
+            return some true
         if cName == ``List.length then
           if ← applyPaired1 isComp ``primrec_list_length ``computable_list_length then
             return some true
@@ -896,6 +1499,12 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
             return some true
         if cName == ``List.tail then
           if ← applyPaired1 isComp ``primrec_list_tail ``computable_list_tail then return some true
+        if cName == ``List.dropLast then
+          if ← applyPaired1 isComp ``primrec_list_dropLast ``computable_list_dropLast then
+            return some true
+        if cName == ``List.isEmpty then
+          if ← applyPaired1 isComp ``primrec_list_isEmpty ``computable_list_isEmpty then
+            return some true
         if cName == ``List.take then
           if ← applyPaired2 isComp ``primrec_list_take ``computable_list_take then return some true
         if cName == ``List.drop then
@@ -912,8 +1521,17 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
         if cName == ``GetElem?.getElem? then
           if ← applyPaired2 isComp ``primrec_list_getElem? ``computable_list_getElem? then
             return some true
+        if cName == ``List.getD then
+          if ← applyPaired3 isComp ``primrec_list_getD ``computable_list_getD then
+            return some true
+        if cName == ``List.getI then
+          if ← applyPaired2 isComp ``primrec_list_getI ``computable_list_getI then
+            return some true
         if cName == ``List.idxOf then
           if ← applyPaired2 isComp ``primrec_list_idxOf ``computable_list_idxOf then
+            return some true
+        if cName == ``List.sum then
+          if ← applyPaired1 isComp ``primrec_list_sum ``computable_list_sum then
             return some true
         if cName == ``BEq.beq then
           if ← applyPaired2 isComp ``primrec_beq ``computable_beq then return some true
@@ -969,21 +1587,16 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
         for (opName, thmName) in unTable do
           if cName == opName then
             if ← applyPrim1 isComp thmName then return some true
-        if cName == ``List.sum then
-          if isComp then
-            if ← tryRunTactic (← `(tactic| refine Primrec.to_comp (Primrec.list_sum ?_))) then
-              return some true
-          else
-            if ← tryRunTactic (← `(tactic| refine Primrec.list_sum ?_)) then return some true
         -- Try explicit hints and local hypotheses before unfolding `cName`
-        if ← tryHintsAndContext isComp (some cName) hints then
+        if ← tryHintsAndContext isComp appHead hints then
           return some true
         -- Controlled unfolding of non-stdlib user-defined functions (`dsimp only` first to avoid
         -- traversing large `Primcodable` instances, falling back to `unfoldTarget` for eqns)
         let root := cName.getRoot
         let isStdPrimitive :=
           root == `Nat || root == `List || root == `Option || root == `Bool ||
-          root == `Prod || root == `Sum || root == `Encodable || root == `Denumerable
+          root == `Prod || root == `Sum || root == `Encodable || root == `Denumerable ||
+          root == `Decidable
         if unfoldFuel > 0 && !isStdPrimitive then
           if ← tryRunTactic (← `(tactic| delta $(mkIdent cName))) then
             return some true
@@ -996,7 +1609,7 @@ private partial def stepOneGoal (hints : Array Term) (unfoldFuel : Nat) : Tactic
             saved.restore
         return some false
       else
-        if ← tryHintsAndContext isComp none hints then
+        if ← tryHintsAndContext isComp appHead hints then
           return some true
         return some false
     return stepped?.getD false
@@ -1033,7 +1646,7 @@ syntax "computable_tac" ("[" term,* "]")? : tactic
 
 private def elabPrimrecTac (hs : Array Lean.Term) : Lean.Elab.Tactic.TacticM Unit := do
   let g ← Lean.Elab.Tactic.getMainGoal
-  let ty ← Lean.instantiateMVars (← g.getType)
+  let ty := (← Lean.instantiateMVars (← g.getType)).consumeMData
   let fn := ty.getAppFn.constName?
   if fn != some ``Primrec && fn != some ``Primrec₂ then
     Lean.Meta.throwTacticEx `primrec_tac g m!"expected `Primrec` or `Primrec₂` goal, got {ty}"
@@ -1041,7 +1654,7 @@ private def elabPrimrecTac (hs : Array Lean.Term) : Lean.Elab.Tactic.TacticM Uni
 
 private def elabComputableTac (hs : Array Lean.Term) : Lean.Elab.Tactic.TacticM Unit := do
   let g ← Lean.Elab.Tactic.getMainGoal
-  let ty ← Lean.instantiateMVars (← g.getType)
+  let ty := (← Lean.instantiateMVars (← g.getType)).consumeMData
   let fn := ty.getAppFn.constName?
   if fn == some ``Primrec || fn == some ``Primrec₂ then
     Lean.Meta.throwTacticEx `computable_tac g
@@ -1090,6 +1703,48 @@ theorem unitTest_computable_mix {f : ℕ → ℕ} {g : List Bool → ℕ}
     (hf : Computable f) (hg : Primrec g) :
     Computable (fun p : List Bool × ℕ =>
       ((Nat.Partrec.Code.evaln p.2 Nat.Partrec.Code.id (f (g p.1))).map fun v => v + 1).getD 0) := by
+  computable_tac
+
+-- Additional combinators: `List.IsPrefix`, `List.all`/`any`/`findIdx`/`countP`/`getD`/`getI`/`concat`,
+-- `Sum.casesOn`, `List.casesOn`, `List.filterMap`, `List.foldl`, `Nat.findGreatest`, 3-arg uncurried
+example : Primrec (fun p : List Bool × List Bool =>
+    decide (p.1 <+: p.2) && p.1.all (fun x => !x) && p.2.any id) := by
+  primrec_tac
+
+example : Primrec (fun p : List Bool × ℕ =>
+    (p.1.concat (p.1.getI p.2)).getD (p.1.findIdx id + p.1.countP id) false) := by
+  primrec_tac
+
+example : Primrec (fun p : ℕ ⊕ Bool =>
+    (Sum.casesOn p (fun n => n + 1) (fun b => b.toNat) : ℕ)) := by
+  primrec_tac
+
+example : Primrec (fun l : List ℕ =>
+    (List.casesOn l 0 (fun h _ => h + 1) : ℕ)) := by
+  primrec_tac
+
+example : Primrec (fun n : ℕ => Nat.findGreatest (fun k => k * k ≤ n) n) := by
+  primrec_tac
+
+example {f : ℕ → ℕ → Option ℕ} (hf : Computable₂ f) :
+    Computable (fun p : ℕ × List ℕ =>
+      (p.2.filterMap (f p.1)).foldl (fun acc x => acc + x) 0 +
+        Nat.findGreatest (fun k => (f p.1 k).isSome) p.1) := by
+  computable_tac
+
+example {st : ℕ → ℕ → Bool → Bool} (hst : Primrec fun a : ℕ × ℕ × Bool => st a.1 a.2.1 a.2.2) :
+    Primrec (fun p : ℕ × Bool => st p.1 (p.1 + 1) p.2) := by
+  primrec_tac
+
+-- Nested `Option.casesOn` with polymorphic `Primcodable` types (must not unfold `Computable`)
+example {W O α : Type} [Primcodable W] [Primcodable O] [Primcodable α]
+    {Wd : Unit → List Bool → Option (W × ℕ)} (hWd : Computable₂ Wd)
+    {Bd : W → List Bool → Option (Option O × ℕ)} (hBd : Computable₂ Bd)
+    {L : O → List Bool → List α} (hL : Computable₂ L) :
+    Computable fun p : List Bool =>
+      (Option.casesOn (Wd () p) [] fun wk =>
+        Option.casesOn (Bd wk.1 (p.drop wk.2)) [] fun oj =>
+          Option.casesOn oj.1 [] fun o => L o ((p.drop wk.2).drop oj.2) : List α) := by
   computable_tac
 
 end UnitTests

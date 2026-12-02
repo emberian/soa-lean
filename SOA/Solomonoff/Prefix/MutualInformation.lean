@@ -1,5 +1,7 @@
 import SOA.Solomonoff.Prefix.ShortestProgram
 
+set_option autoImplicit false
+
 /-!
 # Algorithmic mutual information
 

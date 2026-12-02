@@ -1,5 +1,7 @@
 import SOA.Solomonoff.Measure
 
+set_option autoImplicit false
+
 /-!
 # Semimeasures and kernels on finite streams
 

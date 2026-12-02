@@ -1,6 +1,8 @@
 import SOA.Problems.Duplication
 import SOA.Papers.Armstrong.Stiemke
 
+set_option autoImplicit false
+
 /-!
 # Armstrong's anthropic impossibility theorem, and when the desiderata can be met
 
@@ -2021,7 +2023,7 @@ def deadCopyPresent : Bool → Finset (Fin 3)
   | true => univ
   | false => {1}
 
-/-- **The dead-copy setup** (from the end audit). Every history has at most one agent-stage in
+/-- **The dead-copy setup.** Every history has at most one agent-stage in
 each world. -/
 noncomputable def deadCopy : Setup Bool (Fin 3) ℕ where
   prior _ := 1 / 2

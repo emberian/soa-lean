@@ -1,5 +1,7 @@
 import SOA.Stream.Validation
 
+set_option autoImplicit false
+
 /-!
 # History separates global rules
 
@@ -138,7 +140,7 @@ theorem bhattacharyya_pathProb_le {ρ : ℕ → ℝ} (hρ0 : ∀ k, 0 ≤ ρ k)
     bhattacharyya (fun x => (κ'.pathProb x).toReal) (fun x => (κ.pathProb x).toReal) n ≤
       ∏ k ∈ Finset.range n, ρ k := by
   induction n with
-  | zero => simp [bhattacharyya, sum_words_bool_zero]
+  | zero => simp [bhattacharyya]
   | succ n ih =>
     rw [bhattacharyya, sum_words_bool_succ, Finset.prod_range_succ]
     calc ∑ w ∈ words Bool n,

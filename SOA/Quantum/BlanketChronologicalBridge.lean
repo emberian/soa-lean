@@ -2,6 +2,8 @@ import SOA.Quantum.SelfEvidence
 import SOA.Agency.Chronological
 import SOA.Bounded.TimeBoundedMDL
 
+set_option autoImplicit false
+
 /-!
 # Bridge: Dynamical Markov Blankets, Chronological Agency (`ξ^AI`), and Bounded Information
 

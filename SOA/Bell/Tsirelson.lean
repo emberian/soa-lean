@@ -1,5 +1,7 @@
 import SOA.Bell.Behaviour
 
+set_option autoImplicit false
+
 /-!
 # Quantum behaviours and Tsirelson's bound
 

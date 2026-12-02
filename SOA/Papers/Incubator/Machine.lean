@@ -1,6 +1,8 @@
 import SOA.Solomonoff.Decomposition
 import SOA.Solomonoff.LDependence
 
+set_option autoImplicit false
+
 /-!
 # Incubator Sleeping Beauty as a real monotone machine
 
@@ -25,7 +27,7 @@ Results (all in `ℝ≥0∞`, for `m + k ≤ 2^j`):
   same number.
 * `cond_slot`, `cond_census`: pure slot code is thirder (`1/3`), pure census code halfer (`1/2`).
 * `universal_incubator`, `universal_thirder_and_halfer`: from any universal machine, universal
-  machines whose predictions tend to any of these values (via lane C's `switch`).
+  machines whose predictions tend to any of these values (via `SOA.Solomonoff.switch`).
 * `incubator_run_eq_composite`, `M_incubator_eq_joint`: the incubator machine is a composite of
   a world decoder, a bridge decoder and a life machine (`SOA.Solomonoff.Decomposition`), so its
   semimeasure is a `SOA.Solomonoff.Bridge.joint`.

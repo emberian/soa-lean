@@ -3,6 +3,9 @@ import SOA.Stream.UniversalSemicomputable
 import SOA.Solomonoff.Levin
 import SOA.Solomonoff.Prefix.Semicomputable
 import SOA.Solomonoff.Randomness.Prediction
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Universal Prediction of Selected Bits (Lempp–Miller–Ng–Turetsky & Lattimore–Hutter–Gavane)
@@ -231,21 +234,8 @@ private def stepOKPrim (B : ℕ) (u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × �
   if u.1.1 * u.2.1.2 ≤ B * u.2.1.1 * u.1.2 then max u.2.2.2 u.2.2.1 else u.2.2.2
 
 omit [Primcodable α] [Fintype α] in
-private theorem primrec_stepOKPrim (B : ℕ) : Primrec (stepOKPrim B) := by
-  have hm1 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.1.1 := Primrec.fst.comp Primrec.fst
-  have hm2 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.1.2 := Primrec.snd.comp Primrec.fst
-  have hq1 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.1.1 :=
-    Primrec.fst.comp (Primrec.fst.comp Primrec.snd)
-  have hq2 : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.1.2 :=
-    Primrec.snd.comp (Primrec.fst.comp Primrec.snd)
-  have ht : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.2.1 :=
-    Primrec.fst.comp (Primrec.snd.comp Primrec.snd)
-  have hb : Primrec fun u : (ℕ × ℕ) × (ℕ × ℕ) × (ℕ × ℕ) => u.2.2.2 :=
-    Primrec.snd.comp (Primrec.snd.comp Primrec.snd)
-  exact Primrec.ite
-    (Primrec.nat_le.comp (Primrec.nat_mul.comp hm1 hq2)
-      (Primrec.nat_mul.comp (Primrec.nat_mul.comp (Primrec.const B) hq1) hm2))
-    (Primrec.nat_max.comp hb ht) hb
+private theorem primrec_stepOKPrim (B : ℕ) : Primrec (stepOKPrim B) :=
+  by primrec_tac
 
 omit [Fintype α] in
 private def activeStageAux (ap : ℕ → List α → ℕ × ℕ) (qm : List α → ℕ → ℕ × ℕ)
@@ -253,26 +243,21 @@ private def activeStageAux (ap : ℕ → List α → ℕ × ℕ) (qm : List α �
   Nat.rec 0 (fun t best => stepOKPrim B (ap t y, qm y T, (t, best))) (T + 1)
 
 omit [Fintype α] in
-private theorem computable_activeStageAux {ap : ℕ → List α → ℕ × ℕ}
-    (hap : Computable₂ ap)
-    {qm : List α → ℕ → ℕ × ℕ} (hqm : Computable₂ qm) (B : ℕ) :
-    Computable₂ (activeStageAux ap qm B) := by
-  have hpairM : Computable fun z : (List α × ℕ) × (ℕ × ℕ) => ap z.2.1 z.1.1 :=
-    hap.comp (Computable.fst.comp Computable.snd) (Computable.fst.comp Computable.fst)
-  have hpairQ : Computable fun z : (List α × ℕ) × (ℕ × ℕ) => qm z.1.1 z.1.2 :=
-    hqm.comp (Computable.fst.comp Computable.fst) (Computable.snd.comp Computable.fst)
-  have hok : Computable₂ fun (yT : List α × ℕ) (bt : ℕ × ℕ) =>
-      stepOKPrim B (ap bt.1 yT.1, qm yT.1 yT.2, bt) :=
-    ((primrec_stepOKPrim B).to_comp.comp
-      (Computable.pair hpairM (Computable.pair hpairQ Computable.snd))).to₂
-  exact ((Computable.nat_rec (Computable.succ.comp Computable.snd) (Computable.const 0) hok).of_eq
-    (g := fun p : List α × ℕ => activeStageAux ap qm B p.1 p.2)
-    fun ⟨_, _⟩ => rfl).to₂
-
-omit [Fintype α] in
 theorem computable_activeStage (U : MonoMachine α) {qm : List α → ℕ → ℕ × ℕ}
     (hqm : Computable₂ qm) (B : ℕ) :
     Computable₂ (activeStage U qm B) := by
+  have hpairM : Computable fun z : (List α × ℕ) × (ℕ × ℕ) => approxMPair U z.2.1 z.1.1 :=
+    (computable_approxMPair U).comp (Computable.fst.comp Computable.snd)
+      (Computable.fst.comp Computable.fst)
+  have hpairQ : Computable fun z : (List α × ℕ) × (ℕ × ℕ) => qm z.1.1 z.1.2 :=
+    hqm.comp (Computable.fst.comp Computable.fst) (Computable.snd.comp Computable.fst)
+  have hok : Computable₂ fun (yT : List α × ℕ) (bt : ℕ × ℕ) =>
+      stepOKPrim B (approxMPair U bt.1 yT.1, qm yT.1 yT.2, bt) :=
+    ((primrec_stepOKPrim B).to_comp.comp
+      (Computable.pair hpairM (Computable.pair hpairQ Computable.snd))).to₂
+  have haux : Computable fun p : List α × ℕ => activeStageAux (approxMPair U) qm B p.1 p.2 :=
+    (Computable.nat_rec (Computable.succ.comp Computable.snd) (Computable.const 0) hok).of_eq
+      fun ⟨_, _⟩ => rfl
   have hrec : ∀ (y : List α) (T k : ℕ),
       (List.range k).foldl
         (fun best t => if stageOK U qm B y T t then max best t else best) 0 =
@@ -283,8 +268,6 @@ theorem computable_activeStage (U : MonoMachine α) {qm : List α → ℕ → �
     | succ k ih =>
       rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ih]
       simp [stepOKPrim, stageOK]
-  have haux : Computable fun p : List α × ℕ => activeStageAux (approxMPair U) qm B p.1 p.2 :=
-    computable_activeStageAux (computable_approxMPair U) hqm B
   exact (haux.of_eq (g := fun p : List α × ℕ => activeStage U qm B p.1 p.2)
     fun ⟨y, T⟩ => (hrec y T (T + 1)).symm).to₂
 
@@ -834,22 +817,15 @@ theorem flipLast_involutive : Function.Involutive flipLast := by
   · rfl
   · rw [flipLast_append_singleton, flipLast_append_singleton, Bool.not_not]
 
-theorem primrec_flipLast : Primrec flipLast := by
-  have heq : ∀ x : List Bool,
-      flipLast x = if x = [] then [] else x.dropLast ++ [!x.getLastD false] := by
-    intro x
-    rcases List.eq_nil_or_concat' x with rfl | ⟨xs, b, rfl⟩
-    · rfl
-    · simp [flipLast_append_singleton]
-  have hlast : Primrec fun x : List Bool => x.getLastD false :=
-    ((Primrec.list_getD false).comp Primrec.id
-      (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun x => by
-      rcases List.eq_nil_or_concat' x with rfl | ⟨xs, b, rfl⟩ <;>
-        simp [List.getD_eq_getElem?_getD]
-  exact (Primrec.ite (Primrec.eq.comp Primrec.id (Primrec.const ([] : List Bool)))
-    (Primrec.const ([] : List Bool))
-    (Primrec.list_concat.comp Levin.primrec_dropLast (Primrec.not.comp hlast))).of_eq
-    fun x => (heq x).symm
+theorem primrec_getLastD : Primrec₂ (@List.getLastD Bool) :=
+  (by primrec_tac : Primrec₂ fun (x : List Bool) (d : Bool) => x.reverse.headD d).of_eq
+    fun x d => by rcases List.eq_nil_or_concat' x with rfl | ⟨xs, b, rfl⟩ <;> simp
+
+theorem primrec_flipLast : Primrec flipLast :=
+  (by primrec_tac [Levin.primrec_dropLast, primrec_getLastD] :
+    Primrec fun x : List Bool => if x = [] then [] else x.dropLast ++ [!x.getLastD false]).of_eq
+    fun x => by
+      rcases List.eq_nil_or_concat' x with rfl | ⟨xs, b, rfl⟩ <;> simp [flipLast_append_singleton]
 
 /-- `noErrBefore f x` holds when `f` makes no prediction error on any prefix of `x`:
 for every `j < x.length`, if `f (x.take j) = some b`, then `x.getI j = b`. -/
@@ -874,43 +850,24 @@ theorem isFirstErr_append_singleton (f : List Bool → Option Bool) (x : List Bo
 
 theorem computable_isFirstErr {f : List Bool → Option Bool} (hf : Computable f) :
     Computable (isFirstErr f) := by
-  have hstep_ok : Computable₂ fun (u : List Bool) (j : ℕ) =>
-      match f (u.take j) with
-      | none => true
-      | some b => decide (b = u.getI j) := by
-    have hfj : Computable fun p : List Bool × ℕ => f (p.1.take p.2) :=
-      hf.comp (Primrec.list_take.to_comp.comp Computable.snd Computable.fst)
-    have hsome : Computable₂ fun (p : List Bool × ℕ) (b : Bool) => decide (b = p.1.getI p.2) :=
-      (Primrec.eq.decide.to_comp.comp Computable.snd
-        (Primrec.list_getI.to_comp.comp
-          (Computable.fst.comp Computable.fst) (Computable.snd.comp Computable.fst))).to₂
-    refine ((Computable.option_casesOn hfj (Computable.const true) hsome).of_eq
-      (g := fun p : List Bool × ℕ =>
-        match f (p.1.take p.2) with | none => true | some b => decide (b = p.1.getI p.2))
-      fun ⟨u, j⟩ => ?_).to₂
-    rcases f (u.take j) <;> rfl
+  have hstep : Computable₂ fun (u : List Bool) (j : ℕ) =>
+      (f (u.take j)).elim true (fun b => decide (b = (u[j]?).getD false)) := by
+    computable_tac
   have hnoErr : Computable (noErrBefore f) := by
     have hcnt := Computable.list_countP
-      (f := fun u : List Bool => List.range u.length)
-      (Primrec.list_range.to_comp.comp Computable.list_length) hstep_ok
+      (by computable_tac : Computable fun u : List Bool => List.range u.length) hstep
     refine (Primrec.eq.decide.to_comp.comp hcnt Computable.list_length).of_eq fun u => ?_
     rw [Bool.eq_iff_iff, decide_eq_true_eq]
     conv_lhs => rhs; rw [← List.length_range (n := u.length)]
     rw [List.countP_eq_length]
-    simp [noErrBefore, List.all_eq_true]
-  have hlast : Primrec fun z : List Bool => z.getLastD false :=
-    ((Primrec.list_getD false).comp Primrec.id
-      (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun z => by
-      rcases List.eq_nil_or_concat' z with rfl | ⟨xs, b, rfl⟩ <;>
-        simp [List.getD_eq_getElem?_getD]
-  have hc1 : Computable fun z : List Bool => !decide (z = []) :=
-    Primrec.not.to_comp.comp (Primrec.eq.decide.comp Primrec.id (Primrec.const ([] : List Bool))).to_comp
-  have hc2 : Computable fun z : List Bool => noErrBefore f z.dropLast :=
-    hnoErr.comp Levin.primrec_dropLast.to_comp
-  have hc3 : Computable fun z : List Bool => decide (f z.dropLast = some (!z.getLastD false)) :=
-    Primrec.eq.decide.to_comp.comp (hf.comp Levin.primrec_dropLast.to_comp)
-      (Primrec.option_some.to_comp.comp (Primrec.not.to_comp.comp hlast.to_comp))
-  exact Primrec.and.to_comp.comp (Primrec.and.to_comp.comp hc1 hc2) hc3
+    simp only [noErrBefore, List.all_eq_true, List.mem_range]
+    refine forall₂_congr fun j hj => ?_
+    rw [List.getI_eq_getElem _ hj, List.getElem?_eq_getElem hj]
+    cases f (u.take j) <;> rfl
+  exact (by computable_tac [hnoErr, Levin.primrec_dropLast, primrec_getLastD] :
+    Computable fun z : List Bool =>
+      !decide (z = []) && noErrBefore f z.dropLast &&
+        decide (f z.dropLast = some (!z.getLastD false)))
 
 /-- Minimal `f`-error strings form a prefix-free set. -/
 theorem isPrefixFree_isFirstErr (f : List Bool → Option Bool) :
@@ -1082,18 +1039,7 @@ theorem selectedBits_echo_witness :
   let f : List Bool → Option Bool := fun x =>
     if x.length % 2 = 1 then some (x.getLastD false) else none
   have hf : Computable f := by
-    have hlast : Primrec fun x : List Bool => x.getLastD false :=
-      ((Primrec.list_getD false).comp Primrec.id
-        (Primrec.nat_sub.comp Primrec.list_length (Primrec.const 1))).of_eq fun z => by
-        rcases List.eq_nil_or_concat' z with rfl | ⟨xs, b, rfl⟩ <;>
-          simp [List.getD_eq_getElem?_getD]
-    have hodd : Primrec fun x : List Bool => decide (x.length % 2 = 1) :=
-      Primrec.eq.decide.comp
-        (Primrec.nat_mod.comp Primrec.list_length (Primrec.const 2))
-        (Primrec.const 1)
-    exact (Computable.cond hodd.to_comp
-      (Primrec.option_some.to_comp.comp hlast.to_comp) (Computable.const none)).of_eq
-      fun x => by simp [f]
+    computable_tac [SelectedBits.primrec_getLastD]
   let ω : Tape := fun _ => true
   let idx : ℕ → ℕ := fun i => 2 * i + 1
   have hmono : StrictMono idx := fun i j hij => by dsimp [idx]; omega

@@ -1,6 +1,8 @@
 import SOA.Stream.Experiment
 import SOA.Stream.SizeBias
 
+set_option autoImplicit false
+
 /-!
 # Populations of observers: SIA and SSA as the address and the census bridge
 

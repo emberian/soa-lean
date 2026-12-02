@@ -2,6 +2,8 @@ import SOA.Problems.Duplication
 import SOA.Problems.Forgetful
 import SOA.Problems.BeautySailor
 
+set_option autoImplicit false
+
 /-!
 # Dutch books with a consistent Sunday and one wallet per person
 

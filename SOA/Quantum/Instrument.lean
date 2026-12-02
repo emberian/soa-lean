@@ -1,6 +1,8 @@
 import SOA.Bell.Tsirelson
 import SOA.Stream.Death
 
+set_option autoImplicit false
+
 /-!
 # Complex Density Operators, POVMs, Quantum Instruments, and Stream Measures
 

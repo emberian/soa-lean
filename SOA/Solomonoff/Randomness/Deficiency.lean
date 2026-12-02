@@ -1,5 +1,8 @@
 import SOA.Solomonoff.Randomness.Test
 import SOA.Solomonoff.DiscreteSemimeasure
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Computable measures and deficiency tests
@@ -105,21 +108,10 @@ theorem rePred_two_pow_mul_lt {β : Type} [Primcodable β] {f g : β → ℝ≥0
     REPred fun a : ℕ × β => 2 ^ a.1 * g a.2 < f a.2 := by
   obtain ⟨qf, hqf, hfpos, -, hfsup⟩ := hf.standard
   obtain ⟨qg, hqg, hgpos, hginf⟩ := hg
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have hQf : Computable fun x : (ℕ × β) × ℕ => qf x.1.2 x.2.unpair.1 :=
-    hqf.comp (Computable.snd.comp Computable.fst)
-      (Computable.fst.comp (Computable.unpair.comp Computable.snd))
-  have hQg : Computable fun x : (ℕ × β) × ℕ => qg x.1.2 x.2.unpair.2 :=
-    hqg.comp (Computable.snd.comp Computable.fst)
-      (Computable.snd.comp (Computable.unpair.comp Computable.snd))
   have hF : Computable₂ fun (a : ℕ × β) (k : ℕ) =>
       decide (2 ^ a.1 * (qg a.2 k.unpair.2).1 * (qf a.2 k.unpair.1).2 <
-        (qf a.2 k.unpair.1).1 * (qg a.2 k.unpair.2).2) :=
-    (Primrec.nat_lt.decide.to_comp.comp
-      (Primrec.nat_mul.to_comp.comp (Primrec.nat_mul.to_comp.comp
-        (hpow.to_comp.comp (Computable.const 2) (Computable.fst.comp Computable.fst))
-        (Computable.fst.comp hQg)) (Computable.snd.comp hQf))
-      (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hQf) (Computable.snd.comp hQg))).to₂
+        (qf a.2 k.unpair.1).1 * (qg a.2 k.unpair.2).2) := by
+    computable_tac
   have key : ∀ (c : ℕ) (b : β) (s t : ℕ),
       2 ^ c * (qg b t).1 * (qf b s).2 < (qf b s).1 * (qg b t).2 ↔
         (2 : ℝ≥0∞) ^ c * (((qg b t).1 : ℝ≥0∞) / (qg b t).2) < ((qf b s).1 : ℝ≥0∞) / (qf b s).2 := by

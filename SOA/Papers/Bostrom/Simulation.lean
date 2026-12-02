@@ -1,5 +1,7 @@
 import SOA.Papers.Olum.Population
 
+set_option autoImplicit false
+
 /-!
 # Bostrom's simulation argument: the trilemma and the bland indifference principle
 
@@ -150,7 +152,7 @@ theorem simCred_census {x : ℝ≥0∞} (hne : ∀ w, M.prior w ≠ 0 → M.tota
     refine sum_congr rfl fun w _ => ?_
     rcases eq_or_ne (M.prior w) 0 with hw | hw
     · simp [hw]
-    · rw [if_neg (hne w hw), mul_one]
+    · rw [ite_eq_right (hne w hw), mul_one]
   have hnum : ∑ w, M.prior w * ((M.pop w true : ℝ≥0∞) / M.total univ w) =
       ∑ w, M.prior w * x := by
     refine sum_congr rfl fun w _ => ?_
@@ -189,7 +191,7 @@ noncomputable def twoWorlds : SOA.Stream.PopulationModel Bool Bool where
   pop w c := if c then (if w then 1 else 0) else 1
 
 theorem twoWorlds_total (w : Bool) : (twoWorlds.total univ w : ℝ≥0∞) = bif w then 2 else 1 := by
-  cases w <;> simp [SOA.Stream.PopulationModel.total, twoWorlds, Fintype.sum_bool]
+  cases w <;> simp [SOA.Stream.PopulationModel.total, twoWorlds]
 
 /-- **Census: `1/4`**, the average over the worlds of `f_sim` (`0` and `1/2`). -/
 theorem twoWorlds_census :
@@ -201,7 +203,7 @@ theorem twoWorlds_census :
   have h2' : twoWorlds.total univ false ≠ 0 := fun h => by rw [h] at h2; norm_num at h2
   simp only [h1, h2, h1', h2', ite_false]
   simp only [twoWorlds, ite_true, Nat.cast_one, Nat.cast_zero, Bool.false_eq_true, ite_false,
-    mul_one, ENNReal.zero_div, mul_zero, add_zero, ENNReal.inv_two_add_inv_two, div_one]
+    mul_one, mul_zero, add_zero, ENNReal.inv_two_add_inv_two, div_one]
   ennreal_arith
 
 /-- **Address bridge: `1/3`**, the expected number of simulated observers over the expected

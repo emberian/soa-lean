@@ -3,6 +3,8 @@ import SOA.Solomonoff.Prefix.Bounds
 import SOA.Solomonoff.Tactic
 import SOA.Bounded.TimeBoundedMDL
 
+set_option autoImplicit false
+
 /-!
 # Barbour–Smolin variety of a graph: the maximum, and why only asymmetric graphs reach it
 
@@ -62,13 +64,13 @@ can be achieved with this definition." For the GraphWave variety (114) it says t
 
 ## Fidelity
 
-* **The claim relayed to us**, "variety is maximised by random graphs": for the neighbourhood
+* **The informal claim**, "variety is maximised by random graphs": for the neighbourhood
   variety (109) this is close to the paper, which says that for large `N` a typical
   `G(N, 1/2)` graph is likely to attain the maximum `N(N-1)/2` (numerical "evidence" about
   asymptotically almost all graphs, not a characterisation of the maximisers). For the GraphWave
   variety (114) it is the opposite of the paper, which says typical Erdős–Rényi graphs do *not*
   maximise it.
-* **Barbour–Smolin** (hep-th/9203041, §4, read for this lane) is not the source of the "typical
+* **Barbour–Smolin** (hep-th/9203041, §4) is not the source of the "typical
   graphs are maximal" claim: the preliminary numerics they report (an earlier study, their [3],
   for the adjacency-row variety, not the neighbourhood one) found the opposite, "Extremal variety graphs are very special; they have much higher variety than the
   average value of the ensemble of randomly generated graphs", and "Graphs which are invariant

@@ -1,6 +1,8 @@
 import SOA.Problems.Basic
 import SOA.Problems.Temporal
 
+set_option autoImplicit false
+
 /-!
 # Sleeping Beauty with duplication, with a Sunday (Armstrong, SOA post §2.2)
 
@@ -8,8 +10,8 @@ One Beauty exists on Sunday. A fair coin is tossed. On heads she wakes on Monday
 on tails she is duplicated and the copies wake in rooms `A` and `B`. On Tuesday each copy is told
 her room.
 
-`SOA/Duplication.lean` models this with observers `Side` and no Sunday, so nothing ties what a
-bridge says before the fork to what it says after. Here the experiment is a `Problems.Experiment`:
+In a one-shot model with only Monday observers and no Sunday stage, nothing ties what a bridge
+says before the fork to what it says after. Here the experiment is a `Problems.Experiment`:
 the stage `sun` is the parent of both `mon` stages, in body and in memory, so the two tails
 streams `[sunday, wake, room A]` and `[sunday, wake, room B]` share the prefix that Sunday's
 Beauty has already lived. A bridge is three weights: `hA b`, `tA b`, `tB b`.
@@ -43,7 +45,7 @@ follows her to a slot and halts if the slot is empty is `forwardAddress`; it is 
   does.
 * `isSemimeasure_rho_census`: the census bridge's stream weight is a semimeasure.
 
-## What changed against the toy, and what did not
+## Comparison with one-shot models
 
 With Sunday in the model, "Sunday-calibrated implies halfer" holds for bridges that are sure to
 wake, i.e. that give waking the same probability in both worlds. It does not rule out the slot

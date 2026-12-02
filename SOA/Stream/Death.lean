@@ -1,6 +1,8 @@
 import SOA.Stream.Mixture
 import SOA.Solomonoff.Muller.Prior
 
+set_option autoImplicit false
+
 /-!
 # Death, the anthropic shadow, quantum immortality and Solomonoff normalisation
 
@@ -85,8 +87,8 @@ shadow belongs to renormalising each world; immortality to renormalising at all.
   stays `1/2`), `constRisk_shadow_not_immortal`, `signal_three_predictions`. Non-vacuity:
   `twoRisks` satisfies the hypotheses of `survNext_mass_lt_one`, `tendsto_survPost_zero` and
   `tendsto_survExp`.
-* Excluded: the many-observer version (which bridges show a shadow) of the deleted toy module;
-  observers are single streams here.
+* Scope: observers are single streams here; many-observer bridge effects on the anthropic
+  shadow are not modelled in this file.
 -/
 
 open Finset Filter Topology

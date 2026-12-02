@@ -1,6 +1,8 @@
 import SOA.Solomonoff.Muller.AlmostSure
 import SOA.Solomonoff.Muller.Persistence
 
+set_option autoImplicit false
+
 /-!
 # Output streams of monotone machines and their laws (Müller 2020, §4–5)
 

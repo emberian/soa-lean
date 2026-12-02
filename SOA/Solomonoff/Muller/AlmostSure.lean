@@ -1,5 +1,7 @@
 import SOA.Solomonoff.Convergence
 
+set_option autoImplicit false
+
 /-!
 # Almost-sure convergence of dominating predictors
 

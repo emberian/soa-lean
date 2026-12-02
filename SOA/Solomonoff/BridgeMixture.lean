@@ -1,5 +1,7 @@
 import Mathlib
 
+set_option autoImplicit false
+
 /-!
 # Bridge rules and the joint weight of a world event and a history
 

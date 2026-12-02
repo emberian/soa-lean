@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Prefix.Bounds
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Shortest programs: `K(y | x*) = K(y | x, K(x)) + O(1)`
@@ -144,8 +147,8 @@ theorem CondPrefixMachine.Optimal.K_program_le_K_length
     {W' : CondPrefixMachine (α × List Bool) β} (hW' : W'.Optimal)
     (W : CondPrefixMachine (α × ℕ) β) :
     ∃ c : ℕ, ∀ (x : α) (p : List Bool) (y : β), W'.K (x, p) y ≤ W.K (x, p.length) y + c := by
-  have hg : Computable fun xp : α × List Bool => (xp.1, xp.2.length) :=
-    Computable.fst.pair (Computable.list_length.comp Computable.snd)
+  have hg : Computable fun xp : α × List Bool => (xp.1, xp.2.length) := by
+    computable_tac
   obtain ⟨c, hc⟩ := hW' (W.comap _ hg)
   exact ⟨c, fun x p y => hc (x, p) y⟩
 
@@ -175,17 +178,14 @@ theorem lowerSemicomputable_lengthWeight :
         if a.1.1.1 ∈ V.run a.2 then (1 : ℝ≥0∞) else 0 :=
       (LowerSemicomputable.indicator_mem V.comp).comp
         (g := fun a : ((α × ℕ) × β) × List Bool => (a.2, a.1.1.1))
-        (Computable.snd.pair (Computable.fst.comp (Computable.fst.comp Computable.fst)))
+        (by computable_tac)
     have hK : LowerSemicomputable fun a : ((α × ℕ) × β) × List Bool =>
         twoPowNeg (W'.K (a.1.1.1, a.2) a.1.2) :=
       W'.lowerSemicomputable_twoPowNeg_K.comp
         (g := fun a : ((α × ℕ) × β) × List Bool => ((a.1.1.1, a.2), a.1.2))
-        (((Computable.fst.comp (Computable.fst.comp Computable.fst)).pair Computable.snd).pair
-          (Computable.snd.comp Computable.fst))
+        (by computable_tac)
     exact .ite (c := fun a : ((α × ℕ) × β) × List Bool => a.2.length == a.1.1.2)
-      (Primrec.beq.comp (Primrec.list_length.comp Primrec.snd)
-        (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))).to_comp
-      (hind.mul hK) .const_zero
+      (by computable_tac) (hind.mul hK) .const_zero
   exact (LowerSemicomputable.inv_two_pow (Computable.const c₀)).mul
     (LowerSemicomputable.tsum (f := fun q p => lengthTerm V W' q p) hterm)
 

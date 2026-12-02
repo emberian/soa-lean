@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Prefix.Semicomputable
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # The conditional coding theorem
@@ -124,22 +127,10 @@ variable {α β γ : Type} [Primcodable α] [Primcodable β] [Primcodable γ]
 /-- The coding-theorem requests of the row `y ↦ q (z, y)` are computable uniformly in `z`. -/
 theorem Coding.computable₂_requests {q : γ × β → ℕ → ℕ × ℕ} (hq : Computable₂ q) :
     Computable₂ fun (z : γ) (n : ℕ) => Coding.requests (fun y s => q (z, y) s) n := by
-  have h1 : Computable fun a : (γ × ℕ) × β =>
-      (Coding.requests q (Nat.pair (encode (a.1.1, a.2)) a.1.2.unpair.2)).map
-        fun r : ℕ × γ × β => (r.1, r.2.2) :=
-    Computable.option_map
-      ((Coding.computable_requests hq).comp (Primrec₂.natPair.to_comp.comp
-        (Computable.encode.comp
-          (Computable.pair (Computable.fst.comp Computable.fst) Computable.snd))
-        (Computable.snd.comp (Computable.unpair.comp (Computable.snd.comp Computable.fst)))))
-      (Computable.pair (Computable.fst.comp Computable.snd)
-        (Computable.snd.comp (Computable.snd.comp Computable.snd))).to₂
   have h2 : Computable fun a : γ × ℕ => (decode₂ β a.2.unpair.1).bind fun y =>
       (Coding.requests q (Nat.pair (encode (a.1, y)) a.2.unpair.2)).map
-        fun r : ℕ × γ × β => (r.1, r.2.2) :=
-    Computable.option_bind
-      (Primrec.decode₂.to_comp.comp (Computable.fst.comp (Computable.unpair.comp Computable.snd)))
-      h1.to₂
+        fun r : ℕ × γ × β => (r.1, r.2.2) := by
+    computable_tac [Coding.computable_requests hq]
   have hrfl : ∀ (z : γ) (y : β) (k s : ℕ),
       Coding.issued (fun y s => q (z, y) s) y k s = Coding.issued q (z, y) k s :=
     fun _ _ _ _ => rfl

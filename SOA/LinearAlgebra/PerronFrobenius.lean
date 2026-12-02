@@ -6,6 +6,8 @@ import Mathlib.LinearAlgebra.Eigenspace.Zero
 import Mathlib.LinearAlgebra.Charpoly.ToMatrix
 import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv
 
+set_option autoImplicit false
+
 /-!
 # The Perron–Frobenius theorem for primitive matrices
 

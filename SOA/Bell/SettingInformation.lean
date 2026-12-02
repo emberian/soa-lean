@@ -1,6 +1,8 @@
 import SOA.Bell.MeasurementDependence
 import SOA.Solomonoff.Pinsker
 
+set_option autoImplicit false
+
 /-!
 # Measurement dependence as Shannon information: the tight trade-off
 

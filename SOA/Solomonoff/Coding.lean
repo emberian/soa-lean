@@ -1,5 +1,8 @@
 import SOA.Solomonoff.KraftChaitin
 import SOA.Solomonoff.Semicomputable
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # The coding theorem
@@ -133,31 +136,7 @@ theorem exceeds_iff {q : α → ℕ → ℕ × ℕ} {x : α} {k s : ℕ} :
 
 theorem computable_requests {q : α → ℕ → ℕ × ℕ} (hq : Computable₂ q) :
     Computable (requests q) := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have hex : Computable fun t : α × ℕ × ℕ => exceeds q t.1 t.2.1 t.2.2 := by
-    have hQ : Computable fun t : α × ℕ × ℕ => q t.1 t.2.2 :=
-      hq.comp Computable.fst (Computable.snd.comp Computable.snd)
-    exact Primrec.nat_lt.decide.to_comp.comp (Computable.snd.comp hQ)
-      (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hQ)
-        (hpow.to_comp.comp (Computable.const 2) (Computable.fst.comp Computable.snd)))
-  have hiss : Computable fun t : α × ℕ × ℕ => issued q t.1 t.2.1 t.2.2 :=
-    Primrec.and.to_comp.comp hex (Primrec.or.to_comp.comp
-      (Primrec.beq.to_comp.comp (Computable.snd.comp Computable.snd) (Computable.const 0))
-      (Primrec.not.to_comp.comp (hex.comp (Computable.pair Computable.fst
-        (Computable.pair (Computable.fst.comp Computable.snd)
-          (Primrec.nat_sub.to_comp.comp (Computable.snd.comp Computable.snd)
-            (Computable.const 1)))))))
-  have hk : Computable fun p : ℕ × α => p.1.unpair.2.unpair.1 :=
-    Computable.fst.comp (Computable.unpair.comp
-      (Computable.snd.comp (Computable.unpair.comp Computable.fst)))
-  have hs : Computable fun p : ℕ × α => p.1.unpair.2.unpair.2 :=
-    Computable.snd.comp (Computable.unpair.comp
-      (Computable.snd.comp (Computable.unpair.comp Computable.fst)))
-  exact Computable.option_bind
-    (Primrec.decode₂.to_comp.comp (Computable.fst.comp Computable.unpair))
-    (Computable.cond (hiss.comp (Computable.pair Computable.snd (Computable.pair hk hs)))
-      (Computable.option_some.comp (Computable.pair (Computable.succ.comp hk) Computable.snd))
-      (Computable.const none)).to₂
+  computable_tac
 
 theorem requests_pair {q : α → ℕ → ℕ × ℕ} {x : α} {k s : ℕ} (h : issued q x k s = true) :
     requests q (Nat.pair (encode x) (Nat.pair k s)) = some (k + 1, x) := by
@@ -329,7 +308,7 @@ theorem le_twoPowNeg_KP_ofSemimeasure (hsum : ∑' x, μ x ≤ 1) (x : α) :
 
 theorem lowerSemicomputable_M_singleton (U : MonoMachine α) :
     LowerSemicomputable fun x : α => M U [x] :=
-  (lowerSemicomputable_M U).comp (Computable.list_cons.comp Computable.id (Computable.const []))
+  (lowerSemicomputable_M U).comp (by computable_tac)
 
 theorem tsum_M_singleton_le_one (U : MonoMachine α) : ∑' x, M U [x] ≤ 1 := by
   rw [tsum_eq_iSup_sum]

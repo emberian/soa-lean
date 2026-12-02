@@ -1,10 +1,12 @@
 import SOA.Stream.Mixture
 import SOA.Problems.Temporal
 
+set_option autoImplicit false
+
 /-!
 # Problem models as stream mixtures
 
-`SOA/Stream/` (lane R1) works with semimeasures `List α → ℝ≥0∞` and their mixtures, with no
+`SOA.Stream` works with semimeasures `List α → ℝ≥0∞` and their mixtures, with no
 observers and no worlds. This file is the plug: a problem of `SOA/Problems/` is a mixture, in
 that sense, of its observer-streams.
 

@@ -1,6 +1,9 @@
 import SOA.Solomonoff.Randomness.Prediction
 import SOA.Solomonoff.Randomness.Omega
 import SOA.Solomonoff.Combinators
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # On-sequence non-convergence of a universal semimeasure (Hutter–Muchnik, Theorem 6)
@@ -229,11 +232,8 @@ theorem monotone_wordNum_ruleWord (P : List Bool → Bool) :
 theorem computable_ruleWord {P : ℕ → List Bool → Bool} (hP : Computable₂ P) :
     Computable₂ fun s n => ruleWord (P s) n := by
   have hh : Computable₂ fun (a : ℕ × ℕ) (p : ℕ × List Bool) =>
-      p.2 ++ [P a.1 (p.2 ++ [false])] :=
-    (Computable.list_append.comp (Computable.snd.comp Computable.snd)
-      (Computable.list_cons.comp (hP.comp (Computable.fst.comp Computable.fst)
-        (Computable.list_append.comp (Computable.snd.comp Computable.snd)
-          (Computable.const [false]))) (Computable.const []))).to₂
+      p.2 ++ [P a.1 (p.2 ++ [false])] := by
+    computable_tac
   refine (Computable.nat_rec Computable.snd (Computable.const []) hh).of_eq ?_
   rintro ⟨s, n⟩
   induction n with
@@ -311,19 +311,10 @@ theorem le_leftMass_take_succ {α : Tape} {n : ℕ} (hn : α (n + 1) = true) :
 theorem lowerSemicomputable_leftMass {α : Tape} {A : ℕ → ℕ} (hA : Computable A)
     (hmono : Monotone fun t => (A t : ℝ≥0∞) * 2⁻¹ ^ t)
     (hsup : ⨆ t, (A t : ℝ≥0∞) * 2⁻¹ ^ t = binVal α) : LowerSemicomputable (leftMass α) := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
   let q : List Bool → ℕ → ℕ × ℕ := fun x t =>
     (min (2 ^ t) (A t * 2 ^ x.length - wordNum x * 2 ^ t), 2 ^ (t + x.length))
   have hq : Computable₂ q := by
-    have h2t : Computable fun p : List Bool × ℕ => 2 ^ p.2 :=
-      hpow.to_comp.comp (Computable.const 2) Computable.snd
-    have h2x : Computable fun p : List Bool × ℕ => 2 ^ p.1.length :=
-      hpow.to_comp.comp (Computable.const 2) (Computable.list_length.comp Computable.fst)
-    refine Computable.pair (Primrec.nat_min.to_comp.comp h2t
-      (Primrec.nat_sub.to_comp.comp (Primrec.nat_mul.to_comp.comp (hA.comp Computable.snd) h2x)
-        (Primrec.nat_mul.to_comp.comp (primrec_wordNum.to_comp.comp Computable.fst) h2t)))
-      (hpow.to_comp.comp (Computable.const 2)
-        (Primrec.nat_add.to_comp.comp Computable.snd (Computable.list_length.comp Computable.fst)))
+    computable_tac [primrec_wordNum]
   have hcancel : ∀ a b : ℕ, (2 : ℝ≥0∞) ^ a * 2⁻¹ ^ (a + b) = 2⁻¹ ^ b := fun a b => by
     rw [pow_add, ← mul_assoc, ← mul_pow, ENNReal.mul_inv_cancel (by simp) (by simp), one_pow,
       one_mul]

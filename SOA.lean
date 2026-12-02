@@ -105,10 +105,14 @@ import SOA.Solomonoff.Prefix.DescriptionCount
 import SOA.Solomonoff.Randomness.OmegaSemimeasure
 import SOA.Solomonoff.Randomness.OnSequence
 import SOA.Solomonoff.Randomness.QuantIncompleteness
+import SOA.Topology.Brouwer
 import SOA.Solomonoff.Tactic
 import SOA.Agency.Chronological
 import SOA.Agency.SelectedBits
 import SOA.Agency.JointAIXI
+import SOA.Agency.Nash
+import SOA.Agency.ReflectiveOracle
+import SOA.Agency.GrainOfTruth
 import SOA.Agency.Reflective
 import SOA.Embedded.OntologicalWorld
 import SOA.Embedded.CausalSelfLocation
@@ -120,6 +124,10 @@ import SOA.Quantum.LocalFriendliness
 import SOA.Quantum.SelfEvidence
 import SOA.Quantum.SpectralGeometry
 import SOA.Quantum.BlanketChronologicalBridge
+import SOA.Quantum.QuantumDarwinism
+import SOA.Selection.GaltonWatson.Basic
+import SOA.Selection.GaltonWatson.KestenStigumL2
+import SOA.Selection.GaltonWatson.KestenStigumLLogL
 import SOA.Selection.GaltonWatson
 import SOA.Selection.TimelessDAG
 import SOA.Stream.Dichotomy

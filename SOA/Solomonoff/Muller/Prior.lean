@@ -1,5 +1,7 @@
 import SOA.Solomonoff.Complexity
 
+set_option autoImplicit false
+
 /-!
 # The Solomonoff normalisation of `M` (Müller's "algorithmic prior" `P`)
 

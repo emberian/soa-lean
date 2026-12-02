@@ -1,6 +1,8 @@
 import SOA.Problems.Basic
 import SOA.Problems.Temporal
 
+set_option autoImplicit false
+
 /-!
 # Elga (2000) versus Lewis (2001), with the transition from `P₋` to `P`
 
@@ -8,9 +10,9 @@ A. Elga, *Self-locating belief and the Sleeping Beauty problem*, Analysis 60 (20
 D. Lewis, *Sleeping Beauty: reply to Elga*, Analysis 61 (2001) 171–176
 (`source/canon/elga2000.txt`, `source/canon/lewis2001.txt`).
 
-`SOA/SleepingBeautyCanon.lean` has no Sunday and takes Lewis's conclusion `P(HEADS) = 1/2` as
-his premise. Here the three credence functions of Lewis §1 are values of one rule at three
-histories of one experiment:
+Rather than treating Sunday separately and taking Lewis's conclusion `P(HEADS) = 1/2` as a
+premise, this file models the three credence functions of Lewis §1 as values of a single rule
+at three histories of one experiment:
 
 * `lewisExp θ`: a coin of chance `θ` for heads; stages `sun`, `monWake`, `monTold`, `tueWake`
   (tails only). Monday's memories are erased, so `tueWake` starts from Sunday's memories while
@@ -66,14 +68,13 @@ histories of one experiment:
 * `address_values`: the backward slot bridge (sure to wake, weight one per stream) has Elga's
   `P` and `P₊` and `θ / (2 - θ)` on Sunday.
 
-## Against the toy
+## Comparison with one-shot models
 
-* `SleepingBeautyCanon.slotWeights_premises` ("the slot bridge is Elga's") is right for the
-  forward slot bridge (`elga_forward`). `mix_premises` ("every proper mixture violates both
-  premises") is about sure-to-wake mixtures, and there the violated premise is (5), not (L1)
-  (`sundayPP_mix_iff`).
-* `SleepingBeautyCanon.jump_eq_sixth_iff` reads the shared `1/6` as "not a coincidence". For a
-  biased coin the two jumps differ (`jump_eq_iff`).
+* In the temporal model, the forward slot bridge satisfies Elga's premises (`elga_forward`),
+  while for sure-to-wake mixtures of address and census bridges the violated premise is
+  Sunday's Principal Principle (5) rather than (L1) (`sundayPP_mix_iff`).
+* For a fair coin both Elga's Monday-to-told jump and Lewis's Sunday-to-told jump equal `1/6`,
+  whereas for a general coin bias `θ` the two jumps coincide only at `θ = 1/2` (`jump_eq_iff`).
 -/
 
 open Finset

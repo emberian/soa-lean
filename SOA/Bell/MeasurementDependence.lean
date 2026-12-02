@@ -1,5 +1,7 @@
 import SOA.Bell.HiddenVariable
 
+set_option autoImplicit false
+
 /-!
 # Relaxing measurement independence: Hall's tight trade-off and Brans's model
 

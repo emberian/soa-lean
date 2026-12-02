@@ -1,5 +1,7 @@
 import Mathlib
 
+set_option autoImplicit false
+
 /-!
 # Two-party, two-setting, two-outcome behaviours
 

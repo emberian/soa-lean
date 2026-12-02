@@ -1,4 +1,7 @@
 import SOA.Solomonoff.DiscreteSemimeasure
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # `Km` is the textbook monotone complexity
@@ -90,28 +93,10 @@ theorem describes_iff_exists_length {U : MonoMachine α} {q : List Bool} {h : Li
 theorem rePred_describes (U : MonoMachine α) :
     REPred fun a : List Bool × List α => Describes U a.1 a.2 := by
   let : DecidableEq α := Encodable.decidableEqOfEncodable α
-  have hpre : Primrec₂ fun (h l : List α) => decide (h <+: l) :=
-    (Primrec.eq.decide.comp₂ Primrec₂.left
-      (Primrec.list_take.comp₂ (Primrec.list_length.comp₂ Primrec₂.left) Primrec₂.right)).of_eq
-      fun h l => decide_eq_decide.2 List.prefix_iff_eq_take.symm
-  have hcount : Computable fun x : (List Bool × List α) × ℕ =>
-      (bitWords x.2).countP fun w => decide (x.1.2 <+: U.run (x.1.1 ++ w)) :=
-    Computable.list_countP (f := fun x : (List Bool × List α) × ℕ => bitWords x.2)
-      (p := fun x w => decide (x.1.2 <+: U.run (x.1.1 ++ w)))
-      (primrec_bitWords.to_comp.comp Computable.snd)
-      (hpre.to_comp.comp (Computable.snd.comp (Computable.fst.comp Computable.fst))
-        (U.comp.comp (Computable.list_append.comp
-          (Computable.fst.comp (Computable.fst.comp Computable.fst)) Computable.snd)))
   have hf : Computable₂ fun (a : List Bool × List α) (N : ℕ) =>
       if (bitWords N).countP (fun w => decide (a.2 <+: U.run (a.1 ++ w))) = (bitWords N).length
       then some () else none := by
-    refine (Computable.cond (c := fun x : (List Bool × List α) × ℕ =>
-        decide ((bitWords x.2).countP (fun w => decide (x.1.2 <+: U.run (x.1.1 ++ w))) =
-          (bitWords x.2).length))
-      (Primrec.eq.decide.to_comp.comp hcount
-        ((Computable.list_length.comp primrec_bitWords.to_comp).comp Computable.snd))
-      (Computable.const (some ())) (Computable.const none)).of_eq fun x => ?_
-    simp only [Bool.cond_decide]
+    computable_tac [primrec_bitWords, U.comp]
   refine (Partrec.rfindOpt hf).dom_re.of_eq fun a => ?_
   rw [Nat.rfindOpt_dom, describes_iff_exists_length]
   constructor
@@ -326,29 +311,11 @@ theorem run_mono (w w' : List Bool) (hww : w <+: w') : R.run w <+: R.run w' := b
 variable (R)
 
 theorem primrec_run : Primrec R.run := by
-  have hseen : Primrec fun a : ℕ × List Bool × List α => R.seen a.1 a.2.1 a.2.2 :=
-    Primrec.option_isSome.comp ((primrec_stageEval R.re).comp Primrec.fst Primrec.snd)
-  have hok : Primrec fun a : List Bool × List α => R.ok a.1 a.2 :=
-    Primrec.list_any (f := fun a : List Bool × List α => List.range (a.1.length + 1))
-      (p := fun a j => R.seen a.1.length (a.1.take j) a.2)
-      (Primrec.list_range.comp (Primrec.succ.comp (Primrec.list_length.comp Primrec.fst)))
-      (hseen.comp (Primrec.pair (Primrec.list_length.comp (Primrec.fst.comp Primrec.fst))
-        (Primrec.pair (Primrec.list_take.comp Primrec.snd (Primrec.fst.comp Primrec.fst))
-          (Primrec.snd.comp Primrec.fst)))).to₂
   have hcand : Primrec fun a : List Bool × ℕ => R.candAt a.1 a.2 := by
-    refine (Primrec.option_casesOn
-      (o := fun a : List Bool × ℕ => decode (α := List α) a.2)
-      (Primrec.decode.comp Primrec.snd) (Primrec.const [])
-      (Primrec.cond (hok.comp (Primrec.pair (Primrec.fst.comp Primrec.fst) Primrec.snd))
-        Primrec.snd (Primrec.const [])).to₂).of_eq fun a => ?_
-    rw [candAt]
-    rcases decode (α := List α) a.2 with - | h <;> rfl
-  have hC : Primrec fun b : List Bool × ℕ × List α => R.candAt b.1 b.2.1 :=
-    hcand.comp (Primrec.pair Primrec.fst (Primrec.fst.comp Primrec.snd))
+    primrec_tac [primrec_stageEval R.re]
   have hstep : Primrec₂ fun (w : List Bool) (p : ℕ × List α) =>
-      if p.2.length < (R.candAt w p.1).length then R.candAt w p.1 else p.2 :=
-    (Primrec.ite (Primrec.nat_lt.comp (Primrec.list_length.comp (Primrec.snd.comp Primrec.snd))
-      (Primrec.list_length.comp hC)) hC (Primrec.snd.comp Primrec.snd)).to₂
+      if p.2.length < (R.candAt w p.1).length then R.candAt w p.1 else p.2 := by
+    primrec_tac [hcand]
   have hbest : Primrec₂ fun (w : List Bool) (i : ℕ) => R.runBest w i := by
     refine (Primrec.nat_rec (Primrec.const []) hstep).of_eq fun w i => ?_
     induction i with

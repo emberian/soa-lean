@@ -1,5 +1,7 @@
 import SOA.Solomonoff.Basic
 
+set_option autoImplicit false
+
 /-!
 # The log-sum inequality and Pinsker's inequality on a finite type
 

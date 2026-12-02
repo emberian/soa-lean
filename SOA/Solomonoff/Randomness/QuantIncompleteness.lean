@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Randomness.Incompleteness
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Chaitin's incompleteness theorem for Ω, quantitative form
@@ -193,42 +196,7 @@ variable {st}
 
 theorem primrec_factLevel (hst : Primrec fun a : β × ℕ × (ℕ × Bool) => st a.1 a.2.1 a.2.2) :
     Primrec fun a : β × ℕ × List Bool => factLevel st a.1 a.2.1 a.2.2 := by
-  have hst' : ∀ {σ : Type} [Primcodable σ] {e : σ → β} {s : σ → ℕ} {f : σ → ℕ × Bool},
-      Primrec e → Primrec s → Primrec f → Primrec fun x => st (e x) (s x) (f x) :=
-    fun he hs hf => hst.comp (he.pair (hs.pair hf))
-  have hcount : Primrec₂ fun (e : β) (s : ℕ) => factCount st e s := by
-    refine Primrec.list_sum (Primrec.list_map (Primrec.list_range.comp Primrec.snd) ?_)
-    exact (Primrec.cond (Primrec.or.comp
-      (hst' (Primrec.fst.comp Primrec.fst) (Primrec.snd.comp Primrec.fst)
-        (Primrec.snd.pair (Primrec.const false)))
-      (hst' (Primrec.fst.comp Primrec.fst) (Primrec.snd.comp Primrec.fst)
-        (Primrec.snd.pair (Primrec.const true))))
-      (Primrec.const 1) (Primrec.const 0)).to₂
-  have hsat : Primrec fun a : β × ℕ × List Bool => factSat st a.1 a.2.2.length a.2.2 := by
-    have hlen : Primrec fun a : β × ℕ × List Bool => a.2.2.length :=
-      Primrec.list_length.comp (Primrec.snd.comp Primrec.snd)
-    refine Primrec.list_all (f := fun a : β × ℕ × List Bool => List.range a.2.2.length)
-      (p := fun a i => (!st a.1 a.2.2.length (i, false) || !a.2.2.getI i) &&
-        (!st a.1 a.2.2.length (i, true) || a.2.2.getI i))
-      (Primrec.list_range.comp hlen) ?_
-    have hget : Primrec fun x : (β × ℕ × List Bool) × ℕ => x.1.2.2.getI x.2 :=
-      Primrec.list_getI.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst)) Primrec.snd
-    have hs : ∀ b : Bool, Primrec fun x : (β × ℕ × List Bool) × ℕ =>
-        st x.1.1 x.1.2.2.length (x.2, b) := fun b =>
-      hst' (Primrec.fst.comp Primrec.fst) (hlen.comp Primrec.fst)
-        (Primrec.snd.pair (Primrec.const b))
-    exact (Primrec.and.comp
-      (Primrec.or.comp (Primrec.not.comp (hs false)) (Primrec.not.comp hget))
-      (Primrec.or.comp (Primrec.not.comp (hs true)) hget)).to₂
-  have hlen : Primrec fun a : β × ℕ × List Bool => a.2.2.length :=
-    Primrec.list_length.comp (Primrec.snd.comp Primrec.snd)
-  refine Primrec.and.comp (Primrec.and.comp
-    (Primrec.nat_le.decide.comp (Primrec.fst.comp Primrec.snd) (hcount.comp Primrec.fst hlen))
-    ?_) hsat
-  refine Primrec.list_all (f := fun a : β × ℕ × List Bool => List.range a.2.2.length)
-    (p := fun a j => decide (factCount st a.1 j < a.2.1)) (Primrec.list_range.comp hlen) ?_
-  exact (Primrec.nat_lt.decide.comp (hcount.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)
-    (Primrec.fst.comp (Primrec.snd.comp Primrec.fst))).to₂
+  primrec_tac
 
 end UniformFacts
 
@@ -273,24 +241,10 @@ theorem chaitinCand_iff {a : ℕ × List Bool} :
     exact hlev
 
 theorem primrec_chaitinCand : Primrec₂ (chaitinCand hR V) := by
-  have hst : Primrec fun a : β × ℕ × (ℕ × Bool) => theoryStage hR a.1 a.2.1 a.2.2 :=
-    (primrec_reStage hR).comp (Primrec.fst.comp Primrec.snd)
-      (Primrec.fst.pair (Primrec.snd.comp Primrec.snd))
+  have hst : Primrec fun a : β × ℕ × (ℕ × Bool) => theoryStage hR a.1 a.2.1 a.2.2 := by
+    primrec_tac [primrec_reStage hR]
   have hlev := UniformFacts.primrec_factLevel hst
-  have hinner : Primrec₂ fun (x : (ℕ × List Bool) × ℕ) (q : List Bool) =>
-      (stageEval V.comp x.2.unpair.2 q).elim false fun e =>
-        UniformFacts.factLevel (theoryStage hR) e (q.length + x.1.1) x.1.2 :=
-    (Primrec.option_casesOn ((primrec_stageEval V.comp).comp
-      (Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.fst))) Primrec.snd)
-      (Primrec.const false)
-      (hlev.comp (Primrec.snd.pair ((Primrec.nat_add.comp
-        (Primrec.list_length.comp (Primrec.snd.comp Primrec.fst))
-        (Primrec.fst.comp (Primrec.fst.comp (Primrec.fst.comp Primrec.fst)))).pair
-        (Primrec.snd.comp (Primrec.fst.comp (Primrec.fst.comp Primrec.fst)))))).to₂).of_eq
-      fun p => by cases h : stageEval V.comp p.1.2.unpair.2 p.2 <;> simp [h]
-  exact (Primrec.option_casesOn (Primrec.decode.comp (Primrec.fst.comp
-    (Primrec.unpair.comp Primrec.snd))) (Primrec.const false) hinner).of_eq
-    fun p => by cases h : decode (α := List Bool) p.2.unpair.1 <;> simp [chaitinCand, h]
+  primrec_tac [primrec_stageEval V.comp, hlev]
 
 theorem tapeMeasure_cover_chaitinSet_le (d : ℕ) :
     tapeMeasure (cover (chaitinSet hR V d)) ≤ 2⁻¹ ^ d := by

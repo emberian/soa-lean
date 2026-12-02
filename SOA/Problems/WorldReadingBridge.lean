@@ -1,13 +1,15 @@
 import SOA.Solomonoff.SymmetryOfInformation
 import SOA.Solomonoff.Complexity
 
+set_option autoImplicit false
+
 /-!
 # Bridges that read the world, priced conditionally on it: Beauty and the Sailor's Child
 
-`SOA.Problems.ContentTestMixture` prices bridges that test the *content* of a life, with a
-price that does not depend on the world. Its audit (`lanes/p3.md`) found that the comparison of
-Sleeping Beauty with the Sailor's Child made there came from leaving out the bridges that do
-not look at content (address, subject census). This file is the re-model the audit asked for.
+`SOA.Problems.ContentTestMixture` prices bridges that test the *content* of a life with a
+world-independent price, excluding bridges that do not inspect life content (such as position
+addressing and subject censuses). This file models bridges that read the whole world and are
+priced conditionally on it.
 
 ## The model
 
@@ -73,8 +75,8 @@ not look at content (address, subject census). This file is the re-model the aud
   sibling (`exists_scenario_siblingIncompressible_map`), and it has credence `1/2` under one
   optimal machine and `1/3` under another, exactly as Beauty has, because the two machine
   theorems hold in every scenario. No principled reason was found for pricing the subject
-  census differently for the Sailor: it reads role tags only. (The last sentence is the lane's
-  judgement, not a theorem.) What the refutation rests on is the encoding: `A` is at position
+  census differently for the Sailor: it reads role tags only. (This observation about role-tag
+  pricing is an interpretive remark, not a theorem.) What the refutation rests on is the encoding: `A` is at position
   `0` of every world in which `A` exists, so the selector "position `0`" finds `A` at cost
   `O(1)` without reading any life, and a difference of one bit, which is the whole difference
   between `1/3` and `1/2`, is below what optimality of `W` fixes.
@@ -95,8 +97,8 @@ not look at content (address, subject census). This file is the re-model the aud
 * *Excluded.* The dependence of the constant `c_f` on `K(f)` is not made explicit (`c_f` is
   shown to exist for each computable `f`). Worlds without role tags or positions (multisets of
   bare lives), where a bridge must find its person by content, are the model of
-  `SOA.Problems.ContentTestMixture`; the audit's finding is that leaving out structure is what
-  produced a difference there.
+  `SOA.Problems.ContentTestMixture`; excluding world structure (role tags and positions) is what
+  produces a difference there.
 * *Negative test.* The two machine theorems are each other's negative test: no statement
   "`cred = 1/2` for Beauty for every optimal machine" or "`cred = 1/3` for the Sailor for every
   optimal machine" can hold. The hypothesis `Exclusive` is used: without it the heads world
@@ -307,8 +309,7 @@ theorem K_shortcut_of_neg {z : γ} (hz : P z = false) (hy : y₀ ≠ y₁) :
     · simp
     · simp
 
-/-- Under a condition without `P z`, the output `y₁` has complexity exactly `1` (audit
-check). -/
+/-- Under a condition without `P z`, the output `y₁` has complexity exactly `1`. -/
 theorem K_shortcut_snd_of_neg {z : γ} (hz : P z = false) :
     (shortcut W₀ P hP y₀ y₁).K z y₁ = (1 : ℕ) := by
   refine le_antisymm ?_ (le_K fun q hq => ?_)
@@ -317,8 +318,7 @@ theorem K_shortcut_snd_of_neg {z : γ} (hz : P z = false) :
     simpa using this
   · rcases mem_shortcut_run W₀ P hP y₀ y₁ hq with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨q', rfl⟩ <;> simp
 
-/-- Under a condition with `P z`, the output `y₁ ≠ y₀` has complexity at least `2` (audit
-check). -/
+/-- Under a condition with `P z`, the output `y₁ ≠ y₀` has complexity at least `2`. -/
 theorem two_le_K_shortcut_snd_of_pos {z : γ} (hz : P z = true) (hy : y₀ ≠ y₁) :
     ((2 : ℕ) : ℕ∞) ≤ (shortcut W₀ P hP y₀ y₁).K z y₁ := by
   refine le_K fun q hq => ?_
@@ -663,7 +663,7 @@ theorem exists_optimal_cred_eq_half (α : Type) [Primcodable α] :
 
 /-! ### The two machines are about position `0`, not about thirders and halfers
 
-Audit checks. In the scenario with one outcome and no bystanders, where `A` lives `[a]` and `B`
+In the scenario with one outcome and no bystanders, where `A` lives `[a]` and `B`
 lives `[b]`, the evidence `[b]` is exclusive to subject `B`. The machine of
 `exists_optimal_cred_eq_half` gives it the credence `1/3`, and the machine of
 `exists_optimal_cred_eq_third` a credence of at least `1/2`. -/
@@ -755,7 +755,7 @@ theorem le_cred_B_thirdMachine (W₀ : CondPrefixMachine (WorldData α) ℕ) {a 
 
 /-! ### Condition 4: a map between the lives -/
 
-/-- **Position `0` costs `O(1)` in every world** (audit check). For an optimal `W` there is a
+/-- **Position `0` costs `O(1)` in every world.** For an optimal `W` there is a
 constant `c` with `W.K z 0 ≤ W.K z' 0 + c` for any two worlds. The two theorems below are
 instances of this; their hypotheses on the scenario and on `f` are not needed for their
 conclusions. -/
@@ -790,7 +790,7 @@ def SiblingIncompressible (W' : CondPrefixMachine (WorldData α) (List α)) (S :
   ∀ ω, (n : ℕ∞) < W'.K (S.worldHA ω) (S.lifeB ω)
 
 /-- **Incompressible siblings exist, and the same scenarios satisfy the hypothesis of
-condition 4** (audit check). For every `n` and two different symbols `a`, `b` there is a scenario
+condition 4.** For every `n` and two different symbols `a`, `b` there is a scenario
 without bystanders in which `A` lives `[a]`, the sibling's life begins with `b` and is
 `n`-incompressible, and the evidence `[a]` is exclusive to `A` and possible. It has `lifeB = f ∘ lifeA` for a computable `f` (a
 constant map). So the hypothesis `∀ ω, S.lifeB ω = f (S.lifeA ω)` with `f` computable does not

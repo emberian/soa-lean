@@ -1,5 +1,7 @@
 import SOA.Papers.DeSe.Instances
 
+set_option autoImplicit false
+
 /-!
 # Arntzenius (2002): reflections on Sleeping Beauty
 
@@ -177,8 +179,8 @@ told that it is Monday. -/
 theorem monday_ignores_tuesday :
     Stage.tueWake ∈ (lewisExp θ).stages .T ∧ (lewisExp θ).recall .T .tueWake = hWake ∧
       mondayBridge.sel .T .tueWake = 0 ∧
-      rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge univ hTold =
-        rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge univ hWake := by
+      rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge Finset.univ hTold =
+        rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge Finset.univ hWake := by
   obtain ⟨-, ⟨b1, b2⟩, ⟨c1, c2⟩⟩ := inner_values mondayBridge
   refine ⟨Finset.mem_univ _, rfl, by simp [mondayBridge], ?_⟩
   rw [rhoAll_eq, rhoAll_eq, Finset.sum_congr rfl fun c _ => ?_]

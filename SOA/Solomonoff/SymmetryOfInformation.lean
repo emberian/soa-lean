@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Prefix.ConditionalCoding
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Symmetry of information
@@ -145,30 +148,7 @@ theorem pairStage_complete {r : List Bool} {x : α} {y : β} (h : Splits V W r x
 variable (V W)
 
 theorem primrec_pairStage : Primrec₂ (pairStage V W) := by
-  have hsome : Primrec fun b : (List Bool × ℕ) × ℕ =>
-      (stageEval V.comp b.1.2 (b.1.1.take b.2)).isSome :=
-    Primrec.option_isSome.comp ((primrec_stageEval V.comp).comp (Primrec.snd.comp Primrec.fst)
-      (Primrec.list_take.comp Primrec.snd (Primrec.fst.comp Primrec.fst)))
-  have hidx : Primrec fun a : List Bool × ℕ => V.pairIdx a.1 a.2 :=
-    Primrec.nat_findGreatest (Primrec.list_length.comp Primrec.fst)
-      (Primrec.primrecPred (hsome.of_eq fun _ => by simp))
-  have hx : Primrec fun a : List Bool × ℕ =>
-      stageEval V.comp a.2 (a.1.take (V.pairIdx a.1 a.2)) :=
-    (primrec_stageEval V.comp).comp Primrec.snd (Primrec.list_take.comp hidx Primrec.fst)
-  have hidx' : Primrec fun b : (List Bool × ℕ) × α => V.pairIdx b.1.1 b.1.2 :=
-    hidx.comp Primrec.fst
-  have hr : Primrec fun b : (List Bool × ℕ) × α => b.1.1 := Primrec.fst.comp Primrec.fst
-  have hy : Primrec fun b : (List Bool × ℕ) × α =>
-      stageEval W.comp b.1.2 ((b.2, b.1.1.take (V.pairIdx b.1.1 b.1.2)),
-        b.1.1.drop (V.pairIdx b.1.1 b.1.2)) :=
-    (primrec_stageEval W.comp).comp (Primrec.snd.comp Primrec.fst)
-      (Primrec.pair (Primrec.pair Primrec.snd (Primrec.list_take.comp hidx' hr))
-        (Primrec.list_drop.comp hidx' hr))
-  have hmap : Primrec fun b : (List Bool × ℕ) × α =>
-      (stageEval W.comp b.1.2 ((b.2, b.1.1.take (V.pairIdx b.1.1 b.1.2)),
-        b.1.1.drop (V.pairIdx b.1.1 b.1.2))).map fun y => (b.2, y) :=
-    Primrec.option_map hy (Primrec.pair (Primrec.snd.comp Primrec.fst) Primrec.snd).to₂
-  exact Primrec.option_bind hx hmap.to₂
+  primrec_tac [primrec_stageEval V.comp, primrec_stageEval W.comp]
 
 /-- The pairing machine: on `p ++ q` with `V p = x` and `W (x, p) q = y`, output `(x, y)`. -/
 noncomputable def pairWith : PrefixMachine (α × β) where
@@ -247,8 +227,8 @@ program: `K(x, y) ≤ K(x) + K(y | x, K(x)) + c`. -/
 theorem PrefixMachine.Optimal.KP_pair_le_length {P : PrefixMachine (α × β)} (hP : P.Optimal)
     (V : PrefixMachine α) (W : CondPrefixMachine (α × ℕ) β) :
     ∃ c : ℕ, ∀ (x : α) (y : β) (k : ℕ), V.KP x = k → P.KP (x, y) ≤ k + W.K (x, k) y + c := by
-  have hg : Computable fun a : α × List Bool => (a.1, a.2.length) :=
-    Computable.fst.pair (Computable.list_length.comp Computable.snd)
+  have hg : Computable fun a : α × List Bool => (a.1, a.2.length) := by
+    computable_tac
   obtain ⟨c, hc⟩ := hP.KP_pair_le V (W.comap _ hg)
   refine ⟨c, fun x y k hk => ?_⟩
   obtain ⟨p, hp, hpl⟩ := V.exists_eq_KP (by rw [hk]; exact ENat.natCast_ne_top k)
@@ -270,8 +250,8 @@ theorem PrefixMachine.tsum_twoPowNeg_KP_pair_le (P : PrefixMachine (α × β)) (
         by_cases hK : P.KP (x, y) = ⊤
         · rw [hK, twoPowNeg_top]; exact zero_le
         obtain ⟨r, hr, hrl⟩ := P.exists_eq_KP hK
-        refine le_trans (le_of_eq ?_) (ENNReal.le_tsum r)
-        rw [← hrl, twoPowNeg_coe, if_pos hr]
+        refine le_trans (le_of_eq ?_) (le_tsum _ r)
+        rw [← hrl, twoPowNeg_coe, ite_eq_left hr]
     _ = ∑' r : List Bool, ∑' y, (if (x, y) ∈ P.run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) :=
         tsum_comm
     _ ≤ _ := by
@@ -281,9 +261,10 @@ theorem PrefixMachine.tsum_twoPowNeg_KP_pair_le (P : PrefixMachine (α × β)) (
           have hm : x ∈ (P.map Prod.fst Computable.fst).run r :=
             (Part.mem_map_iff _).2 ⟨(x, y), hy, rfl⟩
           rw [tsum_eq_single y fun y' hy' =>
-            if_neg fun h' => hy' (congrArg Prod.snd (Part.mem_unique h' hy)), if_pos hy, if_pos hm]
+            ite_eq_right fun h' => hy' (congrArg Prod.snd (Part.mem_unique h' hy)),
+            ite_eq_left hy, ite_eq_left hm]
         · have h0 : ∀ y, (if (x, y) ∈ P.run r then (2⁻¹ : ℝ≥0∞) ^ r.length else 0) = 0 :=
-            fun y => if_neg fun h' => h ⟨y, h'⟩
+            fun y => ite_eq_right fun h' => h ⟨y, h'⟩
           simp only [h0, tsum_zero, zero_le]
 
 /-- **Symmetry of information, hard direction**, from the conditional coding theorem. Let `V`
@@ -297,14 +278,11 @@ theorem PrefixMachine.Optimal.add_K_le_KP {V : PrefixMachine α} (hV : V.Optimal
     ∃ c : ℕ, ∀ (x : α) (y : β) (k : ℕ), V.KP x = k → k + W.K (x, k) y ≤ P.KP (x, y) + c := by
   classical
   obtain ⟨c, hc⟩ := hV.tsum_programs_le (P.map Prod.fst Computable.fst)
-  have hpow2 : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
   have hμ : LowerSemicomputable fun p : (α × ℕ) × β =>
       ((2 ^ p.1.2 : ℕ) : ℝ≥0∞) / ((2 ^ c : ℕ) : ℝ≥0∞) * twoPowNeg (P.KP (p.1.1, p.2)) :=
     (LowerSemicomputable.of_computable (g := fun p : (α × ℕ) × β => (2 ^ p.1.2, 2 ^ c))
-      (Computable.pair (hpow2.to_comp.comp (Computable.const 2)
-        (Computable.snd.comp Computable.fst)) (Computable.const _))).mul
-      (P.lowerSemicomputable_twoPowNeg_KP.comp
-        (Computable.pair (Computable.fst.comp Computable.fst) Computable.snd))
+      (by computable_tac)).mul
+      (P.lowerSemicomputable_twoPowNeg_KP.comp (by computable_tac))
   obtain ⟨c', hc'⟩ := hW.le_twoPowNeg_K (μ := fun (z : α × ℕ) (y : β) =>
     ((2 ^ z.2 : ℕ) : ℝ≥0∞) / ((2 ^ c : ℕ) : ℝ≥0∞) * twoPowNeg (P.KP (z.1, y))) hμ
   refine ⟨c + c', fun x y k hk => ?_⟩

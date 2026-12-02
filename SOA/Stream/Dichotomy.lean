@@ -1,5 +1,7 @@
 import SOA.Solomonoff.Randomness.Prediction
 
+set_option autoImplicit false
+
 /-!
 # Does Solomonoff prediction give a definite anthropic answer in the limit?
 
@@ -89,11 +91,10 @@ constant bound (`eventually_lt_of_logBound`). The other side is the same argumen
 
 ## Fidelity
 
-* **The question** is the one of `lanes/depth/stream.md`, "What a genuinely deep anthropic
-  theorem would be": "Either (i) there is an interval `I`, depending on the world model and not
-  on `U`, such that for every universal `U`, `liminf/limsup p_U(m) ∈ I` almost surely; or (ii)
-  for every `q` in the address–census hull `[1/3, 1/2]` there is a universal `U` with
-  `p_U(m) → q` almost surely." Answer: (i) holds with the degenerate interval `{θ}` under each
+* **The dichotomy** asks whether (i) there is an interval `I`, depending on the world model
+  and not on `U`, such that for every universal `U`, `liminf/limsup p_U(m) ∈ I` almost
+  surely; or (ii) for every `q` in the address–census hull `[1/3, 1/2]` there is a universal
+  `U` with `p_U(m) → q` almost surely. Answer: (i) holds with the degenerate interval `{θ}` under each
   coin sampling `θ` (`Universal.ae_tendsto_cond_ratCoin`), so (ii) fails; frequency forcing
   sharpens this from "almost surely" to "on every history on which the predictions converge".
 * **Scope.** The stream is the binary stream of witnessed outcomes, one symbol per event. A

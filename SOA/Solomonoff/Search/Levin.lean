@@ -1,4 +1,7 @@
 import Mathlib
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Levin's universal search
@@ -459,40 +462,17 @@ theorem levinSearch_phase {v : Code} {z y : ℕ} (h : y ∈ levinSearch v z) :
     exact this.symm
 
 theorem primrec_phaseList : Primrec phaseList := by
-  have hpow : Primrec₂ ((· ^ ·) : ℕ → ℕ → ℕ) := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  unfold phaseList
-  refine Primrec.list_flatMap (Primrec.list_range.comp (Primrec.nat_div.comp Primrec.succ
-    (Primrec.const 2))) ?_
-  refine Primrec₂.mk (Primrec.list_map (Primrec.list_range.comp (hpow.comp (Primrec.const 2)
-    Primrec.snd)) ?_)
-  refine Primrec₂.mk (Primrec.pair (Primrec.nat_add.comp (Primrec.nat_sub.comp
-    (hpow.comp (Primrec.const 2) (Primrec.snd.comp Primrec.fst)) (Primrec.const 1)) Primrec.snd)
-    (hpow.comp (Primrec.const 2) (Primrec.nat_sub.comp (Primrec.fst.comp Primrec.fst) (Primrec.succ.comp (Primrec.nat_mul.comp (Primrec.const 2)
-        (Primrec.snd.comp Primrec.fst))))))
+  primrec_tac
 
 theorem primrec_tryCand :
     Primrec fun a : (Code × ℕ) × (ℕ × ℕ) => tryCand a.1.1 a.1.2 a.2 := by
-  unfold tryCand
-  have hev : Primrec fun a : (ℕ × Code) × ℕ => Code.evaln a.1.1 a.1.2 a.2 := Code.primrec_evaln
-  refine Primrec.option_bind
-    (hev.comp (Primrec.pair (Primrec.pair (Primrec.snd.comp Primrec.snd)
-      ((Primrec.ofNat Code).comp (Primrec.fst.comp Primrec.snd))) (Primrec.snd.comp Primrec.fst)))
-    ?_
-  refine Primrec₂.mk (Primrec.cond ?_ (Primrec.option_some.comp Primrec.snd) (Primrec.const none))
-  refine (Primrec.eq.comp (hev.comp (Primrec.pair (Primrec.pair
-    (Primrec.snd.comp (Primrec.snd.comp Primrec.fst)) (Primrec.fst.comp (Primrec.fst.comp
-      Primrec.fst))) (Primrec₂.natPair.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))
-        Primrec.snd))) (Primrec.const (some 0))).decide
+  primrec_tac
 
 /-- **Levin search is a partial recursive function** of the verifier and the instance. -/
 theorem levinSearch_partrec : Partrec₂ levinSearch := by
-  have h : Computable₂ fun (a : Code × ℕ) (j : ℕ) => phaseResult a.1 a.2 j := by
-    refine Primrec.to_comp ?_
-    show Primrec fun p : (Code × ℕ) × ℕ => phaseResult p.1.1 p.1.2 p.2
-    unfold phaseResult
-    exact Primrec.list_head?.comp (Primrec.listFilterMap (primrec_phaseList.comp Primrec.snd)
-      (primrec_tryCand.comp (Primrec.pair (Primrec.fst.comp Primrec.fst) Primrec.snd)).to₂)
-  exact (Partrec.rfindOpt h).of_eq fun a => rfl
+  have h : Primrec₂ fun (a : Code × ℕ) (j : ℕ) => phaseResult a.1 a.2 j := by
+    primrec_tac [primrec_phaseList]
+  exact (Partrec.rfindOpt h.to_comp).of_eq fun _ => rfl
 
 /-! ### Examples -/
 

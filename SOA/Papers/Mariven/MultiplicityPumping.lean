@@ -2,6 +2,8 @@ import SOA.Papers.Olum.Population
 import SOA.Stream.SizeBias
 import SOA.Stream.Association
 
+set_option autoImplicit false
+
 /-!
 # Multiplicity pumping and directional Bayesianism (Mariven, 2026)
 

@@ -1,5 +1,8 @@
 import SOA.Solomonoff.Combinators
 import SOA.Solomonoff.Muller.Emergence
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Computational ontological models, multi-observer emergence, and probabilistic changelings
@@ -485,58 +488,18 @@ theorem adapterRun_mono (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) (p p' :
 
 private theorem locatorCand_computable (U_Ω : MonoMachine Ω) :
     Computable₂ (locatorCand U_Ω) := by
-  unfold locatorCand
-  have hr : Computable fun a : Code × List Bool => a.2 := Computable.snd
-  have hlen : Computable fun a : Code × List Bool => a.2.length :=
-    Computable.list_length.comp hr
-  have htake : Computable fun a : Code × List Bool => a.2.take a.2.length.unpair.1 :=
-    Primrec.list_take.to_comp.comp (Computable.fst.comp (Computable.unpair.comp hlen)) hr
-  have hu : Computable fun a : Code × List Bool =>
-      encode (U_Ω.run (a.2.take a.2.length.unpair.1)) :=
-    Computable.encode.comp (U_Ω.comp.comp htake)
-  exact (Computable.option_bind
-    (Code.primrec_evaln.to_comp.comp ((hlen.pair Computable.fst).pair hu))
-    (Computable.decode.comp Computable.snd).to₂).to₂
+  computable_tac [U_Ω.comp]
 
 private theorem locatorSimStep_computable (U_Ω : MonoMachine Ω) :
     Computable fun a : Code × List Bool × List Bool =>
       locatorSimStep U_Ω a.1 a.2.1 a.2.2 := by
-  unfold locatorSimStep
-  have hout : Computable fun a : Code × List Bool × List Bool => a.2.2 :=
-    Computable.snd.comp Computable.snd
-  have hc : Computable fun a : Code × List Bool × List Bool => locatorCand U_Ω a.1 a.2.1 :=
-    (locatorCand_computable U_Ω).comp Computable.fst (Computable.fst.comp Computable.snd)
-  have hbranch : Computable fun b : (Code × List Bool × List Bool) × List Bool =>
-      bif (decide (b.2.take b.1.2.2.length = b.1.2.2) &&
-        decide (b.1.2.2.length ≤ b.2.length)) then b.2 else b.1.2.2 := by
-    have hy : Computable fun b : (Code × List Bool × List Bool) × List Bool => b.2 :=
-      Computable.snd
-    have ho : Computable fun b : (Code × List Bool × List Bool) × List Bool => b.1.2.2 :=
-      hout.comp Computable.fst
-    have hcond : Computable fun b : (Code × List Bool × List Bool) × List Bool =>
-        decide (b.2.take b.1.2.2.length = b.1.2.2) && decide (b.1.2.2.length ≤ b.2.length) :=
-      Primrec.and.to_comp.comp
-        (Primrec.eq.decide.to_comp.comp
-          (Primrec.list_take.to_comp.comp (Computable.list_length.comp ho) hy) ho)
-        (Primrec.nat_le.decide.to_comp.comp (Computable.list_length.comp ho)
-          (Computable.list_length.comp hy))
-    exact Computable.cond hcond hy ho
-  exact Computable.option_casesOn hc hout hbranch.to₂
+  computable_tac [locatorCand_computable U_Ω]
 
 private theorem locatorStream_computable (U_Ω : MonoMachine Ω) :
     Computable₂ (locatorStream U_Ω) := by
   have hstep : Computable₂ fun (a : Code × List Bool) (s : ℕ × List Bool) =>
       locatorSimStep U_Ω a.1 (a.2.take (s.1 + 1)) s.2 := by
-    have hcB : Computable fun x : (Code × List Bool) × ℕ × List Bool => x.1.1 :=
-      Computable.fst.comp Computable.fst
-    have hr : Computable fun x : (Code × List Bool) × ℕ × List Bool =>
-        x.1.2.take (x.2.1 + 1) :=
-      Primrec.list_take.to_comp.comp
-        (Computable.succ.comp (Computable.fst.comp Computable.snd))
-        (Computable.snd.comp Computable.fst)
-    have ho : Computable fun x : (Code × List Bool) × ℕ × List Bool => x.2.2 :=
-      Computable.snd.comp Computable.snd
-    exact ((locatorSimStep_computable U_Ω).comp (hcB.pair (hr.pair ho))).to₂
+    computable_tac [locatorSimStep_computable U_Ω]
   have hrec : Computable fun a : Code × List Bool =>
       Nat.rec (motive := fun _ => List Bool) []
         (fun k acc => locatorSimStep U_Ω a.1 (a.2.take (k + 1)) acc) a.2.length :=
@@ -554,18 +517,7 @@ private theorem locatorStream_computable (U_Ω : MonoMachine Ω) :
 
 theorem adapterRun_computable (U_Ω : MonoMachine Ω) (V : PrefixMachine Code) :
     Computable (adapterRun U_Ω V) := by
-  have hidx : Computable V.idx :=
-    (Primrec.nat_findGreatest Primrec.list_length
-      (Primrec.primrecPred ((Primrec.option_isSome.comp V.cand_primrec).of_eq fun _ => by simp))).to_comp
-  have hvcand : Computable fun p : List Bool => V.cand p (V.idx p) :=
-    V.cand_primrec.to_comp.comp (Computable.id.pair hidx)
-  have hbody : Computable fun pc : List Bool × Code =>
-      locatorStream U_Ω pc.2 (pc.1.drop (V.idx pc.1)) :=
-    (locatorStream_computable U_Ω).comp Computable.snd
-      (Primrec.list_drop.to_comp.comp (hidx.comp Computable.fst) Computable.fst)
-  refine (Computable.option_casesOn hvcand (Computable.const []) hbody.to₂).of_eq fun p => ?_
-  unfold adapterRun
-  rcases V.cand p (V.idx p) <;> rfl
+  computable_tac [V.cand_primrec, locatorStream_computable U_Ω]
 
 /-- Universal adapter machine combining a `PrefixMachine Code` for locator programs with a
 monotone world machine `U_Ω`. -/
@@ -757,11 +709,7 @@ noncomputable def changelingMachine (V : PrefixMachine (List Bool)) (b : Bool) :
       · rw [hc'] at hm
         obtain rfl : x = x' := by simpa using hm
         exact List.prefix_rfl
-  comp := by
-    have hhead : Computable fun p : List Bool => (V.toMono.run p).head? :=
-      Primrec.list_head?.to_comp.comp V.toMono.comp
-    exact Computable.option_casesOn hhead (Computable.const [])
-      (Computable.list_append.comp Computable.snd (Computable.const [b])).to₂
+  comp := by computable_tac [V.toMono.comp]
 
 /-- Every `V`-code for `x` contributes at least `2^{-|q|}` to `M (changelingMachine V b) (x ++ [b])`. -/
 theorem twoPowNeg_KP_le_M_changelingMachine (V : PrefixMachine (List Bool)) (x : List Bool)
@@ -878,8 +826,7 @@ def prefixThenTrueWorld (pref : List Bool) : OntologicalWorld Bool where
         obtain ⟨t, rfl⟩ := hpq
         rw [List.map_append, ← List.append_assoc]
         exact List.prefix_append _ _
-      comp := Computable.list_append.comp (Computable.const pref)
-        (computable_list_map (Computable.const true)) }
+      comp := by computable_tac }
   alice := id
   alice_mono := fun _ _ h => h
   alice_comp := Computable.id
@@ -1093,43 +1040,7 @@ def meteoriteWorld : OntologicalWorld (Bool × Bool) where
           simp only [List.cons_append, List.drop_succ_cons, List.drop_zero,
             List.getD_cons_zero, List.map_append]
           exact List.prefix_append _ _
-      comp := by
-        have hstep : Computable₂ fun (a : List Bool) (s : ℕ × List (Bool × Bool)) =>
-            s.2 ++ Option.casesOn ((a.drop 1)[s.1]?) [] fun b => [(a.getD 0 false, b)] := by
-          have ha : Computable fun x : List Bool × ℕ × List (Bool × Bool) => x.1 := Computable.fst
-          have hk : Computable fun x : List Bool × ℕ × List (Bool × Bool) => x.2.1 :=
-            Computable.fst.comp Computable.snd
-          have hacc : Computable fun x : List Bool × ℕ × List (Bool × Bool) => x.2.2 :=
-            Computable.snd.comp Computable.snd
-          have hdrop : Computable fun x : List Bool × ℕ × List (Bool × Bool) => x.1.drop 1 :=
-            Primrec.list_drop.to_comp.comp (Computable.const 1) ha
-          have h0 : Computable fun x : List Bool × ℕ × List (Bool × Bool) => x.1.getD 0 false :=
-            (Primrec.list_getD false).to_comp.comp ha (Computable.const 0)
-          have hsome : Computable fun y : (List Bool × ℕ × List (Bool × Bool)) × Bool =>
-              [(y.1.1.getD 0 false, y.2)] :=
-            Computable.list_cons.comp ((h0.comp Computable.fst).pair Computable.snd)
-              (Computable.const [])
-          exact (Computable.list_append.comp hacc
-            (Computable.option_casesOn (Computable.list_getElem?.comp hdrop hk)
-              (Computable.const []) hsome.to₂)).to₂
-        have hlen : Computable fun a : List Bool => (a.drop 1).length :=
-          Computable.list_length.comp (Primrec.list_drop.to_comp.comp (Computable.const 1)
-            Computable.id)
-        refine (Computable.nat_rec hlen (Computable.const []) hstep).of_eq fun p => ?_
-        suffices ∀ k, Nat.rec (motive := fun _ => List (Bool × Bool)) []
-            (fun k acc => acc ++ Option.casesOn ((p.drop 1)[k]?) []
-              fun b => [(p.getD 0 false, b)]) k =
-            ((p.drop 1).take k).map fun b => (p.getD 0 false, b) by
-          have h := this (p.drop 1).length
-          rwa [List.take_length] at h
-        intro k
-        induction k with
-        | zero => rfl
-        | succ k ih =>
-          rw [List.take_add_one, List.map_append, ← ih]
-          change _ ++ _ = _
-          congr 1
-          rcases (p.drop 1)[k]? with - | b <;> rfl }
+      comp := by computable_tac }
   alice := List.map Prod.snd
   alice_mono := fun _ _ h => h.map Prod.snd
   alice_comp := computable_list_map Computable.snd
@@ -1146,11 +1057,7 @@ def meteoriteWorld : OntologicalWorld (Bool × Bool) where
         · simp only [List.cons_append, List.getD_cons_zero, Bool.cond_true, List.map_cons,
             List.map_append]
           exact List.cons_prefix_cons.2 ⟨rfl, List.prefix_append _ _⟩
-  locateB_comp := by
-    have hflag : Computable fun u : List (Bool × Bool) => (u.getD 0 (false, false)).1 :=
-      Computable.fst.comp ((Primrec.list_getD (false, false)).to_comp.comp Computable.id
-        (Computable.const 0))
-    exact Computable.cond hflag (computable_list_map Computable.snd) (Computable.const [])
+  locateB_comp := by computable_tac
 
 /-- In `meteoriteWorld`, Alice survives on every world trajectory (`P(SurvivesA) = 1`), whereas
 Bob survives on exactly half of all world trajectories (`P(SurvivesB) = 1/2`). -/

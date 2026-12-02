@@ -1,6 +1,8 @@
 import SOA.Quantum.Instrument
 import SOA.Bell.HiddenVariable
 
+set_option autoImplicit false
+
 /-!
 # Extended Wigner's Friend: Local Friendliness and Noncontextual Friendliness No-Go Theorems
 

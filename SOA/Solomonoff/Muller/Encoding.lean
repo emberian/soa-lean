@@ -1,6 +1,8 @@
 import SOA.Solomonoff.Combinators
 import SOA.Solomonoff.Muller.Prior
 
+set_option autoImplicit false
+
 /-!
 # Encoding invariance (Müller 2020, Theorem 3.3)
 

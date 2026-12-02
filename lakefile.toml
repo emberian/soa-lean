@@ -5,6 +5,9 @@ keywords = ["math", "probability", "computability", "kolmogorov-complexity", "qu
 license = "Apache-2.0"
 defaultTargets = ["SOA"]
 
+[leanOptions]
+autoImplicit = false
+
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"

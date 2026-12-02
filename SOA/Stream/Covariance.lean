@@ -1,5 +1,7 @@
 import Mathlib
 
+set_option autoImplicit false
+
 /-!
 # Covariance: Cauchy–Schwarz, Chebyshev's association inequality, and strata of an event
 

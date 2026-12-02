@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Measure
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # `M U` is lower semicomputable
@@ -39,13 +42,9 @@ namespace SOA.Solomonoff
 /-! ### Computability lemmas -/
 
 theorem primrec_bitWords : Primrec bitWords := by
-  have hg : Primrec₂ fun (_ : ℕ × List (List Bool)) (w : List Bool) => [false :: w, true :: w] :=
-    (Primrec.list_cons.comp (Primrec.list_cons.comp (Primrec.const false) Primrec.snd)
-      (Primrec.list_cons.comp (Primrec.list_cons.comp (Primrec.const true) Primrec.snd)
-        (Primrec.const []))).to₂
   have hf : Primrec₂ fun (_ : ℕ) (ws : List (List Bool)) =>
-      ws.flatMap fun w => [false :: w, true :: w] :=
-    (Primrec.list_flatMap Primrec.snd hg).to₂
+      ws.flatMap fun w => [false :: w, true :: w] := by
+    primrec_tac
   refine (Primrec.nat_rec₁ [[]] hf).of_eq fun n => ?_
   induction n with
   | zero => rfl
@@ -54,30 +53,11 @@ theorem primrec_bitWords : Primrec bitWords := by
     rw [ih]
     rfl
 
-private theorem rec_countP_eq {γ : Type} [Inhabited γ] (L : List γ) (p : γ → Bool) :
-    ∀ k ≤ L.length,
-      Nat.rec (motive := fun _ => ℕ) 0 (fun i acc => acc + _root_.cond (p (L.getI i)) 1 0) k =
-        (L.take k).countP p
-  | 0, _ => by simp
-  | k + 1, hk => by
-    have hk' : k < L.length := hk
-    rw [List.take_add_one, List.getElem?_eq_getElem hk', List.countP_append,
-      ← rec_countP_eq L p k hk'.le]
-    simp [List.getI_eq_getElem L hk', Bool.cond_eq_ite]
-
 /-- Counting the elements of a computable list that pass a computable test is computable. -/
 theorem Computable.list_countP {β γ : Type} [Primcodable β] [Primcodable γ] [Inhabited γ]
     {f : β → List γ} {p : β → γ → Bool} (hf : Computable f) (hp : Computable₂ p) :
     Computable fun b => (f b).countP (p b) := by
-  have hh : Computable₂ fun (b : β) (x : ℕ × ℕ) => x.2 + _root_.cond (p b ((f b).getI x.1)) 1 0 :=
-    (Primrec.nat_add.to_comp.comp (Computable.snd.comp Computable.snd)
-      (Computable.cond (hp.comp Computable.fst
-        (Primrec.list_getI.to_comp.comp (hf.comp Computable.fst)
-          (Computable.fst.comp Computable.snd)))
-        (Computable.const 1) (Computable.const 0))).to₂
-  refine (Computable.nat_rec (Computable.list_length.comp hf) (Computable.const 0) hh).of_eq
-    fun b => ?_
-  rw [rec_countP_eq (f b) (p b) _ le_rfl, List.take_length]
+  computable_tac
 
 /-! ### Lower semicomputability -/
 
@@ -97,16 +77,7 @@ def prefixCount (U : MonoMachine α) (h : List α) (n : ℕ) : ℕ :=
   (bitWords n).countP fun p => decide (h <+: U.run p)
 
 theorem computable_prefixCount (U : MonoMachine α) : Computable₂ (prefixCount U) := by
-  let : DecidableEq α := Encodable.decidableEqOfEncodable α
-  have hpre : Primrec₂ fun (h l : List α) => decide (h <+: l) :=
-    (Primrec.eq.decide.comp₂ Primrec₂.left
-      (Primrec.list_take.comp₂ (Primrec.list_length.comp₂ Primrec₂.left) Primrec₂.right)).of_eq
-      fun h l => decide_eq_decide.2 List.prefix_iff_eq_take.symm
-  have := Computable.list_countP (f := fun x : List α × ℕ => bitWords x.2)
-    (p := fun x p => decide (x.1 <+: U.run p))
-    (primrec_bitWords.to_comp.comp Computable.snd)
-    (hpre.to_comp.comp (Computable.fst.comp Computable.fst) (U.comp.comp Computable.snd))
-  exact this.of_eq fun x => rfl
+  computable_tac [primrec_bitWords, U.comp]
 
 /-- The tapes on which `U` has output a word beginning with `h` after reading `n` bits. -/
 theorem tapeMeasure_prefix_run (U : MonoMachine α) (h : List α) (n : ℕ) :
@@ -141,8 +112,7 @@ private theorem mul_inv_two_pow_eq_div (c n : ℕ) :
 function `h ↦ M U h` is lower semicomputable. -/
 theorem lowerSemicomputable_M (U : MonoMachine α) : LowerSemicomputable (M U) := by
   refine ⟨fun h n => (prefixCount U h n, (bitWords n).length), ?_, fun h => ?_, fun h => ?_⟩
-  · exact (computable_prefixCount U).pair
-      ((Computable.list_length.comp primrec_bitWords.to_comp).comp Computable.snd).to₂
+  · computable_tac [computable_prefixCount U, primrec_bitWords]
   · simpa only [← mul_inv_two_pow_eq_div] using monotone_prefixCount_mul U h
   · simpa only [← mul_inv_two_pow_eq_div] using M_eq_iSup_prefixCount U h
 
@@ -207,18 +177,9 @@ end RunMax
 
 theorem computable₂_runMax {β : Type} [Primcodable β] {g : β → ℕ → ℕ × ℕ} (hg : Computable₂ g) :
     Computable₂ fun b n => runMax (g b) n := by
-  have hG : Computable fun a : (β × ℕ) × ℕ × ℕ × ℕ => g a.1.1 a.2.1 :=
-    hg.comp (Computable.fst.comp Computable.fst) (Computable.fst.comp Computable.snd)
-  have hR : Computable fun a : (β × ℕ) × ℕ × ℕ × ℕ => a.2.2 := Computable.snd.comp Computable.snd
   have hstep : Computable₂ fun (a : β × ℕ) (p : ℕ × ℕ × ℕ) =>
       if p.2.1 * (g a.1 p.1).2 < (g a.1 p.1).1 * p.2.2 then g a.1 p.1 else p.2 := by
-    refine (Computable.cond (c := fun a : (β × ℕ) × ℕ × ℕ × ℕ =>
-        decide (a.2.2.1 * (g a.1.1 a.2.1).2 < (g a.1.1 a.2.1).1 * a.2.2.2))
-      (Primrec.nat_lt.decide.to_comp.comp
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hR) (Computable.snd.comp hG))
-        (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hG) (Computable.snd.comp hR)))
-      hG hR).of_eq fun a => ?_
-    simp only [Bool.cond_decide]
+    computable_tac
   refine (Computable.nat_rec Computable.snd (Computable.const (0, 1)) hstep).of_eq fun a => ?_
   rcases a with ⟨b, n⟩
   induction n with
@@ -316,14 +277,8 @@ needed. -/
 theorem LowerSemicomputable.standard {f : β → ℝ≥0∞} (hf : LowerSemicomputable f) :
     StandardLowerSemicomputable f := by
   obtain ⟨q, hq, hmono, hsup⟩ := hf
-  have hQ : Computable fun a : β × ℕ => q a.1 a.2 := hq
   have hcomp : Computable₂ fun b n => clearDen (q b) n := by
-    refine (Computable.cond (c := fun a : β × ℕ => decide ((q a.1 a.2).2 = 0))
-      (Primrec.eq.decide.to_comp.comp (Computable.snd.comp hQ) (Computable.const 0))
-      (Computable.pair (Primrec.nat_mul.to_comp.comp (Computable.fst.comp hQ) Computable.snd)
-        (Computable.const 1))
-      hQ).of_eq fun a => ?_
-    simp only [Bool.cond_decide, clearDen]
+    computable_tac
   exact .of_iSup hcomp (fun b n => clearDen_snd_ne_zero (q b) n) fun b => by
     rw [hsup b, iSup_clearDen (hmono b)]
 

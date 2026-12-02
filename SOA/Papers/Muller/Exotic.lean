@@ -4,6 +4,8 @@ import SOA.Stream.UniversalMixture
 import SOA.Solomonoff.LDependence
 import SOA.Solomonoff.Coding
 
+set_option autoImplicit false
+
 /-!
 # Müller §6: Boltzmann brains and simulated agents, as stream mixtures
 
@@ -14,9 +16,9 @@ that outputs the same stream without that world. Here all of them are hypotheses
 `SOA.Stream.mixture`, and the claims of §6 become statements about the mixture's predictions
 `cond (mixture a ν) x t` and posterior weights.
 
-This replaces the description-length section of the toy `SOA/Simulation.lean`, whose
-world × bridge × life factorisation could not express a program that outputs the stream without
-the host world (`lanes/audit-fable/held-verdicts.md`, Simulation section).
+Formulating these scenarios directly as stream mixtures—rather than through a fixed
+world × bridge × life factorisation—allows a bare simulation program that outputs the stream
+without a host world to compete directly alongside hosted simulation programs.
 
 ## Main definitions
 

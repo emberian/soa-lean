@@ -2,6 +2,8 @@ import SOA.Bell.Behaviour
 import SOA.Solomonoff.Prefix.MutualInformation
 import SOA.Solomonoff.Prefix.ConditionalCoding
 
+set_option autoImplicit false
+
 /-!
 # Measurement dependence as algorithmic information
 

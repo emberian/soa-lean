@@ -1,6 +1,8 @@
 import SOA.Solomonoff.Pinsker
 import SOA.Solomonoff.Universal
 
+set_option autoImplicit false
+
 /-!
 # Solomonoff's convergence theorem, with a rate for `k`-step prediction
 

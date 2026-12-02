@@ -1,6 +1,8 @@
 import SOA.Quantum.Instrument
 import SOA.Solomonoff.Pinsker
 
+set_option autoImplicit false
+
 /-!
 # Quantum Reference Frames (*No Self-Evidence*), Active-Inference Markov Blankets, and Müller's Loophole
 
@@ -553,7 +555,7 @@ theorem partialTraceRight_bulk_isometry {V : Matrix k₂ k₁ ℂ} (hV : Vᴴ * 
       refine Finset.sum_congr rfl fun b _ => Finset.sum_congr rfl fun b' _ => ?_
       ring
     · intro a' _ haj
-      simp [conjTranspose_apply, Matrix.kronecker_apply, Matrix.one_apply, Ne.symm haj]
+      simp [conjTranspose_apply, Ne.symm haj]
     · intro hj; exact absurd (Finset.mem_univ j) hj
   ext i j
   simp only [partialTraceRight, hentry]
@@ -741,7 +743,7 @@ lemma liftHorizon_kronecker_local (K : Matrix m m ℂ) :
       liftHorizon k_far (K ⊗ₖ (1 : Matrix k₁ k₁ ℂ)) := by
   ext ⟨a₁, e₁, f₁⟩ ⟨a₂, e₂, f₂⟩
   by_cases he : e₁ = e₂ <;> by_cases hf : f₁ = f₂ <;>
-    simp [liftHorizon, Matrix.kronecker_apply, Matrix.one_apply, Prod.ext_iff, he, hf]
+    simp [liftHorizon, Prod.ext_iff, he, hf]
 
 omit [DecidableEq m] [DecidableEq k₁] in
 lemma partialTraceFar_conj_liftHorizon (A : Matrix (m × k₁) (m × k₁) ℂ)
@@ -882,7 +884,7 @@ noncomputable def qubitZInstrument : SelectiveInstrument (Fin 2) (Fin 2) where
           (Matrix.diagonal fun i : Fin 2 => if i = a then (1 : ℂ) else 0)ᴴ *
             (Matrix.diagonal fun i : Fin 2 => if i = a then (1 : ℂ) else 0) = 0 := by
       ext i j
-      fin_cases i <;> fin_cases j <;> simp [Fin.sum_univ_two, Matrix.diagonal_apply]
+      fin_cases i <;> fin_cases j <;> simp [Fin.sum_univ_two]
     rw [hzero]
     exact PosSemidef.zero
 
@@ -915,8 +917,6 @@ private lemma streamProb_mixedCosmos_two (a b : Fin 2) :
     streamProb mixedCosmosState
       (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [a, b] =
       if b = 0 then 1 / 2 else 0 := by
-  have hofReal_half : ENNReal.ofReal (1 / 2 : ℝ) = 1 / 2 := by
-    rw [one_div, ENNReal.ofReal_inv_of_pos zero_lt_two, ENNReal.ofReal_ofNat, ← one_div]
   have hr : streamProbReal mixedCosmosState
       (globalAgentInstrument cnotEnvToAgent cnotEnvToAgent_unitary qubitZInstrument) [a, b] =
       if b = 0 then 1 / 2 else 0 := by
@@ -926,10 +926,10 @@ private lemma streamProb_mixedCosmos_two (a b : Fin 2) :
         Fintype.sum_prod_type, Fin.sum_univ_two, applyMat_cnotEnv_qubitZ,
         mixedCosmosState, maximallyMixedQubit, DensityOp.kronecker, DensityOp.mix,
         DensityOp.basisState_mat_apply, Matrix.kronecker_apply, Matrix.add_apply,
-        Matrix.smul_apply, Complex.real_smul, Fin.isValue, one_ne_zero, ↓reduceIte];
+        Matrix.smul_apply, Complex.real_smul, Fin.isValue, one_ne_zero];
        norm_num)
   rw [streamProb, hr]
-  fin_cases b <;> simp [hofReal_half]
+  fin_cases b <;> simp
 
 /-- **Classical Mixture vs. Pure Entangled Cosmos Witness (`mixed_vs_pure_cosmos_indistinguishable`)**:
 1. World 1 (`mixedCosmosState`, bulk `Fin 2` of dimension `2`) is a globally mixed classical
@@ -1843,7 +1843,7 @@ theorem exists_extLocal_signalling_postSelect :
       fun _ => by norm_num,
       by simp,
       fun x l oa => by dsimp only [A]; split_ifs <;> norm_num,
-      fun x l => by cases x <;> cases l <;> simp [A, Fintype.sum_option],
+      fun x l => by cases x <;> cases l <;> simp [A],
       fun _ l b => by dsimp only [B]; split_ifs <;> norm_num,
       fun _ l => by cases l <;> simp [B],
       fun _ _ _ _ => rfl⟩
@@ -1853,7 +1853,7 @@ theorem exists_extLocal_signalling_postSelect :
       simp [abortProb, P₀, A, B] <;> norm_num
   · intro hind
     have h := hind true false true
-    simp [abortProb, P₀, A, B, Fintype.sum_option] at h
+    simp [abortProb, P₀, A, B] at h
   · rintro ⟨-, hAB⟩
     have h := hAB false true
     simp [postSelect, abortProb, P₀, A, B] at h

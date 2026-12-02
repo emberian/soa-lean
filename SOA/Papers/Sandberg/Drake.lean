@@ -1,5 +1,7 @@
 import Mathlib
 
+set_option autoImplicit false
+
 /-!
 # Sandberg, Drexler and Ord, *Dissolving the Fermi paradox*: the probabilistic core
 

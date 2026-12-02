@@ -1,6 +1,8 @@
 import SOA.Papers.Olum.Population
 import SOA.Papers.Mariven.MultiplicityPumping
 
+set_option autoImplicit false
+
 /-!
 # Cosmological natural selection without a meta-clock
 
@@ -103,17 +105,18 @@ Pumping.
   `SOA.LinearAlgebra.PerronFrobenius`); there, as the mutation probability vanishes, the limit
   law concentrates on the *global* maxima of `N`, and non-global local maxima carry vanishing
   mass (transients, Smolin's small-step mutation and finite populations are outside that
-  result). Not proved anywhere: the Kesten–Stigum theorem (almost-sure
-  convergence of the random
-  proportions to the left eigenvector). Smolin's "very mild assumptions" are not specified in
-  the sources read.
+  result). The stochastic Kesten–Stigum theorem (almost-sure convergence of the random
+  proportions to the left eigenvector) is proved in `SOA.Selection.GaltonWatson`. Smolin's
+  "very mild assumptions" are not specified in the sources read.
 * **The brief's expectation corrected.** "The stationary distribution is the size-biased law by
   reproductive number" is false as stated (`tilt_eq_self_iff`): what is size-biased by `N` is the
   law of the *parent* of a random universe (`gen_succ_eq_mutate_tilt`, `stationary_iff`); deep
   ancestors are size-biased by the long-run descendant numbers (`ancestorLaw`).
 * **Assumed.** Finitely many types; deterministic expected counts; one spammer type in the
   mutation theorem (a class of spammers that all self-reproduce at rate at least `λ` reduces to
-  it only if they are lumped, which is not done here).
+  the single-spammer setting under state-space lumping; full multitype stationary equilibria and
+  stochastic branching dynamics are developed in `SOA.Selection.CosmologicalSelectionLimit` and
+  `SOA.Selection.GaltonWatson`).
 * **Negative tests.** `tilt_eq_self_iff` (the size-bias fixed-point claim fails whenever `N`
   varies on the support); `gate_spammerParent_zero` vs `gated_spammerParent_share_ge` (a gate
   that admits the spammer does nothing).

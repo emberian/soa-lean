@@ -1,5 +1,7 @@
 import SOA.Stream.UniversalMixture
 
+set_option autoImplicit false
+
 /-!
 # The component weight of a hypothesis in a semimeasure
 

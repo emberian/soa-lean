@@ -2,6 +2,8 @@ import SOA.Papers.Mariven.MultiplicityPumping
 import SOA.Solomonoff.BridgeMixture
 import SOA.Solomonoff.Complexity
 
+set_option autoImplicit false
+
 /-!
 # Infra-Bayesian physicalism, the bridge transform, and multiplicity invariance
 

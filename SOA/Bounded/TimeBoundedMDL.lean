@@ -4,6 +4,8 @@ import SOA.Solomonoff.Search.Levin
 import SOA.Solomonoff.Pinsker
 import SOA.Solomonoff.Tactic
 
+set_option autoImplicit false
+
 /-!
 # Time-Bounded MDL, Epiplexity, Sophistication, and Logical Depth
 
@@ -2063,25 +2065,20 @@ end Sophistication
 section LogicalDepth
 
 theorem computable_treeCode : Computable treeCode := by
+  have hcat (tag : List Bool) :
+      Computable₂ fun (_ : Code) (p : Code × Code × List Bool × List Bool) =>
+        tag ++ p.2.2.1 ++ p.2.2.2 := by
+    computable_tac
   have h := Code.computable_recOn (α := Code) (σ := List Bool) Computable.id
     (Computable.const [false, false, false])
     (Computable.const [false, false, true])
     (Computable.const [false, true, false])
     (Computable.const [false, true, true])
-    ((Computable.list_append.comp
-      (Computable.list_append.comp (Computable.const [true, false, false])
-        (Computable.fst.comp (Computable.snd.comp (Computable.snd.comp Computable.snd))))
-      (Computable.snd.comp (Computable.snd.comp (Computable.snd.comp Computable.snd)))).to₂)
-    ((Computable.list_append.comp
-      (Computable.list_append.comp (Computable.const [true, false, true])
-        (Computable.fst.comp (Computable.snd.comp (Computable.snd.comp Computable.snd))))
-      (Computable.snd.comp (Computable.snd.comp (Computable.snd.comp Computable.snd)))).to₂)
-    ((Computable.list_append.comp
-      (Computable.list_append.comp (Computable.const [true, true, false])
-        (Computable.fst.comp (Computable.snd.comp (Computable.snd.comp Computable.snd))))
-      (Computable.snd.comp (Computable.snd.comp (Computable.snd.comp Computable.snd)))).to₂)
-    ((Computable.list_append.comp (Computable.const [true, true, true])
-      (Computable.snd.comp Computable.snd)).to₂)
+    (hcat [true, false, false])
+    (hcat [true, false, true])
+    (hcat [true, true, false])
+    (show Computable₂ fun (_ : Code) (p : Code × List Bool) =>
+      [true, true, true] ++ p.2 by computable_tac)
   refine h.of_eq fun c => ?_
   dsimp only [id]
   induction c with

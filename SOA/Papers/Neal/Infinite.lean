@@ -1,6 +1,8 @@
 import SOA.Papers.Neal.FNC
 import Mathlib.Probability.ProductMeasure
 
+set_option autoImplicit false
+
 /-!
 # Full non-indexical conditioning with infinite populations (Neal 2006, §6 and §7.2)
 

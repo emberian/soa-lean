@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Randomness.LevinSchnorr
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Chaitin's Ω
@@ -79,11 +82,8 @@ theorem wordNum_append_singleton (σ : List Bool) (b : Bool) :
     wordNum (σ ++ [b]) = 2 * wordNum σ + bif b then 1 else 0 := by
   simp [wordNum, List.foldl_append]
 
-theorem primrec_wordNum : Primrec wordNum :=
-  Primrec.list_foldl (f := fun σ : List Bool => σ) (g := fun _ => 0)
-    (h := fun _ (p : ℕ × Bool) => 2 * p.1 + bif p.2 then 1 else 0) Primrec.id (Primrec.const 0)
-    (Primrec.nat_add.comp (Primrec.nat_double.comp (Primrec.fst.comp Primrec.snd))
-      (Primrec.cond (Primrec.snd.comp Primrec.snd) (Primrec.const 1) (Primrec.const 0))).to₂
+theorem primrec_wordNum : Primrec wordNum := by
+  primrec_tac
 
 theorem sum_range_binVal (ω : Tape) (n : ℕ) :
     ∑ i ∈ Finset.range n, (bif ω i then (2⁻¹ : ℝ≥0∞) ^ (i + 1) else 0) =
@@ -170,11 +170,7 @@ theorem exists_forall_haltsBy {q : List Bool} (h : (V.run q).Dom) :
       (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hs)
 
 theorem primrec_haltsBy : Primrec₂ V.haltsBy := by
-  refine (Primrec.option_casesOn (primrec_stageEval V.comp) (Primrec.const false)
-    (Primrec.nat_le.decide.comp (Primrec.encode.comp Primrec.snd)
-      (Primrec.fst.comp Primrec.fst)).to₂).of_eq fun p => ?_
-  rw [haltsBy]
-  rcases stageEval V.comp p.1 p.2 with - | x <;> rfl
+  primrec_tac [primrec_stageEval V.comp]
 
 /-- All words of length less than `s`. -/
 def wordsBelow (s : ℕ) : List (List Bool) := (List.range s).flatMap bitWords
@@ -190,19 +186,15 @@ theorem nodup_wordsBelow (s : ℕ) : (wordsBelow s).Nodup := by
   intro q ha hb
   exact hab ((mem_bitWords.1 ha).symm.trans (mem_bitWords.1 hb))
 
-theorem primrec_wordsBelow : Primrec wordsBelow :=
-  Primrec.list_flatMap Primrec.list_range (primrec_bitWords.comp Primrec.snd).to₂
+theorem primrec_wordsBelow : Primrec wordsBelow := by
+  primrec_tac [primrec_bitWords]
 
 /-- The numerator of the stage-`s` approximation of `Ω`, over the denominator `2 ^ s`. -/
 noncomputable def omegaNum (s : ℕ) : ℕ :=
   ((wordsBelow s).map fun q => bif V.haltsBy s q then 2 ^ (s - q.length) else 0).sum
 
 theorem primrec_omegaNum : Primrec V.omegaNum := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  refine Primrec.list_sum (Primrec.list_map primrec_wordsBelow ?_)
-  exact (Primrec.cond V.primrec_haltsBy
-    (hpow.comp (Primrec.const 2) (Primrec.nat_sub.comp Primrec.fst
-      (Primrec.list_length.comp Primrec.snd))) (Primrec.const 0)).to₂
+  primrec_tac [primrec_wordsBelow, V.primrec_haltsBy]
 
 /-- The programs of length less than `s` seen to halt by stage `s`. -/
 noncomputable def haltedBy (s : ℕ) : Finset (List Bool) :=
@@ -271,11 +263,9 @@ theorem iSup_omegaNum : ⨆ s, (V.omegaNum s : ℝ≥0∞) / (2 ^ s : ℕ) = V.O
 /-- **Ω is left-c.e.** (lower semicomputable): it is the supremum of a computable sequence of
 rationals. -/
 theorem lowerSemicomputable_Omega : LowerSemicomputable fun _ : Unit => V.Omega := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
   refine LowerSemicomputable.of_iSup (g := fun _ s => (V.omegaNum s, 2 ^ s)) ?_
     (fun _ s => by positivity) fun _ => V.iSup_omegaNum.symm
-  exact ((V.primrec_omegaNum.comp Primrec.snd).pair
-    (hpow.comp (Primrec.const 2) Primrec.snd)).to_comp.to₂
+  computable_tac [V.primrec_omegaNum]
 
 /-- **Kraft's inequality**: the halting probability is at most `1`. -/
 theorem Omega_le_one : V.Omega ≤ 1 := by
@@ -331,12 +321,7 @@ theorem closeAt_iff {σ : List Bool} {s : ℕ} :
     e1, e2, Nat.cast_lt]
 
 theorem primrec_closeAt : Primrec₂ V.closeAt := by
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have h2s : Primrec fun a : List Bool × ℕ => 2 ^ a.2 := hpow.comp (Primrec.const 2) Primrec.snd
-  exact Primrec.nat_lt.decide.comp
-    (Primrec.nat_mul.comp (primrec_wordNum.comp Primrec.fst) h2s)
-    (Primrec.nat_add.comp (Primrec.nat_mul.comp (V.primrec_omegaNum.comp Primrec.snd)
-      (hpow.comp (Primrec.const 2) (Primrec.list_length.comp Primrec.fst))) h2s)
+  primrec_tac [primrec_wordNum, V.primrec_omegaNum]
 
 /-- Some stage approximates `Ω` to within `2⁻ⁿ` of the number given by the first `n` binary
 digits of `Ω`. -/
@@ -394,8 +379,7 @@ noncomputable def omegaWitness (σ : List Bool) : Part (List Bool) :=
     List.replicate (s + 1) false
 
 theorem partrec_omegaWitness : Partrec V.omegaWitness :=
-  (Partrec.rfind V.primrec_closeAt.to_comp.partrec₂).map
-    (KraftChaitin.primrec_replicate_false.comp (Primrec.succ.comp Primrec.snd)).to_comp.to₂
+  (Partrec.rfind V.primrec_closeAt.to_comp.partrec₂).map (by computable_tac)
 
 variable {V}
 

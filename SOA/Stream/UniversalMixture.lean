@@ -1,6 +1,8 @@
 import SOA.Stream.UniversalSemicomputable
 import SOA.Stream.Validation
 
+set_option autoImplicit false
+
 /-!
 # Hypothesis families inside a universal `M`, weighted by `2^{-K}`
 

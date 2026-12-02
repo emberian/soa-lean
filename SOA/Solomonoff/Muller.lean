@@ -6,6 +6,8 @@ import SOA.Solomonoff.Muller.Emergence
 import SOA.Solomonoff.Levin
 import SOA.Solomonoff.Convergence
 
+set_option autoImplicit false
+
 /-!
 # Müller's *Law without law*: the core theorems
 

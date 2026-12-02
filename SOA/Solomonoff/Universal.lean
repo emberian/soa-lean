@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Measure
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # A universal monotone machine exists
@@ -108,49 +111,17 @@ theorem urun_mono (p q : List Bool) (h : p <+: q) : urun (α := α) p <+: urun q
 
 theorem cand_primrec :
     Primrec fun a : ℕ × ℕ × List Bool => cand (α := α) a.1 a.2.1 a.2.2 := by
-  unfold cand
-  refine Primrec.option_bind
-    (Code.primrec_evaln.comp
-      ((Primrec.pair (Primrec.fst.comp Primrec.snd) ((Primrec.ofNat Code).comp Primrec.fst)).pair
-        (Primrec.encode.comp (Primrec.snd.comp Primrec.snd))))
-    (Primrec.decode.comp Primrec.snd).to₂
+  primrec_tac
 
 theorem simStep_primrec :
     Primrec fun a : ℕ × List Bool × List α => simStep a.1 a.2.1 a.2.2 := by
-  unfold simStep
-  have hr : Primrec fun a : ℕ × List Bool × List α => a.2.1 := Primrec.fst.comp Primrec.snd
-  have hout : Primrec fun a : ℕ × List Bool × List α => a.2.2 := Primrec.snd.comp Primrec.snd
-  have hlen := Primrec.list_length.comp hr
-  refine Primrec.option_casesOn
-    (cand_primrec.comp (Primrec.fst.pair (hlen.pair
-      (Primrec.list_take.comp (Primrec.fst.comp (Primrec.unpair.comp hlen)) hr)))) hout ?_
-  refine Primrec.ite ?_ Primrec.snd (hout.comp Primrec.fst)
-  exact Primrec.eq.comp
-    (Primrec.encode.comp (Primrec.list_take.comp
-      (Primrec.list_length.comp (hout.comp Primrec.fst)) Primrec.snd))
-    (Primrec.encode.comp (hout.comp Primrec.fst))
+  primrec_tac [cand_primrec]
 
 theorem step_primrec : Primrec₂ (step (α := α)) := by
-  unfold step
-  have hs : Primrec fun a : State α × Bool => a.1 := Primrec.fst
-  have hb : Primrec fun a : State α × Bool => a.2 := Primrec.snd
-  have hk := Primrec.fst.comp hs
-  have hh := Primrec.fst.comp (Primrec.snd.comp hs)
-  have hr := Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp hs))
-  have ho := Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp hs))
-  have hr' := Primrec.list_concat.comp hr hb
-  refine Primrec.cond hh
-    (Primrec.cond hb
-      ((Primrec.succ.comp hk).pair ((Primrec.const true).pair (hr.pair ho)))
-      (hk.pair ((Primrec.const false).pair (hr.pair ho))))
-    (hk.pair ((Primrec.const false).pair (hr'.pair
-      (simStep_primrec.comp (hk.pair (hr'.pair ho))))))
+  primrec_tac [simStep_primrec]
 
 theorem urun_primrec : Primrec (urun (α := α)) := by
-  unfold urun
-  exact Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp
-    (Primrec.list_foldl Primrec.id (Primrec.const init) (step_primrec.comp
-      (Primrec.fst.comp Primrec.snd) (Primrec.snd.comp Primrec.snd)).to₂)))
+  primrec_tac [step_primrec]
 
 /-! ### Running after a header -/
 
@@ -193,9 +164,8 @@ variable (T : MonoMachine α)
 /-- `T.run` as a function on codes: decode a list of bits, run `T`, encode the output. -/
 def runCode (n : ℕ) : ℕ := encode (T.run ((decode (α := List Bool) n).getD []))
 
-theorem runCode_computable : Computable (runCode T) :=
-  Computable.encode.comp (T.comp.comp (Computable.option_getD Computable.decode
-    (Computable.const [])))
+theorem runCode_computable : Computable (runCode T) := by
+  computable_tac [T.comp]
 
 theorem exists_code : ∃ c : Code, ∀ n, Code.eval c n = Part.some (runCode T n) := by
   obtain ⟨c, hc⟩ := Code.exists_code.1 (Partrec.nat_iff.1 (runCode_computable T).partrec)

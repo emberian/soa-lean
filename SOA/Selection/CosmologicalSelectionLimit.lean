@@ -1,6 +1,8 @@
 import SOA.Selection.CosmologicalSelection
 import SOA.LinearAlgebra.PerronFrobenius
 
+set_option autoImplicit false
+
 /-!
 # Cosmological natural selection: the long-run limits
 

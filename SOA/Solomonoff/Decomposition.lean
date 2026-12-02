@@ -1,5 +1,8 @@
 import SOA.Solomonoff.BridgeMixture
 import SOA.Solomonoff.Measure
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # World, bridge and life: the bridge theory as a real machine
@@ -252,26 +255,12 @@ theorem compositeRun_mono (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Opt
 
 theorem compositeRun_computable (Wd : PrefixDecoder Unit W) (Bd : PrefixDecoder W (Option O))
     (L : ParamMachine O α) : Computable (compositeRun Wd Bd L) := by
-  have hW : Computable fun p : List Bool => Wd.run () p :=
-    Wd.comp.comp (Computable.const ()) Computable.id
-  have hB : Computable fun x : List Bool × (W × ℕ) => Bd.run x.2.1 (x.1.drop x.2.2) :=
-    Bd.comp.comp (Computable.fst.comp Computable.snd)
-      (Primrec.list_drop.to_comp.comp (Computable.snd.comp Computable.snd) Computable.fst)
-  have hL : Computable₂ fun (y : (List Bool × (W × ℕ)) × (Option O × ℕ)) (o : O) =>
-      L.run o ((y.1.1.drop y.1.2.2).drop y.2.2) :=
-    L.comp.comp Computable.snd
-      (Primrec.list_drop.to_comp.comp (Computable.snd.comp (Computable.snd.comp Computable.fst))
-        (Primrec.list_drop.to_comp.comp
-          (Computable.snd.comp (Computable.snd.comp (Computable.fst.comp Computable.fst)))
-          (Computable.fst.comp (Computable.fst.comp Computable.fst))))
-  have hinner : Computable₂ fun (x : List Bool × (W × ℕ)) (oj : Option O × ℕ) =>
-      (Option.casesOn oj.1 [] fun o => L.run o ((x.1.drop x.2.2).drop oj.2) : List α) :=
-    (Computable.option_casesOn (Computable.fst.comp Computable.snd) (Computable.const []) hL).to₂
-  have hmid : Computable₂ fun (p : List Bool) (wk : W × ℕ) =>
-      (Option.casesOn (Bd.run wk.1 (p.drop wk.2)) []
-        fun oj => Option.casesOn oj.1 [] fun o => L.run o ((p.drop wk.2).drop oj.2) : List α) :=
-    (Computable.option_casesOn hB (Computable.const []) hinner).to₂
-  refine (Computable.option_casesOn hW (Computable.const []) hmid).of_eq fun p => ?_
+  have h : Computable fun p : List Bool =>
+      (Option.casesOn (Wd.run () p) [] fun wk =>
+        Option.casesOn (Bd.run wk.1 (p.drop wk.2)) [] fun oj =>
+          Option.casesOn oj.1 [] fun o => L.run o ((p.drop wk.2).drop oj.2) : List α) := by
+    computable_tac [Wd.comp, Bd.comp, L.comp]
+  refine h.of_eq fun p => ?_
   rcases hW' : Wd.run () p with _ | ⟨w, k⟩
   · rw [compositeRun_of_none hW']
   rw [compositeRun_of_run hW']
@@ -571,11 +560,6 @@ def fixedDecoder (P : Type) [Primcodable P] {X : Type} [Primcodable X] (n : ℕ)
       rw [List.length_take, min_eq_left hn] at this
       exact this.symm
     simp [hlen, htake]
-  comp := by
-    refine (Primrec.ite (Primrec.nat_le.comp (Primrec.const n)
-      (Primrec.list_length.comp Primrec.snd))
-      (Primrec.option_some.comp (Primrec.pair (hf.comp Primrec.fst
-        (Primrec.list_take.comp (Primrec.const n) Primrec.snd)) (Primrec.const n)))
-      (Primrec.const none)).to_comp
+  comp := by computable_tac
 
 end SOA.Solomonoff

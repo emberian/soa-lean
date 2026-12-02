@@ -1,5 +1,7 @@
 import SOA.Bell.Behaviour
 
+set_option autoImplicit false
+
 /-!
 # Fine's theorem
 

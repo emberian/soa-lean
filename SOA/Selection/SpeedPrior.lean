@@ -2,6 +2,8 @@ import SOA.Stream.Mixture
 import SOA.Solomonoff.Search.Levin
 import SOA.Solomonoff.Complexity
 
+set_option autoImplicit false
+
 /-!
 # Anthropics under resource-bounded priors: toy gyms against physics with a locator
 
@@ -122,7 +124,7 @@ variable {e h}
 
 theorem prefix_out_iff (hp : e.Produces h) {k : ℕ} : h <+: e.out k ↔ e.time h ≤ k := by
   classical
-  rw [time, dif_pos hp]
+  rw [time, dite_eq_left hp]
   exact ⟨fun hk => Nat.find_min' hp hk, fun hk => (Nat.find_spec hp).trans (e.mono hk)⟩
 
 /-- An explanation of length `len` that outputs `L` at step `t` and nothing before. -/
@@ -145,7 +147,7 @@ theorem time_ofTime {len t : ℕ} {L : List α} (hL : L ≠ []) : (ofTime len t 
   rw [not_le] at hlt
   have h2 : (ofTime len t L).out ((ofTime len t L).time L) = [] := by
     show (if t ≤ (ofTime len t L).time L then L else []) = []
-    exact if_neg (not_le.2 hlt)
+    exact ite_eq_right (not_le.2 hlt)
   rw [h2] at this
   exact hL (List.prefix_nil.1 this)
 
@@ -213,7 +215,7 @@ theorem weightS_eq_zero {e : Explanation α} {h : List α} (hp : ¬ e.Produces h
   have : phaseHyp e i h = 0 := by
     classical
     unfold phaseHyp
-    rw [if_neg]
+    rw [ite_eq_right]
     exact fun hc => hp ⟨_, hc.2⟩
   rw [this, mul_zero]
 
@@ -231,7 +233,7 @@ variable {eT eP : Explanation α} {h : List α}
 theorem weightM_lt_iff (hT : eT.Produces h) (hP : eP.Produces h) :
     weightM eP h < weightM eT h ↔ eT.len < eP.len := by
   classical
-  simp only [weightM, if_pos hT, if_pos hP]
+  simp only [weightM, ite_eq_left hT, ite_eq_left hP]
   exact inv_two_pow_lt_iff
 
 /-- **Under `Kt`** the toy outweighs physics iff
@@ -240,7 +242,7 @@ theorem weightKt_lt_iff (hT : eT.Produces h) (hP : eP.Produces h) :
     weightKt eP h < weightKt eT h ↔
       eT.len + Nat.clog 2 (eT.time h) < eP.len + Nat.clog 2 (eP.time h) := by
   classical
-  simp only [weightKt, if_pos hT, if_pos hP]
+  simp only [weightKt, ite_eq_left hT, ite_eq_left hP]
   exact inv_two_pow_lt_iff
 
 /-- **Under the speed prior** the toy outweighs physics iff
@@ -302,7 +304,7 @@ theorem posteriorM_div_frozen (j j' : ι) {h : List α} (hT : (E j).Produces h)
     posterior (fun j => 2⁻¹ ^ (E j).len) (hypM E) j h /
         posterior (fun j => 2⁻¹ ^ (E j).len) (hypM E) j' h = 2⁻¹ ^ (E j).len / 2⁻¹ ^ (E j').len := by
   classical
-  rw [posteriorM_div E j j' h0 htop, weightM, weightM, if_pos hT, if_pos hP]
+  rw [posteriorM_div E j j' h0 htop, weightM, weightM, ite_eq_left hT, ite_eq_left hP]
 
 /-- **Posterior odds under the speed prior** are the ratio of the `S`-weights. -/
 theorem famPostS_div (j j' : ι) {h : List α} (h0 : mixS E h ≠ 0) (htop : mixS E h ≠ ⊤) :
@@ -394,22 +396,22 @@ theorem mixS_le_two_mul_twoPowNeg_kt (Sp : SOA.Solomonoff.Search.ProgramSpace ι
   have hin : ∀ i : ℕ, ∑' j, 2⁻¹ ^ (E j).len * phaseHyp (E j) i h ≤
       if K ≤ (i : ℕ∞) then 1 else 0 := fun i => by
     by_cases hk : K ≤ (i : ℕ∞)
-    · rw [if_pos hk]
+    · rw [ite_eq_left hk]
       calc ∑' j, 2⁻¹ ^ (E j).len * phaseHyp (E j) i h
           ≤ ∑' j, if j ∈ Sp.upto i then (2⁻¹ : ℝ≥0∞) ^ Sp.len j else 0 :=
             tsum_le_tsum fun j => by
               unfold phaseHyp
               by_cases hj : (E j).len ≤ i ∧ h <+: (E j).out (2 ^ (i - (E j).len))
-              · rw [if_pos hj, if_pos (Sp.mem_upto.2 (by rw [hlen]; exact hj.1)), hlen, mul_one]
-              · rw [if_neg hj, mul_zero]; exact zero_le
+              · rw [ite_eq_left hj, ite_eq_left (Sp.mem_upto.2 (by rw [hlen]; exact hj.1)), hlen, mul_one]
+              · rw [ite_eq_right hj, mul_zero]; exact zero_le
         _ = ∑ j ∈ Sp.upto i, (2⁻¹ : ℝ≥0∞) ^ Sp.len j := by
-            rw [tsum_eq_sum (s := Sp.upto i) fun j hj => if_neg hj]
-            exact Finset.sum_congr rfl fun j hj => if_pos hj
+            rw [tsum_eq_sum (s := Sp.upto i) fun j hj => ite_eq_right hj]
+            exact Finset.sum_congr rfl fun j hj => ite_eq_left hj
         _ ≤ 1 := hkraft i
-    · rw [if_neg hk]
+    · rw [ite_eq_right hk]
       refine le_of_eq (tsum_eq_zero_iff.2 fun j => ?_)
       unfold phaseHyp
-      rw [if_neg, mul_zero]
+      rw [ite_eq_right, mul_zero]
       rintro ⟨hl, hp⟩
       exact hk (SOA.Solomonoff.Search.kt_le_iff.2
         ⟨j, Sp.mem_upto.2 (by rw [hlen]; exact hl), by rw [hlen]; exact hp⟩)

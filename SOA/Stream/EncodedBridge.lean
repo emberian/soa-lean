@@ -1,6 +1,8 @@
 import SOA.Stream.HypothesisWeight
 import SOA.Stream.Experiment
 
+set_option autoImplicit false
+
 /-!
 # Bridges as data, and what their description costs inside a universal `M`
 

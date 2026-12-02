@@ -1735,6 +1735,578 @@ theorem chron_agency_witness :
 ```
 
 
+## `SOA/Agency/GrainOfTruth.lean`
+
+```lean
+/-- Viewing an opponent's causal policy `π₂ : List A₂ → List A₁ → ℝ≥0∞` in a simultaneous-move
+repeated game as a chronological environment for Player 1 (`List A₁ → List A₂ → ℝ≥0∞`). -/
+def opponentAsEnv {A₁ A₂ : Type*} (π₂ : List A₂ → List A₁ → ℝ≥0∞)
+    (as : List A₁) (es : List A₂) : ℝ≥0∞
+```
+
+```lean
+theorem isChronMeasure_opponentAsEnv {A₁ A₂ : Type*} [Fintype A₂]
+    {π₂ : List A₂ → List A₁ → ℝ≥0∞} (hπ₂ : IsPolicyMeasure π₂) :
+    IsChronMeasure (opponentAsEnv π₂) where
+  nil
+```
+
+```lean
+/-- Player 1's `[0, 1]`-normalized Matching Pennies payoff (`1` when matching, `0` when mismatching). -/
+def mpPayoff₁ (a₁ a₂ : Bool) : ℝ
+```
+
+```lean
+/-- Player 2's `[0, 1]`-normalized Matching Pennies payoff (`1` when mismatching, `0` when matching). -/
+def mpPayoff₂ (a₁ a₂ : Bool) : ℝ
+```
+
+```lean
+theorem mpPayoff_add_eq_one (a₁ a₂ : Bool) : mpPayoff₁ a₁ a₂ + mpPayoff₂ a₁ a₂ = 1
+```
+
+```lean
+/-- **Pure-Strategy Matching Pennies Obstruction**: no deterministic pure action profile `(a₁, a₂)`
+is a mutual best response in Matching Pennies. -/
+theorem no_pure_matching_pennies_nash :
+    ¬ ∃ a₁ a₂ : Bool,
+      (∀ a₁' : Bool, mpPayoff₁ a₁' a₂ ≤ mpPayoff₁ a₁ a₂) ∧
+      (∀ a₂' : Bool, mpPayoff₂ a₁ a₂' ≤ mpPayoff₂ a₁ a₂)
+```
+
+```lean
+/-- **Unique Mixed Nash Equilibrium of Matching Pennies**: for `(p, q) ∈ [0, 1]^2` (probabilities
+of playing `true`), `(p, q)` is a mixed Nash equilibrium if and only if `p = 1 / 2 ∧ q = 1 / 2`. -/
+theorem matching_pennies_mixed_nash_iff {p q : ℝ}
+    (hp : p ∈ Set.Icc (0 : ℝ) 1) (hq : q ∈ Set.Icc (0 : ℝ) 1) :
+    ((∀ p' ∈ Set.Icc (0 : ℝ) 1,
+        p' * q + (1 - p') * (1 - q) ≤ p * q + (1 - p) * (1 - q)) ∧
+      (∀ q' ∈ Set.Icc (0 : ℝ) 1,
+        p * (1 - q') + (1 - p) * q' ≤ p * (1 - q) + (1 - p) * q)) ↔
+      p = 1 / 2 ∧ q = 1 / 2
+```
+
+```lean
+/-- **Computable Best-Response Diagonalization (`1508.04145` §1)**: for any total computable
+Player-2 responder `br₂ : Code → Bool` that inspects Player 1's source code `c₁ : Code`, Kleene's
+Second Recursion Theorem produces a halting deterministic Player-1 machine `c₁` that simulates
+`br₂ c₁` and plays the matching action, forcing `br₂ c₁` to suffer strict regret (`0 < 1`). -/
+theorem no_computable_matching_pennies_best_responder {br₂ : Code → Bool}
+    (hbr₂ : Computable br₂) :
+    ∃ (c₁ : Code) (a₁ : Bool),
+      Code.eval c₁ 0 = Part.some (encode a₁) ∧
+      mpPayoff₂ a₁ (br₂ c₁) < mpPayoff₂ a₁ (!(br₂ c₁))
+```
+
+```lean
+/-- **Symmetric Computable Grain-of-Truth Impossibility (`1609.05058` §1)**: there is no pair of
+computable predictors `(pred₁, pred₂ : Code → Bool)` and halting deterministic machines `(c₁, c₂)`
+that accurately predict each other and play best responses in Matching Pennies. -/
+theorem no_computable_symmetric_grain_of_truth :
+    ¬ ∃ (pred₁ pred₂ : Code → Bool) (c₁ c₂ : Code) (a₁ a₂ : Bool),
+      Code.eval c₁ 0 = Part.some (encode a₁) ∧
+      Code.eval c₂ 0 = Part.some (encode a₂) ∧
+      pred₁ c₁ = a₁ ∧ pred₂ c₂ = a₂ ∧
+      (∀ a₁' : Bool, mpPayoff₁ a₁' (pred₂ c₂) ≤ mpPayoff₁ a₁ (pred₂ c₂)) ∧
+      (∀ a₂' : Bool, mpPayoff₂ (pred₁ c₁) a₂' ≤ mpPayoff₂ (pred₁ c₁) a₂)
+```
+
+```lean
+/-- Deterministic trajectory cumulative return from `(as₁, as₂)` over `k` rounds when Player 1 uses
+`act₁` and Player 2 uses `act₂`. -/
+def detGameReturn {A₁ A₂ : Type} (γ : ℕ → ℝ) (r : List A₁ → List A₂ → ℝ)
+    (act₁ : List A₁ → List A₂ → A₁) (act₂ : List A₂ → List A₁ → A₂) :
+    List A₁ → List A₂ → ℕ → ℝ
+  | _, _, 0 => 0
+  | as₁, as₂, k + 1 =>
+    let a₁
+```
+
+```lean
+/-- Step reward for Player 1 in repeated Matching Pennies. -/
+def mpStepReward₁ (as₁ es₁ : List Bool) : ℝ
+```
+
+```lean
+/-- Step reward for Player 2 in repeated Matching Pennies (where `as₂` are Player 2's actions and
+`es₂` are Player 1's observed actions). -/
+def mpStepReward₂ (as₂ es₂ : List Bool) : ℝ
+```
+
+```lean
+/-- **Repeated Deterministic Matching Pennies Impossibility**: for any horizon `T ≥ 1` and discount
+`γ` with `0 < γ 1` and `∀ t, 0 ≤ γ t`, no pair `(act₁, act₂)` of deterministic causal policies can
+simultaneously achieve Bellman-optimal `policyValue` against each other's induced chronological
+environment. -/
+theorem no_deterministic_repeated_matching_pennies_equilibrium
+    {T : ℕ} (hT : 1 ≤ T) {γ : ℕ → ℝ} (hγ1 : 0 < γ 1) (hγ_nn : ∀ t, 0 ≤ γ t)
+    (act₁ act₂ : List Bool → List Bool → Bool) :
+    ¬ (policyValue (opponentAsEnv (detPolicy act₂)) γ mpStepReward₁ T (detPolicy act₁) =
+        policyValue (opponentAsEnv (detPolicy act₂)) γ mpStepReward₁ T
+          (optPolicy (opponentAsEnv (detPolicy act₂)) γ mpStepReward₁ T) ∧
+      policyValue (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T (detPolicy act₂) =
+        policyValue (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T
+          (optPolicy (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T))
+```
+
+```lean
+/-- Exact rational coin threshold `(threshVal r₁ - threshVal r₀ + 1) / 2` for `r₁, r₀ : RatThresh`
+in `[0, 1]` (`1508.04145` §§3–4). -/
+def payoffDiffThresh (r₁ r₀ : RatThresh) : RatThresh
+```
+
+```lean
+theorem threshVal_payoffDiffThresh {r₁ r₀ : RatThresh}
+    (hr₁ : r₁.1 ≤ r₁.2 + 1) (hr₀ : r₀.1 ≤ r₀.2 + 1) :
+    threshVal (payoffDiffThresh r₁ r₀) = (threshVal r₁ - threshVal r₀ + 1) / 2 ∧
+    threshVal (payoffDiffThresh r₁ r₀) ∈ Set.Icc (0 : ℝ) 1
+```
+
+```lean
+/-- **Reflective Causal Decision Theory Optimality (`1508.04145` Theorem 3.1)**:
+Suppose a binary-action agent evaluates causal outcomes via two halting oracle machines `W₁, W₀`
+(representing expected utilities `P(W₁^O(0) = 1), P(W₀^O(0) = 1) ∈ [0, 1]` of actions `true` and
+`false`), constructs an evaluator `E` with `acceptProb E 0 O = (P(W₁^O = 1) - P(W₀^O = 1) + 1) / 2`
+and `acceptProb E 0 O + rejectProb E 0 O = 1`, and chooses `true` with probability
+`p = O (E, 0, halfThresh)`. Under any oracle reflective on `{(E, 0, halfThresh)}`, `p` maximizes
+causal expected utility `q * u₁ + (1 - q) * u₀` over all `q ∈ [0, 1]`. -/
+theorem reflective_cdt_optimal {E : Code} {O : Query → ℝ} {u₁ u₀ : ℝ}
+    (hO : IsReflectiveOracleOn {(E, 0, halfThresh)} O)
+    (hacc : acceptProb E 0 O = (u₁ - u₀ + 1) / 2)
+    (hhalts : acceptProb E 0 O + rejectProb E 0 O = 1) :
+    let p
+```
+
+```lean
+/-- Step specification of player `i_val`'s evaluator machine `E_i` in an `n`-player `[0, 1]`
+rational normal-form game `u : (Fin n → Bool) → Fin n → RatThresh` (`1508.04145` §4):
+* For `trace.length = t < n`: queries `(Code.curry c t, 0, halfThresh)` when `t ≠ i_val` and flips a
+  dummy fair coin `halfThresh` when `t = i_val`;
+* At `trace.length = n`: flips `payoffDiffThresh (u (update a i true) i) (u (update a i false) i)`;
+* At `trace.length > n`: halts and outputs `trace[n]`. -/
+def gamePlayerCmd (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh)
+    (c : Code) (i_val : ℕ) (trace : List Bool) : OracleCmd
+```
+
+```lean
+theorem computable_gamePlayerStep (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) :
+    Computable₂ fun (c : Code) (m : ℕ) =>
+      let iv
+```
+
+```lean
+/-- Mutually Kleene-quined master game code via `Nat.Partrec.Code.fixed_point₂`. -/
+theorem exists_reflectiveGameMaster (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) :
+    ∃ c : Code, ∀ (i : Fin n) (trace : List Bool),
+      Code.eval (Code.curry c i.val) (encode ((0 : ℕ), trace)) =
+        Part.some (encode (gamePlayerCmd n u c i.val trace))
+```
+
+```lean
+/-- **Fallenstein–Taylor Reflective Player Programs (`reflectiveGamePlayer n u i : Code`)**:
+player `i`'s embedded evaluator program `E_i` in the `n`-player `[0, 1]` rational game `u`. -/
+noncomputable def reflectiveGameMaster (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) : Code
+```
+
+```lean
+noncomputable def reflectiveGamePlayer (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh)
+    (i : Fin n) : Code
+```
+
+```lean
+/-- Real-valued `FiniteGame` induced by a rational-threshold payoff table `u`. -/
+noncomputable def ratThreshGame (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) :
+    FiniteGame n (fun _ => Bool) where
+  payoff a i
+```
+
+```lean
+/-- Exact expected-utility acceptance formula for `reflectiveGamePlayer n u i` (`1508.04145` §4):
+for any oracle `O` valued in `[0, 1]`, letting `σ j b := if b then O (E j, 0, halfThresh) else ...`,
+`acceptProb (reflectiveGamePlayer n u i) 0 O = (u_i(true, σ_{-i}) - u_i(false, σ_{-i}) + 1) / 2`
+and `acceptProb + rejectProb = 1`. -/
+theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
+    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
+    {O : Query → ℝ}
+    (hO : ∀ j : Fin n, O (reflectiveGamePlayer n u j, 0, halfThresh) ∈ Set.Icc (0 : ℝ) 1)
+    (i : Fin n) :
+    let σ : Fin n → Bool → ℝ
+```
+
+```lean
+/-- **Fallenstein–Taylor Embedded Reflective Nash Theorem (`1508.04145` Theorem 4.1)**:
+In any `n`-player `[0, 1]` rational normal-form game `u`, an oracle `O` valued in `[0, 1]` is
+reflective on the finite set of player queries `{(reflectiveGamePlayer n u i, 0, halfThresh) | i}`
+**if and only if** the induced mixed-strategy profile
+`σ i b = if b then O (E_i, 0, 1/2) else 1 - O (E_i, 0, 1/2)` is a Nash equilibrium of `ratThreshGame n u`. -/
+theorem reflective_agents_play_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
+    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
+    {O : Query → ℝ} (hO_mem : ∀ q, O q ∈ Set.Icc (0 : ℝ) 1) :
+    let R : Set Query
+```
+
+```lean
+/-- **Existence of Reflective Nash Equilibrium (`1508.04145` Theorem 4.1 + Theorem 2.1)**:
+there exists a globally reflective oracle `O` under which the mutually quined programs
+`reflectiveGamePlayer n u` play an exact Nash equilibrium of `ratThreshGame n u` (and in fact
+*every* reflective oracle `O` induces a Nash equilibrium). -/
+theorem exists_reflective_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
+    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1) :
+    ∃ O : Query → ℝ, IsReflectiveOracle O ∧
+      IsNashEquilibrium (ratThreshGame n u)
+        (fun i b =>
+          if b then O (reflectiveGamePlayer n u i, 0, halfThresh)
+          else 1 - O (reflectiveGamePlayer n u i, 0, halfThresh))
+```
+
+```lean
+/-- Rational `[0, 1]` Matching Pennies payoff table for `n = 2`. -/
+def mpRatThresh (a : Fin 2 → Bool) (i : Fin 2) : RatThresh
+```
+
+```lean
+/-- **Reflective Resolution of Matching Pennies (`1508.04145` §1, §4)**: when two Fallenstein–Taylor
+reflective agents play Matching Pennies by mutually querying each other through *any* reflective
+oracle `O`, both players are forced to randomize `50 / 50` (`O (E_0, 0, 1/2) = 1/2` and
+`O (E_1, 0, 1/2) = 1/2`). -/
+theorem reflective_matching_pennies_eq_half {O : Query → ℝ} (hO : IsReflectiveOracle O) :
+    O (reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh) = 1 / 2 ∧
+    O (reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh) = 1 / 2
+```
+
+```lean
+/-- Auxiliary `O`-completed causal policy evaluator from prefix `preA` against full percept list
+`fullE` (`1609.05058` §3.1–3.2). Both actions and percepts are indexed via `Fintype.equivFin` so
+no `Primcodable` hypothesis on `A` or `E` is needed. -/
+noncomputable def completedPolicyFrom {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    (M : Code) (O : Query → ℝ) : List A → List E → List A → ℝ≥0∞
+  | _, _, [] => 1
+  | preA, fullE, a :: as =>
+    ENNReal.ofReal
+      (stickBreak
+        (fun k => completedProb M
+          (encode (preA.map (fun x => (Fintype.equivFin A x).val),
+            (fullE.take preA.length).map (fun y => (Fintype.equivFin E y).val), k)) O)
+        (Fintype.equivFin A a)) *
+      completedPolicyFrom M O (preA ++ [a]) fullE as
+```
+
+```lean
+/-- **Reflectively Completed Causal Policy (`completedPolicy M O`, `1609.05058` §3.2)**:
+converts any probabilistic oracle machine `M : Code` into a proper `IsPolicyMeasure` over `(A, E)`. -/
+noncomputable def completedPolicy {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    (M : Code) (O : Query → ℝ) (as : List A) (es : List E) : ℝ≥0∞
+```
+
+```lean
+theorem isPolicyMeasure_completedPolicy {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    (M : Code) (O : Query → ℝ) :
+    IsPolicyMeasure (completedPolicy (A := A) (E := E) M O) where
+  nil
+```
+
+```lean
+/-- Two oracle machines whose step evaluations `Code.eval M (encode (x, trace))` agree on every
+transcript `trace` induce identical asymptotic `acceptProb` and `rejectProb`. -/
+theorem acceptProb_rejectProb_eq_of_eval_eq {M₁ M₂ : Code} {x₁ x₂ : ℕ}
+    (heq : ∀ trace : List Bool, Code.eval M₁ (encode (x₁, trace)) =
+      Code.eval M₂ (encode (x₂, trace)))
+    (O : Query → ℝ) :
+    acceptProb M₁ x₁ O = acceptProb M₂ x₂ O ∧
+    rejectProb M₁ x₁ O = rejectProb M₂ x₂ O
+```
+
+```lean
+/-- **Grain of Truth Directly Inside `reflectiveChronM` (`grain_of_truth_in_reflectiveM`,
+`1609.05058` Theorem 4 for 2-player simultaneous games)**:
+For any reflective oracle `O` and any halting `O`-oracle opponent machine `M₂ : Code`, the
+unmodified universal reflective chronological prior `reflectiveChronM A₁ A₂ O` from Section 3
+realizes `opponentAsEnv (completedPolicy M₂ O)` as an exact `completedChronEnv M_env O` component
+and multiplicatively dominates it with positive weight `2^{-(encode M_env + 1)} > 0`. -/
+theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
+    [Primcodable A₁] [Fintype A₁] [Nonempty A₁] [Fintype A₂] [Nonempty A₂]
+    {O : Query → ℝ} (hO : IsReflectiveOracle O)
+    (M₂ : Code) (hhalts : ∀ y : ℕ, acceptProb M₂ y O + rejectProb M₂ y O = 1) :
+    (∃ M_env : Code,
+      opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O) =
+        completedChronEnv (A := A₁) (E := A₂) M_env O) ∧
+    ChronDominates (reflectiveChronM A₁ A₂ O)
+      (opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O))
+```
+
+```lean
+/-- Independent `n`-player joint policy `∏_{j : Fin n} π_j(jas_j ‖ jes_j)` (`1609.05058` §3.1). -/
+noncomputable def jointPolicy {n : ℕ} {A E : Type}
+    (π : Fin n → List A → List E → ℝ≥0∞)
+    (jas : List (Fin n → A)) (jes : List (Fin n → E)) : ℝ≥0∞
+```
+
+```lean
+theorem isPolicyMeasure_jointPolicy {n : ℕ} {A E : Type} [Fintype A]
+    {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) :
+    IsPolicyMeasure (jointPolicy π) where
+  nil
+```
+
+```lean
+/-- **Player `i`'s Subjective Chronological Environment `subjEnv σ π i`** (`1609.05058` eq. (2)):
+marginalizes the multi-agent environment `σ` against the other players' policies `π_{-i}` over all
+joint action/percept histories consistent with `(as_i, es_i)`. -/
+noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+    (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
+    (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n)
+    (as_i : List A) (es_i : List E) : ℝ≥0∞
+```
+
+```lean
+/-- **`subjEnv σ π i` is a proper `IsChronMeasure`** (`1609.05058` §3.1): causal percept
+invariance of `π_{-i}` and chronological additivity of `σ` make `subjEnv σ π i` causal in `as_i`. -/
+theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+    {σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞} (hσ : IsChronMeasure σ)
+    {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n) :
+    IsChronMeasure (subjEnv σ π i) where
+  nil
+```
+
+```lean
+/-- **Coupled Trajectory Marginal Identity (`1609.05058` §3.1)**:
+coupling player `i`'s subjective environment `subjEnv σ π i` with player `i`'s own policy `π i`
+yields the exact `i`-th player marginal of the full multi-agent trajectory `dual σ (jointPolicy π)`. -/
+theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
+    (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
+    (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n) (h_i : List (A × E)) :
+    letI : DecidableEq (A × E)
+```
+
+```lean
+/-- Multi-agent `O`-completed chronological environment over `(Fin n → A, Fin n → E)` indexed via
+`Fintype.equivFin` (`1609.05058` §3.2). -/
+noncomputable def completedJointEnvFrom {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    (M : Code) (O : Query → ℝ) :
+    List (Fin n → A) → List (Fin n → E) → List (Fin n → A) → List (Fin n → E) → ℝ≥0∞
+  | _, _, [], [] => 1
+  | preA, preE, ja :: jas, je :: jes =>
+    ENNReal.ofReal
+      (stickBreak
+        (fun k => completedProb M
+          (encode (preA.map (fun x => (Fintype.equivFin (Fin n → A) x).val),
+            preE.map (fun y => (Fintype.equivFin (Fin n → E) y).val),
+            (Fintype.equivFin (Fin n → A) ja).val, k)) O)
+        (Fintype.equivFin (Fin n → E) je)) *
+      completedJointEnvFrom M O (preA ++ [ja]) (preE ++ [je]) jas jes
+  | _, _, _, _ => 0
+```
+
+```lean
+noncomputable def completedJointEnv {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    (M : Code) (O : Query → ℝ)
+    (jas : List (Fin n → A)) (jes : List (Fin n → E)) : ℝ≥0∞
+```
+
+```lean
+theorem isChronMeasure_completedJointEnv {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    (M : Code) (O : Query → ℝ) :
+    IsChronMeasure (completedJointEnv (n := n) (A := A) (E := E) M O) where
+  nil
+```
+
+```lean
+/-- **Multi-Agent `O`-Reflective Grain-of-Truth Prior (`reflectiveGrainPrior`, `1609.05058` §3.2)**:
+countable Bayesian mixture over all `(c_σ : Code)` and `(c_π : Fin n → Code)` (including partial /
+non-halting machines completed by `completedProb`) of player `i`'s subjective environment
+`subjEnv (completedJointEnv c_σ O) (fun j => completedPolicy (c_π j) O) i`. -/
+noncomputable def reflectiveGrainPrior (n : ℕ) (A E : Type)
+    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    (O : Query → ℝ) (i : Fin n) (as_i : List A) (es_i : List E) : ℝ≥0∞
+```
+
+```lean
+theorem isChronMeasure_reflectiveGrainPrior (n : ℕ) (A E : Type)
+    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    (O : Query → ℝ) (i : Fin n) :
+    IsChronMeasure (reflectiveGrainPrior n A E O i) where
+  nil
+```
+
+```lean
+/-- **`n`-Player Reflective Grain-of-Truth Theorem (`1609.05058` Theorem 4)**:
+for *every* `O`-completed multi-agent environment `completedJointEnv c_σ O` and *every* profile of
+`O`-completed policies `fun j => completedPolicy (c_π j) O` (including `O`-reflective Bayesian /
+Thompson agents that simulate one another), `reflectiveGrainPrior n A E O i` multiplicatively
+dominates player `i`'s exact subjective environment with positive prior weight. -/
+theorem grain_of_truth_in_reflectiveGrainPrior {n : ℕ} {A E : Type}
+    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
+    (O : Query → ℝ) (i : Fin n) (c_σ : Code) (c_π : Fin n → Code) :
+    ChronDominates (reflectiveGrainPrior n A E O i)
+      (subjEnv (completedJointEnv (n := n) (A := A) (E := E) c_σ O)
+        (fun j => completedPolicy (c_π j) O) i)
+```
+
+```lean
+/-- A chronological environment `ν` is **simultaneous-move** when the step-`(t + 1)` percept
+(the opponents' round-`(t + 1)` action profile) does not causally depend on player `i`'s
+simultaneous round-`(t + 1)` action `a`. -/
+def IsSimultaneousEnv {A E : Type*} (ν : List A → List E → ℝ≥0∞) : Prop
+```
+
+```lean
+theorem isSimultaneousEnv_opponentAsEnv {A₁ A₂ : Type*} [Fintype A₂]
+    {π₂ : List A₂ → List A₁ → ℝ≥0∞}
+    (hπ₂ : IsPolicy π₂) : IsSimultaneousEnv (opponentAsEnv π₂)
+```
+
+```lean
+/-- Mixture of simultaneous-move opponent policies `completedPolicy (ofNat Code k) O` viewed as a
+simultaneous-move Bayesian prior for Player 1. -/
+noncomputable def reflectiveOpponentPrior (A₁ A₂ : Type)
+    [Fintype A₂] [Nonempty A₂] [Fintype A₁]
+    (O : Query → ℝ) (as : List A₁) (es : List A₂) : ℝ≥0∞
+```
+
+```lean
+theorem isChronMeasure_reflectiveOpponentPrior (A₁ A₂ : Type)
+    [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) :
+    IsChronMeasure (reflectiveOpponentPrior A₁ A₂ O) where
+  nil
+```
+
+```lean
+theorem isSimultaneousEnv_reflectiveOpponentPrior (A₁ A₂ : Type)
+    [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) :
+    IsSimultaneousEnv (reflectiveOpponentPrior A₁ A₂ O)
+```
+
+```lean
+theorem reflectiveOpponentPrior_dominates {A₁ A₂ : Type}
+    [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) (M₂ : Code) :
+    ChronDominates (reflectiveOpponentPrior A₁ A₂ O)
+      (opponentAsEnv (completedPolicy M₂ O))
+```
+
+```lean
+/-- Predicted conditional probability of percept `e : E` after history `h : List (A × E)` under a
+simultaneous-move chronological distribution `ν` (evaluated at a canonical action `a₀ : A`). -/
+noncomputable def simStepCond {A E : Type} [Nonempty A]
+    (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (e : E) : ℝ
+```
+
+```lean
+/-- Expected stage-game payoff of action `a' : A` against `ν`'s predicted opponent distribution at `h`. -/
+noncomputable def stageExpectedPayoff {A E : Type} [Nonempty A] [Fintype E]
+    (u : A → E → ℝ) (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (a' : A) : ℝ
+```
+
+```lean
+/-- A causal policy `π` is **stage-game Bayesian optimal** for `(u, ξ)` when at every history `h`
+of positive `(dual ξ π)`-mass, `π`'s conditional action distribution achieves at least the stage
+expected payoff of every pure action `a' : A` under `ξ`. -/
+def IsStageBayesOptimal {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    (u : A → E → ℝ) (ξ π : List A → List E → ℝ≥0∞) : Prop
+```
+
+```lean
+/-- True stage-game regret of policy `π` against simultaneous-move environment `μ` at history `h`:
+`max_{a' : A} U_μ(a', h) - E_{a ~ π(·|h)}[U_μ(a, h)]` on positive-`(dual μ π)` histories, `0` otherwise. -/
+noncomputable def stageRegret {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞) (h : List (A × E)) : ℝ
+```
+
+```lean
+theorem stageRegret_nonneg {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
+    (u : A → E → ℝ) (μ : List A → List E → ℝ≥0∞) {π : List A → List E → ℝ≥0∞}
+    (hπ : IsPolicyMeasure π) (h : List (A × E)) :
+    0 ≤ stageRegret u μ π h
+```
+
+```lean
+/-- **Exact Simultaneous-Move `ℓ¹` Factorization**: on any history `h` with `(dual μ π h).toReal > 0`
+and `(dual ξ π h).toReal > 0`, the one-step coupled `blockL1Dist` equals `∑ e, |P_μ(e|h) - P_ξ(e|h)|`
+because `∑ a, π(a|h) = 1` factors out cleanly. -/
+theorem blockL1Dist_dual_simultaneous_eq {A E : Type}
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
+    {μ ξ π : List A → List E → ℝ≥0∞}
+    (hμ_sim : IsSimultaneousEnv μ) (hξ_sim : IsSimultaneousEnv ξ)
+    (hπ : IsPolicyMeasure π)
+    {h : List (A × E)}
+    (hμ_pos : 0 < (dual μ π h).toReal) (hξ_pos : 0 < (dual ξ π h).toReal) :
+    blockL1Dist (fun x => (dual μ π x).toReal) (fun x => (dual ξ π x).toReal) h 1 =
+      ∑ e : E, |simStepCond μ h e - simStepCond ξ h e|
+```
+
+```lean
+/-- **Kalai–Lehrer / Grain-of-Truth Cumulative Squared Regret Bound (`1609.05058` §§1, 4)**:
+In any simultaneous-move repeated game with stage payoff `|u a e| ≤ B` (`0 ≤ B`), if player `i`'s
+prior `ξ` dominates the true opponent environment `μ` (`c * μ ≤ ξ` with `0 < c`) and player `i`
+plays a stage-game Bayesian best-response policy `π`, then across *every* horizon `T : ℕ`,
+`∑_{t < T} E[stageRegret_t^2] ≤ 8 * B^2 * log (1 / c)`. -/
+theorem kalai_lehrer_repeated_game_regret_le {A E : Type}
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
+    {u : A → E → ℝ} {B : ℝ} (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
+    {μ ξ π : List A → List E → ℝ≥0∞}
+    (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
+    (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
+    (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
+    {c : ℝ} (hc : 0 < c)
+    (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
+    (T : ℕ) :
+    ∑ t ∈ Finset.range T,
+      ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2 ≤
+      8 * B ^ 2 * Real.log (1 / c)
+```
+
+```lean
+/-- **Finite `ε`-Best-Response Violation Bound Across All Horizons (`1609.05058` Theorem 1)**:
+for any `ε > 0`, the expected number of rounds `t < T` at which `stageRegret u μ π h > ε` is
+uniformly bounded by `(8 * B^2 * log (1 / c)) / ε^2` for all `T : ℕ`. -/
+theorem sum_prob_not_epsBestResponse_le {A E : Type}
+    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
+    {u : A → E → ℝ} {B : ℝ} (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
+    {μ ξ π : List A → List E → ℝ≥0∞}
+    (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
+    (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
+    (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
+    {c : ℝ} (hc : 0 < c)
+    (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
+    {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
+    ∑ t ∈ Finset.range T,
+      ∑ h ∈ (words (A × E) t).filter (fun h => ε < stageRegret u μ π h),
+        (dual μ π h).toReal ≤
+      (8 * B ^ 2 * Real.log (1 / c)) / ε ^ 2
+```
+
+```lean
+/-- **Mutual Reflective Grain-of-Truth & Simultaneous Regret Convergence (`1609.05058` Theorems 1 & 4)**:
+When two `O`-reflective agents `(M₁, M₂ : Code)` interact in any repeated simultaneous-move game
+`(u₁, u₂)` with bounded payoffs `≤ B` by playing stage-game Bayesian best responses under
+`reflectiveOpponentPrior`, *both* agents assign positive prior weight to each other's exact
+reflective policies and achieve simultaneously bounded cumulative squared regret across all time `T`. -/
+theorem reflective_grain_of_truth {A₁ A₂ : Type}
+    [Fintype A₁] [DecidableEq A₁] [Nonempty A₁]
+    [Fintype A₂] [DecidableEq A₂] [Nonempty A₂]
+    (O : Query → ℝ) (M₁ M₂ : Code)
+    {u₁ : A₁ → A₂ → ℝ} {u₂ : A₂ → A₁ → ℝ} {B : ℝ}
+    (hB0 : 0 ≤ B) (hu₁ : ∀ a₁ a₂, |u₁ a₁ a₂| ≤ B) (hu₂ : ∀ a₂ a₁, |u₂ a₂ a₁| ≤ B)
+    (hopt₁ : IsStageBayesOptimal u₁ (reflectiveOpponentPrior A₁ A₂ O) (completedPolicy M₁ O))
+    (hopt₂ : IsStageBayesOptimal u₂ (reflectiveOpponentPrior A₂ A₁ O) (completedPolicy M₂ O)) :
+    let π₁
+```
+
+```lean
+/-- **Almost-Sure Multi-Step Merging Along Play in Reflective Multi-Agent Interaction
+(`1609.05058` §3–4)**:
+In any binary-alphabet `n`-player `O`-reflective game `(c_σ, c_π)`, along
+`seqMeasure (dualSeq (subjEnv ...) (π i))`-almost every infinite interaction trajectory `z : Tape`,
+the coupled multi-step predictions of `dualSeq (reflectiveGrainPrior n Bool Bool O i) (π i)` merge
+uniformly over all horizons `k` with the true interaction trajectory. -/
+theorem ae_mergesAlong_reflective_game {n : ℕ} (O : Query → ℝ) (i : Fin n)
+    (c_σ : Code) (c_π : Fin n → Code) :
+    let μ_i
+```
+
+
 ## `SOA/Agency/JointAIXI.lean`
 
 ```lean
@@ -2332,15 +2904,6 @@ def pdReward (as es : List Bool) : ℝ
 ```
 
 ```lean
-/-- **Twin Prisoner's Dilemma Separation (`2511.22226` Example 3.15 & §3.6–4)**:
-Consider two agent-environment hypotheses indexed by `Bool` (`true` = cooperating twin `(ν_C, π_C)`,
-`false` = defecting twin `(ν_D, π_D)`), both with uniform `(1/2, 1/2)` marginals:
-* Under the **coupled embedded prior** `ρ_coupled = 2⁻¹ * dualSeq ν_C π_C + 2⁻¹ * dualSeq ν_D π_D`
-  encoding functional similarity (`a_ego = a_twin`), embedded Joint AIXI `optPolicy (env ρ_coupled)`
-  cooperates (`[true]`) and achieves mutual-cooperation return `2` against its twin `echoEnv`.
-* Under the **decoupled prior** `decoupledUniverse` with the *exact same* `(1/2, 1/2)` environment
-  and policy marginals, `optPolicy (env ρ_dec)` defects (`[false]`) and achieves only the Nash
-  defection return `1 < 2` against `echoEnv`. -/
 theorem twin_prisoners_dilemma_separation :
     let ν : Bool → List Bool → List Bool → ℝ≥0∞
 ```
@@ -2398,162 +2961,75 @@ theorem jointAIXI_embeddedness_witness :
 ```
 
 
+## `SOA/Agency/Nash.lean`
+
+```lean
+/-- A finite `n`-player normal-form game with pure strategy sets `Act i` and payoffs `payoff a i`. -/
+structure FiniteGame (n : ℕ) (Act : Fin n → Type*) where
+  payoff : (∀ i : Fin n, Act i) → Fin n → ℝ
+```
+
+```lean
+/-- A mixed-strategy profile `σ` assigns a probability distribution on `Act i` to each player `i`. -/
+def IsMixedProfile {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
+    (σ : ∀ i : Fin n, Act i → ℝ) : Prop
+```
+
+```lean
+/-- Expected payoff `u_i(σ)` of player `i` under independent mixed-strategy profile `σ`. -/
+noncomputable def expectedPayoff {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
+    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) : ℝ
+```
+
+```lean
+/-- Expected payoff `u_i(a_i, σ_{-i})` when player `i` unilaterally deviates to pure action `a_i`. -/
+noncomputable def unilateralPayoff {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
+    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) (a_i : Act i) : ℝ
+```
+
+```lean
+theorem unilateralPayoff_eq_sum_erase {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
+    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) (a_i : Act i) :
+    letI : DecidableEq (Act i)
+```
+
+```lean
+theorem expectedPayoff_eq_sum_unilateral {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
+    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) :
+    expectedPayoff G σ i = ∑ a_i : Act i, σ i a_i * unilateralPayoff G σ i a_i
+```
+
+```lean
+/-- **Nash Equilibrium** of a finite `n`-player game: a mixed profile `σ` in which no player `i` can
+strictly improve expected payoff by unilaterally deviating to any pure action `a_i : Act i`. -/
+def IsNashEquilibrium {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
+    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) : Prop
+```
+
+```lean
+/-- Characterization of Nash equilibrium against arbitrary mixed deviations `τ_i`. -/
+theorem isNashEquilibrium_iff_mixed {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
+    (G : FiniteGame n Act) {σ : ∀ i : Fin n, Act i → ℝ} (hσ : IsMixedProfile σ) :
+    IsNashEquilibrium G σ ↔
+      ∀ (i : Fin n) (τ_i : Act i → ℝ),
+        (∀ a, 0 ≤ τ_i a) → ∑ a, τ_i a = 1 →
+        expectedPayoff G (Function.update σ i τ_i) i ≤ expectedPayoff G σ i
+```
+
+```lean
+/-- **Nash's Theorem (`exists_nashEquilibrium`, Nash 1951)**: every finite `n`-player game with
+nonempty action sets admits a mixed-strategy Nash equilibrium, proved directly from our
+combinatorial Kuhn–Brouwer theorem (`exists_fixedPoint_pi_icc` + `cubeToSimplex_retract`). -/
+theorem exists_nashEquilibrium {n : ℕ} {Act : Fin n → Type*}
+    [∀ i, Fintype (Act i)] [∀ i, Nonempty (Act i)] (G : FiniteGame n Act) :
+    ∃ σ : ∀ i : Fin n, Act i → ℝ, IsNashEquilibrium G σ
+```
+
+
 ## `SOA/Agency/Reflective.lean`
 
-```lean
-/-- A finite set admitting a fixed-point-free involution has even cardinality. -/
-theorem even_card_of_involution {α : Type*} [DecidableEq α] (s : Finset α) (f : α → α)
-    (hmem : ∀ x ∈ s, f x ∈ s) (hinv : ∀ x ∈ s, f (f x) = x) (hne : ∀ x ∈ s, f x ≠ x) :
-    Even s.card
-```
 
-```lean
-/-- Index `k : Fin (m + 1)` is a door of `g : Fin (m + 1) → Fin (m + 1)` when the `m` values
-`g (k.succAbove r)` cover `{0, …, m - 1}` (`Set.range Fin.castSucc`). -/
-def IsLocalDoor {m : ℕ} (g : Fin (m + 1) → Fin (m + 1)) (k : Fin (m + 1)) : Prop
-```
-
-```lean
-/-- If `g : Fin (m + 1) → Fin (m + 1)` is surjective, it has a unique door. -/
-theorem card_localDoor_eq_one_of_surjective {m : ℕ} {g : Fin (m + 1) → Fin (m + 1)}
-    (hsurj : Function.Surjective g) :
-    (Finset.univ.filter (IsLocalDoor g)).card = 1
-```
-
-```lean
-/-- If `g : Fin (m + 1) → Fin (m + 1)` is not surjective, its number of doors is even. -/
-theorem even_card_localDoor_of_not_surjective {m : ℕ} {g : Fin (m + 1) → Fin (m + 1)}
-    (hnsurj : ¬ Function.Surjective g) :
-    Even (Finset.univ.filter (IsLocalDoor g)).card
-```
-
-```lean
-/-- A Kuhn `m`-simplex in `{0, …, N}^m` (`Fin m → Fin (N + 1)`). -/
-abbrev KuhnSimplex (m N : ℕ)
-```
-
-```lean
-/-- The `k`-th vertex (`k : Fin (m + 1)`) of a Kuhn `m`-simplex `(base, σ)`. -/
-def kuhnVert {m N : ℕ} (s : KuhnSimplex m N) (k : Fin (m + 1)) (i : Fin m) : Fin (N + 1)
-```
-
-```lean
-/-- Cubical Kuhn boundary conditions on a grid labeling `L`. -/
-structure IsKuhnLabeling {m : ℕ} (N : ℕ) (L : (Fin m → Fin (N + 1)) → Fin (m + 1)) : Prop where
-  zero_face : ∀ (v : Fin m → Fin (N + 1)) (i : Fin m), (v i).val = 0 → L v ≠ i.castSucc
-  last_face : ∀ (v : Fin m → Fin (N + 1)) (i : Fin m), (v i).val = N → L v ≤ i.castSucc
-```
-
-```lean
-/-- A Kuhn `m`-simplex is panchromatic when its `m + 1` vertices carry all `m + 1` colors. -/
-def IsPanchromatic {m N : ℕ} (L : (Fin m → Fin (N + 1)) → Fin (m + 1))
-    (s : KuhnSimplex m N) : Prop
-```
-
-```lean
-/-- A pair `(s, k)` is a global Kuhn door when `k` is a local door of `j ↦ L (kuhnVert s j)`. -/
-def IsKuhnDoor {m N : ℕ} (L : (Fin m → Fin (N + 1)) → Fin (m + 1))
-    (p : KuhnSimplex m N × Fin (m + 1)) : Prop
-```
-
-```lean
-/-- Whether `(s, k)` in dimension `m' + 1` is an interior facet. -/
-def IsInteriorFacet {m' N : ℕ} (p : KuhnSimplex (m' + 1) N × Fin (m' + 2)) : Prop
-```
-
-```lean
-/-- Total forward shift across facet `k = 0` (`N ≥ 1`), clamping at `N - 1`. -/
-def shiftFwd {m' N : ℕ} (hN : 1 ≤ N) (s : KuhnSimplex (m' + 1) N) : KuhnSimplex (m' + 1) N
-```
-
-```lean
-/-- Total backward shift across facet `k = last`. -/
-def shiftBwd {m' N : ℕ} (s : KuhnSimplex (m' + 1) N) : KuhnSimplex (m' + 1) N
-```
-
-```lean
-/-- Involution pairing interior facets `(s, k)` in dimension `m' + 1`. -/
-def kuhnNeighbor {m' N : ℕ} (hN : 1 ≤ N) (p : KuhnSimplex (m' + 1) N × Fin (m' + 2)) :
-    KuhnSimplex (m' + 1) N × Fin (m' + 2)
-```
-
-```lean
-/-- Restriction of a `(m' + 1)`-dimensional Kuhn labeling `L` to the top face `v (last m') = N`. -/
-def restrictKuhnLabeling {m' N : ℕ} {L : (Fin (m' + 1) → Fin (N + 1)) → Fin (m' + 2)}
-    (hL : IsKuhnLabeling N L) (w : Fin m' → Fin (N + 1)) : Fin (m' + 1)
-```
-
-```lean
-/-- Embed a permutation of `Fin m'` into `Equiv.Perm (Fin (m' + 1))` sending `0 ↦ Fin.last m'`
-and `r.succ ↦ (σ₀ r).castSucc`. -/
-def liftPermTop {m' : ℕ} (σ₀ : Equiv.Perm (Fin m')) : Equiv.Perm (Fin (m' + 1)) where
-  toFun
-```
-
-```lean
-/-- **Cubical Kuhn–Sperner Parity Theorem**: for every `N ≥ 1` and every Kuhn-admissible labeling
-`L` on `Fin m → Fin (N + 1)`, the number of panchromatic Kuhn `m`-simplices is odd. -/
-theorem odd_card_panchromatic_kuhnSimplex {N : ℕ} (hN : 1 ≤ N) :
-    ∀ (m : ℕ) (L : (Fin m → Fin (N + 1)) → Fin (m + 1)),
-      IsKuhnLabeling N L → Odd (Finset.univ.filter (IsPanchromatic L)).card
-  | 0, L, _ => by
-    have hpan : ∀ s : KuhnSimplex 0 N, IsPanchromatic L s
-```
-
-```lean
-/-- **Cubical Kuhn–Sperner Lemma**: every Kuhn-admissible labeling on `Fin m → Fin (N + 1)`
-(`N ≥ 1`) admits at least one panchromatic Kuhn `m`-simplex. -/
-theorem exists_panchromatic_kuhnSimplex {m N : ℕ} (hN : 1 ≤ N)
-    {L : (Fin m → Fin (N + 1)) → Fin (m + 1)} (hL : IsKuhnLabeling N L) :
-    ∃ s : KuhnSimplex m N, IsPanchromatic L s
-```
-
-```lean
-/-- Embed a grid point `v : Fin m → Fin (N + 1)` (`N ≥ 1`) into `[0, 1]^m` via `v i / N`. -/
-noncomputable def gridToCube {m N : ℕ} (hN : 1 ≤ N) (v : Fin m → Fin (N + 1)) :
-    Fin m → Set.Icc (0 : ℝ) 1
-```
-
-```lean
-/-- **`m`-Dimensional Brouwer Fixed-Point Theorem on `[0, 1]^m`**, proved unconditionally from
-combinatorial Kuhn–Sperner and sequential compactness of `[0, 1]^m`. -/
-theorem exists_fixedPoint_iccCube {m : ℕ}
-    (f : (Fin m → Set.Icc (0 : ℝ) 1) → (Fin m → Set.Icc (0 : ℝ) 1))
-    (hf : Continuous f) :
-    ∃ x : Fin m → Set.Icc (0 : ℝ) 1, f x = x
-```
-
-```lean
-/-- **Brouwer Fixed-Point Theorem on `(ι → Set.Icc (0 : ℝ) 1)`** for any finite index type `ι`. -/
-theorem exists_fixedPoint_pi_icc {ι : Type*} [Fintype ι]
-    (f : (ι → Set.Icc (0 : ℝ) 1) → (ι → Set.Icc (0 : ℝ) 1))
-    (hf : Continuous f) :
-    ∃ x : ι → Set.Icc (0 : ℝ) 1, f x = x
-```
-
-```lean
-/-- Continuous retraction from the unit cube `α → Set.Icc (0 : ℝ) 1` onto the probability simplex
-`{ p | ∑ a, (p a : ℝ) = 1 }` with distinguished coordinate `a₀ : α`. -/
-noncomputable def cubeToSimplex {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α)
-    (x : α → Set.Icc (0 : ℝ) 1) : α → Set.Icc (0 : ℝ) 1
-```
-
-```lean
-theorem continuous_cubeToSimplex {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α) :
-    Continuous (cubeToSimplex a₀)
-```
-
-```lean
-theorem sum_cubeToSimplex {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α)
-    (x : α → Set.Icc (0 : ℝ) 1) :
-    ∑ a : α, (cubeToSimplex a₀ x a : ℝ) = 1
-```
-
-```lean
-theorem cubeToSimplex_retract {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α)
-    {p : α → Set.Icc (0 : ℝ) 1} (hp : ∑ a : α, (p a : ℝ) = 1) :
-    cubeToSimplex a₀ p = p
-```
+## `SOA/Agency/ReflectiveOracle.lean`
 
 ```lean
 /-- Nonnegative rational threshold `num / (den + 1)` represented as `ℕ × ℕ` so that `Query`
@@ -3209,6 +3685,25 @@ noncomputable def completedChronEnv {A E : Type} [Primcodable A] [Fintype E] [No
 ```
 
 ```lean
+theorem completedChronEnvFrom_append_singleton {A E : Type} [Primcodable A] [Fintype E]
+    [Nonempty E] (M : Code) (O : Query → ℝ) :
+    ∀ (preA : List A) (preE : List E) (as : List A) (es : List E),
+      as.length = es.length → ∀ (a : A) (e : E),
+      completedChronEnvFrom M O preA preE (as ++ [a]) (es ++ [e]) =
+        completedChronEnvFrom M O preA preE as es *
+          ENNReal.ofReal
+            (stickBreak
+              (fun k => completedProb M
+                (encode (preA ++ as,
+                  (preE ++ es).map (fun y => (Fintype.equivFin E y).val), a, k)) O)
+              (Fintype.equivFin E e))
+  | preA, preE, [], [], _, a, e => by simp [completedChronEnvFrom]
+  | preA, preE, a₀ :: as, e₀ :: es, hlen, a, e => by
+    simp only [List.length_cons] at hlen
+    have ih
+```
+
+```lean
 theorem isChronMeasure_completedChronEnv {A E : Type} [Primcodable A] [Fintype E] [Nonempty E]
     (M : Code) (O : Query → ℝ) :
     IsChronMeasure (completedChronEnv (A := A) (E := E) M O) where
@@ -3346,637 +3841,6 @@ theorem sum_expectedSqIntervalDist_le {ξ μ l u : List Bool → ℝ}
     2 * ∑ t ∈ Finset.range N,
       ∑ x ∈ words Bool t, μ x * intervalDist (ξ (x ++ [true]) / ξ x) (l x) (u x) ^ 2 ≤
       Real.log (1 / c)
-```
-
-```lean
-/-- Viewing an opponent's causal policy `π₂ : List A₂ → List A₁ → ℝ≥0∞` in a simultaneous-move
-repeated game as a chronological environment for Player 1 (`List A₁ → List A₂ → ℝ≥0∞`). -/
-def opponentAsEnv {A₁ A₂ : Type*} (π₂ : List A₂ → List A₁ → ℝ≥0∞)
-    (as : List A₁) (es : List A₂) : ℝ≥0∞
-```
-
-```lean
-theorem isChronMeasure_opponentAsEnv {A₁ A₂ : Type*} [Fintype A₂]
-    {π₂ : List A₂ → List A₁ → ℝ≥0∞} (hπ₂ : IsPolicyMeasure π₂) :
-    IsChronMeasure (opponentAsEnv π₂) where
-  nil
-```
-
-```lean
-/-- Player 1's `[0, 1]`-normalized Matching Pennies payoff (`1` when matching, `0` when mismatching). -/
-def mpPayoff₁ (a₁ a₂ : Bool) : ℝ
-```
-
-```lean
-/-- Player 2's `[0, 1]`-normalized Matching Pennies payoff (`1` when mismatching, `0` when matching). -/
-def mpPayoff₂ (a₁ a₂ : Bool) : ℝ
-```
-
-```lean
-theorem mpPayoff_add_eq_one (a₁ a₂ : Bool) : mpPayoff₁ a₁ a₂ + mpPayoff₂ a₁ a₂ = 1
-```
-
-```lean
-/-- **Pure-Strategy Matching Pennies Obstruction**: no deterministic pure action profile `(a₁, a₂)`
-is a mutual best response in Matching Pennies. -/
-theorem no_pure_matching_pennies_nash :
-    ¬ ∃ a₁ a₂ : Bool,
-      (∀ a₁' : Bool, mpPayoff₁ a₁' a₂ ≤ mpPayoff₁ a₁ a₂) ∧
-      (∀ a₂' : Bool, mpPayoff₂ a₁ a₂' ≤ mpPayoff₂ a₁ a₂)
-```
-
-```lean
-/-- **Unique Mixed Nash Equilibrium of Matching Pennies**: for `(p, q) ∈ [0, 1]^2` (probabilities
-of playing `true`), `(p, q)` is a mixed Nash equilibrium if and only if `p = 1 / 2 ∧ q = 1 / 2`. -/
-theorem matching_pennies_mixed_nash_iff {p q : ℝ}
-    (hp : p ∈ Set.Icc (0 : ℝ) 1) (hq : q ∈ Set.Icc (0 : ℝ) 1) :
-    ((∀ p' ∈ Set.Icc (0 : ℝ) 1,
-        p' * q + (1 - p') * (1 - q) ≤ p * q + (1 - p) * (1 - q)) ∧
-      (∀ q' ∈ Set.Icc (0 : ℝ) 1,
-        p * (1 - q') + (1 - p) * q' ≤ p * (1 - q) + (1 - p) * q)) ↔
-      p = 1 / 2 ∧ q = 1 / 2
-```
-
-```lean
-/-- **Computable Best-Response Diagonalization (`1508.04145` §1)**: for any total computable
-Player-2 responder `br₂ : Code → Bool` that inspects Player 1's source code `c₁ : Code`, Kleene's
-Second Recursion Theorem produces a halting deterministic Player-1 machine `c₁` that simulates
-`br₂ c₁` and plays the matching action, forcing `br₂ c₁` to suffer strict regret (`0 < 1`). -/
-theorem no_computable_matching_pennies_best_responder {br₂ : Code → Bool}
-    (hbr₂ : Computable br₂) :
-    ∃ (c₁ : Code) (a₁ : Bool),
-      Code.eval c₁ 0 = Part.some (encode a₁) ∧
-      mpPayoff₂ a₁ (br₂ c₁) < mpPayoff₂ a₁ (!(br₂ c₁))
-```
-
-```lean
-/-- **Symmetric Computable Grain-of-Truth Impossibility (`1609.05058` §1)**: there is no pair of
-computable predictors `(pred₁, pred₂ : Code → Bool)` and halting deterministic machines `(c₁, c₂)`
-that accurately predict each other and play best responses in Matching Pennies. -/
-theorem no_computable_symmetric_grain_of_truth :
-    ¬ ∃ (pred₁ pred₂ : Code → Bool) (c₁ c₂ : Code) (a₁ a₂ : Bool),
-      Code.eval c₁ 0 = Part.some (encode a₁) ∧
-      Code.eval c₂ 0 = Part.some (encode a₂) ∧
-      pred₁ c₁ = a₁ ∧ pred₂ c₂ = a₂ ∧
-      (∀ a₁' : Bool, mpPayoff₁ a₁' (pred₂ c₂) ≤ mpPayoff₁ a₁ (pred₂ c₂)) ∧
-      (∀ a₂' : Bool, mpPayoff₂ (pred₁ c₁) a₂' ≤ mpPayoff₂ (pred₁ c₁) a₂)
-```
-
-```lean
-/-- Deterministic trajectory cumulative return from `(as₁, as₂)` over `k` rounds when Player 1 uses
-`act₁` and Player 2 uses `act₂`. -/
-def detGameReturn {A₁ A₂ : Type} (γ : ℕ → ℝ) (r : List A₁ → List A₂ → ℝ)
-    (act₁ : List A₁ → List A₂ → A₁) (act₂ : List A₂ → List A₁ → A₂) :
-    List A₁ → List A₂ → ℕ → ℝ
-  | _, _, 0 => 0
-  | as₁, as₂, k + 1 =>
-    let a₁
-```
-
-```lean
-/-- Step reward for Player 1 in repeated Matching Pennies. -/
-def mpStepReward₁ (as₁ es₁ : List Bool) : ℝ
-```
-
-```lean
-/-- Step reward for Player 2 in repeated Matching Pennies (where `as₂` are Player 2's actions and
-`es₂` are Player 1's observed actions). -/
-def mpStepReward₂ (as₂ es₂ : List Bool) : ℝ
-```
-
-```lean
-/-- **Repeated Deterministic Matching Pennies Impossibility**: for any horizon `T ≥ 1` and discount
-`γ` with `0 < γ 1` and `∀ t, 0 ≤ γ t`, no pair `(act₁, act₂)` of deterministic causal policies can
-simultaneously achieve Bellman-optimal `policyValue` against each other's induced chronological
-environment. -/
-theorem no_deterministic_repeated_matching_pennies_equilibrium
-    {T : ℕ} (hT : 1 ≤ T) {γ : ℕ → ℝ} (hγ1 : 0 < γ 1) (hγ_nn : ∀ t, 0 ≤ γ t)
-    (act₁ act₂ : List Bool → List Bool → Bool) :
-    ¬ (policyValue (opponentAsEnv (detPolicy act₂)) γ mpStepReward₁ T (detPolicy act₁) =
-        policyValue (opponentAsEnv (detPolicy act₂)) γ mpStepReward₁ T
-          (optPolicy (opponentAsEnv (detPolicy act₂)) γ mpStepReward₁ T) ∧
-      policyValue (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T (detPolicy act₂) =
-        policyValue (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T
-          (optPolicy (opponentAsEnv (detPolicy act₁)) γ mpStepReward₂ T))
-```
-
-```lean
-/-- A finite `n`-player normal-form game with pure strategy sets `Act i` and payoffs `payoff a i`. -/
-structure FiniteGame (n : ℕ) (Act : Fin n → Type*) where
-  payoff : (∀ i : Fin n, Act i) → Fin n → ℝ
-```
-
-```lean
-/-- A mixed-strategy profile `σ` assigns a probability distribution on `Act i` to each player `i`. -/
-def IsMixedProfile {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (σ : ∀ i : Fin n, Act i → ℝ) : Prop
-```
-
-```lean
-/-- Expected payoff `u_i(σ)` of player `i` under independent mixed-strategy profile `σ`. -/
-noncomputable def expectedPayoff {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) : ℝ
-```
-
-```lean
-/-- Expected payoff `u_i(a_i, σ_{-i})` when player `i` unilaterally deviates to pure action `a_i`. -/
-noncomputable def unilateralPayoff {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) (a_i : Act i) : ℝ
-```
-
-```lean
-theorem unilateralPayoff_eq_sum_erase {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) (a_i : Act i) :
-    letI : DecidableEq (Act i)
-```
-
-```lean
-theorem expectedPayoff_eq_sum_unilateral {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) (i : Fin n) :
-    expectedPayoff G σ i = ∑ a_i : Act i, σ i a_i * unilateralPayoff G σ i a_i
-```
-
-```lean
-/-- **Nash Equilibrium** of a finite `n`-player game: a mixed profile `σ` in which no player `i` can
-strictly improve expected payoff by unilaterally deviating to any pure action `a_i : Act i`. -/
-def IsNashEquilibrium {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (G : FiniteGame n Act) (σ : ∀ i : Fin n, Act i → ℝ) : Prop
-```
-
-```lean
-/-- Characterization of Nash equilibrium against arbitrary mixed deviations `τ_i`. -/
-theorem isNashEquilibrium_iff_mixed {n : ℕ} {Act : Fin n → Type*} [∀ i, Fintype (Act i)]
-    (G : FiniteGame n Act) {σ : ∀ i : Fin n, Act i → ℝ} (hσ : IsMixedProfile σ) :
-    IsNashEquilibrium G σ ↔
-      ∀ (i : Fin n) (τ_i : Act i → ℝ),
-        (∀ a, 0 ≤ τ_i a) → ∑ a, τ_i a = 1 →
-        expectedPayoff G (Function.update σ i τ_i) i ≤ expectedPayoff G σ i
-```
-
-```lean
-/-- **Nash's Theorem (`exists_nashEquilibrium`, Nash 1951)**: every finite `n`-player game with
-nonempty action sets admits a mixed-strategy Nash equilibrium, proved directly from our
-combinatorial Kuhn–Brouwer theorem (`exists_fixedPoint_pi_icc` + `cubeToSimplex_retract`). -/
-theorem exists_nashEquilibrium {n : ℕ} {Act : Fin n → Type*}
-    [∀ i, Fintype (Act i)] [∀ i, Nonempty (Act i)] (G : FiniteGame n Act) :
-    ∃ σ : ∀ i : Fin n, Act i → ℝ, IsNashEquilibrium G σ
-```
-
-```lean
-/-- Exact rational coin threshold `(threshVal r₁ - threshVal r₀ + 1) / 2` for `r₁, r₀ : RatThresh`
-in `[0, 1]` (`1508.04145` §§3–4). -/
-def payoffDiffThresh (r₁ r₀ : RatThresh) : RatThresh
-```
-
-```lean
-theorem threshVal_payoffDiffThresh {r₁ r₀ : RatThresh}
-    (hr₁ : r₁.1 ≤ r₁.2 + 1) (hr₀ : r₀.1 ≤ r₀.2 + 1) :
-    threshVal (payoffDiffThresh r₁ r₀) = (threshVal r₁ - threshVal r₀ + 1) / 2 ∧
-    threshVal (payoffDiffThresh r₁ r₀) ∈ Set.Icc (0 : ℝ) 1
-```
-
-```lean
-/-- **Reflective Causal Decision Theory Optimality (`1508.04145` Theorem 3.1)**:
-Suppose a binary-action agent evaluates causal outcomes via two halting oracle machines `W₁, W₀`
-(representing expected utilities `P(W₁^O(0) = 1), P(W₀^O(0) = 1) ∈ [0, 1]` of actions `true` and
-`false`), constructs an evaluator `E` with `acceptProb E 0 O = (P(W₁^O = 1) - P(W₀^O = 1) + 1) / 2`
-and `acceptProb E 0 O + rejectProb E 0 O = 1`, and chooses `true` with probability
-`p = O (E, 0, halfThresh)`. Under any oracle reflective on `{(E, 0, halfThresh)}`, `p` maximizes
-causal expected utility `q * u₁ + (1 - q) * u₀` over all `q ∈ [0, 1]`. -/
-theorem reflective_cdt_optimal {E : Code} {O : Query → ℝ} {u₁ u₀ : ℝ}
-    (hO : IsReflectiveOracleOn {(E, 0, halfThresh)} O)
-    (hacc : acceptProb E 0 O = (u₁ - u₀ + 1) / 2)
-    (hhalts : acceptProb E 0 O + rejectProb E 0 O = 1) :
-    let p
-```
-
-```lean
-/-- Step specification of player `i_val`'s evaluator machine `E_i` in an `n`-player `[0, 1]`
-rational normal-form game `u : (Fin n → Bool) → Fin n → RatThresh` (`1508.04145` §4):
-* For `trace.length = t < n`: queries `(Code.curry c t, 0, halfThresh)` when `t ≠ i_val` and flips a
-  dummy fair coin `halfThresh` when `t = i_val`;
-* At `trace.length = n`: flips `payoffDiffThresh (u (update a i true) i) (u (update a i false) i)`;
-* At `trace.length > n`: halts and outputs `trace[n]`. -/
-def gamePlayerCmd (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh)
-    (c : Code) (i_val : ℕ) (trace : List Bool) : OracleCmd
-```
-
-```lean
-theorem computable_gamePlayerStep (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) :
-    Computable₂ fun (c : Code) (m : ℕ) =>
-      let iv
-```
-
-```lean
-/-- Mutually Kleene-quined master game code via `Nat.Partrec.Code.fixed_point₂`. -/
-theorem exists_reflectiveGameMaster (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) :
-    ∃ c : Code, ∀ (i : Fin n) (trace : List Bool),
-      Code.eval (Code.curry c i.val) (encode ((0 : ℕ), trace)) =
-        Part.some (encode (gamePlayerCmd n u c i.val trace))
-```
-
-```lean
-/-- **Fallenstein–Taylor Reflective Player Programs (`reflectiveGamePlayer n u i : Code`)**:
-player `i`'s embedded evaluator program `E_i` in the `n`-player `[0, 1]` rational game `u`. -/
-noncomputable def reflectiveGameMaster (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) : Code
-```
-
-```lean
-noncomputable def reflectiveGamePlayer (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh)
-    (i : Fin n) : Code
-```
-
-```lean
-/-- Real-valued `FiniteGame` induced by a rational-threshold payoff table `u`. -/
-noncomputable def ratThreshGame (n : ℕ) (u : (Fin n → Bool) → Fin n → RatThresh) :
-    FiniteGame n (fun _ => Bool) where
-  payoff a i
-```
-
-```lean
-/-- Exact expected-utility acceptance formula for `reflectiveGamePlayer n u i` (`1508.04145` §4):
-for any oracle `O` valued in `[0, 1]`, letting `σ j b := if b then O (E j, 0, halfThresh) else ...`,
-`acceptProb (reflectiveGamePlayer n u i) 0 O = (u_i(true, σ_{-i}) - u_i(false, σ_{-i}) + 1) / 2`
-and `acceptProb + rejectProb = 1`. -/
-theorem reflectiveGamePlayer_accept_reject {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
-    {O : Query → ℝ}
-    (hO : ∀ j : Fin n, O (reflectiveGamePlayer n u j, 0, halfThresh) ∈ Set.Icc (0 : ℝ) 1)
-    (i : Fin n) :
-    let σ : Fin n → Bool → ℝ
-```
-
-```lean
-/-- **Fallenstein–Taylor Embedded Reflective Nash Theorem (`1508.04145` Theorem 4.1)**:
-In any `n`-player `[0, 1]` rational normal-form game `u`, an oracle `O` valued in `[0, 1]` is
-reflective on the finite set of player queries `{(reflectiveGamePlayer n u i, 0, halfThresh) | i}`
-**if and only if** the induced mixed-strategy profile
-`σ i b = if b then O (E_i, 0, 1/2) else 1 - O (E_i, 0, 1/2)` is a Nash equilibrium of `ratThreshGame n u`. -/
-theorem reflective_agents_play_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1)
-    {O : Query → ℝ} (hO_mem : ∀ q, O q ∈ Set.Icc (0 : ℝ) 1) :
-    let R : Set Query
-```
-
-```lean
-/-- **Existence of Reflective Nash Equilibrium (`1508.04145` Theorem 4.1 + Theorem 2.1)**:
-there exists a globally reflective oracle `O` under which the mutually quined programs
-`reflectiveGamePlayer n u` play an exact Nash equilibrium of `ratThreshGame n u` (and in fact
-*every* reflective oracle `O` induces a Nash equilibrium). -/
-theorem exists_reflective_nash {n : ℕ} {u : (Fin n → Bool) → Fin n → RatThresh}
-    (hu : ∀ a i, (u a i).1 ≤ (u a i).2 + 1) :
-    ∃ O : Query → ℝ, IsReflectiveOracle O ∧
-      IsNashEquilibrium (ratThreshGame n u)
-        (fun i b =>
-          if b then O (reflectiveGamePlayer n u i, 0, halfThresh)
-          else 1 - O (reflectiveGamePlayer n u i, 0, halfThresh))
-```
-
-```lean
-/-- Rational `[0, 1]` Matching Pennies payoff table for `n = 2`. -/
-def mpRatThresh (a : Fin 2 → Bool) (i : Fin 2) : RatThresh
-```
-
-```lean
-/-- **Reflective Resolution of Matching Pennies (`1508.04145` §1, §4)**: when two Fallenstein–Taylor
-reflective agents play Matching Pennies by mutually querying each other through *any* reflective
-oracle `O`, both players are forced to randomize `50 / 50` (`O (E_0, 0, 1/2) = 1/2` and
-`O (E_1, 0, 1/2) = 1/2`). -/
-theorem reflective_matching_pennies_eq_half {O : Query → ℝ} (hO : IsReflectiveOracle O) :
-    O (reflectiveGamePlayer 2 mpRatThresh 0, 0, halfThresh) = 1 / 2 ∧
-    O (reflectiveGamePlayer 2 mpRatThresh 1, 0, halfThresh) = 1 / 2
-```
-
-```lean
-/-- Auxiliary `O`-completed causal policy evaluator from prefix `preA` against full percept list
-`fullE` (`1609.05058` §3.1–3.2). Both actions and percepts are indexed via `Fintype.equivFin` so
-no `Primcodable` hypothesis on `A` or `E` is needed. -/
-noncomputable def completedPolicyFrom {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
-    (M : Code) (O : Query → ℝ) : List A → List E → List A → ℝ≥0∞
-  | _, _, [] => 1
-  | preA, fullE, a :: as =>
-    ENNReal.ofReal
-      (stickBreak
-        (fun k => completedProb M
-          (encode (preA.map (fun x => (Fintype.equivFin A x).val),
-            (fullE.take preA.length).map (fun y => (Fintype.equivFin E y).val), k)) O)
-        (Fintype.equivFin A a)) *
-      completedPolicyFrom M O (preA ++ [a]) fullE as
-```
-
-```lean
-/-- **Reflectively Completed Causal Policy (`completedPolicy M O`, `1609.05058` §3.2)**:
-converts any probabilistic oracle machine `M : Code` into a proper `IsPolicyMeasure` over `(A, E)`. -/
-noncomputable def completedPolicy {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
-    (M : Code) (O : Query → ℝ) (as : List A) (es : List E) : ℝ≥0∞
-```
-
-```lean
-theorem isPolicyMeasure_completedPolicy {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
-    (M : Code) (O : Query → ℝ) :
-    IsPolicyMeasure (completedPolicy (A := A) (E := E) M O) where
-  nil
-```
-
-```lean
-/-- Two oracle machines whose step evaluations `Code.eval M (encode (x, trace))` agree on every
-transcript `trace` induce identical asymptotic `acceptProb` and `rejectProb`. -/
-theorem acceptProb_rejectProb_eq_of_eval_eq {M₁ M₂ : Code} {x₁ x₂ : ℕ}
-    (heq : ∀ trace : List Bool, Code.eval M₁ (encode (x₁, trace)) =
-      Code.eval M₂ (encode (x₂, trace)))
-    (O : Query → ℝ) :
-    acceptProb M₁ x₁ O = acceptProb M₂ x₂ O ∧
-    rejectProb M₁ x₁ O = rejectProb M₂ x₂ O
-```
-
-```lean
-/-- **Grain of Truth Directly Inside `reflectiveChronM` (`grain_of_truth_in_reflectiveM`,
-`1609.05058` Theorem 4 for 2-player simultaneous games)**:
-For any reflective oracle `O` and any halting `O`-oracle opponent machine `M₂ : Code`, the
-unmodified universal reflective chronological prior `reflectiveChronM A₁ A₂ O` from Section 3
-realizes `opponentAsEnv (completedPolicy M₂ O)` as an exact `completedChronEnv M_env O` component
-and multiplicatively dominates it with positive weight `2^{-(encode M_env + 1)} > 0`. -/
-theorem grain_of_truth_in_reflectiveM {A₁ A₂ : Type}
-    [Primcodable A₁] [Fintype A₁] [Nonempty A₁] [Fintype A₂] [Nonempty A₂]
-    {O : Query → ℝ} (hO : IsReflectiveOracle O)
-    (M₂ : Code) (hhalts : ∀ y : ℕ, acceptProb M₂ y O + rejectProb M₂ y O = 1) :
-    (∃ M_env : Code,
-      opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O) =
-        completedChronEnv (A := A₁) (E := A₂) M_env O) ∧
-    ChronDominates (reflectiveChronM A₁ A₂ O)
-      (opponentAsEnv (completedPolicy (A := A₂) (E := A₁) M₂ O))
-```
-
-```lean
-/-- Independent `n`-player joint policy `∏_{j : Fin n} π_j(jas_j ‖ jes_j)` (`1609.05058` §3.1). -/
-noncomputable def jointPolicy {n : ℕ} {A E : Type}
-    (π : Fin n → List A → List E → ℝ≥0∞)
-    (jas : List (Fin n → A)) (jes : List (Fin n → E)) : ℝ≥0∞
-```
-
-```lean
-theorem isPolicyMeasure_jointPolicy {n : ℕ} {A E : Type} [Fintype A]
-    {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) :
-    IsPolicyMeasure (jointPolicy π) where
-  nil
-```
-
-```lean
-/-- **Player `i`'s Subjective Chronological Environment `subjEnv σ π i`** (`1609.05058` eq. (2)):
-marginalizes the multi-agent environment `σ` against the other players' policies `π_{-i}` over all
-joint action/percept histories consistent with `(as_i, es_i)`. -/
-noncomputable def subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
-    (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
-    (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n)
-    (as_i : List A) (es_i : List E) : ℝ≥0∞
-```
-
-```lean
-/-- **`subjEnv σ π i` is a proper `IsChronMeasure`** (`1609.05058` §3.1): causal percept
-invariance of `π_{-i}` and chronological additivity of `σ` make `subjEnv σ π i` causal in `as_i`. -/
-theorem isChronMeasure_subjEnv {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
-    {σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞} (hσ : IsChronMeasure σ)
-    {π : Fin n → List A → List E → ℝ≥0∞} (hπ : ∀ j, IsPolicyMeasure (π j)) (i : Fin n) :
-    IsChronMeasure (subjEnv σ π i) where
-  nil
-```
-
-```lean
-/-- **Coupled Trajectory Marginal Identity (`1609.05058` §3.1)**:
-coupling player `i`'s subjective environment `subjEnv σ π i` with player `i`'s own policy `π i`
-yields the exact `i`-th player marginal of the full multi-agent trajectory `dual σ (jointPolicy π)`. -/
-theorem dual_subjEnv_eq_marginal {n : ℕ} {A E : Type} [Fintype A] [Fintype E]
-    (σ : List (Fin n → A) → List (Fin n → E) → ℝ≥0∞)
-    (π : Fin n → List A → List E → ℝ≥0∞) (i : Fin n) (h_i : List (A × E)) :
-    letI : DecidableEq (A × E)
-```
-
-```lean
-/-- Multi-agent `O`-completed chronological environment over `(Fin n → A, Fin n → E)` indexed via
-`Fintype.equivFin` (`1609.05058` §3.2). -/
-noncomputable def completedJointEnvFrom {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (M : Code) (O : Query → ℝ) :
-    List (Fin n → A) → List (Fin n → E) → List (Fin n → A) → List (Fin n → E) → ℝ≥0∞
-  | _, _, [], [] => 1
-  | preA, preE, ja :: jas, je :: jes =>
-    ENNReal.ofReal
-      (stickBreak
-        (fun k => completedProb M
-          (encode (preA.map (fun x => (Fintype.equivFin (Fin n → A) x).val),
-            preE.map (fun y => (Fintype.equivFin (Fin n → E) y).val),
-            (Fintype.equivFin (Fin n → A) ja).val, k)) O)
-        (Fintype.equivFin (Fin n → E) je)) *
-      completedJointEnvFrom M O (preA ++ [ja]) (preE ++ [je]) jas jes
-  | _, _, _, _ => 0
-```
-
-```lean
-noncomputable def completedJointEnv {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (M : Code) (O : Query → ℝ)
-    (jas : List (Fin n → A)) (jes : List (Fin n → E)) : ℝ≥0∞
-```
-
-```lean
-theorem isChronMeasure_completedJointEnv {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (M : Code) (O : Query → ℝ) :
-    IsChronMeasure (completedJointEnv (n := n) (A := A) (E := E) M O) where
-  nil
-```
-
-```lean
-/-- **Multi-Agent `O`-Reflective Grain-of-Truth Prior (`reflectiveGrainPrior`, `1609.05058` §3.2)**:
-countable Bayesian mixture over all `(c_σ : Code)` and `(c_π : Fin n → Code)` (including partial /
-non-halting machines completed by `completedProb`) of player `i`'s subjective environment
-`subjEnv (completedJointEnv c_σ O) (fun j => completedPolicy (c_π j) O) i`. -/
-noncomputable def reflectiveGrainPrior (n : ℕ) (A E : Type)
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (O : Query → ℝ) (i : Fin n) (as_i : List A) (es_i : List E) : ℝ≥0∞
-```
-
-```lean
-theorem isChronMeasure_reflectiveGrainPrior (n : ℕ) (A E : Type)
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (O : Query → ℝ) (i : Fin n) :
-    IsChronMeasure (reflectiveGrainPrior n A E O i) where
-  nil
-```
-
-```lean
-/-- **`n`-Player Reflective Grain-of-Truth Theorem (`1609.05058` Theorem 4)**:
-for *every* `O`-completed multi-agent environment `completedJointEnv c_σ O` and *every* profile of
-`O`-completed policies `fun j => completedPolicy (c_π j) O` (including `O`-reflective Bayesian /
-Thompson agents that simulate one another), `reflectiveGrainPrior n A E O i` multiplicatively
-dominates player `i`'s exact subjective environment with positive prior weight. -/
-theorem grain_of_truth_in_reflectiveGrainPrior {n : ℕ} {A E : Type}
-    [Fintype A] [Nonempty A] [Fintype E] [Nonempty E]
-    (O : Query → ℝ) (i : Fin n) (c_σ : Code) (c_π : Fin n → Code) :
-    ChronDominates (reflectiveGrainPrior n A E O i)
-      (subjEnv (completedJointEnv (n := n) (A := A) (E := E) c_σ O)
-        (fun j => completedPolicy (c_π j) O) i)
-```
-
-```lean
-/-- A chronological environment `ν` is **simultaneous-move** when the step-`(t + 1)` percept
-(the opponents' round-`(t + 1)` action profile) does not causally depend on player `i`'s
-simultaneous round-`(t + 1)` action `a`. -/
-def IsSimultaneousEnv {A E : Type*} (ν : List A → List E → ℝ≥0∞) : Prop
-```
-
-```lean
-theorem isSimultaneousEnv_opponentAsEnv {A₁ A₂ : Type*} [Fintype A₂]
-    {π₂ : List A₂ → List A₁ → ℝ≥0∞}
-    (hπ₂ : IsPolicy π₂) : IsSimultaneousEnv (opponentAsEnv π₂)
-```
-
-```lean
-/-- Mixture of simultaneous-move opponent policies `completedPolicy (ofNat Code k) O` viewed as a
-simultaneous-move Bayesian prior for Player 1. -/
-noncomputable def reflectiveOpponentPrior (A₁ A₂ : Type)
-    [Fintype A₂] [Nonempty A₂] [Fintype A₁]
-    (O : Query → ℝ) (as : List A₁) (es : List A₂) : ℝ≥0∞
-```
-
-```lean
-theorem isChronMeasure_reflectiveOpponentPrior (A₁ A₂ : Type)
-    [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) :
-    IsChronMeasure (reflectiveOpponentPrior A₁ A₂ O) where
-  nil
-```
-
-```lean
-theorem isSimultaneousEnv_reflectiveOpponentPrior (A₁ A₂ : Type)
-    [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) :
-    IsSimultaneousEnv (reflectiveOpponentPrior A₁ A₂ O)
-```
-
-```lean
-theorem reflectiveOpponentPrior_dominates {A₁ A₂ : Type}
-    [Fintype A₂] [Nonempty A₂] [Fintype A₁] (O : Query → ℝ) (M₂ : Code) :
-    ChronDominates (reflectiveOpponentPrior A₁ A₂ O)
-      (opponentAsEnv (completedPolicy M₂ O))
-```
-
-```lean
-/-- Predicted conditional probability of percept `e : E` after history `h : List (A × E)` under a
-simultaneous-move chronological distribution `ν` (evaluated at a canonical action `a₀ : A`). -/
-noncomputable def simStepCond {A E : Type} [Nonempty A]
-    (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (e : E) : ℝ
-```
-
-```lean
-/-- Expected stage-game payoff of action `a' : A` against `ν`'s predicted opponent distribution at `h`. -/
-noncomputable def stageExpectedPayoff {A E : Type} [Nonempty A] [Fintype E]
-    (u : A → E → ℝ) (ν : List A → List E → ℝ≥0∞) (h : List (A × E)) (a' : A) : ℝ
-```
-
-```lean
-/-- A causal policy `π` is **stage-game Bayesian optimal** for `(u, ξ)` when at every history `h`
-of positive `(dual ξ π)`-mass, `π`'s conditional action distribution achieves at least the stage
-expected payoff of every pure action `a' : A` under `ξ`. -/
-def IsStageBayesOptimal {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
-    (u : A → E → ℝ) (ξ π : List A → List E → ℝ≥0∞) : Prop
-```
-
-```lean
-/-- True stage-game regret of policy `π` against simultaneous-move environment `μ` at history `h`:
-`max_{a' : A} U_μ(a', h) - E_{a ~ π(·|h)}[U_μ(a, h)]` on positive-`(dual μ π)` histories, `0` otherwise. -/
-noncomputable def stageRegret {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
-    (u : A → E → ℝ) (μ π : List A → List E → ℝ≥0∞) (h : List (A × E)) : ℝ
-```
-
-```lean
-theorem stageRegret_nonneg {A E : Type} [Fintype A] [Nonempty A] [Fintype E]
-    (u : A → E → ℝ) (μ : List A → List E → ℝ≥0∞) {π : List A → List E → ℝ≥0∞}
-    (hπ : IsPolicyMeasure π) (h : List (A × E)) :
-    0 ≤ stageRegret u μ π h
-```
-
-```lean
-/-- **Exact Simultaneous-Move `ℓ¹` Factorization**: on any history `h` with `(dual μ π h).toReal > 0`
-and `(dual ξ π h).toReal > 0`, the one-step coupled `blockL1Dist` equals `∑ e, |P_μ(e|h) - P_ξ(e|h)|`
-because `∑ a, π(a|h) = 1` factors out cleanly. -/
-theorem blockL1Dist_dual_simultaneous_eq {A E : Type}
-    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
-    {μ ξ π : List A → List E → ℝ≥0∞}
-    (hμ_sim : IsSimultaneousEnv μ) (hξ_sim : IsSimultaneousEnv ξ)
-    (hπ : IsPolicyMeasure π)
-    {h : List (A × E)}
-    (hμ_pos : 0 < (dual μ π h).toReal) (hξ_pos : 0 < (dual ξ π h).toReal) :
-    blockL1Dist (fun x => (dual μ π x).toReal) (fun x => (dual ξ π x).toReal) h 1 =
-      ∑ e : E, |simStepCond μ h e - simStepCond ξ h e|
-```
-
-```lean
-/-- **Kalai–Lehrer / Grain-of-Truth Cumulative Squared Regret Bound (`1609.05058` §§1, 4)**:
-In any simultaneous-move repeated game with stage payoff `|u a e| ≤ B` (`0 ≤ B`), if player `i`'s
-prior `ξ` dominates the true opponent environment `μ` (`c * μ ≤ ξ` with `0 < c`) and player `i`
-plays a stage-game Bayesian best-response policy `π`, then across *every* horizon `T : ℕ`,
-`∑_{t < T} E[stageRegret_t^2] ≤ 8 * B^2 * log (1 / c)`. -/
-theorem kalai_lehrer_repeated_game_regret_le {A E : Type}
-    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
-    {u : A → E → ℝ} {B : ℝ} (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
-    {μ ξ π : List A → List E → ℝ≥0∞}
-    (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
-    (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
-    (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
-    {c : ℝ} (hc : 0 < c)
-    (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
-    (T : ℕ) :
-    ∑ t ∈ Finset.range T,
-      ∑ h ∈ words (A × E) t, (dual μ π h).toReal * stageRegret u μ π h ^ 2 ≤
-      8 * B ^ 2 * Real.log (1 / c)
-```
-
-```lean
-/-- **Finite `ε`-Best-Response Violation Bound Across All Horizons (`1609.05058` Theorem 1)**:
-for any `ε > 0`, the expected number of rounds `t < T` at which `stageRegret u μ π h > ε` is
-uniformly bounded by `(8 * B^2 * log (1 / c)) / ε^2` for all `T : ℕ`. -/
-theorem sum_prob_not_epsBestResponse_le {A E : Type}
-    [Fintype A] [DecidableEq A] [Nonempty A] [Fintype E] [DecidableEq E]
-    {u : A → E → ℝ} {B : ℝ} (hB0 : 0 ≤ B) (hu_bdd : ∀ a e, |u a e| ≤ B)
-    {μ ξ π : List A → List E → ℝ≥0∞}
-    (hμ : IsChronMeasure μ) (hμ_sim : IsSimultaneousEnv μ)
-    (hξ : IsChronSemimeasure ξ) (hξ_sim : IsSimultaneousEnv ξ)
-    (hπ : IsPolicyMeasure π) (hopt : IsStageBayesOptimal u ξ π)
-    {c : ℝ} (hc : 0 < c)
-    (hdom : ∀ as es, c * (μ as es).toReal ≤ (ξ as es).toReal)
-    {ε : ℝ} (hε : 0 < ε) (T : ℕ) :
-    ∑ t ∈ Finset.range T,
-      ∑ h ∈ (words (A × E) t).filter (fun h => ε < stageRegret u μ π h),
-        (dual μ π h).toReal ≤
-      (8 * B ^ 2 * Real.log (1 / c)) / ε ^ 2
-```
-
-```lean
-/-- **Mutual Reflective Grain-of-Truth & Simultaneous Regret Convergence (`1609.05058` Theorems 1 & 4)**:
-When two `O`-reflective agents `(M₁, M₂ : Code)` interact in any repeated simultaneous-move game
-`(u₁, u₂)` with bounded payoffs `≤ B` by playing stage-game Bayesian best responses under
-`reflectiveOpponentPrior`, *both* agents assign positive prior weight to each other's exact
-reflective policies and achieve simultaneously bounded cumulative squared regret across all time `T`. -/
-theorem reflective_grain_of_truth {A₁ A₂ : Type}
-    [Fintype A₁] [DecidableEq A₁] [Nonempty A₁]
-    [Fintype A₂] [DecidableEq A₂] [Nonempty A₂]
-    (O : Query → ℝ) (M₁ M₂ : Code)
-    {u₁ : A₁ → A₂ → ℝ} {u₂ : A₂ → A₁ → ℝ} {B : ℝ}
-    (hB0 : 0 ≤ B) (hu₁ : ∀ a₁ a₂, |u₁ a₁ a₂| ≤ B) (hu₂ : ∀ a₂ a₁, |u₂ a₂ a₁| ≤ B)
-    (hopt₁ : IsStageBayesOptimal u₁ (reflectiveOpponentPrior A₁ A₂ O) (completedPolicy M₁ O))
-    (hopt₂ : IsStageBayesOptimal u₂ (reflectiveOpponentPrior A₂ A₁ O) (completedPolicy M₂ O)) :
-    let π₁
-```
-
-```lean
-/-- **Almost-Sure Multi-Step Merging Along Play in Reflective Multi-Agent Interaction
-(`1609.05058` §3–4)**:
-In any binary-alphabet `n`-player `O`-reflective game `(c_σ, c_π)`, along
-`seqMeasure (dualSeq (subjEnv ...) (π i))`-almost every infinite interaction trajectory `z : Tape`,
-the coupled multi-step predictions of `dualSeq (reflectiveGrainPrior n Bool Bool O i) (π i)` merge
-uniformly over all horizons `k` with the true interaction trajectory. -/
-theorem ae_mergesAlong_reflective_game {n : ℕ} (O : Query → ℝ) (i : Fin n)
-    (c_σ : Code) (c_π : Fin n → Code) :
-    let μ_i
 ```
 
 
@@ -4301,6 +4165,10 @@ theorem flipLast_append_singleton (x : List Bool) (b : Bool) :
 
 ```lean
 theorem flipLast_involutive : Function.Involutive flipLast
+```
+
+```lean
+theorem primrec_getLastD : Primrec₂ (@List.getLastD Bool)
 ```
 
 ```lean
@@ -10412,7 +10280,15 @@ noncomputable def averageValue (E : Experiment W O α) (f : W → ℝ) : ℝ
 ```
 
 ```lean
+omit [Fintype O] in
+```
+
+```lean
 theorem prior_ne_top (w : W) : E.prior w ≠ ⊤
+```
+
+```lean
+omit [Fintype O] in
 ```
 
 ```lean
@@ -12071,7 +11947,7 @@ def deadCopyPresent : Bool → Finset (Fin 3)
 ```
 
 ```lean
-/-- **The dead-copy setup** (from the end audit). Every history has at most one agent-stage in
+/-- **The dead-copy setup.** Every history has at most one agent-stage in
 each world. -/
 noncomputable def deadCopy : Setup Bool (Fin 3) ℕ where
   prior _
@@ -12244,7 +12120,7 @@ theorem anchorRatio_example_true :
 ```
 
 ```lean
-/-- **Delaying the anchor changes the expected weight** (Fable audit, 2026-11-30): delaying
+/-- **Delaying the anchor changes the expected weight**: delaying
 multiplies the weight by `1/D(O)`, and for `q = (1/2, 1/4, 1/4)` its expectation under `q` is
 `9/8`, not `1`. -/
 theorem sum_qObs_mul_inv_anchorRatio_example :
@@ -12253,7 +12129,7 @@ theorem sum_qObs_mul_inv_anchorRatio_example :
 ```
 
 ```lean
-/-- **The world's total weight depends on the anchor** (Fable audit, 2026-11-30): for
+/-- **The world's total weight depends on the anchor**: for
 `q = (1/2, 1/4, 1/4)`, the early-anchor weight summed over observations is `1/q² = 8/3`, the
 late-anchor weight `∑_O 1/(q|O)²` is `3`. -/
 theorem anchor_total_weights_example :
@@ -12770,8 +12646,8 @@ told that it is Monday. -/
 theorem monday_ignores_tuesday :
     Stage.tueWake ∈ (lewisExp θ).stages .T ∧ (lewisExp θ).recall .T .tueWake = hWake ∧
       mondayBridge.sel .T .tueWake = 0 ∧
-      rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge univ hTold =
-        rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge univ hWake
+      rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge Finset.univ hTold =
+        rhoAll (lewisExp θ) (lewisExp θ).memory mondayBridge Finset.univ hWake
 ```
 
 
@@ -17577,7 +17453,7 @@ theorem indepModel_ssaWeight (p q : Bool) :
 ```lean
 /-- `indepModel` satisfies the hypotheses of `sum_prior_le_ssaProb_indep` with the reference
 class of both stages, which therefore applies to it: SSA raises the probability that the future
-score is `1`. (Added by the end audit as the non-vacuity instance.) -/
+score is `1`. -/
 theorem indepModel_ssa_shift :
     ∑ w ∈ univ ×ˢ ({false} : Finset Bool), indepModel.prior w ≤
       indepModel.ssaProb univ 0 (univ ×ˢ ({false} : Finset Bool))
@@ -23535,15 +23411,13 @@ theorem K_shortcut_of_neg {z : γ} (hz : P z = false) (hy : y₀ ≠ y₁) :
 ```
 
 ```lean
-/-- Under a condition without `P z`, the output `y₁` has complexity exactly `1` (audit
-check). -/
+/-- Under a condition without `P z`, the output `y₁` has complexity exactly `1`. -/
 theorem K_shortcut_snd_of_neg {z : γ} (hz : P z = false) :
     (shortcut W₀ P hP y₀ y₁).K z y₁ = (1 : ℕ)
 ```
 
 ```lean
-/-- Under a condition with `P z`, the output `y₁ ≠ y₀` has complexity at least `2` (audit
-check). -/
+/-- Under a condition with `P z`, the output `y₁ ≠ y₀` has complexity at least `2`. -/
 theorem two_le_K_shortcut_snd_of_pos {z : γ} (hz : P z = true) (hy : y₀ ≠ y₁) :
     ((2 : ℕ) : ℕ∞) ≤ (shortcut W₀ P hP y₀ y₁).K z y₁
 ```
@@ -23812,7 +23686,7 @@ theorem le_cred_B_thirdMachine (W₀ : CondPrefixMachine (WorldData α) ℕ) {a 
 ```
 
 ```lean
-/-- **Position `0` costs `O(1)` in every world** (audit check). For an optimal `W` there is a
+/-- **Position `0` costs `O(1)` in every world.** For an optimal `W` there is a
 constant `c` with `W.K z 0 ≤ W.K z' 0 + c` for any two worlds. The two theorems below are
 instances of this; their hypotheses on the scenario and on `f` are not needed for their
 conclusions. -/
@@ -23842,7 +23716,7 @@ def SiblingIncompressible (W' : CondPrefixMachine (WorldData α) (List α)) (S :
 
 ```lean
 /-- **Incompressible siblings exist, and the same scenarios satisfy the hypothesis of
-condition 4** (audit check). For every `n` and two different symbols `a`, `b` there is a scenario
+condition 4.** For every `n` and two different symbols `a`, `b` there is a scenario
 without bystanders in which `A` lives `[a]`, the sibling's life begins with `b` and is
 `n`-incompressible, and the evidence `[a]` is exclusive to `A` and possible. It has `lifeB = f ∘ lifeA` for a computable `f` (a
 constant map). So the hypothesis `∀ ω, S.lifeB ω = f (S.lifeA ω)` with `f` computable does not
@@ -25558,6 +25432,789 @@ theorem quantum_violates_noncontextualFriendliness :
       (∀ y b, ∑ outA, nfQuantumProb false y outA b = ∑ outA, nfQuantumProb true y outA b) ∧
       SOA.Bell.chsh nfQuantumProb true true = 2 * Real.sqrt 2 ∧
       ¬ NoncontextualFriendliness nfQuantumProb
+```
+
+
+## `SOA/Quantum/QuantumDarwinism.lean`
+
+```lean
+/-- Canonical global basis multi-index of `PartyTensor.sharedRecord S q` encoding classical pointer
+value `a : Fin q` at every site `j ∈ S` (and `0 : Fin 1` off `S`). -/
+def recordBasisIdx (S : Finset J) {q : ℕ} (a : Fin q) (j : J) :
+    Fin ((PartyTensor.sharedRecord (K := ℂ) S q).dim j)
+```
+
+```lean
+@[simp]
+```
+
+```lean
+lemma recordBasisIdx_val_of_mem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∈ S) :
+    (recordBasisIdx S a j).1 = a.1
+```
+
+```lean
+@[simp]
+```
+
+```lean
+lemma recordBasisIdx_val_of_notMem {S : Finset J} {q : ℕ} (a : Fin q) {j : J} (hj : j ∉ S) :
+    (recordBasisIdx S a j).1 = 0
+```
+
+```lean
+/-- Whenever `S` is nonempty, distinct pointer values `a ≠ b` map to distinct global basis indices. -/
+theorem recordBasisIdx_injective {S : Finset J} (hS : S.Nonempty) {q : ℕ} :
+    Function.Injective (recordBasisIdx S (q := q))
+```
+
+```lean
+/-- Every summand of `(PartyTensor.sharedRecord (K := ℂ) S q).coeff α` is the indicator of
+`α = recordBasisIdx S a`. -/
+theorem sharedRecord_coeff_eq_sum_recordBasisIdx (S : Finset J) (q : ℕ)
+    (α : ∀ j : J, Fin ((PartyTensor.sharedRecord (K := ℂ) S q).dim j)) :
+    (PartyTensor.sharedRecord (K := ℂ) S q).coeff α =
+      ∑ a : Fin q, if α = recordBasisIdx S a then 1 else 0
+```
+
+```lean
+/-- Restriction of `recordBasisIdx S a` to any party subset / cut `C : Finset J`. -/
+def cutBasisIdx (C S : Finset J) {q : ℕ} (a : Fin q) :
+    CutIndex C (PartyTensor.sharedRecord (K := ℂ) S q).dim
+```
+
+```lean
+@[simp]
+```
+
+```lean
+lemma cutBasisIdx_val_of_mem {C S : Finset J} {q : ℕ} (a : Fin q)
+    (j : C) (hjS : j.1 ∈ S) :
+    (cutBasisIdx C S a j).1 = a.1
+```
+
+```lean
+/-- Splitting `recordBasisIdx S a` across `(I, complCut I)` via `mergeCutIndex` factors into exact
+agreement on `I` and on `complCut I`. -/
+theorem mergeCutIndex_eq_recordBasisIdx_iff (I S : Finset J) {q : ℕ} (a : Fin q)
+    (r : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+    (c : CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
+    mergeCutIndex I r c = recordBasisIdx S a ↔
+      r = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a
+```
+
+```lean
+/-- If `S ∩ C` is nonempty (at least one site in `C` holds the record), `cutBasisIdx C S` embeds
+`Fin q` injectively into computational basis states of `C`. -/
+theorem cutBasisIdx_injective {C S : Finset J} (hSC : (S ∩ C).Nonempty) {q : ℕ} :
+    Function.Injective (cutBasisIdx C S (q := q))
+```
+
+```lean
+/-- If `S \ I` is nonempty (at least one record copy resides in the environment `Iᶜ`), the
+environment pointer states `cutBasisIdx (complCut I) S a` are mutually distinct (hence orthogonal). -/
+theorem cutBasisIdx_compl_injective {S I : Finset J} (hEnv : (S \ I).Nonempty) {q : ℕ} :
+    Function.Injective (cutBasisIdx (complCut I) S (q := q))
+```
+
+```lean
+/-- If `S ⊆ I` (no record copy resides in `Iᶜ`), all environment basis states coincide. -/
+theorem cutBasisIdx_compl_subsingleton_of_subset {S I : Finset J} (hsub : S ⊆ I) {q : ℕ} :
+    Subsingleton (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+```
+
+```lean
+/-- General entanglement-cut rank of `PartyTensor.sharedRecord S q` over any field `K`: whenever a
+cut `C` splits `S` (`(S ∩ C).Nonempty` and `(S \ C).Nonempty`), `flatteningRank C` equals `q`. -/
+theorem flatteningRank_sharedRecord_of_split {K : Type*} [Field K]
+    {C S : Finset J} (hIn : (S ∩ C).Nonempty) (hOut : (S \ C).Nonempty) (q : ℕ) :
+    flatteningRank C (PartyTensor.sharedRecord (K := K) S q) = q
+```
+
+```lean
+/-- Amplitude vector of the Quantum Darwinism broadcast state $|\Psi\rangle = \sum_{a < q}
+\sqrt{p_a}\,|a\rangle_I \otimes |a\rangle_{I^c}$ on `CutIndex I d × CutIndex (complCut I) d`,
+built directly from the computational-basis support of `PartyTensor.sharedRecord S q`. -/
+noncomputable def broadcastVec (S I : Finset J) {q : ℕ} (p : Fin q → ℝ)
+    (rc : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim ×
+          CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) : ℂ
+```
+
+```lean
+/-- factored form of `broadcastVec` separating observer fragment `I` and environment `complCut I`. -/
+lemma broadcastVec_eq_sum_cutBasisIdx (S I : Finset J) {q : ℕ} (p : Fin q → ℝ)
+    (r : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+    (c : CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
+    broadcastVec S I p (r, c) =
+      ∑ a : Fin q, (Real.sqrt (p a) : ℂ) *
+        if r = cutBasisIdx I S a ∧ c = cutBasisIdx (complCut I) S a then 1 else 0
+```
+
+```lean
+/-- **Bridge to `SpectralGeometry.flatteningMatrix`**: for uniform pointer weights `p a = 1 / q`,
+`broadcastVec` equals `(1 / √q)` times the bipartite flattening matrix of
+`PartyTensor.sharedRecord S q` across `(I, Iᶜ)`. -/
+theorem broadcastVec_uniform_eq_flatteningMatrix (S I : Finset J) (q : ℕ)
+    (r : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+    (c : CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
+    broadcastVec S I (fun _ : Fin q => (1 / (q : ℝ))) (r, c) =
+      ((1 / Real.sqrt q : ℝ) : ℂ) *
+        flatteningMatrix I (PartyTensor.sharedRecord (K := ℂ) S q) r c
+```
+
+```lean
+/-- Whenever `S` is nonempty and `p` is a probability distribution on `Fin q`, `broadcastVec` is a
+unit vector in $\mathcal{H}_I \otimes \mathcal{H}_{I^c}$. -/
+theorem broadcastVec_normSq_sum {S : Finset J} (hS : S.Nonempty) (I : Finset J)
+    {q : ℕ} {p : Fin q → ℝ} (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    ∑ rc : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim ×
+           CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim,
+      Complex.normSq (broadcastVec S I p rc) = 1
+```
+
+```lean
+/-- **Quantum Darwinism Pure Broadcast State (`broadcastState`)**: the pure entangled density
+operator $|\Psi\rangle\langle\Psi|$ on $\mathcal{H}_I \otimes \mathcal{H}_{I^c}$ carrying redundant
+copies of the $q$-outcome pointer distribution `p` across all parties in `S`. -/
+noncomputable def broadcastState (S : Finset J) (hS : S.Nonempty) (I : Finset J)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    DensityOp (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim ×
+               CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+```
+
+```lean
+/-- The global broadcast state is pure (`purity = 1`). -/
+theorem purity_broadcastState (S : Finset J) (hS : S.Nonempty) (I : Finset J)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    purity (broadcastState S hS I p hp0 hp1) = 1
+```
+
+```lean
+/-- **Classical Diagonal Pointer Mixture (`pointerMixture`)**: the completely decohered classical
+ensemble $\sum_{a < q} p_a \,|a\rangle_I\langle a|_I$ on observer fragment `I`. -/
+noncomputable def pointerMixture (S I : Finset J) {q : ℕ}
+    (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    DensityOp (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+```
+
+```lean
+@[simp]
+```
+
+```lean
+lemma pointerMixture_mat_apply (S I : Finset J) {q : ℕ}
+    (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    (r₁ r₂ : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim) :
+    (pointerMixture S I p hp0 hp1).mat r₁ r₂ =
+      ∑ a : Fin q, if r₁ = cutBasisIdx I S a ∧ r₂ = cutBasisIdx I S a then (p a : ℂ) else 0
+```
+
+```lean
+/-- **Pointer-Basis Decoherence Theorem (`partialTraceRight_broadcastState_eq_pointerMixture`)**:
+whenever `(S \ I).Nonempty` (at least one orthogonal copy of the record resides in the traced-out
+environment `complCut I`), tracing out `complCut I` via `SelfEvidence.DensityOp.partialTraceRight`
+eliminates all off-diagonal coherences $a \neq b$ and reduces `broadcastState` to the exact
+classical diagonal pointer mixture `pointerMixture S I p`. -/
+theorem partialTraceRight_broadcastState_eq_pointerMixture
+    {S I : Finset J} (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    (broadcastState S hS I p hp0 hp1).partialTraceRight =
+      pointerMixture S I p hp0 hp1
+```
+
+```lean
+/-- **Exact Off-Diagonal Decoherence**: when `(S \ I).Nonempty`, every off-diagonal entry `r₁ ≠ r₂`
+of `(broadcastState S hS I p hp0 hp1).partialTraceRight` vanishes identically. -/
+theorem broadcastState_partialTraceRight_offDiag_zero
+    {S I : Finset J} (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    {r₁ r₂ : CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim} (hne : r₁ ≠ r₂) :
+    ((broadcastState S hS I p hp0 hp1).partialTraceRight).mat r₁ r₂ = 0
+```
+
+```lean
+/-- When `(S ∩ I).Nonempty` and `(S \ I).Nonempty`, the reduced purity on observer fragment `I`
+equals the classical collision purity $\sum_a p_a^2$. -/
+theorem purity_partialTraceRight_broadcastState
+    {S I : Finset J} (hS : S.Nonempty) (hObs : (S ∩ I).Nonempty) (hEnv : (S \ I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    purity ((broadcastState S hS I p hp0 hp1).partialTraceRight) =
+      ∑ a : Fin q, p a ^ 2
+```
+
+```lean
+/-- **Sharpness / Negative Counterpart (`purity_partialTraceRight_broadcastState_eq_one_of_subset`)**:
+if `S ⊆ I` (no copy of the record escapes into `complCut I`), tracing out `complCut I` does **not**
+decohere the superposition: the reduced state on `I` remains pure (`purity = 1`). -/
+theorem purity_partialTraceRight_broadcastState_eq_one_of_subset
+    {S I : Finset J} (hS : S.Nonempty) (hsub : S ⊆ I)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    purity ((broadcastState S hS I p hp0 hp1).partialTraceRight) = 1
+```
+
+```lean
+/-- **Off-Diagonal Quantum Coherence Persists Without Environment Record**: when `S ⊆ I`, for any
+two distinct outcomes `a ≠ b` with positive weights `0 < p a` and `0 < p b`, the off-diagonal
+matrix element between `cutBasisIdx I S a` and `cutBasisIdx I S b` is $\sqrt{p_a p_b} \neq 0$. -/
+theorem broadcastState_coherence_persists_of_subset
+    {S I : Finset J} (hS : S.Nonempty) (hsub : S ⊆ I)
+    {q : ℕ} {p : Fin q → ℝ} (hp0 : ∀ c, 0 ≤ p c) (hp1 : ∑ c, p c = 1)
+    {a b : Fin q} (hpa : 0 < p a) (hpb : 0 < p b) :
+    ((broadcastState S hS I p hp0 hp1).partialTraceRight).mat
+        (cutBasisIdx I S a) (cutBasisIdx I S b) =
+      (Real.sqrt (p a * p b) : ℂ) ∧
+    ((broadcastState S hS I p hp0 hp1).partialTraceRight).mat
+        (cutBasisIdx I S a) (cutBasisIdx I S b) ≠ 0
+```
+
+```lean
+/-- Local computational-basis pointer `POVM` read by observer `j ∈ I` (`j ∈ S`) on fragment `I`. -/
+def observerPointerPOVM {S I : Finset J} {q : ℕ} {j : J} (hjI : j ∈ I) (_hjS : j ∈ S) :
+    POVM (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim) (Fin q) where
+  effect a
+```
+
+```lean
+theorem observerPointerPOVM_isProjective {S I : Finset J} {q : ℕ} {j : J}
+    (hjI : j ∈ I) (hjS : j ∈ S) :
+    (observerPointerPOVM (q := q) hjI hjS).IsProjective
+```
+
+```lean
+/-- Joint pointer `POVM` simultaneously measuring observers `j₁ ∈ I ∩ S` and `j₂ ∈ I ∩ S` in their
+computational pointer bases. -/
+def jointPointerPOVM {S I : Finset J} {q : ℕ} {j₁ j₂ : J}
+    (hj₁I : j₁ ∈ I) (_hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (_hj₂S : j₂ ∈ S) :
+    POVM (CutIndex I (PartyTensor.sharedRecord (K := ℂ) S q).dim) (Fin q × Fin q) where
+  effect ab
+```
+
+```lean
+theorem jointPointerPOVM_isProjective {S I : Finset J} {q : ℕ} {j₁ j₂ : J}
+    (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S) :
+    (jointPointerPOVM (q := q) hj₁I hj₁S hj₂I hj₂S).IsProjective
+```
+
+```lean
+/-- Every observer `j ∈ I ∩ S` measuring `pointerMixture S I p` in the pointer basis observes the
+exact marginal distribution `p a`. -/
+theorem bornProb_pointerMixture_observer {S I : Finset J} {q : ℕ}
+    (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    {j : J} (hjI : j ∈ I) (hjS : j ∈ S) (a : Fin q) :
+    bornProb (pointerMixture S I p hp0 hp1) (observerPointerPOVM hjI hjS) a = p a
+```
+
+```lean
+/-- **Pairwise Intersubjective Pointer Agreement on `pointerMixture`**: any two observers
+`j₁, j₂ ∈ I ∩ S` jointly observe `(a, b)` with probability `p a` when `a = b` and `0` when
+`a ≠ b`. -/
+theorem bornProb_pointerMixture_joint {S I : Finset J} {q : ℕ}
+    (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    {j₁ j₂ : J} (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S)
+    (a b : Fin q) :
+    bornProb (pointerMixture S I p hp0 hp1)
+      (jointPointerPOVM hj₁I hj₁S hj₂I hj₂S) (a, b) =
+      if a = b then p a else 0
+```
+
+```lean
+/-- **Single-Observer Marginal on `broadcastState`**: when `(S \ I).Nonempty`, every observer
+`j ∈ I ∩ S` measuring the global broadcast state observes `p a`. -/
+theorem bornProb_broadcastState_observer {S I : Finset J}
+    (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    {j : J} (hjI : j ∈ I) (hjS : j ∈ S) (a : Fin q) :
+    bornProb (broadcastState S hS I p hp0 hp1)
+      ((observerPointerPOVM hjI hjS).liftLeft
+        (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)) a = p a
+```
+
+```lean
+/-- **Intersubjective Pointer Agreement on `broadcastState`**: when `(S \ I).Nonempty`, any two
+observers `j₁, j₂ ∈ I ∩ S` measuring `broadcastState` agree with probability `1` (`bornProb = p a`
+for `a = b`, and `0` for `a ≠ b`). -/
+theorem bornProb_broadcastState_joint {S I : Finset J}
+    (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    {j₁ j₂ : J} (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S)
+    (a b : Fin q) :
+    bornProb (broadcastState S hS I p hp0 hp1)
+      ((jointPointerPOVM hj₁I hj₁S hj₂I hj₂S).liftLeft
+        (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)) (a, b) =
+      if a = b then p a else 0
+```
+
+```lean
+/-- Explicit zero-disagreement corollary (`a ≠ b → bornProb = 0`). -/
+theorem bornProb_broadcastState_disagreement_zero {S I : Finset J}
+    (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    {j₁ j₂ : J} (hj₁I : j₁ ∈ I) (hj₁S : j₁ ∈ S) (hj₂I : j₂ ∈ I) (hj₂S : j₂ ∈ S)
+    {a b : Fin q} (hne : a ≠ b) :
+    bornProb (broadcastState S hS I p hp0 hp1)
+      ((jointPointerPOVM hj₁I hj₁S hj₂I hj₂S).liftLeft
+        (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)) (a, b) = 0
+```
+
+```lean
+/-- Lifting an environment unitary `U_E * U_Eᴴ = 1` trivially across observer space `m` yields a
+global unitary `1_m ⊗ₖ U_E`. -/
+theorem kronecker_one_left_unitary {m k : Type*} [Fintype m] [DecidableEq m]
+    [Fintype k] [DecidableEq k]
+    {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
+    ((1 : Matrix m m ℂ) ⊗ₖ U_E) * ((1 : Matrix m m ℂ) ⊗ₖ U_E)ᴴ = 1
+```
+
+```lean
+/-- **Stinespring / Unitary Environment Gauge Invariance of `DensityOp.partialTraceRight`**:
+conjugating any bipartite state `ρ : DensityOp (m × k₁)` by `1_m ⊗ₖ V_E` along any bulk isometry
+`V_E : Matrix k₂ k₁ ℂ` (`V_Eᴴ * V_E = 1`) leaves the observer's reduced `DensityOp` strictly
+unchanged. -/
+theorem partialTraceRight_conjIsometry_env {m k₁ k₂ : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k₁] [DecidableEq k₁] [Fintype k₂] [DecidableEq k₂]
+    (ρ : DensityOp (m × k₁)) {V_E : Matrix k₂ k₁ ℂ} (hV : V_Eᴴ * V_E = 1) :
+    (ρ.conjIsometry ((1 : Matrix m m ℂ) ⊗ₖ V_E) (kronecker_one_left_isometry hV)).partialTraceRight =
+      ρ.partialTraceRight
+```
+
+```lean
+/-- Unitary specialisation: local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave
+every observer's reduced `DensityOp` strictly invariant. -/
+theorem partialTraceRight_conjUnitary_env {m k : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k]
+    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1) :
+    (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU)).partialTraceRight =
+      ρ.partialTraceRight
+```
+
+```lean
+/-- Local basis rotations `1_m ⊗ₖ U_E` on the unrecorded environment leave every observer's
+`bornProb` strictly invariant for every observer `POVM`. -/
+theorem bornProb_conjUnitary_env {m k α : Type*}
+    [Fintype m] [DecidableEq m] [Fintype k] [DecidableEq k] [Fintype α]
+    (ρ : DensityOp (m × k)) {U_E : Matrix k k ℂ} (hU : U_E * U_Eᴴ = 1)
+    (E : POVM m α) (a : α) :
+    bornProb (ρ.conjUnitary ((1 : Matrix m m ℂ) ⊗ₖ U_E) (kronecker_one_left_unitary hU))
+      (E.liftLeft k) a = bornProb ρ (E.liftLeft k) a
+```
+
+```lean
+/-- **Environment Basis-Rotation Invariance of Quantum Darwinism
+(`broadcastState_env_unitary_decoherence_and_agreement`)**:
+even after scrambling the unrecorded environment `complCut I` by an *arbitrary* unitary `U_E`
+(eliminating any preferred computational basis inside `complCut I`), the observers in `I` still
+obtain the exact diagonal `pointerMixture S I p` and exact intersubjective `bornProb` consensus. -/
+theorem broadcastState_env_unitary_decoherence_and_agreement
+    {S I : Finset J} (hS : S.Nonempty) (hEnv : (S \ I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+    (U_E : Matrix (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim)
+                  (CutIndex (complCut I) (PartyTensor.sharedRecord (K := ℂ) S q).dim) ℂ)
+    (hU : U_E * U_Eᴴ = 1) :
+    let ρ'
+```
+
+```lean
+/-- **Euclidean Convex-Hull Redundant-Record Theorem (`euclidean_quantum_darwinism_duplication`)**:
+given existing observers `I : Finset J` (`I.Nonempty`, `I ⊆ S`) at Euclidean sites
+`pos : J → EuclideanSpace ℝ (Fin D)`, a new observer `j_new ∈ S` at `pos j_new`, and at least one
+unrecorded environment copy `(S \ insert j_new I).Nonempty`:
+1. **Zero marginal Euclidean record cost iff convex-hull interpolation**:
+   `meanWidth ((insert j_new I).image pos) = meanWidth (I.image pos)` iff
+   `pos j_new ∈ convexHull ℝ (pos '' (I : Set J))`;
+2. **Pointer-basis decoherence**: tracing out the remaining environment reduces the broadcast state
+   on `insert j_new I` to the classical diagonal mixture `pointerMixture S (insert j_new I) p`;
+3. **Marginal & intersubjective agreement**: the new observer `j_new` observes `bornProb = p a` and
+   agrees (`bornProb = 0` for `a ≠ b`) with *every* existing observer `j ∈ I`;
+4. **Environment gauge invariance**: all of the above are strictly invariant under arbitrary local
+   unitaries `1 ⊗ U_E` on the unrecorded environment. -/
+theorem euclidean_quantum_darwinism_duplication
+    {D : ℕ} {J : Type*} [Fintype J] [DecidableEq J]
+    (pos : J → EuclideanSpace ℝ (Fin D))
+    {S I : Finset J} (hI : I.Nonempty) (hIS : I ⊆ S)
+    {j_new : J} (hj_new : j_new ∈ S)
+    (hEnv : (S \ insert j_new I).Nonempty)
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    let hS : S.Nonempty
+```
+
+```lean
+/-- Canonical party space `(Option ι) ⊕ Unit` for `ι`-indexed existing observers (`Sum.inl (some i)`
+at `x i`), a new observer (`Sum.inl none` at `z`), and an unrecorded environment (`Sum.inr ()`). -/
+abbrev DuplicationParty (ι : Type*)
+```
+
+```lean
+/-- Observer cut `{Sum.inl o | o : Option ι}` containing both the existing observers `ι` and the
+new observer `none`, excluding the environment `Sum.inr ()`. -/
+def dupObserverCut (ι : Type*) [Fintype ι] [DecidableEq ι] : Finset (DuplicationParty ι)
+```
+
+```lean
+/-- **Parametric `Set.range` Synthesis (`euclidean_quantum_darwinism_range`)**:
+for any nonempty finite family of existing observer sites `x : ι → EuclideanSpace ℝ (Fin D)` and any
+candidate new observer location `z : EuclideanSpace ℝ (Fin D)`, redundant copying onto `z` incurs
+zero additional Gaussian mean width (`meanWidth (insert z X) = meanWidth X`) iff
+`z ∈ convexHull ℝ (Set.range x)`, while tracing out the unrecorded environment `Sum.inr ()` yields
+pointer-basis decoherence and exact `bornProb` consensus between `z` and every `i : ι`. -/
+theorem euclidean_quantum_darwinism_range
+    {D : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+    (x : ι → EuclideanSpace ℝ (Fin D)) (z : EuclideanSpace ℝ (Fin D))
+    {q : ℕ} (p : Fin q → ℝ) (hp0 : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1) :
+    let X : Finset (EuclideanSpace ℝ (Fin D))
+```
+
+```lean
+/-- **Concrete 2D Non-Vacuity & Sharpness Witness (`midpoint_duplication_witness`)**:
+for two existing observers in `ℝ²` at `0` and `2 e₀` (`meanWidth = 2`), placing a third observer at
+the midpoint `e₀ ∈ convexHull ℝ {0, 2 e₀}` incurs **zero** marginal Euclidean record cost
+(`meanWidth = 2`), whereas placing a third observer outside the segment at `3 e₀` strictly increases
+the record cost (`meanWidth = 3 > 2`), while a biased `(1/3, 2/3)` binary broadcast state decoheres
+to `purity = 5/9 < 1` with zero intersubjective disagreement. -/
+theorem midpoint_duplication_witness :
+    let e₀ : EuclideanSpace ℝ (Fin 2)
+```
+
+```lean
+/-- Left exterior multiplication `x ↦ ι(u) * x` on `ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))`. -/
+noncomputable def extAlgWedge {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Module.End ℝ (ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d)))
+```
+
+```lean
+/-- Interior contraction along `innerSL ℝ u` on `ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))`. -/
+noncomputable def extAlgContract {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Module.End ℝ (ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d)))
+```
+
+```lean
+/-- Fermionic occupation operator `P_u = extAlgWedge u * extAlgContract u` on
+`ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))`. -/
+noncomputable def extAlgOccProj {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Module.End ℝ (ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d)))
+```
+
+```lean
+/-- Fermionic vacancy operator `Q_u = extAlgContract u * extAlgWedge u` on
+`ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))`. -/
+noncomputable def extAlgVacProj {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Module.End ℝ (ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d)))
+```
+
+```lean
+theorem extAlgWedge_sq_zero {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    extAlgWedge u * extAlgWedge u = 0
+```
+
+```lean
+theorem extAlgContract_sq_zero {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    extAlgContract u * extAlgContract u = 0
+```
+
+```lean
+/-- **Coordinate-Free Euclidean CAR Anticommutator**:
+`extAlgContract u * extAlgWedge v + extAlgWedge v * extAlgContract u = ⟪u, v⟫ • 1` on
+`ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))`. -/
+theorem extAlgContract_mul_extAlgWedge_add {d : ℕ}
+    (u v : EuclideanSpace ℝ (Fin d)) :
+    extAlgContract u * extAlgWedge v + extAlgWedge v * extAlgContract u =
+      ⟪u, v⟫ • (1 : Module.End ℝ (ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))))
+```
+
+```lean
+/-- **Complementary Orthogonal Idempotents on `ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))`**:
+for every Euclidean unit vector `‖u‖ = 1`, `P_u = extAlgOccProj u` and `Q_u = extAlgVacProj u`
+satisfy `Q_u + P_u = 1`, `P_u * Q_u = 0`, `Q_u * P_u = 0`, `P_u^2 = P_u`, and `Q_u^2 = Q_u`. -/
+theorem extAlg_unit_projectors {d : ℕ} {u : EuclideanSpace ℝ (Fin d)} (hu : ‖u‖ = 1) :
+    extAlgVacProj u + extAlgOccProj u = 1 ∧
+      extAlgOccProj u * extAlgVacProj u = 0 ∧
+      extAlgVacProj u * extAlgOccProj u = 0 ∧
+      extAlgOccProj u * extAlgOccProj u = extAlgOccProj u ∧
+      extAlgVacProj u * extAlgVacProj u = extAlgVacProj u
+```
+
+```lean
+/-- Anticommutativity $L_i L_j + L_j L_i = 0$ of `SpectralGeometry.extWedge` over `ℤ`. -/
+theorem extWedge_anticomm {d : ℕ} (i j : Fin d) :
+    extWedge i * extWedge j + extWedge j * extWedge i = 0
+```
+
+```lean
+theorem extWedge_anticomm_real {d : ℕ} (i j : Fin d) :
+    (extWedge i).map (Int.castRingHom ℝ) * (extWedge j).map (Int.castRingHom ℝ) +
+      (extWedge j).map (Int.castRingHom ℝ) * (extWedge i).map (Int.castRingHom ℝ) = 0
+```
+
+```lean
+/-- Directional fermionic creation matrix $L(u) = \sum_{i < d} u_i L_i$ on `Finset (Fin d)`. -/
+noncomputable def dirWedge {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ
+```
+
+```lean
+/-- Linear-map bundling of `dirWedge`. -/
+noncomputable def dirWedgeLM (d : ℕ) :
+    EuclideanSpace ℝ (Fin d) →ₗ[ℝ] Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ where
+  toFun
+```
+
+```lean
+/-- Interior contraction matrix $D^*(f) = \sum_{j < d} f(e_j) D_j$ for any linear functional
+`f : EuclideanSpace ℝ (Fin d) →ₗ[ℝ] ℝ`. -/
+noncomputable def dualContract {d : ℕ} (f : EuclideanSpace ℝ (Fin d) →ₗ[ℝ] ℝ) :
+    Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ
+```
+
+```lean
+/-- Directional fermionic annihilation matrix `dirContract u := dualContract (innerSL ℝ u)` along
+the Riesz dual `⟪u, ·⟫` of `u : EuclideanSpace ℝ (Fin d)`. -/
+noncomputable def dirContract {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ
+```
+
+```lean
+/-- Coordinate expansion of `dirContract u`: since `⟪u, e_j⟫ = u j`,
+`dirContract u = ∑ j, u j • D_j`. -/
+theorem dirContract_eq_sum {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    dirContract u = ∑ j : Fin d, u j • (extContract j).map (Int.castRingHom ℝ)
+```
+
+```lean
+/-- `dirContract u` is the exact matrix transpose of `dirWedge u`. -/
+theorem dirContract_eq_transpose_dirWedge {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    dirContract u = (dirWedge u)ᵀ
+```
+
+```lean
+/-- **Dual-Functional Fock CAR Identity**: for *every* linear functional `f` and vector `v` on
+`EuclideanSpace ℝ (Fin d)`, `dualContract f * dirWedge v + dirWedge v * dualContract f = (f v) • 1`. -/
+theorem dualContract_mul_dirWedge_add {d : ℕ}
+    (f : EuclideanSpace ℝ (Fin d) →ₗ[ℝ] ℝ) (v : EuclideanSpace ℝ (Fin d)) :
+    dualContract f * dirWedge v + dirWedge v * dualContract f =
+      f v • (1 : Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ)
+```
+
+```lean
+/-- **Euclidean Inner-Product Fock CAR Identity (`dirContract_mul_dirWedge_add`)**:
+`dirContract u * dirWedge v + dirWedge v * dirContract u = ⟪u, v⟫ • 1` on the $2^d$-dimensional
+Fock space `Finset (Fin d)`. -/
+theorem dirContract_mul_dirWedge_add {d : ℕ} (u v : EuclideanSpace ℝ (Fin d)) :
+    dirContract u * dirWedge v + dirWedge v * dirContract u =
+      ⟪u, v⟫ • (1 : Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ)
+```
+
+```lean
+/-- Anticommutativity $L(u) L(v) + L(v) L(u) = 0$ for all Euclidean vectors $u, v$. -/
+theorem dirWedge_anticomm {d : ℕ} (u v : EuclideanSpace ℝ (Fin d)) :
+    dirWedge u * dirWedge v + dirWedge v * dirWedge u = 0
+```
+
+```lean
+/-- Exterior nilpotency $L(u)^2 = 0$ for every $u \in \mathbb{R}^d$. -/
+theorem dirWedge_sq_zero {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    dirWedge u * dirWedge u = 0
+```
+
+```lean
+/-- Interior contraction nilpotency $D(u)^2 = 0$ for every $u \in \mathbb{R}^d$. -/
+theorem dirContract_sq_zero {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    dirContract u * dirContract u = 0
+```
+
+```lean
+/-- Concrete $2^d \times 2^d$ Fock occupation operator $P_u = L(u) D(u)$. -/
+noncomputable def fockOccProj {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ
+```
+
+```lean
+/-- Concrete $2^d \times 2^d$ Fock vacancy operator $Q_u = D(u) L(u)$. -/
+noncomputable def fockVacProj {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ
+```
+
+```lean
+/-- Canonical left-regular algebra representation of `ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))`
+in `Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ` induced by `ExteriorAlgebra.lift`. -/
+noncomputable def fockAlgHom (d : ℕ) :
+    ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d)) →ₐ[ℝ]
+      Matrix (Finset (Fin d)) (Finset (Fin d)) ℝ
+```
+
+```lean
+/-- Evaluation on the Fock vacuum `∅ : Finset (Fin d)` mapping the abstract exterior algebra onto
+the $2^d$-dimensional subset-basis Fock space `Finset (Fin d) → ℝ`. -/
+noncomputable def fockVecMap (d : ℕ) :
+    ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d)) →ₗ[ℝ] (Finset (Fin d) → ℝ) where
+  toFun x s
+```
+
+```lean
+lemma dirContract_apply_empty {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) (s : Finset (Fin d)) :
+    dirContract u s ∅ = 0
+```
+
+```lean
+/-- `fockVecMap` intertwines `extAlgWedge u` with `(dirWedge u).mulVec`. -/
+theorem fockVecMap_extAlgWedge {d : ℕ} (u : EuclideanSpace ℝ (Fin d))
+    (x : ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))) :
+    fockVecMap d (extAlgWedge u x) = (dirWedge u).mulVec (fockVecMap d x)
+```
+
+```lean
+/-- `fockVecMap` intertwines `extAlgContract u` (`contractLeft (innerSL ℝ u)`) with
+`(dirContract u).mulVec`. -/
+theorem fockVecMap_extAlgContract {d : ℕ} (u : EuclideanSpace ℝ (Fin d))
+    (x : ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))) :
+    fockVecMap d (extAlgContract u x) = (dirContract u).mulVec (fockVecMap d x)
+```
+
+```lean
+/-- `fockVecMap` intertwines `extAlgOccProj u` and `extAlgVacProj u` with `fockOccProj u` and
+`fockVacProj u`. -/
+theorem fockVecMap_extAlgOccProj {d : ℕ} (u : EuclideanSpace ℝ (Fin d))
+    (x : ExteriorAlgebra ℝ (EuclideanSpace ℝ (Fin d))) :
+    fockVecMap d (extAlgOccProj u x) = (fockOccProj u).mulVec (fockVecMap d x)
+```
+
+```lean
+/-- `fockVecMap` is surjective onto the $2^d$-dimensional Fock space `Finset (Fin d) → ℝ`
+(every subset basis vector `Pi.single s 1` is created from `1` by wedging along `s` in increasing
+order, where the minimum element incurs zero Koszul inversions). -/
+theorem fockVecMap_surjective (d : ℕ) :
+    Function.Surjective (fockVecMap d)
+```
+
+```lean
+/-- Rank additivity for complementary orthogonal matrices over any field `K` (`Q + P = 1`,
+`P * Q = 0`, `Q * P = 0` implies `P.rank + Q.rank = Fintype.card N`). -/
+theorem rank_add_of_add_eq_one_mul_zero {K : Type*} [Field K]
+    {N : Type*} [Fintype N] [DecidableEq N]
+    {P Q : Matrix N N K} (hsum : Q + P = 1) (hPQ : P * Q = 0) (hQP : Q * P = 0) :
+    P.rank + Q.rank = Fintype.card N
+```
+
+```lean
+/-- Existence of a Euclidean unit vector `‖u‖ = 1` forces positive ambient dimension `1 ≤ d`. -/
+lemma one_le_dim_of_norm_eq_one {d : ℕ} {u : EuclideanSpace ℝ (Fin d)} (hu : ‖u‖ = 1) :
+    1 ≤ d
+```
+
+```lean
+/-- **Exact Trace of Directional Fock Projectors** for *every* vector `u : EuclideanSpace ℝ (Fin d)`
+when `1 ≤ d`: `(fockOccProj u).trace = (fockVacProj u).trace = ‖u‖^2 * 2^(d - 1)`. -/
+theorem trace_fockOccProj_eq {d : ℕ} (hd : 1 ≤ d) (u : EuclideanSpace ℝ (Fin d)) :
+    (fockOccProj u).trace = ‖u‖ ^ 2 * (2 : ℝ) ^ (d - 1) ∧
+      (fockVacProj u).trace = ‖u‖ ^ 2 * (2 : ℝ) ^ (d - 1)
+```
+
+```lean
+/-- **Fock-Space Directional Occupation Projector & Exact Rank Theorem
+(`fock_unit_projectors_and_rank`)**:
+for every Euclidean unit vector `u : EuclideanSpace ℝ (Fin d)` (`‖u‖ = 1`):
+1. `fockVacProj u + fockOccProj u = 1`;
+2. `fockOccProj u` and `fockVacProj u` are symmetric, mutually orthogonal (`P_u Q_u = Q_u P_u = 0`),
+   and idempotent (`P_u^2 = P_u`, `Q_u^2 = Q_u`);
+3. both projectors have trace `2^(d - 1)` and **exact matrix rank** `2^(d - 1)` (matching the
+   ranks of `dirWedge u` and `dirContract u`). -/
+theorem fock_unit_projectors_and_rank {d : ℕ} {u : EuclideanSpace ℝ (Fin d)} (hu : ‖u‖ = 1) :
+    fockVacProj u + fockOccProj u = 1 ∧
+      (fockOccProj u)ᵀ = fockOccProj u ∧
+      (fockVacProj u)ᵀ = fockVacProj u ∧
+      fockOccProj u * fockVacProj u = 0 ∧
+      fockVacProj u * fockOccProj u = 0 ∧
+      fockOccProj u * fockOccProj u = fockOccProj u ∧
+      fockVacProj u * fockVacProj u = fockVacProj u ∧
+      (fockOccProj u).trace = (2 : ℝ) ^ (d - 1) ∧
+      (fockVacProj u).trace = (2 : ℝ) ^ (d - 1) ∧
+      (fockOccProj u).rank = 2 ^ (d - 1) ∧
+      (fockVacProj u).rank = 2 ^ (d - 1) ∧
+      (dirWedge u).rank = 2 ^ (d - 1) ∧
+      (dirContract u).rank = 2 ^ (d - 1)
+```
+
+```lean
+/-- Canonical enumeration `Finset (Fin d) ≃ Fin (2 ^ d)` of the Fock basis. -/
+noncomputable def fockBasisEquiv (d : ℕ) : Finset (Fin d) ≃ Fin (2 ^ d)
+```
+
+```lean
+/-- Embed any rectangular matrix `M : Matrix (Fin m) (Fin n) K` as a two-party `PartyTensor K (Fin 2)`. -/
+def matrixPartyTensor {K : Type*} {m n : ℕ} (M : Matrix (Fin m) (Fin n) K) :
+    PartyTensor K (Fin 2) where
+  dim j
+```
+
+```lean
+theorem flatteningRank_matrixPartyTensor {K : Type*} [Field K] {m n : ℕ}
+    (M : Matrix (Fin m) (Fin n) K) :
+    flatteningRank {(0 : Fin 2)} (matrixPartyTensor M) = (M.rank : ℝ)
+```
+
+```lean
+/-- Two-party `PartyTensor ℝ (Fin 2)` induced by the directional Fock occupation projector `fockOccProj u`. -/
+noncomputable def fockOccTensor {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) :
+    PartyTensor ℝ (Fin 2)
+```
+
+```lean
+/-- **Bipartite `PartyTensor` Realization of Directional Fock Projectors**:
+for every Euclidean unit vector `‖u‖ = 1` in `ℝ^d`, `fockOccTensor u` has entanglement-cut rank
+`2^(d - 1)` and logarithmic spectral price `d - 1` ebits across `({0}, {1})` (in particular, `1`
+ebit for `d = 2` in *every* planar direction `u ∈ S¹`). -/
+theorem flatteningRank_fockOccTensor {d : ℕ} {u : EuclideanSpace ℝ (Fin d)} (hu : ‖u‖ = 1) :
+    flatteningRank {(0 : Fin 2)} (fockOccTensor u) = (2 : ℝ) ^ (d - 1) ∧
+      price (flatteningSpectralPoint {(0 : Fin 2)} (by simp) ⟨1, by simp⟩) (fockOccTensor u) =
+        ((d - 1 : ℕ) : ℝ)
+```
+
+```lean
+/-- **Projective Quantum `POVM` Along Euclidean Direction `u` (`fockDirectionPOVM`)**:
+for any unit vector `‖u‖ = 1`, `true ↦ fockOccProj u` and `false ↦ fockVacProj u` (lifted to `ℂ`)
+form a projective binary `POVM` on the $2^d$-dimensional Fock space `Finset (Fin d)`. -/
+noncomputable def fockDirectionPOVM {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) (hu : ‖u‖ = 1) :
+    POVM (Finset (Fin d)) Bool where
+  effect b
+```
+
+```lean
+theorem fockDirectionPOVM_isProjective {d : ℕ} (u : EuclideanSpace ℝ (Fin d)) (hu : ‖u‖ = 1) :
+    (fockDirectionPOVM u hu).IsProjective
+```
+
+```lean
+/-- Single-fermion Fock state vector $L(v)|\emptyset\rangle$ along Euclidean direction `v`. -/
+noncomputable def fockModeVec {d : ℕ} (v : EuclideanSpace ℝ (Fin d)) (s : Finset (Fin d)) : ℂ
+```
+
+```lean
+lemma fockModeVec_normSq_sum {d : ℕ} {v : EuclideanSpace ℝ (Fin d)} (hv : ‖v‖ = 1) :
+    ∑ s : Finset (Fin d), Complex.normSq (fockModeVec v s) = 1
+```
+
+```lean
+/-- Pure single-fermion quantum `DensityOp` $L(v)|\emptyset\rangle\langle\emptyset|D(v)$ created in
+Euclidean mode `‖v‖ = 1`. -/
+noncomputable def fockModeState {d : ℕ} (v : EuclideanSpace ℝ (Fin d)) (hv : ‖v‖ = 1) :
+    DensityOp (Finset (Fin d))
+```
+
+```lean
+/-- **Fock Directional Malus's Law (`bornProb_fockModeState_true`)**:
+measuring `fockDirectionPOVM u hu` on the single-fermion Fock mode `fockModeState v hv` yields
+exact Born probabilities `⟪u, v⟫^2` (`true`) and `1 - ⟪u, v⟫^2` (`false`). -/
+theorem bornProb_fockModeState_true {d : ℕ}
+    {u v : EuclideanSpace ℝ (Fin d)} (hu : ‖u‖ = 1) (hv : ‖v‖ = 1) :
+    bornProb (fockModeState v hv) (fockDirectionPOVM u hu) true = ⟪u, v⟫ ^ 2 ∧
+      bornProb (fockModeState v hv) (fockDirectionPOVM u hu) false = 1 - ⟪u, v⟫ ^ 2
+```
+
+```lean
+/-- **Continuity of Directional Fock Expectation on `EuclideanSpace ℝ (Fin d)`**:
+for *any* Fock density operator `ρ : DensityOp (Finset (Fin d))`, the directional occupation
+expectation `u ↦ Re Tr(ρ · P_u)` is continuous on all of `EuclideanSpace ℝ (Fin d)`. -/
+theorem continuous_fockOccExpectation {d : ℕ} (ρ : DensityOp (Finset (Fin d))) :
+    Continuous fun u : EuclideanSpace ℝ (Fin d) =>
+      (ρ.mat * (fockOccProj u).map Complex.ofRealHom).trace.re
 ```
 
 
@@ -28082,7 +28739,7 @@ theorem localMax_mass_tendsto_zero {r : ℝ → ℝ} {v w : ℝ → Fin 3 → �
 ```
 
 
-## `SOA/Selection/GaltonWatson.lean`
+## `SOA/Selection/GaltonWatson/Basic.lean`
 
 ```lean
 theorem measurable_comp_at {α β γ : Type*} {mα : MeasurableSpace α} [MeasurableSpace β]
@@ -28594,6 +29251,19 @@ theorem canonical_step_centered_sq (p : T → PMF (T → ℕ)) (hp2 : HasSecondM
 ```
 
 ```lean
+/-- Per-step $L^2$ integrability and variance bound for centered increments of `gwZ` under
+`HasSecondMoment p`. -/
+theorem canonical_step_diff_sq_int_and_le {p : T → PMF (T → ℕ)} (hp2 : HasSecondMoment p)
+    (z₀ : T → ℕ) (n : ℕ) (t : T) :
+    Integrable
+        (fun ω => ((gwZ z₀ (n + 1) ω t : ℝ) -
+          ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t) ^ 2) (gwMeasure p) ∧
+      ∫ ω, ((gwZ z₀ (n + 1) ω t : ℝ) -
+          ∑ s, (gwZ z₀ n ω s : ℝ) * offspringMean p s t) ^ 2 ∂(gwMeasure p) ≤
+        offspringVarBound p * ∑ s, ∫ ω, (gwZ z₀ n ω s : ℝ) ∂(gwMeasure p)
+```
+
+```lean
 /-- **Canonical `BoundedVarianceGW` theorem**: for any offspring law `p` with finite second
 moments, `(gwZ z₀, gwFiltration T, gwMeasure p)` satisfies `BoundedVarianceGW` with variance
 constant `offspringVarBound p`. -/
@@ -28669,6 +29339,9 @@ theorem extinctProb_eq_one_of_perronRoot_lt_one [Nonempty T] {p : T → PMF (T �
     (htr : (offspringMean p).IsPerronTriple r v w) (hr1 : r < 1) :
     extinctProb p = fun _ => 1
 ```
+
+
+## `SOA/Selection/GaltonWatson/KestenStigumL2.lean`
 
 ```lean
 /-- **The Perron martingale**: `W n ω = (∑ t, Z n ω t * v t) / r ^ n`. -/
@@ -28911,6 +29584,67 @@ theorem geom_conv_le_geom {ρ r_inv μ γ : ℝ} (hρ0 : 0 ≤ ρ) (hr0 : 0 ≤ 
 ```
 
 ```lean
+/-- Pointwise $\ell^1$ bound on the projected step noise `ksProjDelta` in terms of `ksDelta`. -/
+theorem ksProjDelta_abs_sum_le [Nonempty T] {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (k : ℕ) (ω : Ω) :
+    ∑ s, |ksProjDelta Z M r v w k ω s| ≤
+      (1 + (∑ s, w s) * univ.sup' univ_nonempty v) * ∑ s, |ksDelta Z M r k ω s|
+```
+
+```lean
+/-- Pointwise Duhamel contraction bound on `|ksRemainder Z r v w n ω t|` from an entrywise bound
+`|((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m`. -/
+theorem ksRemainder_abs_le {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w)
+    {CB θ : ℝ} (hBpow : ∀ m s u, |((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m)
+    (n : ℕ) (ω : Ω) (t : T) :
+    |ksRemainder Z r v w n ω t| ≤
+      CB * (θ / r) ^ n * (∑ s, |ksRemainder Z r v w 0 ω s|) +
+        CB * ∑ k ∈ range n, (θ / r) ^ (n - 1 - k) * (∑ s, |ksProjDelta Z M r v w k ω s|)
+```
+
+```lean
+/-- Pointwise quadratic Duhamel bound on `(ksRemainder Z r v w n ω t) ^ 2` via weighted
+Cauchy–Schwarz. -/
+theorem ksRemainder_sq_le {Ω : Type*} (Z : ℕ → Ω → T → ℕ)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w)
+    {CB θ : ℝ} (hθ0 : 0 ≤ θ) (hθr : θ < r)
+    (hBpow : ∀ m s u, |((M - r • vecMulVec v w) ^ m) s u| ≤ CB * θ ^ m)
+    (n : ℕ) (ω : Ω) (t : T) :
+    (ksRemainder Z r v w n ω t) ^ 2 ≤
+      2 * CB ^ 2 * ((θ / r) ^ 2) ^ n * (∑ s, |ksRemainder Z r v w 0 ω s|) ^ 2 +
+        (2 * CB ^ 2 * (1 / (1 - θ / r))) *
+          ∑ k ∈ range n, (θ / r) ^ (n - 1 - k) * (∑ s, |ksProjDelta Z M r v w k ω s|) ^ 2
+```
+
+```lean
+omit [DecidableEq T] [IsProbabilityMeasure P] in
+```
+
+```lean
+theorem measurable_ksRemainder (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    (r : ℝ) (v w : T → ℝ) (n : ℕ) (s : T) :
+    Measurable (fun ω => ksRemainder Z r v w n ω s)
+```
+
+```lean
+omit [DecidableEq T] [IsProbabilityMeasure P] in
+```
+
+```lean
+theorem integrable_ksRemainder_sq (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    (r : ℝ) (v w : T → ℝ) (n : ℕ) (s : T) :
+    Integrable (fun ω => (ksRemainder Z r v w n ω s) ^ 2) P
+```
+
+```lean
+/-- $L^2$ integrability and geometric decay `O(r^{-k})` for the $\ell^1$-norm of `ksProjDelta`. -/
+theorem ksProjDelta_abs_sum_sq_int_and_le [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
+    {r : ℝ} {v w : T → ℝ} (htr : M.IsPerronTriple r v w) (k : ℕ) :
+    let K_proj
+```
+
+```lean
 /-- **$L^2$ summability of the Kesten–Stigum remainder**:
 `∑' n, E[(R n ω t)²] < ∞` when `M` is primitive and `1 < r`. -/
 theorem summable_ksRemainder_sq [Nonempty T] (hB : BoundedVarianceGW T Z ℱ P M σSq)
@@ -28959,6 +29693,9 @@ theorem extinctProb_lt_one_of_supercritical [Nonempty T] {p : T → PMF (T → �
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (s : T) :
     extinctProb p s < 1
 ```
+
+
+## `SOA/Selection/GaltonWatson/KestenStigumLLogL.lean`
 
 ```lean
 /-- Total offspring count `∑ u, (c u : ℝ)` of an offspring vector `c : T → ℕ`. -/
@@ -29145,6 +29882,26 @@ theorem integral_gwStepSum_nonneg {p : T → PMF (T → ℕ)} (hp1 : HasFirstMom
 ```
 
 ```lean
+/-- Fixed-population variance identity for centered i.i.d. offspring sums on `GWSpc T`. -/
+theorem integral_gwStepSum_centered_det_sq {p : T → PMF (T → ℕ)}
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (hφ2_int : ∀ s, Integrable (fun c => (φ s c) ^ 2) (p s).toMeasure)
+    (n : ℕ) (z : T → ℕ) :
+    let φc : T → (T → ℕ) → ℝ
+```
+
+```lean
+/-- Conditional expectation of a centered offspring step sum given `gwFiltration T n` is `0`. -/
+theorem condExp_gwStepSum_centered_eq_zero {p : T → PMF (T → ℕ)}
+    {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
+    (z₀ : T → ℕ) (n : ℕ)
+    (h1_int : Integrable (gwStepSum (fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure) z₀ n)
+      (gwMeasure p)) :
+    (gwMeasure p)[gwStepSum (fun s c => φ s c - ∫ c', φ s c' ∂(p s).toMeasure) z₀ n |
+      gwFiltration T n] =ᵐ[gwMeasure p] 0
+```
+
+```lean
 /-- Conditional expectation (`= 0`) and $L^2$ second-moment bound for centered `gwStepSum`. -/
 theorem condExp_and_sq_gwStepSum_centered {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
     {φ : T → (T → ℕ) → ℝ} (hφ_int : ∀ s, Integrable (φ s) (p s).toMeasure)
@@ -29244,6 +30001,15 @@ theorem ksDelta_gwZ_decomp {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
 ```
 
 ```lean
+/-- Per-generation $L^2$ upper bound on the scaled centered truncated step increment at cutoff
+`A * r ^ n`. -/
+theorem integral_truncCentered_div_sq_le [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hp1 : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (A : ℝ) (z₀ : T → ℕ) (t : T) (n : ℕ) :
+    let C₀
+```
+
+```lean
 /-- **Key Estimate 1 (Truncated $L^2$ step variance summable under first moments alone!)**:
 for any `0 < A`, `1 < r`, and `HasFirstMoment p`, the scaled centered truncated step increments
 have summable $L^2$ norms across all generations `n : ℕ`. -/
@@ -29257,6 +30023,14 @@ theorem summable_truncCentered_div_sq [Nonempty T] {p : T → PMF (T → ℕ)}
 ```
 
 ```lean
+/-- Per-generation $L^1$ upper bound on the scaled tail expectation at cutoff `A * r ^ n`. -/
+theorem tail_drift_expectation_le [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hp1 : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (A : ℝ) (z₀ : T → ℕ) (t : T) (n : ℕ) :
+    let C₀
+```
+
+```lean
 /-- **Key Estimate 2 ($L^1$ tail & drift sums bounded by `llogLDefect p r A`)**:
 under `HasLLogLMoment p`, `1 ≤ A`, `1 < r`, both the tail offspring sum and the tail conditional
 drift sum are summable over `n : ℕ` with expectation bounded by `(C₀ / r) * llogLDefect p r A`. -/
@@ -29264,6 +30038,64 @@ theorem summable_tail_and_drift_le [Nonempty T] {p : T → PMF (T → ℕ)}
     (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
     {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) (t : T) :
+    let C₀
+```
+
+```lean
+/-- Centered truncated Perron martingale increment at generation `k` and cutoff `A * r ^ k`. -/
+noncomputable def truncPerronInc (p : T → PMF (T → ℕ)) (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ)
+    (k : ℕ) (ω : GWSpc T) : ℝ
+```
+
+```lean
+/-- Tail minus conditional tail-drift error of the Perron martingale increment at generation `k`. -/
+noncomputable def tailPerronErr (p : T → PMF (T → ℕ)) (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ)
+    (k : ℕ) (ω : GWSpc T) : ℝ
+```
+
+```lean
+/-- Nonnegative $L^1$ majorant of `tailPerronErr` at generation `k`. -/
+noncomputable def tailPerronAbsErr (p : T → PMF (T → ℕ)) (z₀ : T → ℕ) (A r : ℝ) (v : T → ℝ)
+    (k : ℕ) (ω : GWSpc T) : ℝ
+```
+
+```lean
+/-- Exact decomposition of a Perron martingale increment into `truncPerronInc + tailPerronErr`. -/
+theorem perronMartingale_succ_sub_eq_trunc_add_tail {p : T → PMF (T → ℕ)} (hp1 : HasFirstMoment p)
+    {r : ℝ} {v w : T → ℝ} (htr : (offspringMean p).IsPerronTriple r v w)
+    (z₀ : T → ℕ) (A : ℝ) (k : ℕ) (ω : GWSpc T) :
+    perronMartingale (gwZ z₀) r v (k + 1) ω - perronMartingale (gwZ z₀) r v k ω =
+      truncPerronInc p z₀ A r v k ω + tailPerronErr p z₀ A r v k ω
+```
+
+```lean
+/-- Martingale-difference properties and $L^2$ summability of `truncPerronInc` under first moments. -/
+theorem truncPerronInc_martingale_diff_and_summable_sq [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hp1 : HasFirstMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 0 < A) (z₀ : T → ℕ) :
+    (∀ k, StronglyMeasurable[gwFiltration T (k + 1)] (truncPerronInc p z₀ A r v k)) ∧
+      (∀ k, Integrable (truncPerronInc p z₀ A r v k) (gwMeasure p)) ∧
+      (∀ k, Integrable (fun ω => (truncPerronInc p z₀ A r v k ω) ^ 2) (gwMeasure p)) ∧
+      (∀ k, (gwMeasure p)[truncPerronInc p z₀ A r v k | gwFiltration T k] =ᵐ[gwMeasure p] 0) ∧
+      Summable (fun k : ℕ => ∫ ω, (truncPerronInc p z₀ A r v k ω) ^ 2 ∂(gwMeasure p))
+```
+
+```lean
+/-- $L^1$ integrability, pointwise domination, and total expectation bound for `tailPerronAbsErr`. -/
+theorem tailPerronAbsErr_props_and_tsum_le [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) :
+    let C₀
+```
+
+```lean
+/-- Uniform Fatou $L^1$ bound on `∫ |W_n - W_∞|` at any truncation cutoff `A ≥ 1`. -/
+theorem integral_abs_perronMartingale_sub_limit_le_llogL [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r)
+    {A : ℝ} (hA : 1 ≤ A) (z₀ : T → ℕ) :
     let C₀
 ```
 
@@ -29305,6 +30137,16 @@ theorem extinctProb_lt_one_of_supercritical_llogL [Nonempty T] {p : T → PMF (T
     (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
     (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (s : T) :
     extinctProb p s < 1
+```
+
+```lean
+/-- Almost-sure vanishing of the scaled step noise `ksDelta (gwZ z₀)` under `HasLLogLMoment`
+(`1 < r`), via level-dependent truncation at cutoff `A = 1`. -/
+theorem ae_tendsto_ksDelta_gwZ_zero [Nonempty T] {p : T → PMF (T → ℕ)}
+    (hL : HasLLogLMoment p) {r : ℝ} {v w : T → ℝ}
+    (htr : (offspringMean p).IsPerronTriple r v w) (hr : 1 < r) (z₀ : T → ℕ) (u : T) :
+    ∀ᵐ ω ∂(gwMeasure p),
+      Tendsto (fun k => |ksDelta (gwZ z₀) (offspringMean p) r k ω u|) atTop (𝓝 0)
 ```
 
 ```lean
@@ -29559,6 +30401,9 @@ theorem llogL_infinite_variance_witness :
         Tendsto (fun n => (gwZ (Pi.single 0 1) n ω t : ℝ) /
           ∑ s, (gwZ (Pi.single 0 1) n ω s : ℝ)) atTop (𝓝 (1 / 2)))
 ```
+
+
+## `SOA/Selection/GaltonWatson.lean`
 
 
 ## `SOA/Selection/SpeedPrior.lean`
@@ -33714,6 +34559,116 @@ theorem not_ae_tendsto_condVariation_dirac :
         (Measure.dirac fun _ => true) (z.take n)) atTop (𝓝 0)
 ```
 
+```lean
+/-- Total variation distance between the conditional future laws of `P` and `Q` on `ℕ → α` given
+that the sequence begins with `x : List α`. On `Tape = ℕ → Bool`, this is definitionally
+`condVariation P Q x`. -/
+noncomputable def condVariationSeq {α : Type*} [MeasurableSpace α]
+    (P Q : Measure (ℕ → α)) (x : List α) : ℝ
+```
+
+```lean
+theorem abs_cond_sub_le_one_seq (P Q : Measure (ℕ → α)) (x : List α) (A : Set (ℕ → α)) :
+    |P[|cylSeq x].real A - Q[|cylSeq x].real A| ≤ 1
+```
+
+```lean
+theorem condVariationSeq_nonneg (P Q : Measure (ℕ → α)) (x : List α) :
+    0 ≤ condVariationSeq P Q x
+```
+
+```lean
+theorem condVariationSeq_le_one (P Q : Measure (ℕ → α)) (x : List α) :
+    condVariationSeq P Q x ≤ 1
+```
+
+```lean
+theorem abs_cond_sub_le_condVariationSeq {P Q : Measure (ℕ → α)} {x : List α}
+    {A : Set (ℕ → α)} (hA : MeasurableSet A) :
+    |P[|cylSeq x].real A - Q[|cylSeq x].real A| ≤ condVariationSeq P Q x
+```
+
+```lean
+theorem cond_cylSeq_real_apply [DiscreteMeasurableSpace α] (P : Measure (ℕ → α)) (x : List α)
+    (A : Set (ℕ → α)) :
+    P[|cylSeq x].real A = (P.real (cylSeq x))⁻¹ * P.real (cylSeq x ∩ A)
+```
+
+```lean
+/-- Real-valued Radon–Nikodym density `dP/dQ` on `ℕ → α`. -/
+noncomputable def densitySeq {α : Type*} [MeasurableSpace α]
+    (P Q : Measure (ℕ → α)) (ω : ℕ → α) : ℝ
+```
+
+```lean
+/-- `Q`-average over `cylSeq x` of the oscillation of `densitySeq P Q` around its cylinder
+average. -/
+noncomputable def densityGapSeq {α : Type*} [MeasurableSpace α]
+    (P Q : Measure (ℕ → α)) (x : List α) : ℝ
+```
+
+```lean
+theorem densityGapSeq_nonneg {α : Type*} [MeasurableSpace α]
+    (P Q : Measure (ℕ → α)) (x : List α) : 0 ≤ densityGapSeq P Q x
+```
+
+```lean
+theorem integrable_densitySeq {α : Type*} [MeasurableSpace α] {P Q : Measure (ℕ → α)}
+    [IsFiniteMeasure P] : Integrable (densitySeq P Q) Q
+```
+
+```lean
+omit [Fintype α] [DecidableEq α] in
+```
+
+```lean
+theorem cylAverageSeq_densitySeq {P Q : Measure (ℕ → α)} [IsFiniteMeasure P] [IsFiniteMeasure Q]
+    (hPQ : P ≪ Q) (x : List α) :
+    cylAverageSeq Q (densitySeq P Q) x = P.real (cylSeq x) / Q.real (cylSeq x)
+```
+
+```lean
+omit [Fintype α] [DecidableEq α] in
+```
+
+```lean
+theorem abs_cond_sub_le_seq {P Q : Measure (ℕ → α)} [IsFiniteMeasure P] [IsFiniteMeasure Q]
+    (hPQ : P ≪ Q) {x : List α} (hx : P (cylSeq x) ≠ 0) {A : Set (ℕ → α)} (hA : MeasurableSet A) :
+    |P[|cylSeq x].real A - Q[|cylSeq x].real A| ≤
+      densityGapSeq P Q x / cylAverageSeq Q (densitySeq P Q) x
+```
+
+```lean
+theorem ae_tendsto_densityGapSeq (P Q : Measure (ℕ → α)) [IsFiniteMeasure P] [IsFiniteMeasure Q] :
+    ∀ᵐ z ∂Q, Tendsto (fun n => densityGapSeq P Q (seqTake z n)) atTop (𝓝 0)
+```
+
+```lean
+/-- **Blackwell–Dubins merging of opinions on `ℕ → α` under `P ≪ Q` alone.** If `P` and `Q` are
+finite measures on `ℕ → α` with `P ≪ Q`, then along `P`-almost every sequence `ω : ℕ → α`, the
+total variation distance between the conditional future laws of `P` and `Q` given `seqTake ω n`
+tends to `0` as `n → ∞`. -/
+theorem ae_tendsto_condVariation_of_ac {P Q : Measure (ℕ → α)}
+    [IsFiniteMeasure P] [IsFiniteMeasure Q] (hPQ : P ≪ Q) :
+    ∀ᵐ ω ∂P, Tendsto (fun n => condVariationSeq P Q (seqTake ω n)) atTop (𝓝 0)
+```
+
+```lean
+/-- Alias for `ae_tendsto_condVariation_of_ac`: Blackwell–Dubins merging on `ℕ → α`. -/
+theorem ae_tendsto_condVariation_alpha {P Q : Measure (ℕ → α)}
+    [IsFiniteMeasure P] [IsFiniteMeasure Q] (hPQ : P ≪ Q) :
+    ∀ᵐ ω ∂P, Tendsto (fun n => condVariationSeq P Q (seqTake ω n)) atTop (𝓝 0)
+```
+
+```lean
+/-- Absolute continuity cannot be dropped on `ℕ → α`: two Dirac masses on distinct constant
+sequences remain at conditional total variation distance `1` for every `n ≥ 1`. -/
+theorem not_ae_tendsto_condVariationSeq_dirac {a b : α} (hab : a ≠ b) :
+    ¬ ∀ᵐ ω ∂(Measure.dirac (fun _ => a) : Measure (ℕ → α)),
+      Tendsto (fun n => condVariationSeq (Measure.dirac (fun _ => a))
+        (Measure.dirac (fun _ => b)) (seqTake ω n)) atTop (𝓝 0)
+```
+
 
 ## `SOA/Solomonoff/Merging/Density.lean`
 
@@ -33837,6 +34792,469 @@ theorem condExp_prefixFiltration {g : Tape → ℝ} (hg : Integrable g Q) (n : �
 over the cylinders shrinking to `z` converge to `g z`, for almost every `z`. -/
 theorem ae_tendsto_cylAverage {g : Tape → ℝ} (hg : Integrable g Q) :
     ∀ᵐ z ∂Q, Tendsto (fun n => cylAverage Q g (z.take n)) atTop (𝓝 (g z))
+```
+
+```lean
+/-- The prefix of length `n` of an infinite sequence `ω : ℕ → α`. On `Tape = ℕ → Bool`, this is
+definitionally `Tape.take ω n`. -/
+def seqTake {α : Type*} (ω : ℕ → α) (n : ℕ) : List α
+```
+
+```lean
+@[simp] theorem seqTake_zero {α : Type*} (ω : ℕ → α) : seqTake ω 0 = []
+```
+
+```lean
+@[simp] theorem length_seqTake {α : Type*} (ω : ℕ → α) (n : ℕ) : (seqTake ω n).length = n
+```
+
+```lean
+theorem seqTake_succ {α : Type*} (ω : ℕ → α) (n : ℕ) :
+    seqTake ω (n + 1) = seqTake ω n ++ [ω n]
+```
+
+```lean
+theorem seqTake_take {α : Type*} (ω : ℕ → α) {k n : ℕ} (h : k ≤ n) :
+    (seqTake ω n).take k = seqTake ω k
+```
+
+```lean
+theorem seqTake_eq_iff {α : Type*} {ω : ℕ → α} {x : List α} :
+    seqTake ω x.length = x ↔ ∀ (i : ℕ) (hi : i < x.length), ω i = x[i]
+```
+
+```lean
+theorem prefix_seqTake_iff {α : Type*} {ω : ℕ → α} {x : List α} {n : ℕ} (h : x.length ≤ n) :
+    x <+: seqTake ω n ↔ seqTake ω x.length = x
+```
+
+```lean
+theorem seqTake_eq_seqTake_prefix {α : Type*} {ω : ℕ → α} {x y : List α}
+    (hx : seqTake ω x.length = x) (hy : seqTake ω y.length = y) : x <+: y ∨ y <+: x
+```
+
+```lean
+/-- Universe-polymorphic finite set of words of length `n` over a finite alphabet `α`. For
+`α : Type`, this agrees with `words α n` (`seqWords_eq_words`). -/
+def seqWords (α : Type*) [Fintype α] [DecidableEq α] : ℕ → Finset (List α)
+  | 0 => {[]}
+  | n + 1 => ((seqWords α n) ×ˢ (Finset.univ : Finset α)).image fun p => p.1 ++ [p.2]
+```
+
+```lean
+@[simp] theorem seqWords_zero (α : Type*) [Fintype α] [DecidableEq α] :
+    seqWords α 0 = {[]}
+```
+
+```lean
+@[simp] theorem mem_seqWords {α : Type*} [Fintype α] [DecidableEq α] {n : ℕ} {x : List α} :
+    x ∈ seqWords α n ↔ x.length = n
+```
+
+```lean
+theorem sum_seqWords_succ {α : Type*} [Fintype α] [DecidableEq α] (f : List α → ℝ) (n : ℕ) :
+    ∑ w ∈ seqWords α (n + 1), f w = ∑ u ∈ seqWords α n, ∑ a : α, f (u ++ [a])
+```
+
+```lean
+theorem sum_seqWords_add {α : Type*} [Fintype α] [DecidableEq α] (f : List α → ℝ) (n k : ℕ) :
+    ∑ w ∈ seqWords α (n + k), f w = ∑ x ∈ seqWords α n, ∑ z ∈ seqWords α k, f (x ++ z)
+```
+
+```lean
+theorem seqWords_eq_words (α : Type) [Fintype α] [DecidableEq α] (n : ℕ) :
+    seqWords α n = words α n
+```
+
+```lean
+/-- The cylinder of `x`: the infinite sequences `ω : ℕ → α` beginning with `x`. On `Tape`, this is
+definitionally `cyl x`. -/
+def cylSeq {α : Type*} (x : List α) : Set (ℕ → α)
+```
+
+```lean
+theorem cylSeq_eq_seqTake {α : Type*} (x : List α) :
+    cylSeq x = {ω | seqTake ω x.length = x}
+```
+
+```lean
+@[simp] theorem cylSeq_nil {α : Type*} : cylSeq ([] : List α) = Set.univ
+```
+
+```lean
+theorem cylSeq_seqTake {α : Type*} (ω : ℕ → α) (n : ℕ) :
+    cylSeq (seqTake ω n) = {ω' | seqTake ω' n = seqTake ω n}
+```
+
+```lean
+theorem mem_cylSeq_seqTake {α : Type*} (ω : ℕ → α) (n : ℕ) : ω ∈ cylSeq (seqTake ω n)
+```
+
+```lean
+theorem cylSeq_eq_of_length {α : Type*} {x : List α} {n : ℕ} (hx : x.length = n) :
+    cylSeq x = {ω | seqTake ω n = x}
+```
+
+```lean
+theorem cylSeq_append_subset {α : Type*} (x y : List α) : cylSeq (x ++ y) ⊆ cylSeq x
+```
+
+```lean
+theorem disjoint_cylSeq_of_length_eq {α : Type*} {x y : List α} (hl : x.length = y.length)
+    (hxy : x ≠ y) : Disjoint (cylSeq x) (cylSeq y)
+```
+
+```lean
+theorem mem_cylSeq_append_singleton {α : Type*} {ω : ℕ → α} {x : List α} {a : α} :
+    ω ∈ cylSeq (x ++ [a]) ↔ ω ∈ cylSeq x ∧ ω x.length = a
+```
+
+```lean
+theorem isPiSystem_range_cylSeq {α : Type*} : IsPiSystem (Set.range (cylSeq (α := α)))
+```
+
+```lean
+theorem measurableSet_cylSeq (x : List α) : MeasurableSet (cylSeq x)
+```
+
+```lean
+theorem measurableSet_seqTake_eq (n : ℕ) (x : List α) :
+    MeasurableSet {ω : ℕ → α | seqTake ω n = x}
+```
+
+```lean
+theorem measurableSet_seqTake_mem [Fintype α] (n : ℕ) (S : Set (List α)) :
+    MeasurableSet {ω : ℕ → α | seqTake ω n ∈ S}
+```
+
+```lean
+theorem measurable_comp_seqTake [Fintype α] {β : Type*} [MeasurableSpace β]
+    (G : List α → β) (n : ℕ) :
+    Measurable fun ω : ℕ → α => G (seqTake ω n)
+```
+
+```lean
+theorem measure_cylSeq_sum [Fintype α] (P : Measure (ℕ → α)) (x : List α) :
+    ∑ a : α, P (cylSeq (x ++ [a])) = P (cylSeq x)
+```
+
+```lean
+theorem generateFrom_range_cylSeq [Fintype α] :
+    MeasurableSpace.generateFrom (Set.range (cylSeq (α := α))) =
+      (inferInstance : MeasurableSpace (ℕ → α))
+```
+
+```lean
+/-- Finite measures on `ℕ → α` that agree on all cylinders are equal. -/
+theorem measure_ext_of_cylSeq [Fintype α] {P Q : Measure (ℕ → α)} [IsFiniteMeasure P]
+    (h : ∀ x, P (cylSeq x) = Q (cylSeq x)) : P = Q
+```
+
+```lean
+/-- Almost every sequence in `ℕ → α` lies only in cylinders of positive measure. -/
+theorem ae_forall_measure_cylSeq_ne_zero [Fintype α] (P : Measure (ℕ → α)) :
+    ∀ᵐ ω ∂P, ∀ n, P (cylSeq (seqTake ω n)) ≠ 0
+```
+
+```lean
+/-- One-step conditional distribution on `α` after history `z` (falling back to a Dirac mass when
+`μ` is zero, infinite, or non-additive at `z`, so `stepDist μ z` is unconditionally a probability
+measure). -/
+noncomputable def stepDist {α : Type*} [Fintype α] [Nonempty α] [MeasurableSpace α]
+    (μ : List α → ℝ≥0∞) (z : List α) : Measure α
+```
+
+```lean
+theorem stepDist_singleton_mul {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {μ : List α → ℝ≥0∞} {y : List α} (hy : μ y ≠ ⊤)
+    (hadd : ∑ a : α, μ (y ++ [a]) = μ y) (b : α) :
+    stepDist μ y {b} * μ y = μ (y ++ [b])
+```
+
+```lean
+/-- Independent draws on the tree of histories `List α → α`. -/
+noncomputable def seqTreeMeasure {α : Type*} [Fintype α] [Nonempty α] [MeasurableSpace α]
+    (μ : List α → ℝ≥0∞) : Measure (List α → α)
+```
+
+```lean
+/-- First `n` symbols of the path selected by `u : List α → α`. -/
+def seqPathPrefix {α : Type*} (u : List α → α) : ℕ → List α
+  | 0 => []
+  | n + 1 => seqPathPrefix u n ++ [u (seqPathPrefix u n)]
+```
+
+```lean
+/-- Infinite path selected by `u : List α → α`. -/
+def seqPath {α : Type*} (u : List α → α) : ℕ → α
+```
+
+```lean
+theorem seqTake_seqPath {α : Type*} (u : List α → α) (n : ℕ) :
+    seqTake (seqPath u) n = seqPathPrefix u n
+```
+
+```lean
+/-- Event that `seqPath u` begins with `x`. -/
+def seqPathCyl {α : Type*} (x : List α) : Set (List α → α)
+```
+
+```lean
+theorem mem_seqPathCyl_append_singleton {α : Type*} {u : List α → α} {x : List α} {b : α} :
+    u ∈ seqPathCyl (x ++ [b]) ↔ u ∈ seqPathCyl x ∧ u x = b
+```
+
+```lean
+theorem measurableSet_seqPathCyl {α : Type*} [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    (x : List α) : MeasurableSet (seqPathCyl x)
+```
+
+```lean
+theorem measurable_seqPath {α : Type*} [Fintype α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] : Measurable (seqPath : (List α → α) → ℕ → α)
+```
+
+```lean
+/-- Canonical measure on `ℕ → α` associated to an `ℝ≥0∞`-valued cylinder function `μ`. -/
+noncomputable def seqMeasureENN {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    (μ : List α → ℝ≥0∞) : Measure (ℕ → α)
+```
+
+```lean
+theorem seqMeasureENN_cylSeq {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {μ : List α → ℝ≥0∞} (hnil : μ [] ≠ ⊤)
+    (hadd : ∀ x, ∑ a : α, μ (x ++ [a]) = μ x) (x : List α) :
+    seqMeasureENN μ (cylSeq x) = μ x
+```
+
+```lean
+theorem isFiniteMeasure_seqMeasureENN {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {μ : List α → ℝ≥0∞} (hnil : μ [] ≠ ⊤) :
+    IsFiniteMeasure (seqMeasureENN μ)
+```
+
+```lean
+theorem isProbabilityMeasure_seqMeasureENN {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {μ : List α → ℝ≥0∞} (hnil : μ [] = 1) :
+    IsProbabilityMeasure (seqMeasureENN μ)
+```
+
+```lean
+theorem seqMeasureENN_measure_cylSeq {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    (P : Measure (ℕ → α)) [IsFiniteMeasure P] :
+    seqMeasureENN (fun x => P (cylSeq x)) = P
+```
+
+```lean
+/-- If `c * Q (cylSeq x) ≤ P (cylSeq x)` on every cylinder `x`, then `c • Q ≤ P` as measures on
+`ℕ → α`. -/
+theorem smul_le_of_cylSeq_le {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {P Q : Measure (ℕ → α)} [IsFiniteMeasure P] [IsFiniteMeasure Q]
+    {c : ℝ≥0∞} (hc : c ≠ ⊤) (h : ∀ x, c * Q (cylSeq x) ≤ P (cylSeq x)) :
+    c • Q ≤ P
+```
+
+```lean
+/-- Canonical sequence measure on `ℕ → α` associated to a real-valued cylinder function
+`ξ : List α → ℝ`. For any `IsSeqMeasure ξ`, `seqMeasureOf ξ` is a probability measure satisfying
+`(seqMeasureOf ξ).real {ω | List.ofFn (fun i : Fin x.length => ω i) = x} = ξ x` and
+`seqMeasureOf ξ {ω | List.ofFn (fun i : Fin x.length => ω i) = x} = ENNReal.ofReal (ξ x)`. -/
+noncomputable def seqMeasureOf {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    (ξ : List α → ℝ) : Measure (ℕ → α)
+```
+
+```lean
+theorem isProbabilityMeasure_seqMeasureOf {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (hnil : ξ [] = 1) : IsProbabilityMeasure (seqMeasureOf ξ)
+```
+
+```lean
+theorem seqMeasureOf_cylSeq {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (h0 : ∀ x, 0 ≤ ξ x) (hadd : ∀ x, ∑ a : α, ξ (x ++ [a]) = ξ x)
+    (x : List α) :
+    seqMeasureOf ξ (cylSeq x) = ENNReal.ofReal (ξ x)
+```
+
+```lean
+theorem seqMeasureOf_real_cylSeq {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (h0 : ∀ x, 0 ≤ ξ x) (hadd : ∀ x, ∑ a : α, ξ (x ++ [a]) = ξ x)
+    (x : List α) :
+    (seqMeasureOf ξ).real (cylSeq x) = ξ x
+```
+
+```lean
+theorem seqMeasureOf_ofFn {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (h0 : ∀ x, 0 ≤ ξ x) (hadd : ∀ x, ∑ a : α, ξ (x ++ [a]) = ξ x)
+    (x : List α) :
+    seqMeasureOf ξ {ω : ℕ → α | List.ofFn (fun i : Fin x.length => ω i) = x} =
+      ENNReal.ofReal (ξ x)
+```
+
+```lean
+theorem seqMeasureOf_real_ofFn {α : Type*} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (h0 : ∀ x, 0 ≤ ξ x) (hadd : ∀ x, ∑ a : α, ξ (x ++ [a]) = ξ x)
+    (x : List α) :
+    (seqMeasureOf ξ).real {ω : ℕ → α | List.ofFn (fun i : Fin x.length => ω i) = x} = ξ x
+```
+
+```lean
+/-- Dot-notation alias turning `IsSeqMeasure ξ` into its canonical probability measure on
+`ℕ → α`. -/
+noncomputable abbrev IsSeqMeasure.toMeasure {α : Type} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (_ : IsSeqMeasure ξ) : Measure (ℕ → α)
+```
+
+```lean
+theorem IsSeqMeasure.isProbabilityMeasure_seqMeasureOf {α : Type} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (hξ : IsSeqMeasure ξ) : IsProbabilityMeasure (seqMeasureOf ξ)
+```
+
+```lean
+theorem IsSeqMeasure.seqMeasureOf_cylSeq {α : Type} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (hξ : IsSeqMeasure ξ) (x : List α) :
+    seqMeasureOf ξ (cylSeq x) = ENNReal.ofReal (ξ x)
+```
+
+```lean
+theorem IsSeqMeasure.seqMeasureOf_real_cylSeq {α : Type} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (hξ : IsSeqMeasure ξ) (x : List α) :
+    (seqMeasureOf ξ).real (cylSeq x) = ξ x
+```
+
+```lean
+theorem IsSeqMeasure.seqMeasureOf_ofFn {α : Type} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (hξ : IsSeqMeasure ξ) (x : List α) :
+    seqMeasureOf ξ {ω : ℕ → α | List.ofFn (fun i : Fin x.length => ω i) = x} =
+      ENNReal.ofReal (ξ x)
+```
+
+```lean
+theorem IsSeqMeasure.seqMeasureOf_real_ofFn {α : Type} [Fintype α] [Nonempty α]
+    [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    {ξ : List α → ℝ} (hξ : IsSeqMeasure ξ) (x : List α) :
+    (seqMeasureOf ξ).real {ω : ℕ → α | List.ofFn (fun i : Fin x.length => ω i) = x} = ξ x
+```
+
+```lean
+/-- The filtration on `ℕ → α` whose `n`-th σ-algebra consists of events determined by the first
+`n` symbols `seqTake ω n`. -/
+def prefixFiltrationSeq (α : Type*) [Fintype α] [MeasurableSpace α] [DiscreteMeasurableSpace α] :
+    Filtration ℕ (inferInstance : MeasurableSpace (ℕ → α)) where
+  seq n
+```
+
+```lean
+theorem measurableSet_prefixFiltrationSeq_iff {n : ℕ} {s : Set (ℕ → α)} :
+    MeasurableSet[prefixFiltrationSeq α n] s ↔ ∃ S : Set (List α), s = {ω | seqTake ω n ∈ S}
+```
+
+```lean
+theorem stronglyMeasurable_prefixFiltrationSeq_comp_seqTake (G : List α → ℝ) (n : ℕ) :
+    StronglyMeasurable[prefixFiltrationSeq α n] fun ω : ℕ → α => G (seqTake ω n)
+```
+
+```lean
+theorem iSup_prefixFiltrationSeq :
+    ⨆ n, prefixFiltrationSeq α n = (inferInstance : MeasurableSpace (ℕ → α))
+```
+
+```lean
+theorem integrable_comp_seqTake [DecidableEq α] (Q : Measure (ℕ → α)) [IsFiniteMeasure Q]
+    (G : List α → ℝ) (n : ℕ) :
+    Integrable (fun ω : ℕ → α => G (seqTake ω n)) Q
+```
+
+```lean
+theorem setIntegral_seqTake_mem [DecidableEq α] {Q : Measure (ℕ → α)} {g : (ℕ → α) → ℝ}
+    (hg : Integrable g Q) (n : ℕ) (S : Set (List α)) :
+    ∫ ω in {ω | seqTake ω n ∈ S}, g ω ∂Q =
+      ∑ x ∈ seqWords α n, if x ∈ S then ∫ ω in cylSeq x, g ω ∂Q else 0
+```
+
+```lean
+omit [Fintype α] in
+```
+
+```lean
+theorem setIntegral_cylSeq_comp_seqTake {Q : Measure (ℕ → α)} (G : List α → ℝ) {x : List α}
+    {n : ℕ} (hx : x.length = n) :
+    ∫ ω in cylSeq x, G (seqTake ω n) ∂Q = G x * Q.real (cylSeq x)
+```
+
+```lean
+theorem setIntegral_comp_seqTake [DecidableEq α] {Q : Measure (ℕ → α)} [IsFiniteMeasure Q]
+    (G : List α → ℝ) (n : ℕ) (S : Set (List α)) :
+    ∫ ω in {ω | seqTake ω n ∈ S}, G (seqTake ω n) ∂Q =
+      ∑ x ∈ seqWords α n, if x ∈ S then G x * Q.real (cylSeq x) else 0
+```
+
+```lean
+theorem integral_comp_seqTake [DecidableEq α] {Q : Measure (ℕ → α)} [IsFiniteMeasure Q]
+    (G : List α → ℝ) (n : ℕ) :
+    ∫ ω, G (seqTake ω n) ∂Q = ∑ x ∈ seqWords α n, G x * Q.real (cylSeq x)
+```
+
+```lean
+/-- The `Q`-average of `g` over the cylinder `cylSeq x` (and `0` if `cylSeq x` is `Q`-null). -/
+noncomputable def cylAverageSeq {α : Type*} [MeasurableSpace α]
+    (Q : Measure (ℕ → α)) (g : (ℕ → α) → ℝ) (x : List α) : ℝ
+```
+
+```lean
+theorem cylAverageSeq_nonneg {α : Type*} [MeasurableSpace α] {Q : Measure (ℕ → α)}
+    {g : (ℕ → α) → ℝ} (hg : ∀ ω, 0 ≤ g ω) (x : List α) :
+    0 ≤ cylAverageSeq Q g x
+```
+
+```lean
+theorem cylAverageSeq_mul_measureReal {α : Type*} [MeasurableSpace α] {Q : Measure (ℕ → α)}
+    [IsFiniteMeasure Q] (g : (ℕ → α) → ℝ) (x : List α) :
+    cylAverageSeq Q g x * Q.real (cylSeq x) = ∫ ω in cylSeq x, g ω ∂Q
+```
+
+```lean
+omit [Fintype α] in
+```
+
+```lean
+theorem cylAverageSeq_le_add_const {Q : Measure (ℕ → α)} [IsFiniteMeasure Q]
+    {g h : (ℕ → α) → ℝ} (hg : Integrable g Q) (hh : Integrable h Q)
+    {a : ℝ} (ha : 0 ≤ a) {x : List α} (hle : ∀ ω ∈ cylSeq x, g ω ≤ h ω + a) :
+    cylAverageSeq Q g x ≤ cylAverageSeq Q h x + a
+```
+
+```lean
+/-- **Conditional expectation given the first `n` symbols** is the cylinder average almost
+everywhere. -/
+theorem condExp_prefixFiltrationSeq [DecidableEq α] {Q : Measure (ℕ → α)} [IsFiniteMeasure Q]
+    {g : (ℕ → α) → ℝ} (hg : Integrable g Q) (n : ℕ) :
+    Q[g | prefixFiltrationSeq α n] =ᵐ[Q] fun z => cylAverageSeq Q g (seqTake z n)
+```
+
+```lean
+/-- **Lévy's upward theorem on `ℕ → α`.** For an integrable `g : (ℕ → α) → ℝ`, the averages of `g`
+over the cylinders shrinking to `z` converge to `g z` for `Q`-almost every `z`. -/
+theorem ae_tendsto_cylAverageSeq [DecidableEq α] {Q : Measure (ℕ → α)} [IsFiniteMeasure Q]
+    {g : (ℕ → α) → ℝ} (hg : Integrable g Q) :
+    ∀ᵐ z ∂Q, Tendsto (fun n => cylAverageSeq Q g (seqTake z n)) atTop (𝓝 (g z))
 ```
 
 
@@ -34044,6 +35462,344 @@ theorem ae_eventually_sum_condWord_ge :
 measure `P` on cylinders, then along `P`-almost every sequence the predictions of `ν` for the
 next `k` bits merge with the true conditional probabilities, uniformly in `k`. -/
 theorem ae_mergesAlong : ∀ᵐ z ∂P, MergesAlong ν (prefixMass P) z
+```
+
+```lean
+/-- Predicted conditional probability `ν(y | x) = ν (x ++ y) / ν x` over an arbitrary alphabet.
+For `α : Type`, this is definitionally `condProb ν x y`. -/
+noncomputable def condWordSeq {α : Type*} (ν : List α → ℝ) (x y : List α) : ℝ
+```
+
+```lean
+/-- Horizon-renormalised `k`-step prediction `ν (x ++ y) / ∑_{|z| = |y|} ν (x ++ z)` over a finite
+alphabet. -/
+noncomputable def normCondWordSeq {α : Type*} [Fintype α] [DecidableEq α]
+    (ν : List α → ℝ) (x y : List α) : ℝ
+```
+
+```lean
+/-- The `ℓ¹` distance between the `k`-step predictions of `ν` and `μ` after history `x`. -/
+noncomputable def blockDistSeq {α : Type*} [Fintype α] [DecidableEq α]
+    (ν μ : List α → ℝ) (x : List α) (k : ℕ) : ℝ
+```
+
+```lean
+/-- The `ℓ¹` distance between the horizon-renormalised `k`-step predictions of `ν` and the `k`-step
+predictions of `μ` after history `x`. -/
+noncomputable def normBlockDistSeq {α : Type*} [Fintype α] [DecidableEq α]
+    (ν μ : List α → ℝ) (x : List α) (k : ℕ) : ℝ
+```
+
+```lean
+/-- Uniform-in-`k` merging of the `k`-step predictions of `ν` and `μ` along `ω : ℕ → α`. -/
+def MergesAlongSeq {α : Type*} [Fintype α] [DecidableEq α]
+    (ν μ : List α → ℝ) (ω : ℕ → α) : Prop
+```
+
+```lean
+/-- Uniform-in-`k` merging of the horizon-renormalised `k`-step predictions of `ν` with `μ` along
+`ω : ℕ → α`. -/
+def NormMergesAlongSeq {α : Type*} [Fintype α] [DecidableEq α]
+    (ν μ : List α → ℝ) (ω : ℕ → α) : Prop
+```
+
+```lean
+/-- Cylinder probability mass `P.real (cylSeq x)` on `ℕ → α`. -/
+noncomputable def prefixMassSeq {α : Type*} [MeasurableSpace α]
+    (P : Measure (ℕ → α)) (x : List α) : ℝ
+```
+
+```lean
+theorem blockDistSeq_nonneg (ν μ : List α → ℝ) (x : List α) (k : ℕ) :
+    0 ≤ blockDistSeq ν μ x k
+```
+
+```lean
+theorem blockDistSeq_comm (ν μ : List α → ℝ) (x : List α) (k : ℕ) :
+    blockDistSeq ν μ x k = blockDistSeq μ ν x k
+```
+
+```lean
+theorem abs_condWordSeq_sub_le_blockDistSeq (ν μ : List α → ℝ) (x y : List α) :
+    |condWordSeq ν x y - condWordSeq μ x y| ≤ blockDistSeq ν μ x y.length
+```
+
+```lean
+theorem MergesAlongSeq.tendsto_condWordSeq_sub {ν μ : List α → ℝ} {ω : ℕ → α}
+    (h : MergesAlongSeq ν μ ω) (y : List α) :
+    Tendsto (fun n => condWordSeq ν (seqTake ω n) y - condWordSeq μ (seqTake ω n) y)
+      atTop (𝓝 0)
+```
+
+```lean
+theorem blockDistSeq_eq_blockL1Dist {β : Type} [Fintype β] [DecidableEq β]
+    (ν μ : List β → ℝ) (x : List β) (k : ℕ) :
+    blockDistSeq ν μ x k = blockL1Dist ν μ x k
+```
+
+```lean
+theorem sum_seqWords_append_le {f : List α → ℝ}
+    (hf : ∀ x, ∑ a : α, f (x ++ [a]) ≤ f x) (x : List α) (k : ℕ) :
+    ∑ y ∈ seqWords α k, f (x ++ y) ≤ f x
+```
+
+```lean
+theorem sum_seqWords_append_eq {f : List α → ℝ}
+    (hf : ∀ x, ∑ a : α, f (x ++ [a]) = f x) (x : List α) (k : ℕ) :
+    ∑ y ∈ seqWords α k, f (x ++ y) = f x
+```
+
+```lean
+theorem sum_seqWords_succ_cons (g : List α → ℝ) (k : ℕ) :
+    ∑ y ∈ seqWords α (k + 1), g y = ∑ a : α, ∑ w ∈ seqWords α k, g (a :: w)
+```
+
+```lean
+omit [Fintype α] [DecidableEq α] in
+```
+
+```lean
+theorem condWordSeq_measureReal_cylSeq (P : Measure (ℕ → α)) (x y : List α) :
+    condWordSeq (fun x => P.real (cylSeq x)) x y = P[|cylSeq x].real (cylSeq (x ++ y))
+```
+
+```lean
+theorem sum_cond_cylSeq_append (P : Measure (ℕ → α)) (x : List α) {k : ℕ}
+    {S : Finset (List α)} (hS : S ⊆ seqWords α k) :
+    ∑ y ∈ S, P[|cylSeq x].real (cylSeq (x ++ y)) =
+      P[|cylSeq x].real (⋃ y ∈ S, cylSeq (x ++ y))
+```
+
+```lean
+theorem abs_sum_condWordSeq_sub_le (P Q : Measure (ℕ → α)) (x : List α) {k : ℕ}
+    {S : Finset (List α)} (hS : S ⊆ seqWords α k) :
+    |∑ y ∈ S, (condWordSeq (fun x => P.real (cylSeq x)) x y -
+      condWordSeq (fun x => Q.real (cylSeq x)) x y)| ≤ condVariationSeq P Q x
+```
+
+```lean
+theorem blockDistSeq_cylSeq_le (P Q : Measure (ℕ → α)) (x : List α) (k : ℕ) :
+    blockDistSeq (fun x => P.real (cylSeq x)) (fun x => Q.real (cylSeq x)) x k ≤
+      2 * condVariationSeq P Q x
+```
+
+```lean
+theorem ae_mergesAlongSeq_of_absolutelyContinuous {P Q : Measure (ℕ → α)}
+    [IsFiniteMeasure P] [IsFiniteMeasure Q] (hPQ : P ≪ Q) :
+    ∀ᵐ ω ∂P, MergesAlongSeq (fun x => Q.real (cylSeq x)) (fun x => P.real (cylSeq x)) ω
+```
+
+```lean
+omit [DecidableEq α] [DiscreteMeasurableSpace α] in
+```
+
+```lean
+theorem ae_forall_prefixMassSeq_pos (P : Measure (ℕ → α)) [IsFiniteMeasure P] :
+    ∀ᵐ ω ∂P, ∀ n, 0 < prefixMassSeq P (seqTake ω n)
+```
+
+```lean
+/-- The largest additive cylinder function below `ν`:
+`measurePartSeq ν x = ⨅ k, ∑_{|y| = k} ν (x ++ y)`. -/
+noncomputable def measurePartSeq {α : Type*} [Fintype α] [DecidableEq α]
+    (ν : List α → ℝ) (x : List α) : ℝ
+```
+
+```lean
+theorem antitone_sum_seqWords_append (hsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x) (x : List α) :
+    Antitone fun k => ∑ y ∈ seqWords α k, ν (x ++ y)
+```
+
+```lean
+theorem bddBelow_sum_seqWords_append (h0 : ∀ x, 0 ≤ ν x) (x : List α) :
+    BddBelow (Set.range fun k => ∑ y ∈ seqWords α k, ν (x ++ y))
+```
+
+```lean
+theorem tendsto_sum_seqWords_append (h0 : ∀ x, 0 ≤ ν x)
+    (hsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x) (x : List α) :
+    Tendsto (fun k => ∑ y ∈ seqWords α k, ν (x ++ y)) atTop (𝓝 (measurePartSeq ν x))
+```
+
+```lean
+theorem measurePartSeq_nonneg (h0 : ∀ x, 0 ≤ ν x) (x : List α) :
+    0 ≤ measurePartSeq ν x
+```
+
+```lean
+theorem measurePartSeq_le (h0 : ∀ x, 0 ≤ ν x) (x : List α) :
+    measurePartSeq ν x ≤ ν x
+```
+
+```lean
+theorem measurePartSeq_additive (h0 : ∀ x, 0 ≤ ν x)
+    (hsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x) (x : List α) :
+    ∑ a : α, measurePartSeq ν (x ++ [a]) = measurePartSeq ν x
+```
+
+```lean
+theorem le_measurePartSeq {μ : List α → ℝ} (hμadd : ∀ x, ∑ a : α, μ (x ++ [a]) = μ x)
+    {c : ℝ} (hdom : ∀ x, c * μ x ≤ ν x) (x : List α) :
+    c * μ x ≤ measurePartSeq ν x
+```
+
+```lean
+theorem tendsto_sum_sub_measurePartSeq (h0 : ∀ x, 0 ≤ ν x)
+    (hsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x) :
+    Tendsto (fun n => ∑ x ∈ seqWords α n, (ν x - measurePartSeq ν x)) atTop (𝓝 0)
+```
+
+```lean
+theorem sum_condWordSeq_le_one (h0 : ∀ x, 0 ≤ ν x)
+    (hsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x) (x : List α) (k : ℕ) :
+    ∑ y ∈ seqWords α k, condWordSeq ν x y ≤ 1
+```
+
+```lean
+theorem ae_tendsto_div_prefixMassSeq [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    (P : Measure (ℕ → α)) [IsFiniteMeasure P] {δ : List α → ℝ}
+    (h0 : ∀ x, 0 ≤ δ x) (hsub : ∀ x, ∑ a : α, δ (x ++ [a]) ≤ δ x)
+    (hlim : Tendsto (fun n => ∑ x ∈ seqWords α n, δ x) atTop (𝓝 0)) :
+    ∀ᵐ ω ∂P, Tendsto (fun n => δ (seqTake ω n) / prefixMassSeq P (seqTake ω n)) atTop (𝓝 0)
+```
+
+```lean
+theorem blockDistSeq_le_add {ν ν' μ : List α → ℝ}
+    (hadd : ∀ x, ∑ a : α, ν' (x ++ [a]) = ν' x) (h0 : ∀ x, 0 ≤ ν' x)
+    (hle : ∀ x, ν' x ≤ ν x) (hsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x)
+    {x : List α} (hx : 0 < ν' x) (k : ℕ) :
+    blockDistSeq ν μ x k ≤ blockDistSeq ν' μ x k + 2 * ((ν x - ν' x) / ν x)
+```
+
+```lean
+theorem ae_tendsto_measurePartSeq_div {P : Measure (ℕ → α)} [IsFiniteMeasure P]
+    {ν : List α → ℝ} (hν0 : ∀ x, 0 ≤ ν x) (hνsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * prefixMassSeq P x ≤ ν x) :
+    ∀ᵐ ω ∂P,
+      Tendsto (fun n => measurePartSeq ν (seqTake ω n) / ν (seqTake ω n)) atTop (𝓝 1)
+```
+
+```lean
+/-- Asymptotic normalisation uniformly over all horizons `k : ℕ` on `ℕ → α`. -/
+theorem ae_eventually_sum_condWordSeq_ge {P : Measure (ℕ → α)} [IsFiniteMeasure P]
+    {ν : List α → ℝ} (hν0 : ∀ x, 0 ≤ ν x) (hνsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * prefixMassSeq P x ≤ ν x) :
+    ∀ᵐ ω ∂P, ∀ ε > 0, ∀ᶠ n in atTop, ∀ k,
+      1 - ε ≤ ∑ y ∈ seqWords α k, condWordSeq ν (seqTake ω n) y
+```
+
+```lean
+/-- **Uniform `k`-step merging on `ℕ → α` against an arbitrary finite measure `P`.** -/
+theorem ae_mergesAlongSeq_of_dominates [Nonempty α] {P : Measure (ℕ → α)} [IsFiniteMeasure P]
+    {ν : List α → ℝ} (hν0 : ∀ x, 0 ≤ ν x) (hνsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * prefixMassSeq P x ≤ ν x) :
+    ∀ᵐ ω ∂P, MergesAlongSeq ν (prefixMassSeq P) ω
+```
+
+```lean
+/-- Universe-polymorphic uniform `k`-step merging along `seqMeasureOf μ`. -/
+theorem ae_mergesAlong_seq_of_additive [Nonempty α] {μ ν : List α → ℝ}
+    (hμ0 : ∀ x, 0 ≤ μ x) (hμadd : ∀ x, ∑ a : α, μ (x ++ [a]) = μ x)
+    (hν0 : ∀ x, 0 ≤ ν x) (hνsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
+    ∀ᵐ ω ∂seqMeasureOf μ, MergesAlongSeq ν μ ω
+```
+
+```lean
+/-- Universe-polymorphic horizon-renormalised uniform `k`-step merging along `seqMeasureOf μ`. -/
+theorem ae_normMergesAlong_seq_of_additive [Nonempty α] {μ ν : List α → ℝ}
+    (hμ0 : ∀ x, 0 ≤ μ x) (hμadd : ∀ x, ∑ a : α, μ (x ++ [a]) = μ x)
+    (hν0 : ∀ x, 0 ≤ ν x) (hνsup : ∀ x, ∑ a : α, ν (x ++ [a]) ≤ ν x)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
+    ∀ᵐ ω ∂seqMeasureOf μ, NormMergesAlongSeq ν μ ω
+```
+
+```lean
+/-- **Uniform `k`-step sequence-semimeasure merging on `ℕ → α`.** For any finite nonempty alphabet
+`α`, any sequence measure `μ` (`IsSeqMeasure μ`), and any sequence semimeasure `ν`
+(`IsSeqSemimeasure ν`) dominating `c * μ` with `0 < c`, along `seqMeasureOf μ`-almost every
+`ω : ℕ → α`, the `k`-step predictions of `ν` merge with `μ` uniformly over all horizons `k : ℕ`. -/
+theorem ae_mergesAlong_seq {μ ν : List α → ℝ} (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
+    ∀ᵐ ω ∂seqMeasureOf μ, MergesAlongSeq ν μ ω
+```
+
+```lean
+/-- **Uniform `k`-step horizon-renormalised merging on `ℕ → α`.** Under the same hypotheses as
+`ae_mergesAlong_seq`, the horizon-renormalised `k`-step predictions `normCondWordSeq ν` also merge
+with `μ` uniformly over all horizons `k : ℕ`. -/
+theorem ae_normMergesAlong_seq {μ ν : List α → ℝ} (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
+    ∀ᵐ ω ∂seqMeasureOf μ, NormMergesAlongSeq ν μ ω
+```
+
+```lean
+/-- One-step transition probability of the Solomonoff normalisation of `ν : List α → ℝ` (with a
+uniform fallback when `∑ b, ν (x ++ [b]) = 0`, so the normalised kernel always sums to `1`). -/
+noncomputable def solomonoffStep {β : Type*} [Fintype β]
+    (ν : List β → ℝ) (x : List β) (a : β) : ℝ
+```
+
+```lean
+/-- Step-by-step **Solomonoff normalisation** of a real-valued sequence semimeasure `ν`:
+`solomonoffNormSeq ν [] = 1` and
+`solomonoffNormSeq ν (x ++ [a]) = solomonoffNormSeq ν x * solomonoffStep ν x a`. -/
+noncomputable def solomonoffNormSeq {β : Type*} [Fintype β]
+    (ν : List β → ℝ) (x : List β) : ℝ
+```
+
+```lean
+@[simp] theorem solomonoffNormSeq_nil {β : Type*} [Fintype β] (ν : List β → ℝ) :
+    solomonoffNormSeq ν [] = 1
+```
+
+```lean
+theorem solomonoffNormSeq_append_singleton {β : Type*} [Fintype β]
+    (ν : List β → ℝ) (x : List β) (a : β) :
+    solomonoffNormSeq ν (x ++ [a]) = solomonoffNormSeq ν x * solomonoffStep ν x a
+```
+
+```lean
+omit [DecidableEq α] [MeasurableSpace α] [DiscreteMeasurableSpace α] in
+```
+
+```lean
+theorem isSeqMeasure_solomonoffNormSeq {ν : List α → ℝ} (hν0 : ∀ x, 0 ≤ ν x) :
+    IsSeqMeasure (solomonoffNormSeq ν) where
+  nonneg x
+```
+
+```lean
+omit [DecidableEq α] [MeasurableSpace α] [DiscreteMeasurableSpace α] in
+```
+
+```lean
+theorem le_solomonoffNormSeq {ν : List α → ℝ} (hν : IsSeqSemimeasure ν) (x : List α) :
+    ν x ≤ solomonoffNormSeq ν x
+```
+
+```lean
+/-- **Merging of the Solomonoff normalisation on `ℕ → α`.** If a sequence semimeasure `ν` dominates
+`c * μ` (`0 < c`) for a sequence measure `μ`, then its Solomonoff normalisation
+`solomonoffNormSeq ν` merges with `μ` both uniformly over all `k`-step horizons and in full
+conditional total variation along `seqMeasureOf μ`-almost every `ω : ℕ → α`. -/
+theorem ae_mergesAlong_solomonoffNormSeq {μ ν : List α → ℝ}
+    (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
+    ∀ᵐ ω ∂seqMeasureOf μ,
+      MergesAlongSeq (solomonoffNormSeq ν) μ ω ∧
+        Tendsto (fun n => condVariationSeq (seqMeasureOf μ)
+          (seqMeasureOf (solomonoffNormSeq ν)) (seqTake ω n)) atTop (𝓝 0)
+```
+
+```lean
+/-- **Quantitative almost-sure `L²` summability** from `sum_expectedSqBlockDist_le`: for each fixed
+horizon `k : ℕ`, the squared `k`-step `ℓ¹` prediction errors `blockL1Dist μ ν (seqTake ω n) k ^ 2`
+are summable over `n` for `seqMeasureOf μ`-almost every `ω : ℕ → α`. -/
+theorem ae_summable_sq_blockL1Dist {μ ν : List α → ℝ}
+    (hμ : IsSeqMeasure μ) (hν : IsSeqSemimeasure ν)
+    {c : ℝ} (hc : 0 < c) (hdom : ∀ x, c * μ x ≤ ν x) :
+    ∀ᵐ ω ∂seqMeasureOf μ, ∀ k : ℕ, Summable fun n => blockL1Dist μ ν (seqTake ω n) k ^ 2
 ```
 
 
@@ -38905,27 +40661,27 @@ theorem computable_ite_decide {α σ : Type*} [Primcodable α] [Primcodable σ]
 ```
 
 ```lean
-theorem primrec_decide_eq {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => decide (f a = g a))
+theorem primrec_decide_eq {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a = g a)} (hf : Primrec f) (hg : Primrec g) :
+    Primrec (fun a => @decide (f a = g a) (inst a))
 ```
 
 ```lean
-theorem computable_decide_eq {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => decide (f a = g a))
+theorem computable_decide_eq {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a = g a)} (hf : Computable f) (hg : Computable g) :
+    Computable (fun a => @decide (f a = g a) (inst a))
 ```
 
 ```lean
-theorem primrec_decide_ne {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Primrec f) (hg : Primrec g) :
-    Primrec (fun a => decide (f a ≠ g a))
+theorem primrec_decide_ne {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a ≠ g a)} (hf : Primrec f) (hg : Primrec g) :
+    Primrec (fun a => @decide (f a ≠ g a) (inst a))
 ```
 
 ```lean
-theorem computable_decide_ne {α β : Type*} [Primcodable α] [Primcodable β] [DecidableEq β]
-    {f g : α → β} (hf : Computable f) (hg : Computable g) :
-    Computable (fun a => decide (f a ≠ g a))
+theorem computable_decide_ne {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → β} {inst : ∀ a, Decidable (f a ≠ g a)} (hf : Computable f) (hg : Computable g) :
+    Computable (fun a => @decide (f a ≠ g a) (inst a))
 ```
 
 ```lean
@@ -39378,6 +41134,424 @@ theorem computable_code_evaln {α : Type*} [Primcodable α]
     {k : α → ℕ} {c : α → Nat.Partrec.Code} {n : α → ℕ}
     (hk : Computable k) (hc : Computable c) (hn : Computable n) :
     Computable (fun a => Nat.Partrec.Code.evaln (k a) (c a) (n a))
+```
+
+```lean
+theorem primrec_id_lam {α : Type*} [Primcodable α] : Primrec (fun a : α => a)
+```
+
+```lean
+theorem computable_id_lam {α : Type*} [Primcodable α] : Computable (fun a : α => a)
+```
+
+```lean
+theorem primrec_id_app {α σ : Type*} [Primcodable α] [Primcodable σ]
+    {f : α → σ} (hf : Primrec f) : Primrec (fun a => id (f a))
+```
+
+```lean
+theorem computable_id_app {α σ : Type*} [Primcodable α] [Primcodable σ]
+    {f : α → σ} (hf : Computable f) : Computable (fun a => id (f a))
+```
+
+```lean
+theorem primrec_prod_swap {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    {f : α → β × γ} (hf : Primrec f) : Primrec (fun a => (f a).swap)
+```
+
+```lean
+theorem computable_prod_swap {α β γ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    {f : α → β × γ} (hf : Computable f) : Computable (fun a => (f a).swap)
+```
+
+```lean
+theorem primrec_decide_list_prefix {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → List β} {inst : ∀ a, Decidable (f a <+: g a)}
+    (hf : Primrec f) (hg : Primrec g) :
+    Primrec (fun a => @decide (f a <+: g a) (inst a))
+```
+
+```lean
+theorem computable_decide_list_prefix {α β : Type*} [Primcodable α] [Primcodable β]
+    {f g : α → List β} {inst : ∀ a, Decidable (f a <+: g a)}
+    (hf : Computable f) (hg : Computable g) :
+    Computable (fun a => @decide (f a <+: g a) (inst a))
+```
+
+```lean
+theorem primrec_option_isNone {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
+    (hf : Primrec f) : Primrec (fun a => (f a).isNone)
+```
+
+```lean
+theorem computable_option_isNone {α β : Type*} [Primcodable α] [Primcodable β] {f : α → Option β}
+    (hf : Computable f) : Computable (fun a => (f a).isNone)
+```
+
+```lean
+theorem primrec_option_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (ho : Primrec o) (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
+    Primrec (fun a => @Option.casesOn β (fun _ => σ) (o a) (f a) (g a))
+```
+
+```lean
+theorem computable_option_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (ho : Computable o) (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
+    Computable (fun a => @Option.casesOn β (fun _ => σ) (o a) (f a) (g a))
+```
+
+```lean
+theorem primrec_option_rec {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) (ho : Primrec o) :
+    Primrec (fun a => @Option.rec β (fun _ => σ) (f a) (g a) (o a))
+```
+
+```lean
+theorem computable_option_rec {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {o : α → Option β} {f : α → σ} {g : α → β → σ}
+    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) (ho : Computable o) :
+    Computable (fun a => @Option.rec β (fun _ => σ) (f a) (g a) (o a))
+```
+
+```lean
+theorem primrec_sum_casesOn {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hs : Primrec s) (hf : Primrec fun p : α × β => f p.1 p.2)
+    (hg : Primrec fun p : α × γ => g p.1 p.2) :
+    Primrec (fun a => @Sum.casesOn β γ (fun _ => σ) (s a) (f a) (g a))
+```
+
+```lean
+theorem computable_sum_casesOn {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hs : Computable s) (hf : Computable fun p : α × β => f p.1 p.2)
+    (hg : Computable fun p : α × γ => g p.1 p.2) :
+    Computable (fun a => @Sum.casesOn β γ (fun _ => σ) (s a) (f a) (g a))
+```
+
+```lean
+theorem primrec_sum_rec {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hf : Primrec fun p : α × β => f p.1 p.2) (hg : Primrec fun p : α × γ => g p.1 p.2)
+    (hs : Primrec s) :
+    Primrec (fun a => @Sum.rec β γ (fun _ => σ) (f a) (g a) (s a))
+```
+
+```lean
+theorem computable_sum_rec {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {s : α → β ⊕ γ} {f : α → β → σ} {g : α → γ → σ}
+    (hf : Computable fun p : α × β => f p.1 p.2) (hg : Computable fun p : α × γ => g p.1 p.2)
+    (hs : Computable s) :
+    Computable (fun a => @Sum.rec β γ (fun _ => σ) (f a) (g a) (s a))
+```
+
+```lean
+theorem primrec_sum_elim {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {f : α → β → σ} {g : α → γ → σ} {s : α → β ⊕ γ}
+    (hf : Primrec fun p : α × β => f p.1 p.2) (hg : Primrec fun p : α × γ => g p.1 p.2)
+    (hs : Primrec s) :
+    Primrec (fun a => Sum.elim (f a) (g a) (s a))
+```
+
+```lean
+theorem computable_sum_elim {α β γ σ : Type*} [Primcodable α] [Primcodable β] [Primcodable γ]
+    [Primcodable σ] {f : α → β → σ} {g : α → γ → σ} {s : α → β ⊕ γ}
+    (hf : Computable fun p : α × β => f p.1 p.2) (hg : Computable fun p : α × γ => g p.1 p.2)
+    (hs : Computable s) :
+    Computable (fun a => Sum.elim (f a) (g a) (s a))
+```
+
+```lean
+theorem primrec_list_getD {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {i : α → ℕ} {d : α → β}
+    (hl : Primrec l) (hi : Primrec i) (hd : Primrec d) :
+    Primrec (fun a => (l a).getD (i a) (d a))
+```
+
+```lean
+theorem computable_list_getD {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {i : α → ℕ} {d : α → β}
+    (hl : Computable l) (hi : Computable i) (hd : Computable d) :
+    Computable (fun a => (l a).getD (i a) (d a))
+```
+
+```lean
+theorem primrec_list_getI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
+    {l : α → List β} {i : α → ℕ} (hl : Primrec l) (hi : Primrec i) :
+    Primrec (fun a => (l a).getI (i a))
+```
+
+```lean
+theorem computable_list_getI {α β : Type*} [Primcodable α] [Primcodable β] [Inhabited β]
+    {l : α → List β} {i : α → ℕ} (hl : Computable l) (hi : Computable i) :
+    Computable (fun a => (l a).getI (i a))
+```
+
+```lean
+theorem primrec_list_concat {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {x : α → β} (hl : Primrec l) (hx : Primrec x) :
+    Primrec (fun a => (l a).concat (x a))
+```
+
+```lean
+theorem computable_list_concat {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {x : α → β} (hl : Computable l) (hx : Computable x) :
+    Computable (fun a => (l a).concat (x a))
+```
+
+```lean
+theorem primrec_list_dropLast {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Primrec l) : Primrec (fun a => (l a).dropLast)
+```
+
+```lean
+theorem computable_list_dropLast {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Computable l) : Computable (fun a => (l a).dropLast)
+```
+
+```lean
+theorem primrec_list_isEmpty {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Primrec l) : Primrec (fun a => (l a).isEmpty)
+```
+
+```lean
+theorem computable_list_isEmpty {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} (hl : Computable l) : Computable (fun a => (l a).isEmpty)
+```
+
+```lean
+theorem primrec_list_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {l : α → List β} {f : α → σ} {g : α → β → List β → σ}
+    (hl : Primrec l) (hf : Primrec f)
+    (hg : Primrec fun p : α × β × List β => g p.1 p.2.1 p.2.2) :
+    Primrec (fun a => @List.casesOn β (fun _ => σ) (l a) (f a) (g a))
+```
+
+```lean
+theorem computable_list_casesOn {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {l : α → List β} {f : α → σ} {g : α → β → List β → σ}
+    (hl : Computable l) (hf : Computable f)
+    (hg : Computable fun p : α × β × List β => g p.1 p.2.1 p.2.2) :
+    Computable (fun a => @List.casesOn β (fun _ => σ) (l a) (f a) (g a))
+```
+
+```lean
+theorem primrec_list_all {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
+    Primrec (fun a => (l a).all (p a))
+```
+
+```lean
+theorem computable_list_all {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
+    Computable (fun a => (l a).all (p a))
+```
+
+```lean
+theorem primrec_list_any {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
+    Primrec (fun a => (l a).any (p a))
+```
+
+```lean
+theorem computable_list_any {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
+    Computable (fun a => (l a).any (p a))
+```
+
+```lean
+theorem primrec_list_findIdx {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Primrec l) (hp : Primrec fun q : α × β => p q.1 q.2) :
+    Primrec (fun a => (l a).findIdx (p a))
+```
+
+```lean
+theorem computable_list_findIdx {α β : Type*} [Primcodable α] [Primcodable β]
+    {l : α → List β} {p : α → β → Bool}
+    (hl : Computable l) (hp : Computable fun q : α × β => p q.1 q.2) :
+    Computable (fun a => (l a).findIdx (p a))
+```
+
+```lean
+theorem primrec_list_sum {α : Type*} [Primcodable α] {l : α → List ℕ}
+    (hl : Primrec l) : Primrec (fun a => (l a).sum)
+```
+
+```lean
+theorem computable_list_sum {α : Type*} [Primcodable α] {l : α → List ℕ}
+    (hl : Computable l) : Computable (fun a => (l a).sum)
+```
+
+```lean
+theorem primrec_list_countP {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Primrec fun q : α × β => p q.1 q.2) (hl : Primrec l) :
+    Primrec (fun a => (l a).countP (p a))
+```
+
+```lean
+theorem computable_list_countP {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Computable fun q : α × β => p q.1 q.2) (hl : Computable l) :
+    Computable (fun a => (l a).countP (p a))
+```
+
+```lean
+theorem primrec_list_filterMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → List β} {g : α → β → Option σ}
+    (hf : Primrec f) (hg : Primrec fun p : α × β => g p.1 p.2) :
+    Primrec (fun a => (f a).filterMap (g a))
+```
+
+```lean
+theorem computable_list_filterMap {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → List β} {g : α → β → Option σ}
+    (hf : Computable f) (hg : Computable fun p : α × β => g p.1 p.2) :
+    Computable (fun a => (f a).filterMap (g a))
+```
+
+```lean
+theorem primrec_list_filter {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Primrec fun q : α × β => p q.1 q.2) (hl : Primrec l) :
+    Primrec (fun a => (l a).filter (p a))
+```
+
+```lean
+theorem computable_list_filter {α β : Type*} [Primcodable α] [Primcodable β]
+    {p : α → β → Bool} {l : α → List β}
+    (hp : Computable fun q : α × β => p q.1 q.2) (hl : Computable l) :
+    Computable (fun a => (l a).filter (p a))
+```
+
+```lean
+theorem primrec_list_foldl {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → σ → β → σ} {init : α → σ} {l : α → List β}
+    (hf : Primrec fun p : α × σ × β => f p.1 p.2.1 p.2.2) (hi : Primrec init) (hl : Primrec l) :
+    Primrec (fun a => (l a).foldl (f a) (init a))
+```
+
+```lean
+theorem computable_list_foldl {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → σ → β → σ} {init : α → σ} {l : α → List β}
+    (hf : Computable fun p : α × σ × β => f p.1 p.2.1 p.2.2) (hi : Computable init)
+    (hl : Computable l) :
+    Computable (fun a => (l a).foldl (f a) (init a))
+```
+
+```lean
+theorem primrec_list_foldr {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → β → σ → σ} {init : α → σ} {l : α → List β}
+    (hf : Primrec fun p : α × β × σ => f p.1 p.2.1 p.2.2) (hi : Primrec init) (hl : Primrec l) :
+    Primrec (fun a => (l a).foldr (f a) (init a))
+```
+
+```lean
+theorem computable_list_foldr {α β σ : Type*} [Primcodable α] [Primcodable β] [Primcodable σ]
+    {f : α → β → σ → σ} {init : α → σ} {l : α → List β}
+    (hf : Computable fun p : α × β × σ => f p.1 p.2.1 p.2.2) (hi : Computable init)
+    (hl : Computable l) :
+    Computable (fun a => (l a).foldr (f a) (init a))
+```
+
+```lean
+theorem primrec_nat_findGreatest {α : Type*} [Primcodable α]
+    {p : α → ℕ → Prop} [∀ a, DecidablePred (p a)] {b : α → ℕ}
+    (hp : Primrec fun q : α × ℕ => decide (p q.1 q.2)) (hb : Primrec b) :
+    Primrec (fun a => Nat.findGreatest (p a) (b a))
+```
+
+```lean
+theorem computable_nat_findGreatest {α : Type*} [Primcodable α]
+    {p : α → ℕ → Prop} [∀ a, DecidablePred (p a)] {b : α → ℕ}
+    (hp : Computable fun q : α × ℕ => decide (p q.1 q.2)) (hb : Computable b) :
+    Computable (fun a => Nat.findGreatest (p a) (b a))
+```
+
+```lean
+theorem primrec₂_uncurry_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable σ] {f : α → β → σ}
+    (hf : Primrec fun p : α × β => f p.1 p.2)
+    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) :
+    Primrec fun i => f (g₁ i) (g₂ i)
+```
+
+```lean
+theorem computable₂_uncurry_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable σ] {f : α → β → σ}
+    (hf : Computable fun p : α × β => f p.1 p.2)
+    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Computable g₁) (hg₂ : Computable g₂) :
+    Computable fun i => f (g₁ i) (g₂ i)
+```
+
+```lean
+theorem primrec₂_uncurry_to_comp {ι α β σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable σ] {f : α → β → σ}
+    (hf : Primrec fun p : α × β => f p.1 p.2)
+    {g₁ : ι → α} {g₂ : ι → β} (hg₁ : Computable g₁) (hg₂ : Computable g₂) :
+    Computable fun i => f (g₁ i) (g₂ i)
+```
+
+```lean
+theorem primrec₃_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
+    (hf : Primrec fun p : α × β × γ => f p.1 p.2.1 p.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
+    (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) (hg₃ : Primrec g₃) :
+    Primrec fun i => f (g₁ i) (g₂ i) (g₃ i)
+```
+
+```lean
+theorem computable₃_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
+    (hf : Computable fun p : α × β × γ => f p.1 p.2.1 p.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i)
+```
+
+```lean
+theorem primrec₃_to_comp {ι α β γ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable σ] {f : α → β → γ → σ}
+    (hf : Primrec fun p : α × β × γ => f p.1 p.2.1 p.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i)
+```
+
+```lean
+theorem primrec₄_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
+    (hf : Primrec fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
+    (hg₁ : Primrec g₁) (hg₂ : Primrec g₂) (hg₃ : Primrec g₃) (hg₄ : Primrec g₄) :
+    Primrec fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i)
+```
+
+```lean
+theorem computable₄_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
+    (hf : Computable fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) (hg₄ : Computable g₄) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i)
+```
+
+```lean
+theorem primrec₄_to_comp {ι α β γ δ σ : Type*} [Primcodable ι] [Primcodable α] [Primcodable β]
+    [Primcodable γ] [Primcodable δ] [Primcodable σ] {f : α → β → γ → δ → σ}
+    (hf : Primrec fun p : α × β × γ × δ => f p.1 p.2.1 p.2.2.1 p.2.2.2)
+    {g₁ : ι → α} {g₂ : ι → β} {g₃ : ι → γ} {g₄ : ι → δ}
+    (hg₁ : Computable g₁) (hg₂ : Computable g₂) (hg₃ : Computable g₃) (hg₄ : Computable g₄) :
+    Computable fun i => f (g₁ i) (g₂ i) (g₃ i) (g₄ i)
 ```
 
 ```lean
@@ -41915,7 +44089,7 @@ theorem cond_mixture_le_inv_two (a c : ℝ≥0∞) (x : List Bool) :
 ```
 
 ```lean
-/-- **Negative weights are excluded.** The one-shot toy model's mixture formula gave `3/5` at
+/-- **Negative weights are excluded.** An unconstrained signed-weight formula gives `3/5` at
 weights `a = -1`, `c = 2`. Here the weights are in `ℝ≥0∞` and no mixture of the two rules
 predicts heads with probability `3/5` after any history. -/
 theorem cond_mixture_ne_three_fifths (a c : ℝ≥0∞) (x : List Bool) :
@@ -42171,7 +44345,7 @@ theorem isComputableFamily_trueExceptAt : Kernel.IsComputableFamily trueExceptAt
 ```
 
 ```lean
-/-- **The comparison with the uniform exception is one-sided** (audit check). In
+/-- **The comparison with the uniform exception is one-sided.** In
 `Kernel.le_componentWeight_exceptAt` the weight of "`κ`, except `κ'` at time `m`" is bounded
 below by that of the uniform exception. It is not bounded above by it: there is a `ν` in which
 the uniform exception has component weight `0` and another exception has weight at least `1`. -/
@@ -43517,4 +45691,162 @@ theorem cond_rare_true (n : ℕ) :
 most `1 / (n + 2)²`: both are at most that. -/
 theorem cond_prior_true_le (n : ℕ) :
     cond prior (List.replicate n false) [true] ≤ (p n : ℝ≥0∞)
+```
+
+
+## `SOA/Topology/Brouwer.lean`
+
+```lean
+/-- A finite set admitting a fixed-point-free involution has even cardinality. -/
+theorem even_card_of_involution {α : Type*} [DecidableEq α] (s : Finset α) (f : α → α)
+    (hmem : ∀ x ∈ s, f x ∈ s) (hinv : ∀ x ∈ s, f (f x) = x) (hne : ∀ x ∈ s, f x ≠ x) :
+    Even s.card
+```
+
+```lean
+/-- Index `k : Fin (m + 1)` is a door of `g : Fin (m + 1) → Fin (m + 1)` when the `m` values
+`g (k.succAbove r)` cover `{0, …, m - 1}` (`Set.range Fin.castSucc`). -/
+def IsLocalDoor {m : ℕ} (g : Fin (m + 1) → Fin (m + 1)) (k : Fin (m + 1)) : Prop
+```
+
+```lean
+/-- If `g : Fin (m + 1) → Fin (m + 1)` is surjective, it has a unique door. -/
+theorem card_localDoor_eq_one_of_surjective {m : ℕ} {g : Fin (m + 1) → Fin (m + 1)}
+    (hsurj : Function.Surjective g) :
+    (Finset.univ.filter (IsLocalDoor g)).card = 1
+```
+
+```lean
+/-- If `g : Fin (m + 1) → Fin (m + 1)` is not surjective, its number of doors is even. -/
+theorem even_card_localDoor_of_not_surjective {m : ℕ} {g : Fin (m + 1) → Fin (m + 1)}
+    (hnsurj : ¬ Function.Surjective g) :
+    Even (Finset.univ.filter (IsLocalDoor g)).card
+```
+
+```lean
+/-- A Kuhn `m`-simplex in `{0, …, N}^m` (`Fin m → Fin (N + 1)`). -/
+abbrev KuhnSimplex (m N : ℕ)
+```
+
+```lean
+/-- The `k`-th vertex (`k : Fin (m + 1)`) of a Kuhn `m`-simplex `(base, σ)`. -/
+def kuhnVert {m N : ℕ} (s : KuhnSimplex m N) (k : Fin (m + 1)) (i : Fin m) : Fin (N + 1)
+```
+
+```lean
+/-- Cubical Kuhn boundary conditions on a grid labeling `L`. -/
+structure IsKuhnLabeling {m : ℕ} (N : ℕ) (L : (Fin m → Fin (N + 1)) → Fin (m + 1)) : Prop where
+  zero_face : ∀ (v : Fin m → Fin (N + 1)) (i : Fin m), (v i).val = 0 → L v ≠ i.castSucc
+  last_face : ∀ (v : Fin m → Fin (N + 1)) (i : Fin m), (v i).val = N → L v ≤ i.castSucc
+```
+
+```lean
+/-- A Kuhn `m`-simplex is panchromatic when its `m + 1` vertices carry all `m + 1` colors. -/
+def IsPanchromatic {m N : ℕ} (L : (Fin m → Fin (N + 1)) → Fin (m + 1))
+    (s : KuhnSimplex m N) : Prop
+```
+
+```lean
+/-- A pair `(s, k)` is a global Kuhn door when `k` is a local door of `j ↦ L (kuhnVert s j)`. -/
+def IsKuhnDoor {m N : ℕ} (L : (Fin m → Fin (N + 1)) → Fin (m + 1))
+    (p : KuhnSimplex m N × Fin (m + 1)) : Prop
+```
+
+```lean
+/-- Whether `(s, k)` in dimension `m' + 1` is an interior facet. -/
+def IsInteriorFacet {m' N : ℕ} (p : KuhnSimplex (m' + 1) N × Fin (m' + 2)) : Prop
+```
+
+```lean
+/-- Total forward shift across facet `k = 0` (`N ≥ 1`), clamping at `N - 1`. -/
+def shiftFwd {m' N : ℕ} (hN : 1 ≤ N) (s : KuhnSimplex (m' + 1) N) : KuhnSimplex (m' + 1) N
+```
+
+```lean
+/-- Total backward shift across facet `k = last`. -/
+def shiftBwd {m' N : ℕ} (s : KuhnSimplex (m' + 1) N) : KuhnSimplex (m' + 1) N
+```
+
+```lean
+/-- Involution pairing interior facets `(s, k)` in dimension `m' + 1`. -/
+def kuhnNeighbor {m' N : ℕ} (hN : 1 ≤ N) (p : KuhnSimplex (m' + 1) N × Fin (m' + 2)) :
+    KuhnSimplex (m' + 1) N × Fin (m' + 2)
+```
+
+```lean
+/-- Restriction of a `(m' + 1)`-dimensional Kuhn labeling `L` to the top face `v (last m') = N`. -/
+def restrictKuhnLabeling {m' N : ℕ} {L : (Fin (m' + 1) → Fin (N + 1)) → Fin (m' + 2)}
+    (hL : IsKuhnLabeling N L) (w : Fin m' → Fin (N + 1)) : Fin (m' + 1)
+```
+
+```lean
+/-- Embed a permutation of `Fin m'` into `Equiv.Perm (Fin (m' + 1))` sending `0 ↦ Fin.last m'`
+and `r.succ ↦ (σ₀ r).castSucc`. -/
+def liftPermTop {m' : ℕ} (σ₀ : Equiv.Perm (Fin m')) : Equiv.Perm (Fin (m' + 1)) where
+  toFun
+```
+
+```lean
+/-- **Cubical Kuhn–Sperner Parity Theorem**: for every `N ≥ 1` and every Kuhn-admissible labeling
+`L` on `Fin m → Fin (N + 1)`, the number of panchromatic Kuhn `m`-simplices is odd. -/
+theorem odd_card_panchromatic_kuhnSimplex {N : ℕ} (hN : 1 ≤ N) :
+    ∀ (m : ℕ) (L : (Fin m → Fin (N + 1)) → Fin (m + 1)),
+      IsKuhnLabeling N L → Odd (Finset.univ.filter (IsPanchromatic L)).card
+  | 0, L, _ => by
+    have hpan : ∀ s : KuhnSimplex 0 N, IsPanchromatic L s
+```
+
+```lean
+/-- **Cubical Kuhn–Sperner Lemma**: every Kuhn-admissible labeling on `Fin m → Fin (N + 1)`
+(`N ≥ 1`) admits at least one panchromatic Kuhn `m`-simplex. -/
+theorem exists_panchromatic_kuhnSimplex {m N : ℕ} (hN : 1 ≤ N)
+    {L : (Fin m → Fin (N + 1)) → Fin (m + 1)} (hL : IsKuhnLabeling N L) :
+    ∃ s : KuhnSimplex m N, IsPanchromatic L s
+```
+
+```lean
+/-- Embed a grid point `v : Fin m → Fin (N + 1)` (`N ≥ 1`) into `[0, 1]^m` via `v i / N`. -/
+noncomputable def gridToCube {m N : ℕ} (hN : 1 ≤ N) (v : Fin m → Fin (N + 1)) :
+    Fin m → Set.Icc (0 : ℝ) 1
+```
+
+```lean
+/-- **`m`-Dimensional Brouwer Fixed-Point Theorem on `[0, 1]^m`**, proved unconditionally from
+combinatorial Kuhn–Sperner and sequential compactness of `[0, 1]^m`. -/
+theorem exists_fixedPoint_iccCube {m : ℕ}
+    (f : (Fin m → Set.Icc (0 : ℝ) 1) → (Fin m → Set.Icc (0 : ℝ) 1))
+    (hf : Continuous f) :
+    ∃ x : Fin m → Set.Icc (0 : ℝ) 1, f x = x
+```
+
+```lean
+/-- **Brouwer Fixed-Point Theorem on `(ι → Set.Icc (0 : ℝ) 1)`** for any finite index type `ι`. -/
+theorem exists_fixedPoint_pi_icc {ι : Type*} [Fintype ι]
+    (f : (ι → Set.Icc (0 : ℝ) 1) → (ι → Set.Icc (0 : ℝ) 1))
+    (hf : Continuous f) :
+    ∃ x : ι → Set.Icc (0 : ℝ) 1, f x = x
+```
+
+```lean
+/-- Continuous retraction from the unit cube `α → Set.Icc (0 : ℝ) 1` onto the probability simplex
+`{ p | ∑ a, (p a : ℝ) = 1 }` with distinguished coordinate `a₀ : α`. -/
+noncomputable def cubeToSimplex {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α)
+    (x : α → Set.Icc (0 : ℝ) 1) : α → Set.Icc (0 : ℝ) 1
+```
+
+```lean
+theorem continuous_cubeToSimplex {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α) :
+    Continuous (cubeToSimplex a₀)
+```
+
+```lean
+theorem sum_cubeToSimplex {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α)
+    (x : α → Set.Icc (0 : ℝ) 1) :
+    ∑ a : α, (cubeToSimplex a₀ x a : ℝ) = 1
+```
+
+```lean
+theorem cubeToSimplex_retract {α : Type*} [Fintype α] [DecidableEq α] (a₀ : α)
+    {p : α → Set.Icc (0 : ℝ) 1} (hp : ∑ a : α, (p a : ℝ) = 1) :
+    cubeToSimplex a₀ p = p
 ```

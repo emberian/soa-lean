@@ -1,5 +1,7 @@
 import SOA.Stream.Covariance
 
+set_option autoImplicit false
+
 /-!
 # Sign rules for association: one path, two paths, and positive association
 

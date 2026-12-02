@@ -1,5 +1,7 @@
 import SOA.Papers.Olum.Population
 
+set_option autoImplicit false
+
 /-!
 # Grace's SIA Doomsday: anthropic reasoning in the Great Filter
 
@@ -551,7 +553,7 @@ theorem indepModel_ssaWeight (p q : Bool) :
 
 /-- `indepModel` satisfies the hypotheses of `sum_prior_le_ssaProb_indep` with the reference
 class of both stages, which therefore applies to it: SSA raises the probability that the future
-score is `1`. (Added by the end audit as the non-vacuity instance.) -/
+score is `1`. -/
 theorem indepModel_ssa_shift :
     ∑ w ∈ univ ×ˢ ({false} : Finset Bool), indepModel.prior w ≤
       indepModel.ssaProb univ 0 (univ ×ˢ ({false} : Finset Bool)) := by

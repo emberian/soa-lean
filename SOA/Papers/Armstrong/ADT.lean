@@ -1,6 +1,8 @@
 import SOA.Stream.Experiment
 import SOA.Problems.Betting
 
+set_option autoImplicit false
+
 /-!
 # Anthropic decision theory on existence-relevant experiments (Armstrong 2011)
 
@@ -73,10 +75,12 @@ noncomputable def totalValue (E : Experiment W O α) (f : W → ℝ) : ℝ :=
 noncomputable def averageValue (E : Experiment W O α) (f : W → ℝ) : ℝ :=
   ∑ w, (E.prior w).toReal * f w
 
+omit [Fintype O] in
 theorem prior_ne_top (w : W) : E.prior w ≠ ⊤ :=
   ne_top_of_le_ne_top ENNReal.one_ne_top
     (E.sum_prior ▸ single_le_sum (f := E.prior) (fun _ _ => zero_le) (mem_univ w))
 
+omit [Fintype O] in
 theorem sum_prior_toReal : ∑ w, (E.prior w).toReal = 1 := by
   rw [← ENNReal.toReal_sum fun w _ => prior_ne_top w, E.sum_prior, ENNReal.toReal_one]
 
@@ -104,7 +108,7 @@ theorem egoValue_addressBridge (f : W → ℝ) :
     ← Finset.sum_div]
   rcases eq_or_ne (Fintype.card O : ℝ) 0 with h0 | h0
   · have : IsEmpty O := Fintype.card_eq_zero_iff.1 (by exact_mod_cast h0)
-    simp [h0, Finset.eq_empty_of_isEmpty]
+    simp [Finset.eq_empty_of_isEmpty]
   · rw [div_div_div_cancel_right₀ h0]
 
 /-- **Address egoist ≡ total utilitarian**: whenever some world with prior weight has a copy,

@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Universal
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Combinators on monotone machines
@@ -83,22 +86,7 @@ theorem switchRun_mono (k : ℕ) (U D : MonoMachine α) (p q : List Bool) (hpq :
 
 theorem switchRun_computable (k : ℕ) (U D : MonoMachine α) :
     Computable (switchRun k U D) := by
-  have hlt : Computable fun p : List Bool => decide (p.length < k) :=
-    (Primrec.nat_lt.decide.comp Primrec.list_length (Primrec.const k)).to_comp
-  have heq : Computable fun p : List Bool => decide (p.take k = List.replicate k false) :=
-    (Primrec.eq.decide.comp (Primrec.list_take.comp (Primrec.const k) Primrec.id)
-      (Primrec.const (List.replicate k false))).to_comp
-  have hdrop : Computable fun p : List Bool => p.drop k :=
-    (Primrec.list_drop.comp (Primrec.const k) Primrec.id).to_comp
-  refine (Computable.cond hlt (Computable.const []) (Computable.cond heq
-    (U.comp.comp hdrop) (D.comp.comp hdrop))).of_eq ?_
-  intro p
-  unfold switchRun
-  by_cases h1 : p.length < k
-  · simp [h1]
-  · by_cases h2 : p.take k = List.replicate k false
-    · simp [h1, h2]
-    · simp [h1, h2]
+  computable_tac [U.comp, D.comp]
 
 /-- The switch machine: after `k` zeros run `U`, after any other `k` bits run `D`. -/
 def switch (k : ℕ) (U D : MonoMachine α) : MonoMachine α where

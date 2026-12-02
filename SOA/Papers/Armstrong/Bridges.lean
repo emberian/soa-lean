@@ -1,6 +1,8 @@
 import SOA.Papers.Armstrong.Impossibility
 import SOA.Problems.StreamMixture
 
+set_option autoImplicit false
+
 /-!
 # Armstrong's desiderata and the stream theories of temporal bridges
 

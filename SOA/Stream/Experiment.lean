@@ -1,5 +1,7 @@
 import SOA.Stream.HypothesisWeight
 
+set_option autoImplicit false
+
 /-!
 # Repeated existence-relevant experiments: address, census and exception rules
 
@@ -60,7 +62,7 @@ census bridge (`incubator_address_rule`, `incubator_census_rule`).
   the census rule; it loses `(3/4)ⁿ` to empty addresses (a missed address, not a death).
 * `inv_three_le_cond_mixture`, `cond_mixture_le_inv_two`, `cond_mixture_ne_three_fifths`: every
   mixture of `thirder` and `halfer` predicts heads with a probability in `[1/3, 1/2]`. The value
-  `3/5`, which the one-shot toy model reached with weights `a = -1`, `c = 2`, is excluded.
+  `3/5`, which an unconstrained signed-weight formula reaches at `a = -1`, `c = 2`, is excluded.
 * `validates_thirder_of_hack`, `not_validates_hack`: at a one-shot event, with the thirder rule
   and the hack "thirder everywhere except here, where it is a halfer" in the prior with weights
   `a₀`, `a₁`, the history validates the thirder rule at every level `ε ≥ a₁ / (a₀ + a₁)`, and
@@ -641,7 +643,7 @@ theorem cond_mixture_le_inv_two (a c : ℝ≥0∞) (x : List Bool) :
     · exact (cond_thirder_true x).le.trans (ENNReal.inv_le_inv.2 (by norm_num))
     · exact (cond_halfer_true x).le
 
-/-- **Negative weights are excluded.** The one-shot toy model's mixture formula gave `3/5` at
+/-- **Negative weights are excluded.** An unconstrained signed-weight formula gives `3/5` at
 weights `a = -1`, `c = 2`. Here the weights are in `ℝ≥0∞` and no mixture of the two rules
 predicts heads with probability `3/5` after any history. -/
 theorem cond_mixture_ne_three_fifths (a c : ℝ≥0∞) (x : List Bool) :

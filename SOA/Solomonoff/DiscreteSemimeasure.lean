@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Coding
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # `2^{-K}` is a universal lower semicomputable discrete semimeasure
@@ -79,11 +82,8 @@ theorem stageEval_unique {hf : Partrec f} {s s' : ℕ} {a : σ} {b b' : τ}
     (h : stageEval hf s a = some b) (h' : stageEval hf s' a = some b') : b = b' :=
   Part.mem_unique (stageEval_sound h) (stageEval_sound h')
 
-theorem primrec_stageEval (hf : Partrec f) : Primrec₂ (stageEval hf) :=
-  Primrec.option_bind
-    (Code.primrec_evaln.comp ((Primrec.fst.pair (Primrec.const _)).pair
-      (Primrec.encode.comp Primrec.snd)))
-    (Primrec.decode.comp Primrec.snd).to₂
+theorem primrec_stageEval (hf : Partrec f) : Primrec₂ (stageEval hf) := by
+  primrec_tac
 
 end StageEval
 
@@ -127,22 +127,7 @@ theorem progApprox_snd_ne_zero (ab : σ × τ) (i : ℕ) : (progApprox hf ab i).
 
 theorem computable₂_progApprox : Computable₂ (progApprox hf) := by
   classical
-  have hpow : Primrec₂ fun a b : ℕ => a ^ b := Primrec₂.unpaired'.1 Nat.Primrec.pow
-  have h : Primrec fun p : (σ × τ) × ℕ => progApprox hf p.1 p.2 := by
-    refine (Primrec.option_casesOn
-      (Primrec.decode.comp (Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)))
-      (Primrec.const (0, 1))
-      (Primrec.ite
-        (Primrec.eq.comp ((primrec_stageEval hf).comp
-          (Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.fst)))
-          (Primrec.pair (Primrec.fst.comp (Primrec.fst.comp Primrec.fst)) Primrec.snd))
-          (Primrec.option_some.comp (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))))
-        (Primrec.pair (Primrec.const 1)
-          (hpow.comp (Primrec.const 2) (Primrec.list_length.comp Primrec.snd)))
-        (Primrec.const (0, 1))).to₂).of_eq fun p => ?_
-    rw [progApprox]
-    rcases decode (α := List Bool) p.2.unpair.1 with - | q <;> rfl
-  exact h.to_comp
+  computable_tac [primrec_stageEval hf]
 
 include hf in
 /-- **Weights of shortest programs are lower semicomputable.** If `k a b` is the length of a

@@ -1,6 +1,8 @@
 import SOA.Papers.Neal.Infinite
 import SOA.Solomonoff.BridgeMixture
 
+set_option autoImplicit false
+
 /-!
 # Infinite worlds: SIA, SSA, D-SIA and Kraft (Armstrong, post III)
 
@@ -220,7 +222,7 @@ theorem anchorRatio_example_true :
   simp [anchorRatio, condObs, simpson, qObs, Fin.sum_univ_three]
   norm_num
 
-/-- **Delaying the anchor changes the expected weight** (Fable audit, 2026-11-30): delaying
+/-- **Delaying the anchor changes the expected weight**: delaying
 multiplies the weight by `1/D(O)`, and for `q = (1/2, 1/4, 1/4)` its expectation under `q` is
 `9/8`, not `1`. -/
 theorem sum_qObs_mul_inv_anchorRatio_example :
@@ -229,7 +231,7 @@ theorem sum_qObs_mul_inv_anchorRatio_example :
   simp [anchorRatio, condObs, simpson, qObs, Fin.sum_univ_three]
   norm_num
 
-/-- **The world's total weight depends on the anchor** (Fable audit, 2026-11-30): for
+/-- **The world's total weight depends on the anchor**: for
 `q = (1/2, 1/4, 1/4)`, the early-anchor weight summed over observations is `1/q² = 8/3`, the
 late-anchor weight `∑_O 1/(q|O)²` is `3`. -/
 theorem anchor_total_weights_example :
@@ -819,7 +821,7 @@ example {I : Type*} [Countable I] [Countable O] (μ : Measure W) (b : SOA.Solomo
     tjoint μ (copied (fun i : ℕ => 2⁻¹ ^ (i + 1)) b) (fun io => K io.2) h E = tjoint μ b K h E :=
   tjoint_copied_same μ tsum_halves b hb K h E
 
-/-! ### A Kraft bridge that is not a census (Fable audit, 2026-11-30) -/
+/-! ### A Kraft bridge that is not a census -/
 
 /-- One prefix code for observer addresses (address `o` costs `o + 1` bits), shared by both
 worlds. World `false` has one observer (address `0`), world `true` infinitely many. -/

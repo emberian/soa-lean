@@ -2,6 +2,8 @@ import SOA.Stream.ComponentWeight
 import SOA.Stream.Divergence
 import SOA.Solomonoff.Coding
 
+set_option autoImplicit false
+
 /-!
 # The weight of a hypothesis in a universal `M`: a coding theorem and its limits
 
@@ -494,7 +496,7 @@ theorem isComputableFamily_trueExceptAt : Kernel.IsComputableFamily trueExceptAt
   exact ((h true).exceptAt (h false)).comp
     (Computable.pair (Computable.const ()) Computable.id)
 
-/-- **The comparison with the uniform exception is one-sided** (audit check). In
+/-- **The comparison with the uniform exception is one-sided.** In
 `Kernel.le_componentWeight_exceptAt` the weight of "`κ`, except `κ'` at time `m`" is bounded
 below by that of the uniform exception. It is not bounded above by it: there is a `ν` in which
 the uniform exception has component weight `0` and another exception has weight at least `1`. -/

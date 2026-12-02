@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Universal
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Description complexity on monotone machines
@@ -175,25 +178,7 @@ theorem exists_lt_KU [Infinite α] (U : MonoMachine α) (n : ℕ) : ∃ x, (n : 
 /-! ### Computable maps -/
 
 theorem computable_list_map {f : α → β} (hf : Computable f) : Computable (List.map f) := by
-  have hstep : Computable₂ fun (l : List α) (s : ℕ × List β) =>
-      s.2 ++ (Option.casesOn (l[s.1]?) [] fun a => [f a] : List β) :=
-    Computable.list_append.comp (Computable.snd.comp Computable.snd)
-      (Computable.option_casesOn (Computable.list_getElem?.comp Computable.fst
-        (Computable.fst.comp Computable.snd)) (Computable.const [])
-        (Computable.list_cons.comp (hf.comp Computable.snd) (Computable.const [])).to₂)
-  refine (Computable.nat_rec Computable.list_length (Computable.const []) hstep).of_eq
-    fun l => ?_
-  suffices ∀ k, Nat.rec (motive := fun _ => List β) [] (fun k acc =>
-      acc ++ (Option.casesOn (l[k]?) [] fun a => [f a] : List β)) k = (l.take k).map f by
-    simpa using this l.length
-  intro k
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-    rw [List.take_add_one, List.map_append, ← ih]
-    change _ ++ _ = _
-    congr 1
-    rcases l[k]? with - | a <;> rfl
+  computable_tac
 
 /-- Post-compose a machine with a computable map on letters. -/
 def MonoMachine.map (f : α → β) (hf : Computable f) (U : MonoMachine α) : MonoMachine β where
@@ -336,22 +321,11 @@ theorem toMonoRun_mono (p p' : List Bool) (hpp : p <+: p') :
     rw [V.toMonoRun_of_cand hj h,
       V.toMonoRun_of_cand (hj.trans hpp.length_le) (V.cand_mono hj hpp h)]
 
-theorem cand_primrec : Primrec fun a : List Bool × ℕ => V.cand a.1 a.2 :=
-  Primrec.option_bind
-    (Code.primrec_evaln.comp ((Primrec.pair (Primrec.list_length.comp Primrec.fst)
-      (Primrec.const V.code)).pair (Primrec.encode.comp
-        (Primrec.list_take.comp Primrec.snd Primrec.fst))))
-    (Primrec.decode.comp Primrec.snd).to₂
+theorem cand_primrec : Primrec fun a : List Bool × ℕ => V.cand a.1 a.2 := by
+  primrec_tac
 
 theorem toMonoRun_primrec : Primrec V.toMonoRun := by
-  have hidx : Primrec V.idx :=
-    Primrec.nat_findGreatest Primrec.list_length
-      (Primrec.primrecPred ((Primrec.option_isSome.comp V.cand_primrec).of_eq fun _ => by simp))
-  refine (Primrec.option_casesOn (V.cand_primrec.comp (Primrec.id.pair hidx)) (Primrec.const [])
-    (Primrec.list_cons.comp Primrec.snd (Primrec.const [])).to₂).of_eq fun p => ?_
-  rw [toMonoRun]
-  dsimp only [id]
-  rcases V.cand p (V.idx p) <;> rfl
+  primrec_tac [V.cand_primrec]
 
 /-- `V` as a monotone machine. -/
 noncomputable def toMono : MonoMachine α where
@@ -390,8 +364,7 @@ def pure (a : α) : PrefixMachine α where
     intro x hx y hy _
     simp only [Set.mem_ofPred_eq] at hx hy
     split_ifs at hx hy with h1 h2 <;> simp_all
-  comp := Computable.ofOption (Primrec.ite (Primrec.eq.comp Primrec.id (Primrec.const []))
-    (Primrec.const (some a)) (Primrec.const none)).to_comp
+  comp := Computable.ofOption (by computable_tac)
 
 theorem KP_pure (a : α) : (pure a).KP a = 0 :=
   le_antisymm ((pure a).KP_le (q := []) (by simp [pure])) bot_le

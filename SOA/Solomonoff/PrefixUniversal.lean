@@ -1,4 +1,7 @@
 import SOA.Solomonoff.Universal
+import SOA.Solomonoff.Tactic
+
+set_option autoImplicit false
 
 /-!
 # Armstrong's prefix-free language `L`, made universal
@@ -250,11 +253,7 @@ theorem firstOutput_computable (W : MonoMachine α) : Computable (firstOutput W)
   have hstep : Computable₂ fun (p : List Bool) (s : ℕ × Option ℕ) =>
       (Option.casesOn s.2 (bif (W.run (p.take s.1)).head?.isSome then some s.1 else none) some :
         Option ℕ) := by
-    refine Computable.option_casesOn (Computable.snd.comp Computable.snd)
-      (Computable.cond ?_ (Computable.option_some.comp (Computable.fst.comp Computable.snd))
-        (Computable.const none)) (Computable.option_some.comp Computable.snd).to₂
-    exact (Primrec.option_isSome.comp Primrec.list_head?).to_comp.comp
-      (W.comp.comp ((Primrec.list_take.comp (Primrec.fst.comp Primrec.snd) Primrec.fst).to_comp))
+    computable_tac [W.comp]
   refine (Computable.nat_rec (Computable.succ.comp Computable.list_length) (Computable.const none)
     hstep).of_eq fun p => ?_
   rw [firstOutput, ← Nat.succ_eq_add_one]
@@ -264,16 +263,7 @@ theorem firstOutput_computable (W : MonoMachine α) : Computable (firstOutput W)
   | succ n ih => simp only [firstOutputAux, ← ih]
 
 theorem progRun_computable (W : MonoMachine α) : Computable (progRun W) := by
-  have hzeros : Primrec fun n : ℕ => List.replicate n false :=
-    (Primrec.list_map Primrec.list_range (Primrec.const false).to₂).of_eq fun n => by
-      simp [List.map_const']
-  have hin : Computable fun a : List Bool × ℕ =>
-      a.1.take a.2 ++ List.replicate (a.1.length - a.2) false :=
-    (Primrec.list_append.comp (Primrec.list_take.comp Primrec.snd Primrec.fst)
-      (hzeros.comp (Primrec.nat_sub.comp (Primrec.list_length.comp Primrec.fst)
-        Primrec.snd))).to_comp
-  exact Computable.option_casesOn (firstOutput_computable W) (Computable.const [])
-    (W.comp.comp hin).to₂
+  computable_tac [firstOutput_computable W, W.comp]
 
 /-- **Program-then-stream form of a monotone machine.** It waits for `W`'s first output, takes
 the input read so far as its program, and afterwards ignores the tape, feeding `W` zeros. -/

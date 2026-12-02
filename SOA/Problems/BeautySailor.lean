@@ -1,11 +1,13 @@
 import SOA.Problems.Basic
 import SOA.Problems.Temporal
 
+set_option autoImplicit false
+
 /-!
 # Sleeping Beauty and the Sailor's Child: physically different worlds, the same stream weights
 
-In the toy `SOA/FourWorld.lean` the incubator Sleeping Beauty and the Sailor's Child are one
-object: the same four worlds, the same `occupied`, the same prior. Physically they are not.
+In a one-shot four-world model without temporal stages, incubator Sleeping Beauty and the Sailor's
+Child share the same four worlds, occupancy relation, and prior. Physically they are distinct:
 
 * **Beauty** (`beauty`): on tails there is *one* world, with two copies made by one process.
   Which room the single heads copy is put in is a physical fact; on tails nothing corresponds to
@@ -37,17 +39,18 @@ streams `sailor` is `beautyEarly`, and the 3-versus-4-world difference is immate
   only in the Sailor's problem (`birthOrder_not_comp`); it gives the Amsterdam child `1/2`, and
   by the collapse theorem its stream weights are still those of a Beauty bridge.
 
-So the conclusion of `SOA/Sculpture.lean` and of `lanes/audit-fable/C2_SailorEqEarly.lean`
-stands here too: no single rule in this model gives Beauty `1/2` and the Sailor's child `1/3`;
-a description that separates the children but not the copies is a different rule in each
-problem, whatever it is called.
+Thus no single bridge rule in this two-stage stream model gives Beauty `1/2` and the Sailor's
+child `1/3`: any description that separates the children but not the copies is a different rule
+in each problem, whatever it is called.
 
-## What a faithful model still needs
+## Separating Beauty and the Sailor's Child
 
 Armstrong's Sailor's children have "very distinct experiences" before either can validate the
-setup, and his §1.8 condition 4 is about the complexity of the map between the two histories.
-Neither is here: the children need different validation streams, and the cost of a bridge
-(the complexity of that map) has to be part of the model. That is a later task.
+setup, and his §1.8 condition 4 depends on the algorithmic complexity of the map between the
+two histories. Neither is represented in the abstract two-stage streams of this file.
+Coordinate-free causal cones equipped with complexity-priced enriched lightcone records separate
+the Sailor's Child from cloned Beauty in `SOA.Embedded.CausalSelfLocation`
+(`BeautySailorUnification`).
 
 References: S. Armstrong, *The Stream of Observations Assumption* (`source/post.md`),
 §1.6–1.9; R. Neal, *Puzzles of anthropic reasoning resolved using full non-indexical

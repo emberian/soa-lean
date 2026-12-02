@@ -2,6 +2,8 @@ import SOA.Papers.DeSe.Tagging
 import SOA.Problems.ElgaLewis
 import SOA.Problems.Betting
 
+set_option autoImplicit false
+
 /-!
 # Self-locating credence: the papers, as instances of `DeSe.Rules`
 

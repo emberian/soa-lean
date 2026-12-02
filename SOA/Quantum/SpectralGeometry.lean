@@ -14,6 +14,8 @@ import Mathlib.MeasureTheory.Measure.OpenPos
 import Mathlib.Probability.Distributions.Gaussian.Real
 import Mathlib.Probability.Distributions.Gaussian.Multivariate
 
+set_option autoImplicit false
+
 /-!
 # Euclidean Geometry in the Asymptotic Spectrum of Multipartite Quantum Tensors
 

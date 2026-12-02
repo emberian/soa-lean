@@ -1,6 +1,8 @@
 import SOA.Problems.Basic
 import SOA.Problems.Temporal
 
+set_option autoImplicit false
+
 /-!
 # Forgetful Sleeping Beauty: is forgetting death? (Armstrong, SOA post §2.3)
 
@@ -8,8 +10,8 @@ Beauty is briefed on Sunday and woken on Monday. On tails her memory of Monday i
 she is woken again on Tuesday. On Wednesday she wakes once more, never having been told the day
 or the coin, remembering one awakening.
 
-`SOA/Forgetful.lean` writes down three unrelated streams with stipulated weights and *defines*
-the `(T, Mon)` stream to stop. Here there is one agent with four stages `sun, mon, tue, wed`
+Rather than writing down three unrelated streams with stipulated weights and stipulating that
+the `(T, Mon)` stream stops, this file models one agent with four stages `sun, mon, tue, wed`
 and two lineages that differ at exactly one place:
 
 * `bodyLineage`: `sun → mon → tue → wed` on tails. One body, which never dies.
@@ -32,8 +34,8 @@ if it is empty, is `forwardAddress`: `credAll_forwardAddress` gives it `1/2` on 
 at an awakening and `1/2` on Wednesday.
 
 * `ended_wake`: the weight of streams that end at the awakening is `tM / 2`: the `(T, Mon)`
-  stream has no continuation. In the toy this was the definition; here it is computed from
-  "nobody inherits Monday's memories".
+  stream has no continuation; rather than being stipulated, this is computed from the fact
+  that no later stage inherits Monday's memories.
 * `cred_wake_eq_cred_sun`, `cred_wake_of_calibrated`: waking is certain, so the awakening
   credence is Sunday's, and a bridge that gives the fair coin `1/2` on Sunday is a halfer
   during the experiment. `awakening_cells_of_calibrated`: with equal weight on the two tails
@@ -61,11 +63,11 @@ stage).
 So "forgetting = death" is equivalent to choosing the memory lineage, and it is observable: it
 is the difference between `1/2` and `2/3` on Wednesday.
 
-## Against the toy
+## Modelling choices
 
-* The toy's slot weights `(1/4, 1/4, 1/4)` are the backward slot: sure to wake, `1/3` on Sunday.
-  Read forwards the slot bridge is Sunday-calibrated, a thirder in the experiment and at `1/2`
-  on Wednesday (`credAll_forwardAddress`), the toy's `post_death_slotWeights` value. So the
+* Uniform slot weights `(1/4, 1/4, 1/4)` correspond to the backward slot bridge: sure to wake,
+  with credence `1/3` on Sunday. Read forwards, the slot bridge is Sunday-calibrated, a thirder
+  during the experiment, and returns to `1/2` on Wednesday (`credAll_forwardAddress`). Thus the
   thirder's `1/3` is available both as a halting bridge on memory threads and as the body
   lineage with the counting rule; the latter is not a semimeasure on remembered histories.
 * `half_lt_cred_wed_of_calibrated` (more than `1/2` on Wednesday) is for calibrated bridges
