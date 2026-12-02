@@ -131,6 +131,16 @@ noncomputable def DensityOp.partialTraceRight (ρ : DensityOp (m × k)) : Densit
   posSemidef := posSemidef_partialTraceRight ρ.posSemidef
   trace_eq_one := by rw [trace_partialTraceRight, ρ.trace_eq_one]
 
+/-- Transport a density operator along a relabeling of its computational basis. -/
+noncomputable def DensityOp.reindex (ρ : DensityOp m) (e : m ≃ k) : DensityOp k where
+  mat := ρ.mat.submatrix e.symm e.symm
+  posSemidef := ρ.posSemidef.submatrix _
+  trace_eq_one := (e.symm.sum_comp (fun i => ρ.mat i i)).trans ρ.trace_eq_one
+
+/-- Trace out the left factor of a bipartite state. -/
+noncomputable def DensityOp.partialTraceLeft (ρ : DensityOp (m × k)) : DensityOp k :=
+  (ρ.reindex (Equiv.prodComm m k)).partialTraceRight
+
 /-- Local Born probabilities on `E_a ⊗ I_k` coincide with Born probabilities on `Tr_E(ρ)`. -/
 theorem bornProb_liftLeft_eq_partialTraceRight (ρ : DensityOp (m × k)) (E : POVM m α) (a : α) :
     bornProb ρ (E.liftLeft k) a = bornProb ρ.partialTraceRight E a := by
