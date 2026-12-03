@@ -172,6 +172,15 @@ import SOA.Selection.GaltonWatson.Spine
 import SOA.Selection.GaltonWatson
 import SOA.Selection.TimelessDAG
 import SOA.Stream.Dichotomy
+import SOA.Logic.ProvabilityLogic
+import SOA.Logic.BoundedLob
+import SOA.Agency.OpenSource.CDEBot
+import SOA.Agency.Translucency.ZKProgramEquilibrium
+import SOA.Agency.Subjunctive.FactoredParity
+import SOA.Agency.Subjunctive.CatBelling
+import SOA.Agency.Compaction.ProstheticHippocampus
+import SOA.Embedded.AttestedContinuity
+import SOA.Embedded.MetastableOntology
 
 /-!
 # SOA: umbrella

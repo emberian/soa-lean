@@ -13,6 +13,11 @@ name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.36.0"
 
+[[require]]
+name = "Foundation"
+git = "https://github.com/FormalizedFormalLogic/Foundation"
+rev = "1e94c7e77b7a89c9001852a2e0ce1798c0f7cc68"
+
 [[lean_lib]]
 name = "SOA"
 globs = ["SOA", "SOA.+"]
