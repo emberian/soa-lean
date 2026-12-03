@@ -125,6 +125,13 @@ lake build SOA
 
 ---
 
+## Research Directions
+
+- [`docs/POST_FDT_AND_AURORA.md`](docs/POST_FDT_AND_AURORA.md) — Five post-FDT and non-coercive agency frontiers: Nirvāṇa collapse and deductive horizons ($s < t^*$), selective zero-knowledge proof-carrying program equilibrium, fork-join / lossy-compaction agency (*Prosthetic Hippocampus*), rollback post-selection vs. threshold-attested continuity, and Goodhart's law as metastable $\varepsilon$-equitable quotient breakdown.
+- [`docs/PROVABILITY_AND_PE_LANDSCAPE.md`](docs/PROVABILITY_AND_PE_LANDSCAPE.md) — 2004–2026 Lean 4 and literature survey across provability logic ($\mathsf{GL}$), parametric bounded Löb, open-source / simulation / cryptographic program equilibrium, factored space models, infra-Bayesianism, and open games.
+
+---
+
 ## License
 
 Released under the [Apache-2.0 License](LICENSE).
