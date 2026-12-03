@@ -127,6 +127,7 @@ lake build SOA
 
 ## Research Directions
 
+- [`docs/OPEN_PROBLEM_10_CDEBOT.md`](docs/OPEN_PROBLEM_10_CDEBOT.md) — Complete four-part resolution of Critch–Dennis–Russell (2022) Open Problem 10 (`CDEBot`): equal-budget bounded-consistency reduction, unconditional downward stratification inside $\mathrm{PA}$ ($I\Sigma_1 \subset \mathrm{PA}$ and the $m$-action $I\Sigma_r$ ladder), single-theory subpolynomial budget staggering via Pudlák's (1986) $O(m^d)$ finitistic consistency theorem, and proof-carrying ZK certificate collapse.
 - [`docs/POST_FDT_AND_AURORA.md`](docs/POST_FDT_AND_AURORA.md) — Five post-FDT and non-coercive agency frontiers: Nirvāṇa collapse and deductive horizons ($s < t^*$), selective zero-knowledge proof-carrying program equilibrium, fork-join / lossy-compaction agency (*Prosthetic Hippocampus*), rollback post-selection vs. threshold-attested continuity, and Goodhart's law as metastable $\varepsilon$-equitable quotient breakdown.
 - [`docs/PROVABILITY_AND_PE_LANDSCAPE.md`](docs/PROVABILITY_AND_PE_LANDSCAPE.md) — 2004–2026 Lean 4 and literature survey across provability logic ($\mathsf{GL}$), parametric bounded Löb, open-source / simulation / cryptographic program equilibrium, factored space models, infra-Bayesianism, and open games.
 
