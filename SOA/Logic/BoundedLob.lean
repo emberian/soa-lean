@@ -1,50 +1,60 @@
 import SOA.Solomonoff.Tactic
 import Mathlib.Data.Nat.Log
+import Mathlib.Order.Filter.AtTopBot.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
 set_option autoImplicit false
 
 /-!
-# Critch's Parametric Bounded Löb Theorem, Concrete DAG Proof Checker, & Bounded Agents
+# Critch's Parametric Bounded Löb Theorem, Sized Proof Systems, & Concrete DAG Checker
 
-Formalizes resource-bounded provability, **Critch's Parametric Bounded Löb Theorem**
-(`arXiv:1602.04184`), a concrete consistent `Primrec`-verified DAG proof system, and the
-headline game-theoretic applications from Critch (2016) and Critch–Dennis–Russell (2022):
+Formalizes resource-bounded provability over sized sentence languages (`SizedLang`, `SizedProp`,
+`SizedSystem`), **Critch's Parametric Bounded Löb Theorem** (`arXiv:1602.04184`), a concrete
+consistent `Primrec`-verified DAG proof system (`concreteDAGSystem`), and the headline
+game-theoretic applications from Critch (2016) and Critch–Dennis–Russell (2022):
 
 1. **Elementary Explicit Thresholds (`polyTwoPowThreshold`, `polyLog_le_linear`):**
    * Pure `ℕ` closed-form thresholds proving `C * (n + 1)^d ≤ 2^n` and `C * (log₂ x + 1)^d ≤ x`
-     with no real-analysis overhead and completely explicit computable witnesses `k_hat`.
+     with no real-analysis overhead.
 
-2. **Abstract Resource-Bounded Derivability (`PropLang`, `BoundedSystem`, `SoundInterp`):**
-   * Length-indexed provability `ThmAt : ℕ → L.Sent → Prop` (`⊢[k] φ`), monotone in `k`,
-     internal bounded box `Box : ℕ → L.Sent → L.Sent`, expansion function `E : ℕ → ℕ`,
-     propositional Hilbert basis with constant overhead, `box_mono`, `box_dist`, `ext_nec`,
-     `inner_nec`, and `Box`-guarded parametric diagonalization `param_diag`.
-   * **`parametric_bounded_lob_of_fit`**: general monotone-`E` Parametric Bounded Löb theorem.
-   * **`parametric_bounded_lob`**: explicit threshold `k_hat` and explicit polylogarithmic output
-     proof-length bound `g k ≤ f k` for any polynomial expansion `E` and polylogarithmic Löb
-     hypothesis `⊢[c_p + d_p * (log₂ k + 1)^r_p] (Box (f k) (p k) ⟶ p k)`.
-   * **`parametric_bounded_lob_linear`**: immediate specialization to linear schedules `f k = k / s`.
+2. **Polynomial-Scale Growth & Sized Proof Systems (`PolyBdd`, `LogBdd`, `Hilbert`,
+   `SizedLang`, `SizedProp`, `SizedSystem`, `SoundInterp`):**
+   * In a real first-order proof system such as `𝗣𝗔`, the length of an axiom instance, a box law,
+     or a diagonal equivalence grows polynomially in the sizes of the sentences and the bit
+     lengths of the budgets involved.
+   * Short proofs of polynomially sized sentence families form a `Hilbert` system
+     (`SizedProp.hilbert`), separating propositional combinators cleanly from proof-length bounds.
+   * Constant-overhead systems embed canonically via `PropLang.zeroSized`.
 
-3. **Concrete Inhabitation (`ConcreteDAGSystem`):**
-   * `DAGSent` (`atom`, `bot`, `imp`, `box`, `lobFix`) and slice-checked DAG proofs
-     `DAGProof := List (DAGSent × DAGJust)` with binary-size numeral costs (`Nat.size`) and
-     linear expansion `E a = 2 * a + 2`.
-   * Proves `Primcodable DAGSent`, `Primcodable DAGJust`, `Primrec checkProof` (via `primrec_tac`),
-     soundness `dag_sound` under a standard truth interpretation `dagSoundInterp`, strict
-     consistency `∀ k, ¬ ConcreteDAGSystem.ThmAt k .bot`, AND unprovability of bounded
-     consistency `∀ m n, ¬ ConcreteDAGSystem.ThmAt m (neg (box n bot))`.
+3. **Critch's Parametric Bounded Löb Theorem (`SizedSystem.lob`, `lob_atTop`, `lob_self`,
+   `mutual_lob`, `joint_lob`, `lob_subpoly`):**
+   * **`SizedSystem.lob`**: fit-form Parametric Bounded Löb over an arbitrary index type, scale,
+     and filter.
+   * **`SizedSystem.lob_unbounded` / `lob_atTop`**: polylogarithmic output proof lengths eventually
+     below any budget dominating polylogarithms.
+   * **`SizedSystem.lob_self`, `mutual_lob`, `joint_lob`**: self-play, mutual two-agent, and
+     joint-outcome Löb corollaries.
+   * **`SizedSystem.lob_subpoly`**: uniform primitive-recursive monomial budget selection
+     `b1 = fun k => (Nat.log2 k + 1) ^ D` (`staggeredPolyBudget`) for `(k, b)`-indexed
+     self-referential families.
 
-4. **Bounded Open-Source Agents (`gfair_bounded_cooperation`, `dupoc_self_cooperates`,
-   `cupod_self_defects`):**
-   * Unexploitability of `DUPOC(k)` (`dupoc_unexploitable`) and non-exploitation of `CUPOD(k)`
-     (`cupod_never_exploits`).
+4. **Bounded Open-Source Agents (`dupoc_unexploitable`, `cupod_never_exploits`,
+   `gfair_bounded_cooperation`, `dupoc_self_cooperates`, `cupod_self_defects`):**
+   * Unexploitability of `DUPOC(k)` and non-exploitation of `CUPOD(k)` under any `SoundInterp`.
    * **Critch Theorem 4 (`gfair_bounded_cooperation`):** any two `G`-fair bounded agents
-     `A_m, B_n` mutually cooperate `(C, C)` for all `m, n ≥ k_hat` (asymmetric parameters!).
-   * **Critch–Dennis–Russell Theorem 3.4 (`cupod_self_defects`):** two `CUPOD(k)` agents
-     mutually defect `(D, D)` for all `k ≥ k_hat`, refuting the no-proof conjecture.
-   * Concrete inhabited witnesses for `DUPOC` and `CUPOD` inside `ConcreteDAGSystem`.
+     `A_m, B_n` mutually cooperate `(C, C)` for all `m, n ≥ k_hat` (asymmetric budgets).
+   * **Critch–Dennis–Russell Theorems 3.7 & 3.4 (`dupoc_self_cooperates`, `cupod_self_defects`):**
+     two `DUPOC(k)` agents cooperate `(C, C)` and two `CUPOD(k)` agents defect `(D, D)` for all
+     `k ≥ k_hat`.
+
+5. **Concrete `Primrec`-Verified Inhabitation (`concreteDAGSystem`):**
+   * `DAGSent` and slice-checked DAG proofs `DAGProof := List (DAGSent × DAGJust)` with binary
+     numeral costs (`Nat.size`) and linear expansion `E a = 2 * a + 2`.
+   * Proves `Primcodable DAGSent`, `Primcodable DAGJust`, `Primrec dagCheckProof` (`primrec_tac`),
+     soundness `dag_sound`, strict consistency `concreteDAGSystem_consistent`, unprovability of
+     bounded consistency `concreteDAGSystem_no_bounded_con`, and the concrete phase transition
+     `concreteDAG_dupoc_cupod_phase_transition` from `k = 0` to `k ≥ k_hat`.
 
 ## References
 
@@ -56,7 +66,7 @@ headline game-theoretic applications from Critch (2016) and Critch–Dennis–Ru
 
 namespace SOA.Logic.BoundedLob
 
-open Encodable Denumerable
+open Encodable Denumerable Filter
 open Nat.Partrec (Code)
 open SOA.Solomonoff.Tactic
 
@@ -85,6 +95,29 @@ theorem log2_le_size (n : ℕ) : Nat.log2 n ≤ Nat.size n := by
   by_cases hn : n = 0
   · subst hn; simp
   · exact Nat.le_of_lt (Nat.lt_size.mpr (Nat.log2_self_le hn))
+
+theorem log2_eq_size_sub_one (n : ℕ) : Nat.log2 n = Nat.size n - 1 := by
+  by_cases hn : n = 0
+  · subst hn; simp
+  · have h1 : Nat.size n ≤ Nat.log2 n + 1 := size_le_log2_succ n
+    have h2 : Nat.log2 n < Nat.size n := Nat.lt_size.mpr (Nat.log2_self_le hn)
+    omega
+
+theorem primrec_log2 : Primrec Nat.log2 := by
+  have h : Primrec (fun n : ℕ => Nat.size n - 1) := by primrec_tac
+  exact h.of_eq fun n => (log2_eq_size_sub_one n).symm
+
+/-- Canonical uniform primitive-recursive polylogarithmic monomial schedule `(Nat.log2 k + 1) ^ D`
+used for single-theory subpolynomial budget staggering (`lob_subpoly`, `staggered_cde`). -/
+def staggeredPolyBudget (D k : ℕ) : ℕ :=
+  (Nat.log2 k + 1) ^ D
+
+theorem primrec₂_staggeredPolyBudget : Primrec₂ staggeredPolyBudget := by
+  have h : Primrec₂ (fun D k : ℕ => (Nat.size k - 1 + 1) ^ D) := by primrec_tac
+  exact h.of_eq fun D k => by rw [staggeredPolyBudget, log2_eq_size_sub_one]
+
+theorem primrec_staggeredPolyBudget (D : ℕ) : Primrec (staggeredPolyBudget D) :=
+  primrec₂_staggeredPolyBudget.comp (Primrec.const D) Primrec.id
 
 theorem log2_two_pow (k : ℕ) : Nat.log2 (2 ^ k) = k := by
   have hne : (2 ^ k : ℕ) ≠ 0 := by positivity
@@ -189,7 +222,112 @@ theorem polyLog_le_linear (C d x : ℕ) (hx : polyLogThreshold C d ≤ x) :
   have hlog : polyTwoPowThreshold C d ≤ Nat.log2 x := (Nat.le_log2 hxpos).mpr hx
   exact (poly_le_two_pow C d (Nat.log2 x) hlog).trans (Nat.log2_self_le hxpos)
 
-/-! ### 2. Propositional Language & Abstract Resource-Bounded Derivability -/
+/-! ### 2. Polynomial-Scale Growth (`PolyBdd`, `LogBdd`) and Propositional `Hilbert` Systems -/
+
+section PolyBdd
+
+variable {ι : Type} {n : ι → ℕ} {g h a b : ι → ℕ}
+
+/-- `g` is bounded by a polynomial in `n + 1`. -/
+def PolyBdd (n g : ι → ℕ) : Prop := ∃ C d : ℕ, ∀ i, g i ≤ C * (n i + 1) ^ d
+
+theorem PolyBdd.mono (hh : PolyBdd n h) (hgh : ∀ i, g i ≤ h i) : PolyBdd n g := by
+  obtain ⟨C, d, hC⟩ := hh
+  exact ⟨C, d, fun i => (hgh i).trans (hC i)⟩
+
+theorem PolyBdd.const (c : ℕ) : PolyBdd n fun _ => c := ⟨c, 0, fun _ => by simp⟩
+
+theorem PolyBdd.scale : PolyBdd n n := ⟨1, 1, fun i => by rw [pow_one]; omega⟩
+
+theorem PolyBdd.add (hg : PolyBdd n g) (hh : PolyBdd n h) : PolyBdd n fun i => g i + h i := by
+  obtain ⟨C, d, hC⟩ := hg
+  obtain ⟨C', d', hC'⟩ := hh
+  refine ⟨C + C', d + d', fun i => ?_⟩
+  have h1 : (n i + 1) ^ d ≤ (n i + 1) ^ (d + d') := Nat.pow_le_pow_right (by omega) (by omega)
+  have h2 : (n i + 1) ^ d' ≤ (n i + 1) ^ (d + d') := Nat.pow_le_pow_right (by omega) (by omega)
+  calc g i + h i ≤ C * (n i + 1) ^ d + C' * (n i + 1) ^ d' := Nat.add_le_add (hC i) (hC' i)
+    _ ≤ C * (n i + 1) ^ (d + d') + C' * (n i + 1) ^ (d + d') :=
+        Nat.add_le_add (Nat.mul_le_mul_left _ h1) (Nat.mul_le_mul_left _ h2)
+    _ = (C + C') * (n i + 1) ^ (d + d') := by ring
+
+theorem PolyBdd.mul (hg : PolyBdd n g) (hh : PolyBdd n h) : PolyBdd n fun i => g i * h i := by
+  obtain ⟨C, d, hC⟩ := hg
+  obtain ⟨C', d', hC'⟩ := hh
+  refine ⟨C * C', d + d', fun i => ?_⟩
+  calc g i * h i ≤ C * (n i + 1) ^ d * (C' * (n i + 1) ^ d') := Nat.mul_le_mul (hC i) (hC' i)
+    _ = C * C' * (n i + 1) ^ (d + d') := by rw [pow_add]; ring
+
+theorem PolyBdd.pow (hg : PolyBdd n g) (e : ℕ) : PolyBdd n fun i => g i ^ e := by
+  induction e with
+  | zero => exact (PolyBdd.const 1).mono fun i => by simp
+  | succ e ih => exact (ih.mul hg).mono fun i => (pow_succ _ _).le
+
+/-- A polynomial of a polynomially bounded function is polynomially bounded. -/
+theorem PolyBdd.poly (hg : PolyBdd n g) (c d : ℕ) : PolyBdd n fun i => c * (g i + 1) ^ d :=
+  (PolyBdd.const c).mul ((hg.add (PolyBdd.const 1)).pow d)
+
+/-- Transitivity under polynomial change of scale. -/
+theorem PolyBdd.comp {n₁ n₂ g : ι → ℕ} (hg : PolyBdd n₁ g) (hn : PolyBdd n₂ n₁) :
+    PolyBdd n₂ g := by
+  obtain ⟨C, d, hC⟩ := hg
+  exact (hn.poly C d).mono hC
+
+theorem PolyBdd.comap {κ : Type} {n' : κ → ℕ} (u : κ → ι) (hu : ∀ j, n (u j) ≤ n' j)
+    (hg : PolyBdd n g) : PolyBdd n' fun j => g (u j) := by
+  obtain ⟨C, d, hC⟩ := hg
+  exact ⟨C, d, fun j => (hC (u j)).trans
+    (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by have := hu j; omega) _))⟩
+
+/-- A function polynomially bounded in `Nat.log2 (M i)` is eventually below `M i` whenever `M`
+tends to `∞` along `l`. -/
+theorem PolyBdd.eventually_le_of_unbounded {l : Filter ι} {M g : ι → ℕ}
+    (hM : ∀ K : ℕ, ∀ᶠ i in l, K ≤ M i) (hg : PolyBdd (fun i => Nat.log2 (M i)) g) :
+    ∀ᶠ i in l, g i ≤ M i := by
+  obtain ⟨C, d, hC⟩ := hg
+  exact (hM (polyLogThreshold C d)).mono fun i hi =>
+    (hC i).trans (polyLog_le_linear C d (M i) hi)
+
+/-- A polylogarithmic function is eventually below the identity. -/
+theorem PolyBdd.eventually_le {g : ℕ → ℕ} (hg : PolyBdd Nat.log2 g) :
+    ∀ᶠ k in atTop, g k ≤ k :=
+  hg.eventually_le_of_unbounded eventually_ge_atTop
+
+/-- The bit length of `b` is polynomially bounded. -/
+def LogBdd (n b : ι → ℕ) : Prop := PolyBdd n fun i => Nat.log2 (b i)
+
+theorem PolyBdd.logBdd (hg : PolyBdd n g) : LogBdd n g := PolyBdd.mono hg fun _ => log2_le_self _
+
+theorem LogBdd.mono (hb : LogBdd n b) (h : ∀ i, a i ≤ b i) : LogBdd n a :=
+  PolyBdd.mono hb fun i => log2_mono (h i)
+
+theorem LogBdd.const (c : ℕ) : LogBdd n fun _ => c := PolyBdd.const _
+
+theorem LogBdd.add (ha : LogBdd n a) (hb : LogBdd n b) : LogBdd n fun i => a i + b i :=
+  PolyBdd.mono (PolyBdd.add (PolyBdd.add ha hb) (PolyBdd.const 1)) fun _ => log2_add_le _ _
+
+theorem LogBdd.mul (ha : LogBdd n a) (hb : LogBdd n b) : LogBdd n fun i => a i * b i :=
+  PolyBdd.mono (PolyBdd.add (PolyBdd.add ha hb) (PolyBdd.const 1)) fun _ => log2_mul_le _ _
+
+theorem LogBdd.pow (ha : LogBdd n a) (e : ℕ) : LogBdd n fun i => a i ^ e :=
+  PolyBdd.mono (PolyBdd.mul (PolyBdd.const e) (PolyBdd.add ha (PolyBdd.const 1)))
+    fun _ => log2_pow_le _ _
+
+theorem LogBdd.poly (ha : LogBdd n a) (c d : ℕ) : LogBdd n fun i => c * (a i + 1) ^ d :=
+  (LogBdd.const c).mul ((ha.add (LogBdd.const 1)).pow d)
+
+theorem LogBdd.comp {n₁ n₂ b : ι → ℕ} (hb : LogBdd n₁ b) (hn : PolyBdd n₂ n₁) : LogBdd n₂ b :=
+  PolyBdd.comp hb hn
+
+theorem LogBdd.comap {κ : Type} {n' : κ → ℕ} (u : κ → ι) (hu : ∀ j, n (u j) ≤ n' j)
+    (hb : LogBdd n b) : LogBdd n' fun j => b (u j) :=
+  PolyBdd.comap u hu hb
+
+theorem logBdd_id : LogBdd Nat.log2 fun k => k := PolyBdd.scale
+
+end PolyBdd
+
+/-- Joint logarithmic scale `Nat.log2 x.1 + Nat.log2 x.2` on pairs `(x.1, x.2) : ℕ × ℕ`. -/
+abbrev pairLogScale (x : ℕ × ℕ) : ℕ := Nat.log2 x.1 + Nat.log2 x.2
 
 /-- A shared propositional sentence language (`bot`, `imp`) with standard derived connectives. -/
 structure PropLang where
@@ -209,597 +347,729 @@ def iff (φ ψ : L.Sent) : L.Sent := L.conj (L.imp φ ψ) (L.imp ψ φ)
 
 end PropLang
 
-/-- An abstract resource-bounded proof system over propositional language `L`, capturing
-Critch's (2016) bounded provability axioms with explicit proof-length accounting. -/
-structure BoundedSystem (L : PropLang) where
-  /-- `ThmAt k φ` means `φ` has a valid proof of length at most `k`. -/
+/-- Provability closed under modus ponens and containing the axioms K, S, and double-negation
+elimination. -/
+structure Hilbert (L : PropLang) where
+  Thm : L.Sent → Prop
+  ax_k : ∀ φ ψ, Thm (L.imp φ (L.imp ψ φ))
+  ax_s : ∀ φ ψ χ, Thm (L.imp (L.imp φ (L.imp ψ χ)) (L.imp (L.imp φ ψ) (L.imp φ χ)))
+  ax_dne : ∀ φ, Thm (L.imp (L.neg (L.neg φ)) φ)
+  mp : ∀ {φ ψ}, Thm (L.imp φ ψ) → Thm φ → Thm ψ
+
+namespace Hilbert
+
+variable {L : PropLang} (H : Hilbert L) {φ ψ χ γ : L.Sent}
+
+theorem id (φ : L.Sent) : H.Thm (L.imp φ φ) :=
+  H.mp (H.mp (H.ax_s φ (L.imp φ φ) φ) (H.ax_k φ (L.imp φ φ))) (H.ax_k φ φ)
+
+theorem mp_under (h1 : H.Thm (L.imp φ (L.imp ψ χ))) (h2 : H.Thm (L.imp φ ψ)) :
+    H.Thm (L.imp φ χ) :=
+  H.mp (H.mp (H.ax_s φ ψ χ) h1) h2
+
+theorem comp (h1 : H.Thm (L.imp φ ψ)) (h2 : H.Thm (L.imp ψ χ)) : H.Thm (L.imp φ χ) :=
+  H.mp_under (H.mp (H.ax_k (L.imp ψ χ) φ) h2) h1
+
+theorem flip (h : H.Thm (L.imp φ (L.imp ψ χ))) : H.Thm (L.imp ψ (L.imp φ χ)) :=
+  H.comp (H.ax_k ψ φ) (H.mp (H.ax_s φ ψ χ) h)
+
+theorem comp_thm (φ ψ χ : L.Sent) :
+    H.Thm (L.imp (L.imp φ ψ) (L.imp (L.imp ψ χ) (L.imp φ χ))) :=
+  H.flip (H.comp (H.ax_k (L.imp ψ χ) φ) (H.ax_s φ ψ χ))
+
+theorem flip_thm (φ ψ χ : L.Sent) :
+    H.Thm (L.imp (L.imp φ (L.imp ψ χ)) (L.imp ψ (L.imp φ χ))) :=
+  H.comp (H.ax_s φ ψ χ) (H.mp (H.comp_thm ψ (L.imp φ ψ) (L.imp φ χ)) (H.ax_k ψ φ))
+
+theorem efq (φ : L.Sent) : H.Thm (L.imp L.bot φ) :=
+  H.comp (H.ax_k L.bot (L.neg φ)) (H.ax_dne φ)
+
+theorem imp_of_neg (φ ψ : L.Sent) : H.Thm (L.imp (L.neg φ) (L.imp φ ψ)) :=
+  H.flip (H.comp (H.flip (H.id (L.neg φ)))
+    (H.mp (H.ax_s (L.neg φ) L.bot ψ) (H.mp (H.ax_k (L.imp L.bot ψ) (L.neg φ)) (H.efq ψ))))
+
+theorem conj_left (φ ψ : L.Sent) : H.Thm (L.imp (L.conj φ ψ) φ) :=
+  H.comp (H.mp (H.comp_thm (L.neg φ) (L.imp φ (L.neg ψ)) L.bot) (H.imp_of_neg φ (L.neg ψ)))
+    (H.ax_dne φ)
+
+theorem conj_right (φ ψ : L.Sent) : H.Thm (L.imp (L.conj φ ψ) ψ) :=
+  H.comp (H.mp (H.comp_thm (L.neg ψ) (L.imp φ (L.neg ψ)) L.bot) (H.ax_k (L.neg ψ) φ))
+    (H.ax_dne ψ)
+
+theorem conj_intro (φ ψ : L.Sent) : H.Thm (L.imp φ (L.imp ψ (L.conj φ ψ))) :=
+  H.comp (H.flip (H.id (L.imp φ (L.neg ψ)))) (H.flip_thm (L.imp φ (L.neg ψ)) ψ L.bot)
+
+theorem conj_under (h1 : H.Thm (L.imp γ φ)) (h2 : H.Thm (L.imp γ ψ)) :
+    H.Thm (L.imp γ (L.conj φ ψ)) :=
+  H.mp_under (H.comp h1 (H.conj_intro φ ψ)) h2
+
+/-- Discharge a list of proven premises into an iterated implication `xs.foldr L.imp β`. -/
+theorem foldr_imp :
+    ∀ (xs : List L.Sent) {β : L.Sent},
+      (∀ x ∈ xs, H.Thm x) → H.Thm (xs.foldr L.imp β) → H.Thm β
+  | [], _, _, hb => hb
+  | x :: xs, _, hx, hb =>
+    foldr_imp xs (fun y hy => hx y (List.mem_cons_of_mem x hy))
+      (H.mp hb (hx x (List.mem_cons_self ..)))
+
+end Hilbert
+
+/-! ### 3. Sized Languages, Proof Systems, and Sound Interpretations -/
+
+/-- A propositional language equipped with a syntactic size on sentences. -/
+structure SizedLang extends PropLang where
+  size : Sent → ℕ
+  c_size : ℕ
+  size_bot : size bot ≤ c_size
+  size_imp : ∀ φ ψ, size (imp φ ψ) ≤ size φ + size ψ + c_size
+
+/-- Embed any `PropLang` as a `SizedLang` in which every sentence has size `0` (for proof systems
+with formula-size-independent axiom costs). -/
+def PropLang.zeroSized (L : PropLang) : SizedLang where
+  toPropLang := L
+  size := fun _ => 0
+  c_size := 0
+  size_bot := le_rfl
+  size_imp := fun _ _ => le_rfl
+
+/-- A family of sentences of polynomially bounded size. -/
+def Small {ι : Type} (L : SizedLang) (n : ι → ℕ) (φ : ι → L.Sent) : Prop :=
+  PolyBdd n fun i => L.size (φ i)
+
+theorem Small.zeroSized {ι : Type} (L : PropLang) (n : ι → ℕ) (φ : ι → L.Sent) :
+    Small L.zeroSized n φ :=
+  ⟨0, 0, fun _ => le_rfl⟩
+
+/-- The language of polynomially sized families of sentences, with pointwise connectives. -/
+def famLang {ι : Type} (L : SizedLang) (n : ι → ℕ) : PropLang where
+  Sent := {φ : ι → L.Sent // Small L n φ}
+  bot := ⟨fun _ => L.bot, PolyBdd.mono (PolyBdd.const L.c_size) fun _ => L.size_bot⟩
+  imp φ ψ := ⟨fun i => L.imp (φ.1 i) (ψ.1 i),
+    PolyBdd.mono (PolyBdd.add (PolyBdd.add φ.2 ψ.2) (PolyBdd.const L.c_size))
+      fun _ => L.size_imp _ _⟩
+
+/-- Lift any sentence family over `L : PropLang` into `(famLang L.zeroSized n).Sent`. -/
+def PropLang.zeroFam {ι : Type} (L : PropLang) {n : ι → ℕ} (φ : ι → L.Sent) :
+    (famLang L.zeroSized n).Sent :=
+  ⟨φ, Small.zeroSized L n φ⟩
+
+/-- Families of sentences indexed by a budget `k : ℕ`, of size polylogarithmic in `k`. -/
+abbrev SizedLang.logFam (L : SizedLang) : PropLang := famLang L Nat.log2
+
+/-- Families of sentences indexed by `(k, b) : ℕ × ℕ`, of size polynomial in
+`Nat.log2 k + Nat.log2 b`. -/
+abbrev SizedLang.pairFam (L : SizedLang) : PropLang := famLang L pairLogScale
+
+/-- A resource-bounded Hilbert system: `ThmAt k φ` says that `φ` has a proof of length at most
+`k`, and each axiom has a proof of length polynomial in the sizes of the sentences involved. -/
+structure SizedProp (L : SizedLang) where
   ThmAt : ℕ → L.Sent → Prop
-  /-- Internal bounded provability predicate `□_k φ`. -/
-  Box : ℕ → L.Sent → L.Sent
-  /-- Proof-checking expansion function `E : ℕ → ℕ`. -/
-  E : ℕ → ℕ
-  c_ax : ℕ
   c_mp : ℕ
-  c_mono : ℕ
-  c_dist : ℕ
-  c_nec : ℕ
-  c_diag : ℕ
-  d_diag : ℕ
-  E_mono : Monotone E
   thm_mono : ∀ {a b φ}, a ≤ b → ThmAt a φ → ThmAt b φ
-  ax_k : ∀ φ ψ, ThmAt c_ax (L.imp φ (L.imp ψ φ))
-  ax_s : ∀ φ ψ χ, ThmAt c_ax (L.imp (L.imp φ (L.imp ψ χ)) (L.imp (L.imp φ ψ) (L.imp φ χ)))
-  ax_dne : ∀ φ, ThmAt c_ax (L.imp (L.neg (L.neg φ)) φ)
+  ax_k : ∃ c d : ℕ, ∀ φ ψ,
+    ThmAt (c * (L.size φ + L.size ψ + 1) ^ d) (L.imp φ (L.imp ψ φ))
+  ax_s : ∃ c d : ℕ, ∀ φ ψ χ, ThmAt (c * (L.size φ + L.size ψ + L.size χ + 1) ^ d)
+    (L.imp (L.imp φ (L.imp ψ χ)) (L.imp (L.imp φ ψ) (L.imp φ χ)))
+  ax_dne : ∃ c d : ℕ, ∀ φ, ThmAt (c * (L.size φ + 1) ^ d) (L.imp (L.neg (L.neg φ)) φ)
   mp : ∀ {a b φ ψ}, ThmAt a (L.imp φ ψ) → ThmAt b φ → ThmAt (a + b + c_mp) ψ
-  box_mono : ∀ {a b} φ, a ≤ b →
-    ThmAt (c_mono + Nat.log2 a + Nat.log2 b) (L.imp (Box a φ) (Box b φ))
-  box_dist : ∀ a b φ ψ,
-    ThmAt (c_dist + Nat.log2 a + Nat.log2 b)
+
+/-- A resource-bounded proof system with an internal provability predicate `Box k φ`, in which the
+length of every law is polynomial in the sizes of the sentences and the bit lengths of the budgets
+involved, and `E` bounds the length of external necessitation. -/
+structure SizedSystem (L : SizedLang) extends SizedProp L where
+  Box : ℕ → L.Sent → L.Sent
+  E : ℕ → ℕ
+  E_le : ∃ c d : ℕ, ∀ a, E a ≤ c * (a + 1) ^ d
+  size_box : ∃ c d : ℕ, ∀ a φ, L.size (Box a φ) ≤ c * (Nat.log2 a + L.size φ + 1) ^ d
+  box_mono : ∃ c d : ℕ, ∀ a b φ, a ≤ b →
+    ThmAt (c * (Nat.log2 b + L.size φ + 1) ^ d) (L.imp (Box a φ) (Box b φ))
+  box_dist : ∃ c d : ℕ, ∀ a b φ ψ,
+    ThmAt (c * (Nat.log2 a + Nat.log2 b + L.size φ + L.size ψ + 1) ^ d)
       (L.imp (Box a (L.imp φ ψ)) (L.imp (Box b φ) (Box (a + b + c_mp) ψ)))
   ext_nec : ∀ {a φ}, ThmAt a φ → ThmAt (E a) (Box a φ)
-  inner_nec : ∀ a φ,
-    ThmAt (c_nec + Nat.log2 a) (L.imp (Box a φ) (Box (E a) (Box a φ)))
-  /-- Parametric `Box`-guarded Löb diagonalization: for any budget schedule `b` and target
-  family `p`, produces a family `ψ` satisfying `ψ k ↔ (Box (b k) (ψ k) ⟶ p k)` with
-  `O(log₂ (b k))`-length bidirectional proofs. -/
-  param_diag : ∀ (b : ℕ → ℕ) (p : ℕ → L.Sent), ∃ ψ : ℕ → L.Sent,
-    (∀ k, ThmAt (c_diag + d_diag * Nat.log2 (b k))
-      (L.imp (ψ k) (L.imp (Box (b k) (ψ k)) (p k)))) ∧
-    (∀ k, ThmAt (c_diag + d_diag * Nat.log2 (b k))
-      (L.imp (L.imp (Box (b k) (ψ k)) (p k)) (ψ k)))
+  inner_nec : ∃ c d : ℕ, ∀ a φ,
+    ThmAt (c * (Nat.log2 a + L.size φ + 1) ^ d) (L.imp (Box a φ) (Box (E a) (Box a φ)))
+  /-- Parametric `Box`-guarded diagonalization: `ψ` equivalent to `Box b ψ → p`. -/
+  diag : ∃ c d : ℕ, ∀ b p, ∃ ψ, L.size ψ ≤ c * (Nat.log2 b + L.size p + 1) ^ d ∧
+    ThmAt (c * (Nat.log2 b + L.size p + 1) ^ d) (L.imp ψ (L.imp (Box b ψ) p)) ∧
+    ThmAt (c * (Nat.log2 b + L.size p + 1) ^ d) (L.imp (L.imp (Box b ψ) p) ψ)
 
-/-- A sound truth interpretation for a bounded proof system `S`, guaranteeing consistency and
-faithful semantics of `Box k φ` as `S.ThmAt k φ`. -/
-structure SoundInterp {L : PropLang} (S : BoundedSystem L) where
-  holds : L.Sent → Prop
-  holds_bot : ¬ holds L.bot
-  holds_imp : ∀ {φ ψ}, holds (L.imp φ ψ) ↔ (holds φ → holds ψ)
-  holds_box : ∀ {k φ}, holds (S.Box k φ) ↔ S.ThmAt k φ
-  sound : ∀ {k φ}, S.ThmAt k φ → holds φ
+instance {L : SizedLang} : CoeOut (SizedSystem L) (SizedProp L) := ⟨SizedSystem.toSizedProp⟩
 
-theorem SoundInterp.consistent {L : PropLang} {S : BoundedSystem L} (I : SoundInterp S) :
+/-- A sound truth interpretation for `S : SizedProp L`, guaranteeing consistency and faithful
+propositional semantics of `bot` and `imp`. -/
+structure SoundInterp {L : SizedLang} (S : SizedProp L) where
+  Holds : L.Sent → Prop
+  sound : ∀ {k φ}, S.ThmAt k φ → Holds φ
+  not_bot : ¬ Holds L.bot
+  holds_imp : ∀ {φ ψ}, Holds (L.imp φ ψ) ↔ (Holds φ → Holds ψ)
+
+theorem SoundInterp.consistent {L : SizedLang} {S : SizedProp L} (I : SoundInterp S) :
     ∀ k, ¬ S.ThmAt k L.bot :=
-  fun _ h => I.holds_bot (I.sound h)
+  fun _ h => I.not_bot (I.sound h)
 
-theorem SoundInterp.holds_neg {L : PropLang} {S : BoundedSystem L} (I : SoundInterp S)
-    {φ : L.Sent} : I.holds (L.neg φ) ↔ ¬ I.holds φ := by
+theorem SoundInterp.holds_neg {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    {φ : L.Sent} : I.Holds (L.neg φ) ↔ ¬ I.Holds φ := by
   simp only [PropLang.neg, I.holds_imp]
-  exact ⟨fun h hp => I.holds_bot (h hp), fun h hp => False.elim (h hp)⟩
+  exact ⟨fun h hp => I.not_bot (h hp), fun h hp => False.elim (h hp)⟩
 
-theorem SoundInterp.holds_conj {L : PropLang} {S : BoundedSystem L} (I : SoundInterp S)
-    {φ ψ : L.Sent} : I.holds (L.conj φ ψ) ↔ (I.holds φ ∧ I.holds ψ) := by
+theorem SoundInterp.holds_conj {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    {φ ψ : L.Sent} : I.Holds (L.conj φ ψ) ↔ (I.Holds φ ∧ I.Holds ψ) := by
   simp only [PropLang.conj, I.holds_neg, I.holds_imp]
   tauto
 
-/-! ### 3. Derived Propositional Combinators with Explicit Proof-Length Costs -/
+namespace SizedProp
 
-namespace BoundedSystem
+variable {L : SizedLang} (S : SizedProp L) {ι : Type}
 
-variable {L : PropLang} (S : BoundedSystem L)
+/-- `φ` has proofs of length polynomial in the scale `n`, eventually along `l`. -/
+def Short (l : Filter ι) (n : ι → ℕ) (φ : ι → L.Sent) : Prop :=
+  ∃ g : ι → ℕ, PolyBdd n g ∧ ∀ᶠ i in l, S.ThmAt (g i) (φ i)
 
-def c_id : ℕ := 3 * S.c_ax + 2 * S.c_mp
-def c_mpu : ℕ := S.c_ax + 2 * S.c_mp
-def c_comp : ℕ := 2 * S.c_ax + 3 * S.c_mp
-def c_flip : ℕ := 2 * S.c_ax + S.c_mp + S.c_comp
-def c_comp_thm : ℕ := 2 * S.c_ax + S.c_comp + S.c_flip
-def c_flip_thm : ℕ := 2 * S.c_ax + S.c_mp + S.c_comp_thm + S.c_comp
-def c_efq : ℕ := 2 * S.c_ax + S.c_comp
-def c_imp_neg : ℕ := S.c_id + S.c_flip + S.c_efq + S.c_comp_thm + S.c_mp + S.c_comp + S.c_flip
-def c_conj_left : ℕ := S.c_imp_neg + S.c_comp_thm + S.c_mp + S.c_ax + S.c_comp
-def c_conj_right : ℕ := S.c_ax + S.c_comp_thm + S.c_mp + S.c_ax + S.c_comp
-def c_conj_intro : ℕ := S.c_id + S.c_flip + S.c_flip_thm + S.c_comp
-def c_conj_under : ℕ := S.c_conj_intro + S.c_comp + S.c_mpu
+/-- Short provability of polynomially sized families is a Hilbert system. -/
+def hilbert (l : Filter ι) (n : ι → ℕ) : Hilbert (famLang L n) where
+  Thm φ := S.Short l n φ.1
+  ax_k φ ψ := by
+    obtain ⟨c, d, h⟩ := S.ax_k
+    exact ⟨_, (PolyBdd.add φ.2 ψ.2).poly c d, Eventually.of_forall fun _ => h _ _⟩
+  ax_s φ ψ χ := by
+    obtain ⟨c, d, h⟩ := S.ax_s
+    exact ⟨_, (PolyBdd.add (PolyBdd.add φ.2 ψ.2) χ.2).poly c d,
+      Eventually.of_forall fun _ => h _ _ _⟩
+  ax_dne φ := by
+    obtain ⟨c, d, h⟩ := S.ax_dne
+    exact ⟨_, PolyBdd.poly φ.2 c d, Eventually.of_forall fun _ => h _⟩
+  mp := by
+    rintro φ ψ ⟨g, hg, h⟩ ⟨g', hg', h'⟩
+    exact ⟨fun i => g i + g' i + S.c_mp, (hg.add hg').add (PolyBdd.const _), by
+      filter_upwards [h, h'] with i hi hi' using S.mp hi hi'⟩
 
-theorem thm_id (φ : L.Sent) : S.ThmAt S.c_id (L.imp φ φ) := by
-  have h := S.mp (S.mp (S.ax_s φ (L.imp φ φ) φ) (S.ax_k φ (L.imp φ φ))) (S.ax_k φ φ)
-  exact S.thm_mono (by simp only [c_id]; omega) h
+variable {l : Filter ι} {n : ι → ℕ}
 
-theorem thm_mp_under {a b : ℕ} {φ ψ χ : L.Sent}
-    (h1 : S.ThmAt a (L.imp φ (L.imp ψ χ))) (h2 : S.ThmAt b (L.imp φ ψ)) :
-    S.ThmAt (a + b + S.c_mpu) (L.imp φ χ) :=
-  S.thm_mono (by simp only [c_mpu]; omega) (S.mp (S.mp (S.ax_s φ ψ χ) h1) h2)
+theorem thm_of {g : ι → ℕ} (hg : PolyBdd n g) {φ : (famLang L n).Sent}
+    (h : ∀ᶠ i in l, S.ThmAt (g i) (φ.1 i)) : (S.hilbert l n).Thm φ :=
+  show S.Short l n φ.1 from ⟨g, hg, h⟩
 
-theorem thm_comp {a b : ℕ} {φ ψ χ : L.Sent}
-    (h1 : S.ThmAt a (L.imp φ ψ)) (h2 : S.ThmAt b (L.imp ψ χ)) :
-    S.ThmAt (a + b + S.c_comp) (L.imp φ χ) := by
-  have hk := S.mp (S.ax_k (L.imp ψ χ) φ) h2
-  have h := S.thm_mp_under hk h1
-  exact S.thm_mono (by simp only [c_comp, c_mpu]; omega) h
+theorem thm_filter_mono {l' : Filter ι} (hl : l' ≤ l) {φ : (famLang L n).Sent}
+    (h : (S.hilbert l n).Thm φ) : (S.hilbert l' n).Thm φ := by
+  obtain ⟨g, hg, e⟩ := h
+  exact S.thm_of hg (e.filter_mono hl)
 
-theorem thm_flip {a : ℕ} {φ ψ χ : L.Sent}
-    (h : S.ThmAt a (L.imp φ (L.imp ψ χ))) :
-    S.ThmAt (a + S.c_flip) (L.imp ψ (L.imp φ χ)) :=
-  S.thm_mono (by simp only [c_flip]; omega)
-    (S.thm_comp (S.ax_k ψ φ) (S.mp (S.ax_s φ ψ χ) h))
+end SizedProp
 
-theorem thm_comp_thm (φ ψ χ : L.Sent) :
-    S.ThmAt S.c_comp_thm (L.imp (L.imp φ ψ) (L.imp (L.imp ψ χ) (L.imp φ χ))) :=
-  S.thm_mono (by simp only [c_comp_thm]; omega)
-    (S.thm_flip (S.thm_comp (S.ax_k (L.imp ψ χ) φ) (S.ax_s φ ψ χ)))
+namespace SizedSystem
 
-theorem thm_flip_thm (φ ψ χ : L.Sent) :
-    S.ThmAt S.c_flip_thm (L.imp (L.imp φ (L.imp ψ χ)) (L.imp ψ (L.imp φ χ))) := by
-  have h1 := S.mp (S.thm_comp_thm ψ (L.imp φ ψ) (L.imp φ χ)) (S.ax_k ψ φ)
-  exact S.thm_mono (by simp only [c_flip_thm]; omega) (S.thm_comp (S.ax_s φ ψ χ) h1)
+variable {L : SizedLang} (S : SizedSystem L) {ι : Type} {l : Filter ι} {n : ι → ℕ}
 
-theorem thm_efq (φ : L.Sent) : S.ThmAt S.c_efq (L.imp L.bot φ) :=
-  S.thm_mono (by simp only [c_efq]; omega) (S.thm_comp (S.ax_k L.bot (L.neg φ)) (S.ax_dne φ))
+/-- The box of a polynomially sized family at budgets of polynomial bit length. -/
+def box (b : ι → ℕ) (hb : LogBdd n b) (φ : (famLang L n).Sent) : (famLang L n).Sent :=
+  ⟨fun i => S.Box (b i) (φ.1 i), by
+    obtain ⟨c, d, h⟩ := S.size_box
+    exact PolyBdd.mono ((PolyBdd.add hb φ.2).poly c d) fun _ => h _ _⟩
 
-theorem thm_imp_of_neg (φ ψ : L.Sent) : S.ThmAt S.c_imp_neg (L.imp (L.neg φ) (L.imp φ ψ)) := by
-  have h1 := S.thm_flip (S.thm_id (L.neg φ))
-  have h_post := S.mp (S.ax_s (L.neg φ) L.bot ψ)
-    (S.mp (S.ax_k (L.imp L.bot ψ) (L.neg φ)) (S.thm_efq ψ))
-  have h3 := S.thm_comp h1 h_post
-  exact S.thm_mono (by simp only [c_imp_neg, c_comp_thm, c_comp, c_flip]; omega) (S.thm_flip h3)
+theorem polyBdd_E {g : ι → ℕ} (hg : PolyBdd n g) : PolyBdd n fun i => S.E (g i) := by
+  obtain ⟨c, d, h⟩ := S.E_le
+  exact PolyBdd.mono (hg.poly c d) fun _ => h _
 
-theorem thm_conj_left_ax (φ ψ : L.Sent) : S.ThmAt S.c_conj_left (L.imp (L.conj φ ψ) φ) := by
-  have h1 := S.thm_imp_of_neg φ (L.neg ψ)
-  have h2 := S.mp (S.thm_comp_thm (L.neg φ) (L.imp φ (L.neg ψ)) L.bot) h1
-  exact S.thm_mono (by simp only [c_conj_left]; omega) (S.thm_comp h2 (S.ax_dne φ))
+theorem logBdd_E {b : ι → ℕ} (hb : LogBdd n b) : LogBdd n fun i => S.E (b i) := by
+  obtain ⟨c, d, h⟩ := S.E_le
+  exact (hb.poly c d).mono fun _ => h _
 
-theorem thm_conj_right_ax (φ ψ : L.Sent) : S.ThmAt S.c_conj_right (L.imp (L.conj φ ψ) ψ) := by
-  have h1 := S.ax_k (L.neg ψ) φ
-  have h2 := S.mp (S.thm_comp_thm (L.neg ψ) (L.imp φ (L.neg ψ)) L.bot) h1
-  exact S.thm_mono (by simp only [c_conj_right]; omega) (S.thm_comp h2 (S.ax_dne ψ))
+theorem short_box_mono {a b : ι → ℕ} (ha : LogBdd n a) (hb : LogBdd n b)
+    (hab : ∀ᶠ i in l, a i ≤ b i) (φ : (famLang L n).Sent) :
+    (S.hilbert l n).Thm ((famLang L n).imp (S.box a ha φ) (S.box b hb φ)) := by
+  obtain ⟨c, d, h⟩ := S.box_mono
+  exact S.thm_of ((PolyBdd.add hb φ.2).poly c d) (hab.mono fun _ hi => h _ _ _ hi)
 
-theorem thm_conj_intro_ax (φ ψ : L.Sent) :
-    S.ThmAt S.c_conj_intro (L.imp φ (L.imp ψ (L.conj φ ψ))) := by
-  have h1 := S.thm_flip (S.thm_id (L.imp φ (L.neg ψ)))
-  have h2 := S.thm_comp h1 (S.thm_flip_thm (L.imp φ (L.neg ψ)) ψ L.bot)
-  exact S.thm_mono (by simp only [c_conj_intro]; omega) h2
+theorem short_box_dist {a b : ι → ℕ} (ha : LogBdd n a) (hb : LogBdd n b)
+    (φ ψ : (famLang L n).Sent) :
+    (S.hilbert l n).Thm ((famLang L n).imp (S.box a ha ((famLang L n).imp φ ψ))
+      ((famLang L n).imp (S.box b hb φ)
+        (S.box (fun i => a i + b i + S.c_mp) ((ha.add hb).add (LogBdd.const _)) ψ))) := by
+  obtain ⟨c, d, h⟩ := S.box_dist
+  exact S.thm_of ((PolyBdd.add (PolyBdd.add (PolyBdd.add ha hb) φ.2) ψ.2).poly c d)
+    (Eventually.of_forall fun _ => h _ _ _ _)
 
-theorem thm_conj_under {a b : ℕ} {γ φ ψ : L.Sent}
-    (h1 : S.ThmAt a (L.imp γ φ)) (h2 : S.ThmAt b (L.imp γ ψ)) :
-    S.ThmAt (a + b + S.c_conj_under) (L.imp γ (L.conj φ ψ)) :=
-  S.thm_mono (by simp only [c_conj_under]; omega)
-    (S.thm_mp_under (S.thm_comp h1 (S.thm_conj_intro_ax φ ψ)) h2)
+/-- A proof of `φ → ψ` of length `g` turns a box of `φ` into a box of `ψ` at a budget larger
+by `g + c_mp`. -/
+theorem short_box_map {g : ι → ℕ} (hg : PolyBdd n g) {φ ψ : (famLang L n).Sent}
+    (h : ∀ᶠ i in l, S.ThmAt (g i) (L.imp (φ.1 i) (ψ.1 i))) {b : ι → ℕ} (hb : LogBdd n b) :
+    (S.hilbert l n).Thm ((famLang L n).imp (S.box b hb φ)
+      (S.box (fun i => g i + b i + S.c_mp) ((hg.logBdd.add hb).add (LogBdd.const _)) ψ)) :=
+  (S.hilbert l n).mp (S.short_box_dist hg.logBdd hb φ ψ)
+    (S.thm_of (φ := S.box g hg.logBdd ((famLang L n).imp φ ψ))
+      (S.polyBdd_E hg) (h.mono fun _ hi => S.ext_nec hi))
 
-/-- Distribute a short proof `⊢[a] (φ ⟶ ψ)` through `Box` at budget `b`. -/
-theorem box_map {a b : ℕ} {φ ψ : L.Sent} (h : S.ThmAt a (L.imp φ ψ)) :
-    S.ThmAt (S.c_dist + Nat.log2 a + Nat.log2 b + S.E a + S.c_mp)
-      (L.imp (S.Box b φ) (S.Box (a + b + S.c_mp) ψ)) :=
-  S.mp (S.box_dist a b φ ψ) (S.ext_nec h)
+/-! ### 4. Critch's Parametric Bounded Löb Theorem -/
 
-/-! ### 4. Critch's Parametric Bounded Löb Theorem (Theorem 3 of Critch 2016) -/
-
-/-- Exact diagonal proof-length budget for `ψ k` in the proof of Parametric Bounded Löb. -/
-def lobPsiCost (b_k f_k L_p : ℕ) : ℕ :=
-  let L_d := S.c_diag + S.d_diag * Nat.log2 b_k
-  let m₁ := L_d + b_k + S.c_mp
-  let m₂ := m₁ + S.E b_k + S.c_mp
-  L_d +
-    ((S.c_dist + Nat.log2 L_d + Nat.log2 b_k) + S.E L_d + S.c_mp +
-     (S.c_dist + Nat.log2 m₁ + Nat.log2 (S.E b_k)) + S.c_comp +
-     (S.c_nec + Nat.log2 b_k) + S.c_mpu +
-     (S.c_mono + Nat.log2 m₂ + Nat.log2 f_k) + S.c_comp +
-     L_p + S.c_comp) +
-    S.c_mp
-
-/-- Exact inner box target `m₂` reached inside the proof of Parametric Bounded Löb. -/
-def lobBoxTarget (b_k : ℕ) : ℕ :=
-  (S.c_diag + S.d_diag * Nat.log2 b_k) + b_k + S.c_mp + S.E b_k + S.c_mp
-
-/-- **General Parametric Bounded Löb Theorem (arbitrary monotone `E`):**
-For any schedules `b, f : ℕ → ℕ`, target family `p : ℕ → L.Sent`, and hypothesis length `L_p : ℕ → ℕ`,
-if `⊢[L_p k] (Box (f k) (p k) ⟶ p k)` and for all `k ≥ k₀` the diagonal budget `b k` fits both
-inwardly (`lobPsiCost (b k) (f k) (L_p k) ≤ b k`) and outwardly (`lobBoxTarget (b k) ≤ f k`),
-then for all `k ≥ k₀`, `⊢[b k + E (b k) + c_mp] (p k)` with `b k + E (b k) + c_mp ≤ f k`. -/
-theorem parametric_bounded_lob_of_fit
-    (p : ℕ → L.Sent) (b f L_p : ℕ → ℕ) (k₀ : ℕ)
-    (hp : ∀ k, k₀ ≤ k → S.ThmAt (L_p k) (L.imp (S.Box (f k) (p k)) (p k)))
-    (hin : ∀ k, k₀ ≤ k → S.lobPsiCost (b k) (f k) (L_p k) ≤ b k)
-    (hout : ∀ k, k₀ ≤ k → S.lobBoxTarget (b k) ≤ f k) :
-    ∀ k, k₀ ≤ k →
-      S.ThmAt (b k + S.E (b k) + S.c_mp) (p k) ∧
-      b k + S.E (b k) + S.c_mp ≤ f k := by
-  obtain ⟨ψ, hfwd, hbwd⟩ := S.param_diag b p
-  intro k hk
-  let L_d := S.c_diag + S.d_diag * Nat.log2 (b k)
-  let m₁ := L_d + b k + S.c_mp
-  let m₂ := m₁ + S.E (b k) + S.c_mp
-  have h1 : S.ThmAt (S.E L_d) (S.Box L_d (L.imp (ψ k) (L.imp (S.Box (b k) (ψ k)) (p k)))) :=
-    S.ext_nec (hfwd k)
-  have h2 := S.mp (S.box_dist L_d (b k) (ψ k) (L.imp (S.Box (b k) (ψ k)) (p k))) h1
-  have h3 := S.thm_comp h2 (S.box_dist m₁ (S.E (b k)) (S.Box (b k) (ψ k)) (p k))
-  have h4 := S.thm_mp_under h3 (S.inner_nec (b k) (ψ k))
-  have hm₂ : m₂ ≤ f k := hout k hk
-  have h5 := S.thm_comp h4 (S.box_mono (p k) hm₂)
-  have h6 := S.thm_comp h5 (hp k hk)
-  have h7 := S.mp (hbwd k) h6
-  have h7_le : S.ThmAt (b k) (ψ k) :=
-    S.thm_mono (by simpa only [lobPsiCost, L_d, m₁, m₂] using hin k hk) h7
-  have h8 : S.ThmAt (S.E (b k)) (S.Box (b k) (ψ k)) := S.ext_nec h7_le
-  have h9 := S.mp h6 h8
-  have h6_le_bk :
-      (S.c_dist + Nat.log2 L_d + Nat.log2 (b k) + S.E L_d + S.c_mp +
-       (S.c_dist + Nat.log2 m₁ + Nat.log2 (S.E (b k))) + S.c_comp +
-       (S.c_nec + Nat.log2 (b k)) + S.c_mpu +
-       (S.c_mono + Nat.log2 m₂ + Nat.log2 (f k)) + S.c_comp +
-       L_p k + S.c_comp) ≤ b k := by
-    have h_in := hin k hk
-    simp only [lobPsiCost] at h_in
-    change L_d +
-      (S.c_dist + Nat.log2 L_d + Nat.log2 (b k) + S.E L_d + S.c_mp +
-       (S.c_dist + Nat.log2 m₁ + Nat.log2 (S.E (b k))) + S.c_comp +
-       (S.c_nec + Nat.log2 (b k)) + S.c_mpu +
-       (S.c_mono + Nat.log2 m₂ + Nat.log2 (f k)) + S.c_comp +
-       L_p k + S.c_comp) + S.c_mp ≤ b k at h_in
+/-- **Parametric Bounded Löb, fit form.** If `Box (f i) (p i) → p i` has short proofs, there is
+a polynomially bounded `g` such that `p i` has a proof of length `b i + E (b i) + c_mp` for every
+budget `b i` that is at least `g i` and for which `2 * b i + E (b i) + 2 * c_mp ≤ f i`. -/
+theorem lob (p : (famLang L n).Sent) {b f : ι → ℕ} (hb : LogBdd n b) (hf : LogBdd n f)
+    (h : (S.hilbert l n).Thm ((famLang L n).imp (S.box f hf p) p)) :
+    ∃ g : ι → ℕ, PolyBdd n g ∧ ∀ᶠ i in l, g i ≤ b i →
+      2 * b i + S.E (b i) + 2 * S.c_mp ≤ f i → S.ThmAt (b i + S.E (b i) + S.c_mp) (p.1 i) := by
+  obtain ⟨cd, dd, hdiag⟩ := S.diag
+  obtain ⟨cn, dn, hnec⟩ := S.inner_nec
+  choose ψ₀ hsize hfwd hbwd using fun i => hdiag (b i) (p.1 i)
+  set Ld : ι → ℕ := fun i => cd * (Nat.log2 (b i) + L.size (p.1 i) + 1) ^ dd
+  have hLd : PolyBdd n Ld := (PolyBdd.add hb p.2).poly cd dd
+  let ψ : (famLang L n).Sent := ⟨ψ₀, PolyBdd.mono hLd hsize⟩
+  let s : Set ι := {i | Ld i + b i + S.c_mp + S.E (b i) + S.c_mp ≤ f i}
+  let H := S.hilbert (l ⊓ 𝓟 s) n
+  let Bψ := S.box b hb ψ
+  have hEb := S.logBdd_E hb
+  have hm₁ : LogBdd n fun i => Ld i + b i + S.c_mp := (hLd.logBdd.add hb).add (LogBdd.const _)
+  have hm₂ : LogBdd n fun i => Ld i + b i + S.c_mp + S.E (b i) + S.c_mp :=
+    (hm₁.add hEb).add (LogBdd.const _)
+  have h2 : H.Thm ((famLang L n).imp Bψ (S.box _ hm₁ ((famLang L n).imp Bψ p))) :=
+    S.short_box_map (φ := ψ) (ψ := (famLang L n).imp Bψ p) hLd (Eventually.of_forall hfwd) hb
+  have h3 := H.comp h2 (S.short_box_dist hm₁ hEb Bψ p)
+  have hin : H.Thm ((famLang L n).imp Bψ (S.box _ hEb Bψ)) :=
+    S.thm_of ((PolyBdd.add hb ψ.2).poly cn dn) (Eventually.of_forall fun i => hnec _ _)
+  have h4 := H.mp_under h3 hin
+  have hmono : H.Thm ((famLang L n).imp (S.box _ hm₂ p) (S.box f hf p)) :=
+    S.short_box_mono hm₂ hf (eventually_inf_principal.mpr (Eventually.of_forall fun _ hi => hi)) p
+  have h6 : H.Thm ((famLang L n).imp Bψ p) :=
+    H.comp (H.comp h4 hmono) (S.thm_filter_mono inf_le_left h)
+  have hbwd' : H.Thm ((famLang L n).imp ((famLang L n).imp Bψ p) ψ) :=
+    S.thm_of hLd (Eventually.of_forall hbwd)
+  obtain ⟨g₇, hg₇, e₇⟩ := H.mp hbwd' h6
+  obtain ⟨g₆, hg₆, e₆⟩ := h6
+  refine ⟨fun i => g₆ i + g₇ i + Ld i, (hg₆.add hg₇).add hLd, ?_⟩
+  filter_upwards [eventually_inf_principal.mp e₆, eventually_inf_principal.mp e₇]
+    with i h6i h7i hfit hout
+  have hs : i ∈ s := by
+    show Ld i + b i + S.c_mp + S.E (b i) + S.c_mp ≤ f i
     omega
-  have h9' : S.ThmAt (b k + S.E (b k) + S.c_mp) (p k) :=
-    S.thm_mono (by dsimp only [m₂] at h6_le_bk; omega) h9
-  refine ⟨h9', ?_⟩
-  have : m₂ = L_d + b k + S.c_mp + S.E (b k) + S.c_mp := rfl
-  omega
+  have hψ : S.ThmAt (b i) (ψ₀ i) := S.thm_mono (by omega) (h7i hs)
+  exact S.thm_mono (by omega) (S.mp (h6i hs) (S.ext_nec hψ))
 
-/-- Explicit diagonal-schedule coefficients `(B₁, B₀)` for polynomial-expansion Parametric
-Bounded Löb with polylog hypothesis length `c_p + d_p * (log₂ k + 1)^r_p` and `log₂ (f k) ≤
-c_f + d_f * (log₂ k + 1)^r_p`. -/
-def pbltDiagSlope (d_p d_f : ℕ) : ℕ := d_p + d_f + 1
-
-def pbltDiagConst (c_p c_f : ℕ) : ℕ :=
-  c_p + c_f + 2 * S.c_dist + S.c_nec + S.c_mono + 3 * S.c_comp + S.c_mpu + 2 * S.c_mp + 1
-
-/-- Explicit polylogarithmic diagonal schedule `b k`. -/
-def pbltDiagBudget (c_p d_p c_f d_f r_p k : ℕ) : ℕ :=
-  pbltDiagSlope d_p d_f * (Nat.log2 k + 1) ^ (max 1 r_p) + S.pbltDiagConst c_p c_f
-
-/-- Explicit threshold `k_hat` for `parametric_bounded_lob`. -/
-def pbltThreshold (e_c e_d c_p d_p c_f d_f r_p k₀ : ℕ) : ℕ :=
-  let r := max 1 r_p
-  let B₁ := pbltDiagSlope d_p d_f
-  let B₀ := S.pbltDiagConst c_p c_f
-  let K_b := Nat.log2 (B₁ + B₀ + 1) + 2 + r
-  let K_d := S.c_diag + S.d_diag * K_b + 1
-  let K_m₁ := K_d + K_b + Nat.log2 (S.c_mp + 1) + 4
-  let K_E := Nat.log2 (e_c + 1) + e_d * (K_b + 1) + 2
-  let K_m₂ := K_m₁ + K_E + Nat.log2 (S.c_mp + 1) + 4
-  let C_poly := 2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂ + e_c * K_d ^ e_d + 1
-  let deg := max 1 e_d
-  max k₀ (2 ^ (polyLogThreshold C_poly deg))
-
-/-- **Critch's Parametric Bounded Löb Theorem (`parametric_bounded_lob`, Theorem 3 of Critch
-2016, generalized to polylogarithmic hypothesis lengths):**
-Given a polynomial bound `E a ≤ e_c * (a + 1)^e_d`, a budget schedule `f` dominating
-`lobBoxTarget (b k)` with `log₂ (f k) ≤ c_f + d_f * (log₂ k + 1)^r_p`, and proofs
-`⊢[c_p + d_p * (log₂ k + 1)^r_p] (Box (f k) (p k) ⟶ p k)` for `k ≥ k₀`, there is an explicit
-threshold `k_hat := S.pbltThreshold ...` and an explicit polylogarithmic proof-length bound
-`g k := b k + E (b k) + c_mp` such that for all `k ≥ k_hat`,
-`⊢[g k] (p k)`, `g k ≤ f k`, and `g k ≤ C_out * (log₂ k + 1)^(max 1 r_p * max 1 e_d)`. -/
-theorem parametric_bounded_lob
-    {e_c e_d c_p d_p c_f d_f r_p k₀ : ℕ}
-    (hE : ∀ a, S.E a ≤ e_c * (a + 1) ^ e_d)
-    (p : ℕ → L.Sent) (f : ℕ → ℕ)
-    (hp : ∀ k, k₀ ≤ k →
-      S.ThmAt (c_p + d_p * (Nat.log2 k + 1) ^ r_p) (L.imp (S.Box (f k) (p k)) (p k)))
-    (hf_log : ∀ k, k₀ ≤ k → Nat.log2 (f k) ≤ c_f + d_f * (Nat.log2 k + 1) ^ r_p)
-    (hf_dom : ∀ k, k₀ ≤ k → S.lobBoxTarget (S.pbltDiagBudget c_p d_p c_f d_f r_p k) ≤ f k) :
-    let b := S.pbltDiagBudget c_p d_p c_f d_f r_p
-    let g := fun k => b k + S.E (b k) + S.c_mp
-    let k_hat := S.pbltThreshold e_c e_d c_p d_p c_f d_f r_p k₀
-    ∀ k, k_hat ≤ k →
-      S.ThmAt (g k) (p k) ∧
-      g k ≤ f k ∧
-      g k ≤ (pbltDiagSlope d_p d_f + S.pbltDiagConst c_p c_f + 1 + S.c_mp +
-        e_c * (pbltDiagSlope d_p d_f + S.pbltDiagConst c_p c_f + 1) ^ e_d) *
-        (Nat.log2 k + 1) ^ (max 1 r_p * max 1 e_d) := by
-  intro b g k_hat
-  have hfit : ∀ k, k_hat ≤ k →
-      S.ThmAt (g k) (p k) ∧ g k ≤ f k := by
-    refine S.parametric_bounded_lob_of_fit p b f
-      (fun k => c_p + d_p * (Nat.log2 k + 1) ^ r_p) k_hat
-      (fun k hk => hp k ((le_max_left _ _).trans hk))
-      ?_
-      (fun k hk => hf_dom k ((le_max_left _ _).trans hk))
-    intro k hk
-    have hk₀ : k₀ ≤ k := (le_max_left _ _).trans hk
-    have hk_pow : 2 ^ (polyLogThreshold _ _) ≤ k := (le_max_right _ _).trans hk
-    set r := max 1 r_p
-    set B₁ := pbltDiagSlope d_p d_f
-    set B₀ := S.pbltDiagConst c_p c_f
-    set n := Nat.log2 k + 1
-    set K_b := Nat.log2 (B₁ + B₀ + 1) + 2 + r
-    set K_d := S.c_diag + S.d_diag * K_b + 1
-    set K_m₁ := K_d + K_b + Nat.log2 (S.c_mp + 1) + 4
-    set K_E := Nat.log2 (e_c + 1) + e_d * (K_b + 1) + 2
-    set K_m₂ := K_m₁ + K_E + Nat.log2 (S.c_mp + 1) + 4
-    set C_poly := 2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂ + e_c * K_d ^ e_d + 1
-    set deg := max 1 e_d
-    have hn_ge : polyLogThreshold C_poly deg ≤ n := by
-      have hk_ne : k ≠ 0 := by
-        have : 1 ≤ 2 ^ polyLogThreshold C_poly deg := Nat.one_le_two_pow
-        omega
-      have : polyLogThreshold C_poly deg ≤ Nat.log2 k := (Nat.le_log2 hk_ne).mpr hk_pow
-      omega
-    have hpoly : C_poly * (Nat.log2 n + 1) ^ deg ≤ n :=
-      polyLog_le_linear C_poly deg n hn_ge
-    set u := Nat.log2 n + 1
-    have hu_pos : 1 ≤ u := by omega
-    have hu_le_pow : u ≤ u ^ deg := Nat.le_self_pow (by omega) u
-    have hn_pow_ge : n ≤ n ^ r := Nat.le_self_pow (by omega) n
-    -- Bound `log₂ (b k + 1)` by `K_b * u`
-    have hbk_le : b k + 1 ≤ (B₁ + B₀ + 1) * n ^ r := by
-      have : 1 ≤ n ^ r := Nat.one_le_pow _ _ (by omega)
-      have hbdef : b k = B₁ * n ^ r + B₀ := rfl
-      rw [hbdef]
-      calc B₁ * n ^ r + B₀ + 1
-          ≤ B₁ * n ^ r + (B₀ + 1) * n ^ r := by
-            have := Nat.le_mul_of_pos_right (B₀ + 1) this
-            omega
-        _ = (B₁ + B₀ + 1) * n ^ r := by ring
-    have hlog_bk1 : Nat.log2 (b k + 1) ≤ K_b * u := by
-      calc Nat.log2 (b k + 1)
-          ≤ Nat.log2 ((B₁ + B₀ + 1) * n ^ r) := log2_mono hbk_le
-        _ ≤ Nat.log2 (B₁ + B₀ + 1) + Nat.log2 (n ^ r) + 1 := log2_mul_le _ _
-        _ ≤ Nat.log2 (B₁ + B₀ + 1) + r * u + 1 := by
-            have hpow : Nat.log2 (n ^ r) ≤ r * u := log2_pow_le n r
-            omega
-        _ ≤ (Nat.log2 (B₁ + B₀ + 1) + 2) * u + r * u := by
-            have := Nat.le_mul_of_pos_right (Nat.log2 (B₁ + B₀ + 1) + 2) hu_pos; omega
-        _ = K_b * u := by simp only [K_b]; ring
-    have hlog_bk : Nat.log2 (b k) ≤ K_b * u :=
-      (log2_mono (Nat.le_succ _)).trans hlog_bk1
-    -- Bound `L_d` and `E L_d`
-    set L_d := S.c_diag + S.d_diag * Nat.log2 (b k)
-    have hLd_le : L_d + 1 ≤ K_d * u := by
-      have h1 : S.c_diag + 1 ≤ (S.c_diag + 1) * u := Nat.le_mul_of_pos_right _ hu_pos
-      have h2 : S.d_diag * Nat.log2 (b k) ≤ S.d_diag * (K_b * u) :=
-        Nat.mul_le_mul_left _ hlog_bk
-      calc L_d + 1 = (S.c_diag + 1) + S.d_diag * Nat.log2 (b k) := by ring
-        _ ≤ (S.c_diag + 1) * u + S.d_diag * (K_b * u) := by omega
-        _ = K_d * u := by simp only [K_d]; ring
-    have hlog_Ld : Nat.log2 L_d ≤ K_d * u := (log2_le_self L_d).trans (by omega)
-    have hELd_le : S.E L_d ≤ (e_c * K_d ^ e_d) * u ^ deg := by
-      have h1 := hE L_d
-      have h2 : (L_d + 1) ^ e_d ≤ (K_d * u) ^ e_d := Nat.pow_le_pow_left hLd_le e_d
-      have h3 : u ^ e_d ≤ u ^ deg := Nat.pow_le_pow_right hu_pos (le_max_right 1 e_d)
-      calc S.E L_d ≤ e_c * (L_d + 1) ^ e_d := h1
-        _ ≤ e_c * (K_d * u) ^ e_d := Nat.mul_le_mul_left _ h2
-        _ = (e_c * K_d ^ e_d) * u ^ e_d := by rw [Nat.mul_pow]; ring
-        _ ≤ (e_c * K_d ^ e_d) * u ^ deg := Nat.mul_le_mul_left _ h3
-    -- Bound `log₂ m₁`, `log₂ (E (b k))`, `log₂ m₂`
-    set m₁ := L_d + b k + S.c_mp
-    have hlog_m₁ : Nat.log2 m₁ ≤ K_m₁ * u := by
-      have h1 : Nat.log2 m₁ ≤
-          Nat.log2 L_d + Nat.log2 (b k) + Nat.log2 S.c_mp + 2 := by
-        have ha := log2_add_le (L_d + b k) S.c_mp
-        have hb := log2_add_le L_d (b k)
-        change Nat.log2 (L_d + b k + S.c_mp) ≤ _
-        omega
-      have h2 : Nat.log2 S.c_mp ≤ Nat.log2 (S.c_mp + 1) := log2_mono (Nat.le_succ _)
-      have h3 : (Nat.log2 (S.c_mp + 1) + 4) ≤ (Nat.log2 (S.c_mp + 1) + 4) * u :=
-        Nat.le_mul_of_pos_right _ hu_pos
-      calc Nat.log2 m₁ ≤ K_d * u + K_b * u + (Nat.log2 (S.c_mp + 1) + 4) * u := by omega
-        _ = K_m₁ * u := by simp only [K_m₁]; ring
-    have hlog_Ebk : Nat.log2 (S.E (b k)) ≤ K_E * u := by
-      have h1 : Nat.log2 (S.E (b k)) ≤ Nat.log2 (e_c * (b k + 1) ^ e_d) := log2_mono (hE (b k))
-      have h2 := log2_mul_le e_c ((b k + 1) ^ e_d)
-      have h3 := log2_pow_le (b k + 1) e_d
-      have h4 : Nat.log2 e_c ≤ Nat.log2 (e_c + 1) := log2_mono (Nat.le_succ _)
-      have h5 : e_d * (Nat.log2 (b k + 1) + 1) ≤ e_d * ((K_b + 1) * u) := by
-        apply Nat.mul_le_mul_left
-        calc Nat.log2 (b k + 1) + 1 ≤ K_b * u + u := by omega
-          _ = (K_b + 1) * u := by ring
-      have h6 : Nat.log2 (e_c + 1) + 2 ≤ (Nat.log2 (e_c + 1) + 2) * u :=
-        Nat.le_mul_of_pos_right _ hu_pos
-      calc Nat.log2 (S.E (b k))
-          ≤ (Nat.log2 (e_c + 1) + 2) * u + e_d * ((K_b + 1) * u) := by omega
-        _ = K_E * u := by simp only [K_E]; ring
-    set m₂ := m₁ + S.E (b k) + S.c_mp
-    have hlog_m₂ : Nat.log2 m₂ ≤ K_m₂ * u := by
-      have ha := log2_add_le (m₁ + S.E (b k)) S.c_mp
-      have hb := log2_add_le m₁ (S.E (b k))
-      have h1 : Nat.log2 m₂ ≤ Nat.log2 m₁ + Nat.log2 (S.E (b k)) + Nat.log2 S.c_mp + 2 := by
-        change Nat.log2 (m₁ + S.E (b k) + S.c_mp) ≤ _
-        omega
-      have h2 : Nat.log2 S.c_mp ≤ Nat.log2 (S.c_mp + 1) := log2_mono (Nat.le_succ _)
-      have h3 : (Nat.log2 (S.c_mp + 1) + 4) ≤ (Nat.log2 (S.c_mp + 1) + 4) * u :=
-        Nat.le_mul_of_pos_right _ hu_pos
-      calc Nat.log2 m₂ ≤ K_m₁ * u + K_E * u + (Nat.log2 (S.c_mp + 1) + 4) * u := by omega
-        _ = K_m₂ * u := by simp only [K_m₂]; ring
-    -- Sum all polylog-log overhead terms and dominate by `n ≤ n^r`
-    have hover : L_d + Nat.log2 L_d + 2 * Nat.log2 (b k) + S.E L_d +
-        Nat.log2 m₁ + Nat.log2 (S.E (b k)) + Nat.log2 m₂ ≤ n := by
-      have hsum_u : L_d + Nat.log2 L_d + 2 * Nat.log2 (b k) +
-          Nat.log2 m₁ + Nat.log2 (S.E (b k)) + Nat.log2 m₂ ≤
-          (2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂) * u := by
-        calc L_d + Nat.log2 L_d + 2 * Nat.log2 (b k) +
-              Nat.log2 m₁ + Nat.log2 (S.E (b k)) + Nat.log2 m₂
-            ≤ K_d * u + K_d * u + 2 * (K_b * u) + K_m₁ * u + K_E * u + K_m₂ * u := by omega
-          _ = (2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂) * u := by ring
-      have hsum_deg : (2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂) * u + S.E L_d ≤
-          C_poly * u ^ deg := by
-        have hlift : (2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂) * u ≤
-            (2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂) * u ^ deg :=
-          Nat.mul_le_mul_left _ hu_le_pow
-        have : C_poly * u ^ deg =
-            (2 * K_d + 2 * K_b + K_m₁ + K_E + K_m₂) * u ^ deg +
-            (e_c * K_d ^ e_d) * u ^ deg + u ^ deg := by
-          simp only [C_poly]; ring
-        omega
-      omega
-    -- Combine with `L_p k` and `log₂ (f k)`
-    have hpow_rp : n ^ r_p ≤ n ^ r := Nat.pow_le_pow_right (by omega) (le_max_right 1 r_p)
-    have hf_le : Nat.log2 (f k) ≤ c_f + d_f * n ^ r := by
-      have h1 : Nat.log2 (f k) ≤ c_f + d_f * n ^ r_p := hf_log k hk₀
-      have h2 := Nat.mul_le_mul_left d_f hpow_rp
-      omega
-    have hLp_le : c_p + d_p * n ^ r_p ≤ c_p + d_p * n ^ r := by
-      have := Nat.mul_le_mul_left d_p hpow_rp; omega
-    have hbk_eq : b k = (d_p + d_f + 1) * n ^ r +
-        (c_p + c_f + 2 * S.c_dist + S.c_nec + S.c_mono +
-         3 * S.c_comp + S.c_mpu + 2 * S.c_mp + 1) := rfl
-    have hmul_exp : (d_p + d_f + 1) * n ^ r = d_p * n ^ r + d_f * n ^ r + n ^ r := by ring
-    simp only [lobPsiCost]
-    change L_d +
-      ((S.c_dist + Nat.log2 L_d + Nat.log2 (b k)) + S.E L_d + S.c_mp +
-       (S.c_dist + Nat.log2 m₁ + Nat.log2 (S.E (b k))) + S.c_comp +
-       (S.c_nec + Nat.log2 (b k)) + S.c_mpu +
-       (S.c_mono + Nat.log2 m₂ + Nat.log2 (f k)) + S.c_comp +
-       (c_p + d_p * n ^ r_p) + S.c_comp) + S.c_mp ≤ b k
+/-- **Parametric Bounded Löb along an unbounded scale `M : ι → ℕ`.** For families indexed by `ι`
+with scale `Nat.log2 (M i)` where `M` grows without bound along `l`: if `Box (f i) (p i) → p i`
+has proofs of length polynomial in `Nat.log2 (M i)` and `f` eventually dominates every such
+polynomial, then `p i` eventually has a proof of polynomial length in `Nat.log2 (M i)` below
+`f i`. -/
+theorem lob_unbounded {M : ι → ℕ} (hM : ∀ K : ℕ, ∀ᶠ i in l, K ≤ M i)
+    (p : (famLang L (fun i => Nat.log2 (M i))).Sent)
+    {f : ι → ℕ} (hf : LogBdd (fun i => Nat.log2 (M i)) f)
+    (hdom : ∀ g, PolyBdd (fun i => Nat.log2 (M i)) g → ∀ᶠ i in l, g i ≤ f i)
+    (h : (S.hilbert l (fun i => Nat.log2 (M i))).Thm
+      ((famLang L (fun i => Nat.log2 (M i))).imp (S.box f hf p) p)) :
+    ∃ g : ι → ℕ, PolyBdd (fun i => Nat.log2 (M i)) g ∧
+      ∀ᶠ i in l, g i ≤ f i ∧ S.ThmAt (g i) (p.1 i) := by
+  let sc : ι → ℕ := fun i => Nat.log2 (M i)
+  let n' : ι × ℕ → ℕ := fun x => sc x.1 + Nat.log2 x.2
+  have hfst : ∀ x : ι × ℕ, sc x.1 ≤ n' x := fun _ => Nat.le_add_right _ _
+  let p' : (famLang L n').Sent := ⟨fun x => p.1 x.1, PolyBdd.comap Prod.fst hfst p.2⟩
+  have hb' : LogBdd n' Prod.snd := PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_left _ _
+  have hf' : LogBdd n' fun x => f x.1 := PolyBdd.comap Prod.fst hfst hf
+  have h' : (S.hilbert (comap Prod.fst l) n').Thm
+      ((famLang L n').imp (S.box _ hf' p') p') := by
+    obtain ⟨g, hg, e⟩ := h
+    exact S.thm_of (hg.comap Prod.fst hfst) (e.comap Prod.fst)
+  obtain ⟨g, ⟨C, d, hC⟩, e⟩ := S.lob p' hb' hf' h'
+  let β : ι → ℕ := fun i => (sc i + 1) ^ (d + 1)
+  have hβ : PolyBdd sc β := (PolyBdd.scale.add (PolyBdd.const 1)).pow (d + 1)
+  have hEβ : PolyBdd sc fun i => S.E (β i) := S.polyBdd_E hβ
+  have htarget : PolyBdd sc fun i => 2 * β i + S.E (β i) + 2 * S.c_mp :=
+    (((PolyBdd.const 2).mul hβ).add hEβ).add (PolyBdd.const _)
+  refine ⟨fun i => β i + S.E (β i) + S.c_mp, (hβ.add hEβ).add (PolyBdd.const _), ?_⟩
+  filter_upwards [eventually_comap.mp e, hdom _ htarget,
+    hM (2 ^ (C * (d + 2) ^ d))] with i hi hdi hbig
+  have hM0 : M i ≠ 0 := by
+    have : 1 ≤ 2 ^ (C * (d + 2) ^ d) := Nat.one_le_two_pow
     omega
-  intro k hk
-  obtain ⟨hthm, hle⟩ := hfit k hk
-  refine ⟨hthm, hle, ?_⟩
-  set n := Nat.log2 k + 1
-  set r := max 1 r_p
-  set ed := max 1 e_d
-  set B₁ := pbltDiagSlope d_p d_f
-  set B₀ := S.pbltDiagConst c_p c_f
-  have hn_pos : 1 ≤ n := by omega
-  have hnr_pos : 1 ≤ n ^ r := Nat.one_le_pow _ _ hn_pos
-  have hbk1 : b k + 1 ≤ (B₁ + B₀ + 1) * n ^ r := by
-    have hbdef : b k = B₁ * n ^ r + B₀ := rfl
-    rw [hbdef]
-    have := Nat.le_mul_of_pos_right (B₀ + 1) hnr_pos
-    calc B₁ * n ^ r + B₀ + 1 ≤ B₁ * n ^ r + (B₀ + 1) * n ^ r := by omega
-      _ = (B₁ + B₀ + 1) * n ^ r := by ring
-  have hpow_le : n ^ r ≤ n ^ (r * ed) :=
-    Nat.pow_le_pow_right hn_pos (Nat.le_mul_of_pos_right r (by omega))
-  have hpow_ed : (n ^ r) ^ e_d ≤ n ^ (r * ed) := by
-    rw [← Nat.pow_mul]
-    exact Nat.pow_le_pow_right hn_pos (Nat.mul_le_mul_left r (le_max_right 1 e_d))
-  have hEbk : S.E (b k) ≤ (e_c * (B₁ + B₀ + 1) ^ e_d) * n ^ (r * ed) := by
-    calc S.E (b k) ≤ e_c * (b k + 1) ^ e_d := hE (b k)
-      _ ≤ e_c * ((B₁ + B₀ + 1) * n ^ r) ^ e_d := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbk1 _)
-      _ = (e_c * (B₁ + B₀ + 1) ^ e_d) * (n ^ r) ^ e_d := by rw [Nat.mul_pow]; ring
-      _ ≤ (e_c * (B₁ + B₀ + 1) ^ e_d) * n ^ (r * ed) := Nat.mul_le_mul_left _ hpow_ed
-  have hbk_le : b k ≤ (B₁ + B₀ + 1) * n ^ (r * ed) :=
-    (Nat.le_succ _).trans (hbk1.trans (Nat.mul_le_mul_left _ hpow_le))
-  have hcmp_le : S.c_mp ≤ S.c_mp * n ^ (r * ed) :=
-    Nat.le_mul_of_pos_right _ (Nat.one_le_pow _ _ hn_pos)
-  calc g k = b k + S.E (b k) + S.c_mp := rfl
-    _ ≤ (B₁ + B₀ + 1) * n ^ (r * ed) + (e_c * (B₁ + B₀ + 1) ^ e_d) * n ^ (r * ed) +
-        S.c_mp * n ^ (r * ed) := by omega
-    _ = (B₁ + B₀ + 1 + S.c_mp + e_c * (B₁ + B₀ + 1) ^ e_d) * n ^ (r * ed) := by ring
+  have hN : C * (d + 2) ^ d ≤ sc i := (Nat.le_log2 hM0).mpr hbig
+  have hloglog : Nat.log2 (sc i + 1) + 1 ≤ sc i + 1 :=
+    (Nat.log2_lt (by omega)).mpr Nat.lt_two_pow_self
+  have hlogβ : Nat.log2 (β i) ≤ (d + 1) * (sc i + 1) :=
+    (log2_pow_le _ _).trans (Nat.mul_le_mul_left _ hloglog)
+  have hfit : g (i, β i) ≤ β i := by
+    have e1 : (d + 2) * (sc i + 1) = (d + 1) * (sc i + 1) + (sc i + 1) := by ring
+    calc g (i, β i) ≤ C * (sc i + Nat.log2 (β i) + 1) ^ d := hC (i, β i)
+      _ ≤ C * ((d + 2) * (sc i + 1)) ^ d :=
+          Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)
+      _ = C * (d + 2) ^ d * (sc i + 1) ^ d := by rw [Nat.mul_pow]; ring
+      _ ≤ (sc i + 1) * (sc i + 1) ^ d := Nat.mul_le_mul_right _ (by omega)
+      _ = β i := by simp only [β]; ring
+  exact ⟨by omega, hi (i, β i) rfl hfit hdi⟩
 
-/-- Explicit upper bound on `S.lobBoxTarget (S.pbltDiagBudget ... k)` as a pure polylog term. -/
-def pbltTargetPolyCoeff (e_c e_d c_p d_p c_f d_f : ℕ) : ℕ :=
-  let B := pbltDiagSlope d_p d_f + S.pbltDiagConst c_p c_f + 1
-  S.c_diag + (S.d_diag + 1) * B + 2 * S.c_mp + e_c * B ^ e_d
+/-- **Parametric Bounded Löb (`lob_atTop`).** For families indexed by `k : ℕ` with polylogarithmic
+sizes: if `Box (f k) (p k) → p k` has proofs of polylogarithmic length and `f` eventually exceeds
+every polylogarithmic function, then `p k` eventually has a proof of polylogarithmic length below
+`f k`. -/
+theorem lob_atTop (p : L.logFam.Sent) {f : ℕ → ℕ} (hf : LogBdd Nat.log2 f)
+    (hdom : ∀ g, PolyBdd Nat.log2 g → ∀ᶠ k in atTop, g k ≤ f k)
+    (h : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box f hf p) p)) :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧ ∀ᶠ k in atTop, g k ≤ f k ∧ S.ThmAt (g k) (p.1 k) :=
+  S.lob_unbounded eventually_ge_atTop p hf hdom h
 
-theorem lobBoxTarget_pbltDiagBudget_le
-    {e_c e_d c_p d_p c_f d_f r_p : ℕ}
-    (hE : ∀ a, S.E a ≤ e_c * (a + 1) ^ e_d) (k : ℕ) :
-    S.lobBoxTarget (S.pbltDiagBudget c_p d_p c_f d_f r_p k) ≤
-      S.pbltTargetPolyCoeff e_c e_d c_p d_p c_f d_f *
-        (Nat.log2 k + 1) ^ (max 1 r_p * max 1 e_d) := by
-  set n := Nat.log2 k + 1
-  set r := max 1 r_p
-  set ed := max 1 e_d
-  set B₁ := pbltDiagSlope d_p d_f
-  set B₀ := S.pbltDiagConst c_p c_f
-  set B := B₁ + B₀ + 1
-  set bk := S.pbltDiagBudget c_p d_p c_f d_f r_p k
-  have hn_pos : 1 ≤ n := by omega
-  have hpow1 : 1 ≤ n ^ (r * ed) := Nat.one_le_pow _ _ hn_pos
-  have hpow_le : n ^ r ≤ n ^ (r * ed) :=
-    Nat.pow_le_pow_right hn_pos (Nat.le_mul_of_pos_right r (by omega))
-  have hbk1 : bk + 1 ≤ B * n ^ r := by
-    have : 1 ≤ n ^ r := Nat.one_le_pow _ _ hn_pos
-    have h1 : B₀ + 1 ≤ (B₀ + 1) * n ^ r := Nat.le_mul_of_pos_right _ this
-    calc bk + 1 = B₁ * n ^ r + (B₀ + 1) := by rfl
-      _ ≤ B₁ * n ^ r + (B₀ + 1) * n ^ r := by omega
-      _ = B * n ^ r := by simp only [B]; ring
-  have hbk_le : bk ≤ B * n ^ (r * ed) :=
-    (Nat.le_succ _).trans (hbk1.trans (Nat.mul_le_mul_left _ hpow_le))
-  have hlog_bk : Nat.log2 bk ≤ B * n ^ (r * ed) := (log2_le_self bk).trans hbk_le
-  have hEbk : S.E bk ≤ (e_c * B ^ e_d) * n ^ (r * ed) := by
-    have hpow_ed : (n ^ r) ^ e_d ≤ n ^ (r * ed) := by
-      rw [← Nat.pow_mul]
-      exact Nat.pow_le_pow_right hn_pos (Nat.mul_le_mul_left r (le_max_right 1 e_d))
-    calc S.E bk ≤ e_c * (bk + 1) ^ e_d := hE bk
-      _ ≤ e_c * (B * n ^ r) ^ e_d := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbk1 _)
-      _ = (e_c * B ^ e_d) * (n ^ r) ^ e_d := by rw [Nat.mul_pow]; ring
-      _ ≤ (e_c * B ^ e_d) * n ^ (r * ed) := Nat.mul_le_mul_left _ hpow_ed
-  have hc1 : S.c_diag ≤ S.c_diag * n ^ (r * ed) := Nat.le_mul_of_pos_right _ hpow1
-  have hc2 : 2 * S.c_mp ≤ (2 * S.c_mp) * n ^ (r * ed) := Nat.le_mul_of_pos_right _ hpow1
-  have hdd : S.d_diag * Nat.log2 bk ≤ (S.d_diag * B) * n ^ (r * ed) := by
-    calc S.d_diag * Nat.log2 bk ≤ S.d_diag * (B * n ^ (r * ed)) := Nat.mul_le_mul_left _ hlog_bk
-      _ = (S.d_diag * B) * n ^ (r * ed) := by ring
-  simp only [lobBoxTarget, pbltTargetPolyCoeff]
-  calc S.c_diag + S.d_diag * Nat.log2 bk + bk + S.c_mp + S.E bk + S.c_mp
-      ≤ S.c_diag * n ^ (r * ed) + (S.d_diag * B) * n ^ (r * ed) +
-        B * n ^ (r * ed) + (2 * S.c_mp) * n ^ (r * ed) + (e_c * B ^ e_d) * n ^ (r * ed) := by
-          omega
-    _ = (S.c_diag + (S.d_diag + 1) * B + 2 * S.c_mp + e_c * B ^ e_d) * n ^ (r * ed) := by ring
+/-- **Löb at the identity budget.** If `Box k (A k) → A k` has proofs of polylogarithmic
+length, then `A k` eventually has a proof of length at most `k`. -/
+theorem lob_self (A : L.logFam.Sent)
+    (h : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id A) A)) :
+    ∀ᶠ k in atTop, S.ThmAt k (A.1 k) := by
+  obtain ⟨g, -, e⟩ := S.lob_atTop A logBdd_id (fun _ hg => hg.eventually_le) h
+  exact e.mono fun _ hk => S.thm_mono hk.1 hk.2
 
-end BoundedSystem
-
-/-- **Linear-Budget Corollary of Parametric Bounded Löb:** whenever `f k ≥ k / s - sub` (with
-`s ≥ 1`) and `f k ≤ k` for `k ≥ k₀`, any polylogarithmic Löb hypothesis
-`⊢[c_p + d_p * (log₂ k + 1)^r_p] (Box (f k) (p k) ⟶ p k)` yields an explicit threshold `k_hat`
-such that `∀ k ≥ k_hat, ⊢[g k] (p k)` with `g k ≤ f k`. -/
-theorem parametric_bounded_lob_linear' {L : PropLang} (S : BoundedSystem L)
-    {e_c e_d c_p d_p r_p s sub k₀ : ℕ} (hs : 1 ≤ s)
-    (hE : ∀ a, S.E a ≤ e_c * (a + 1) ^ e_d)
-    (p : ℕ → L.Sent) (f : ℕ → ℕ)
-    (hp : ∀ k, k₀ ≤ k →
-      S.ThmAt (c_p + d_p * (Nat.log2 k + 1) ^ r_p) (L.imp (S.Box (f k) (p k)) (p k)))
-    (hf_le : ∀ k, k₀ ≤ k → f k ≤ k)
-    (hf_ge : ∀ k, k₀ ≤ k → k / s - sub ≤ f k) :
-    let r := max 1 r_p
-    let deg := r * max 1 e_d
-    let C_dom := s * (S.pbltTargetPolyCoeff e_c e_d c_p d_p 0 1 + sub + 1)
-    let k₁ := max k₀ (polyLogThreshold C_dom deg)
-    let b := S.pbltDiagBudget c_p d_p 0 1 r
-    let g := fun k => b k + S.E (b k) + S.c_mp
-    let k_hat := S.pbltThreshold e_c e_d c_p d_p 0 1 r k₁
-    ∀ k, k_hat ≤ k → S.ThmAt (g k) (p k) ∧ g k ≤ f k := by
-  intro r deg C_dom k₁ b g k_hat k hk
-  have hp' : ∀ j, k₀ ≤ j →
-      S.ThmAt (c_p + d_p * (Nat.log2 j + 1) ^ r) (L.imp (S.Box (f j) (p j)) (p j)) := by
-    intro j hj
-    refine S.thm_mono ?_ (hp j hj)
-    have : (Nat.log2 j + 1) ^ r_p ≤ (Nat.log2 j + 1) ^ r :=
-      Nat.pow_le_pow_right (by omega) (le_max_right 1 r_p)
-    have := Nat.mul_le_mul_left d_p this
-    omega
-  have hr_eq : max 1 r = r := Nat.max_eq_right (le_max_left 1 r_p)
-  have hmain := S.parametric_bounded_lob (e_c := e_c) (e_d := e_d)
-    (c_p := c_p) (d_p := d_p) (c_f := 0) (d_f := 1) (r_p := r) (k₀ := k₁)
-    hE p f
-    (fun j hj => hp' j ((le_max_left _ _).trans hj))
-    (fun j hj => by
-      have hj₀ : k₀ ≤ j := (le_max_left _ _).trans hj
-      have h1 : Nat.log2 (f j) ≤ Nat.log2 j := log2_mono (hf_le j hj₀)
-      have h2 : Nat.log2 j ≤ (Nat.log2 j + 1) ^ r :=
-        Nat.le_of_lt (Nat.lt_of_lt_of_le (Nat.lt_succ_self _)
-          (Nat.le_self_pow (by omega : r ≠ 0) (Nat.log2 j + 1)))
-      simpa using h1.trans h2)
-    (fun j hj => by
-      have hj₀ : k₀ ≤ j := (le_max_left _ _).trans hj
-      have hj_dom : polyLogThreshold C_dom deg ≤ j := (le_max_right _ _).trans hj
-      have hpl := polyLog_le_linear C_dom deg j hj_dom
-      have htg : S.lobBoxTarget (b j) ≤
-          S.pbltTargetPolyCoeff e_c e_d c_p d_p 0 1 * (Nat.log2 j + 1) ^ deg := by
-        simpa [b, deg, hr_eq] using
-          S.lobBoxTarget_pbltDiagBudget_le (c_p := c_p) (d_p := d_p)
-            (c_f := 0) (d_f := 1) (r_p := r) hE j
-      have hpow1 : 1 ≤ (Nat.log2 j + 1) ^ deg := Nat.one_le_pow _ _ (by omega)
-      have hmul : s * (S.lobBoxTarget (b j) + sub + 1) ≤ j := by
-        have h1 : S.lobBoxTarget (b j) + sub + 1 ≤
-            (S.pbltTargetPolyCoeff e_c e_d c_p d_p 0 1 + sub + 1) * (Nat.log2 j + 1) ^ deg := by
-          have hsub : (sub + 1) ≤ (sub + 1) * (Nat.log2 j + 1) ^ deg :=
-            Nat.le_mul_of_pos_right _ hpow1
-          calc S.lobBoxTarget (b j) + sub + 1
-              ≤ S.pbltTargetPolyCoeff e_c e_d c_p d_p 0 1 * (Nat.log2 j + 1) ^ deg +
-                (sub + 1) * (Nat.log2 j + 1) ^ deg := by omega
-            _ = (S.pbltTargetPolyCoeff e_c e_d c_p d_p 0 1 + sub + 1) *
-                (Nat.log2 j + 1) ^ deg := by ring
-        calc s * (S.lobBoxTarget (b j) + sub + 1)
-            ≤ s * ((S.pbltTargetPolyCoeff e_c e_d c_p d_p 0 1 + sub + 1) *
-                (Nat.log2 j + 1) ^ deg) := Nat.mul_le_mul_left s h1
-          _ = C_dom * (Nat.log2 j + 1) ^ deg := by simp only [C_dom]; ring
-          _ ≤ j := hpl
-      have hdiv : S.lobBoxTarget (b j) + sub + 1 ≤ j / s :=
-        (Nat.le_div_iff_mul_le (by omega)).mpr (by simpa [Nat.mul_comm] using hmul)
-      have hfg := hf_ge j hj₀
-      change S.lobBoxTarget (b j) ≤ f j
+/-- **Mutual Löb.** If `A k` follows from `Box k (B k)` and `B k` from `Box k (A k)`, both with
+proofs of polylogarithmic length, then `A k` and `B k` eventually have proofs of length at most
+`k`. -/
+theorem mutual_lob (A B : L.logFam.Sent)
+    (hA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id B) A))
+    (hB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id A) B)) :
+    ∀ᶠ k in atTop, S.ThmAt k (A.1 k) ∧ S.ThmAt k (B.1 k) := by
+  let H := S.hilbert atTop Nat.log2
+  let P := L.logFam.conj A B
+  obtain ⟨gL, hgL, eL⟩ := H.conj_left A B
+  obtain ⟨gR, hgR, eR⟩ := H.conj_right A B
+  let π : ℕ → ℕ := fun k => gL k + gR k + S.c_mp
+  have hπ : PolyBdd Nat.log2 π := (hgL.add hgR).add (PolyBdd.const _)
+  have hroom : ∀ᶠ k in atTop, π k ≤ k := hπ.eventually_le
+  have hf : LogBdd Nat.log2 fun k => k - π k := logBdd_id.mono fun _ => Nat.sub_le _ _
+  have toA : H.Thm (L.logFam.imp (S.box _ hf P) A) :=
+    H.comp (H.comp (S.short_box_map (φ := P) (ψ := B) hgR eR hf)
+      (S.short_box_mono _ logBdd_id (hroom.mono fun k hk => by
+        show gR k + (k - π k) + S.c_mp ≤ k
+        simp only [π] at hk ⊢; omega) B)) hA
+  have toB : H.Thm (L.logFam.imp (S.box _ hf P) B) :=
+    H.comp (H.comp (S.short_box_map (φ := P) (ψ := A) hgL eL hf)
+      (S.short_box_mono _ logBdd_id (hroom.mono fun k hk => by
+        show gL k + (k - π k) + S.c_mp ≤ k
+        simp only [π] at hk ⊢; omega) A)) hB
+  obtain ⟨g, -, e⟩ := S.lob_atTop P hf
+    (fun g hg => ((hg.add hπ).eventually_le).mono fun k hk => by
+      show g k ≤ k - π k
       omega)
-    k hk
-  exact ⟨hmain.1, hmain.2.1⟩
+    (H.conj_under toA toB)
+  filter_upwards [e, eL, eR, hroom] with k hk hL hR hπk
+  have hgk : g k ≤ k - π k := hk.1
+  simp only [π] at hgk hπk
+  exact ⟨S.thm_mono (by omega) (S.mp hL hk.2), S.thm_mono (by omega) (S.mp hR hk.2)⟩
 
-/-! ### 5. Concrete Consistent `Primrec`-Verified Inhabitation (`ConcreteDAGSystem`) -/
+/-- **Löb for a joint statement.** Let `X k` be a statement that implies `A k` and follows from
+`A k` and `B k` together. If `A k` follows from `Box k (X k)` and `B k` from `Box k (A k)`, all
+with proofs of polylogarithmic length, then `X k` and `A k` eventually have proofs of length at
+most `k`. -/
+theorem joint_lob (A B X : L.logFam.Sent)
+    (hXA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp X A))
+    (hAX : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp A (L.logFam.imp B X)))
+    (hA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id X) A))
+    (hB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id A) B)) :
+    ∀ᶠ k in atTop, S.ThmAt k (X.1 k) ∧ S.ThmAt k (A.1 k) := by
+  let H := S.hilbert atTop Nat.log2
+  obtain ⟨gL, hgL, eL⟩ := hXA
+  let π : ℕ → ℕ := fun k => gL k + S.c_mp
+  have hπ : PolyBdd Nat.log2 π := hgL.add (PolyBdd.const _)
+  have hroom : ∀ᶠ k in atTop, π k ≤ k := hπ.eventually_le
+  have hf : LogBdd Nat.log2 fun k => k - π k := logBdd_id.mono fun _ => Nat.sub_le _ _
+  have toA : H.Thm (L.logFam.imp (S.box _ hf X) A) :=
+    H.comp (S.short_box_mono hf logBdd_id (Eventually.of_forall fun _ => Nat.sub_le _ _) X) hA
+  have toB : H.Thm (L.logFam.imp (S.box _ hf X) B) :=
+    H.comp (H.comp (S.short_box_map (φ := X) (ψ := A) hgL eL hf)
+      (S.short_box_mono _ logBdd_id (hroom.mono fun k hk => by
+        show gL k + (k - π k) + S.c_mp ≤ k
+        simp only [π] at hk ⊢; omega) A)) hB
+  obtain ⟨g, -, e⟩ := S.lob_atTop X hf
+    (fun g hg => ((hg.add hπ).eventually_le).mono fun k hk => by
+      show g k ≤ k - π k
+      omega)
+    (H.mp_under (H.comp toA hAX) toB)
+  filter_upwards [e, eL, hroom] with k hk hL hπk
+  have hgk : g k ≤ k - π k := hk.1
+  simp only [π] at hgk hπk
+  exact ⟨S.thm_mono (by omega) hk.2, S.thm_mono (by omega) (S.mp hL hk.2)⟩
+
+/-- **Subpolynomial Budget Selection via Parametric Bounded Löb (`lob_subpoly`).**
+Given a family `W : L.pairFam.Sent` indexed by `(k, b) : ℕ × ℕ` (where `b` is a candidate
+Branch-1 budget that may appear inside `W (k, b)` itself) and a polylogarithmic slack `π`, if
+`Box (b - π (k, b)) (W (k, b)) → W (k, b)` has short proofs whenever `b ≤ k` and `π (k, b) ≤ b`,
+then there exists a uniform primitive-recursive polylogarithmic monomial schedule `b1 : ℕ → ℕ`
+(`∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D`, hence `PolyBdd Nat.log2 b1`) such that eventually
+`b1 k ≤ k`, `π (k, b1 k) ≤ b1 k`, and `W (k, b1 k)` is provable at budget `b1 k - π (k, b1 k)`. -/
+theorem lob_subpoly (W : L.pairFam.Sent) {π : ℕ × ℕ → ℕ} (hπ : PolyBdd pairLogScale π)
+    (hf : LogBdd pairLogScale fun x => x.2 - π x)
+    (h : (S.hilbert (comap Prod.fst atTop ⊓ 𝓟 {x : ℕ × ℕ | x.2 ≤ x.1 ∧ π x ≤ x.2})
+      pairLogScale).Thm (L.pairFam.imp (S.box (fun x => x.2 - π x) hf W) W)) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∀ᶠ k in atTop,
+        b1 k ≤ k ∧ π (k, b1 k) ≤ b1 k ∧ S.ThmAt (b1 k - π (k, b1 k)) (W.1 (k, b1 k)) := by
+  let s : Set (ℕ × ℕ) := {x | x.2 ≤ x.1 ∧ π x ≤ x.2}
+  let n3 : (ℕ × ℕ) × ℕ → ℕ := fun y => pairLogScale y.1 + Nat.log2 y.2
+  have hfst : ∀ y : (ℕ × ℕ) × ℕ, pairLogScale y.1 ≤ n3 y := fun _ => Nat.le_add_right _ _
+  let W' : (famLang L n3).Sent := ⟨fun y => W.1 y.1, W.2.comap Prod.fst hfst⟩
+  have hz : LogBdd n3 Prod.snd := PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_left _ _
+  have hf' : LogBdd n3 (fun y => y.1.2 - π y.1) := hf.comap Prod.fst hfst
+  let l₃ : Filter ((ℕ × ℕ) × ℕ) :=
+    comap Prod.fst (comap Prod.fst atTop) ⊓ 𝓟 {y : (ℕ × ℕ) × ℕ | y.1 ∈ s}
+  have h' : (S.hilbert l₃ n3).Thm ((famLang L n3).imp (S.box _ hf' W') W') := by
+    obtain ⟨g₀, hg₀, e₀⟩ := h
+    have e₁ : ∀ᶠ y : (ℕ × ℕ) × ℕ in comap Prod.fst (comap Prod.fst atTop),
+        y ∈ {y : (ℕ × ℕ) × ℕ | y.1 ∈ s} →
+          S.ThmAt (g₀ y.1) (((famLang L n3).imp (S.box _ hf' W') W').1 y) :=
+      (eventually_inf_principal.mp e₀).comap Prod.fst
+    exact S.thm_of (hg₀.comap Prod.fst hfst) (eventually_inf_principal.mpr e₁)
+  obtain ⟨g, ⟨C_g, d_g, hCg⟩, e⟩ := S.lob W' hz hf' h'
+  obtain ⟨c_E, d_E, hE⟩ := S.E_le
+  obtain ⟨C_π, d_π, hCπ⟩ := hπ
+  let d_z := d_g + 1
+  let D_sub := max (d_z * max 1 d_E) d_π
+  let D := D_sub + 1
+  let z : ℕ → ℕ := fun k => (Nat.log2 k + 1) ^ d_z
+  let b1 : ℕ → ℕ := fun k => (Nat.log2 k + 1) ^ D
+  have hb1 : PolyBdd Nat.log2 b1 := (PolyBdd.scale.add (PolyBdd.const 1)).pow D
+  let K_g := C_g * (1 + D + d_z) ^ d_g
+  let K_tot := 2 + c_E * 2 ^ d_E + 2 * S.c_mp + C_π * (D + 1) ^ d_π
+  refine ⟨b1, ⟨D, rfl⟩, hb1, ?_⟩
+  filter_upwards [eventually_comap.mp (eventually_comap.mp (eventually_inf_principal.mp e)),
+    hb1.eventually_le, eventually_ge_atTop (2 ^ max K_g K_tot)] with k hk hbk_le hbig
+  set m := Nat.log2 k + 1
+  have hk0 : k ≠ 0 := by
+    have : 1 ≤ 2 ^ max K_g K_tot := Nat.one_le_two_pow
+    omega
+  have hm_big : max K_g K_tot ≤ Nat.log2 k := (Nat.le_log2 hk0).mpr hbig
+  have hm_Kg : K_g ≤ m := (le_max_left _ _).trans (hm_big.trans (Nat.le_succ _))
+  have hm_Ktot : K_tot ≤ m := (le_max_right _ _).trans (hm_big.trans (Nat.le_succ _))
+  have hm_pos : 1 ≤ m := by omega
+  have hlogm : Nat.log2 m + 1 ≤ m := (Nat.log2_lt (by omega)).mpr Nat.lt_two_pow_self
+  have hlog_z : Nat.log2 (z k) ≤ d_z * m :=
+    (log2_pow_le m d_z).trans (Nat.mul_le_mul_left _ hlogm)
+  have hlog_b1 : Nat.log2 (b1 k) ≤ D * m :=
+    (log2_pow_le m D).trans (Nat.mul_le_mul_left _ hlogm)
+  -- 1. Inner fit: `g ((k, b1 k), z k) ≤ z k`
+  have hfit : g ((k, b1 k), z k) ≤ z k := by
+    have hsc : pairLogScale (k, b1 k) + Nat.log2 (z k) + 1 ≤ (1 + D + d_z) * m := by
+      show Nat.log2 k + Nat.log2 (b1 k) + Nat.log2 (z k) + 1 ≤ (1 + D + d_z) * m
+      have : (1 + D + d_z) * m = m + D * m + d_z * m := by ring
+      omega
+    calc g ((k, b1 k), z k)
+        ≤ C_g * (pairLogScale (k, b1 k) + Nat.log2 (z k) + 1) ^ d_g := hCg ((k, b1 k), z k)
+      _ ≤ C_g * ((1 + D + d_z) * m) ^ d_g :=
+          Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hsc _)
+      _ = K_g * m ^ d_g := by simp only [K_g]; rw [Nat.mul_pow]; ring
+      _ ≤ m * m ^ d_g := Nat.mul_le_mul_right _ hm_Kg
+      _ = z k := by simp only [z, d_z]; ring
+  -- 2. Outer fit: `2 * z k + E (z k) + 2 * c_mp + π (k, b1 k) ≤ b1 k`
+  have hout_sum : 2 * z k + S.E (z k) + 2 * S.c_mp + π (k, b1 k) ≤ b1 k := by
+    have hpow_pos : 1 ≤ m ^ d_z := Nat.one_le_pow _ _ hm_pos
+    have hpow_Dsub : 1 ≤ m ^ D_sub := Nat.one_le_pow _ _ hm_pos
+    have hdz_le : d_z ≤ D_sub :=
+      (Nat.le_mul_of_pos_right d_z (by omega : 0 < max 1 d_E)).trans (le_max_left _ _)
+    have hzk_le : z k ≤ m ^ D_sub := Nat.pow_le_pow_right hm_pos hdz_le
+    have hEz : S.E (z k) ≤ (c_E * 2 ^ d_E) * m ^ D_sub := by
+      have hzk1 : z k + 1 ≤ 2 * m ^ d_z := by show m ^ d_z + 1 ≤ 2 * m ^ d_z; omega
+      have hmul_exp : d_z * d_E ≤ D_sub :=
+        (Nat.mul_le_mul_left d_z (le_max_right 1 d_E)).trans (le_max_left _ _)
+      calc S.E (z k) ≤ c_E * (z k + 1) ^ d_E := hE (z k)
+        _ ≤ c_E * (2 * m ^ d_z) ^ d_E := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hzk1 _)
+        _ = (c_E * 2 ^ d_E) * m ^ (d_z * d_E) := by rw [Nat.mul_pow, ← Nat.pow_mul]; ring
+        _ ≤ (c_E * 2 ^ d_E) * m ^ D_sub :=
+            Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hm_pos hmul_exp)
+    have hπ_le : π (k, b1 k) ≤ (C_π * (D + 1) ^ d_π) * m ^ D_sub := by
+      have hsc_π : pairLogScale (k, b1 k) + 1 ≤ (D + 1) * m := by
+        show Nat.log2 k + Nat.log2 (b1 k) + 1 ≤ (D + 1) * m
+        have : (D + 1) * m = D * m + m := by ring
+        omega
+      calc π (k, b1 k) ≤ C_π * (pairLogScale (k, b1 k) + 1) ^ d_π := hCπ (k, b1 k)
+        _ ≤ C_π * ((D + 1) * m) ^ d_π := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hsc_π _)
+        _ = (C_π * (D + 1) ^ d_π) * m ^ d_π := by rw [Nat.mul_pow]; ring
+        _ ≤ (C_π * (D + 1) ^ d_π) * m ^ D_sub :=
+            Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hm_pos (le_max_right _ _))
+    have hcmp_le : 2 * S.c_mp ≤ (2 * S.c_mp) * m ^ D_sub :=
+      Nat.le_mul_of_pos_right _ hpow_Dsub
+    calc 2 * z k + S.E (z k) + 2 * S.c_mp + π (k, b1 k)
+        ≤ 2 * m ^ D_sub + (c_E * 2 ^ d_E) * m ^ D_sub +
+          (2 * S.c_mp) * m ^ D_sub + (C_π * (D + 1) ^ d_π) * m ^ D_sub := by omega
+      _ = K_tot * m ^ D_sub := by simp only [K_tot]; ring
+      _ ≤ m * m ^ D_sub := Nat.mul_le_mul_right _ hm_Ktot
+      _ = b1 k := by simp only [b1, D]; ring
+  have hs_mem : (k, b1 k) ∈ s := ⟨hbk_le, by omega⟩
+  have hthm : S.ThmAt (z k + S.E (z k) + S.c_mp) (W.1 (k, b1 k)) :=
+    hk (k, b1 k) rfl ((k, b1 k), z k) rfl hs_mem hfit (by dsimp only; omega)
+  exact ⟨hbk_le, by omega, S.thm_mono (by omega) hthm⟩
+
+end SizedSystem
+
+/-! ### 5. Bounded Open-Source Agents: Critch Theorem 4 & `CUPOD` Self-Defection -/
+
+/-- Two-action Prisoner's Dilemma action space. -/
+inductive Action2 : Type
+  | C
+  | D
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Standard Prisoner's Dilemma payoff matrix (`(C,C)=(2,2)`, `(C,D)=(0,3)`, `(D,C)=(3,0)`,
+`(D,D)=(1,1)`). -/
+def pdPayoff : Action2 → Action2 → ℤ × ℤ
+  | .C, .C => (2, 2)
+  | .C, .D => (0, 3)
+  | .D, .C => (3, 0)
+  | .D, .D => (1, 1)
+
+/-- Semantic execution of `DUPOC(k)` against an opponent represented by `oppCoop k`:
+cooperates iff `S` proves `oppCoop k` within budget `k`. -/
+noncomputable def dupocAction {L : SizedLang} (S : SizedProp L)
+    (oppCoop : ℕ → L.Sent) (k : ℕ) : Action2 :=
+  letI := Classical.propDecidable
+  if S.ThmAt k (oppCoop k) then .C else .D
+
+/-- Semantic execution of `CUPOD(k)` against an opponent represented by `oppDef k`:
+defects iff `S` proves `oppDef k` within budget `k`. -/
+noncomputable def cupodAction {L : SizedLang} (S : SizedProp L)
+    (oppDef : ℕ → L.Sent) (k : ℕ) : Action2 :=
+  letI := Classical.propDecidable
+  if S.ThmAt k (oppDef k) then .D else .C
+
+/-- **Proposition 3.2 of Critch–Dennis–Russell (2022):** `DUPOC(k)` is unexploitable under any
+sound interpretation — it never plays `C` when the opponent plays `D`. -/
+theorem dupoc_unexploitable {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    (oppAct : ℕ → Action2) (oppCoop : ℕ → L.Sent)
+    (hrep : ∀ k, I.Holds (oppCoop k) ↔ oppAct k = .C) (k : ℕ) :
+    ¬ (dupocAction S oppCoop k = .C ∧ oppAct k = .D) := by
+  rintro ⟨hC, hD⟩
+  simp only [dupocAction] at hC
+  split_ifs at hC with hthm
+  have := (hrep k).mp (I.sound hthm)
+  rw [hD] at this; cases this
+
+/-- **Proposition 3.1 of Critch–Dennis–Russell (2022):** `CUPOD(k)` never exploits its opponent
+under any sound interpretation — it never plays `D` when the opponent plays `C`. -/
+theorem cupod_never_exploits {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    (oppAct : ℕ → Action2) (oppDef : ℕ → L.Sent)
+    (hrep : ∀ k, I.Holds (oppDef k) ↔ oppAct k = .D) (k : ℕ) :
+    ¬ (cupodAction S oppDef k = .D ∧ oppAct k = .C) := by
+  rintro ⟨hD, hC⟩
+  simp only [cupodAction] at hD
+  split_ifs at hD with hthm
+  have := (hrep k).mp (I.sound hthm)
+  rw [hC] at this; cases this
+
+/-- **Critch Theorem 4 (`gfair_bounded_cooperation`):**
+Let `A_m` and `B_n` be any two `G`-fair bounded agents over a sized proof system `S` with sound
+interpretation `I`, where `G` satisfies `2^ℓ ≤ G ℓ` and `LogBdd id G` (e.g. Critch's
+`G ℓ = 6 * 2^ℓ`), and the `G`-fairness implications
+* `Box (m + G (log₂ n)) (pB (m, n)) ⟶ pA (m, n)`,
+* `Box (n + G (log₂ m)) (pA (m, n)) ⟶ pB (m, n)`
+have short proofs in `Nat.log2 m + Nat.log2 n`. Then there exists a threshold `k_hat` such that
+for ALL `m ≥ k_hat` and ALL `n ≥ k_hat` (asymmetric budgets!), both `A_m(B_n) = C` and
+`B_n(A_m) = C`. -/
+theorem gfair_bounded_cooperation {L : SizedLang} (S : SizedSystem L)
+    (I : SoundInterp S.toSizedProp)
+    (G : ℕ → ℕ) (hG_lo : ∀ ℓ, 2 ^ ℓ ≤ G ℓ) (hG_hi : LogBdd (fun ℓ => ℓ) G)
+    (actA actB : ℕ → ℕ → Action2)
+    (pA pB : L.pairFam.Sent)
+    (hrepA : ∀ m n, I.Holds (pA.1 (m, n)) ↔ actA m n = .C)
+    (hrepB : ∀ m n, I.Holds (pB.1 (m, n)) ↔ actB m n = .C)
+    (hbA : LogBdd pairLogScale (fun x => x.1 + G (Nat.log2 x.2)) :=
+      LogBdd.add (PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_right _ _)
+        (hG_hi.comap (fun x : ℕ × ℕ => Nat.log2 x.2) fun _ => Nat.le_add_left _ _))
+    (hbB : LogBdd pairLogScale (fun x => x.2 + G (Nat.log2 x.1)) :=
+      LogBdd.add (PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_left _ _)
+        (hG_hi.comap (fun x : ℕ × ℕ => Nat.log2 x.1) fun _ => Nat.le_add_right _ _))
+    (hfairA : (S.hilbert (comap (fun x : ℕ × ℕ => min x.1 x.2) atTop) pairLogScale).Thm
+      (L.pairFam.imp (S.box (fun x => x.1 + G (Nat.log2 x.2)) hbA pB) pA))
+    (hfairB : (S.hilbert (comap (fun x : ℕ × ℕ => min x.1 x.2) atTop) pairLogScale).Thm
+      (L.pairFam.imp (S.box (fun x => x.2 + G (Nat.log2 x.1)) hbB pA) pB)) :
+    ∃ k_hat : ℕ, ∀ m n, k_hat ≤ m → k_hat ≤ n → actA m n = .C ∧ actB m n = .C := by
+  let l : Filter (ℕ × ℕ) := comap (fun x : ℕ × ℕ => min x.1 x.2) atTop
+  let M : ℕ × ℕ → ℕ := fun x => max x.1 x.2
+  let sc : ℕ × ℕ → ℕ := fun x => Nat.log2 (M x)
+  have hM_unb : ∀ K : ℕ, ∀ᶠ x in l, K ≤ M x := fun K =>
+    ((eventually_ge_atTop K).comap _).mono fun x hx =>
+      hx.trans ((min_le_left x.1 x.2).trans (le_max_left x.1 x.2))
+  have hsc_pair : PolyBdd sc pairLogScale := by
+    refine ⟨2, 1, fun x => ?_⟩
+    have h1 : Nat.log2 x.1 ≤ sc x := log2_mono (le_max_left x.1 x.2)
+    have h2 : Nat.log2 x.2 ≤ sc x := log2_mono (le_max_right x.1 x.2)
+    rw [pow_one]; show Nat.log2 x.1 + Nat.log2 x.2 ≤ 2 * (sc x + 1); omega
+  let pA' : (famLang L sc).Sent := ⟨pA.1, pA.2.comp hsc_pair⟩
+  let pB' : (famLang L sc).Sent := ⟨pB.1, pB.2.comp hsc_pair⟩
+  have hbA' : LogBdd sc (fun x => x.1 + G (Nat.log2 x.2)) := hbA.comp hsc_pair
+  have hbB' : LogBdd sc (fun x => x.2 + G (Nat.log2 x.1)) := hbB.comp hsc_pair
+  have hfairA' : (S.hilbert l sc).Thm
+      ((famLang L sc).imp (S.box _ hbA' pB') pA') := by
+    obtain ⟨g, hg, e⟩ := hfairA
+    exact S.thm_of (hg.comp hsc_pair) e
+  have hfairB' : (S.hilbert l sc).Thm
+      ((famLang L sc).imp (S.box _ hbB' pA') pB') := by
+    obtain ⟨g, hg, e⟩ := hfairB
+    exact S.thm_of (hg.comp hsc_pair) e
+  let H := S.hilbert l sc
+  let P := (famLang L sc).conj pA' pB'
+  obtain ⟨gL, hgL, eL⟩ := H.conj_left pA' pB'
+  obtain ⟨gR, hgR, eR⟩ := H.conj_right pA' pB'
+  let π : ℕ × ℕ → ℕ := fun x => gL x + gR x + S.c_mp
+  have hπ : PolyBdd sc π := (hgL.add hgR).add (PolyBdd.const _)
+  have hroom : ∀ᶠ x in l, π x ≤ M x / 2 := by
+    refine (((PolyBdd.const 2).mul hπ).eventually_le_of_unbounded hM_unb).mono fun x hx => ?_
+    change 2 * π x ≤ M x at hx; omega
+  have hf : LogBdd sc fun x => M x / 2 - π x :=
+    PolyBdd.scale.mono fun x => log2_mono ((Nat.sub_le _ _).trans (Nat.div_le_self _ _))
+  have hG_half : ∀ a b : ℕ, max a b / 2 ≤ a + G (Nat.log2 b) := by
+    intro a b
+    by_cases hab : b ≤ a
+    · rw [max_eq_left hab]; omega
+    · rw [max_eq_right (le_of_not_ge hab)]
+      have hlt := lt_two_pow_log2_succ b
+      rw [Nat.pow_succ] at hlt
+      have hG := hG_lo (Nat.log2 b)
+      omega
+  have toA : H.Thm ((famLang L sc).imp (S.box _ hf P) pA') :=
+    H.comp (H.comp (S.short_box_map (φ := P) (ψ := pB') hgR eR hf)
+      (S.short_box_mono _ hbA' (hroom.mono fun x hx => by
+        have hgh := hG_half x.1 x.2
+        show gR x + (M x / 2 - π x) + S.c_mp ≤ x.1 + G (Nat.log2 x.2)
+        simp only [π, M] at hx ⊢; omega) pB')) hfairA'
+  have toB : H.Thm ((famLang L sc).imp (S.box _ hf P) pB') :=
+    H.comp (H.comp (S.short_box_map (φ := P) (ψ := pA') hgL eL hf)
+      (S.short_box_mono _ hbB' (hroom.mono fun x hx => by
+        have hgh := hG_half x.2 x.1
+        rw [Nat.max_comm] at hgh
+        show gL x + (M x / 2 - π x) + S.c_mp ≤ x.2 + G (Nat.log2 x.1)
+        simp only [π, M] at hx ⊢; omega) pA')) hfairB'
+  obtain ⟨g, -, e⟩ := S.lob_unbounded hM_unb P hf
+    (fun g hg => (((PolyBdd.const 2).mul (hg.add hπ)).eventually_le_of_unbounded hM_unb).mono
+      fun x hx => by
+        change 2 * (g x + π x) ≤ M x at hx
+        show g x ≤ M x / 2 - π x
+        omega)
+    (H.conj_under toA toB)
+  obtain ⟨k_hat, hk⟩ := eventually_atTop.mp (eventually_comap.mp e)
+  refine ⟨k_hat, fun m n hm hn => ?_⟩
+  have hthm := (hk (min m n) (le_min hm hn) (m, n) rfl).2
+  have hholds := I.holds_conj.mp (I.sound hthm)
+  exact ⟨(hrepA m n).mp hholds.1, (hrepB m n).mp hholds.2⟩
+
+/-- **Critch–Dennis–Russell (2022) Theorem 3.7 (`dupoc_self_cooperates`):**
+Two `DUPOC(k)` agents with polylogarithmic specifications `Box k (pB k) ⟶ pA k` and
+`Box k (pA k) ⟶ pB k` mutually cooperate `(C, C)` for all `k ≥ k_hat`. -/
+theorem dupoc_self_cooperates {L : SizedLang} (S : SizedSystem L)
+    (pA pB : L.logFam.Sent)
+    (hspecA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pB) pA))
+    (hspecB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pA) pB)) :
+    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+      dupocAction S.toSizedProp pB.1 k = .C ∧ dupocAction S.toSizedProp pA.1 k = .C := by
+  obtain ⟨k_hat, hk⟩ := eventually_atTop.mp (S.mutual_lob pA pB hspecA hspecB)
+  exact ⟨k_hat, fun k hkk => by
+    obtain ⟨hA, hB⟩ := hk k hkk
+    simp [dupocAction, hA, hB]⟩
+
+/-- **Critch–Dennis–Russell (2022) Theorem 3.4 (`cupod_self_defects`):**
+Two `CUPOD(k)` ("Cooperate Unless Proof of Defection") agents mutually **defect** `(D, D)` for
+all `k ≥ k_hat`, refuting the intuitive no-proof conjecture. -/
+theorem cupod_self_defects {L : SizedLang} (S : SizedSystem L)
+    (pA pB : L.logFam.Sent)
+    (hspecA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pB) pA))
+    (hspecB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pA) pB)) :
+    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+      cupodAction S.toSizedProp pB.1 k = .D ∧ cupodAction S.toSizedProp pA.1 k = .D := by
+  obtain ⟨k_hat, hk⟩ := eventually_atTop.mp (S.mutual_lob pA pB hspecA hspecB)
+  exact ⟨k_hat, fun k hkk => by
+    obtain ⟨hA, hB⟩ := hk k hkk
+    simp [cupodAction, hA, hB]⟩
+
+/-! ### 6. Concrete Consistent `Primrec`-Verified Inhabitation (`concreteDAGSystem`) -/
 
 /-- Retract-based `Primcodable` construction (following `SOA.Agency.LogicalInduction.Basic`). -/
 @[instance_reducible] private def retractCoding {α : Type} (pack : α → ℕ) (unpack : ℕ → α)
@@ -1114,7 +1384,7 @@ def dagLineOk (π : DAGProof) (idx : ℕ) : Bool :=
 def dagValidProof (π : DAGProof) : Bool :=
   decide (0 < π.length) && (List.range π.length).all (dagLineOk π)
 
-/-- Executable bounded proof verifier `checkProof π k φ`: verifies that `π` is a valid DAG
+/-- Executable bounded proof verifier `dagCheckProof π k φ`: verifies that `π` is a valid DAG
 proof of `φ` of total length at most `k`. -/
 def dagCheckProof (π : DAGProof) (k : ℕ) (φ : DAGSent) : Bool :=
   dagValidProof π && decide (dagProofLen π ≤ k) &&
@@ -1181,7 +1451,7 @@ theorem primrec_dagCheckProof :
   unfold dagCheckProof
   primrec_tac [hvalid, hlen]
 
-/-- Concrete length-indexed provability in `ConcreteDAGSystem`. -/
+/-- Concrete length-indexed provability in `concreteDAGSystem`. -/
 def dagThmAt (k : ℕ) (φ : DAGSent) : Prop :=
   ∃ π : DAGProof, dagCheckProof π k φ = true
 
@@ -1404,7 +1674,6 @@ private theorem dagLineOk_append_shift (π₁ π₂ : DAGProof) (t : ℕ) (ht : 
       simp only [DAGJust.shiftUp, Bool.and_eq_true, decide_eq_true_eq,
         List.all_eq_true, List.mem_range] at hok ⊢
       obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := hok
-      have hcomm1 : lo + n = n + lo := Nat.add_comm lo n
       have hcomm2 : hi + n = n + hi := Nat.add_comm hi n
       refine ⟨⟨⟨⟨by omega, by omega⟩, ?_⟩, ?_⟩, ?_⟩
       · intro d hd
@@ -1566,7 +1835,7 @@ theorem dagThmAt_ext_nec {a : ℕ} {φ : DAGSent} (h : dagThmAt a φ) :
             intro l
             apply List.ext_getElem
             · simp
-            · intro i h1 h2
+            · intro i h1 _
               simp only [List.length_map, List.length_range] at h1
               simp [List.getElem?_append_left h1, List.getElem?_eq_getElem h1]
           rw [h1 π₀]
@@ -1594,7 +1863,7 @@ theorem dagThmAt_ext_nec {a : ℕ} {φ : DAGSent} (h : dagThmAt a φ) :
       rw [List.getElem?_append_right le_rfl, Nat.sub_self]; rfl
     rw [this]; simp
 
-/-- **Soundness of `ConcreteDAGSystem`:** every valid DAG proof proves a true sentence under
+/-- **Soundness of `concreteDAGSystem`:** every valid DAG proof proves a true sentence under
 `dagEval val`. -/
 theorem dag_sound (val : ℕ → Prop) : ∀ {k φ}, dagThmAt k φ → dagEval val φ := by
   intro k φ ⟨π, hπ⟩
@@ -1696,71 +1965,74 @@ private theorem dag_single_axiom {φ : DAGSent} {just : DAGJust} {k : ℕ}
   ⟨[(φ, just)], by
     simp [dagCheckProof, dagValidProof, dagProofLen, hok, hcost]⟩
 
-/-- **Concrete Inhabitation of `BoundedSystem` (`concreteDAGSystem`):** a genuine,
-primitive-recursively checkable, provably consistent bounded proof system with linear expansion
+/-- **Concrete Inhabitation of `SizedSystem` (`concreteDAGSystem`):** a primitive-recursively
+checkable, provably consistent sized proof system over `dagLang.zeroSized` with linear expansion
 `E a = 2 * a + 2`. -/
-def concreteDAGSystem : BoundedSystem dagLang where
+def concreteDAGSystem : SizedSystem dagLang.zeroSized where
   ThmAt := dagThmAt
-  Box := DAGSent.box
-  E := fun a => 2 * a + 2
-  c_ax := 1
   c_mp := 1
-  c_mono := 3
-  c_dist := 3
-  c_nec := 2
-  c_diag := 2
-  d_diag := 1
-  E_mono := fun _ _ h => by dsimp only; omega
   thm_mono := fun {a b φ} hab ⟨π, hπ⟩ => by
     simp only [dagCheckProof, Bool.and_eq_true, decide_eq_true_eq] at hπ
     exact ⟨π, by simp [dagCheckProof, hπ.1.1, hπ.1.2.trans hab, hπ.2]⟩
-  ax_k := fun φ ψ => dag_single_axiom (just := .axK φ ψ) (by simp [dagLineOk, dagLang]) (by simp [DAGJust.cost])
-  ax_s := fun φ ψ χ => dag_single_axiom (just := .axS φ ψ χ) (by simp [dagLineOk, dagLang]) (by simp [DAGJust.cost])
-  ax_dne := fun φ => dag_single_axiom (just := .axDNE φ)
-    (by simp [dagLineOk, dagLang, PropLang.neg]) (by simp [DAGJust.cost])
+  ax_k := ⟨1, 0, fun φ ψ =>
+    dag_single_axiom (just := .axK φ ψ) (by simp [dagLineOk, PropLang.zeroSized, dagLang])
+      (by simp [DAGJust.cost])⟩
+  ax_s := ⟨1, 0, fun φ ψ χ =>
+    dag_single_axiom (just := .axS φ ψ χ) (by simp [dagLineOk, PropLang.zeroSized, dagLang])
+      (by simp [DAGJust.cost])⟩
+  ax_dne := ⟨1, 0, fun φ =>
+    dag_single_axiom (just := .axDNE φ)
+      (by simp [dagLineOk, PropLang.zeroSized, dagLang, PropLang.neg])
+      (by simp [DAGJust.cost])⟩
   mp := dagThmAt_mp
-  box_mono := fun {a b} φ hab => dag_single_axiom (just := .axMono a b φ)
-    (by simp [dagLineOk, dagLang, hab])
-    (by
-      have ha := size_le_log2_succ a
-      have hb := size_le_log2_succ b
-      simp only [DAGJust.cost]; omega)
-  box_dist := fun a b φ ψ => dag_single_axiom (just := .axDist a b φ ψ)
-    (by simp [dagLineOk, dagLang])
-    (by
-      have ha := size_le_log2_succ a
-      have hb := size_le_log2_succ b
-      simp only [DAGJust.cost]; omega)
+  Box := DAGSent.box
+  E := fun a => 2 * a + 2
+  E_le := ⟨2, 1, fun a => by rw [pow_one]; omega⟩
+  size_box := ⟨0, 0, fun _ _ => le_rfl⟩
+  box_mono := ⟨3, 1, fun a b φ hab =>
+    dag_single_axiom (just := .axMono a b φ)
+      (by simp [dagLineOk, PropLang.zeroSized, dagLang, hab])
+      (by
+        have ha := size_le_log2_succ a
+        have hb := size_le_log2_succ b
+        have hle := log2_mono hab
+        simp only [DAGJust.cost, PropLang.zeroSized, pow_one]; omega)⟩
+  box_dist := ⟨3, 1, fun a b φ ψ =>
+    dag_single_axiom (just := .axDist a b φ ψ)
+      (by simp [dagLineOk, PropLang.zeroSized, dagLang])
+      (by
+        have ha := size_le_log2_succ a
+        have hb := size_le_log2_succ b
+        simp only [DAGJust.cost, PropLang.zeroSized, pow_one]; omega)⟩
   ext_nec := dagThmAt_ext_nec
-  inner_nec := fun a φ => dag_single_axiom (just := .axInnerNec a φ)
-    (by simp [dagLineOk, dagLang])
-    (by
-      have ha := size_le_log2_succ a
-      simp only [DAGJust.cost]; omega)
-  param_diag := fun b p =>
-    ⟨fun k => .lobFix (b k) (p k),
-     fun k => dag_single_axiom (just := .axDiagFwd (b k) (p k))
-       (by simp [dagLineOk, dagLang])
-       (by have := size_le_log2_succ (b k); simp only [DAGJust.cost]; omega),
-     fun k => dag_single_axiom (just := .axDiagBwd (b k) (p k))
-       (by simp [dagLineOk, dagLang])
-       (by have := size_le_log2_succ (b k); simp only [DAGJust.cost]; omega)⟩
+  inner_nec := ⟨2, 1, fun a φ =>
+    dag_single_axiom (just := .axInnerNec a φ)
+      (by simp [dagLineOk, PropLang.zeroSized, dagLang])
+      (by
+        have ha := size_le_log2_succ a
+        simp only [DAGJust.cost, PropLang.zeroSized, pow_one]; omega)⟩
+  diag := ⟨2, 1, fun b p =>
+    ⟨.lobFix b p, Nat.zero_le _,
+      dag_single_axiom (just := .axDiagFwd b p)
+        (by simp [dagLineOk, PropLang.zeroSized, dagLang])
+        (by have := size_le_log2_succ b; simp only [DAGJust.cost, PropLang.zeroSized, pow_one]; omega),
+      dag_single_axiom (just := .axDiagBwd b p)
+        (by simp [dagLineOk, PropLang.zeroSized, dagLang])
+        (by have := size_le_log2_succ b; simp only [DAGJust.cost, PropLang.zeroSized, pow_one]; omega)⟩⟩
 
 /-- Sound standard interpretation for `concreteDAGSystem` (for any atom valuation `val`). -/
-def dagSoundInterp (val : ℕ → Prop) : SoundInterp concreteDAGSystem where
-  holds := dagEval val
-  holds_bot := fun h => h
-  holds_imp := Iff.rfl
-  holds_box := Iff.rfl
+def dagSoundInterp (val : ℕ → Prop) : SoundInterp concreteDAGSystem.toSizedProp where
+  Holds := dagEval val
   sound := dag_sound val
+  not_bot := fun h => h
+  holds_imp := Iff.rfl
 
 /-- **Consistency of `concreteDAGSystem`:** `⊥` is not provable at any proof-length budget `k`. -/
 theorem concreteDAGSystem_consistent : ∀ k, ¬ concreteDAGSystem.ThmAt k .bot :=
   (dagSoundInterp (fun _ => True)).consistent
 
 /-- Non-standard model forcing all `box` formulas to `True`, proving `concreteDAGSystem` never
-proves bounded consistency `¬ Box n bot` at any budget `m` (sharpness witness for Part I of
-Open Problem 10!). -/
+proves bounded consistency `¬ Box n bot` at any budget `m`. -/
 private def dagEvalAllBoxesTrue : DAGSent → Prop
   | .atom _ => True
   | .bot => False
@@ -1843,361 +2115,6 @@ theorem concreteDAGSystem_no_bounded_con (m n : ℕ) :
     rw [hpeq] at hlast
     exact hlast trivial
 
-/-! ### 6. Bounded Open-Source Agents: Critch Theorem 4 & `CUPOD` Self-Defection -/
-
-/-- Two-action Prisoner's Dilemma action space. -/
-inductive Action2 : Type
-  | C
-  | D
-  deriving DecidableEq, Repr, Inhabited
-
-/-- Standard Prisoner's Dilemma payoff matrix (`(C,C)=(2,2)`, `(C,D)=(0,3)`, `(D,C)=(3,0)`,
-`(D,D)=(1,1)`). -/
-def pdPayoff : Action2 → Action2 → ℤ × ℤ
-  | .C, .C => (2, 2)
-  | .C, .D => (0, 3)
-  | .D, .C => (3, 0)
-  | .D, .D => (1, 1)
-
-/-- Semantic execution of `DUPOC(k)` against an opponent represented by `oppCoop k`:
-cooperates iff `S` proves `oppCoop k` within budget `k`. -/
-noncomputable def dupocAction {L : PropLang} (S : BoundedSystem L)
-    (oppCoop : ℕ → L.Sent) (k : ℕ) : Action2 :=
-  letI := Classical.propDecidable
-  if S.ThmAt k (oppCoop k) then .C else .D
-
-/-- Semantic execution of `CUPOD(k)` against an opponent represented by `oppDef k`:
-defects iff `S` proves `oppDef k` within budget `k`. -/
-noncomputable def cupodAction {L : PropLang} (S : BoundedSystem L)
-    (oppDef : ℕ → L.Sent) (k : ℕ) : Action2 :=
-  letI := Classical.propDecidable
-  if S.ThmAt k (oppDef k) then .D else .C
-
-/-- **Proposition 3.2 of Critch–Dennis–Russell (2022):** `DUPOC(k)` is unexploitable under any
-sound interpretation — it never plays `C` when the opponent plays `D`. -/
-theorem dupoc_unexploitable {L : PropLang} {S : BoundedSystem L} (I : SoundInterp S)
-    (oppAct : ℕ → Action2) (oppCoop : ℕ → L.Sent)
-    (hrep : ∀ k, I.holds (oppCoop k) ↔ oppAct k = .C) (k : ℕ) :
-    ¬ (dupocAction S oppCoop k = .C ∧ oppAct k = .D) := by
-  rintro ⟨hC, hD⟩
-  simp only [dupocAction] at hC
-  split_ifs at hC with hthm
-  have := (hrep k).mp (I.sound hthm)
-  rw [hD] at this; cases this
-
-/-- **Proposition 3.1 of Critch–Dennis–Russell (2022):** `CUPOD(k)` never exploits its opponent
-under any sound interpretation — it never plays `D` when the opponent plays `C`. -/
-theorem cupod_never_exploits {L : PropLang} {S : BoundedSystem L} (I : SoundInterp S)
-    (oppAct : ℕ → Action2) (oppDef : ℕ → L.Sent)
-    (hrep : ∀ k, I.holds (oppDef k) ↔ oppAct k = .D) (k : ℕ) :
-    ¬ (cupodAction S oppDef k = .D ∧ oppAct k = .C) := by
-  rintro ⟨hD, hC⟩
-  simp only [cupodAction] at hD
-  split_ifs at hD with hthm
-  have := (hrep k).mp (I.sound hthm)
-  rw [hC] at this; cases this
-
-/-- Helper: combine two mutual `Box`-triggered conditions `Box bA pB ⟶ pA` and `Box bB pA ⟶ pB`
-into a single self-fulfilling conjunction `Box f (pA ⋀ pB) ⟶ (pA ⋀ pB)`. -/
-theorem mutual_lob_step {L : PropLang} (S : BoundedSystem L)
-    {cA cB bA bB f : ℕ} {pA pB : L.Sent}
-    (hA : S.ThmAt cA (L.imp (S.Box bA pB) pA))
-    (hB : S.ThmAt cB (L.imp (S.Box bB pA) pB))
-    (hbA : S.c_conj_right + f + S.c_mp ≤ bA)
-    (hbB : S.c_conj_left + f + S.c_mp ≤ bB) :
-    S.ThmAt
-      (cA + cB +
-       (S.c_dist + Nat.log2 S.c_conj_right + Nat.log2 f + S.E S.c_conj_right + S.c_mp) +
-       (S.c_dist + Nat.log2 S.c_conj_left + Nat.log2 f + S.E S.c_conj_left + S.c_mp) +
-       (S.c_mono + Nat.log2 (S.c_conj_right + f + S.c_mp) + Nat.log2 bA) +
-       (S.c_mono + Nat.log2 (S.c_conj_left + f + S.c_mp) + Nat.log2 bB) +
-       4 * S.c_comp + S.c_conj_under)
-      (L.imp (S.Box f (L.conj pA pB)) (L.conj pA pB)) := by
-  have hprojR := S.box_map (b := f) (S.thm_conj_right_ax pA pB)
-  have hprojL := S.box_map (b := f) (S.thm_conj_left_ax pA pB)
-  have h1 := S.thm_comp (S.thm_comp hprojR (S.box_mono pB hbA)) hA
-  have h2 := S.thm_comp (S.thm_comp hprojL (S.box_mono pA hbB)) hB
-  exact S.thm_mono (by omega) (S.thm_conj_under h1 h2)
-
-/-- **Critch Theorem 4 (`gfair_bounded_cooperation`):**
-Let `A_m` and `B_n` be any two `G`-fair bounded agents over a polynomial-expansion sound
-`BoundedSystem S`, where `G` satisfies `2^ℓ ≤ G ℓ` (so `G(log₂ n) ≥ n / 2`) and
-`log₂ (G ℓ) ≤ cG + dG * ℓ` (satisfied e.g. by Critch's `G ℓ = 6 * 2^ℓ` with `cG = 3, dG = 1`),
-and the agents' `G`-fairness specifications are provable in `O(log₂ m + log₂ n)` length:
-* `⊢[cA + dA * (log₂ m + log₂ n)] (Box (m + G (log₂ n)) (pB m n) ⟶ pA m n)`,
-* `⊢[cB + dB * (log₂ m + log₂ n)] (Box (n + G (log₂ m)) (pA m n) ⟶ pB m n)`.
-Then there exists an explicit threshold `k_hat` such that for ALL `m ≥ k_hat` and ALL `n ≥ k_hat`,
-both `A_m(B_n) = C` and `B_n(A_m) = C`! -/
-theorem gfair_bounded_cooperation {L : PropLang} (S : BoundedSystem L) (I : SoundInterp S)
-    {e_c e_d cA dA cB dB cG dG : ℕ}
-    (hE : ∀ a, S.E a ≤ e_c * (a + 1) ^ e_d)
-    (G : ℕ → ℕ) (hG_lo : ∀ ℓ, 2 ^ ℓ ≤ G ℓ) (hG_hi : ∀ ℓ, Nat.log2 (G ℓ) ≤ cG + dG * ℓ)
-    (actA actB : ℕ → ℕ → Action2)
-    (pA pB : ℕ → ℕ → L.Sent)
-    (hrepA : ∀ m n, I.holds (pA m n) ↔ actA m n = .C)
-    (hrepB : ∀ m n, I.holds (pB m n) ↔ actB m n = .C)
-    (hfairA : ∀ m n,
-      S.ThmAt (cA + dA * (Nat.log2 m + Nat.log2 n))
-        (L.imp (S.Box (m + G (Nat.log2 n)) (pB m n)) (pA m n)))
-    (hfairB : ∀ m n,
-      S.ThmAt (cB + dB * (Nat.log2 m + Nat.log2 n))
-        (L.imp (S.Box (n + G (Nat.log2 m)) (pA m n)) (pB m n))) :
-    ∃ k_hat : ℕ, ∀ m n, k_hat ≤ m → k_hat ≤ n →
-      actA m n = .C ∧ actB m n = .C := by
-  let c_proj := max S.c_conj_left S.c_conj_right + S.c_mp
-  let c_step :=
-    cA + cB +
-    2 * S.c_dist + Nat.log2 S.c_conj_right + Nat.log2 S.c_conj_left +
-    S.E S.c_conj_right + S.E S.c_conj_left + 2 * S.c_mp +
-    2 * S.c_mono + 2 * Nat.log2 (c_proj + 1) + 2 * cG +
-    4 * S.c_comp + S.c_conj_under + 8
-  let d_step := 2 * dA + 2 * dB + 2 * dG + 6
-  let deg := max 1 1 * max 1 e_d
-  let C_dom := 2 * (S.pbltTargetPolyCoeff e_c e_d c_step d_step 0 1 + c_proj + 1)
-  let k₁ := max (2 * (c_proj + 2)) (polyLogThreshold C_dom deg)
-  let k_hat := S.pbltThreshold e_c e_d c_step d_step 0 1 (max 1 1) k₁
-  refine ⟨k_hat, fun m₀ n₀ hm₀ hn₀ => ?_⟩
-  let M := max m₀ n₀
-  let u : ℕ → ℕ := fun k => if k ≤ M then min m₀ k else k
-  let v : ℕ → ℕ := fun k => if k ≤ M then min n₀ k else k
-  have huv_max : ∀ k, max (u k) (v k) = k := by
-    intro k
-    by_cases hk : k ≤ M
-    · simp only [u, v, hk, ↓reduceIte]
-      have : k ≤ m₀ ∨ k ≤ n₀ := by
-        simp only [M, le_max_iff] at hk; exact hk
-      rcases this with h | h <;> omega
-    · simp [u, v, hk]
-  have huv_le : ∀ k, u k ≤ k ∧ v k ≤ k := by
-    intro k; have := huv_max k; omega
-  have hbudgetA : ∀ k, 2 * (c_proj + 2) ≤ k →
-      S.c_conj_right + (k / 2 - c_proj) + S.c_mp ≤ u k + G (Nat.log2 (v k)) := by
-    intro k hk
-    have hm := huv_max k
-    by_cases hu : u k = k
-    · omega
-    · have hv : v k = k := by omega
-      have h2pow : k / 2 < 2 ^ Nat.log2 k := by
-        have hlt := lt_two_pow_log2_succ k
-        rw [Nat.pow_succ] at hlt; omega
-      have hGk := hG_lo (Nat.log2 k)
-      rw [hv]; omega
-  have hbudgetB : ∀ k, 2 * (c_proj + 2) ≤ k →
-      S.c_conj_left + (k / 2 - c_proj) + S.c_mp ≤ v k + G (Nat.log2 (u k)) := by
-    intro k hk
-    have hm := huv_max k
-    by_cases hv : v k = k
-    · omega
-    · have hu : u k = k := by omega
-      have h2pow : k / 2 < 2 ^ Nat.log2 k := by
-        have hlt := lt_two_pow_log2_succ k
-        rw [Nat.pow_succ] at hlt; omega
-      have hGk := hG_lo (Nat.log2 k)
-      rw [hu]; omega
-  let p : ℕ → L.Sent := fun k => L.conj (pA (u k) (v k)) (pB (u k) (v k))
-  let f : ℕ → ℕ := fun k => k / 2 - c_proj
-  have hp_lob : ∀ k, 2 * (c_proj + 2) ≤ k →
-      S.ThmAt (c_step + d_step * (Nat.log2 k + 1) ^ 1) (L.imp (S.Box (f k) (p k)) (p k)) := by
-    intro k hk
-    have hstep := mutual_lob_step S (f := f k) (hfairA (u k) (v k)) (hfairB (u k) (v k))
-      (hbudgetA k hk) (hbudgetB k hk)
-    refine S.thm_mono ?_ hstep
-    have hlu : Nat.log2 (u k) ≤ Nat.log2 k := log2_mono (huv_le k).1
-    have hlv : Nat.log2 (v k) ≤ Nat.log2 k := log2_mono (huv_le k).2
-    have hlf : Nat.log2 (f k) ≤ Nat.log2 k := log2_mono (by simp only [f]; omega)
-    have hl_r : Nat.log2 (S.c_conj_right + f k + S.c_mp) ≤
-        Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-      calc Nat.log2 (S.c_conj_right + f k + S.c_mp)
-          ≤ Nat.log2 (c_proj + k) := log2_mono (by simp only [c_proj, f]; omega)
-        _ ≤ Nat.log2 c_proj + Nat.log2 k + 1 := log2_add_le _ _
-        _ ≤ Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-            have hcp : Nat.log2 c_proj ≤ Nat.log2 (c_proj + 1) := log2_mono (Nat.le_succ c_proj)
-            omega
-    have hl_l : Nat.log2 (S.c_conj_left + f k + S.c_mp) ≤
-        Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-      calc Nat.log2 (S.c_conj_left + f k + S.c_mp)
-          ≤ Nat.log2 (c_proj + k) := log2_mono (by simp only [c_proj, f]; omega)
-        _ ≤ Nat.log2 c_proj + Nat.log2 k + 1 := log2_add_le _ _
-        _ ≤ Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-            have hcp : Nat.log2 c_proj ≤ Nat.log2 (c_proj + 1) := log2_mono (Nat.le_succ c_proj)
-            omega
-    have hl_bA : Nat.log2 (u k + G (Nat.log2 (v k))) ≤ cG + (dG + 1) * Nat.log2 k + 1 := by
-      have h1 := log2_add_le (u k) (G (Nat.log2 (v k)))
-      have h2 := hG_hi (Nat.log2 (v k))
-      have h3 : dG * Nat.log2 (v k) ≤ dG * Nat.log2 k := Nat.mul_le_mul_left dG hlv
-      have hmul : (dG + 1) * Nat.log2 k = dG * Nat.log2 k + Nat.log2 k := by ring
-      omega
-    have hl_bB : Nat.log2 (v k + G (Nat.log2 (u k))) ≤ cG + (dG + 1) * Nat.log2 k + 1 := by
-      have h1 := log2_add_le (v k) (G (Nat.log2 (u k)))
-      have h2 := hG_hi (Nat.log2 (u k))
-      have h3 : dG * Nat.log2 (u k) ≤ dG * Nat.log2 k := Nat.mul_le_mul_left dG hlu
-      have hmul : (dG + 1) * Nat.log2 k = dG * Nat.log2 k + Nat.log2 k := by ring
-      omega
-    have hdA : dA * (Nat.log2 (u k) + Nat.log2 (v k)) ≤ 2 * dA * Nat.log2 k := by
-      calc dA * (Nat.log2 (u k) + Nat.log2 (v k))
-          ≤ dA * (Nat.log2 k + Nat.log2 k) := Nat.mul_le_mul_left dA (by omega)
-        _ = 2 * dA * Nat.log2 k := by ring
-    have hdB : dB * (Nat.log2 (u k) + Nat.log2 (v k)) ≤ 2 * dB * Nat.log2 k := by
-      calc dB * (Nat.log2 (u k) + Nat.log2 (v k))
-          ≤ dB * (Nat.log2 k + Nat.log2 k) := Nat.mul_le_mul_left dB (by omega)
-        _ = 2 * dB * Nat.log2 k := by ring
-    have hexp : d_step * (Nat.log2 k + 1) ^ 1 =
-        (2 * dA + 2 * dB + 2 * dG + 6) * Nat.log2 k + (2 * dA + 2 * dB + 2 * dG + 6) := by
-      simp only [d_step]; ring
-    have hsplit : (2 * dA + 2 * dB + 2 * dG + 6) * Nat.log2 k =
-        2 * dA * Nat.log2 k + 2 * dB * Nat.log2 k + 2 * ((dG + 1) * Nat.log2 k) + 4 * Nat.log2 k := by
-      ring
-    dsimp only [c_step] at *
-    omega
-  have hres := parametric_bounded_lob_linear' S (e_c := e_c) (e_d := e_d)
-    (c_p := c_step) (d_p := d_step) (r_p := 1) (s := 2) (sub := c_proj)
-    (k₀ := 2 * (c_proj + 2)) (by decide) hE p f hp_lob
-    (fun k _ => by simp only [f]; omega)
-    (fun k _ => le_rfl)
-    M (le_trans hm₀ (le_max_left m₀ n₀))
-  have hholds := I.holds_conj.mp (I.sound hres.1)
-  have huM : u M = m₀ := by
-    simp only [u, M, le_refl, ↓reduceIte, min_eq_left (le_max_left m₀ n₀)]
-  have hvM : v M = n₀ := by
-    simp only [v, M, le_refl, ↓reduceIte, min_eq_left (le_max_right m₀ n₀)]
-  rw [huM, hvM] at hholds
-  exact ⟨(hrepA m₀ n₀).mp hholds.1, (hrepB m₀ n₀).mp hholds.2⟩
-
-/-- **Critch–Dennis–Russell (2022) Theorem 3.7 (`dupoc_self_cooperates`):**
-Two `DUPOC(k)` agents (with `O(log₂ k)` internal specifications `Box k (pB k) ⟶ pA k` and
-`Box k (pA k) ⟶ pB k`) mutually cooperate `(C, C)` for all `k ≥ k_hat`, with explicit `k_hat`. -/
-theorem dupoc_self_cooperates {L : PropLang} (S : BoundedSystem L) (I : SoundInterp S)
-    {e_c e_d cA dA cB dB : ℕ}
-    (hE : ∀ a, S.E a ≤ e_c * (a + 1) ^ e_d)
-    (pA pB : ℕ → L.Sent)
-    (hrepA : ∀ k, I.holds (pA k) ↔ dupocAction S pB k = .C)
-    (hrepB : ∀ k, I.holds (pB k) ↔ dupocAction S pA k = .C)
-    (hspecA : ∀ k, S.ThmAt (cA + dA * Nat.log2 k) (L.imp (S.Box k (pB k)) (pA k)))
-    (hspecB : ∀ k, S.ThmAt (cB + dB * Nat.log2 k) (L.imp (S.Box k (pA k)) (pB k))) :
-    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
-      dupocAction S pB k = .C ∧ dupocAction S pA k = .C := by
-  let c_proj := max S.c_conj_left S.c_conj_right + S.c_mp
-  let c_step :=
-    cA + cB +
-    2 * S.c_dist + Nat.log2 S.c_conj_right + Nat.log2 S.c_conj_left +
-    S.E S.c_conj_right + S.E S.c_conj_left + 2 * S.c_mp +
-    2 * S.c_mono + 2 * Nat.log2 (c_proj + 1) +
-    4 * S.c_comp + S.c_conj_under + 6
-  let d_step := dA + dB + 6
-  let p : ℕ → L.Sent := fun k => L.conj (pA k) (pB k)
-  let f : ℕ → ℕ := fun k => k - c_proj
-  have hp_lob : ∀ k, c_proj ≤ k →
-      S.ThmAt (c_step + d_step * (Nat.log2 k + 1) ^ 1) (L.imp (S.Box (f k) (p k)) (p k)) := by
-    intro k hk
-    have hstep := mutual_lob_step S (f := f k) (hspecA k) (hspecB k)
-      (by simp only [c_proj, f]; omega) (by simp only [c_proj, f]; omega)
-    refine S.thm_mono ?_ hstep
-    have hlf : Nat.log2 (f k) ≤ Nat.log2 k := log2_mono (by simp only [f]; omega)
-    have hl_r : Nat.log2 (S.c_conj_right + f k + S.c_mp) ≤
-        Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-      calc Nat.log2 (S.c_conj_right + f k + S.c_mp)
-          ≤ Nat.log2 (c_proj + k) := log2_mono (by simp only [c_proj, f]; omega)
-        _ ≤ Nat.log2 c_proj + Nat.log2 k + 1 := log2_add_le _ _
-        _ ≤ Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-            have hcp : Nat.log2 c_proj ≤ Nat.log2 (c_proj + 1) := log2_mono (Nat.le_succ c_proj)
-            omega
-    have hl_l : Nat.log2 (S.c_conj_left + f k + S.c_mp) ≤
-        Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-      calc Nat.log2 (S.c_conj_left + f k + S.c_mp)
-          ≤ Nat.log2 (c_proj + k) := log2_mono (by simp only [c_proj, f]; omega)
-        _ ≤ Nat.log2 c_proj + Nat.log2 k + 1 := log2_add_le _ _
-        _ ≤ Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-            have hcp : Nat.log2 c_proj ≤ Nat.log2 (c_proj + 1) := log2_mono (Nat.le_succ c_proj)
-            omega
-    have hexp : d_step * (Nat.log2 k + 1) ^ 1 =
-        (dA + dB + 6) * Nat.log2 k + (dA + dB + 6) := by simp only [d_step]; ring
-    have hsplit : (dA + dB + 6) * Nat.log2 k =
-        dA * Nat.log2 k + dB * Nat.log2 k + 6 * Nat.log2 k := by ring
-    dsimp only [c_step] at *
-    omega
-  let deg := max 1 1 * max 1 e_d
-  let C_dom := 1 * (S.pbltTargetPolyCoeff e_c e_d c_step d_step 0 1 + c_proj + 1)
-  let k₁ := max c_proj (polyLogThreshold C_dom deg)
-  let k_hat := S.pbltThreshold e_c e_d c_step d_step 0 1 (max 1 1) k₁
-  refine ⟨k_hat, fun k hk => ?_⟩
-  have hres := parametric_bounded_lob_linear' S (e_c := e_c) (e_d := e_d)
-    (c_p := c_step) (d_p := d_step) (r_p := 1) (s := 1) (sub := c_proj)
-    (k₀ := c_proj) le_rfl hE p f hp_lob
-    (fun j _ => by simp only [f]; omega)
-    (fun j _ => by simp only [f, Nat.div_one]; exact le_rfl)
-    k hk
-  have hholds := I.holds_conj.mp (I.sound hres.1)
-  exact ⟨(hrepA k).mp hholds.1, (hrepB k).mp hholds.2⟩
-
-/-- **Critch–Dennis–Russell (2022) Theorem 3.4 (`cupod_self_defects`):**
-Two `CUPOD(k)` ("Cooperate Unless Proof of Defection") agents mutually **defect** `(D, D)` for
-all `k ≥ k_hat`, refuting the intuitive no-proof conjecture. -/
-theorem cupod_self_defects {L : PropLang} (S : BoundedSystem L) (I : SoundInterp S)
-    {e_c e_d cA dA cB dB : ℕ}
-    (hE : ∀ a, S.E a ≤ e_c * (a + 1) ^ e_d)
-    (pA pB : ℕ → L.Sent)
-    (hrepA : ∀ k, I.holds (pA k) ↔ cupodAction S pB k = .D)
-    (hrepB : ∀ k, I.holds (pB k) ↔ cupodAction S pA k = .D)
-    (hspecA : ∀ k, S.ThmAt (cA + dA * Nat.log2 k) (L.imp (S.Box k (pB k)) (pA k)))
-    (hspecB : ∀ k, S.ThmAt (cB + dB * Nat.log2 k) (L.imp (S.Box k (pA k)) (pB k))) :
-    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
-      cupodAction S pB k = .D ∧ cupodAction S pA k = .D := by
-  -- Symmetric to `dupoc_self_cooperates`: `CUPOD(k)` defects iff `S.ThmAt k (oppDef k)`.
-  let c_proj := max S.c_conj_left S.c_conj_right + S.c_mp
-  let c_step :=
-    cA + cB +
-    2 * S.c_dist + Nat.log2 S.c_conj_right + Nat.log2 S.c_conj_left +
-    S.E S.c_conj_right + S.E S.c_conj_left + 2 * S.c_mp +
-    2 * S.c_mono + 2 * Nat.log2 (c_proj + 1) +
-    4 * S.c_comp + S.c_conj_under + 6
-  let d_step := dA + dB + 6
-  let p : ℕ → L.Sent := fun k => L.conj (pA k) (pB k)
-  let f : ℕ → ℕ := fun k => k - c_proj
-  have hp_lob : ∀ k, c_proj ≤ k →
-      S.ThmAt (c_step + d_step * (Nat.log2 k + 1) ^ 1) (L.imp (S.Box (f k) (p k)) (p k)) := by
-    intro k hk
-    have hstep := mutual_lob_step S (f := f k) (hspecA k) (hspecB k)
-      (by simp only [c_proj, f]; omega) (by simp only [c_proj, f]; omega)
-    refine S.thm_mono ?_ hstep
-    have hlf : Nat.log2 (f k) ≤ Nat.log2 k := log2_mono (by simp only [f]; omega)
-    have hl_r : Nat.log2 (S.c_conj_right + f k + S.c_mp) ≤
-        Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-      calc Nat.log2 (S.c_conj_right + f k + S.c_mp)
-          ≤ Nat.log2 (c_proj + k) := log2_mono (by simp only [c_proj, f]; omega)
-        _ ≤ Nat.log2 c_proj + Nat.log2 k + 1 := log2_add_le _ _
-        _ ≤ Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-            have hcp : Nat.log2 c_proj ≤ Nat.log2 (c_proj + 1) := log2_mono (Nat.le_succ c_proj)
-            omega
-    have hl_l : Nat.log2 (S.c_conj_left + f k + S.c_mp) ≤
-        Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-      calc Nat.log2 (S.c_conj_left + f k + S.c_mp)
-          ≤ Nat.log2 (c_proj + k) := log2_mono (by simp only [c_proj, f]; omega)
-        _ ≤ Nat.log2 c_proj + Nat.log2 k + 1 := log2_add_le _ _
-        _ ≤ Nat.log2 (c_proj + 1) + Nat.log2 k + 1 := by
-            have hcp : Nat.log2 c_proj ≤ Nat.log2 (c_proj + 1) := log2_mono (Nat.le_succ c_proj)
-            omega
-    have hexp : d_step * (Nat.log2 k + 1) ^ 1 =
-        (dA + dB + 6) * Nat.log2 k + (dA + dB + 6) := by simp only [d_step]; ring
-    have hsplit : (dA + dB + 6) * Nat.log2 k =
-        dA * Nat.log2 k + dB * Nat.log2 k + 6 * Nat.log2 k := by ring
-    dsimp only [c_step] at *
-    omega
-  let deg := max 1 1 * max 1 e_d
-  let C_dom := 1 * (S.pbltTargetPolyCoeff e_c e_d c_step d_step 0 1 + c_proj + 1)
-  let k₁ := max c_proj (polyLogThreshold C_dom deg)
-  let k_hat := S.pbltThreshold e_c e_d c_step d_step 0 1 (max 1 1) k₁
-  refine ⟨k_hat, fun k hk => ?_⟩
-  have hres := parametric_bounded_lob_linear' S (e_c := e_c) (e_d := e_d)
-    (c_p := c_step) (d_p := d_step) (r_p := 1) (s := 1) (sub := c_proj)
-    (k₀ := c_proj) le_rfl hE p f hp_lob
-    (fun j _ => by simp only [f]; omega)
-    (fun j _ => by simp only [f, Nat.div_one]; exact le_rfl)
-    k hk
-  have hholds := I.holds_conj.mp (I.sound hres.1)
-  exact ⟨(hrepA k).mp hholds.1, (hrepB k).mp hholds.2⟩
-
-/-! ### 7. Concrete Phase-Transition Witnesses in `concreteDAGSystem` -/
-
 /-- No sentence is provable in `concreteDAGSystem` at budget `0` (every proof has length `≥ 1`). -/
 theorem concreteDAGSystem_not_thmAt_zero (φ : DAGSent) : ¬ concreteDAGSystem.ThmAt 0 φ := by
   rintro ⟨π, hπ⟩
@@ -2211,38 +2128,30 @@ theorem concreteDAGSystem_not_thmAt_zero (φ : DAGSent) : ¬ concreteDAGSystem.T
     omega
 
 /-- **Concrete Inhabitation & Phase Transition for `DUPOC` and `CUPOD` in `concreteDAGSystem`:**
-Using the concrete Henkin fixed-point family `p k := DAGSent.henkinFix k`,
+Using the concrete Henkin fixed-point family `p k := DAGSent.henkinFix k`:
 1. At budget `k = 0`: `DUPOC(0)` vs `DUPOC(0)` returns `(D, D)` and `CUPOD(0)` vs `CUPOD(0)`
    returns `(C, C)`;
-2. Above an explicit `k_hat`: `DUPOC(k)` vs `DUPOC(k)` flips to `(C, C)` and `CUPOD(k)` vs
-   `CUPOD(k)` flips to `(D, D)`! -/
+2. Above `k_hat`: `DUPOC(k)` vs `DUPOC(k)` flips to `(C, C)` and `CUPOD(k)` vs `CUPOD(k)` flips
+   to `(D, D)`. -/
 theorem concreteDAG_dupoc_cupod_phase_transition :
     let p : ℕ → DAGSent := fun k => .henkinFix k
-    (dupocAction concreteDAGSystem p 0 = .D ∧ cupodAction concreteDAGSystem p 0 = .C) ∧
+    (dupocAction concreteDAGSystem.toSizedProp p 0 = .D ∧
+      cupodAction concreteDAGSystem.toSizedProp p 0 = .C) ∧
     ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
-      dupocAction concreteDAGSystem p k = .C ∧ cupodAction concreteDAGSystem p k = .D := by
+      dupocAction concreteDAGSystem.toSizedProp p k = .C ∧
+      cupodAction concreteDAGSystem.toSizedProp p k = .D := by
   intro p
   have h0 : ¬ concreteDAGSystem.ThmAt 0 (p 0) := concreteDAGSystem_not_thmAt_zero (p 0)
-  have hspec : ∀ k, concreteDAGSystem.ThmAt (2 + 1 * Nat.log2 k)
-      (dagLang.imp (concreteDAGSystem.Box k (p k)) (p k)) := fun k =>
-    dag_single_axiom (just := .axHenkinBwd k) (by simp [dagLineOk, p, concreteDAGSystem, dagLang])
-      (by have := size_le_log2_succ k; simp only [DAGJust.cost]; omega)
-  have hE : ∀ a, concreteDAGSystem.E a ≤ 2 * (a + 1) ^ 1 := fun a => by
-    simp only [concreteDAGSystem, pow_one]; omega
-  have hrepD : ∀ k, (dagSoundInterp (fun _ => True)).holds (p k) ↔
-      dupocAction concreteDAGSystem p k = .C := by
-    intro k
-    by_cases h : dagThmAt k (.henkinFix k) <;>
-      simp [dagSoundInterp, dagEval, p, dupocAction, concreteDAGSystem, h]
-  have hrepC : ∀ k, (dagSoundInterp (fun _ => True)).holds (p k) ↔
-      cupodAction concreteDAGSystem p k = .D := by
-    intro k
-    by_cases h : dagThmAt k (.henkinFix k) <;>
-      simp [dagSoundInterp, dagEval, p, cupodAction, concreteDAGSystem, h]
-  obtain ⟨kD, hkD⟩ := dupoc_self_cooperates concreteDAGSystem (dagSoundInterp (fun _ => True))
-    hE p p hrepD hrepD hspec hspec
-  obtain ⟨kC, hkC⟩ := cupod_self_defects concreteDAGSystem (dagSoundInterp (fun _ => True))
-    hE p p hrepC hrepC hspec hspec
+  let pf : dagLang.zeroSized.logFam.Sent := dagLang.zeroFam p
+  have hspec : (concreteDAGSystem.hilbert atTop Nat.log2).Thm
+      (dagLang.zeroSized.logFam.imp (concreteDAGSystem.box _ logBdd_id pf) pf) :=
+    concreteDAGSystem.thm_of ((PolyBdd.const 2).add PolyBdd.scale)
+      (Eventually.of_forall fun k =>
+        dag_single_axiom (just := .axHenkinBwd k)
+          (by simp [dagLineOk]; exact beq_iff_eq.mpr rfl)
+          (by have := size_le_log2_succ k; simp only [DAGJust.cost]; omega))
+  obtain ⟨kD, hkD⟩ := dupoc_self_cooperates concreteDAGSystem pf pf hspec hspec
+  obtain ⟨kC, hkC⟩ := cupod_self_defects concreteDAGSystem pf pf hspec hspec
   refine ⟨⟨by simp [dupocAction, h0], by simp [cupodAction, h0]⟩,
     max kD kC, fun k hk => ⟨(hkD k ((le_max_left _ _).trans hk)).1,
       (hkC k ((le_max_right _ _).trans hk)).1⟩⟩
