@@ -2131,6 +2131,1143 @@ theorem chron_agency_witness :
 ## `SOA/Agency/Chronological.lean`
 
 
+## `SOA/Agency/Compaction/ArithmeticHippocampus.lean`
+
+```lean
+/-- Computable little-endian base-32 token decoder inverting `encodeTokens` on positive tokens
+`1 ≤ t < 32`. -/
+def decodeTokens (c : ℕ) : Option (List ℕ)
+```
+
+```lean
+/-- Exact left-inverse of `encodeTokens` on any list of nonzero base-32 tokens (`1 ≤ t < 32`). -/
+theorem decodeTokens_encodeTokens {xs : List ℕ}
+    (hxs : ∀ t ∈ xs, 1 ≤ t ∧ t < TOK_BASE) :
+    decodeTokens (encodeTokens xs) = some xs
+```
+
+```lean
+/-- Computable unary Polish parser for bound-variable indices (`toksOfBvar`). -/
+def parseBvar : List ℕ → Option (ℕ × List ℕ)
+  | 5 :: rest => some (0, rest)
+  | 6 :: rest =>
+    match parseBvar rest with
+    | some (k, rest') => some (k + 1, rest')
+    | none => none
+  | _ => none
+```
+
+```lean
+theorem parseBvar_append (k : ℕ) (rest : List ℕ) :
+    parseBvar (toksOfBvar k ++ rest) = some (k, rest)
+```
+
+```lean
+/-- Computable bounded-fuel Polish parser for closed `ℒₒᵣ`-semiterms (`ClosedSemiterm ℒₒᵣ n`). -/
+def parseTerm : ℕ → (n : ℕ) → List ℕ → Option (ClosedSemiterm ℒₒᵣ n × List ℕ)
+  | 0, _, _ => none
+  | fuel + 1, n, toks =>
+    match toks with
+    | 1 :: rest => some (Semiterm.func Language.ORing.Func.zero ![], rest)
+    | 2 :: rest => some (Semiterm.func Language.ORing.Func.one ![], rest)
+    | 3 :: rest =>
+      match parseTerm fuel n rest with
+      | some (t₀, rest₁) =>
+        match parseTerm fuel n rest₁ with
+        | some (t₁, rest₂) => some (Semiterm.func Language.ORing.Func.add ![t₀, t₁], rest₂)
+        | none => none
+      | none => none
+    | 4 :: rest =>
+      match parseTerm fuel n rest with
+      | some (t₀, rest₁) =>
+        match parseTerm fuel n rest₁ with
+        | some (t₁, rest₂) => some (Semiterm.func Language.ORing.Func.mul ![t₀, t₁], rest₂)
+        | none => none
+      | none => none
+    | _ =>
+      match parseBvar toks with
+      | some (k, rest) =>
+        if hk : k < n then some (#⟨k, hk⟩, rest) else none
+      | none => none
+```
+
+```lean
+theorem parseTerm_append {n : ℕ} (t : ClosedSemiterm ℒₒᵣ n) :
+    ∀ {fuel : ℕ} (rest : List ℕ), (toksOfTerm t).length ≤ fuel →
+      parseTerm fuel n (toksOfTerm t ++ rest) = some (t, rest)
+```
+
+```lean
+/-- Computable bounded-fuel Polish parser for closed `ℒₒᵣ`-semisentences
+(`ArithmeticSemisentence n`). -/
+def parseForm : ℕ → (n : ℕ) → List ℕ → Option (ArithmeticSemisentence n × List ℕ)
+  | 0, _, _ => none
+  | fuel + 1, n, toks =>
+    match toks with
+    | 7 :: rest => some (⊤, rest)
+    | 8 :: rest => some (⊥, rest)
+    | 9 :: rest =>
+      match parseTerm fuel n rest with
+      | some (t₀, rest₁) =>
+        match parseTerm fuel n rest₁ with
+        | some (t₁, rest₂) =>
+          some (Semiformula.rel Language.ORing.Rel.eq ![t₀, t₁], rest₂)
+        | none => none
+      | none => none
+    | 10 :: rest =>
+      match parseTerm fuel n rest with
+      | some (t₀, rest₁) =>
+        match parseTerm fuel n rest₁ with
+        | some (t₁, rest₂) =>
+          some (Semiformula.nrel Language.ORing.Rel.eq ![t₀, t₁], rest₂)
+        | none => none
+      | none => none
+    | 11 :: rest =>
+      match parseTerm fuel n rest with
+      | some (t₀, rest₁) =>
+        match parseTerm fuel n rest₁ with
+        | some (t₁, rest₂) =>
+          some (Semiformula.rel Language.ORing.Rel.lt ![t₀, t₁], rest₂)
+        | none => none
+      | none => none
+    | 12 :: rest =>
+      match parseTerm fuel n rest with
+      | some (t₀, rest₁) =>
+        match parseTerm fuel n rest₁ with
+        | some (t₁, rest₂) =>
+          some (Semiformula.nrel Language.ORing.Rel.lt ![t₀, t₁], rest₂)
+        | none => none
+      | none => none
+    | 13 :: rest =>
+      match parseForm fuel n rest with
+      | some (φ, rest₁) =>
+        match parseForm fuel n rest₁ with
+        | some (ψ, rest₂) => some (φ ⋏ ψ, rest₂)
+        | none => none
+      | none => none
+    | 14 :: rest =>
+      match parseForm fuel n rest with
+      | some (φ, rest₁) =>
+        match parseForm fuel n rest₁ with
+        | some (ψ, rest₂) => some (φ ⋎ ψ, rest₂)
+        | none => none
+      | none => none
+    | 15 :: rest =>
+      match parseForm fuel (n + 1) rest with
+      | some (φ, rest₁) => some (∀¹ φ, rest₁)
+      | none => none
+    | 16 :: rest =>
+      match parseForm fuel (n + 1) rest with
+      | some (φ, rest₁) => some (∃¹ φ, rest₁)
+      | none => none
+    | _ => none
+```
+
+```lean
+theorem parseForm_append {n : ℕ} (φ : ArithmeticSemisentence n) :
+    ∀ {fuel : ℕ} (rest : List ℕ), (toksOfForm φ).length ≤ fuel →
+      parseForm fuel n (toksOfForm φ ++ rest) = some (φ, rest)
+```
+
+```lean
+/-- Computable exact Polish parser for closed `ℒₒᵣ`-sentences from a token list. -/
+def parseSentTokens (toks : List ℕ) : Option ArithmeticSentence
+```
+
+```lean
+@[simp] theorem parseSentTokens_toksOfForm (σ : ArithmeticSentence) :
+    parseSentTokens (toksOfForm σ) = some σ
+```
+
+```lean
+/-- 100% computable Gödel-number parser inverting `sentCode : ArithmeticSentence → ℕ`. -/
+def parseSentFromCode (c : ℕ) : Option ArithmeticSentence
+```
+
+```lean
+@[simp] theorem parseSentFromCode_sentCode (σ : ArithmeticSentence) :
+    parseSentFromCode (sentCode σ) = some σ
+```
+
+```lean
+/-- `ℒₒᵣ`-sentences whose base-32 Polish Gödel number fits strictly inside `B` bits (`< 2 ^ B`). -/
+abbrev BoundedPASent (B : ℕ) : Type
+```
+
+```lean
+/-- Closed `ℒₒᵣ`-sentence `0 = 0`. -/
+def zeroEqZeroSent : ArithmeticSentence
+```
+
+```lean
+theorem sentCode_verum_eq : sentCode (⊤ : ArithmeticSentence) = 7
+```
+
+```lean
+theorem sentCode_falsum_eq : sentCode (⊥ : ArithmeticSentence) = 8
+```
+
+```lean
+theorem sentCode_zeroEqZero_eq : sentCode zeroEqZeroSent = 1065
+```
+
+```lean
+theorem sentCode_addZero_eq : sentCode PeanoMinus.Axiom.addZero = 168987951
+```
+
+```lean
+theorem sentCode_falsum_lt_two_pow {B : ℕ} (hB : 4 ≤ B) :
+    sentCode (⊥ : ArithmeticSentence) < 2 ^ B
+```
+
+```lean
+/-- Concrete non-vacuity witness for `BoundedPASent`: `⊤`, `⊥`, `0 = 0`, and the universally
+quantified Peano axiom `∀ x, x + 0 = x` (`PeanoMinus.Axiom.addZero`) all fit inside small bit
+budgets (`B = 4`, `B = 11`, and `B = 32`). -/
+theorem boundedPASent_nonvacuous_witness :
+    sentCode (⊤ : ArithmeticSentence) < 2 ^ 4 ∧
+    sentCode (⊥ : ArithmeticSentence) < 2 ^ 4 ∧
+    sentCode zeroEqZeroSent < 2 ^ 11 ∧
+    sentCode PeanoMinus.Axiom.addZero < 2 ^ 28 ∧
+    sentCode PeanoMinus.Axiom.addZero < 2 ^ 32
+```
+
+```lean
+/-- 100% computable lossless encoding of `BoundedPASent B` into a `B`-bit working-memory register
+(`BitVec B`). -/
+def encodePASent (B : ℕ) (σ : BoundedPASent B) : BitVec B
+```
+
+```lean
+/-- 100% computable Polish decoder from a `B`-bit working-memory register back to an
+`ArithmeticSentence`. -/
+def decodePASent (B : ℕ) (v : BitVec B) : Option ArithmeticSentence
+```
+
+```lean
+/-- Lossless computable round-trip of `encodePASent` and `decodePASent`. -/
+@[simp] theorem decodePASent_encodePASent (B : ℕ) (σ : BoundedPASent B) :
+    decodePASent B (encodePASent B σ) = some σ.1
+```
+
+```lean
+/-- `encodePASent B` is injective on `BoundedPASent B`. -/
+theorem encodePASent_injective (B : ℕ) : Function.Injective (encodePASent B)
+```
+
+```lean
+/-- 100% computable total decoder from `BitVec B` into `BoundedPASent B`, using `⊥` as default on
+unallocated bit patterns whenever `sentCode ⊥ < 2 ^ B` (`B ≥ 4`). -/
+def decodeBoundedPASent (B : ℕ) (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B)
+    (v : BitVec B) : BoundedPASent B
+```
+
+```lean
+@[simp] theorem decodeBoundedPASent_encodePASent (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (σ : BoundedPASent B) :
+    decodeBoundedPASent B hB (encodePASent B σ) = σ
+```
+
+```lean
+/-- **100% Computable First-Order `𝗣𝗔` Prosthetic Hippocampus Agent (`paProstheticAgent`)**:
+Across arbitrarily many compaction boundaries `T : ℕ`, its internal memory is strictly `BitVec B`
+(`B` bits total), retaining the Polish Gödel digest `encodePASent B σ` while verifying arbitrarily
+large untrusted external Hilbert-DAG certificates `P : PADAGProof` (`dagProofLen P ≫ 2 ^ B`) via
+`checkPADAG`. -/
+def paProstheticAgent (B : ℕ) (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) :
+    ProstheticAgent (BoundedPASent B) PADAGProof B where
+  encode
+```
+
+```lean
+/-- Companion 100% computable rank-bounded `𝗜𝚺₁` Prosthetic Hippocampus agent (`checkISigma1DAG`). -/
+def isigma1ProstheticAgent (B : ℕ) (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) :
+    ProstheticAgent (BoundedPASent B) PADAGProof B where
+  encode
+```
+
+```lean
+@[simp] theorem paProstheticAgent_stateAfter (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (T : ℕ) (σ : BoundedPASent B) :
+    (paProstheticAgent B hB).stateAfter T σ = encodePASent B σ
+```
+
+```lean
+@[simp] theorem paProstheticAgent_decideAt (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (T : ℕ)
+    (σ : BoundedPASent B) (P : PADAGProof) :
+    (paProstheticAgent B hB).decideAt T σ P = checkPADAG P σ.1
+```
+
+```lean
+@[simp] theorem isigma1ProstheticAgent_decideAt (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (T : ℕ)
+    (σ : BoundedPASent B) (P : PADAGProof) :
+    (isigma1ProstheticAgent B hB).decideAt T σ P = checkISigma1DAG P σ.1
+```
+
+```lean
+/-- Standard-model (`ℕ↓[ℒₒᵣ]`) soundness of `checkPADAG`. -/
+theorem checkPADAG_sound_nat {P : PADAGProof} {σ : ArithmeticSentence}
+    (h : checkPADAG P σ = true) : ℕ↓[ℒₒᵣ] ⊧ σ
+```
+
+```lean
+/-- Unconditional first-order `𝗣𝗔` and standard-model soundness of `paProstheticAgent` at any
+compaction horizon `T : ℕ`. -/
+theorem paProstheticAgent_sound {B : ℕ} (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B)
+    {T : ℕ} {σ : BoundedPASent B} {P : PADAGProof}
+    (hAcc : (paProstheticAgent B hB).decideAt T σ P = true) :
+    (𝗣𝗔 ⊢ σ.1) ∧ (ℕ↓[ℒₒᵣ] ⊧ σ.1)
+```
+
+```lean
+/-- Unconditional consistency guard: at every compaction horizon `T : ℕ`, `paProstheticAgent`
+rejects **every** candidate `P : PADAGProof` on `⊥`. -/
+theorem paProstheticAgent_rejects_falsum (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (T : ℕ) (P : PADAGProof) :
+    (paProstheticAgent B hB).decideAt T ⟨⊥, hB⟩ P = false
+```
+
+```lean
+/-- Exact equivalence between acceptance by `paProstheticAgent B hB` over unbounded external
+`PADAGProof` certificates and first-order provability `𝗣𝗔 ⊢ σ.1`, at any compaction horizon `T`. -/
+theorem paProstheticAgent_complete_iff (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (T : ℕ) (σ : BoundedPASent B) :
+    (∃ P : PADAGProof, (paProstheticAgent B hB).decideAt T σ P = true) ↔ (𝗣𝗔 ⊢ σ.1)
+```
+
+```lean
+/-- Soundness and rank-bounded (`bpRank σ.1 ≤ 8`) completeness of `isigma1ProstheticAgent`. -/
+theorem isigma1ProstheticAgent_sound_and_complete (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (T : ℕ) (σ : BoundedPASent B) :
+    (∀ P : PADAGProof, (isigma1ProstheticAgent B hB).decideAt T σ P = true →
+      (paProstheticAgent B hB).decideAt T σ P = true ∧ (𝗜𝚺₁ ⊢ σ.1) ∧ (ℕ↓[ℒₒᵣ] ⊧ σ.1)) ∧
+    (bpRank σ.1 ≤ 8 →
+      ((∃ P : PADAGProof, (isigma1ProstheticAgent B hB).decideAt T σ P = true) ↔ (𝗜𝚺₁ ⊢ σ.1)))
+```
+
+```lean
+/-- **The First-Order `𝗣𝗔` Prosthetic Hippocampus Separation Theorem
+(`pa_prosthetic_hippocampus_theorem`)**:
+For any working-memory budget `B` (`sentCode ⊥ < 2 ^ B`), any larger certificate/instance entropy
+scale `N > B`, and any compaction horizon `T ≥ 1`:
+1. **(a) Standalone `B`-Bit Corruption Lower Bound:** Every standalone `B`-bit compacting agent
+   `A : StandaloneAgent N B T` suffers expected verification error
+   `≥ (1 / 2) * (1 - 2 ^ (B - N))` under a fiber-preserving scratchpad corruption (and if `A` has
+   zero false negatives on honest instances, `A` accepts strictly corrupted certificates on at
+   least `2 ^ N - 2 ^ B` instances);
+2. **(b) Exact Zero Compaction Drift at Arbitrary Horizon `T`:** For every `σ : BoundedPASent B`
+   and every candidate `P : PADAGProof`, `(paProstheticAgent B hB).decideAt T σ P = checkPADAG P σ.1`
+   while retaining strictly `BitVec B` internal memory `(paProstheticAgent B hB).stateAfter T σ`;
+3. **(c) First-Order `𝗣𝗔` Soundness (Zero False Positives Against Adversarial Scratchpads):**
+   Whenever `(paProstheticAgent B hB).decideAt T σ P = true`, both `𝗣𝗔 ⊢ σ.1` and `ℕ↓[ℒₒᵣ] ⊧ σ.1`
+   hold unconditionally, and zero verification error is incurred on any valid/invalid certificate
+   pair `(P_honest, P_bad)`;
+4. **(d) Cut-Free First-Order `𝗣𝗔` Completeness Across Unbounded Proof Lengths:** Over external
+   certificates `P : PADAGProof` (of arbitrarily large `dagProofLen P` far exceeding `2 ^ B`),
+   `(∃ P : PADAGProof, (paProstheticAgent B hB).decideAt T σ P = true) ↔ (𝗣𝗔 ⊢ σ.1)`. -/
+theorem pa_prosthetic_hippocampus_theorem
+    (B N T : ℕ) (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B)
+    (hBN : B < N) (hT : 1 ≤ T) :
+    (∀ A : StandaloneAgent N B T,
+      ∃ corrupt : BitVec N → BitVec N,
+        (∀ x, A.finalState (corrupt x) = A.finalState x) ∧
+        (1 / 2 : ℝ) * (1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ))) ≤ standaloneVerifyError A corrupt ∧
+        ((∀ x, A.decide (A.finalState x) x = true) →
+          2 ^ N - 2 ^ B ≤ (univ.filter fun x : BitVec N =>
+            corrupt x ≠ x ∧ A.decide (A.finalState x) (corrupt x) = true).card)) ∧
+    (∀ (σ : BoundedPASent B) (P : PADAGProof),
+      (paProstheticAgent B hB).decideAt T σ P = checkPADAG P σ.1) ∧
+    (∀ (σ : BoundedPASent B) (P : PADAGProof),
+      (paProstheticAgent B hB).decideAt T σ P = true → (𝗣𝗔 ⊢ σ.1) ∧ (ℕ↓[ℒₒᵣ] ⊧ σ.1)) ∧
+    (∀ (σ : BoundedPASent B) (P_honest P_bad : PADAGProof),
+      checkPADAG P_honest σ.1 = true → checkPADAG P_bad σ.1 = false →
+      (if (paProstheticAgent B hB).decideAt T σ P_honest = false then (1 : ℝ) else 0) +
+      (if (paProstheticAgent B hB).decideAt T σ P_bad = true then (1 : ℝ) else 0) = 0) ∧
+    (∀ (σ : BoundedPASent B),
+      (∃ P : PADAGProof, (paProstheticAgent B hB).decideAt T σ P = true) ↔ (𝗣𝗔 ⊢ σ.1))
+```
+
+```lean
+/-- Minimal 4-record `PADAGProof` witnessing `⊤`. -/
+def dagProofVerum : PADAGProof where
+  terms
+```
+
+```lean
+theorem checkPADAG_dagProofVerum : checkPADAG dagProofVerum ⊤ = true
+```
+
+```lean
+/-- Explicit forged `PADAGProof` whose parse table syntactically claims `⊥` (`tok = 8`, `node = 1`)
+and whose proof step illegally asserts `forms[1]` (`⊥`) under rule `0`. -/
+def dagProofForgedBot : PADAGProof where
+  terms
+```
+
+```lean
+theorem checkPADAG_dagProofForgedBot (σ : ArithmeticSentence) :
+    checkPADAG dagProofForgedBot σ = false
+```
+
+```lean
+/-- Computable `3 * D + 1`-step Hilbert-DAG builder deriving the universally quantified Peano
+Arithmetic axiom `PeanoMinus.Axiom.addZero` (`∀ x, x + 0 = x`) via `paMinusAxioms[9]` followed by
+`D` rounds of `K + MP + MP` Hilbert deduction. -/
+def buildAddZeroChain : ℕ → DAGBuilder × ℕ × ℕ
+  | 0 => ({} : DAGBuilder).derivePAminus 9
+  | D + 1 =>
+    let (B0, s0, f0)
+```
+
+```lean
+/-- Computable `PADAGProof` of `PeanoMinus.Axiom.addZero` (`∀ x, x + 0 = x`) of arbitrarily large
+deduction depth `D` (`3 * D + 1 ≤ dagProofLen (dagProofAddZeroChain D)`). -/
+def dagProofAddZeroChain (D : ℕ) : PADAGProof
+```
+
+```lean
+theorem checkPADAG_dagProofAddZeroChain (D : ℕ) :
+    checkPADAG (dagProofAddZeroChain D) PeanoMinus.Axiom.addZero = true ∧
+    3 * D + 1 ≤ dagProofLen (dagProofAddZeroChain D)
+```
+
+```lean
+/-- **Concrete Non-Vacuous End-to-End First-Order `𝗣𝗔` Separation Witness
+(`pa_prosthetic_concrete_witness`)**:
+At working-memory budget `B = 32` (`BitVec 32`), instance entropy scale `N = 64` (`32 < 64`),
+arbitrary Hilbert-DAG deduction depth `D : ℕ` (including `3 * D + 1 ≫ 2 ^ 64 > 2 ^ 32`), and
+arbitrary compaction horizon `T ≥ 1`:
+1. Every standalone `32`-bit compacting agent `A : StandaloneAgent 64 32 T` suffers expected
+   verification error `≥ (1 / 2) * (1 - 2 ^ (-32))` under a fiber-preserving scratchpad corruption;
+2. The `32`-bit Prosthetic Hippocampus agent `paProstheticAgent 32` retains strictly `BitVec 32`
+   working memory across all `T` compaction cycles, **accepts** the `D`-round Hilbert-DAG proof
+   `dagProofAddZeroChain D` (`3 * D + 1 ≤ dagProofLen (dagProofAddZeroChain D)`) of the
+   universally quantified Peano axiom `PeanoMinus.Axiom.addZero` (`∀ x, x + 0 = x`), witnessing
+   both `𝗣𝗔 ⊢ PeanoMinus.Axiom.addZero` and `ℕ↓[ℒₒᵣ] ⊧ PeanoMinus.Axiom.addZero`;
+3. At compaction `T`, `paProstheticAgent 32` **rejects** the explicit forged certificate
+   `dagProofForgedBot` on both `PeanoMinus.Axiom.addZero` and `⊥`, and **rejects every**
+   `P : PADAGProof` whatsoever on `⊥`. -/
+theorem pa_prosthetic_concrete_witness (D T : ℕ) (hT : 1 ≤ T)
+    (A : StandaloneAgent 64 32 T) :
+    let hB32 : sentCode (⊥ : ArithmeticSentence) < 2 ^ 32
+```
+
+```lean
+/-- An `N`-slot batch of `B`-bit-bounded `ℒₒᵣ`-sentence pairs: in session world `w : BitVec N`,
+slot `i : Fin N` holds the `𝗣𝗔`-provable theorem `pos i` when `w.getLsbD i.val = true` and the
+`𝗣𝗔`-unprovable sentence `neg i` when `w.getLsbD i.val = false`. -/
+structure PASentenceBatch (N B : ℕ) where
+  pos : Fin N → BoundedPASent B
+  neg : Fin N → BoundedPASent B
+  pos_prov : ∀ i : Fin N, 𝗣𝗔 ⊢ (pos i).1
+  neg_unprov : ∀ i : Fin N, ¬ (𝗣𝗔 ⊢ (neg i).1)
+```
+
+```lean
+/-- Sentence at slot `i : Fin N` in batch world `w : BitVec N`. -/
+def PASentenceBatch.sentAt {N B : ℕ} (batch : PASentenceBatch N B)
+    (w : BitVec N) (i : Fin N) : BoundedPASent B
+```
+
+```lean
+@[simp] theorem PASentenceBatch.provable_sentAt_iff {N B : ℕ} (batch : PASentenceBatch N B)
+    (w : BitVec N) (i : Fin N) :
+    (𝗣𝗔 ⊢ (batch.sentAt w i).1) ↔ w.getLsbD i.val = true
+```
+
+```lean
+/-- **Model 1 (`SummaryOnlyPAAgent N B T`)**: Pure `B`-bit context compaction across `T` boundaries
+with **no** external `PADAGProof` certificate tape. -/
+structure SummaryOnlyPAAgent (N B T : ℕ) where
+  finalState : BitVec N → CompactingMemory N B T
+  decide : CompactingMemory N B T → Fin N → Bool
+```
+
+```lean
+/-- `A` commits a `𝗣𝗔` soundness violation on world `w` if it accepts an unprovable slot
+`¬ (𝗣𝗔 ⊢ (batch.sentAt w i).1)`. -/
+def HasPASoundnessError {N B T : ℕ} (batch : PASentenceBatch N B)
+    (A : SummaryOnlyPAAgent N B T) (w : BitVec N) : Prop
+```
+
+```lean
+/-- `A` commits a `𝗣𝗔` completeness failure on world `w` if it rejects a provable theorem slot
+`𝗣𝗔 ⊢ (batch.sentAt w i).1`. -/
+def HasPACompletenessError {N B T : ℕ} (batch : PASentenceBatch N B)
+    (A : SummaryOnlyPAAgent N B T) (w : BitVec N) : Prop
+```
+
+```lean
+/-- `A` fails `𝗣𝗔`-faithful retention on world `w` if it incurs either a `𝗣𝗔` soundness violation
+or a `𝗣𝗔` completeness failure on `batch.sentAt w`. -/
+def HasPABatchError {N B T : ℕ} (batch : PASentenceBatch N B)
+    (A : SummaryOnlyPAAgent N B T) (w : BitVec N) : Prop
+```
+
+```lean
+/-- Expected `𝗣𝗔`-batch error of `SummaryOnlyPAAgent` under uniform `w : BitVec N`. -/
+noncomputable def summaryOnlyPAUniformError {N B T : ℕ}
+    (batch : PASentenceBatch N B) (A : SummaryOnlyPAAgent N B T) : ℝ
+```
+
+```lean
+/-- Expected `𝗣𝗔`-batch error under a `50/50` mixture of `w` and fiber-preserving perturbation
+`corrupt w` under uniform `w : BitVec N`. -/
+noncomputable def summaryOnlyPAPerturbError {N B T : ℕ}
+    (batch : PASentenceBatch N B) (A : SummaryOnlyPAAgent N B T)
+    (corrupt : BitVec N → BitVec N) : ℝ
+```
+
+```lean
+theorem not_hasPABatchError_iff {N B T : ℕ} (batch : PASentenceBatch N B)
+    (A : SummaryOnlyPAAgent N B T) (w : BitVec N) :
+    ¬ HasPABatchError batch A w ↔
+      ∀ i : Fin N, A.decide (A.finalState w) i = w.getLsbD i.val
+```
+
+```lean
+/-- **Sharpness at `T = 0` (`summaryOnly_zero_compactions_exact`)**:
+With zero compactions (`T = 0`), a summary-only agent retains all `N` bits and achieves exact `0`
+`𝗣𝗔` soundness and completeness error across all `2 ^ N` worlds. -/
+theorem summaryOnly_zero_compactions_exact {N B : ℕ} (batch : PASentenceBatch N B) :
+    let A : SummaryOnlyPAAgent N B 0
+```
+
+```lean
+/-- **Model 1 Impossibility (`summaryOnly_pa_impossibility`)**:
+For any `PASentenceBatch N B` with `B < N` and any `T ≥ 1` compaction boundaries, every `B`-bit
+summary-only agent `A : SummaryOnlyPAAgent N B T` (without external proof certificates):
+1. Commits a strict `𝗣𝗔` soundness or completeness error on at least `2 ^ N - 2 ^ B` worlds;
+2. If `𝗣𝗔`-sound (`∀ w, ¬ HasPASoundnessError batch A w`), forgets provable `𝗣𝗔` theorems
+   (`HasPACompletenessError`) on at least `2 ^ N - 2 ^ B` worlds;
+3. If `𝗣𝗔`-complete (`∀ w, ¬ HasPACompletenessError batch A w`), hallucinates unprovable sentences
+   as `𝗣𝗔` theorems (`HasPASoundnessError`) on at least `2 ^ N - 2 ^ B` worlds;
+4. Incurs uniform expected `𝗣𝗔`-batch error `≥ 1 - 2 ^ (B - N)`;
+5. Faces a fiber-preserving session perturbation `corrupt : BitVec N → BitVec N` deranging at
+   least `2 ^ N - 2 ^ B` worlds on which expected `50/50` `𝗣𝗔`-batch error is
+   `≥ (1 / 2) * (1 - 2 ^ (B - N))`. -/
+theorem summaryOnly_pa_impossibility {N B T : ℕ} (batch : PASentenceBatch N B)
+    (hBN : B < N) (hT : 1 ≤ T) (A : SummaryOnlyPAAgent N B T) :
+    2 ^ N - 2 ^ B ≤ (univ.filter fun w : BitVec N => HasPABatchError batch A w).card ∧
+    ((∀ w, ¬ HasPASoundnessError batch A w) →
+      2 ^ N - 2 ^ B ≤ (univ.filter fun w : BitVec N => HasPACompletenessError batch A w).card) ∧
+    ((∀ w, ¬ HasPACompletenessError batch A w) →
+      2 ^ N - 2 ^ B ≤ (univ.filter fun w : BitVec N => HasPASoundnessError batch A w).card) ∧
+    1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ)) ≤ summaryOnlyPAUniformError batch A ∧
+    (∃ corrupt : BitVec N → BitVec N,
+      (∀ w, A.finalState (corrupt w) = A.finalState w) ∧
+      2 ^ N - 2 ^ B ≤ (univ.filter fun w : BitVec N => corrupt w ≠ w).card ∧
+      (1 / 2 : ℝ) * (1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ))) ≤
+        summaryOnlyPAPerturbError batch A corrupt)
+```
+
+```lean
+/-- **Model 2A (`uncheckedScratchpadPAAgent B hB`)**: Retains the `B`-bit sentence digest across `T`
+compactions via `encodePASent B` / `decodeBoundedPASent B hB`, and reads an untrusted external
+scratchpad entry `(claimedProv : Bool, P : PADAGProof)` **without** running `checkPADAG`. -/
+def uncheckedScratchpadPAAgent (B : ℕ) (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) :
+    ProstheticAgent (BoundedPASent B) (Bool × PADAGProof) B where
+  encode
+```
+
+```lean
+@[simp] theorem uncheckedScratchpadPAAgent_decideAt (B : ℕ)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B) (T : ℕ)
+    (σ : BoundedPASent B) (entry : Bool × PADAGProof) :
+    (uncheckedScratchpadPAAgent B hB).decideAt T σ entry = entry.1
+```
+
+```lean
+/-- **Apples-to-Apples Shared-Domain `𝗣𝗔` Batch Separation Theorem
+(`pa_batch_compaction_vs_prosthetic_separation`)**:
+On **any** `PASentenceBatch N B` (`B < N`, `sentCode ⊥ < 2 ^ B`) and **any** compaction horizon
+`T ≥ 1`, under the **identical `𝗣𝗔`-soundness & `𝗣𝗔`-completeness metric**:
+1. **Model 1 (`SummaryOnlyPAAgent N B T` Fails):** Every `B`-bit summary-only agent without external
+   proof certificates commits a `𝗣𝗔` soundness or completeness error on `≥ 2 ^ N - 2 ^ B` worlds
+   (forgetting theorems on `≥ 2 ^ N - 2 ^ B` worlds if sound, hallucinating unprovable claims on
+   `≥ 2 ^ N - 2 ^ B` worlds if complete), with uniform expected error `≥ 1 - 2 ^ (B - N)` and
+   fiber-preserving perturbation error `≥ (1 / 2) * (1 - 2 ^ (B - N))`;
+2. **Model 2A (`uncheckedScratchpadPAAgent` Soundness Collapse):** Without a sound verifier, forged
+   scratchpad entry `(true, dagProofForgedBot)` causes `100%` soundness failure (`accepts` while
+   `¬ (𝗣𝗔 ⊢ ·)`) on every unprovable slot `(batch.neg i)`;
+3. **Model 2B (`paProstheticAgent B hB` Exact Zero Soundness & Completeness Error):** Retaining
+   strictly `BitVec B` working memory per query and verifying external `PADAGProof` certificates via
+   `checkPADAG`, `paProstheticAgent B hB` achieves:
+   - **Zero `𝗣𝗔` soundness violations** across all `2 ^ N` worlds against **every** adversarial
+     certificate table `π_adv : Fin N → PADAGProof` (`decideAt = true → 𝗣𝗔 ⊢ · ∧ ℕ↓[ℒₒᵣ] ⊧ ·`);
+   - **Exact `0` `𝗣𝗔` soundness and completeness error across all `2 ^ N` worlds**: there exists an
+     external certificate table `π_honest : Fin N → PADAGProof` such that for all `w : BitVec N`,
+     all `i : Fin N`, and all corrupt fallbacks `π_adv : Fin N → PADAGProof` on unprovable slots,
+     `(paProstheticAgent B hB).decideAt T (batch.sentAt w i)
+        (if w.getLsbD i.val then π_honest i else π_adv i) = true ↔ (𝗣𝗔 ⊢ (batch.sentAt w i).1)`. -/
+theorem pa_batch_compaction_vs_prosthetic_separation
+    {N B T : ℕ} (batch : PASentenceBatch N B)
+    (hB : sentCode (⊥ : ArithmeticSentence) < 2 ^ B)
+    (hBN : B < N) (hT : 1 ≤ T) :
+    (∀ A : SummaryOnlyPAAgent N B T,
+      2 ^ N - 2 ^ B ≤ (univ.filter fun w : BitVec N => HasPABatchError batch A w).card ∧
+      1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ)) ≤ summaryOnlyPAUniformError batch A ∧
+      ∃ corrupt : BitVec N → BitVec N,
+        (∀ w, A.finalState (corrupt w) = A.finalState w) ∧
+        (1 / 2 : ℝ) * (1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ))) ≤
+          summaryOnlyPAPerturbError batch A corrupt) ∧
+    (∀ i : Fin N,
+      (uncheckedScratchpadPAAgent B hB).decideAt T (batch.neg i) (true, dagProofForgedBot) = true ∧
+      ¬ (𝗣𝗔 ⊢ (batch.neg i).1)) ∧
+    (∀ (w : BitVec N) (i : Fin N) (π_adv : Fin N → PADAGProof),
+      (paProstheticAgent B hB).decideAt T (batch.sentAt w i) (π_adv i) = true →
+      (𝗣𝗔 ⊢ (batch.sentAt w i).1) ∧ (ℕ↓[ℒₒᵣ] ⊧ (batch.sentAt w i).1)) ∧
+    (∃ π_honest : Fin N → PADAGProof,
+      ∀ (w : BitVec N) (i : Fin N) (π_adv : Fin N → PADAGProof),
+        ((paProstheticAgent B hB).decideAt T (batch.sentAt w i)
+          (if w.getLsbD i.val then π_honest i else π_adv i) = true ↔
+            (𝗣𝗔 ⊢ (batch.sentAt w i).1)))
+```
+
+```lean
+/-- Concrete `64`-slot `PASentenceBatch 64 32` pairing `PeanoMinus.Axiom.addZero` (`∀ x, x + 0 = x`)
+against `⊥` inside `B = 32` bits of working memory. -/
+def addZeroPABatch64 : PASentenceBatch 64 32 where
+  pos
+```
+
+```lean
+/-- **Concrete Shared-Domain Separation at `B = 32, N = 64` with Unbounded Proof Depth `D`
+(`pa_batch_separation_concrete_32_64`)**:
+Evaluated on `addZeroPABatch64` (`2 ^ 64` theorem-batch worlds, `32`-bit working memory) at any
+compaction horizon `T ≥ 1` and deduction depth `D : ℕ`:
+- Every `32`-bit summary-only agent fails `𝗣𝗔`-provability on `≥ 2 ^ 64 - 2 ^ 32` worlds (expected
+  error `≥ (1 / 2) * (1 - 2 ^ (-32))` under fiber-preserving perturbation);
+- `uncheckedScratchpadPAAgent 32` suffers `100%` soundness failure (`accepts ⊥`) on
+  `(true, dagProofForgedBot)`;
+- `paProstheticAgent 32` coupled to `π_honest := fun _ => dagProofAddZeroChain D`
+  (`3 * D + 1 ≤ dagProofLen`) achieves **exact `0` `𝗣𝗔` soundness and completeness error across
+  all `2 ^ 64` worlds** against every adversarial `π_adv : Fin 64 → PADAGProof`. -/
+theorem pa_batch_separation_concrete_32_64 (D T : ℕ) (hT : 1 ≤ T)
+    (A : SummaryOnlyPAAgent 64 32 T) :
+    let hB32 : sentCode (⊥ : ArithmeticSentence) < 2 ^ 32
+```
+
+```lean
+/-- Closed binary-numeral reflexivity sentence `bnum k = bnum k` in `ℒₒᵣ`. -/
+def bnumReflSent (k : ℕ) : ArithmeticSentence
+```
+
+```lean
+/-- Closed binary-numeral off-by-one sentence `bnum k = bnum (k + 1)` in `ℒₒᵣ`. -/
+def bnumSuccNeSent (k : ℕ) : ArithmeticSentence
+```
+
+```lean
+theorem bnumReflSent_injective : Function.Injective bnumReflSent
+```
+
+```lean
+theorem bnumSuccNeSent_injective : Function.Injective bnumSuccNeSent
+```
+
+```lean
+theorem bnumReflSent_provable (k : ℕ) : 𝗣𝗔 ⊢ bnumReflSent k
+```
+
+```lean
+theorem bnumSuccNeSent_unprovable (k : ℕ) : ¬ (𝗣𝗔 ⊢ bnumSuccNeSent k)
+```
+
+```lean
+/-- Concrete `2,048`-slot `PASentenceBatch 2048 700` (`B = 700 < N = 2048`) whose `2,048` positive
+theorems `bnum i = bnum i` and `2,048` negative sentences `bnum i = bnum (i + 1)` are **all
+pairwise syntactically distinct** yet every single sentence fits inside `BoundedPASent 700` via
+`O(log₂ i)` binary numerals. -/
+def distinctEqPABatch : PASentenceBatch 2048 700 where
+  pos
+```
+
+```lean
+/-- **Pairwise-Distinct Binary-Numeral Shared-Domain Separation (`B = 700, N = 2048`)**:
+Across `2,048` pairwise syntactically distinct arithmetic equations (`2 ^ 2048` batch worlds) at
+`B = 700` bits of working memory and any compaction horizon `T ≥ 1`, every `700`-bit summary-only
+agent fails `𝗣𝗔`-provability on at least `2 ^ 2048 - 2 ^ 700` worlds, whereas `paProstheticAgent 700`
+achieves exact `0` `𝗣𝗔` soundness and completeness error across all `2 ^ 2048` worlds. -/
+theorem pa_batch_separation_distinct_equations (T : ℕ) (hT : 1 ≤ T) :
+    let hB700 : sentCode (⊥ : ArithmeticSentence) < 2 ^ 700
+```
+
+
+## `SOA/Agency/Compaction/ProstheticHippocampus.lean`
+
+```lean
+/-- Marginal PMF identity: `(XY.map Prod.fst).pmf a = fstMarginal XY a`. -/
+theorem map_fst_pmf {α β : Type*} [Fintype α] [Fintype β] [DecidableEq α]
+    (XY : Bounded.Dist (α × β)) (a : α) :
+    (XY.map Prod.fst).pmf a = fstMarginal XY a
+```
+
+```lean
+/-- Marginal PMF identity for second coordinate under deterministic compaction of the first. -/
+theorem sndMarginal_map_fst {H M Y : Type*} [Fintype H] [Fintype M] [Fintype Y]
+    [DecidableEq M] [DecidableEq Y]
+    (HY : Bounded.Dist (H × Y)) (compact : H → M) (y : Y) :
+    sndMarginal (HY.map fun hy => (compact hy.1, hy.2)) y = sndMarginal HY y
+```
+
+```lean
+/-- Shannon entropy of any distribution on a finite nonempty type `α` is at most `log₂ |α|`. -/
+theorem shannonEntropy_le_logb_card {α : Type*} [Fintype α] [Nonempty α] (X : Bounded.Dist α) :
+    shannonEntropy X ≤ Real.logb 2 (Fintype.card α)
+```
+
+```lean
+/-- Any distribution over `BitVec B` has Shannon entropy at most `B` bits. -/
+theorem shannonEntropy_bitVec_le {B : ℕ} (M : Bounded.Dist (BitVec B)) :
+    shannonEntropy M ≤ (B : ℝ)
+```
+
+```lean
+/-- Mutual information is bounded above by the Shannon entropy of the first marginal:
+`I(X; Y) ≤ H(X)`. -/
+theorem mutualInfo2_le_shannonEntropy_fst {α β : Type*} [Fintype α] [Fintype β] [DecidableEq α]
+    (XY : Bounded.Dist (α × β)) :
+    mutualInfo2 XY ≤ shannonEntropy (XY.map Prod.fst)
+```
+
+```lean
+/-- Mutual information through a `B`-bit bottleneck is bounded by `B` bits. -/
+theorem mutualInfo2_bitVec_le {B : ℕ} {Y : Type*} [Fintype Y] (MY : Bounded.Dist (BitVec B × Y)) :
+    mutualInfo2 MY ≤ (B : ℝ)
+```
+
+```lean
+/-- Expected base-2 log-loss regret of a compacted predictor `q : BitVec B → Y → ℝ` relative to
+the Bayes-optimal uncompacted conditional distribution `P(y | h) = HY.pmf (h, y) / P_H(h)`. -/
+noncomputable def compactionLogRegret {H Y : Type*} [Fintype H] [Fintype Y] {B : ℕ}
+    (HY : Bounded.Dist (H × Y)) (compact : H → BitVec B) (q : BitVec B → Y → ℝ) : ℝ
+```
+
+```lean
+/-- **Quantitative Information-Theoretic Compaction Regret
+(`bounded_compaction_log_loss_ge_info_gap`)**:
+For any joint distribution `HY : Bounded.Dist (H × Y)` and any deterministic `B`-bit compaction
+`compact : H → BitVec B`, every compacted probabilistic predictor `q : BitVec B → Y → ℝ`
+(`q ≥ 0`, `∑_y q m y ≤ 1`, positive on support) incurs expected base-2 log-loss regret at least
+`mutualInfo2 HY - B` (strictly positive whenever `mutualInfo2 HY > B`). -/
+theorem bounded_compaction_log_loss_ge_info_gap {H Y : Type*} [Fintype H] [Fintype Y]
+    [DecidableEq Y] {B : ℕ} (HY : Bounded.Dist (H × Y)) (compact : H → BitVec B)
+    (q : BitVec B → Y → ℝ)
+    (hq0 : ∀ m y, 0 ≤ q m y) (hq1 : ∀ m, ∑ y : Y, q m y ≤ 1)
+    (hqpos : ∀ h y, 0 < HY.pmf (h, y) → 0 < q (compact h) y) :
+    mutualInfo2 HY - (B : ℝ) ≤ compactionLogRegret HY compact q
+```
+
+```lean
+/-- Optimal uncompacted expected utility on a finite prediction-decision game `(HY, u)`. -/
+noncomputable def fullBayesValue {H Y Act : Type*} [Fintype H] [Fintype Y]
+    [Fintype Act] [Nonempty Act] (HY : Bounded.Dist (H × Y)) (u : Y → Act → ℝ) : ℝ
+```
+
+```lean
+/-- Expected utility achieved by a `B`-bit compacted policy `(compact, dec)`. -/
+noncomputable def compactedValue {H Y Act : Type*} [Fintype H] [Fintype Y] {B : ℕ}
+    (HY : Bounded.Dist (H × Y)) (u : Y → Act → ℝ) (compact : H → BitVec B) (dec : BitVec B → Act) :
+    ℝ
+```
+
+```lean
+/-- Bayes decision regret incurred by a `B`-bit compacted policy `(compact, dec)`. -/
+noncomputable def compactionRegret {H Y Act : Type*} [Fintype H] [Fintype Y]
+    [Fintype Act] [Nonempty Act] {B : ℕ}
+    (HY : Bounded.Dist (H × Y)) (u : Y → Act → ℝ) (compact : H → BitVec B) (dec : BitVec B → Act) :
+    ℝ
+```
+
+```lean
+/-- Action `a` is Bayes-optimal for history `h` in decision game `(HY, u)`. -/
+def IsBayesOptFor {H Y Act : Type*} [Fintype H] [Fintype Y] [Fintype Act] [Nonempty Act]
+    (HY : Bounded.Dist (H × Y)) (u : Y → Act → ℝ) (h : H) (a : Act) : Prop
+```
+
+```lean
+/-- **Discrete Compaction Regret Lower Bound (`bounded_compaction_positive_loss`)**:
+Whenever a subset `S` of more than `2^B` histories has pairwise incompatible Bayes-optimal
+actions (no single action is simultaneously optimal for two distinct histories in `S`), **every**
+deterministic `B`-bit compaction `compact : H → BitVec B` and decoder `dec : BitVec B → Act`
+suffers strictly positive Bayes decision regret compared to uncompacted history. -/
+theorem bounded_compaction_positive_loss {H Y Act : Type*}
+    [Fintype H] [Fintype Y] [Fintype Act] [Nonempty Act] {B : ℕ}
+    (HY : Bounded.Dist (H × Y)) (u : Y → Act → ℝ)
+    (S : Finset H) (hLarge : 2 ^ B < S.card)
+    (hIncomp : ∀ h₁ ∈ S, ∀ h₂ ∈ S, h₁ ≠ h₂ →
+      ∀ a : Act, ¬ (IsBayesOptFor HY u h₁ a ∧ IsBayesOptFor HY u h₂ a))
+    (compact : H → BitVec B) (dec : BitVec B → Act) :
+    0 < compactionRegret HY u compact dec
+```
+
+```lean
+/-- **Inhabited Witness for Compaction Regret (`bounded_compaction_concrete_witness`)**:
+On `H = Y = Fin 4` with uniform diagonal joint distribution `HY` (`mutualInfo2 HY = 2 > 1 = B`),
+every 1-bit compaction suffers strictly positive Bayes decision regret on 0-1 prediction AND at
+least `1` full bit of expected log-loss regret. -/
+theorem bounded_compaction_concrete_witness :
+    let HY : Bounded.Dist (Fin 4 × Fin 4)
+```
+
+```lean
+/-- Self₁'s quadratic utility for state `θ ∈ Fin 4` and action `a : ℝ`. -/
+def self1Util (θ : Fin 4) (a : ℝ) : ℝ
+```
+
+```lean
+/-- Self₂'s drifted continuation utility with bias shift `δ`. -/
+def self2Util (δ : ℝ) (θ : Fin 4) (a : ℝ) : ℝ
+```
+
+```lean
+/-- Fiber of states mapped to message `w` by compaction summary `m`. -/
+def msgFiber {Msg : Type*} [DecidableEq Msg] (m : Fin 4 → Msg) (w : Msg) : Finset (Fin 4)
+```
+
+```lean
+/-- Arithmetic mean of a subset `F ⊆ Fin 4`. -/
+noncomputable def fiberMean (F : Finset (Fin 4)) : ℝ
+```
+
+```lean
+/-- Self₂ sequential rationality: upon receiving any on-path summary `m θ₀`, `act (m θ₀)`
+maximizes expected `self2Util δ` over the uniform posterior on `msgFiber m (m θ₀)`. -/
+def Self2BestResponse {Msg : Type*} [DecidableEq Msg]
+    (δ : ℝ) (m : Fin 4 → Msg) (act : Msg → ℝ) : Prop
+```
+
+```lean
+/-- Self₁ incentive compatibility: at every state `θ`, Self₁ weakly prefers its assigned summary
+`m θ` over deviating to any other on-path summary `m θ'`. -/
+def Self1IC {Msg : Type*} (m : Fin 4 → Msg) (act : Msg → ℝ) : Prop
+```
+
+```lean
+/-- Unique best response of Self₂ on any on-path message fiber: conditional mean plus drift `δ`. -/
+theorem self2BestResponse_eq_mean_add_drift {Msg : Type*} [DecidableEq Msg]
+    {δ : ℝ} {m : Fin 4 → Msg} {act : Msg → ℝ}
+    (hBR : Self2BestResponse δ m act) (θ₀ : Fin 4) :
+    act (m θ₀) = fiberMean (msgFiber m (m θ₀)) + δ
+```
+
+```lean
+/-- **Intrapersonal Strategic Self-Distortion (`compaction_cheap_talk_babbling_under_drift`)**:
+In the 2-stage intrapersonal compaction game on `Fin 4` with continuation bias shift `δ > 1`:
+1. **Babbling Collapse:** No outcome-informative deterministic summary is incentive-compatible;
+   every equilibrium collapses to the constant babbling action `act (m θ) = 3 / 2 + δ`;
+2. **Strictly Positive Ex-Ante Self-Regret:** Babbling yields Self₁ expected utility
+   `-(5 / 4 + δ ^ 2)`, incurring exact ex-ante self-regret `5 / 4 > 0` compared to full truthful
+   transmission (`-(δ ^ 2)`). -/
+theorem compaction_cheap_talk_babbling_under_drift {Msg : Type*} [DecidableEq Msg]
+    {δ : ℝ} (hδ : 1 < δ) (m : Fin 4 → Msg) (act : Msg → ℝ)
+    (hBR : Self2BestResponse δ m act) (hIC : Self1IC m act) :
+    (∀ θ : Fin 4, act (m θ) = 3 / 2 + δ) ∧
+    ((1 / 4 : ℝ) * ∑ θ : Fin 4, self1Util θ ((θ.val : ℝ) + δ)) -
+      ((1 / 4 : ℝ) * ∑ θ : Fin 4, self1Util θ (act (m θ))) = 5 / 4
+```
+
+```lean
+/-- **Sharpness at the Threshold `δ = 1` (`compaction_cheap_talk_informative_at_threshold`)**:
+When `0 ≤ δ ≤ 1`, the 2-cell compaction `{0, 1, 2} | {3}` IS an outcome-informative
+incentive-compatible equilibrium whose Self₁ expected utility strictly exceeds babbling by
+`3 / 4`. -/
+theorem compaction_cheap_talk_informative_at_threshold {δ : ℝ} (h0 : 0 ≤ δ) (h1 : δ ≤ 1) :
+    let m : Fin 4 → Bool
+```
+
+```lean
+/-- Bayesian posterior update of prior `π` by nonnegative likelihood `L` with positive
+normalizing constant `Z = ∑ θ, π(θ) * L(θ)`. -/
+noncomputable def bayesUpdate {Θ : Type*} [Fintype Θ] (π : Bounded.Dist Θ) (L : Θ → ℝ)
+    (hL : ∀ θ, 0 ≤ L θ) (hZ : 0 < ∑ θ, π.pmf θ * L θ) : Bounded.Dist Θ where
+  pmf θ
+```
+
+```lean
+/-- Log-odds / likelihood-ratio branch merge (`P₁(θ) * P₂(θ) / π(θ)`, normalized) combining two
+parallel branch posteriors `P₁, P₂` formed from a shared full-support prior `π`. -/
+noncomputable def logPoolMerge {Θ : Type*} [Fintype Θ] (π P₁ P₂ : Bounded.Dist Θ)
+    (hπ : ∀ θ, 0 < π.pmf θ) (hZ : 0 < ∑ θ, P₁.pmf θ * P₂.pmf θ / π.pmf θ) : Bounded.Dist Θ where
+  pmf θ
+```
+
+```lean
+/-- Naive linear posterior mixture `(P₁ + P₂) / 2`. -/
+noncomputable def linearMix {Θ : Type*} [Fintype Θ] (P₁ P₂ : Bounded.Dist Θ) : Bounded.Dist Θ where
+  pmf θ
+```
+
+```lean
+/-- **Fork-Join Merge Commutativity, Associativity, & Exactness
+(`fork_join_bayes_pool_commutes`)**:
+For conditionally independent branch likelihoods `L₁, L₂, L₃` (`P(o₁, o₂ | θ) = L₁ θ * L₂ θ`)
+and a full-support prior `π`:
+1. `logPoolMerge` of the two branch posteriors equals the exact joint Bayesian update
+   `bayesUpdate π (L₁ * L₂)`;
+2. Sequential Bayesian updates commute and agree identically with `logPoolMerge`;
+3. `logPoolMerge` is commutative (`P₁ ⊕ P₂ = P₂ ⊕ P₁`);
+4. `logPoolMerge` is associative (`(P₁ ⊕ P₂) ⊕ P₃ = P₁ ⊕ (P₂ ⊕ P₃)`). -/
+theorem fork_join_bayes_pool_commutes {Θ : Type*} [Fintype Θ]
+    (π : Bounded.Dist Θ) (hπ : ∀ θ, 0 < π.pmf θ)
+    (L₁ L₂ L₃ : Θ → ℝ)
+    (hL₁ : ∀ θ, 0 ≤ L₁ θ) (hL₂ : ∀ θ, 0 ≤ L₂ θ) (hL₃ : ∀ θ, 0 ≤ L₃ θ)
+    (hZ₁ : 0 < ∑ θ, π.pmf θ * L₁ θ)
+    (hZ₂ : 0 < ∑ θ, π.pmf θ * L₂ θ)
+    (hZ₃ : 0 < ∑ θ, π.pmf θ * L₃ θ)
+    (hZ₁₂ : 0 < ∑ θ, π.pmf θ * (L₁ θ * L₂ θ))
+    (hZ₂₃ : 0 < ∑ θ, π.pmf θ * (L₂ θ * L₃ θ))
+    (hZ₁₂₃ : 0 < ∑ θ, π.pmf θ * (L₁ θ * L₂ θ * L₃ θ)) :
+    let P₁
+```
+
+```lean
+/-- **Diachronic Coherence / No Dutch Book Under Exact Bayesian Fork-Join Pooling
+(`bayes_pool_no_dutch_book`)**:
+If an agent updates on conditionally independent branch observations `(o₁, o₂)` by exact
+likelihood-ratio pooling (`bayesUpdate π (L₁ o₁ * L₂ o₂)`), then every combination of a fair
+`t = 0` bet (`J.expect bet0 = 0`) and fair `t = 1` post-merge bets has exact `t = 0` expected
+net payout `0` — ruling out any sure-loss Dutch book. -/
+theorem bayes_pool_no_dutch_book {Θ O₁ O₂ : Type*} [Fintype Θ] [Fintype O₁] [Fintype O₂]
+    (π : Bounded.Dist Θ) (L₁ : O₁ → Θ → ℝ) (L₂ : O₂ → Θ → ℝ)
+    (hL₁_nonneg : ∀ o₁ θ, 0 ≤ L₁ o₁ θ) (hL₂_nonneg : ∀ o₂ θ, 0 ≤ L₂ o₂ θ)
+    (hL₁_sum : ∀ θ, ∑ o₁, L₁ o₁ θ = 1) (hL₂_sum : ∀ θ, ∑ o₂, L₂ o₂ θ = 1)
+    (bet0 : Θ × O₁ × O₂ → ℝ) (bet1 : O₁ → O₂ → Θ → ℝ)
+    (hFair0 : ∑ p : Θ × O₁ × O₂, (π.pmf p.1 * L₁ p.2.1 p.1 * L₂ p.2.2 p.1) * bet0 p = 0)
+    (hFair1 : ∀ o₁ o₂, (hZ : 0 < ∑ θ, π.pmf θ * (L₁ o₁ θ * L₂ o₂ θ)) →
+      (bayesUpdate π (fun θ => L₁ o₁ θ * L₂ o₂ θ)
+        (fun θ => mul_nonneg (hL₁_nonneg o₁ θ) (hL₂_nonneg o₂ θ)) hZ).expect (bet1 o₁ o₂) = 0) :
+    (∑ p : Θ × O₁ × O₂,
+      (π.pmf p.1 * L₁ p.2.1 p.1 * L₂ p.2.2 p.1) * (bet0 p + bet1 p.2.1 p.2.2 p.1)) = 0 ∧
+    ¬ (∀ p : Θ × O₁ × O₂, bet0 p + bet1 p.2.1 p.2.2 p.1 < 0)
+```
+
+```lean
+/-- **Naive Linear Mixture Fails Coherence & Admits a Concrete Sure-Loss Dutch Book
+(`naive_linear_merge_incoherent_dutch_book`)**:
+On `Θ = Bool` with uniform prior `1/2` and two conditionally independent binary sensors of
+accuracy `3/4`:
+1. Given `(o₁, o₂) = (true, true)`, exact `logPoolMerge` assigns `9/10` to `θ = true`, whereas
+   naive `linearMix P₁ P₂` stays stuck at `3/4 ≠ 9/10`;
+2. An explicit dynamic book `(bet0, bet1)` that has exact expectation `0` at `t = 0` under the
+   joint model `J` AND exact expectation `0` at `t = 1` under the linear-mixed posterior
+   `linearMix P₁ P₂` inflicts a **guaranteed strict loss of `-3 / 64 < 0` in every world
+   `(θ, o₁, o₂) ∈ Bool × Bool × Bool`**. -/
+theorem naive_linear_merge_incoherent_dutch_book :
+    let π : Bounded.Dist Bool
+```
+
+```lean
+/-- Every finite set `F` of cardinality at least `2` admits a fixed-point-free permutation
+(derangement) supported on `F`. -/
+theorem exists_derangement_of_two_le_card {α : Type*} [DecidableEq α]
+    (F : Finset α) (hcard : 2 ≤ F.card) :
+    ∃ σ : α → α,
+      (∀ x ∈ F, σ x ∈ F) ∧
+      (∀ x ∈ F, σ x ≠ x) ∧
+      Function.Bijective σ
+```
+
+```lean
+/-- Working memory type after `T` compaction boundaries: uncompacted `BitVec N` at `T = 0`, and
+`B`-bit compacted memory `BitVec B` after any `T ≥ 1` compaction boundaries. -/
+def CompactingMemory (N B : ℕ) : ℕ → Type
+  | 0 => BitVec N
+  | _ + 1 => BitVec B
+```
+
+```lean
+/-- A standalone agent executing across `T` compaction boundaries on `N`-bit instances with `B`-bit
+compacted memory and no external sound verifier (only an untrusted external scratchpad). -/
+structure StandaloneAgent (N B T : ℕ) where
+  /-- State retained after `T` compaction boundaries. -/
+  finalState : BitVec N → CompactingMemory N B T
+  /-- Decision procedure testing an untrusted candidate `BitVec N` using retained memory. -/
+  decide : CompactingMemory N B T → BitVec N → Bool
+```
+
+```lean
+/-- Build a multi-cycle standalone `B`-bit agent from an initial compaction `initCompact` followed
+by `T'` successive `B`-bit recompaction boundaries. -/
+def StandaloneAgent.ofCycles {N B : ℕ} :
+    ∀ {T' : ℕ}, (BitVec N → BitVec B) → (Fin T' → BitVec B → BitVec B) →
+      (BitVec B → BitVec N → Bool) → StandaloneAgent N B (T' + 1)
+  | 0, init, _, dec => ⟨init, dec⟩
+  | _ + 1, init, recomp, dec =>
+    let prev
+```
+
+```lean
+/-- Expected verification error of a standalone agent against an untrusted scratchpad that
+supplies the true instance `x` with probability `1 / 2` and a corrupted candidate `corrupt x`
+with probability `1 / 2` (under uniform `x : BitVec N`). -/
+noncomputable def standaloneVerifyError {N B T : ℕ} (A : StandaloneAgent N B T)
+    (corrupt : BitVec N → BitVec N) : ℝ
+```
+
+```lean
+/-- **Sharpness at `T = 0` (`standalone_zero_compactions_exact`)**:
+With zero compaction boundaries (`T = 0`), a standalone agent retains full `N`-bit memory and
+achieves exact `0` verification error against every scratchpad corruption strategy. -/
+theorem standalone_zero_compactions_exact (N B : ℕ) :
+    let A : StandaloneAgent N B 0
+```
+
+```lean
+/-- **Part A — Standalone `B`-Bit Impossibility (`standalone_bounded_agent_impossibility`)**:
+For any `B < N` and any `T ≥ 1` compaction boundaries, every standalone `B`-bit agent `A` faces a
+fiber-preserving scratchpad corruption `corrupt : BitVec N → BitVec N` such that:
+1. `standaloneVerifyError A corrupt ≥ (1 / 2) * (1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ)))` (`> 0`);
+2. If `A` has zero false negatives on honest instances (`∀ x, A.decide (A.finalState x) x = true`),
+   then `A` accepts strictly corrupted certificates (`corrupt x ≠ x`) on at least `2 ^ N - 2 ^ B`
+   instances (at least fraction `1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ))`). -/
+theorem standalone_bounded_agent_impossibility {N B T : ℕ} (hBN : B < N) (hT : 1 ≤ T)
+    (A : StandaloneAgent N B T) :
+    ∃ corrupt : BitVec N → BitVec N,
+      (∀ x, A.finalState (corrupt x) = A.finalState x) ∧
+      (1 / 2 : ℝ) * (1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ))) ≤ standaloneVerifyError A corrupt ∧
+      ((∀ x, A.decide (A.finalState x) x = true) →
+        2 ^ N - 2 ^ B ≤ (univ.filter fun x : BitVec N =>
+          corrupt x ≠ x ∧ A.decide (A.finalState x) (corrupt x) = true).card)
+```
+
+```lean
+/-- A `D`-step deduction certificate from axiom `root` to conclusion `goal` under local inference
+rule `validStep : Clause → Clause → Bool`. -/
+def ValidChain {Clause : Type*} (validStep : Clause → Clause → Bool)
+    (D : ℕ) (root goal : Clause) (cert : Fin (D + 1) → Clause) : Prop
+```
+
+```lean
+/-- Streaming `O(1)`-working-memory recursive step checker: holds only the current clause and step
+counter, independent of proof depth `D`. -/
+def verifyChainSteps {Clause : Type*} (validStep : Clause → Clause → Bool) :
+    ∀ {D : ℕ}, (Fin (D + 1) → Clause) → Bool
+  | 0, _ => true
+  | _ + 1, cert =>
+    validStep (cert 0) (cert 1) && verifyChainSteps validStep (fun i => cert i.succ)
+```
+
+```lean
+theorem verifyChainSteps_eq_true_iff {Clause : Type*} (validStep : Clause → Clause → Bool) :
+    ∀ {D : ℕ} (cert : Fin (D + 1) → Clause),
+      verifyChainSteps validStep cert = true ↔
+        ∀ i : Fin D, validStep (cert i.castSucc) (cert i.succ) = true
+  | 0, _ => ⟨fun _ i => Fin.elim0 i, fun _ => rfl⟩
+  | D + 1, cert => by
+    unfold verifyChainSteps
+    rw [Bool.and_eq_true, verifyChainSteps_eq_true_iff validStep]
+    constructor
+    · rintro ⟨h0, hrest⟩ i
+      refine Fin.cases ?_ (fun j => hrest j) i
+      exact h0
+    · intro hall
+      exact ⟨hall 0, fun j => hall j.succ⟩
+```
+
+```lean
+/-- Complete `O(1)`-state `Σ₁⁰` chain verifier checking boundary digest `(root, goal)` and all
+`D` local inference steps of an untrusted certificate. -/
+def verifyChain {Clause : Type*} [DecidableEq Clause] (validStep : Clause → Clause → Bool)
+    (D : ℕ) (root goal : Clause) (cert : Fin (D + 1) → Clause) : Bool
+```
+
+```lean
+/-- Exact soundness and completeness of the `O(1)`-state chain verifier `verifyChain`. -/
+theorem verifyChain_iff_validChain {Clause : Type*} [DecidableEq Clause]
+    (validStep : Clause → Clause → Bool) (D : ℕ) (root goal : Clause)
+    (cert : Fin (D + 1) → Clause) :
+    verifyChain validStep D root goal cert = true ↔ ValidChain validStep D root goal cert
+```
+
+```lean
+/-- A Prosthetic Hippocampus agent with `B`-bit working memory (`B ≥ digest_size`) coupled to an
+untrusted external certificate store and a sound `Σ₁⁰` verifier `V : InstanceDigest → Cert → Bool`.
+Across arbitrarily many compaction cycles `T`, the agent retains only the fixed-size digest in
+working memory (embedding `encode : InstanceDigest → BitVec B` with left-inverse `decode`) and
+re-verifies any externally retrieved certificate via `V`. -/
+structure ProstheticAgent (InstanceDigest Cert : Type*) (B : ℕ) where
+  /-- Lossless embedding of the specification digest into `B`-bit working memory (`B ≥ digest_size`). -/
+  encode : InstanceDigest → BitVec B
+  /-- Extraction of the digest from `B`-bit working memory. -/
+  decode : BitVec B → InstanceDigest
+  /-- Round-trip fidelity of the digest in `B`-bit working memory. -/
+  decode_encode : ∀ d, decode (encode d) = d
+  /-- Sound external verifier `V`. -/
+  verify : InstanceDigest → Cert → Bool
+```
+
+```lean
+/-- Working memory state of a Prosthetic Hippocampus agent after `T` compaction cycles (each
+cycle preserves the fixed-size digest via `encode ∘ decode`, shedding arbitrary intermediate
+scratch state). -/
+def ProstheticAgent.stateAfter {InstanceDigest Cert : Type*} {B : ℕ}
+    (P : ProstheticAgent InstanceDigest Cert B) : ℕ → InstanceDigest → BitVec B
+  | 0, d => P.encode d
+  | t + 1, d => P.encode (P.decode (P.stateAfter t d))
+```
+
+```lean
+theorem ProstheticAgent.stateAfter_eq {InstanceDigest Cert : Type*} {B : ℕ}
+    (P : ProstheticAgent InstanceDigest Cert B) (T : ℕ) (d : InstanceDigest) :
+    P.stateAfter T d = P.encode d
+```
+
+```lean
+/-- Decision of a Prosthetic Hippocampus agent at compaction cycle `T` on an untrusted candidate
+certificate `π`. -/
+def ProstheticAgent.decideAt {InstanceDigest Cert : Type*} {B : ℕ}
+    (P : ProstheticAgent InstanceDigest Cert B) (T : ℕ) (d : InstanceDigest) (π : Cert) : Bool
+```
+
+```lean
+/-- **The Prosthetic Hippocampus Separation Theorem (`prosthetic_verifier_separation`)**:
+1. **Part A (Standalone `B`-Bit Impossibility):** For any `B < N` and any `T ≥ 1` compaction
+   cycles, every standalone `B`-bit agent `A` (with no sound external verifier) suffers expected
+   error `≥ (1 / 2) * (1 - 2^(B - N))` under a fiber-preserving scratchpad corruption (or accepts
+   corrupted certificates on `≥ 2^N - 2^B` instances if it has zero false negatives).
+2. **Part B (`O(1)`-State Sound Verifier Zero-Drift Theorem):** Any Prosthetic Hippocampus agent
+   with `B`-bit working memory holding an instance digest (`B ≥ digest_size`) coupled to an
+   untrusted external certificate store and a sound verifier `V` (`V d π = true ↔ Valid d π`)
+   achieves **exact zero semantic drift** across arbitrarily many compaction cycles `T : ℕ`
+   (`P.decideAt T d π = true ↔ Valid d π`) and **exact zero decision regret** on any distribution
+   of honest and corrupted certificates (including `D`-step `verifyChain` deductions for
+   arbitrarily large `D : ℕ`). -/
+theorem prosthetic_verifier_separation
+    {N B T : ℕ} (hBN : B < N) (hT : 1 ≤ T)
+    (A : StandaloneAgent N B T)
+    {InstanceDigest Cert : Type*} (Valid : InstanceDigest → Cert → Prop)
+    (P : ProstheticAgent InstanceDigest Cert B)
+    (hSound : ∀ d π, P.verify d π = true ↔ Valid d π) :
+    (∃ corrupt : BitVec N → BitVec N,
+      (∀ x, A.finalState (corrupt x) = A.finalState x) ∧
+      (1 / 2 : ℝ) * (1 - (2 : ℝ) ^ ((B : ℤ) - (N : ℤ))) ≤ standaloneVerifyError A corrupt) ∧
+    (∀ (t : ℕ) (d : InstanceDigest) (π : Cert),
+      P.decideAt t d π = true ↔ Valid d π) ∧
+    (∀ (t : ℕ) (d : InstanceDigest) (π_honest π_bad : Cert),
+      Valid d π_honest → ¬ Valid d π_bad →
+      (if P.decideAt t d π_honest = false then (1 : ℝ) else 0) +
+      (if P.decideAt t d π_bad = true then (1 : ℝ) else 0) = 0)
+```
+
+```lean
+/-- **Concrete Inhabited Separation Witness (`prosthetic_hippocampus_concrete_witness`)**:
+With `B = 2` bits of working memory, `N = 4` instance bits (`2^2 < 2^4`), arbitrary proof depth
+`D : ℕ`, and arbitrary compaction count `T ≥ 1`:
+- Every standalone `2`-bit agent suffers error at least `3 / 8` under scratchpad corruption;
+- A `2`-bit Prosthetic Hippocampus agent storing a 2-bit `(root, goal) : Bool × Bool` digest
+  coupled to the `O(1)`-state `D`-step `verifyChain` verifier (for bit-flip deduction chains)
+  achieves exact `0` error and `0` semantic drift across all `T` compaction cycles and all proof
+  depths `D` (with explicit valid and corrupted `D`-step certificates). -/
+theorem prosthetic_hippocampus_concrete_witness (D T : ℕ) (hT : 1 ≤ T)
+    (A : StandaloneAgent 4 2 T) :
+    let validStep : Bool → Bool → Bool
+```
+
+
 ## `SOA/Agency/DiscountedGrainOfTruth.lean`
 
 ```lean
@@ -6030,6 +7167,3999 @@ theorem exists_nashEquilibrium {n : ℕ} {Act : Fin n → Type*}
 ```
 
 
+## `SOA/Agency/OpenSource/CDEBot.lean`
+
+```lean
+/-- Three-action Extended Prisoner's Dilemma with Encroachment: Cooperate (`C`), Defect (`D`),
+and Encroach (`E`). -/
+inductive Action3 : Type
+  | C
+  | D
+  | E
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Payoff matrix of Critch–Dennis–Russell (2022, p. 26):
+`(C,C)=(2,2)`, `(C,D)=(0,3)`, `(C,E)=(-2,4)`, `(D,C)=(3,0)`, `(D,D)=(1,1)`, `(D,E)=(-1,2)`,
+`(E,C)=(4,-2)`, `(E,D)=(2,-1)`, `(E,E)=(0,0)`. -/
+def epdPayoff : Action3 → Action3 → ℤ × ℤ
+  | .C, .C => (2, 2)
+  | .C, .D => (0, 3)
+  | .C, .E => (-2, 4)
+  | .D, .C => (3, 0)
+  | .D, .D => (1, 1)
+  | .D, .E => (-1, 2)
+  | .E, .C => (4, -2)
+  | .E, .D => (2, -1)
+  | .E, .E => (0, 0)
+```
+
+```lean
+theorem epd_symm (a b : Action3) : (epdPayoff a b).2 = (epdPayoff b a).1
+```
+
+```lean
+/-- Strict dominance order `C < D < E` for Player 1 against every opponent action. -/
+theorem epd_strictly_dominates (b : Action3) :
+    (epdPayoff .C b).1 < (epdPayoff .D b).1 ∧ (epdPayoff .D b).1 < (epdPayoff .E b).1
+```
+
+```lean
+/-- `(E, E)` is the unique pure Nash equilibrium of the one-shot Extended Prisoner's Dilemma. -/
+theorem epd_unique_pure_nash (a b : Action3) :
+    ((∀ a', (epdPayoff a' b).1 ≤ (epdPayoff a b).1) ∧
+     (∀ b', (epdPayoff a b').2 ≤ (epdPayoff a b).2)) ↔ (a = .E ∧ b = .E)
+```
+
+```lean
+/-- Diagonal Pareto ranking: `(E, E) < (D, D) < (C, C)`. -/
+theorem epd_pareto_diagonal :
+    (epdPayoff .E .E).1 < (epdPayoff .D .D).1 ∧ (epdPayoff .D .D).1 < (epdPayoff .C .C).1
+```
+
+```lean
+/-- `DUPOC_S(k)` in `Action3`: outputs `C` iff `S` proves `opp == C` in length `≤ k`, else `D`. -/
+noncomputable def dupoc3Action {L : SizedLang} (S : SizedProp L)
+    (oppC : ℕ → L.Sent) (k : ℕ) : Action3
+```
+
+```lean
+/-- `EUPOD_S(k)` in `Action3`: outputs `D` iff `S` proves `opp == D` in length `≤ k`, else `E`. -/
+noncomputable def eupod3Action {L : SizedLang} (S : SizedProp L)
+    (oppD : ℕ → L.Sent) (k : ℕ) : Action3
+```
+
+```lean
+/-- General two-branch `CDEBot`: checks `S₁ ⊢[b₁ k] (opp = C)` first (returning `C`), then
+`S₂ ⊢[b₂ k] (opp = D)` (returning `D`), else defaults to `E`. -/
+noncomputable def cdeAction {L : SizedLang} (S₁ S₂ : SizedProp L) (b₁ b₂ : ℕ → ℕ)
+    (oppC oppD : ℕ → L.Sent) (k : ℕ) : Action3
+```
+
+```lean
+/-- Naive equal-budget single-theory `CDEBot(k)`. -/
+noncomputable abbrev naiveCDEBotAction {L : SizedLang} (S : SizedProp L)
+    (oppC oppD : ℕ → L.Sent) (k : ℕ) : Action3
+```
+
+```lean
+/-- Stratified two-theory `CDEBot(k)` (`S₀` on Branch 1, `S` on Branch 2). -/
+noncomputable abbrev stratifiedCDEBotAction {L : SizedLang} (S₀ S : SizedProp L)
+    (oppC oppD : ℕ → L.Sent) (k : ℕ) : Action3
+```
+
+```lean
+/-- Budget-staggered single-theory `CDEBot(k)` (`b₁ k` on Branch 1, `k` on Branch 2). -/
+noncomputable abbrev staggeredCDEBotAction {L : SizedLang} (S : SizedProp L)
+    (b₁ : ℕ → ℕ) (oppC oppD : ℕ → L.Sent) (k : ℕ) : Action3
+```
+
+```lean
+theorem eupod3_ne_C {L : SizedLang} (S : SizedProp L) (oppD : ℕ → L.Sent) (k : ℕ) :
+    eupod3Action S oppD k ≠ .C
+```
+
+```lean
+/-- **Double Unexploitability of any Sound `CDEBot`:** never receives `(C, D)`, `(C, E)`,
+or `(D, E)` against any opponent. -/
+theorem cde_doubly_unexploitable {L : SizedLang} {S₁ S₂ : SizedProp L}
+    (I₁ : SoundInterp S₁) (I₂ : SoundInterp S₂)
+    (b₁ b₂ : ℕ → ℕ) (oppAct : ℕ → Action3) (oppC oppD : ℕ → L.Sent)
+    (hrepC : ∀ k, I₁.Holds (oppC k) ↔ oppAct k = .C)
+    (hrepD : ∀ k, I₂.Holds (oppD k) ↔ oppAct k = .D) (k : ℕ) :
+    (cdeAction S₁ S₂ b₁ b₂ oppC oppD k = .C → oppAct k = .C) ∧
+    (cdeAction S₁ S₂ b₁ b₂ oppC oppD k = .D → oppAct k = .D)
+```
+
+```lean
+/-- If `D` implies that there is no proof of `C` of length `b`, and a box of `⊥` at budget `m`
+yields a box of `C` at budget `b`, then a proof of `D` of length `b` yields a proof of the
+consistency statement at budget `m` of length `b` plus a polynomial of the scale. -/
+theorem _root_.SOA.Logic.BoundedLob.SizedSystem.con_of_found
+    (D C : (famLang L n).Sent) {b m : ι → ℕ} (hb : LogBdd n b) (hm : LogBdd n m)
+    (hefq : (S.hilbert l n).Thm
+      ((famLang L n).imp (S.box m hm (famLang L n).bot) (S.box b hb C)))
+    (hexcl : (S.hilbert l n).Thm ((famLang L n).imp D ((famLang L n).neg (S.box b hb C)))) :
+    ∃ g : ι → ℕ, PolyBdd n g ∧ ∀ᶠ i in l, S.ThmAt (b i) (D.1 i) →
+      S.ThmAt (b i + g i) (L.neg (S.Box (m i) L.bot))
+```
+
+```lean
+/-- Ex falso under the box, at a budget smaller by a polylogarithmic slack. -/
+theorem _root_.SOA.Logic.BoundedLob.SizedSystem.short_box_efq (C : L.logFam.Sent) :
+    ∃ (s : ℕ → ℕ) (hs : LogBdd Nat.log2 fun k => k - s k), PolyBdd Nat.log2 s ∧
+      (S.hilbert atTop Nat.log2).Thm (L.logFam.imp
+        (S.box _ hs L.logFam.bot) (S.box _ logBdd_id C))
+```
+
+```lean
+/-- **The consistency hinge of the equal-budget `CDEBot`.** Let `D k` say that `CDEBot(k)` plays
+`D` and `C k` that its opponent plays `C`, and suppose the system proves, in polylogarithmic
+length, that `D k` excludes a proof of `C k` of length `k`. Then there are polylogarithmic `s`
+and `g` such that, for all large `k`, a proof of `D k` of length `k` yields a proof of length
+`k + g k` that the system has no proof of `⊥` of length `k - s k`. -/
+theorem _root_.SOA.Logic.BoundedLob.SizedSystem.naive_con (D C : L.logFam.Sent)
+    (hexcl : (S.hilbert atTop Nat.log2).Thm
+      (L.logFam.imp D (L.logFam.neg (S.box _ logBdd_id C)))) :
+    ∃ s g : ℕ → ℕ, PolyBdd Nat.log2 s ∧ PolyBdd Nat.log2 g ∧ ∀ᶠ k in atTop,
+      S.ThmAt k (D.1 k) → S.ThmAt (k + g k) (L.neg (S.Box (k - s k) L.bot))
+```
+
+```lean
+/-- **Part I — Unconditional Stall Corollary (`naive_cdeBot_stalls_if_no_short_con`):**
+Under any sound interpretation `I` of `S`, if `S` cannot prove its own bounded consistency
+`¬ Box_S (k - s k) ⊥` within `k + g k` length for polylogarithmic `s, g`, then `NaiveCDEBot(k)`
+and `EUPOD_S(k)` eventually stall to mutual encroachment `(E, E)`. -/
+theorem naive_cdeBot_stalls_if_no_short_con {L : SizedLang} (S : SizedSystem L)
+    (I : SoundInterp S.toSizedProp) (cdeD eupodC eupodD : L.logFam.Sent)
+    (hrepC : ∀ k, I.Holds (eupodC.1 k) ↔ eupod3Action S.toSizedProp cdeD.1 k = .C)
+    (hrepD : ∀ k, I.Holds (eupodD.1 k) ↔ eupod3Action S.toSizedProp cdeD.1 k = .D)
+    (hexcl : (S.hilbert atTop Nat.log2).Thm
+      (L.logFam.imp cdeD (L.logFam.neg (S.box _ logBdd_id eupodC))))
+    (hno_con : ∀ s g : ℕ → ℕ, PolyBdd Nat.log2 s → PolyBdd Nat.log2 g →
+      ∀ᶠ k in atTop, ¬ S.ThmAt (k + g k) (L.neg (S.Box (k - s k) L.bot))) :
+    ∃ k_stall : ℕ, ∀ k, k_stall ≤ k →
+      naiveCDEBotAction S.toSizedProp eupodC.1 eupodD.1 k = .E ∧
+      eupod3Action S.toSizedProp cdeD.1 k = .E
+```
+
+```lean
+/-- **Concrete Part I Witness on `concreteDAGSystem`:**
+Because `concreteDAGSystem` proves no bounded consistency statement
+(`concreteDAGSystem_no_bounded_con`), any `NaiveCDEBot(k)` in `concreteDAGSystem` stalls
+unconditionally to `(E, E)` against `EUPOD(k)` for all `k ≥ k_stall`. -/
+theorem concreteDAG_naive_cdeBot_stalls
+    (cdeD eupodC eupodD : dagLang.zeroSized.logFam.Sent) (val : ℕ → Prop)
+    (hrepC : ∀ k, (dagSoundInterp val).Holds (eupodC.1 k) ↔
+      eupod3Action concreteDAGSystem.toSizedProp cdeD.1 k = .C)
+    (hrepD : ∀ k, (dagSoundInterp val).Holds (eupodD.1 k) ↔
+      eupod3Action concreteDAGSystem.toSizedProp cdeD.1 k = .D)
+    (hexcl : (concreteDAGSystem.hilbert atTop Nat.log2).Thm
+      (dagLang.zeroSized.logFam.imp cdeD
+        (dagLang.zeroSized.logFam.neg (concreteDAGSystem.box _ logBdd_id eupodC)))) :
+    ∃ k_stall : ℕ, ∀ k, k_stall ≤ k →
+      naiveCDEBotAction concreteDAGSystem.toSizedProp eupodC.1 eupodD.1 k = .E ∧
+      eupod3Action concreteDAGSystem.toSizedProp cdeD.1 k = .E
+```
+
+```lean
+/-- **Zero-Hypothesis Concrete Part I Stall Witness in `concreteDAGSystem`:**
+With closed-form sentences `eupodC k := ⊥`, `cdeD k := (¬ □_k ⊥) ⋀ atom 0`, and
+`eupodD k := □_k (cdeD k)`, `NaiveCDEBot(k)` vs `EUPOD(k)` stalls to `(E, E)` for all
+`k ≥ k_stall`. -/
+theorem concreteDAG_naive_stalls_concrete :
+    let S
+```
+
+```lean
+/-- A pair `S₀ ⊆ S` of sized proof systems over one language: every `S₀` proof is an `S` proof
+of the same length, `S₀` proves that its box implies the box of `S`, and `S` proves the bounded
+consistency of `S₀` in polylogarithmic length. -/
+structure SizedPair (L : SizedLang) where
+  S₀ : SizedSystem L
+  S : SizedSystem L
+  embed_thm : ∀ {m φ}, S₀.ThmAt m φ → S.ThmAt m φ
+  embed_box : ∃ c d : ℕ, ∀ m φ,
+    S₀.ThmAt (c * (Nat.log2 m + L.size φ + 1) ^ d) (L.imp (S₀.Box m φ) (S.Box m φ))
+  con_sub : ∃ c d : ℕ, ∀ m, S.ThmAt (c * (Nat.log2 m + 1) ^ d) (L.neg (S₀.Box m L.bot))
+```
+
+```lean
+/-- Polylogarithmic provability in `S₀`, for families indexed by the budget. -/
+abbrev H₀ : Hilbert L.logFam
+```
+
+```lean
+/-- Polylogarithmic provability in `S`, for families indexed by the budget. -/
+abbrev H : Hilbert L.logFam
+```
+
+```lean
+theorem embed {φ : L.logFam.Sent} (h : P.H₀.Thm φ) : P.H.Thm φ
+```
+
+```lean
+theorem short_embed_box {b : ℕ → ℕ} (hb : LogBdd Nat.log2 b) (φ : L.logFam.Sent) :
+    P.H₀.Thm (L.logFam.imp (P.S₀.box b hb φ) (P.S.box b hb φ))
+```
+
+```lean
+/-- If `S₀` refutes `C k` in polylogarithmic length, then `S` proves in polylogarithmic length
+that `S₀` has no proof of `C k` of length `k`. -/
+theorem not_box₀ {C : L.logFam.Sent} (h : P.H₀.Thm (L.logFam.neg C)) :
+    P.H.Thm (L.logFam.neg (P.S₀.box _ logBdd_id C))
+```
+
+```lean
+/-- **`CDEBot(k)` against `DUPOC(k)`.** -/
+theorem cde_vs_dupoc (A B : L.logFam.Sent)
+    (hcde : P.H₀.Thm (L.logFam.imp (P.S₀.box _ logBdd_id B) A))
+    (hdup : P.H₀.Thm (L.logFam.imp (P.S.box _ logBdd_id A) B)) :
+    ∀ᶠ k in atTop, P.S₀.ThmAt k (B.1 k) ∧ P.S.ThmAt k (A.1 k)
+```
+
+```lean
+/-- **`CDEBot(k)` against `EUPOD(k)`.** -/
+theorem cde_vs_eupod (hcon : ∀ k, ¬ P.S₀.ThmAt k L.bot) (C Dc De : L.logFam.Sent)
+    (hnotC : P.H₀.Thm (L.logFam.neg C))
+    (hcde : P.H.Thm (L.logFam.imp (L.logFam.neg (P.S₀.box _ logBdd_id C))
+      (L.logFam.imp (P.S.box _ logBdd_id De) Dc)))
+    (heup : P.H.Thm (L.logFam.imp (P.S.box _ logBdd_id Dc) De)) :
+    ∀ᶠ k in atTop, ¬ P.S₀.ThmAt k (C.1 k) ∧ P.S.ThmAt k (De.1 k) ∧ P.S.ThmAt k (Dc.1 k)
+```
+
+```lean
+/-- **The stratified `CDEBot` theorem (`stratified_cde`).** -/
+theorem stratified_cde (hcon : ∀ k, ¬ P.S₀.ThmAt k L.bot)
+    (A B : L.logFam.Sent)
+    (hcde₁ : P.H₀.Thm (L.logFam.imp (P.S₀.box _ logBdd_id B) A))
+    (hdup₁ : P.H₀.Thm (L.logFam.imp (P.S.box _ logBdd_id A) B))
+    (C Dc De : L.logFam.Sent)
+    (hnotC₂ : P.H₀.Thm (L.logFam.neg C))
+    (hcde₂ : P.H.Thm (L.logFam.imp (L.logFam.neg (P.S₀.box _ logBdd_id C))
+      (L.logFam.imp (P.S.box _ logBdd_id De) Dc)))
+    (heup₂ : P.H.Thm (L.logFam.imp (P.S.box _ logBdd_id Dc) De))
+    (Cs : L.logFam.Sent)
+    (hself₃ : P.H₀.Thm (L.logFam.imp (P.S₀.box _ logBdd_id Cs) Cs)) :
+    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+      (P.S₀.ThmAt k (B.1 k) ∧ P.S.ThmAt k (A.1 k)) ∧
+      (¬ P.S₀.ThmAt k (C.1 k) ∧ P.S.ThmAt k (De.1 k) ∧ P.S.ThmAt k (Dc.1 k)) ∧
+      P.S₀.ThmAt k (Cs.1 k)
+```
+
+```lean
+/-- **The outcome-searching `CDEBot(k)` against `DUPOC(k)`.** -/
+theorem outcome_vs_dupoc (A B X : L.logFam.Sent)
+    (hXA : P.H₀.Thm (L.logFam.imp X A))
+    (hAX : P.H₀.Thm (L.logFam.imp A (L.logFam.imp B X)))
+    (hcde : P.H₀.Thm (L.logFam.imp (P.S₀.box _ logBdd_id X) A))
+    (hdup : P.H₀.Thm (L.logFam.imp (P.S.box _ logBdd_id A) B)) :
+    ∀ᶠ k in atTop, P.S₀.ThmAt k (X.1 k) ∧ P.S.ThmAt k (A.1 k)
+```
+
+```lean
+/-- **The outcome-searching `CDEBot(k)` against `EUPOD(k)`.** -/
+theorem outcome_vs_eupod (hcon : ∀ k, ¬ P.S₀.ThmAt k L.bot) (XC XD Dc De : L.logFam.Sent)
+    (hnotC : P.H₀.Thm (L.logFam.neg XC))
+    (hXD : P.H.Thm (L.logFam.imp XD Dc))
+    (hDX : P.H.Thm (L.logFam.imp Dc (L.logFam.imp De XD)))
+    (hcde : P.H.Thm (L.logFam.imp (L.logFam.neg (P.S₀.box _ logBdd_id XC))
+      (L.logFam.imp (P.S.box _ logBdd_id XD) Dc)))
+    (heup : P.H.Thm (L.logFam.imp (P.S.box _ logBdd_id Dc) De)) :
+    ∀ᶠ k in atTop, ¬ P.S₀.ThmAt k (XC.1 k) ∧ P.S.ThmAt k (XD.1 k) ∧ P.S.ThmAt k (Dc.1 k)
+```
+
+```lean
+/-- **The outcome-searching `CDEBot` theorem (`outcome_cde`).** -/
+theorem outcome_cde (hcon : ∀ k, ¬ P.S₀.ThmAt k L.bot)
+    (A B X : L.logFam.Sent)
+    (hXA₁ : P.H₀.Thm (L.logFam.imp X A))
+    (hAX₁ : P.H₀.Thm (L.logFam.imp A (L.logFam.imp B X)))
+    (hcde₁ : P.H₀.Thm (L.logFam.imp (P.S₀.box _ logBdd_id X) A))
+    (hdup₁ : P.H₀.Thm (L.logFam.imp (P.S.box _ logBdd_id A) B))
+    (XC XD Dc De : L.logFam.Sent)
+    (hnotC₂ : P.H₀.Thm (L.logFam.neg XC))
+    (hXD₂ : P.H.Thm (L.logFam.imp XD Dc))
+    (hDX₂ : P.H.Thm (L.logFam.imp Dc (L.logFam.imp De XD)))
+    (hcde₂ : P.H.Thm (L.logFam.imp (L.logFam.neg (P.S₀.box _ logBdd_id XC))
+      (L.logFam.imp (P.S.box _ logBdd_id XD) Dc)))
+    (heup₂ : P.H.Thm (L.logFam.imp (P.S.box _ logBdd_id Dc) De))
+    (Xs : L.logFam.Sent)
+    (hself₃ : P.H₀.Thm (L.logFam.imp (P.S₀.box _ logBdd_id Xs) Xs)) :
+    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+      (P.S₀.ThmAt k (X.1 k) ∧ P.S.ThmAt k (A.1 k)) ∧
+      (¬ P.S₀.ThmAt k (XC.1 k) ∧ P.S.ThmAt k (XD.1 k) ∧ P.S.ThmAt k (Dc.1 k)) ∧
+      P.S₀.ThmAt k (Xs.1 k)
+```
+
+```lean
+/-- A reflexive ladder of `m + 1` sized proof systems `tier 0 ⊆ tier 1 ⊆ ... ⊆ tier m` over a
+shared language `L` (modeling `IΣ₁ ⊂ IΣ₂ ⊂ ... ⊂ PA` for `m + 2` actions `Fin (m + 2)`). -/
+structure SizedLadder (L : SizedLang) (m : ℕ) where
+  tier : Fin (m + 1) → SizedSystem L
+  embed_thm : ∀ {i j : Fin (m + 1)}, i ≤ j → ∀ {b φ},
+    (tier i).ThmAt b φ → (tier j).ThmAt b φ
+  embed_box : ∃ c d : ℕ, ∀ (i j : Fin (m + 1)), i ≤ j → ∀ b φ,
+    (tier i).ThmAt (c * (Nat.log2 b + L.size φ + 1) ^ d)
+      (L.imp ((tier i).Box b φ) ((tier j).Box b φ))
+  con_lower : ∃ c d : ℕ, ∀ (i j : Fin (m + 1)), i < j → ∀ b,
+    (tier j).ThmAt (c * (Nat.log2 b + 1) ^ d) (L.neg ((tier i).Box b L.bot))
+```
+
+```lean
+/-- Extract the `SizedPair` connecting any two strictly ordered tiers `i < j` of a `SizedLadder`. -/
+def SizedLadder.pair {L : SizedLang} {m : ℕ} (Lad : SizedLadder L m)
+    {i j : Fin (m + 1)} (hij : i < j) : SizedPair L where
+  S₀
+```
+
+```lean
+theorem SizedLadder.short_embed_box {L : SizedLang} {m : ℕ} (Lad : SizedLadder L m)
+    {i j : Fin (m + 1)} (hij : i ≤ j) {b : ℕ → ℕ} (hb : LogBdd Nat.log2 b)
+    (φ : L.logFam.Sent) :
+    ((Lad.tier i).hilbert atTop Nat.log2).Thm
+      (L.logFam.imp ((Lad.tier i).box b hb φ) ((Lad.tier j).box b hb φ))
+```
+
+```lean
+/-- Executable `LadderBot(k)` on `Fin (m + 2)`: scans tiers `0, 1, ..., m` in order, returning
+the first tier `i` for which `Lad.tier i` proves `opp = i` in length `≤ k`, else defaulting to
+the worst action `Fin.last (m + 1)`. -/
+noncomputable def ladderBotAction {L : SizedLang} {m : ℕ} (Lad : SizedLadder L m)
+    (oppAt : Fin (m + 1) → ℕ → L.Sent) (k : ℕ) : Fin (m + 2)
+```
+
+```lean
+/-- Executable tier-`j` opponent `TierDUPOC_j(k)` using the top theory `Lad.tier (Fin.last m)`:
+plays `j.castSucc` iff the top theory proves `opp = j` in length `≤ k`, else plays `j.succ`. -/
+noncomputable def tierDupocAction {L : SizedLang} {m : ℕ} (S_top : SizedProp L)
+    (j : Fin (m + 1)) (oppAtJ : ℕ → L.Sent) (k : ℕ) : Fin (m + 2)
+```
+
+```lean
+/-- **Part IIb — `$m$-Action Stratified Ladder Generalization` (`m_action_stratified_ladder`):**
+Given a consistent reflexive ladder `tier 0 ⊂ tier 1 ⊂ ... ⊂ tier m`, there exists a single
+uniform threshold `k_hat` such that for EVERY target tier `j : Fin (m + 1)` and EVERY `k ≥ k_hat`,
+`LadderBot(k)` and `TierDUPOC_j(k)` achieve the exact mutual tier-`j` outcome
+`(j.castSucc, j.castSucc)`. -/
+theorem m_action_stratified_ladder {L : SizedLang} {m : ℕ}
+    (Lad : SizedLadder L m)
+    (hcon : ∀ (i : Fin (m + 1)) (k : ℕ), ¬ (Lad.tier i).ThmAt k L.bot)
+    (ladAt : Fin (m + 1) → L.logFam.Sent)
+    (oppAt : Fin (m + 1) → Fin (m + 1) → L.logFam.Sent)
+    (hspec_opp_not_lt : ∀ (j i : Fin (m + 1)), i < j →
+      ((Lad.tier i).hilbert atTop Nat.log2).Thm (L.logFam.neg (oppAt j i)))
+    (hspec_lad_branch : ∀ j : Fin (m + 1),
+      let prevFails : List L.logFam.Sent :=
+        ((List.finRange (m + 1)).filter (fun i => decide (i < j))).map
+          (fun i => L.logFam.neg ((Lad.tier i).box _ logBdd_id (oppAt j i)))
+      ((Lad.tier j).hilbert atTop Nat.log2).Thm
+        (prevFails.foldr L.logFam.imp
+          (L.logFam.imp ((Lad.tier j).box _ logBdd_id (oppAt j j)) (ladAt j))))
+    (hspec_tier : ∀ j : Fin (m + 1),
+      ((Lad.tier j).hilbert atTop Nat.log2).Thm
+        (L.logFam.imp ((Lad.tier (Fin.last m)).box _ logBdd_id (ladAt j)) (oppAt j j))) :
+    ∃ k_hat : ℕ, ∀ (j : Fin (m + 1)) (k : ℕ), k_hat ≤ k →
+      ladderBotAction Lad (fun i => (oppAt j i).1) k = j.castSucc ∧
+      tierDupocAction (Lad.tier (Fin.last m)).toSizedProp j (ladAt j).1 k = j.castSucc
+```
+
+```lean
+/-- Tiered sentence language with tier-indexed bounded provability `box t k φ` and
+tier-indexed Löb fixed points `lobFix t b φ`. -/
+inductive TieredSent : Type
+  | atom (n : ℕ)
+  | bot
+  | imp (p q : TieredSent)
+  | box (t k : ℕ) (p : TieredSent)
+  | lobFix (t b : ℕ) (p : TieredSent)
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+def tieredLang : PropLang where
+  Sent
+```
+
+```lean
+/-- Concrete length-indexed derivability `TieredDer t k φ` at tier `t` within length `k`. -/
+inductive TieredDer : ℕ → ℕ → TieredSent → Prop where
+  | mono {t a b φ} : a ≤ b → TieredDer t a φ → TieredDer t b φ
+  | axK (t : ℕ) (p q : TieredSent) : TieredDer t 1 (.imp p (.imp q p))
+  | axS (t : ℕ) (p q r : TieredSent) :
+      TieredDer t 1 (.imp (.imp p (.imp q r)) (.imp (.imp p q) (.imp p r)))
+  | axDNE (t : ℕ) (p : TieredSent) :
+      TieredDer t 1 (.imp (tieredLang.neg (tieredLang.neg p)) p)
+  | mp {t a b φ ψ} :
+      TieredDer t a (.imp φ ψ) → TieredDer t b φ → TieredDer t (a + b + 1) ψ
+  | boxMono {t a b} (p : TieredSent) : a ≤ b →
+      TieredDer t (1 + Nat.log2 a + Nat.log2 b) (.imp (.box t a p) (.box t b p))
+  | boxDist (t a b : ℕ) (p q : TieredSent) :
+      TieredDer t (1 + Nat.log2 a + Nat.log2 b)
+        (.imp (.box t a (.imp p q)) (.imp (.box t b p) (.box t (a + b + 1) q)))
+  | extNec {t a φ} : TieredDer t a φ → TieredDer t (2 * a + 2) (.box t a φ)
+  | innerNec (t a : ℕ) (p : TieredSent) :
+      TieredDer t (1 + Nat.log2 a) (.imp (.box t a p) (.box t (2 * a + 2) (.box t a p)))
+  | diagFwd (t b : ℕ) (p : TieredSent) :
+      TieredDer t (1 + Nat.log2 b) (.imp (.lobFix t b p) (.imp (.box t b (.lobFix t b p)) p))
+  | diagBwd (t b : ℕ) (p : TieredSent) :
+      TieredDer t (1 + Nat.log2 b) (.imp (.imp (.box t b (.lobFix t b p)) p) (.lobFix t b p))
+  | embedLift {i j a φ} : i ≤ j → TieredDer i a φ → TieredDer j a φ
+  | embedBox {i j a b} (p : TieredSent) : i ≤ j → a ≤ b →
+      TieredDer i (1 + (Nat.log2 a + Nat.log2 b)) (.imp (.box i a p) (.box j b p))
+  | conLower {i t a} : i < t → TieredDer t (1 + Nat.log2 a) (tieredLang.neg (.box i a .bot))
+```
+
+```lean
+/-- Sound truth interpretation of `TieredSent`. -/
+def tieredEval : TieredSent → Prop
+  | .atom _ => True
+  | .bot => False
+  | .imp p q => tieredEval p → tieredEval q
+  | .box t k p => TieredDer t k p
+  | .lobFix t b p => TieredDer t b (.lobFix t b p) → tieredEval p
+```
+
+```lean
+/-- **Soundness of the infinite reflexive tower `TieredDer`:** proved by strong induction on
+tier `t`. -/
+theorem tieredDer_sound : ∀ t, ∀ {k φ}, TieredDer t k φ → tieredEval φ
+```
+
+```lean
+/-- Tier `t` of the reflexive tower as a `SizedSystem` over `tieredLang.zeroSized`. -/
+def tieredSizedSystem (t : ℕ) : SizedSystem tieredLang.zeroSized where
+  ThmAt
+```
+
+```lean
+/-- Sound interpretation at every tier `t` of the reflexive tower. -/
+def tieredSoundInterp (t : ℕ) : SoundInterp (tieredSizedSystem t).toSizedProp where
+  Holds
+```
+
+```lean
+/-- Strict consistency of every tier `t` of `tieredSizedSystem`. -/
+theorem tieredSystem_consistent (t k : ℕ) : ¬ (tieredSizedSystem t).ThmAt k .bot
+```
+
+```lean
+/-- Concrete consistent `SizedLadder` of arbitrary height `m + 1`. -/
+def concreteTieredLadder (m : ℕ) : SizedLadder tieredLang.zeroSized m where
+  tier
+```
+
+```lean
+/-- Tiers `0` and `1` of the reflexive tower as a `SizedPair`. -/
+def tieredSizedPair : SizedPair tieredLang.zeroSized
+```
+
+```lean
+theorem tieredSizedPair_consistent (k : ℕ) :
+    ¬ tieredSizedPair.S₀.ThmAt k .bot ∧ ¬ tieredSizedPair.S.ThmAt k .bot
+```
+
+```lean
+/-- A single `SizedSystem` equipped with Pudlák-type polynomial-length proofs of its own bounded
+consistency: `∀ m, ⊢[c * (m + 1)^d] (¬ □_m ⊥)`. -/
+structure PudlakSizedSystem (L : SizedLang) extends SizedSystem L where
+  con_poly : ∃ c d : ℕ, ∀ m, ThmAt (c * (m + 1) ^ d) (L.neg (Box m L.bot))
+```
+
+```lean
+/-- Pull a `(k, b)`-indexed sentence family back along a polylogarithmic Branch-1 schedule `b1`. -/
+def pullFam {b1 : ℕ → ℕ} (hb1 : PolyBdd Nat.log2 b1) (F : L.pairFam.Sent) : L.logFam.Sent
+```
+
+```lean
+theorem pullThm {b1 : ℕ → ℕ} (hb1 : PolyBdd Nat.log2 b1) {F : L.pairFam.Sent}
+    (h : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm F) :
+    (P.hilbert atTop Nat.log2).Thm (pullFam hb1 F)
+```
+
+```lean
+/-- If `P` refutes `C k` in polylogarithmic length and `b1` is polylogarithmically bounded
+(`PolyBdd Nat.log2 b1`), then `P` proves `¬ Box (b1 k) (C k)` in polylogarithmic length
+(`poly(b1 k) = poly(log₂ k)`). -/
+theorem not_box_poly {b1 : ℕ → ℕ} (hb1 : PolyBdd Nat.log2 b1) {C : L.logFam.Sent}
+    (h : (P.hilbert atTop Nat.log2).Thm (L.logFam.neg C)) :
+    (P.hilbert atTop Nat.log2).Thm (L.logFam.neg (P.box b1 hb1.logBdd C))
+```
+
+```lean
+/-- **Part III — Single-Theory Subpolynomial Budget Staggering (`staggered_cde`):**
+Inside a **single** consistent `PudlakSizedSystem P` (no weaker theory `S₀`!), for any
+`(k, b)`-indexed families (`k = x.1`, `b = x.2` the candidate Branch-1 budget), there exists a
+polylogarithmic Branch-1 schedule `b1 : ℕ → ℕ` (`PolyBdd Nat.log2 b1`) and `k_hat : ℕ` such that
+for all `k ≥ k_hat`:
+1. Branch 1 at `b1 k` and `DUPOC(k)` at `k` both find their cooperation proofs,
+2. Branch 1 at `b1 k` fails against `EUPOD(k)` while Branch 2 and `EUPOD(k)` at `k` both find
+   their defection proofs, and
+3. Self-play at `b1 k` finds its cooperation proof. -/
+theorem staggered_cde (hcon : ∀ k, ¬ P.ThmAt k L.bot)
+    (hk : LogBdd pairLogScale Prod.fst := PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_right _ _)
+    (hb : LogBdd pairLogScale Prod.snd := PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_left _ _)
+    (A B : L.pairFam.Sent)
+    (hcde₁ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.snd hb B) A))
+    (hdup₁ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.fst hk A) B))
+    (C Dc De : L.pairFam.Sent)
+    (hnotC₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm (L.pairFam.neg C))
+    (hcde₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (L.pairFam.neg (P.box Prod.snd hb C))
+        (L.pairFam.imp (P.box Prod.fst hk De) Dc)))
+    (heup₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.fst hk Dc) De))
+    (Cs : L.pairFam.Sent)
+    (hself₃ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.snd hb Cs) Cs)) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+        (P.ThmAt (b1 k) (B.1 (k, b1 k)) ∧ P.ThmAt k (A.1 (k, b1 k))) ∧
+        (¬ P.ThmAt (b1 k) (C.1 (k, b1 k)) ∧ P.ThmAt k (De.1 (k, b1 k)) ∧
+          P.ThmAt k (Dc.1 (k, b1 k))) ∧
+        P.ThmAt (b1 k) (Cs.1 (k, b1 k))
+```
+
+```lean
+/-- **Part III for the Outcome-Searching `CDEBot` (`staggered_outcome_cde`):**
+Same single-theory subpolynomial budget staggering theorem when Branch 1 searches at `b1 k` for
+the joint outcome `(C, C)` (`X` / `Xs`) and Branch 2 searches at `k` for `(D, D)` (`XD`). -/
+theorem staggered_outcome_cde (hcon : ∀ k, ¬ P.ThmAt k L.bot)
+    (hk : LogBdd pairLogScale Prod.fst := PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_right _ _)
+    (hb : LogBdd pairLogScale Prod.snd := PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_left _ _)
+    (A B X : L.pairFam.Sent)
+    (hXA₁ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm (L.pairFam.imp X A))
+    (hAX₁ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp A (L.pairFam.imp B X)))
+    (hcde₁ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.snd hb X) A))
+    (hdup₁ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.fst hk A) B))
+    (XC XD Dc De : L.pairFam.Sent)
+    (hnotC₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm (L.pairFam.neg XC))
+    (hXD₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm (L.pairFam.imp XD Dc))
+    (hDX₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp Dc (L.pairFam.imp De XD)))
+    (hcde₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (L.pairFam.neg (P.box Prod.snd hb XC))
+        (L.pairFam.imp (P.box Prod.fst hk XD) Dc)))
+    (heup₂ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.fst hk Dc) De))
+    (Xs : L.pairFam.Sent)
+    (hself₃ : (P.hilbert (comap Prod.fst atTop) pairLogScale).Thm
+      (L.pairFam.imp (P.box Prod.snd hb Xs) Xs)) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+        (P.ThmAt (b1 k) (X.1 (k, b1 k)) ∧ P.ThmAt k (A.1 (k, b1 k))) ∧
+        (¬ P.ThmAt (b1 k) (XC.1 (k, b1 k)) ∧ P.ThmAt k (XD.1 (k, b1 k)) ∧
+          P.ThmAt k (Dc.1 (k, b1 k))) ∧
+        P.ThmAt (b1 k) (Xs.1 (k, b1 k))
+```
+
+```lean
+/-- Concrete single-theory length-indexed derivation relation `PudlakDer k φ` on `DAGSent`,
+combining bounded provability axioms with quadratic-cost bounded consistency axioms
+`¬ Box m ⊥` of exact length `(m + 1)^2 + 1`. -/
+inductive PudlakDer : ℕ → DAGSent → Prop where
+  | mono {a b φ} : a ≤ b → PudlakDer a φ → PudlakDer b φ
+  | axK (p q : DAGSent) : PudlakDer 1 (.imp p (.imp q p))
+  | axS (p q r : DAGSent) :
+      PudlakDer 1 (.imp (.imp p (.imp q r)) (.imp (.imp p q) (.imp p r)))
+  | axDNE (p : DAGSent) : PudlakDer 1 (.imp (dagLang.neg (dagLang.neg p)) p)
+  | mp {a b φ ψ} : PudlakDer a (.imp φ ψ) → PudlakDer b φ → PudlakDer (a + b + 1) ψ
+  | boxMono {a b} (p : DAGSent) : a ≤ b →
+      PudlakDer (1 + Nat.log2 a + Nat.log2 b) (.imp (.box a p) (.box b p))
+  | boxDist (a b : ℕ) (p q : DAGSent) :
+      PudlakDer (1 + Nat.log2 a + Nat.log2 b)
+        (.imp (.box a (.imp p q)) (.imp (.box b p) (.box (a + b + 1) q)))
+  | extNec {a φ} : PudlakDer a φ → PudlakDer (2 * a + 2) (.box a φ)
+  | innerNec (a : ℕ) (p : DAGSent) :
+      PudlakDer (1 + Nat.log2 a) (.imp (.box a p) (.box (2 * a + 2) (.box a p)))
+  | diagFwd (b : ℕ) (p : DAGSent) :
+      PudlakDer (1 + Nat.log2 b) (.imp (.lobFix b p) (.imp (.box b (.lobFix b p)) p))
+  | diagBwd (b : ℕ) (p : DAGSent) :
+      PudlakDer (1 + Nat.log2 b) (.imp (.imp (.box b (.lobFix b p)) p) (.lobFix b p))
+  | axCon (m : ℕ) : PudlakDer ((m + 1) ^ 2 + 1) (dagLang.neg (.box m .bot))
+```
+
+```lean
+/-- Sound truth interpretation of `DAGSent` for `PudlakDer`. -/
+def pudlakEval : DAGSent → Prop
+  | .atom _ => True
+  | .bot => False
+  | .imp p q => pudlakEval p → pudlakEval q
+  | .box k p => PudlakDer k p
+  | .lobFix b p => PudlakDer b (.lobFix b p) → pudlakEval p
+  | .henkinFix b => PudlakDer b (.henkinFix b)
+```
+
+```lean
+/-- **Soundness of `PudlakDer`:** proved by strong induction on proof length `k`, since
+`axCon m` has length `(m + 1)^2 + 1 > m`. -/
+theorem pudlakDer_sound : ∀ k, ∀ {φ}, PudlakDer k φ → pudlakEval φ
+```
+
+```lean
+/-- **Sharp Quadratic Bounded-Consistency Lower Bound (`pudlakDer_no_short_con`):**
+For every `M : ℕ`, `PudlakDer` has NO proof of `¬ Box M ⊥` of length `≤ (M + 1)^2`
+(matching `(M + 1)^2 + 1` to within `+1`). -/
+theorem pudlakDer_no_short_con (M : ℕ) :
+    ¬ PudlakDer ((M + 1) ^ 2) (dagLang.neg (.box M .bot))
+```
+
+```lean
+/-- Concrete consistent single-theory `PudlakSizedSystem` over `dagLang.zeroSized` (`d = 2`). -/
+def concretePudlakSystem : PudlakSizedSystem dagLang.zeroSized where
+  ThmAt
+```
+
+```lean
+/-- Sound interpretation of `concretePudlakSystem`. -/
+def concretePudlakSoundInterp : SoundInterp concretePudlakSystem.toSizedProp where
+  Holds
+```
+
+```lean
+theorem concretePudlakSystem_consistent : ∀ k, ¬ concretePudlakSystem.ThmAt k .bot
+```
+
+```lean
+/-- **Simultaneous Single-Theory Sharp Separation (`concretePudlak_naive_stalls`):**
+Inside the exact same single consistent theory `concretePudlakSystem` where `staggered_cde`
+succeeds unconditionally, equal-budget `NaiveCDEBot(k)` stalls to `(E, E)` against `EUPOD(k)` for
+all sufficiently large `k` (because `(k - s(k) + 1)^2` eventually dominates `k + g(k)`). -/
+theorem concretePudlak_naive_stalls
+    (cdeD eupodC eupodD : dagLang.zeroSized.logFam.Sent)
+    (hrepC : ∀ k, concretePudlakSoundInterp.Holds (eupodC.1 k) ↔
+      eupod3Action concretePudlakSystem.toSizedProp cdeD.1 k = .C)
+    (hrepD : ∀ k, concretePudlakSoundInterp.Holds (eupodD.1 k) ↔
+      eupod3Action concretePudlakSystem.toSizedProp cdeD.1 k = .D)
+    (hexcl : (concretePudlakSystem.hilbert atTop Nat.log2).Thm
+      (dagLang.zeroSized.logFam.imp cdeD
+        (dagLang.zeroSized.logFam.neg (concretePudlakSystem.box _ logBdd_id eupodC)))) :
+    ∃ k_stall : ℕ, ∀ k, k_stall ≤ k →
+      naiveCDEBotAction concretePudlakSystem.toSizedProp eupodC.1 eupodD.1 k = .E ∧
+      eupod3Action concretePudlakSystem.toSizedProp cdeD.1 k = .E
+```
+
+```lean
+/-- **Zero-Hypothesis Concrete Single-Theory Stall Witness in `concretePudlakSystem`:**
+Even with quadratic Pudlák consistency proofs `¬ □_m ⊥` at length `(m + 1)^2 + 1`, the closed-form
+`NaiveCDEBot(k)` stalls to `(E, E)` against `EUPOD(k)` for all `k ≥ k_stall` inside the same
+single theory where `staggered_cde` succeeds unconditionally. -/
+theorem concretePudlak_naive_stalls_concrete :
+    let P
+```
+
+
+## `SOA/Agency/OpenSource/CDEBotPA.lean`
+
+```lean
+theorem runProg3_dupocPA (k : ℕ) (q : Prog3) :
+    runProg3 (dupocPA k) q =
+      if proofSearchPA k (playsSent q (dupocPA k) .C) = true then .C else .D
+```
+
+```lean
+theorem runProg3_eupodPA (k : ℕ) (q : Prog3) :
+    runProg3 (eupodPA k) q =
+      if proofSearchPA k (playsSent q (eupodPA k) .D) = true then .D else .E
+```
+
+```lean
+/-- `CUPOD(k)`: defect iff `𝗣𝗔` proves within `k` that the opponent defects against it; else
+cooperate. -/
+def cupodPA (k : ℕ) : Prog3
+```
+
+```lean
+theorem runProg3_cupodPA (k : ℕ) (q : Prog3) :
+    runProg3 (cupodPA k) q =
+      if proofSearchPA k (playsSent q (cupodPA k) .D) = true then .D else .C
+```
+
+```lean
+/-- **Non-exploitation of `CUPOD(k)`.** Against any program, `cupodPA k` never encroaches and
+plays `D` only when its opponent plays `D` against it. -/
+theorem cupodPA_never_exploits (k : ℕ) (opp : Prog3) :
+    runProg3 (cupodPA k) opp ≠ .E ∧
+    (runProg3 (cupodPA k) opp = .D → runProg3 opp (cupodPA k) = .D)
+```
+
+```lean
+theorem runProg3_naiveCDEPA (k : ℕ) (q : Prog3) :
+    runProg3 (naiveCDEPA k) q =
+      if proofSearchPA k (playsSent q (naiveCDEPA k) .C) = true then .C
+      else if proofSearchPA k (playsSent q (naiveCDEPA k) .D) = true then .D else .E
+```
+
+```lean
+/-- The stratified `CDEBot(k)` searches `𝗜𝚺₁` for a proof that the opponent cooperates with it,
+then `𝗣𝗔` for a proof that the opponent defects against it. -/
+theorem runProg3_stratifiedCDEPA (k : ℕ) (q : Prog3) :
+    runProg3 (stratifiedCDEPA k) q =
+      if proofSearchISigma1 k (playsSent q (stratifiedCDEPA k) .C) = true then .C
+      else if proofSearchPA k (playsSent q (stratifiedCDEPA k) .D) = true then .D else .E
+```
+
+```lean
+/-- **Unexploitability.** Against any program, the stratified `CDEBot(k)` plays `C` only if the
+opponent plays `C`, plays `D` only if the opponent plays `D`, and its payoff is never negative. -/
+theorem stratifiedCDEPA_unexploitable (k : ℕ) (opp : Prog3) :
+    (runProg3 (stratifiedCDEPA k) opp = .C → runProg3 opp (stratifiedCDEPA k) = .C) ∧
+    (runProg3 (stratifiedCDEPA k) opp = .D → runProg3 opp (stratifiedCDEPA k) = .D) ∧
+    0 ≤ (epdPayoff (runProg3 (stratifiedCDEPA k) opp) (runProg3 opp (stratifiedCDEPA k))).1
+```
+
+```lean
+/-- The hypothesis "the outcome of the match is `(a, a)`". -/
+def outcomeHyp (a : Action3) : HypTemplate
+```
+
+```lean
+/-- The `CDEBot(k)` that searches for the joint outcome: it cooperates if `𝗜𝚺₁` proves within
+length `k` that the outcome is `(C, C)`, else defects if `𝗣𝗔` proves within length `k` that the
+outcome is `(D, D)`, else encroaches. -/
+def outcomeCDEPA (k : ℕ) : Prog3
+```
+
+```lean
+theorem runProg3_outcomeCDEPA (k : ℕ) (q : Prog3) :
+    runProg3 (outcomeCDEPA k) q =
+      if proofSearchISigma1 k
+          (playsSent (outcomeCDEPA k) q .C ⋏ playsSent q (outcomeCDEPA k) .C) = true then .C
+      else if proofSearchPA k
+          (playsSent (outcomeCDEPA k) q .D ⋏ playsSent q (outcomeCDEPA k) .D) = true then .D
+      else .E
+```
+
+```lean
+lemma models_and_right {σ τ : ArithmeticSentence} (h : ℕ↓[ℒₒᵣ] ⊧ σ ⋏ τ) :
+    ℕ↓[ℒₒᵣ] ⊧ τ
+```
+
+```lean
+/-- **Unexploitability of the outcome-searching `CDEBot`.** A proof of the outcome `(a, a)` is in
+particular a proof that the opponent plays `a`. -/
+theorem outcomeCDEPA_unexploitable (k : ℕ) (opp : Prog3) :
+    (runProg3 (outcomeCDEPA k) opp = .C → runProg3 opp (outcomeCDEPA k) = .C) ∧
+    (runProg3 (outcomeCDEPA k) opp = .D → runProg3 opp (outcomeCDEPA k) = .D) ∧
+    0 ≤ (epdPayoff (runProg3 (outcomeCDEPA k) opp) (runProg3 opp (outcomeCDEPA k))).1
+```
+
+```lean
+/-- Single-checker budget-staggered `CDEBot`: searches `𝗣𝗔` up to `b1 k` for the opponent's
+cooperation, then `𝗣𝗔` up to `k` for the opponent's defection (using only `Prog3.searchPA`,
+zero `𝗜𝚺₁`). -/
+def staggeredCDEPA (b1 : ℕ → ℕ) (k : ℕ) : Prog3
+```
+
+```lean
+theorem runProg3_staggeredCDEPA (b1 : ℕ → ℕ) (k : ℕ) (q : Prog3) :
+    runProg3 (staggeredCDEPA b1 k) q =
+      if proofSearchPA (b1 k) (playsSent q (staggeredCDEPA b1 k) .C) = true then .C
+      else if proofSearchPA k (playsSent q (staggeredCDEPA b1 k) .D) = true then .D
+      else .E
+```
+
+```lean
+/-- **Unexploitability of `staggeredCDEPA`.** -/
+theorem staggeredCDEPA_unexploitable (b1 : ℕ → ℕ) (k : ℕ) (opp : Prog3) :
+    (runProg3 (staggeredCDEPA b1 k) opp = .C → runProg3 opp (staggeredCDEPA b1 k) = .C) ∧
+    (runProg3 (staggeredCDEPA b1 k) opp = .D → runProg3 opp (staggeredCDEPA b1 k) = .D) ∧
+    0 ≤ (epdPayoff (runProg3 (staggeredCDEPA b1 k) opp)
+      (runProg3 opp (staggeredCDEPA b1 k))).1
+```
+
+```lean
+/-- Single-checker outcome-searching budget-staggered `CDEBot`: searches `𝗣𝗔` up to `b1 k` for
+the joint outcome `(C, C)`, then `𝗣𝗔` up to `k` for `(D, D)` (using only `Prog3.searchPA`,
+zero `𝗜𝚺₁`). -/
+def staggeredOutcomeCDEPA (b1 : ℕ → ℕ) (k : ℕ) : Prog3
+```
+
+```lean
+theorem runProg3_staggeredOutcomeCDEPA (b1 : ℕ → ℕ) (k : ℕ) (q : Prog3) :
+    runProg3 (staggeredOutcomeCDEPA b1 k) q =
+      if proofSearchPA (b1 k)
+          (playsSent (staggeredOutcomeCDEPA b1 k) q .C ⋏
+            playsSent q (staggeredOutcomeCDEPA b1 k) .C) = true then .C
+      else if proofSearchPA k
+          (playsSent (staggeredOutcomeCDEPA b1 k) q .D ⋏
+            playsSent q (staggeredOutcomeCDEPA b1 k) .D) = true then .D
+      else .E
+```
+
+```lean
+/-- **Unexploitability of `staggeredOutcomeCDEPA`.** -/
+theorem staggeredOutcomeCDEPA_unexploitable (b1 : ℕ → ℕ) (k : ℕ) (opp : Prog3) :
+    (runProg3 (staggeredOutcomeCDEPA b1 k) opp = .C →
+      runProg3 opp (staggeredOutcomeCDEPA b1 k) = .C) ∧
+    (runProg3 (staggeredOutcomeCDEPA b1 k) opp = .D →
+      runProg3 opp (staggeredOutcomeCDEPA b1 k) = .D) ∧
+    0 ≤ (epdPayoff (runProg3 (staggeredOutcomeCDEPA b1 k) opp)
+      (runProg3 opp (staggeredOutcomeCDEPA b1 k))).1
+```
+
+```lean
+lemma lt_two_of_mul_self {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {r : V}
+    (h : r * r = r) : r < 2
+```
+
+```lean
+lemma instNum_bpA {m : ℕ} (t u w : ArithTerm m) (v : Fin m → ℕ) :
+    instNum (bpA t u w) v = bpA (numSub v t) (numSub v u) (numSub v w)
+```
+
+```lean
+lemma numSub_tNum {m : ℕ} (v : Fin m → ℕ) (k : ℕ) : numSub v (tNum k) = bnum k
+```
+
+```lean
+/-- One bit of the pairing: `#3 = 2 * #0 + #6`, `#4 = 2 * #1 + #7` with bits `#6`, `#7`, and
+`#5` the corresponding pair. -/
+def bpStep : ArithmeticSemisentence 8
+```
+
+```lean
+lemma rk_bpStep : RankLE bpStep 2 2
+```
+
+```lean
+lemma bpStep_valid (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 8 → V) :
+    V ⊧/e bpStep
+```
+
+```lean
+/-- The numerals at which `bpStep` is instantiated. -/
+def bpVec (a b : ℕ) : Fin 8 → ℕ
+```
+
+```lean
+lemma logBdd_bPair {a b : ι → ℕ} (ha : LogBdd n a) (hb : LogBdd n b) :
+    LogBdd n fun i => bPair (a i) (b i)
+```
+
+```lean
+lemma bPair_halves (a b : ℕ) :
+    bPair a b = 4 * bPair (a / 2) (b / 2) + 2 * (b % 2) + a % 2
+```
+
+```lean
+/-- The pair of two numbers from the pair of their halves, in polylogarithmic length. -/
+theorem bpStep_short :
+    ∃ c d : ℕ, ∀ a b : ℕ, proofSearchISigma1 (c * (Nat.log2 a + Nat.log2 b + 1) ^ d)
+      (bpA (bnum (a / 2)) (bnum (b / 2)) (bnum (bPair (a / 2) (b / 2))) 🡒
+        bpA (bnum a) (bnum b) (bnum (bPair a b))) = true
+```
+
+```lean
+lemma bp_zero : ∃ c : ℕ, proofSearchISigma1 c (bpA (bnum 0) (bnum 0) (bnum 0)) = true
+```
+
+```lean
+/-- `𝗜𝚺₁` proves that `bnum (bPair a b)` is the pair of `bnum a` and `bnum b`, in length
+polynomial in their bit lengths. -/
+theorem isigma1_bPair :
+    ∃ c d : ℕ, ∀ a b L : ℕ, Nat.log2 a + Nat.log2 b ≤ L →
+      proofSearchISigma1 (c * (L + 1) ^ d)
+        (bpA (bnum a) (bnum b) (bnum (bPair a b))) = true
+```
+
+```lean
+theorem short_bp {a b : ι → ℕ} (ha : LogBdd n a) (hb : LogBdd n b) :
+    ShortI n fun i => bpA (bnum (a i)) (bnum (b i)) (bnum (bPair (a i) (b i)))
+```
+
+```lean
+/-- The code of a search node with tag `tag`, budget `k`, hypothesis code `hyp` and branch codes
+`th`, `el`. -/
+def nodeCode (tag hyp th k el : ℕ) : ℕ
+```
+
+```lean
+/-- The code of the hypothesis `plays opp self a`, for the action coded `ah`. -/
+def hypCode (ah : ℕ) : ℕ
+```
+
+```lean
+/-- `p` is the code of a search node with budget `k` and `else` branch `el`; parameters
+`(p, k, el)`. -/
+def nodeSemi (tag hyp th : ℕ) : ArithmeticSemisentence 3
+```
+
+```lean
+def nodeAt (tag hyp th : ℕ) {m : ℕ} (p k el : ArithTerm m) : ArithmeticSemisentence m
+```
+
+```lean
+lemma rk_nodeAt (tag hyp th : ℕ) {m : ℕ} (p k el : ArithTerm m) :
+    RankLE (nodeAt tag hyp th p k el) 1 2
+```
+
+```lean
+lemma eval_nodeAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (tag hyp th : ℕ)
+    {m : ℕ} (p k el : ArithTerm m) (e : Fin m → V) :
+    V ⊧/e (nodeAt tag hyp th p k el) ↔
+      ∃ r2 r1 x0 : V, SearchDecV (tag : V) (p.valb e) (k.valb e) (hyp : V) (th : V) (el.valb e)
+        x0 r1 r2
+```
+
+```lean
+lemma instNum_nodeAt (tag hyp th : ℕ) {m : ℕ} (p k el : ArithTerm m) (v : Fin m → ℕ) :
+    instNum (nodeAt tag hyp th p k el) v =
+      nodeAt tag hyp th (numSub v p) (numSub v k) (numSub v el)
+```
+
+```lean
+/-- A node code from its three pairs: `#3 = ⟨k, #4⟩`, `#4 = ⟨hyp, #5⟩`, `#5 = ⟨th, el⟩`. -/
+def nodeIntro (tag hyp th : ℕ) : ArithmeticSemisentence 6
+```
+
+```lean
+lemma rk_nodeIntro (tag hyp th : ℕ) : RankLE (nodeIntro tag hyp th) 2 2
+```
+
+```lean
+lemma nodeIntro_valid (tag hyp th : ℕ) (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    (e : Fin 6 → V) : V ⊧/e (nodeIntro tag hyp th)
+```
+
+```lean
+/-- The numerals at which `nodeIntro` is instantiated. -/
+def nodeVec (tag hyp th k el : ℕ) : Fin 6 → ℕ
+```
+
+```lean
+lemma logBdd_nodeCode (tag hyp th : ℕ) {k el : ι → ℕ} (hk : LogBdd n k) (hel : LogBdd n el) :
+    LogBdd n fun i => nodeCode tag hyp th (k i) (el i)
+```
+
+```lean
+/-- `𝗜𝚺₁` proves in polylogarithmic length that the numeral of a node code is a node code. -/
+theorem short_node (tag hyp th : ℕ) {k el x : ι → ℕ} (hk : LogBdd n k)
+    (hel : LogBdd n el) (hx : ∀ i, x i = nodeCode tag hyp th (k i) (el i)) :
+    ShortI n fun i => nodeAt tag hyp th (bnum (x i)) (bnum (k i)) (bnum (el i))
+```
+
+```lean
+lemma hypPlaysDecV_cast {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (ah : ℕ) :
+    HypPlaysDecV ah ((hypCode ah : ℕ) : V) ((bPair 1 0 : ℕ) : V)
+```
+
+```lean
+lemma instNum_pcA {m : ℕ} (T x y a c : ArithTerm m) (v : Fin m → ℕ) :
+    instNum (pcA T x y a c) v =
+      pcA (numSub v T) (numSub v x) (numSub v y) (numSub v a) (numSub v c)
+```
+
+```lean
+/-- The code of `Plays(#1, #2, #3)` in the codes and length powers `#5 … #12` of the numerals of
+`#0 … #3`, where `#0` is the code of the body of `Plays`. -/
+def pcTerm : ArithTerm 13
+```
+
+```lean
+def pcIntro : ArithmeticSemisentence 13
+```
+
+```lean
+lemma rk_codeAt {m : ℕ} (t u w : ArithTerm m) : RankLE (codeAt t u w) 1 2
+```
+
+```lean
+lemma rk_pcIntro : RankLE pcIntro 2 2
+```
+
+```lean
+lemma pcIntro_valid (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 13 → V) :
+    V ⊧/e pcIntro
+```
+
+```lean
+/-- The numerals at which `pcIntro` is instantiated: the body code `T`, the two programs, the
+action, the code `h`, and the codes and length powers of the numerals of the first four. -/
+def pcVec (T x y a h : ℕ) : Fin 13 → ℕ
+```
+
+```lean
+lemma pcTerm_nat (T x y a : ℕ) :
+    (#4 : ArithTerm 13).valb (M := ℕ) (pcVec T x y a (playsCodeV (V := ℕ) T x y a)) =
+      pcTerm.valb (M := ℕ) (pcVec T x y a (playsCodeV (V := ℕ) T x y a))
+```
+
+```lean
+lemma instNum_pcIntro (T x y a h : ℕ) :
+    instNum pcIntro (pcVec T x y a h) =
+      (codeAt (bnum T) (bnum (bnumCodeN T)) (bnum (bnumPowN T)) 🡒
+        codeAt (bnum x) (bnum (bnumCodeN x)) (bnum (bnumPowN x)) 🡒
+        codeAt (bnum y) (bnum (bnumCodeN y)) (bnum (bnumPowN y)) 🡒
+        codeAt (bnum a) (bnum (bnumCodeN a)) (bnum (bnumPowN a)) 🡒
+        instNum (eqAt #4 pcTerm) (pcVec T x y a h) 🡒
+        pcA (bnum T) (bnum x) (bnum y) (bnum a) (bnum h))
+```
+
+```lean
+lemma small_playsCode {x y : ι → ℕ} (hx : LogBdd n x) (hy : LogBdd n y) (a : ℕ) :
+    PolyBdd n fun i => sentTokLen (playsSentCode (x i) (y i) a)
+```
+
+```lean
+/-- `𝗜𝚺₁` proves in polylogarithmic length that the numeral of the code of `Plays(x, y, a)` is
+that code. -/
+theorem short_pc (a : ℕ) {x y : ι → ℕ} (hx : LogBdd n x)
+    (hy : LogBdd n y) :
+    ShortI n fun i => pcA (bnum PLAYS_TAIL_CODE) (bnum (x i)) (bnum (y i)) (bnum a)
+      (bnum (sentCode (playsSentCode (x i) (y i) a)))
+```
+
+```lean
+/-- The code of a conjunction from the codes of its conjuncts. -/
+noncomputable def andCodeV (c₁ c₂ : V) : V
+```
+
+```lean
+/-- The code of `Plays(p, q, ah) ⋏ Plays(q, p, ah)`. -/
+noncomputable def bothCodeV (T p q : V) (ah : ℕ) : V
+```
+
+```lean
+/-- The code of the hypothesis `plays self opp a`, for the action coded `ah`. -/
+def selfOppCode (ah : ℕ) : ℕ
+```
+
+```lean
+/-- The code of the hypothesis `outcomeHyp a`, for the action coded `ah`. -/
+def bothCode (ah : ℕ) : ℕ
+```
+
+```lean
+/-- The code of the hypothesis of a node: `outcomeHyp a` if `j`, else `plays opp self a`. -/
+def hypK (j : Bool) (ah : ℕ) : ℕ
+```
+
+```lean
+/-- The code of the sentence a node of the program `p` searches for against `q`. -/
+noncomputable def hcodeV (j : Bool) (ah : ℕ) (T p q : V) : V
+```
+
+```lean
+/-- A table row recording the code of `plays self opp ah`. -/
+lemma row_selfOpp (T p q i cur : V) {ah : ℕ} (hah : ah < 3) (p1 p2 w6 hc1 c1 hc2 c2 : V) :
+    RowBodyV T p q i cur ((selfOppCode ah : ℕ) : V) (playsCodeV T p q ah) p1 p2 (ah : V)
+      ((bPair 0 1 : ℕ) : V) 0 1 p q w6 cur hc1 c1 hc2 c2
+```
+
+```lean
+/-- A table row recording the code of `plays opp self ah`. -/
+lemma row_oppSelf (T p q i cur : V) {ah : ℕ} (hah : ah < 3) (p1 p2 w6 hc1 c1 hc2 c2 : V) :
+    RowBodyV T p q i cur ((hypCode ah : ℕ) : V) (playsCodeV T q p ah) p1 p2 (ah : V)
+      ((bPair 1 0 : ℕ) : V) 1 0 q p w6 cur hc1 c1 hc2 c2
+```
+
+```lean
+/-- A table row recording the code of the conjunction of the hypotheses of rows `p1`, `p2`. -/
+lemma row_both (T p q i cur : V) (ah : ℕ) {p1 p2 : V} (h1 : p1 < i) (h2 : p2 < i)
+    (w3 w4 w5 w6 : V) :
+    RowBodyV T p q i cur ((bothCode ah : ℕ) : V) (bothCodeV T p q ah) p1 p2
+      ((bPair (selfOppCode ah) (hypCode ah) : ℕ) : V) (base32DualV (playsCodeV T p q ah))
+      (base32PowV (playsCodeV T p q ah)) w3 w4 w5 w6 cur
+      ((selfOppCode ah : ℕ) : V) (playsCodeV T p q ah) ((hypCode ah : ℕ) : V)
+      (playsCodeV T q p ah)
+```
+
+```lean
+/-- A table row for a search node. -/
+lemma row_search {restrict : Bool} {tag cur k hyp th el x0 r1 r2 : V} (htag : TagOf restrict tag)
+    (hdec : SearchDecV tag cur k hyp th el x0 r1 r2) (T p q i : V) {p1 : V} (hp1 : p1 < i)
+    (p2 code1 hc2 c2 nxt : V)
+    (hstep : (BoxCoreV restrict k code1 ∧ nxt = th) ∨ (¬ BoxCoreV restrict k code1 ∧ nxt = el)) :
+    RowBodyV T p q i cur 0 0 p1 p2 x0 k r1 hyp r2 th el nxt hyp code1 hc2 c2
+```
+
+```lean
+/-- Read a table stored as a list, twelve columns per row, by the value of each cell. -/
+lemma beta_cells (xs : List V) : ∃ c d : V, ∀ (i j : ℕ) (v : V), xs[12 * i + j]? = some v →
+    beta c d (12 * (i : V) + (j : V)) = v
+```
+
+```lean
+/-- A search whose hypothesis `outcomeHyp ah` is provable within budget takes its `then` branch;
+if that branch is the constant `a`, the program plays `a`. -/
+theorem playsV_of_boxBoth {restrict : Bool} {tag T p q k th el x0 r1 r2 : V}
+    (htag : TagOf restrict tag) (ah a : ℕ) (hah : ah < 3) (ha : a < 3)
+    (hdec : SearchDecV tag p k ((bothCode ah : ℕ) : V) th el x0 r1 r2) (hth : th = 4 * (a : V))
+    (hbx : BoxCoreV restrict k (bothCodeV T p q ah)) : PlaysV T p q a
+```
+
+```lean
+lemma lt_succ_cases {i m : V} (h : i < m + 1) : i < m ∨ i = m
+```
+
+```lean
+lemma lt_eight_cases {i : V} (h : i < 8) :
+    i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7
+```
+
+```lean
+/-- A search whose hypothesis `outcomeHyp ahC` is not provable falls to its `else` branch; if
+that is a search whose hypothesis `outcomeHyp ahD` is provable and whose `then` branch is the
+constant `a`, the program plays `a`. -/
+theorem playsV_of_notBoxBoth_boxBoth {r₁ r₂ : Bool}
+    {tag₁ tag₂ T p q k thC el x0 r1 r2 k' th' el' y0 s1 s2 : V}
+    (htag₁ : TagOf r₁ tag₁) (htag₂ : TagOf r₂ tag₂) (ahC ahD a : ℕ)
+    (hC3 : ahC < 3) (hD3 : ahD < 3) (ha : a < 3)
+    (hdec : SearchDecV tag₁ p k ((bothCode ahC : ℕ) : V) thC el x0 r1 r2)
+    (hdec' : SearchDecV tag₂ el k' ((bothCode ahD : ℕ) : V) th' el' y0 s1 s2)
+    (hth' : th' = 4 * (a : V))
+    (hnbox : ¬ BoxCoreV r₁ k (bothCodeV T p q ahC))
+    (hbx : BoxCoreV r₂ k' (bothCodeV T p q ahD)) : PlaysV T p q a
+```
+
+```lean
+/-- A search for either kind of hypothesis that succeeds takes its `then` branch. -/
+theorem playsV_of_boxK (j : Bool) {restrict : Bool} {tag T p q k th el x0 r1 r2 : V}
+    (htag : TagOf restrict tag) (ah a : ℕ) (hah : ah < 3) (ha : a < 3)
+    (hdec : SearchDecV tag p k ((hypK j ah : ℕ) : V) th el x0 r1 r2) (hth : th = 4 * (a : V))
+    (hbx : BoxCoreV restrict k (hcodeV j ah T p q)) : PlaysV T p q a
+```
+
+```lean
+/-- Two nested searches for either kind of hypothesis, the first failing and the second
+succeeding. -/
+theorem playsV_of_notBox_boxK (j : Bool) {r₁ r₂ : Bool}
+    {tag₁ tag₂ T p q k thC el x0 r1 r2 k' th' el' y0 s1 s2 : V}
+    (htag₁ : TagOf r₁ tag₁) (htag₂ : TagOf r₂ tag₂) (ahC ahD a : ℕ)
+    (hC3 : ahC < 3) (hD3 : ahD < 3) (ha : a < 3)
+    (hdec : SearchDecV tag₁ p k ((hypK j ahC : ℕ) : V) thC el x0 r1 r2)
+    (hdec' : SearchDecV tag₂ el k' ((hypK j ahD : ℕ) : V) th' el' y0 s1 s2)
+    (hth' : th' = 4 * (a : V))
+    (hnbox : ¬ BoxCoreV r₁ k (hcodeV j ahC T p q))
+    (hbx : BoxCoreV r₂ k' (hcodeV j ahD T p q)) : PlaysV T p q a
+```
+
+```lean
+lemma mul_of_appendDual {dl pw c₂ w₀ w₁ z : V} (h0 : w₀ = dl + pw * 1)
+    (h1 : w₁ = dl + pw * (c₂ + 1)) (h2 : w₁ = w₀ + z) : z = pw * c₂
+```
+
+```lean
+/-- `h` is the code of the conjunction of the sentences coded `c₁` and `c₂`; parameters
+`(c₁, c₂, h)`. The product `base32PowV c₁ * c₂` is the difference of two appended codes. -/
+noncomputable def andSemi : ArithmeticSemisentence 3
+```
+
+```lean
+noncomputable def andAt {m : ℕ} (c₁ c₂ h : ArithTerm m) : ArithmeticSemisentence m
+```
+
+```lean
+lemma rk_adAt {m : ℕ} (t u w : ArithTerm m) : RankLE (adAt t u w) 2 2
+```
+
+```lean
+lemma rk_andAt {m : ℕ} (c₁ c₂ h : ArithTerm m) : RankLE (andAt c₁ c₂ h) 2 3
+```
+
+```lean
+lemma eval_andAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {m : ℕ}
+    (c₁ c₂ h : ArithTerm m) (e : Fin m → V) :
+    V ⊧/e (andAt c₁ c₂ h) ↔ h.valb e = andCodeV (c₁.valb e) (c₂.valb e)
+```
+
+```lean
+lemma instNum_andAt {m : ℕ} (c₁ c₂ h : ArithTerm m) (v : Fin m → ℕ) :
+    instNum (andAt c₁ c₂ h) v = andAt (numSub v c₁) (numSub v c₂) (numSub v h)
+```
+
+```lean
+/-- Variables `(c₁, c₂, h, y, w₀, w₁, z)`. -/
+noncomputable def andIntro : ArithmeticSemisentence 7
+```
+
+```lean
+lemma rk_andIntro : RankLE andIntro 3 3
+```
+
+```lean
+lemma andIntro_valid (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 7 → V) :
+    V ⊧/e andIntro
+```
+
+```lean
+lemma instNum_andIntro (c₁ c₂ h y w₀ w₁ z : ℕ) :
+    instNum andIntro ![c₁, c₂, h, y, w₀, w₁, z] =
+      (instNum (eqAt (#3 : ArithTerm 7) (tAdd #1 (tNum 1))) ![c₁, c₂, h, y, w₀, w₁, z] 🡒
+        adAt (bnum c₁) (bnum 1) (bnum w₀) 🡒 adAt (bnum c₁) (bnum y) (bnum w₁) 🡒
+        instNum (eqAt (#5 : ArithTerm 7) (tAdd #4 #6)) ![c₁, c₂, h, y, w₀, w₁, z] 🡒
+        instNum (eqAt (#2 : ArithTerm 7) (tAdd (tNum 13) (tMul (tNum 32) (tAdd #0 #6))))
+          ![c₁, c₂, h, y, w₀, w₁, z] 🡒
+        andAt (bnum c₁) (bnum c₂) (bnum h))
+```
+
+```lean
+lemma sentTokLen_and (σ τ : ArithmeticSentence) :
+    sentTokLen (σ ⋏ τ) = sentTokLen σ + sentTokLen τ + 1
+```
+
+```lean
+lemma adVal_le {ts : List ℕ} (hts : ∀ t ∈ ts, t ≤ 16) (y : ℕ) :
+    adVal ts y ≤ 32 ^ ts.length * (y + 1)
+```
+
+```lean
+lemma logBdd_adVal {ts : ι → List ℕ} {y : ι → ℕ} (hts : ∀ i, ∀ t ∈ ts i, t ≤ 16)
+    (hlen : PolyBdd n fun i => (ts i).length) (hy : LogBdd n y) :
+    LogBdd n fun i => adVal (ts i) (y i)
+```
+
+```lean
+/-- `𝗜𝚺₁` proves in polynomial length that the numeral of the code of `σ ⋏ τ` is the code of the
+conjunction of the sentences coded by the numerals of the codes of `σ` and `τ`. -/
+theorem short_and {σ τ : ι → ArithmeticSentence} (hσ : PolyBdd n fun i => sentTokLen (σ i))
+    (hτ : PolyBdd n fun i => sentTokLen (τ i)) :
+    ShortI n fun i => andAt (bnum (sentCode (σ i))) (bnum (sentCode (τ i)))
+      (bnum (sentCode (σ i ⋏ τ i)))
+```
+
+```lean
+/-- `h` is the code of `Plays(p, q, ah) ⋏ Plays(q, p, ah)`; parameters `(T, p, q, h)`. -/
+noncomputable def bothSemi (ah : ℕ) : ArithmeticSemisentence 4
+```
+
+```lean
+/-- `h` is the code of the sentence a node of `p` searches for against `q`. -/
+noncomputable def hcAt (j : Bool) (ah : ℕ) {m : ℕ} (T p q h : ArithTerm m) :
+    ArithmeticSemisentence m
+```
+
+```lean
+lemma rk_hcAt (j : Bool) (ah : ℕ) {m : ℕ} (T p q h : ArithTerm m) :
+    RankLE (hcAt j ah T p q h) 2 3
+```
+
+```lean
+lemma eval_hcAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (j : Bool) (ah : ℕ)
+    {m : ℕ} (T p q h : ArithTerm m) (e : Fin m → V) :
+    V ⊧/e (hcAt j ah T p q h) ↔ h.valb e = hcodeV j ah (T.valb e) (p.valb e) (q.valb e)
+```
+
+```lean
+lemma instNum_hcAt (j : Bool) (ah : ℕ) {m : ℕ} (T p q h : ArithTerm m) (v : Fin m → ℕ) :
+    instNum (hcAt j ah T p q h) v =
+      hcAt j ah (numSub v T) (numSub v p) (numSub v q) (numSub v h)
+```
+
+```lean
+/-- Variables `(T, p, q, h, c₁, c₂)`. -/
+noncomputable def hcIntro (ah : ℕ) : ArithmeticSemisentence 6
+```
+
+```lean
+lemma rk_hcIntro (ah : ℕ) : RankLE (hcIntro ah) 3 3
+```
+
+```lean
+lemma hcIntro_valid (ah : ℕ) (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    (e : Fin 6 → V) : V ⊧/e (hcIntro ah)
+```
+
+```lean
+lemma instNum_hcIntro (ah T x y h c₁ c₂ : ℕ) :
+    instNum (hcIntro ah) ![T, x, y, h, c₁, c₂] =
+      (pcA (bnum T) (bnum x) (bnum y) (bnum ah) (bnum c₁) 🡒
+        pcA (bnum T) (bnum y) (bnum x) (bnum ah) (bnum c₂) 🡒
+        andAt (bnum c₁) (bnum c₂) (bnum h) 🡒 hcAt true ah (bnum T) (bnum x) (bnum y) (bnum h))
+```
+
+```lean
+/-- The sentence a node of the program coded `x` searches for against the program coded `y`. -/
+def hsent (j : Bool) (ah x y : ℕ) : ArithmeticSentence
+```
+
+```lean
+lemma small_hsent (j : Bool) (ah : ℕ) {x y : ι → ℕ} (hx : LogBdd n x) (hy : LogBdd n y) :
+    PolyBdd n fun i => sentTokLen (hsent j ah (x i) (y i))
+```
+
+```lean
+/-- `𝗜𝚺₁` proves in polylogarithmic length that the numeral of the code of the sentence searched
+for is that code. -/
+theorem short_hc (j : Bool) (ah : ℕ) {x y : ι → ℕ} (hx : LogBdd n x) (hy : LogBdd n y) :
+    ShortI n fun i => hcAt j ah (bnum PLAYS_TAIL_CODE) (bnum (x i)) (bnum (y i))
+      (bnum (sentCode (hsent j ah (x i) (y i))))
+```
+
+```lean
+lemma evalb_bot {V : Type} [ORingStructure V] {m : ℕ} (e : Fin m → V) :
+    V ⊧/e (⊥ : ArithmeticSemisentence m) ↔ False
+```
+
+```lean
+lemma rk_bot {m : ℕ} (s p : ℕ) : RankLE (⊥ : ArithmeticSemisentence m) s p
+```
+
+```lean
+lemma rk_boxAt (r : Bool) {m : ℕ} (t u : ArithTerm m) : RankLE (boxAt r t u) 2 2
+```
+
+```lean
+lemma instNum_bot {m : ℕ} (v : Fin m → ℕ) : instNum (⊥ : ArithmeticSemisentence m) v = ⊥
+```
+
+```lean
+lemma instNum_neg {m : ℕ} (φ : ArithmeticSemisentence m) (v : Fin m → ℕ) :
+    instNum (∼φ) v = ∼ instNum φ v
+```
+
+```lean
+lemma instNum_wrapAt (T : ℕ) {m : ℕ} (t u w : ArithTerm m) (v : Fin m → ℕ) :
+    instNum (Semiformula.subst (Semiformula.subst playsWrap ![bnumAt 3 T, #0, #1, #2])
+        ![t, u, w]) v =
+      Semiformula.subst playsWrap ![bnum T, numSub v t, numSub v u, numSub v w]
+```
+
+```lean
+lemma instNum_playsSemi {m : ℕ} (t u w : ArithTerm m) (v : Fin m → ℕ) :
+    instNum (Semiformula.subst playsSemi ![t, u, w]) v =
+      Semiformula.subst playsWrap
+        ![bnum PLAYS_TAIL_CODE, numSub v t, numSub v u, numSub v w]
+```
+
+```lean
+lemma cast_four_mul {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (a : ℕ) :
+    ((4 * a : ℕ) : V) = 4 * (a : V)
+```
+
+```lean
+/-- A search node whose `then` branch is the constant `a`: a proof within budget of its
+hypothesis gives `Plays(p, q, a)`. Variables `(p, q, k, el, h)`, with `h` the code of the
+hypothesis. -/
+noncomputable def specForm (r j : Bool) (ah a : ℕ) : ArithmeticSemisentence 5
+```
+
+```lean
+lemma rk_specForm (r j : Bool) (ah a : ℕ) : RankLE (specForm r j ah a) 3 4
+```
+
+```lean
+lemma specForm_valid (r j : Bool) {ah a : ℕ} (hah : ah < 3) (ha : a < 3) (V : Type)
+    [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 5 → V) :
+    V ⊧/e (specForm r j ah a)
+```
+
+```lean
+lemma instNum_specForm (r j : Bool) (ah a x y k el h : ℕ) :
+    instNum (specForm r j ah a) ![x, y, k, el, h] =
+      (nodeAt (searchTag r) (hypK j ah) (4 * a) (bnum x) (bnum k) (bnum el) 🡒
+        hcAt j ah (bnum PLAYS_TAIL_CODE) (bnum x) (bnum y) (bnum h) 🡒
+        boxAt r (bnum k) (bnum h) 🡒 playsSentCode x y a)
+```
+
+```lean
+/-- **Search specification at numerals.** -/
+theorem short_spec (r j : Bool) {ah a : ℕ} (hah : ah < 3) (ha : a < 3)
+    {k el x y : ι → ℕ} (hk : LogBdd n k) (hel : LogBdd n el) (hy : LogBdd n y)
+    (hx : ∀ i, x i = nodeCode (searchTag r) (hypK j ah) (4 * a) (k i) (el i)) :
+    ShortI n fun i =>
+      boxOf r (k i) (hsent j ah (x i) (y i)) 🡒 playsSentCode (x i) (y i) a
+```
+
+```lean
+/-- A search node with constant branches `b₁`, `b₂` does not play `a₀`. Variables
+`(p, q, k)`. -/
+def constForm (r : Bool) (ah b₁ b₂ a₀ : ℕ) : ArithmeticSemisentence 3
+```
+
+```lean
+lemma rk_constForm (r : Bool) (ah b₁ b₂ a₀ : ℕ) : RankLE (constForm r ah b₁ b₂ a₀) 4 3
+```
+
+```lean
+lemma constForm_valid (r : Bool) (ah : ℕ) {b₁ b₂ a₀ : ℕ} (h1 : a₀ ≠ b₁) (h2 : a₀ ≠ b₂)
+    (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 3 → V) :
+    V ⊧/e (constForm r ah b₁ b₂ a₀)
+```
+
+```lean
+lemma instNum_constForm (r : Bool) (ah b₁ b₂ a₀ x y k : ℕ) :
+    instNum (constForm r ah b₁ b₂ a₀) ![x, y, k] =
+      (nodeAt (searchTag r) (hypCode ah) (4 * b₁) (bnum x) (bnum k) (bnum (4 * b₂)) 🡒
+        playsSentCode x y a₀ 🡒 ⊥)
+```
+
+```lean
+theorem short_const (r : Bool) (ah : ℕ) {b₁ b₂ a₀ : ℕ} (h1 : a₀ ≠ b₁)
+    (h2 : a₀ ≠ b₂) {k x y : ι → ℕ} (hk : LogBdd n k) (hy : LogBdd n y)
+    (hx : ∀ i, x i = nodeCode (searchTag r) (hypCode ah) (4 * b₁) (k i) (4 * b₂)) :
+    ShortI n fun i => playsSentCode (x i) (y i) a₀ 🡒 ⊥
+```
+
+```lean
+/-- A `𝗣𝗔`-search node whose `then` branch is the constant `b₁` and which plays `a₀ ≠ b₁` has a
+budget that does not prove `⊥`. Variables `(p, q, k, el)`. -/
+def efqForm (ah b₁ a₀ : ℕ) : ArithmeticSemisentence 4
+```
+
+```lean
+lemma rk_efqForm (ah b₁ a₀ : ℕ) : RankLE (efqForm ah b₁ a₀) 4 3
+```
+
+```lean
+lemma efqForm_valid (ah : ℕ) {b₁ a₀ : ℕ} (h1 : a₀ ≠ b₁) (V : Type) [ORingStructure V]
+    [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 4 → V) : V ⊧/e (efqForm ah b₁ a₀)
+```
+
+```lean
+lemma instNum_efqForm (ah b₁ a₀ x y k el : ℕ) :
+    instNum (efqForm ah b₁ a₀) ![x, y, k, el] =
+      (nodeAt (searchTag false) (hypCode ah) (4 * b₁) (bnum x) (bnum k) (bnum el) 🡒
+        playsSentCode x y a₀ 🡒 ∼ boxPA k ⊥)
+```
+
+```lean
+theorem short_efq (ah : ℕ) {b₁ a₀ : ℕ} (h1 : a₀ ≠ b₁)
+    {k el x y : ι → ℕ} (hk : LogBdd n k) (hel : LogBdd n el) (hy : LogBdd n y)
+    (hx : ∀ i, x i = nodeCode (searchTag false) (hypCode ah) (4 * b₁) (k i) (el i)) :
+    ShortI n fun i => playsSentCode (x i) (y i) a₀ 🡒 ∼ boxPA (k i) ⊥
+```
+
+```lean
+/-- A search node `p` whose `else` branch `el` is a search node with `then` branch the constant
+`a`: no proof within budget of the first hypothesis and a proof within budget of the second give
+`Plays(p, q, a)`. Variables `(p, q, k, k', el, el', hC, hD)`. -/
+noncomputable def twoForm (r₁ r₂ j : Bool) (ahC ahD thC a : ℕ) : ArithmeticSemisentence 8
+```
+
+```lean
+lemma rk_twoForm (r₁ r₂ j : Bool) (ahC ahD thC a : ℕ) :
+    RankLE (twoForm r₁ r₂ j ahC ahD thC a) 3 4
+```
+
+```lean
+lemma twoForm_valid (r₁ r₂ j : Bool) {ahC ahD a : ℕ} (thC : ℕ) (hC : ahC < 3) (hD : ahD < 3)
+    (ha : a < 3) (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 8 → V) :
+    V ⊧/e (twoForm r₁ r₂ j ahC ahD thC a)
+```
+
+```lean
+lemma instNum_twoForm (r₁ r₂ j : Bool) (ahC ahD thC a x y k k' el el' hC hD : ℕ) :
+    instNum (twoForm r₁ r₂ j ahC ahD thC a) ![x, y, k, k', el, el', hC, hD] =
+      (nodeAt (searchTag r₁) (hypK j ahC) thC (bnum x) (bnum k) (bnum el) 🡒
+        nodeAt (searchTag r₂) (hypK j ahD) (4 * a) (bnum el) (bnum k') (bnum el') 🡒
+        hcAt j ahC (bnum PLAYS_TAIL_CODE) (bnum x) (bnum y) (bnum hC) 🡒
+        hcAt j ahD (bnum PLAYS_TAIL_CODE) (bnum x) (bnum y) (bnum hD) 🡒
+        (boxAt r₁ (bnum k) (bnum hC) 🡒 ⊥) 🡒 boxAt r₂ (bnum k') (bnum hD) 🡒
+        playsSentCode x y a)
+```
+
+```lean
+/-- **Two-search specification at numerals.** -/
+theorem short_two (r₁ r₂ j : Bool) {ahC ahD a : ℕ} (thC : ℕ)
+    (hC : ahC < 3) (hD : ahD < 3) (ha : a < 3) {k k' el el' x y : ι → ℕ} (hk : LogBdd n k)
+    (hk' : LogBdd n k') (hel' : LogBdd n el') (hy : LogBdd n y)
+    (hx : ∀ i, x i = nodeCode (searchTag r₁) (hypK j ahC) thC (k i) (el i))
+    (hel : ∀ i, el i = nodeCode (searchTag r₂) (hypK j ahD) (4 * a) (k' i) (el' i)) :
+    ShortI n fun i =>
+      (boxOf r₁ (k i) (hsent j ahC (x i) (y i)) 🡒 ⊥) 🡒
+        boxOf r₂ (k' i) (hsent j ahD (x i) (y i)) 🡒 playsSentCode (x i) (y i) a
+```
+
+```lean
+lemma instNum_and {m : ℕ} (φ ψ : ArithmeticSemisentence m) (v : Fin m → ℕ) :
+    instNum (φ ⋏ ψ) v = instNum φ v ⋏ instNum ψ v
+```
+
+```lean
+/-- `Plays(#0, #1, a)` and `Plays(#1, #0, a)`. -/
+def plA (a : ℕ) : ArithmeticSemisentence 2
+```
+
+```lean
+def plB (a : ℕ) : ArithmeticSemisentence 2
+```
+
+```lean
+lemma instNum_plA (a x y : ℕ) : instNum (plA a) ![x, y] = playsSentCode x y a
+```
+
+```lean
+lemma instNum_plB (a x y : ℕ) : instNum (plB a) ![x, y] = playsSentCode y x a
+```
+
+```lean
+/-- The outcome `(a, a)` implies each player's move and follows from both, in polylogarithmic
+length. -/
+theorem short_conj (a : ℕ) {x y : ι → ℕ} (hx : LogBdd n x) (hy : LogBdd n y) :
+    (ShortI n fun i => (playsSentCode (x i) (y i) a ⋏ playsSentCode (y i) (x i) a) 🡒
+      playsSentCode (x i) (y i) a) ∧
+    (ShortI n fun i => (playsSentCode (x i) (y i) a ⋏ playsSentCode (y i) (x i) a) 🡒
+      playsSentCode (y i) (x i) a) ∧
+    (ShortI n fun i => playsSentCode (x i) (y i) a 🡒 playsSentCode (y i) (x i) a 🡒
+      (playsSentCode (x i) (y i) a ⋏ playsSentCode (y i) (x i) a))
+```
+
+```lean
+lemma code_dupocPA (k : ℕ) :
+    encodeProg3 (dupocPA k) = nodeCode (searchTag false) (hypCode 0) (4 * 0) k (4 * 1)
+```
+
+```lean
+lemma code_eupodPA (k : ℕ) :
+    encodeProg3 (eupodPA k) = nodeCode (searchTag false) (hypCode 1) (4 * 1) k (4 * 2)
+```
+
+```lean
+lemma code_naiveCDEPA (k : ℕ) :
+    encodeProg3 (naiveCDEPA k) =
+      nodeCode (searchTag false) (hypCode 0) (4 * 0) k (encodeProg3 (eupodPA k))
+```
+
+```lean
+lemma code_stratifiedCDEPA (k : ℕ) :
+    encodeProg3 (stratifiedCDEPA k) =
+      nodeCode (searchTag true) (hypCode 0) (4 * 0) k (encodeProg3 (eupodPA k))
+```
+
+```lean
+lemma code_outcomeCDEPA (k : ℕ) :
+    encodeProg3 (outcomeCDEPA k) = nodeCode (searchTag true) (hypK true 0) (4 * 0) k
+      (nodeCode (searchTag false) (hypK true 1) (4 * 1) k (4 * 2))
+```
+
+```lean
+lemma logBdd_of_log2_le {f : ℕ → ℕ} (h : ∃ C D, ∀ k, Nat.log2 (f k) ≤ C + D * Nat.log2 k) :
+    LogBdd Nat.log2 f
+```
+
+```lean
+lemma logBdd_dupocPA : LogBdd Nat.log2 fun k => encodeProg3 (dupocPA k)
+```
+
+```lean
+lemma logBdd_eupodPA : LogBdd Nat.log2 fun k => encodeProg3 (eupodPA k)
+```
+
+```lean
+lemma logBdd_naiveCDEPA : LogBdd Nat.log2 fun k => encodeProg3 (naiveCDEPA k)
+```
+
+```lean
+lemma logBdd_stratifiedCDEPA : LogBdd Nat.log2 fun k => encodeProg3 (stratifiedCDEPA k)
+```
+
+```lean
+lemma logBdd_outcomeCDEPA : LogBdd Nat.log2 fun k => encodeProg3 (outcomeCDEPA k)
+```
+
+```lean
+/-- The family `k ↦ playsSent (P k) (Q k) a` of sentences of polylogarithmic size. -/
+def playsFam (P Q : ℕ → Prog3) (a : Action3)
+    (hP : LogBdd Nat.log2 fun k => encodeProg3 (P k))
+    (hQ : LogBdd Nat.log2 fun k => encodeProg3 (Q k)) : rankLang.logFam.Sent
+```
+
+```lean
+/-- The family `k ↦ playsSent (P k) (Q k) a ⋏ playsSent (Q k) (P k) a`: the outcome of the match
+of `P k` and `Q k` is `(a, a)`. -/
+def outcomeFam (P Q : ℕ → Prog3) (a : Action3)
+    (hP : LogBdd Nat.log2 fun k => encodeProg3 (P k))
+    (hQ : LogBdd Nat.log2 fun k => encodeProg3 (Q k)) : rankLang.logFam.Sent
+```
+
+```lean
+/-- **Critch–Dennis–Russell Open Problem 10 over `𝗣𝗔`.** For all large `k`, the stratified
+`CDEBot(k)` (an `𝗜𝚺₁` search for the opponent's cooperation, then a `𝗣𝗔` search for its
+defection) cooperates with `DUPOC(k)` and with itself, defects with `EUPOD(k)`, and is
+unexploitable. -/
+theorem stratifiedCDEPA_solves_open_problem_10 (hnec : InnerNecHyp) :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      outcomePA (stratifiedCDEPA k) (dupocPA k) = (.C, .C) ∧
+      outcomePA (stratifiedCDEPA k) (eupodPA k) = (.D, .D) ∧
+      outcomePA (stratifiedCDEPA k) (stratifiedCDEPA k) = (.C, .C) ∧
+      (∀ opp : Prog3,
+        (runProg3 (stratifiedCDEPA k) opp = .C → runProg3 opp (stratifiedCDEPA k) = .C) ∧
+        (runProg3 (stratifiedCDEPA k) opp = .D → runProg3 opp (stratifiedCDEPA k) = .D) ∧
+        0 ≤ (epdPayoff (runProg3 (stratifiedCDEPA k) opp)
+          (runProg3 opp (stratifiedCDEPA k))).1)
+```
+
+```lean
+/-- **Open Problem 10 for the outcome-searching `CDEBot`.** For all large `k`, the `CDEBot(k)`
+that searches `𝗜𝚺₁` for a proof of the outcome `(C, C)` and then `𝗣𝗔` for a proof of the outcome
+`(D, D)` cooperates with `DUPOC(k)` and with itself, defects with `EUPOD(k)`, and is
+unexploitable. -/
+theorem outcomeCDEPA_solves_open_problem_10 (hnec : InnerNecHyp) :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      outcomePA (outcomeCDEPA k) (dupocPA k) = (.C, .C) ∧
+      outcomePA (outcomeCDEPA k) (eupodPA k) = (.D, .D) ∧
+      outcomePA (outcomeCDEPA k) (outcomeCDEPA k) = (.C, .C) ∧
+      (∀ opp : Prog3,
+        (runProg3 (outcomeCDEPA k) opp = .C → runProg3 opp (outcomeCDEPA k) = .C) ∧
+        (runProg3 (outcomeCDEPA k) opp = .D → runProg3 opp (outcomeCDEPA k) = .D) ∧
+        0 ≤ (epdPayoff (runProg3 (outcomeCDEPA k) opp)
+          (runProg3 opp (outcomeCDEPA k))).1)
+```
+
+```lean
+/-- `DUPOC(k)` cooperates with itself for all large `k`. -/
+theorem dupocPA_self_cooperates (hnec : InnerNecHyp) :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat, outcomePA (dupocPA k) (dupocPA k) = (.C, .C)
+```
+
+```lean
+/-- `EUPOD(k)` defects against itself for all large `k`. -/
+theorem eupodPA_self_defects (hnec : InnerNecHyp) :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat, outcomePA (eupodPA k) (eupodPA k) = (.D, .D)
+```
+
+```lean
+lemma code_cupodPA (k : ℕ) :
+    encodeProg3 (cupodPA k) = nodeCode (searchTag false) (hypCode 1) (4 * 1) k (4 * 0)
+```
+
+```lean
+lemma logBdd_cupodPA : LogBdd Nat.log2 fun k => encodeProg3 (cupodPA k)
+```
+
+```lean
+/-- **Critch–Dennis–Russell Theorem 3.4 over `𝗣𝗔` (`cupodPA_self_defects`).** Two `CUPOD(k)`
+agents mutually defect `(D, D)` for all large `k`. -/
+theorem cupodPA_self_defects (hnec : InnerNecHyp) :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat, outcomePA (cupodPA k) (cupodPA k) = (.D, .D)
+```
+
+```lean
+/-- **The equal-budget single-theory `CDEBot` consistency reduction.** If `EUPOD(k)` defects
+against `naiveCDEPA k`, then `𝗣𝗔` proves `∼ boxPA k ⊥` in length `k` plus a polylogarithmic
+term. -/
+theorem naiveCDEPA_con_of_eupodD :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧ ∀ k : ℕ,
+      runProg3 (eupodPA k) (naiveCDEPA k) = .D →
+      proofSearchPA (k + g k) (∼ boxPA k ⊥) = true
+```
+
+```lean
+/-- **Pudlák's Polynomial Bounded-Consistency Property for `𝗣𝗔` (Pudlák 1986, Theorem 5.5):**
+`𝗣𝗔` proves its own bounded consistency `∼ boxPA m ⊥` in proof length polynomial in `m`. -/
+def PudlakConPA : Prop
+```
+
+```lean
+/-- Package `boxSystem hnec false` (`𝗣𝗔`) as a `PudlakSizedSystem rankLang` under `PudlakConPA`. -/
+noncomputable def pudlakBoxSystem (hnec : InnerNecHyp) (hPudlak : PudlakConPA) :
+    PudlakSizedSystem rankLang where
+  toSizedSystem
+```
+
+```lean
+lemma code_stagNode (x : ℕ × ℕ) :
+    encodeProg3 (staggeredCDEPA (fun _ => x.2) x.1) =
+      nodeCode (searchTag false) (hypCode 0) (4 * 0) x.2 (encodeProg3 (eupodPA x.1))
+```
+
+```lean
+lemma code_stagOutNode (x : ℕ × ℕ) :
+    encodeProg3 (staggeredOutcomeCDEPA (fun _ => x.2) x.1) =
+      nodeCode (searchTag false) (hypK true 0) (4 * 0) x.2
+        (nodeCode (searchTag false) (hypK true 1) (4 * 1) x.1 (4 * 2))
+```
+
+```lean
+/-- `(k, b)`-indexed family `playsSent (P x) (Q x) a` of size polynomial in `pairLogScale x`. -/
+def playsPairFam (P Q : ℕ × ℕ → Prog3) (a : Action3)
+    (hP : LogBdd pairLogScale fun x => encodeProg3 (P x))
+    (hQ : LogBdd pairLogScale fun x => encodeProg3 (Q x)) : rankLang.pairFam.Sent
+```
+
+```lean
+/-- `(k, b)`-indexed joint-outcome family `playsSent (P x) (Q x) a ⋏ playsSent (Q x) (P x) a`. -/
+def outcomePairFam (P Q : ℕ × ℕ → Prog3) (a : Action3)
+    (hP : LogBdd pairLogScale fun x => encodeProg3 (P x))
+    (hQ : LogBdd pairLogScale fun x => encodeProg3 (Q x)) : rankLang.pairFam.Sent
+```
+
+```lean
+/-- **Single-Theory Open Problem 10 over `𝗣𝗔` (`staggeredCDEPA_solves_open_problem_10`).**
+Under `InnerNecHyp` and `PudlakConPA`, there exist a uniform primitive-recursive polylogarithmic
+monomial schedule `b1 : ℕ → ℕ` (`∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D`, hence
+`PolyBdd Nat.log2 b1`) and `k_hat : ℕ` such that for all `k ≥ k_hat`, the pure single-checker
+`staggeredCDEPA b1 k` reaches `(C, C)` with `dupocPA k`, `(D, D)` with `eupodPA k`, and `(C, C)`
+with itself, and is unexploitable against every `opp : Prog3`. -/
+theorem staggeredCDEPA_solves_open_problem_10 (hnec : InnerNecHyp) (hPudlak : PudlakConPA) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        outcomePA (staggeredCDEPA b1 k) (dupocPA k) = (.C, .C) ∧
+        outcomePA (staggeredCDEPA b1 k) (eupodPA k) = (.D, .D) ∧
+        outcomePA (staggeredCDEPA b1 k) (staggeredCDEPA b1 k) = (.C, .C) ∧
+        (∀ opp : Prog3,
+          (runProg3 (staggeredCDEPA b1 k) opp = .C →
+            runProg3 opp (staggeredCDEPA b1 k) = .C) ∧
+          (runProg3 (staggeredCDEPA b1 k) opp = .D →
+            runProg3 opp (staggeredCDEPA b1 k) = .D) ∧
+          0 ≤ (epdPayoff (runProg3 (staggeredCDEPA b1 k) opp)
+            (runProg3 opp (staggeredCDEPA b1 k))).1)
+```
+
+```lean
+/-- **Single-Theory Open Problem 10 for the Outcome-Searching `CDEBot` over `𝗣𝗔`
+(`staggeredOutcomeCDEPA_solves_open_problem_10`).** -/
+theorem staggeredOutcomeCDEPA_solves_open_problem_10
+    (hnec : InnerNecHyp) (hPudlak : PudlakConPA) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        outcomePA (staggeredOutcomeCDEPA b1 k) (dupocPA k) = (.C, .C) ∧
+        outcomePA (staggeredOutcomeCDEPA b1 k) (eupodPA k) = (.D, .D) ∧
+        outcomePA (staggeredOutcomeCDEPA b1 k) (staggeredOutcomeCDEPA b1 k) = (.C, .C) ∧
+        (∀ opp : Prog3,
+          (runProg3 (staggeredOutcomeCDEPA b1 k) opp = .C →
+            runProg3 opp (staggeredOutcomeCDEPA b1 k) = .C) ∧
+          (runProg3 (staggeredOutcomeCDEPA b1 k) opp = .D →
+            runProg3 opp (staggeredOutcomeCDEPA b1 k) = .D) ∧
+          0 ≤ (epdPayoff (runProg3 (staggeredOutcomeCDEPA b1 k) opp)
+            (runProg3 opp (staggeredOutcomeCDEPA b1 k))).1)
+```
+
+
+## `SOA/Agency/OpenSource/OpenProblem10.lean`
+
+```lean
+/-- `DUPOC(k)` cooperates with itself for all large `k` (Critch–Dennis–Russell Theorem 3.7). -/
+theorem dupocPA_self_outcome :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat, outcomePA (dupocPA k) (dupocPA k) = (.C, .C)
+```
+
+```lean
+/-- `EUPOD(k)` reaches mutual defection `(D, D)` with itself for all large `k`. -/
+theorem eupodPA_self_outcome :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat, outcomePA (eupodPA k) (eupodPA k) = (.D, .D)
+```
+
+```lean
+/-- `CUPOD(k)` never encroaches and never defects unless its opponent defects, yet two `CUPOD(k)`
+agents mutually defect `(D, D)` for all large `k` (Critch–Dennis–Russell Theorem 3.4). -/
+theorem cupodPA_self_outcome :
+    (∀ (k : ℕ) (opp : Prog3),
+      runProg3 (cupodPA k) opp ≠ .E ∧
+      (runProg3 (cupodPA k) opp = .D → runProg3 opp (cupodPA k) = .D)) ∧
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat, outcomePA (cupodPA k) (cupodPA k) = (.D, .D)
+```
+
+```lean
+/-- If equal-budget single-theory `naiveCDEPA k` reaches `(D, D)` with `eupodPA k`, then `𝗣𝗔`
+proves its own bounded consistency `∼ boxPA k ⊥` in length `k` plus a polylogarithmic term. -/
+theorem naiveCDEPA_reduces_to_conPA :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧ ∀ k : ℕ,
+      outcomePA (naiveCDEPA k) (eupodPA k) = (.D, .D) →
+      proofSearchPA (k + g k) (∼ boxPA k ⊥) = true
+```
+
+```lean
+/-- Whenever `𝗣𝗔` has no length-`(k + g k)` proof of `∼ boxPA k ⊥`, equal-budget `naiveCDEPA k`
+and `eupodPA k` stall to mutual encroachment `(E, E)`. -/
+theorem naiveCDEPA_stalls_without_short_conPA :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧ ∀ k : ℕ,
+      proofSearchPA (k + g k) (∼ boxPA k ⊥) = false →
+      outcomePA (naiveCDEPA k) (eupodPA k) = (.E, .E)
+```
+
+```lean
+/-- For all large `k`, the outcome-targeting stratified `CDEBot` reaches `(C, C)` with `DUPOC(k)`,
+`(D, D)` with `EUPOD(k)`, and `(C, C)` with itself, and is unexploitable against every `Prog3`. -/
+theorem outcomeCDEPA_open_problem_10 :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      outcomePA (outcomeCDEPA k) (dupocPA k) = (.C, .C) ∧
+      outcomePA (outcomeCDEPA k) (eupodPA k) = (.D, .D) ∧
+      outcomePA (outcomeCDEPA k) (outcomeCDEPA k) = (.C, .C) ∧
+      (∀ opp : Prog3,
+        (runProg3 (outcomeCDEPA k) opp = .C → runProg3 opp (outcomeCDEPA k) = .C) ∧
+        (runProg3 (outcomeCDEPA k) opp = .D → runProg3 opp (outcomeCDEPA k) = .D) ∧
+        0 ≤ (epdPayoff (runProg3 (outcomeCDEPA k) opp)
+          (runProg3 opp (outcomeCDEPA k))).1)
+```
+
+```lean
+/-- For all large `k`, the opponent-move-targeting stratified `CDEBot` reaches `(C, C)` with
+`DUPOC(k)`, `(D, D)` with `EUPOD(k)`, and `(C, C)` with itself, and is unexploitable against every
+`Prog3`. -/
+theorem stratifiedCDEPA_open_problem_10 :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      outcomePA (stratifiedCDEPA k) (dupocPA k) = (.C, .C) ∧
+      outcomePA (stratifiedCDEPA k) (eupodPA k) = (.D, .D) ∧
+      outcomePA (stratifiedCDEPA k) (stratifiedCDEPA k) = (.C, .C) ∧
+      (∀ opp : Prog3,
+        (runProg3 (stratifiedCDEPA k) opp = .C → runProg3 opp (stratifiedCDEPA k) = .C) ∧
+        (runProg3 (stratifiedCDEPA k) opp = .D → runProg3 opp (stratifiedCDEPA k) = .D) ∧
+        0 ≤ (epdPayoff (runProg3 (stratifiedCDEPA k) opp)
+          (runProg3 opp (stratifiedCDEPA k))).1)
+```
+
+```lean
+/-- Under `PudlakConPA`, there exists a uniform primitive-recursive polylogarithmic monomial
+Branch-1 schedule `b1 : ℕ → ℕ` (`∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D`, hence
+`PolyBdd Nat.log2 b1`) such that the pure single-checker `staggeredOutcomeCDEPA b1 k` (using only
+`Prog3.searchPA`, zero `𝗜𝚺₁`) reaches `(C, C)` with `DUPOC(k)`, `(D, D)` with `EUPOD(k)`, and
+`(C, C)` with itself for all large `k`, and is unexploitable against every `Prog3`. -/
+theorem staggeredOutcomeCDEPA_open_problem_10 (hPudlak : PudlakConPA) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        outcomePA (staggeredOutcomeCDEPA b1 k) (dupocPA k) = (.C, .C) ∧
+        outcomePA (staggeredOutcomeCDEPA b1 k) (eupodPA k) = (.D, .D) ∧
+        outcomePA (staggeredOutcomeCDEPA b1 k) (staggeredOutcomeCDEPA b1 k) = (.C, .C) ∧
+        (∀ opp : Prog3,
+          (runProg3 (staggeredOutcomeCDEPA b1 k) opp = .C →
+            runProg3 opp (staggeredOutcomeCDEPA b1 k) = .C) ∧
+          (runProg3 (staggeredOutcomeCDEPA b1 k) opp = .D →
+            runProg3 opp (staggeredOutcomeCDEPA b1 k) = .D) ∧
+          0 ≤ (epdPayoff (runProg3 (staggeredOutcomeCDEPA b1 k) opp)
+            (runProg3 opp (staggeredOutcomeCDEPA b1 k))).1)
+```
+
+```lean
+/-- Under `PudlakConPA`, there exists a uniform primitive-recursive polylogarithmic monomial
+Branch-1 schedule `b1 : ℕ → ℕ` (`∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D`, hence
+`PolyBdd Nat.log2 b1`) such that the pure single-checker `staggeredCDEPA b1 k` (using only
+`Prog3.searchPA`, zero `𝗜𝚺₁`) reaches `(C, C)` with `DUPOC(k)`, `(D, D)` with `EUPOD(k)`, and
+`(C, C)` with itself for all large `k`, and is unexploitable against every `Prog3`. -/
+theorem staggeredCDEPA_open_problem_10 (hPudlak : PudlakConPA) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        outcomePA (staggeredCDEPA b1 k) (dupocPA k) = (.C, .C) ∧
+        outcomePA (staggeredCDEPA b1 k) (eupodPA k) = (.D, .D) ∧
+        outcomePA (staggeredCDEPA b1 k) (staggeredCDEPA b1 k) = (.C, .C) ∧
+        (∀ opp : Prog3,
+          (runProg3 (staggeredCDEPA b1 k) opp = .C →
+            runProg3 opp (staggeredCDEPA b1 k) = .C) ∧
+          (runProg3 (staggeredCDEPA b1 k) opp = .D →
+            runProg3 opp (staggeredCDEPA b1 k) = .D) ∧
+          0 ≤ (epdPayoff (runProg3 (staggeredCDEPA b1 k) opp)
+            (runProg3 opp (staggeredCDEPA b1 k))).1)
+```
+
+
+## `SOA/Agency/OpenSource/PartrecBridge.lean`
+
+```lean
+/-- Strict growth of `bPair` in its second argument: `2 * b ≤ bPair a b` for all `a, b : ℕ`. -/
+theorem two_mul_le_bPair (a b : ℕ) : 2 * b ≤ bPair a b
+```
+
+```lean
+/-- Whenever `0 < a`, the second component is strictly smaller than `bPair a b`. -/
+theorem right_lt_bPair_of_pos {a : ℕ} (ha : 0 < a) (b : ℕ) : b < bPair a b
+```
+
+```lean
+theorem bUnpair_snd_lt_of_fst_pos {z : ℕ} (h : 0 < (bUnpair z).1) : (bUnpair z).2 < z
+```
+
+```lean
+theorem bUnpair_fst_le (z : ℕ) : (bUnpair z).1 ≤ z
+```
+
+```lean
+theorem bUnpair_snd_le (z : ℕ) : (bUnpair z).2 ≤ z
+```
+
+```lean
+/-- Bit-interleaving pairing `bPair : ℕ → ℕ → ℕ` is primitive recursive. -/
+theorem primrec₂_bPair : Primrec₂ bPair
+```
+
+```lean
+/-- Bit-deinterleaving unpairing `bUnpair : ℕ → ℕ × ℕ` is primitive recursive. -/
+theorem primrec_bUnpair : Primrec bUnpair
+```
+
+```lean
+/-- Pure `ℕ → List ℕ` Polish token generator for `bnum k`. -/
+def bnumToks (k : ℕ) : List ℕ
+```
+
+```lean
+theorem bnumToks_eq (k : ℕ) : bnumToks k = toksOfTerm (bnum k)
+```
+
+```lean
+/-- Binary numeral token generation `bnumToks : ℕ → List ℕ` is primitive recursive. -/
+theorem primrec_bnumToks : Primrec bnumToks
+```
+
+```lean
+/-- Negation token involution `flipTok : ℕ → ℕ` is primitive recursive. -/
+theorem primrec_flipTok : Primrec flipTok
+```
+
+```lean
+/-- DAG proof length `dagProofLen : PADAGProof → ℕ` is primitive recursive. -/
+theorem primrec_dagProofLen : Primrec dagProofLen
+```
+
+```lean
+/-- Precomputed token lists of all 26 `𝗣𝗔⁻` axioms (`Primcodable` constant `List (List ℕ)`). -/
+def paMinusAxiomToks : List (List ℕ)
+```
+
+```lean
+/-- Pure `ℕ`-token-list proof step checker, eliminating `ArithmeticSentence` at runtime. -/
+def stepRecOkOnToks (restrictISigma1 : Bool) (P : PADAGProof) (i : ℕ) : Bool
+```
+
+```lean
+theorem stepRecOkOnToks_eq (restrictISigma1 : Bool) (P : PADAGProof) (i : ℕ) :
+    stepRecOkOnToks restrictISigma1 P i = stepRecOk restrictISigma1 P i
+```
+
+```lean
+/-- Pure token-list equivalent of `checkDAGCore`: verifies a `PADAGProof` directly against
+`targetToks : List ℕ` without referencing `ArithmeticSentence`. -/
+def checkDAGOnToks (restrictISigma1 : Bool) (P : PADAGProof) (targetToks : List ℕ) : Bool
+```
+
+```lean
+theorem checkDAGOnToks_eq (restrictISigma1 : Bool) (P : PADAGProof) (σ : ArithmeticSentence) :
+    checkDAGOnToks restrictISigma1 P (toksOfForm σ) = checkDAGCore restrictISigma1 P σ
+```
+
+```lean
+theorem primrec_checkDAGOnToks :
+    Primrec (fun x : Bool × PADAGProof × List ℕ => checkDAGOnToks x.1 x.2.1 x.2.2)
+```
+
+```lean
+/-- Bounded candidate proof enumeration `enumPADAG : ℕ → List PADAGProof` is primitive recursive. -/
+theorem primrec_enumPADAG : Primrec enumPADAG
+```
+
+```lean
+/-- Bounded proof search directly on a Polish token list `targetToks : List ℕ`
+(`restrict = false` for `𝗣𝗔`, `restrict = true` for `𝗜𝚺₁`). -/
+def proofSearchOnToks (restrict : Bool) (k : ℕ) (targetToks : List ℕ) : Bool
+```
+
+```lean
+theorem proofSearchOnToks_false (k : ℕ) (σ : ArithmeticSentence) :
+    proofSearchOnToks false k (toksOfForm σ) = proofSearchPA k σ
+```
+
+```lean
+theorem proofSearchOnToks_true (k : ℕ) (σ : ArithmeticSentence) :
+    proofSearchOnToks true k (toksOfForm σ) = proofSearchISigma1 k σ
+```
+
+```lean
+/-- Bounded proof search `proofSearchOnToks` is primitive recursive. -/
+theorem primrec_proofSearchOnToks :
+    Primrec (fun x : Bool × ℕ × List ℕ => proofSearchOnToks x.1 x.2.1 x.2.2)
+```
+
+```lean
+theorem primrec_encodeAction3 : Primrec encodeAction3
+```
+
+```lean
+theorem primrec_decodeAction3 : Primrec decodeAction3
+```
+
+```lean
+theorem primrec_encodeAgentRef : Primrec encodeAgentRef
+```
+
+```lean
+theorem primrec_decodeAgentRef : Primrec decodeAgentRef
+```
+
+```lean
+theorem primrec_hyp_plays :
+    Primrec (fun x : AgentRef × AgentRef × Action3 => HypTemplate.plays x.1 x.2.1 x.2.2)
+```
+
+```lean
+theorem primrec_hyp_not : Primrec HypTemplate.not
+```
+
+```lean
+theorem primrec₂_hyp_and : Primrec₂ HypTemplate.and
+```
+
+```lean
+/-- Gödel encoding `encodeHyp : HypTemplate → ℕ` is primitive recursive. -/
+theorem primrec_encodeHyp : Primrec encodeHyp
+```
+
+```lean
+theorem primrec_prog3_const : Primrec Prog3.const
+```
+
+```lean
+theorem primrec_prog3_eqOpp :
+    Primrec (fun x : Prog3 × Prog3 × Prog3 => Prog3.eqOpp x.1 x.2.1 x.2.2)
+```
+
+```lean
+theorem primrec_prog3_searchPA :
+    Primrec (fun x : ℕ × HypTemplate × Prog3 × Prog3 =>
+      Prog3.searchPA x.1 x.2.1 x.2.2.1 x.2.2.2)
+```
+
+```lean
+theorem primrec_prog3_searchISigma1 :
+    Primrec (fun x : ℕ × HypTemplate × Prog3 × Prog3 =>
+      Prog3.searchISigma1 x.1 x.2.1 x.2.2.1 x.2.2.2)
+```
+
+```lean
+/-- Gödel encoding `encodeProg3 : Prog3 → ℕ` is primitive recursive. -/
+theorem primrec_encodeProg3 : Primrec encodeProg3
+```
+
+```lean
+/-- Total raw unpacker for `encodeHyp` codes (used inside `decodeHyp`). -/
+def rawDecodeHyp (hc : ℕ) : HypTemplate
+```
+
+```lean
+theorem rawDecodeHyp_encodeHyp (h : HypTemplate) : rawDecodeHyp (encodeHyp h) = h
+```
+
+```lean
+theorem primrec_rawDecodeHyp : Primrec rawDecodeHyp
+```
+
+```lean
+/-- Exact partial inverse of `encodeHyp`: returns `some h` iff `encodeHyp h = n`. -/
+def decodeHyp (n : ℕ) : Option HypTemplate
+```
+
+```lean
+theorem primrec_decodeHyp : Primrec decodeHyp
+```
+
+```lean
+@[simp] theorem decodeHyp_encodeHyp (h : HypTemplate) : decodeHyp (encodeHyp h) = some h
+```
+
+```lean
+theorem decodeHyp_eq_some_iff (n : ℕ) (h : HypTemplate) :
+    decodeHyp n = some h ↔ encodeHyp h = n
+```
+
+```lean
+/-- Total raw unpacker for `encodeProg3` codes (used inside `decodeProg3`). -/
+def rawDecodeProg3 (pc : ℕ) : Prog3
+```
+
+```lean
+theorem rawDecodeProg3_encodeProg3 (p : Prog3) : rawDecodeProg3 (encodeProg3 p) = p
+```
+
+```lean
+theorem primrec_rawDecodeProg3 : Primrec rawDecodeProg3
+```
+
+```lean
+/-- Exact partial inverse of `encodeProg3`: returns `some p` iff `encodeProg3 p = n`. -/
+def decodeProg3 (n : ℕ) : Option Prog3
+```
+
+```lean
+theorem primrec_decodeProg3 : Primrec decodeProg3
+```
+
+```lean
+@[simp] theorem decodeProg3_encodeProg3 (p : Prog3) : decodeProg3 (encodeProg3 p) = some p
+```
+
+```lean
+theorem decodeProg3_eq_some_iff (n : ℕ) (p : Prog3) :
+    decodeProg3 n = some p ↔ encodeProg3 p = n
+```
+
+```lean
+/-- Polish token list of `playsSentCode x y a` computed purely on `ℕ`. -/
+def playsSentToks (x y a : ℕ) : List ℕ
+```
+
+```lean
+theorem playsSentToks_eq (x y a : ℕ) :
+    playsSentToks x y a = toksOfForm (playsSentCode x y a)
+```
+
+```lean
+theorem primrec_playsSentToks :
+    Primrec (fun p : ℕ × ℕ × ℕ => playsSentToks p.1 p.2.1 p.2.2)
+```
+
+```lean
+/-- Polish token list of `instHypCode selfCode oppCode h` computed from `hc = encodeHyp h`. -/
+def hypToksNat (selfCode oppCode : ℕ) (hc : ℕ) : List ℕ
+```
+
+```lean
+theorem hypToksNat_encodeHyp (selfCode oppCode : ℕ) (h : HypTemplate) :
+    hypToksNat selfCode oppCode (encodeHyp h) = toksOfForm (instHypCode selfCode oppCode h)
+```
+
+```lean
+theorem primrec_hypToksNat :
+    Primrec (fun x : ℕ × ℕ × ℕ => hypToksNat x.1 x.2.1 x.2.2)
+```
+
+```lean
+/-- Pure `ℕ` interpreter executing sub-program code `curCode` of `rootCode` against `qCode`. -/
+def runAuxNat (rootCode qCode : ℕ) (curCode : ℕ) : ℕ
+```
+
+```lean
+theorem runAuxNat_encodeProg3 (root q cur : Prog3) :
+    runAuxNat (encodeProg3 root) (encodeProg3 q) (encodeProg3 cur) =
+      encodeAction3 (runAux root q cur)
+```
+
+```lean
+theorem primrec_runAuxNat :
+    Primrec (fun x : ℕ × ℕ × ℕ => runAuxNat x.1 x.2.1 x.2.2)
+```
+
+```lean
+/-- Pure `ℕ` top-level `Prog3` evaluator: `runProg3Nat (encodeProg3 p) (encodeProg3 q) =
+encodeAction3 (runProg3 p q)`. -/
+def runProg3Nat (pCode qCode : ℕ) : ℕ
+```
+
+```lean
+@[simp] theorem runProg3Nat_encodeProg3 (p q : Prog3) :
+    runProg3Nat (encodeProg3 p) (encodeProg3 q) = encodeAction3 (runProg3 p q)
+```
+
+```lean
+theorem primrec₂_runProg3Nat : Primrec₂ runProg3Nat
+```
+
+```lean
+/-- **Headline Computability Theorem (`primrec₂_runProg3`):**
+open-source execution `runProg3 : Prog3 → Prog3 → Action3` is **primitive recursive**. -/
+theorem primrec₂_runProg3 : Primrec₂ runProg3
+```
+
+```lean
+/-- Open-source execution `runProg3 : Prog3 → Prog3 → Action3` is computable (`Computable₂`). -/
+theorem computable₂_runProg3 : Computable₂ runProg3
+```
+
+```lean
+/-- Open-source execution `runProg3` is partial recursive (`Partrec₂`). -/
+theorem partrec₂_runProg3 : Partrec₂ (fun p q : Prog3 => Part.some (runProg3 p q))
+```
+
+```lean
+/-- Match outcome `outcomePA : Prog3 → Prog3 → Action3 × Action3` is primitive recursive. -/
+theorem primrec₂_outcomePA : Primrec₂ outcomePA
+```
+
+```lean
+/-- Match outcome `outcomePA` is computable (`Computable₂`). -/
+theorem computable₂_outcomePA : Computable₂ outcomePA
+```
+
+```lean
+/-- Rightmost default leaf of a `Prog3` program (the cautious action played when all equality and
+proof-search branches take their `else` branch: `.D` for `DUPOC`, `.E` for `EUPOD` and `CDEBot`). -/
+def elseLeaf : Prog3 → Action3
+  | .const a => a
+  | .eqOpp _ _ el => elseLeaf el
+  | .searchPA _ _ _ el => elseLeaf el
+  | .searchISigma1 _ _ _ el => elseLeaf el
+```
+
+```lean
+@[simp] theorem elseLeaf_const (a : Action3) : elseLeaf (.const a) = a
+```
+
+```lean
+@[simp] theorem elseLeaf_dupocPA (k : ℕ) : elseLeaf (dupocPA k) = .D
+```
+
+```lean
+@[simp] theorem elseLeaf_eupodPA (k : ℕ) : elseLeaf (eupodPA k) = .E
+```
+
+```lean
+@[simp] theorem elseLeaf_cupodPA (k : ℕ) : elseLeaf (cupodPA k) = .C
+```
+
+```lean
+@[simp] theorem elseLeaf_naiveCDEPA (k : ℕ) : elseLeaf (naiveCDEPA k) = .E
+```
+
+```lean
+@[simp] theorem elseLeaf_stratifiedCDEPA (k : ℕ) : elseLeaf (stratifiedCDEPA k) = .E
+```
+
+```lean
+@[simp] theorem elseLeaf_outcomeCDEPA (k : ℕ) : elseLeaf (outcomeCDEPA k) = .E
+```
+
+```lean
+@[simp] theorem elseLeaf_staggeredCDEPA (b1 : ℕ → ℕ) (k : ℕ) :
+    elseLeaf (staggeredCDEPA b1 k) = .E
+```
+
+```lean
+@[simp] theorem elseLeaf_staggeredOutcomeCDEPA (b1 : ℕ → ℕ) (k : ℕ) :
+    elseLeaf (staggeredOutcomeCDEPA b1 k) = .E
+```
+
+```lean
+/-- Pure `ℕ` evaluator for `encodeAction3 (elseLeaf p)` from `pCode = encodeProg3 p`. -/
+def elseLeafNat (pc : ℕ) : ℕ
+```
+
+```lean
+@[simp] theorem elseLeafNat_encodeProg3 (p : Prog3) :
+    elseLeafNat (encodeProg3 p) = encodeAction3 (elseLeaf p)
+```
+
+```lean
+theorem primrec_elseLeafNat : Primrec elseLeafNat
+```
+
+```lean
+theorem primrec_elseLeaf : Primrec elseLeaf
+```
+
+```lean
+/-- Step function for `prog3EvalCode`: on paired input `Nat.pair pCode n`, runs `runProg3Nat pCode n`
+if `n` is a valid `encodeProg3` code (`(decodeProg3 n).isSome`), and plays `elseLeafNat pCode`
+otherwise. -/
+def prog3EvalStep (inp : ℕ) : ℕ
+```
+
+```lean
+theorem primrec_prog3EvalStep : Primrec prog3EvalStep
+```
+
+```lean
+/-- Universal runner `Code` for `prog3EvalStep`. -/
+noncomputable def prog3EvalRunner : Code
+```
+
+```lean
+theorem eval_prog3EvalRunner (inp : ℕ) :
+    prog3EvalRunner.eval inp = Part.some (prog3EvalStep inp)
+```
+
+```lean
+/-- Curried `Nat.Partrec.Code` compiler taking raw `encodeProg3` opponent codes as input. -/
+noncomputable def prog3EvalCode (p : Prog3) : Code
+```
+
+```lean
+theorem primrec_prog3EvalCode : Primrec prog3EvalCode
+```
+
+```lean
+theorem eval_prog3EvalCode (p : Prog3) (n : ℕ) :
+    (prog3EvalCode p).eval n =
+      Part.some (encodeAction3
+        (match decodeProg3 n with
+         | some q => runProg3 p q
+         | none => elseLeaf p))
+```
+
+```lean
+@[simp] theorem eval_prog3EvalCode_encodeProg3 (p q : Prog3) :
+    (prog3EvalCode p).eval (encodeProg3 q) = Part.some (encodeAction3 (runProg3 p q))
+```
+
+```lean
+theorem eval_prog3EvalCode_dom (p : Prog3) (n : ℕ) : ((prog3EvalCode p).eval n).Dom
+```
+
+```lean
+/-- Extract `n` from `Code.const n` (`zero ↦ 0`, `succ.comp c ↦ extractConst c + 1`). -/
+def extractConst (c : Code) : ℕ
+```
+
+```lean
+@[simp] theorem extractConst_const (n : ℕ) : extractConst (Code.const n) = n
+```
+
+```lean
+theorem primrec_extractConst : Primrec extractConst
+```
+
+```lean
+/-- Syntactically recover `n` from `Code.curry f n = f.comp (.pair (.const n) .id)`. -/
+def extractCurryArg (c : Code) : Option ℕ
+```
+
+```lean
+@[simp] theorem extractCurryArg_curry (f : Code) (n : ℕ) : extractCurryArg (f.curry n) = some n
+```
+
+```lean
+theorem primrec_extractCurryArg : Primrec extractCurryArg
+```
+
+```lean
+/-- Anti-forgery `Prog3` source extractor parameterized by a runner `Code`:
+accepts `oppCode` as `q : Prog3` **if and only if** `oppCode = runner.curry (encodeProg3 q)`. -/
+def extractProg3For (runner oppCode : Code) : Option Prog3
+```
+
+```lean
+theorem primrec₂_extractProg3For : Primrec₂ extractProg3For
+```
+
+```lean
+@[simp] theorem extractProg3For_curry_encodeProg3 (runner : Code) (q : Prog3) :
+    extractProg3For runner (runner.curry (encodeProg3 q)) = some q
+```
+
+```lean
+theorem extractProg3For_eq_some_iff (runner oppCode : Code) (q : Prog3) :
+    extractProg3For runner oppCode = some q ↔ oppCode = runner.curry (encodeProg3 q)
+```
+
+```lean
+/-- Self-referential universal step function for `Nat.Partrec.Code` open-source agents:
+on `inp = Nat.pair pCode oppEnc`, decodes `oppCode := ofNat Code oppEnc`, verifies whether
+`oppCode` is a genuine `selfRunner`-compiled `Prog3` program `q`, runs `runProg3Nat` if so,
+and plays the cautious leaf `elseLeafNat pCode` against any uncertified Turing machine. -/
+def universalRunnerStep (selfRunner : Code) (inp : ℕ) : ℕ
+```
+
+```lean
+theorem primrec₂_universalRunnerStep : Primrec₂ universalRunnerStep
+```
+
+```lean
+/-- Fixed-point universal runner `Code` obtained from Kleene's second recursion theorem
+(`Nat.Partrec.Code.fixed_point₂`). -/
+noncomputable def universalRunner : Code
+```
+
+```lean
+theorem eval_universalRunner (inp : ℕ) :
+    universalRunner.eval inp = Part.some (universalRunnerStep universalRunner inp)
+```
+
+```lean
+/-- **Canonical `Nat.Partrec.Code` Compiler for `Prog3` Agents:**
+compiles `p : Prog3` into a concrete, always-halting Turing machine taking `Encodable.encode opp`
+(`opp : Code`) as input. -/
+noncomputable def prog3ToCode (p : Prog3) : Code
+```
+
+```lean
+theorem primrec_prog3ToCode : Primrec prog3ToCode
+```
+
+```lean
+/-- Anti-forgery extractor recovering `q : Prog3` from any `oppCode : Code`. -/
+noncomputable def extractProg3 (oppCode : Code) : Option Prog3
+```
+
+```lean
+theorem primrec_extractProg3 : Primrec extractProg3
+```
+
+```lean
+@[simp] theorem extractProg3_prog3ToCode (q : Prog3) :
+    extractProg3 (prog3ToCode q) = some q
+```
+
+```lean
+/-- **Exact Anti-Forgery Characterization:** `extractProg3 oppCode = some q` holds **if and only if**
+`oppCode` is literally `prog3ToCode q`. -/
+theorem extractProg3_eq_some_iff (oppCode : Code) (q : Prog3) :
+    extractProg3 oppCode = some q ↔ oppCode = prog3ToCode q
+```
+
+```lean
+/-- `prog3ToCode` is injective: distinct `Prog3` ASTs compile to distinct `Nat.Partrec.Code`s. -/
+theorem prog3ToCode_injective : Function.Injective prog3ToCode
+```
+
+```lean
+theorem eval_prog3EvalCode_injective : Function.Injective prog3EvalCode
+```
+
+```lean
+/-- Exact evaluation of `prog3ToCode p` on the Gödel code `encode opp` of **any** `opp : Code`. -/
+theorem eval_prog3ToCode (p : Prog3) (opp : Code) :
+    (prog3ToCode p).eval (encode opp) =
+      Part.some (encodeAction3
+        (match extractProg3 opp with
+         | some q => runProg3 p q
+         | none => elseLeaf p))
+```
+
+```lean
+/-- On any compiled `Prog3` opponent `prog3ToCode q`, `prog3ToCode p` halts with `runProg3 p q`. -/
+@[simp] theorem eval_prog3ToCode_prog3ToCode (p q : Prog3) :
+    (prog3ToCode p).eval (encode (prog3ToCode q)) =
+      Part.some (encodeAction3 (runProg3 p q))
+```
+
+```lean
+/-- On any `Code` outside `Set.range prog3ToCode`, `prog3ToCode p` halts with `elseLeaf p`. -/
+theorem eval_prog3ToCode_outside (p : Prog3) {opp : Code} (h : extractProg3 opp = none) :
+    (prog3ToCode p).eval (encode opp) = Part.some (encodeAction3 (elseLeaf p))
+```
+
+```lean
+/-- `prog3ToCode p` is a **total** Turing machine: it halts on **every** natural number `n : ℕ`. -/
+theorem eval_prog3ToCode_dom (p : Prog3) (n : ℕ) : ((prog3ToCode p).eval n).Dom
+```
+
+```lean
+/-- Partial-recursive 2-player open-source match outcome on `Nat.Partrec.Code`:
+each machine receives the Mathlib Gödel number `Encodable.encode` of its opponent and returns an
+encoded `Action3` (`0 = C, 1 = D, ≥ 2 = E`). -/
+def codeOutcome (M₁ M₂ : Code) : Part (Action3 × Action3)
+```
+
+```lean
+@[simp] theorem codeOutcome_prog3ToCode (p q : Prog3) :
+    codeOutcome (prog3ToCode p) (prog3ToCode q) = Part.some (outcomePA p q)
+```
+
+```lean
+/-- Semantics-preserving syntactic `Code` wrapper (`Code.comp Code.id c`): changes the outer AST
+while computing the exact same partial function `c.eval` on every input `x : ℕ`. -/
+def padCode (c : Code) : Code
+```
+
+```lean
+theorem padCode_ne (c : Code) : padCode c ≠ c
+```
+
+```lean
+@[simp] theorem padCode_eval (c : Code) (x : ℕ) : (padCode c).eval x = c.eval x
+```
+
+```lean
+theorem padCode_eval_eq (c : Code) : (padCode c).eval = c.eval
+```
+
+```lean
+@[simp] theorem extractCurryArg_padCode_curry (f : Code) (n : ℕ) :
+    extractCurryArg (padCode (f.curry n)) = none
+```
+
+```lean
+/-- Syntactic wrapper rejection: wrapping any `prog3ToCode p` in `padCode` places it outside
+`Set.range prog3ToCode`, so `extractProg3` returns `none`. -/
+@[simp] theorem extractProg3_padCode_prog3ToCode (p : Prog3) :
+    extractProg3 (padCode (prog3ToCode p)) = none
+```
+
+```lean
+@[simp] theorem codeOutcome_prog3ToCode_padCode (p q : Prog3) :
+    codeOutcome (prog3ToCode p) (padCode (prog3ToCode q)) =
+      Part.some (elseLeaf p, runProg3 q p)
+```
+
+```lean
+@[simp] theorem codeOutcome_padCode_prog3ToCode (p q : Prog3) :
+    codeOutcome (padCode (prog3ToCode p)) (prog3ToCode q) =
+      Part.some (runProg3 p q, elseLeaf q)
+```
+
+```lean
+@[simp] theorem codeOutcome_padCode_padCode (p q : Prog3) :
+    codeOutcome (padCode (prog3ToCode p)) (padCode (prog3ToCode q)) =
+      Part.some (elseLeaf p, elseLeaf q)
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of `DUPOC(k)`. -/
+noncomputable def dupocCode (k : ℕ) : Code
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of `EUPOD(k)`. -/
+noncomputable def eupodCode (k : ℕ) : Code
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of `CUPOD(k)`. -/
+noncomputable def cupodCode (k : ℕ) : Code
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of single-theory `NaiveCDEBot(k)`. -/
+noncomputable def naiveCDECode (k : ℕ) : Code
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of opponent-searching `StratifiedCDEBot(k)`. -/
+noncomputable def stratifiedCDECode (k : ℕ) : Code
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of outcome-searching `OutcomeCDEBot(k)`. -/
+noncomputable def outcomeCDECode (k : ℕ) : Code
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of single-theory staggered `StaggeredCDEBot(b1, k)`. -/
+noncomputable def staggeredCDECode (b1 : ℕ → ℕ) (k : ℕ) : Code
+```
+
+```lean
+/-- Concrete `Nat.Partrec.Code` realization of single-theory outcome-searching
+`StaggeredOutcomeCDEBot(b1, k)`. -/
+noncomputable def staggeredOutcomeCDECode (b1 : ℕ → ℕ) (k : ℕ) : Code
+```
+
+```lean
+theorem primrec_benchmark_codes :
+    Primrec dupocCode ∧ Primrec eupodCode ∧ Primrec cupodCode ∧
+    Primrec naiveCDECode ∧ Primrec stratifiedCDECode ∧ Primrec outcomeCDECode
+```
+
+```lean
+/-- Binary logarithm `Nat.log2 : ℕ → ℕ` is primitive recursive. -/
+theorem primrec_log2 : Primrec Nat.log2
+```
+
+```lean
+/-- Canonical polylogarithmic Branch-1 budget `k ↦ (Nat.log2 k + 1) ^ D` is primitive recursive. -/
+theorem primrec_polyLogBudget (D : ℕ) : Primrec (fun k : ℕ => (Nat.log2 k + 1) ^ D)
+```
+
+```lean
+theorem primrec_staggeredOutcomeCDEPA {b1 : ℕ → ℕ} (hb1 : Primrec b1) :
+    Primrec (staggeredOutcomeCDEPA b1)
+```
+
+```lean
+theorem primrec_staggeredCDEPA {b1 : ℕ → ℕ} (hb1 : Primrec b1) :
+    Primrec (staggeredCDEPA b1)
+```
+
+```lean
+theorem primrec_staggeredOutcomeCDECode {b1 : ℕ → ℕ} (hb1 : Primrec b1) :
+    Primrec (staggeredOutcomeCDECode b1)
+```
+
+```lean
+theorem primrec_staggeredCDECode {b1 : ℕ → ℕ} (hb1 : Primrec b1) :
+    Primrec (staggeredCDECode b1)
+```
+
+```lean
+/-- Uniform primitive recursiveness of both staggered `Nat.Partrec.Code` families along every
+polylogarithmic Branch-1 schedule `k ↦ (Nat.log2 k + 1) ^ D`. -/
+theorem primrec_staggeredCode_polyLog (D : ℕ) :
+    Primrec (staggeredOutcomeCDECode (fun k => (Nat.log2 k + 1) ^ D)) ∧
+    Primrec (staggeredCDECode (fun k => (Nat.log2 k + 1) ^ D))
+```
+
+```lean
+/-- **Universal `Code` Unexploitability of `outcomeCDECode k`:**
+against **every** Turing machine `opp : Nat.Partrec.Code` (halting or non-halting, inside or
+outside `Prog3`), `outcomeCDECode k`:
+1. always halts on `encode opp`;
+2. cooperates only if `opp` halts on `encode (outcomeCDECode k)` and cooperates;
+3. defects only if `opp` halts on `encode (outcomeCDECode k)` and defects;
+4. plays `.E` whenever `opp` diverges on `encode (outcomeCDECode k)`;
+5. achieves non-negative payoff `0 ≤ (epdPayoff a b).1` in every halting encounter. -/
+theorem outcomeCDECode_unexploitable (k : ℕ) (opp : Code) :
+    ((outcomeCDECode k).eval (encode opp)).Dom ∧
+    ((outcomeCDECode k).eval (encode opp) = Part.some (encodeAction3 .C) →
+      opp.eval (encode (outcomeCDECode k)) = Part.some (encodeAction3 .C)) ∧
+    ((outcomeCDECode k).eval (encode opp) = Part.some (encodeAction3 .D) →
+      opp.eval (encode (outcomeCDECode k)) = Part.some (encodeAction3 .D)) ∧
+    (¬ (opp.eval (encode (outcomeCDECode k))).Dom →
+      (outcomeCDECode k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+    (∀ a b : Action3, (a, b) ∈ codeOutcome (outcomeCDECode k) opp →
+      (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1)
+```
+
+```lean
+/-- **Universal `Code` Unexploitability of `stratifiedCDECode k`:**
+against **every** Turing machine `opp : Nat.Partrec.Code` (halting or non-halting). -/
+theorem stratifiedCDECode_unexploitable (k : ℕ) (opp : Code) :
+    ((stratifiedCDECode k).eval (encode opp)).Dom ∧
+    ((stratifiedCDECode k).eval (encode opp) = Part.some (encodeAction3 .C) →
+      opp.eval (encode (stratifiedCDECode k)) = Part.some (encodeAction3 .C)) ∧
+    ((stratifiedCDECode k).eval (encode opp) = Part.some (encodeAction3 .D) →
+      opp.eval (encode (stratifiedCDECode k)) = Part.some (encodeAction3 .D)) ∧
+    (¬ (opp.eval (encode (stratifiedCDECode k))).Dom →
+      (stratifiedCDECode k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+    (∀ a b : Action3, (a, b) ∈ codeOutcome (stratifiedCDECode k) opp →
+      (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1)
+```
+
+```lean
+/-- **Critch–Dennis–Russell Open Problem 10 on `Nat.Partrec.Code` (`outcomeCDECode`):**
+there exists `k_hat : ℕ` such that for all `k ≥ k_hat`, the concrete Turing machine
+`outcomeCDECode k : Nat.Partrec.Code` halts in:
+* `(C, C)` with `dupocCode k`,
+* `(D, D)` with `eupodCode k`,
+* `(C, C)` in self-play, and
+* satisfies universal unexploitability against **every** `opp : Nat.Partrec.Code`! -/
+theorem outcomeCDECode_open_problem_10 :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      codeOutcome (outcomeCDECode k) (dupocCode k) = Part.some (.C, .C) ∧
+      codeOutcome (outcomeCDECode k) (eupodCode k) = Part.some (.D, .D) ∧
+      codeOutcome (outcomeCDECode k) (outcomeCDECode k) = Part.some (.C, .C) ∧
+      (∀ opp : Code,
+        ((outcomeCDECode k).eval (encode opp)).Dom ∧
+        ((outcomeCDECode k).eval (encode opp) = Part.some (encodeAction3 .C) →
+          opp.eval (encode (outcomeCDECode k)) = Part.some (encodeAction3 .C)) ∧
+        ((outcomeCDECode k).eval (encode opp) = Part.some (encodeAction3 .D) →
+          opp.eval (encode (outcomeCDECode k)) = Part.some (encodeAction3 .D)) ∧
+        (¬ (opp.eval (encode (outcomeCDECode k))).Dom →
+          (outcomeCDECode k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+        (∀ a b : Action3, (a, b) ∈ codeOutcome (outcomeCDECode k) opp →
+          (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1))
+```
+
+```lean
+/-- **Critch–Dennis–Russell Open Problem 10 on `Nat.Partrec.Code` (`stratifiedCDECode`):**
+opponent-searching `stratifiedCDECode k : Nat.Partrec.Code` likewise achieves `(C, C)` with
+`dupocCode k`, `(D, D)` with `eupodCode k`, `(C, C)` in self-play, and universal unexploitability
+against **every** `opp : Nat.Partrec.Code` for all `k ≥ k_hat`. -/
+theorem stratifiedCDECode_open_problem_10 :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      codeOutcome (stratifiedCDECode k) (dupocCode k) = Part.some (.C, .C) ∧
+      codeOutcome (stratifiedCDECode k) (eupodCode k) = Part.some (.D, .D) ∧
+      codeOutcome (stratifiedCDECode k) (stratifiedCDECode k) = Part.some (.C, .C) ∧
+      (∀ opp : Code,
+        ((stratifiedCDECode k).eval (encode opp)).Dom ∧
+        ((stratifiedCDECode k).eval (encode opp) = Part.some (encodeAction3 .C) →
+          opp.eval (encode (stratifiedCDECode k)) = Part.some (encodeAction3 .C)) ∧
+        ((stratifiedCDECode k).eval (encode opp) = Part.some (encodeAction3 .D) →
+          opp.eval (encode (stratifiedCDECode k)) = Part.some (encodeAction3 .D)) ∧
+        (¬ (opp.eval (encode (stratifiedCDECode k))).Dom →
+          (stratifiedCDECode k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+        (∀ a b : Action3, (a, b) ∈ codeOutcome (stratifiedCDECode k) opp →
+          (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1))
+```
+
+```lean
+/-- `dupocCode k` cooperates with itself in `(C, C)` for all sufficiently large `k`. -/
+theorem dupocCode_self_outcome :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      codeOutcome (dupocCode k) (dupocCode k) = Part.some (.C, .C)
+```
+
+```lean
+/-- `eupodCode k` reaches `(D, D)` with itself for all sufficiently large `k`. -/
+theorem eupodCode_self_outcome :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      codeOutcome (eupodCode k) (eupodCode k) = Part.some (.D, .D)
+```
+
+```lean
+/-- **Critch–Dennis–Russell Theorem 3.4 on `Nat.Partrec.Code` (`cupodCode_self_outcome`):**
+against **every** `opp : Code` (halting or non-halting), `cupodCode k` always halts, never
+encroaches, and defects only if `opp` halts and defects against it — yet two `cupodCode k`
+machines reach mutual defection `Part.some (.D, .D)` for all sufficiently large `k`. -/
+theorem cupodCode_self_outcome :
+    (∀ (k : ℕ) (opp : Code),
+      ((cupodCode k).eval (encode opp)).Dom ∧
+      (cupodCode k).eval (encode opp) ≠ Part.some (encodeAction3 .E) ∧
+      ((cupodCode k).eval (encode opp) = Part.some (encodeAction3 .D) →
+        opp.eval (encode (cupodCode k)) = Part.some (encodeAction3 .D))) ∧
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      codeOutcome (cupodCode k) (cupodCode k) = Part.some (.D, .D)
+```
+
+```lean
+/-- **Part I Consistency Hinge on `Nat.Partrec.Code` (`naiveCDECode_reduces_to_conPA`):**
+if single-theory `naiveCDECode k` reaches `(D, D)` with `eupodCode k`, then `𝗣𝗔` proves its own
+bounded consistency up to length `k` within length `k + g k` (`g` polylogarithmic). -/
+theorem naiveCDECode_reduces_to_conPA :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧ ∀ k : ℕ,
+      codeOutcome (naiveCDECode k) (eupodCode k) = Part.some (.D, .D) →
+      proofSearchPA (k + g k) (∼ boxPA k ⊥) = true
+```
+
+```lean
+/-- **Part I Stall Corollary on `Nat.Partrec.Code` (`naiveCDECode_stalls_without_short_conPA`):**
+whenever `𝗣𝗔` has no length-`(k + g k)` proof of `∼ boxPA k ⊥`, equal-budget `naiveCDECode k` and
+`eupodCode k` both halt in mutual encroachment `Part.some (.E, .E)`. -/
+theorem naiveCDECode_stalls_without_short_conPA :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧ ∀ k : ℕ,
+      proofSearchPA (k + g k) (∼ boxPA k ⊥) = false →
+      codeOutcome (naiveCDECode k) (eupodCode k) = Part.some (.E, .E)
+```
+
+```lean
+/-- **Universal `Code` Unexploitability of `staggeredOutcomeCDECode b1 k`:**
+against **every** `opp : Nat.Partrec.Code` (halting or non-halting). -/
+theorem staggeredOutcomeCDECode_unexploitable (b1 : ℕ → ℕ) (k : ℕ) (opp : Code) :
+    ((staggeredOutcomeCDECode b1 k).eval (encode opp)).Dom ∧
+    ((staggeredOutcomeCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .C) →
+      opp.eval (encode (staggeredOutcomeCDECode b1 k)) = Part.some (encodeAction3 .C)) ∧
+    ((staggeredOutcomeCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .D) →
+      opp.eval (encode (staggeredOutcomeCDECode b1 k)) = Part.some (encodeAction3 .D)) ∧
+    (¬ (opp.eval (encode (staggeredOutcomeCDECode b1 k))).Dom →
+      (staggeredOutcomeCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+    (∀ a b : Action3, (a, b) ∈ codeOutcome (staggeredOutcomeCDECode b1 k) opp →
+      (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1)
+```
+
+```lean
+/-- **Universal `Code` Unexploitability of `staggeredCDECode b1 k`:**
+against **every** `opp : Nat.Partrec.Code` (halting or non-halting). -/
+theorem staggeredCDECode_unexploitable (b1 : ℕ → ℕ) (k : ℕ) (opp : Code) :
+    ((staggeredCDECode b1 k).eval (encode opp)).Dom ∧
+    ((staggeredCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .C) →
+      opp.eval (encode (staggeredCDECode b1 k)) = Part.some (encodeAction3 .C)) ∧
+    ((staggeredCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .D) →
+      opp.eval (encode (staggeredCDECode b1 k)) = Part.some (encodeAction3 .D)) ∧
+    (¬ (opp.eval (encode (staggeredCDECode b1 k))).Dom →
+      (staggeredCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+    (∀ a b : Action3, (a, b) ∈ codeOutcome (staggeredCDECode b1 k) opp →
+      (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1)
+```
+
+```lean
+/-- **Part III Single-Theory Staggered Open Problem 10 on `Nat.Partrec.Code`
+(`staggeredOutcomeCDECode_open_problem_10`):**
+under `PudlakConPA`, there exists a uniform primitive-recursive polylogarithmic monomial Branch-1
+schedule `b1 : ℕ → ℕ` (`∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D`, hence `PolyBdd Nat.log2 b1`
+and `Primrec (staggeredOutcomeCDECode b1)`) such that the pure single-checker
+`staggeredOutcomeCDECode b1 k : Code` halts in `(C, C)` with `dupocCode k`, `(D, D)` with
+`eupodCode k`, `(C, C)` in self-play, and satisfies universal unexploitability against **every**
+`opp : Nat.Partrec.Code` for all `k ≥ k_hat`. -/
+theorem staggeredOutcomeCDECode_open_problem_10 (hPudlak : PudlakConPA) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      Primrec (staggeredOutcomeCDECode b1) ∧ ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        codeOutcome (staggeredOutcomeCDECode b1 k) (dupocCode k) = Part.some (.C, .C) ∧
+        codeOutcome (staggeredOutcomeCDECode b1 k) (eupodCode k) = Part.some (.D, .D) ∧
+        codeOutcome (staggeredOutcomeCDECode b1 k) (staggeredOutcomeCDECode b1 k) =
+          Part.some (.C, .C) ∧
+        (∀ opp : Code,
+          ((staggeredOutcomeCDECode b1 k).eval (encode opp)).Dom ∧
+          ((staggeredOutcomeCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .C) →
+            opp.eval (encode (staggeredOutcomeCDECode b1 k)) = Part.some (encodeAction3 .C)) ∧
+          ((staggeredOutcomeCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .D) →
+            opp.eval (encode (staggeredOutcomeCDECode b1 k)) = Part.some (encodeAction3 .D)) ∧
+          (¬ (opp.eval (encode (staggeredOutcomeCDECode b1 k))).Dom →
+            (staggeredOutcomeCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+          (∀ a b : Action3, (a, b) ∈ codeOutcome (staggeredOutcomeCDECode b1 k) opp →
+            (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1))
+```
+
+```lean
+/-- **Part III Opponent-Searching Staggered Open Problem 10 on `Nat.Partrec.Code`
+(`staggeredCDECode_open_problem_10`):**
+under `PudlakConPA`, there exists a uniform primitive-recursive polylogarithmic monomial Branch-1
+schedule `b1 : ℕ → ℕ` (`∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D`, hence `PolyBdd Nat.log2 b1`
+and `Primrec (staggeredCDECode b1)`) such that `staggeredCDECode b1 k : Code` achieves `(C, C)`
+with `dupocCode k`, `(D, D)` with `eupodCode k`, `(C, C)` in self-play, and universal
+unexploitability against **every** `opp : Nat.Partrec.Code` for all `k ≥ k_hat`. -/
+theorem staggeredCDECode_open_problem_10 (hPudlak : PudlakConPA) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      Primrec (staggeredCDECode b1) ∧ ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        codeOutcome (staggeredCDECode b1 k) (dupocCode k) = Part.some (.C, .C) ∧
+        codeOutcome (staggeredCDECode b1 k) (eupodCode k) = Part.some (.D, .D) ∧
+        codeOutcome (staggeredCDECode b1 k) (staggeredCDECode b1 k) = Part.some (.C, .C) ∧
+        (∀ opp : Code,
+          ((staggeredCDECode b1 k).eval (encode opp)).Dom ∧
+          ((staggeredCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .C) →
+            opp.eval (encode (staggeredCDECode b1 k)) = Part.some (encodeAction3 .C)) ∧
+          ((staggeredCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .D) →
+            opp.eval (encode (staggeredCDECode b1 k)) = Part.some (encodeAction3 .D)) ∧
+          (¬ (opp.eval (encode (staggeredCDECode b1 k))).Dom →
+            (staggeredCDECode b1 k).eval (encode opp) = Part.some (encodeAction3 .E)) ∧
+          (∀ a b : Action3, (a, b) ∈ codeOutcome (staggeredCDECode b1 k) opp →
+            (a = .C → b = .C) ∧ (a = .D → b = .D) ∧ 0 ≤ (epdPayoff a b).1))
+```
+
+```lean
+@[simp] theorem extractProg3_padCode_dupocCode (k : ℕ) :
+    extractProg3 (padCode (dupocCode k)) = none
+```
+
+```lean
+@[simp] theorem extractProg3_padCode_outcomeCDECode (k : ℕ) :
+    extractProg3 (padCode (outcomeCDECode k)) = none
+```
+
+```lean
+/-- **Bilateral Compiler-Pass Fragility (`padCode_compiler_fragility`):**
+compiling open-source `Code` agents through the semantics-preserving wrapper `padCode` leaves every
+agent's partial function `Code.eval` unchanged, yet collapses `(outcomeCDECode k, dupocCode k)` to
+`(E, D)`, `(dupocCode k, dupocCode k)` to `(D, D)`, and `(outcomeCDECode k, outcomeCDECode k)` to
+`(E, E)` for **all** `k : ℕ`. -/
+theorem padCode_compiler_fragility (k : ℕ) :
+    (padCode (outcomeCDECode k)).eval = (outcomeCDECode k).eval ∧
+    (padCode (dupocCode k)).eval = (dupocCode k).eval ∧
+    extractProg3 (padCode (dupocCode k)) = none ∧
+    extractProg3 (padCode (outcomeCDECode k)) = none ∧
+    codeOutcome (padCode (outcomeCDECode k)) (padCode (dupocCode k)) = Part.some (.E, .D) ∧
+    codeOutcome (padCode (stratifiedCDECode k)) (padCode (dupocCode k)) = Part.some (.E, .D) ∧
+    codeOutcome (padCode (dupocCode k)) (padCode (dupocCode k)) = Part.some (.D, .D) ∧
+    codeOutcome (padCode (outcomeCDECode k)) (padCode (outcomeCDECode k)) = Part.some (.E, .E)
+```
+
+```lean
+/-- **Unilateral Zero-Budget Wrapper Fragility (`padCode_zero_budget_fragility`):**
+at `k = 0`, wrapping `dupocCode 0` in `padCode` yields `(E, D)` against `outcomeCDECode 0` and
+`(D, D)` against `dupocCode 0`. -/
+theorem padCode_zero_budget_fragility :
+    extractProg3 (padCode (dupocCode 0)) = none ∧
+    codeOutcome (outcomeCDECode 0) (padCode (dupocCode 0)) = Part.some (.E, .D) ∧
+    codeOutcome (dupocCode 0) (padCode (dupocCode 0)) = Part.some (.D, .D)
+```
+
+```lean
+/-- **Asymptotic Unilateral Wrapper Fragility (`padCode_asymptotic_fragility`):**
+for all sufficiently large `k`, even though `(padCode (dupocCode k)).eval = (dupocCode k).eval`:
+* `extractProg3 (padCode (dupocCode k)) = none`;
+* mutual cooperation `(C, C)` between `outcomeCDECode k` and `dupocCode k` collapses to `(E, C)`
+  when `dupocCode k` is wrapped in `padCode`;
+* mutual cooperation `(C, C)` between `dupocCode k` and itself collapses to unilateral exploitation
+  `(D, C)` when the opponent copy is wrapped in `padCode`; and
+* wrapping `outcomeCDECode k` in `padCode` exposes the wrapped copy to `(C, E)` (payoff `-1 < 0`)
+  against unpadded `outcomeCDECode k`, because its internal `Prog3` self-reference still names
+  `outcomeCDEPA k` rather than the outer `padCode` wrapper. -/
+theorem padCode_asymptotic_fragility :
+    ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+      (padCode (dupocCode k)).eval = (dupocCode k).eval ∧
+      extractProg3 (padCode (dupocCode k)) = none ∧
+      codeOutcome (outcomeCDECode k) (padCode (dupocCode k)) = Part.some (.E, .C) ∧
+      codeOutcome (dupocCode k) (padCode (dupocCode k)) = Part.some (.D, .C) ∧
+      codeOutcome (padCode (outcomeCDECode k)) (outcomeCDECode k) = Part.some (.C, .E) ∧
+      (epdPayoff .C .E).1 < 0
+```
+
+
+## `SOA/Agency/OpenSource/Prog3Arith.lean`
+
+```lean
+/-- Computable bit-interleaving pairing function on `ℕ`:
+interleaves binary digits of `a` (even positions) and `b` (odd positions). -/
+def bPair (a b : ℕ) : ℕ
+```
+
+```lean
+/-- Computable inverse of `bPair`. -/
+def bUnpair (z : ℕ) : ℕ × ℕ
+```
+
+```lean
+@[simp] theorem bPair_zero_zero : bPair 0 0 = 0
+```
+
+```lean
+theorem bPair_step (a b : ℕ) {r s : ℕ} (hr : r < 2) (hs : s < 2) :
+    bPair (2 * a + r) (2 * b + s) = 4 * bPair a b + 2 * s + r
+```
+
+```lean
+@[simp] theorem bUnpair_zero : bUnpair 0 = (0, 0)
+```
+
+```lean
+theorem bUnpair_step (z : ℕ) {r s : ℕ} (hr : r < 2) (hs : s < 2) :
+    bUnpair (4 * z + 2 * s + r) = (2 * (bUnpair z).1 + r, 2 * (bUnpair z).2 + s)
+```
+
+```lean
+@[simp] theorem bUnpair_bPair (a b : ℕ) : bUnpair (bPair a b) = (a, b)
+```
+
+```lean
+@[simp] theorem bPair_bUnpair (z : ℕ) : bPair (bUnpair z).1 (bUnpair z).2 = z
+```
+
+```lean
+theorem bPair_inj {a₁ b₁ a₂ b₂ : ℕ} (h : bPair a₁ b₁ = bPair a₂ b₂) :
+    a₁ = a₂ ∧ b₁ = b₂
+```
+
+```lean
+theorem le_bPair_left (a b : ℕ) : a ≤ bPair a b
+```
+
+```lean
+theorem le_bPair_right (a b : ℕ) : b ≤ bPair a b
+```
+
+```lean
+theorem bPair_lt_pow {a b k : ℕ} (ha : a < 2 ^ k) (hb : b < 2 ^ k) :
+    bPair a b < 2 ^ (2 * k)
+```
+
+```lean
+theorem bPair_le (a b : ℕ) : bPair a b ≤ 4 * (max a b) ^ 2
+```
+
+```lean
+theorem log2_bPair_le (a b : ℕ) :
+    Nat.log2 (bPair a b) ≤ 2 * max (Nat.log2 a) (Nat.log2 b) + 1
+```
+
+```lean
+/-- Step body of `bPairBodyAST` at loop index `#0 = i` (outer context:
+`#1 = c, #2 = d, #3 = L, #4 = a, #5 = b, #6 = z`). -/
+def bPairStepD0 : SmallD0 7
+```
+
+```lean
+lemma noBall_bPairStepD0 : bPairStepD0.noBall = true
+```
+
+```lean
+/-- `SmallD0` body for `bPair`: `#0 = c, #1 = d, #2 = L, #3 = a, #4 = b, #5 = z`. -/
+def bPairBodyAST : SmallD0 6
+```
+
+```lean
+theorem bPairBodyAST_noNestedBall : bPairBodyAST.noNestedBall = true
+```
+
+```lean
+/-- Core `Σ₁` semisentence for `bPair`: `∃ L d c, bPairBodyAST`. -/
+def bPairCore : ArithmeticSemisentence 3
+```
+
+```lean
+/-- Single-occurrence wrapped `Σ₁` semisentence for `bPair(a, b) = z`. -/
+def bPairSemi : ArithmeticSemisentence 3
+```
+
+```lean
+theorem bpRanks_bPairCore : sigRank bPairCore ≤ 1 ∧ piRank bPairCore ≤ 2
+```
+
+```lean
+theorem bpRanks_bPairSemi : sigRank bPairSemi ≤ 1 ∧ piRank bPairSemi ≤ 2
+```
+
+```lean
+theorem bpRank_bPairSemi : bpRank bPairSemi ≤ 2
+```
+
+```lean
+/-- Semantic witness predicate for `bPairBodyAST` in any model `V` of `𝗜𝚺₀`. -/
+def BPairBodyV {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d L a b z : V) : Prop
+```
+
+```lean
+/-- Semantic relation for `bPairSemi` in any model `V` of `𝗜𝚺₀`. -/
+def BPairRelV {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (a b z : V) : Prop
+```
+
+```lean
+lemma bPairBodyAST_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d L a b z : V) :
+    V ⊧/![c, d, L, a, b, z] bPairBodyAST.toForm ↔ BPairBodyV c d L a b z
+```
+
+```lean
+theorem bPairSemi_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (a b z : V) :
+    V ⊧/![a, b, z] bPairSemi ↔ BPairRelV a b z
+```
+
+```lean
+lemma bPairBodyAST_evalBounded {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    {c d L a b z : V} (h : BPairBodyV c d L a b z) :
+    bPairBodyAST.EvalBounded L (c + 2) ![c, d, L, a, b, z]
+```
+
+```lean
+lemma mul_add_rem_inj {m q₁ q₂ r₁ r₂ : V}
+    (hr₁ : r₁ < m) (hr₂ : r₂ < m) (h : m * q₁ + r₁ = m * q₂ + r₂) :
+    q₁ = q₂ ∧ r₁ = r₂
+```
+
+```lean
+/-- Uniqueness of `BPairRelV` output in `𝗜𝚺₁`. -/
+theorem BPairRelV_unique {a b z₁ z₂ : V}
+    (h₁ : BPairRelV a b z₁) (h₂ : BPairRelV a b z₂) : z₁ = z₂
+```
+
+```lean
+/-- Injectivity of `BPairRelV` in `𝗜𝚺₁`. -/
+theorem BPairRelV_inj {a₁ b₁ a₂ b₂ z : V}
+    (h₁ : BPairRelV a₁ b₁ z) (h₂ : BPairRelV a₂ b₂ z) : a₁ = a₂ ∧ b₁ = b₂
+```
+
+```lean
+/-- Both inputs of `BPairRelV` are `≤` the paired output in `𝗜𝚺₁`. -/
+theorem BPairRelV_le {a b z : V} (h : BPairRelV a b z) : a ≤ z ∧ b ≤ z
+```
+
+```lean
+theorem BPairRelV_zero : BPairRelV (0 : V) 0 0
+```
+
+```lean
+theorem BPairRelV_step {a b z r s : V} (hr : r < 2) (hs : s < 2)
+    (h : BPairRelV a b z) :
+    BPairRelV (2 * a + r) (2 * b + s) (4 * z + 2 * s + r)
+```
+
+```lean
+/-- Existence of `BPairRelV` for all `a, b` in any model `V` of `𝗜𝚺₁`. -/
+theorem BPairRelV_exists (a b : V) : ∃ z : V, BPairRelV a b z
+```
+
+```lean
+/-- Exact standard-model characterization of `BPairRelV` on `ℕ`. -/
+theorem BPairRelV_nat (a b z : ℕ) : BPairRelV (V := ℕ) a b z ↔ z = bPair a b
+```
+
+```lean
+/-- Standard lifting: `BPairRelV (a : V) (b : V) (bPair a b : V)` holds in every model of `𝗜𝚺₁`. -/
+theorem BPairRelV_cast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (a b : ℕ) :
+    BPairRelV (V := V) (a : V) (b : V) (bPair a b : V)
+```
+
+```lean
+/-- `𝗜𝚺₁` base axiom for `bPairSemi(0, 0, 0)`. -/
+theorem isigma1_bPair_zero :
+    𝗜𝚺₁ ⊢ Semiformula.subst bPairSemi ![bnum 0, bnum 0, bnum 0]
+```
+
+```lean
+/-- Closed universal step sentence for `bPairSemi` with bit pair `(r, s) : Fin 2 × Fin 2`:
+`∀ a b z, bPairSemi(a, b, z) 🡒 bPairSemi(2*a + r, 2*b + s, 2*(2*z + s) + r)`. -/
+def bPairStepSent (r s : Fin 2) : ArithmeticSentence
+```
+
+```lean
+theorem bpRank_bPairStepSent (r s : Fin 2) : bpRank (bPairStepSent r s) ≤ 3
+```
+
+```lean
+/-- `𝗜𝚺₁` binary step axiom for `bPairSemi`, enabling strict degree-1 `O(log₂ a + log₂ b)`
+derivation of `bPairSemi(bnum a, bnum b, bnum (bPair a b))`. -/
+theorem isigma1_bPair_step (r s : Fin 2) : 𝗜𝚺₁ ⊢ bPairStepSent r s
+```
+
+```lean
+/-- A player named inside a hypothesis: the program itself, its opponent, or a fixed program
+given by its code. -/
+inductive AgentRef : Type
+  | self
+  | opp
+  | fixed (progCode : ℕ)
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Hypotheses a program may search a proof of: `Plays(player, opponent, act)` and its Boolean
+combinations. -/
+inductive HypTemplate : Type
+  | plays (player opponent : AgentRef) (act : Action3)
+  | not (h : HypTemplate)
+  | and (h₁ h₂ : HypTemplate)
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Disjunction, by De Morgan. -/
+abbrev or (h₁ h₂ : HypTemplate) : HypTemplate
+```
+
+```lean
+/-- Implication `h₁ → h₂`. -/
+abbrev imp (h₁ h₂ : HypTemplate) : HypTemplate
+```
+
+```lean
+/-- Open-source three-action programs: constants, a test of the opponent's source for equality
+with a fixed program, and bounded proof search in `𝗣𝗔` or in `𝗜𝚺₁`. -/
+inductive Prog3 : Type
+  | const (a : Action3)
+  | eqOpp (target : Prog3) (th el : Prog3)
+  | searchPA (k : ℕ) (hyp : HypTemplate) (th el : Prog3)
+  | searchISigma1 (k : ℕ) (hyp : HypTemplate) (th el : Prog3)
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- `C ↦ 0, D ↦ 1, E ↦ 2`. -/
+def encodeAction3 : Action3 → ℕ
+  | .C => 0
+  | .D => 1
+  | .E => 2
+```
+
+```lean
+def decodeAction3 : ℕ → Action3
+  | 0 => .C
+  | 1 => .D
+  | _ => .E
+```
+
+```lean
+@[simp] theorem decodeAction3_encode (a : Action3) : decodeAction3 (encodeAction3 a) = a
+```
+
+```lean
+theorem encodeAction3_lt (a : Action3) : encodeAction3 a < 3
+```
+
+```lean
+theorem encodeAction3_decode {n : ℕ} (h : n < 3) : encodeAction3 (decodeAction3 n) = n
+```
+
+```lean
+theorem encodeAction3_injective : Function.Injective encodeAction3
+```
+
+```lean
+/-- `self ↦ 0, opp ↦ 1, fixed c ↦ c + 2`. -/
+def encodeAgentRef : AgentRef → ℕ
+  | .self => 0
+  | .opp => 1
+  | .fixed c => c + 2
+```
+
+```lean
+def decodeAgentRef : ℕ → AgentRef
+  | 0 => .self
+  | 1 => .opp
+  | n + 2 => .fixed n
+```
+
+```lean
+@[simp] theorem decodeAgentRef_encode (r : AgentRef) : decodeAgentRef (encodeAgentRef r) = r
+```
+
+```lean
+@[simp] theorem encodeAgentRef_decode (n : ℕ) : encodeAgentRef (decodeAgentRef n) = n
+```
+
+```lean
+theorem encodeAgentRef_injective : Function.Injective encodeAgentRef
+```
+
+```lean
+/-- The program code an `AgentRef` denotes, given the codes of the program and its opponent. -/
+def AgentRef.resolve (self opp : ℕ) : AgentRef → ℕ
+  | .self => self
+  | .opp => opp
+  | .fixed c => c
+```
+
+```lean
+/-- Injective code of a hypothesis; never `0`. -/
+def encodeHyp : HypTemplate → ℕ
+  | .plays r₁ r₂ a => bPair (encodeAction3 a + 1) (bPair (encodeAgentRef r₁) (encodeAgentRef r₂))
+  | .not h => bPair 4 (encodeHyp h)
+  | .and h₁ h₂ => bPair 5 (bPair (encodeHyp h₁) (encodeHyp h₂))
+```
+
+```lean
+theorem encodeHyp_pos (h : HypTemplate) : 0 < encodeHyp h
+```
+
+```lean
+theorem encodeHyp_injective : Function.Injective encodeHyp
+```
+
+```lean
+/-- Injective code of a program. -/
+def encodeProg3 : Prog3 → ℕ
+  | .const a => 4 * encodeAction3 a
+  | .eqOpp t th el => 4 * bPair (encodeProg3 t) (bPair (encodeProg3 th) (encodeProg3 el)) + 1
+  | .searchPA k hyp th el =>
+      4 * bPair k (bPair (encodeHyp hyp) (bPair (encodeProg3 th) (encodeProg3 el))) + 2
+  | .searchISigma1 k hyp th el =>
+      4 * bPair k (bPair (encodeHyp hyp) (bPair (encodeProg3 th) (encodeProg3 el))) + 3
+```
+
+```lean
+/-- Name a concrete program inside a hypothesis. -/
+def AgentRef.prog (p : Prog3) : AgentRef
+```
+
+```lean
+theorem encodeProg3_injective : Function.Injective encodeProg3
+```
+
+```lean
+/-- `DUPOC(k)`: cooperate iff `𝗣𝗔` proves within `k` that the opponent cooperates back. -/
+def dupocPA (k : ℕ) : Prog3
+```
+
+```lean
+/-- `EUPOD(k)`: defect iff `𝗣𝗔` proves within `k` that the opponent defects back; else encroach. -/
+def eupodPA (k : ℕ) : Prog3
+```
+
+```lean
+/-- Single-theory `CDEBot(k)`: both searches in `𝗣𝗔`. -/
+def naiveCDEPA (k : ℕ) : Prog3
+```
+
+```lean
+/-- Stratified `CDEBot(k)`: the cooperation search in `𝗜𝚺₁`, the defection search in `𝗣𝗔`. -/
+def stratifiedCDEPA (k : ℕ) : Prog3
+```
+
+```lean
+lemma log2_four_mul_add_le (x r : ℕ) (hr : r < 4) : Nat.log2 (4 * x + r) ≤ Nat.log2 x + 3
+```
+
+```lean
+/-- The code of a search node is linear in the bit lengths of its parts. -/
+lemma log2_searchCode_le (k hc th el r : ℕ) (hr : r < 4) :
+    Nat.log2 (4 * bPair k (bPair hc (bPair th el)) + r) ≤
+      2 * Nat.log2 k + 4 * Nat.log2 hc + 8 * Nat.log2 th + 8 * Nat.log2 el + 10
+```
+
+```lean
+/-- Code-size constant shared by the four agents. -/
+def agentCodeConst (hyp : HypTemplate) (th el : Prog3) : ℕ
+```
+
+```lean
+lemma log2_encodeProg3_dupoc_le (k : ℕ) :
+    Nat.log2 (encodeProg3 (dupocPA k)) ≤
+      agentCodeConst (.plays .opp .self .C) (.const .C) (.const .D) + 2 * Nat.log2 k
+```
+
+```lean
+lemma log2_encodeProg3_eupod_le (k : ℕ) :
+    Nat.log2 (encodeProg3 (eupodPA k)) ≤
+      agentCodeConst (.plays .opp .self .D) (.const .D) (.const .E) + 2 * Nat.log2 k
+```
+
+```lean
+theorem log2_encodeProg3_dupoc :
+    ∃ C D, ∀ k, Nat.log2 (encodeProg3 (dupocPA k)) ≤ C + D * Nat.log2 k
+```
+
+```lean
+theorem log2_encodeProg3_eupod :
+    ∃ C D, ∀ k, Nat.log2 (encodeProg3 (eupodPA k)) ≤ C + D * Nat.log2 k
+```
+
+```lean
+theorem log2_encodeProg3_naiveCDE :
+    ∃ C D, ∀ k, Nat.log2 (encodeProg3 (naiveCDEPA k)) ≤ C + D * Nat.log2 k
+```
+
+```lean
+theorem log2_encodeProg3_stratifiedCDE :
+    ∃ C D, ∀ k, Nat.log2 (encodeProg3 (stratifiedCDEPA k)) ≤ C + D * Nat.log2 k
+```
+
+```lean
+lemma encodeAction3_decode_eq_min (n : ℕ) : encodeAction3 (decodeAction3 n) = min n 2
+```
+
+```lean
+/-- `sigRank φ ≤ s` and `piRank φ ≤ p`. -/
+def RankLE {n : ℕ} (φ : ArithmeticSemisentence n) (s p : ℕ) : Prop
+```
+
+```lean
+lemma RankLE.mono {n : ℕ} {φ : ArithmeticSemisentence n} {s p s' p' : ℕ} (h : RankLE φ s p)
+    (hs : s ≤ s') (hp : p ≤ p') : RankLE φ s' p'
+```
+
+```lean
+lemma rk_d0 {n : ℕ} (φ : SmallD0 n) (s p : ℕ) : RankLE φ.toForm s p
+```
+
+```lean
+lemma rk_subst {k n : ℕ} {φ : ArithmeticSemisentence k} {s p : ℕ} (h : RankLE φ s p)
+    (v : Fin k → ArithTerm n) : RankLE (Semiformula.subst φ v) s p
+```
+
+```lean
+lemma rk_and {n : ℕ} {φ ψ : ArithmeticSemisentence n} {s p : ℕ} (h₁ : RankLE φ s p)
+    (h₂ : RankLE ψ s p) : RankLE (φ ⋏ ψ) s p
+```
+
+```lean
+lemma rk_or {n : ℕ} {φ ψ : ArithmeticSemisentence n} {s p : ℕ} (h₁ : RankLE φ s p)
+    (h₂ : RankLE ψ s p) : RankLE (φ ⋎ ψ) s p
+```
+
+```lean
+lemma rk_neg {n : ℕ} {φ : ArithmeticSemisentence n} {s p : ℕ} (h : RankLE φ s p) :
+    RankLE (∼φ) p s
+```
+
+```lean
+lemma rk_ex {n : ℕ} {φ : ArithmeticSemisentence (n + 1)} {s p : ℕ} (hs : 1 ≤ s)
+    (h : RankLE φ s p) : RankLE (∃¹ φ) s (s + 1)
+```
+
+```lean
+lemma rk_all {n : ℕ} {φ : ArithmeticSemisentence (n + 1)} {s p : ℕ} (hp : 1 ≤ p)
+    (h : RankLE φ s p) : RankLE (∀¹ φ) (p + 1) p
+```
+
+```lean
+lemma rk_forallBeta {n : ℕ} (c d idx : ArithTerm n) {body : ArithmeticSemisentence (n + 1)}
+    {s : ℕ} (h : RankLE body s 2) : RankLE (forallBeta c d idx body) 3 2
+```
+
+```lean
+/-- Prepend constant tokens to a base-32 code (term level). -/
+def tokAppT {n : ℕ} : List ℕ → ArithTerm n → ArithTerm n
+  | [], t => t
+  | k :: ks, t => tAdd (tNum k) (tMul (tNum 32) (tokAppT ks t))
+```
+
+```lean
+/-- Prepend constant tokens to a base-32 code. -/
+def tokApp : List ℕ → V → V
+  | [], x => x
+  | k :: ks, x => (k : V) + 32 * tokApp ks x
+```
+
+```lean
+lemma tokAppT_valb {n : ℕ} (ks : List ℕ) (t : ArithTerm n) (e : Fin n → V) :
+    (tokAppT ks t).valb e = tokApp ks (t.valb e)
+```
+
+```lean
+/-- Token blocks of `playsWrap` between its four numeral slots. -/
+def wrapToks₀ : List ℕ
+```
+
+```lean
+def wrapToks₁ : List ℕ
+```
+
+```lean
+def wrapToks₂ : List ℕ
+```
+
+```lean
+def wrapToks₃ : List ℕ
+```
+
+```lean
+/-- Internal Gödel number of `playsWrap(bnum T, bnum x, bnum y, bnum a)` when `T` is the code of
+the body of `playsWrap`. -/
+noncomputable def playsCodeV (T x y a : V) : V
+```
+
+```lean
+/-- `Σ₁` graph of `playsCodeV`; parameters `(T, x, y, a, code)`. -/
+def playsCodeSemi : ArithmeticSemisentence 5
+```
+
+```lean
+theorem playsCodeSemi_eval (T x y a code : V) :
+    V ⊧/![T, x, y, a, code] playsCodeSemi ↔ code = playsCodeV T x y a
+```
+
+```lean
+theorem rk_playsCodeSemi : RankLE playsCodeSemi 1 2
+```
+
+```lean
+/-- Bounded-provability semisentence for `𝗜𝚺₁` (`true`) or `𝗣𝗔` (`false`). -/
+def boxSemiOf (restrict : Bool) : ArithmeticSemisentence 2
+```
+
+```lean
+lemma boxSemiOf_eval (restrict : Bool) (a x : V) :
+    V ⊧/![a, x] (boxSemiOf restrict) ↔ BoxCoreV restrict a x
+```
+
+```lean
+lemma rk_boxSemiOf (restrict : Bool) : RankLE (boxSemiOf restrict) 1 2
+```
+
+```lean
+def eqA {n : ℕ} (a b : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def neqA {n : ℕ} (a b : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def ltA {n : ℕ} (a b : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def bpA {n : ℕ} (a b z : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def b32A {n : ℕ} (x dual pw : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def pcA {n : ℕ} (T x y a code : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def boxA {n : ℕ} (restrict : Bool) (k x : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+/-- `s` is the program code denoted by the agent reference coded `r`. -/
+def resA {n : ℕ} (p q r s : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+/-- The agent reference coded `r` denotes the program coded `s`. -/
+def ResV (p q r s : V) : Prop
+```
+
+```lean
+/-- A proof-search row: the current program is `search k hyp th el`, row `p1` holds the code of
+the instantiated hypothesis, and the next program is `th` or `el` according to provability. -/
+def searchA {n : ℕ} (restrict : Bool) (tag : ArithTerm n)
+    (i cur hc p1 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def SearchRowV (restrict : Bool) (tag i cur hc p1 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 : V) : Prop
+```
+
+```lean
+/-- One row of the execution table. A row either records the code of an instantiated hypothesis
+(`plays`, `not`, `and`; the program is unchanged) or performs one program step (`eqOpp`,
+`searchPA`, `searchISigma1`; its hypothesis slot is `0`). -/
+def rowBody {n : ℕ} (T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2 :
+    ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+def RowBodyV (T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2 : V) : Prop
+```
+
+```lean
+lemma eval_rowBody {n : ℕ}
+    (T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2 : ArithTerm n)
+    (e : Fin n → V) :
+    V ⊧/e (rowBody T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2) ↔
+      RowBodyV (T.valb e) (p.valb e) (q.valb e) (i.valb e) (cur.valb e) (hc.valb e)
+        (code.valb e) (p1.valb e) (p2.valb e) (w0.valb e) (w1.valb e) (w2.valb e) (w3.valb e)
+        (w4.valb e) (w5.valb e) (w6.valb e) (nxt.valb e) (hc1.valb e) (code1.valb e)
+        (hc2.valb e) (code2.valb e)
+```
+
+```lean
+lemma rk_rowBody {n : ℕ}
+    (T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2 : ArithTerm n) :
+    RankLE (rowBody T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2)
+      2 2
+```
+
+```lean
+/-- Row `i` of the table `(c, d)`; free variables `(i, c, d, len, T, p, q, a)`. Columns:
+`cur, hc, code, p1, p2, w0, …, w6`. -/
+def playsRow : ArithmeticSemisentence 8
+```
+
+```lean
+/-- Row `i` of the table `(c, d)` is a legal step for the root program `p` against `q`. -/
+def RowOKV (c d i T p q : V) : Prop
+```
+
+```lean
+lemma playsRow_eval (i c d len T p q a : V) :
+    V ⊧/![i, c, d, len, T, p, q, a] playsRow ↔ RowOKV c d i T p q
+```
+
+```lean
+lemma rk_playsRow : RankLE playsRow 3 2
+```
+
+```lean
+/-- Table boundary conditions; free variables `(c, d, len, T, p, q, a)`. -/
+def playsHeadD0 : SmallD0 7
+```
+
+```lean
+/-- `Plays(p, q, a)` relative to the code `T` of this very formula: there is a table whose first
+program is `p`, whose rows are legal steps, and whose last program is the constant `a`. -/
+def playsBody : ArithmeticSemisentence 4
+```
+
+```lean
+/-- Semantics of `playsBody` in a model of `𝗜𝚺₁`. -/
+def PlaysV (T p q a : V) : Prop
+```
+
+```lean
+theorem playsBody_eval (T p q a : V) : V ⊧/![T, p, q, a] playsBody ↔ PlaysV T p q a
+```
+
+```lean
+theorem rk_playsBody : RankLE playsBody 3 4
+```
+
+```lean
+/-- Wrap a four-parameter body so that each parameter occurs exactly once, before the body. -/
+def playsWrapOf (B : ArithmeticSemisentence 4) : ArithmeticSemisentence 4
+```
+
+```lean
+omit [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] in
+```
+
+```lean
+lemma playsWrapOf_eval (B : ArithmeticSemisentence 4) (T p q a : V) :
+    V ⊧/![T, p, q, a] (playsWrapOf B) ↔ V ⊧/![T, p, q, a] B
+```
+
+```lean
+lemma rk_playsWrapOf {B : ArithmeticSemisentence 4} (h : RankLE B 3 4) :
+    RankLE (playsWrapOf B) 3 4
+```
+
+```lean
+/-- `Plays` with the code of its own body as first parameter: `(T, p, q, a)`. -/
+def playsWrap : ArithmeticSemisentence 4
+```
+
+```lean
+/-- Gödel number of the body of `playsWrap`. -/
+def PLAYS_TAIL_CODE : ℕ
+```
+
+```lean
+/-- `Plays(p, q, a)` as a formula in `(p, q, a)`. -/
+def playsSemi : ArithmeticSemisentence 3
+```
+
+```lean
+/-- The sentence `Plays(x, y, a)` for program codes `x`, `y` and action code `a`. -/
+def playsSentCode (x y a : ℕ) : ArithmeticSentence
+```
+
+```lean
+/-- The sentence "`p` plays `a` against `q`". -/
+def playsSent (p q : Prog3) (a : Action3) : ArithmeticSentence
+```
+
+```lean
+theorem playsWrap_eval (T p q a : V) : V ⊧/![T, p, q, a] playsWrap ↔ PlaysV T p q a
+```
+
+```lean
+theorem playsSemi_eval (p q a : V) :
+    V ⊧/![p, q, a] playsSemi ↔ PlaysV (PLAYS_TAIL_CODE : V) p q a
+```
+
+```lean
+theorem rk_playsWrap : RankLE playsWrap 3 4
+```
+
+```lean
+theorem bpRank_playsSentCode (x y a : ℕ) : bpRank (playsSentCode x y a) ≤ 4
+```
+
+```lean
+theorem bpRank_playsSent (p q : Prog3) (a : Action3) : bpRank (playsSent p q a) ≤ 4
+```
+
+```lean
+theorem rk_playsSemi : RankLE playsSemi 3 4
+```
+
+```lean
+lemma toksOfTerm_bnumAux {n : ℕ} (k : ℕ) :
+    toksOfTerm (bnumAux k : ClosedSemiterm ℒₒᵣ n) = toksOfTerm (bnum k)
+```
+
+```lean
+/-- Token list of an instance of `playsWrapOf B`: four numerals at fixed positions, then the
+tokens of `B` itself. -/
+theorem toksOfForm_playsWrapOf (B : ArithmeticSemisentence 4) (t₀ t₁ t₂ t₃ : ℕ) :
+    toksOfForm (Semiformula.subst (playsWrapOf B) ![bnum t₀, bnum t₁, bnum t₂, bnum t₃]) =
+      wrapToks₀ ++ (toksOfTerm (bnum t₀) ++ (wrapToks₁ ++ (toksOfTerm (bnum t₁) ++
+        (wrapToks₂ ++ (toksOfTerm (bnum t₂) ++ (wrapToks₃ ++ (toksOfTerm (bnum t₃) ++
+          toksOfForm B)))))))
+```
+
+```lean
+lemma tokApp_nat (ks ys : List ℕ) :
+    tokApp (V := ℕ) ks (encodeTokens ys) = encodeTokens (ks ++ ys)
+```
+
+```lean
+lemma bnumApp_nat (n : ℕ) (ys : List ℕ) :
+    bnumCodeV (V := ℕ) n + bnumPowV (V := ℕ) n * encodeTokens ys =
+      encodeTokens (toksOfTerm (bnum n) ++ ys)
+```
+
+```lean
+/-- On `ℕ`, `playsCodeV` at the code of `playsBody` is the Gödel number of `playsSentCode`. -/
+theorem playsCodeV_nat (x y a : ℕ) :
+    playsCodeV (V := ℕ) PLAYS_TAIL_CODE x y a = sentCode (playsSentCode x y a)
+```
+
+```lean
+theorem sentTokLen_playsSentCode (x y a : ℕ) :
+    sentTokLen (playsSentCode x y a) =
+      22 + (toksOfTerm (bnum PLAYS_TAIL_CODE)).length + (toksOfTerm (bnum x)).length +
+        (toksOfTerm (bnum y)).length + (toksOfTerm (bnum a)).length +
+        (toksOfForm playsBody).length
+```
+
+```lean
+lemma base32DualV_sentCode (σ : ArithmeticSentence) :
+    base32DualV (V := ℕ) (sentCode σ) = sentCode (∼σ)
+```
+
+```lean
+lemma base32PowV_sentCode (σ : ArithmeticSentence) :
+    base32PowV (V := ℕ) (sentCode σ) = 32 ^ sentTokLen σ
+```
+
+```lean
+lemma sentCode_and (σ τ : ArithmeticSentence) :
+    sentCode (σ ⋏ τ) = 13 + 32 * (sentCode σ + 32 ^ sentTokLen σ * sentCode τ)
+```
+
+```lean
+lemma boxCoreV_nat_iff (restrict : Bool) (k : ℕ) (σ : ArithmeticSentence) :
+    BoxCoreV (V := ℕ) restrict k (sentCode σ) ↔
+      (if restrict then proofSearchISigma1 k σ else proofSearchPA k σ) = true
+```
+
+```lean
+/-- The sentence a hypothesis denotes for a program coded `self` playing against `opp`. -/
+def instHypCode (self opp : ℕ) : HypTemplate → ArithmeticSentence
+  | .plays r₁ r₂ a => playsSentCode (r₁.resolve self opp) (r₂.resolve self opp) (encodeAction3 a)
+  | .not h => ∼ instHypCode self opp h
+  | .and h₁ h₂ => instHypCode self opp h₁ ⋏ instHypCode self opp h₂
+```
+
+```lean
+/-- The sentence a hypothesis denotes for `self` playing against `opp`. -/
+def instHyp (h : HypTemplate) (self opp : Prog3) : ArithmeticSentence
+```
+
+```lean
+theorem instHyp_plays_opp_self (self opp : Prog3) (a : Action3) :
+    instHyp (.plays .opp .self a) self opp = playsSent opp self a
+```
+
+```lean
+theorem instHyp_not (h : HypTemplate) (self opp : Prog3) :
+    instHyp (.not h) self opp = ∼ instHyp h self opp
+```
+
+```lean
+theorem instHyp_and (h₁ h₂ : HypTemplate) (self opp : Prog3) :
+    instHyp (.and h₁ h₂) self opp = instHyp h₁ self opp ⋏ instHyp h₂ self opp
+```
+
+```lean
+theorem instHyp_or (h₁ h₂ : HypTemplate) (self opp : Prog3) :
+    instHyp (.or h₁ h₂) self opp = instHyp h₁ self opp ⋎ instHyp h₂ self opp
+```
+
+```lean
+theorem instHyp_imp (h₁ h₂ : HypTemplate) (self opp : Prog3) :
+    instHyp (.imp h₁ h₂) self opp = (instHyp h₁ self opp 🡒 instHyp h₂ self opp)
+```
+
+```lean
+/-- Run the sub-program `cur` of `root` against `q`. Hypotheses are instantiated at the root
+program, so every search of `root` reasons about `root` itself. -/
+def runAux (root q : Prog3) : Prog3 → Action3
+  | .const a => a
+  | .eqOpp t th el => if q = t then runAux root q th else runAux root q el
+  | .searchPA k hyp th el =>
+      if proofSearchPA k (instHyp hyp root q) then runAux root q th else runAux root q el
+  | .searchISigma1 k hyp th el =>
+      if proofSearchISigma1 k (instHyp hyp root q) then runAux root q th else runAux root q el
+```
+
+```lean
+/-- The action `p` plays against `q`. -/
+def runProg3 (p q : Prog3) : Action3
+```
+
+```lean
+/-- The pair of actions of a match. -/
+def outcomePA (p q : Prog3) : Action3 × Action3
+```
+
+```lean
+theorem outcomePA_dupoc_zero : outcomePA (dupocPA 0) (dupocPA 0) = (.D, .D)
+```
+
+```lean
+theorem outcomePA_eupod_zero : outcomePA (eupodPA 0) (eupodPA 0) = (.E, .E)
+```
+
+```lean
+theorem outcomePA_stratifiedCDE_dupoc_zero :
+    outcomePA (stratifiedCDEPA 0) (dupocPA 0) = (.E, .D)
+```
+
+```lean
+lemma resV_nat_iff (p q r s : ℕ) :
+    ResV (V := ℕ) p q r s ↔ s = (decodeAgentRef r).resolve p q
+```
+
+```lean
+/-- `RowBodyV` on `ℕ`, with pairing as a function. -/
+lemma rowBodyV_nat_iff
+    (T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2 : ℕ) :
+    RowBodyV (V := ℕ) T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2 ↔
+      (nxt = cur ∧ w0 < 3 ∧ hc = bPair (w0 + 1) w1 ∧ w1 = bPair w2 w3 ∧
+        ResV p q w2 w4 ∧ ResV p q w3 w5 ∧ code = playsCodeV T w4 w5 w0) ∨
+      (nxt = cur ∧ p1 < i ∧ hc = bPair 4 hc1 ∧ code = base32DualV code1 ∧
+        w0 = base32PowV code1) ∨
+      (nxt = cur ∧ p1 < i ∧ p2 < i ∧ hc = bPair 5 w0 ∧ w0 = bPair hc1 hc2 ∧
+        (w1 = base32DualV code1 ∧ w2 = base32PowV code1) ∧
+        code = 13 + 32 * (code1 + w2 * code2)) ∨
+      (hc = 0 ∧ cur = 4 * w0 + 1 ∧ w0 = bPair w1 w2 ∧ w2 = bPair w3 w4 ∧
+        ((q = w1 ∧ nxt = w3) ∨ (q ≠ w1 ∧ nxt = w4))) ∨
+      (hc = 0 ∧ cur = 4 * w0 + 2 ∧ w0 = bPair w1 w2 ∧ w2 = bPair w3 w4 ∧ w4 = bPair w5 w6 ∧
+        p1 < i ∧ hc1 = w3 ∧
+        ((BoxCoreV false w1 code1 ∧ nxt = w5) ∨ (¬ BoxCoreV false w1 code1 ∧ nxt = w6))) ∨
+      (hc = 0 ∧ cur = 4 * w0 + 3 ∧ w0 = bPair w1 w2 ∧ w2 = bPair w3 w4 ∧ w4 = bPair w5 w6 ∧
+        p1 < i ∧ hc1 = w3 ∧
+        ((BoxCoreV true w1 code1 ∧ nxt = w5) ∨ (¬ BoxCoreV true w1 code1 ∧ nxt = w6)))
+```
+
+```lean
+/-- A table row, as a function of the column index. -/
+abbrev Row
+```
+
+```lean
+def cstRow (x : ℕ) : Row
+```
+
+```lean
+def mkRow (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 : ℕ) : Row
+```
+
+```lean
+def tabGet (all : List Row) (j : ℕ) : Row
+```
+
+```lean
+lemma tabGet_append_lt (done more : List Row) {j : ℕ} (h : j < done.length) :
+    tabGet (done ++ more) j = tabGet done j
+```
+
+```lean
+lemma tabGet_append_len (done : List Row) (r : Row) (more : List Row) :
+    tabGet (done ++ r :: more) done.length = r
+```
+
+```lean
+lemma tabGet_append_len_succ (done : List Row) (r s : Row) (more : List Row) :
+    tabGet (done ++ r :: s :: more) (done.length + 1) = s
+```
+
+```lean
+/-- Row `i` of a list of rows is a legal step. -/
+def RowAt (T p q : ℕ) (all : List Row) (i : ℕ) : Prop
+```
+
+```lean
+/-- `done` is a legal partial table starting at `p0` whose current program is `x`. -/
+def ValidTab (T p q p0 : ℕ) (done : List Row) (x : ℕ) : Prop
+```
+
+```lean
+lemma validTab_snoc {T p q p0 : ℕ} {done : List Row} {x : ℕ} (h : ValidTab T p q p0 done x)
+    (r : Row) (x' : ℕ) (hr0 : r 0 = x) (h3 : r 3 ≤ done.length) (h4 : r 4 ≤ done.length)
+    (hrow : RowAt T p q (done ++ [r, cstRow x']) done.length) :
+    ValidTab T p q p0 (done ++ [r]) x'
+```
+
+```lean
+/-- `RowAt` for the row being appended, in terms of that row. -/
+lemma rowAt_snoc_iff (T p q : ℕ) (done : List Row) (r : Row) (x' : ℕ) :
+    RowAt T p q (done ++ [r, cstRow x']) done.length ↔
+      RowBodyV (V := ℕ) T p q done.length (r 0) (r 1) (r 2) (r 3) (r 4) (r 5) (r 6) (r 7) (r 8)
+        (r 9) (r 10) (r 11) x'
+        (tabGet (done ++ [r, cstRow x']) (r 3) 1) (tabGet (done ++ [r, cstRow x']) (r 3) 2)
+        (tabGet (done ++ [r, cstRow x']) (r 4) 1) (tabGet (done ++ [r, cstRow x']) (r 4) 2)
+```
+
+```lean
+/-- Rows recording the code of the instantiated hypothesis `h`. -/
+lemma hyp_rows (p0 : ℕ) (h : HypTemplate) : ∀ (done : List Row) (x : ℕ),
+    ValidTab PLAYS_TAIL_CODE p q p0 done x →
+    ∃ more : List Row, ValidTab PLAYS_TAIL_CODE p q p0 (done ++ more) x ∧
+      ∃ j, j < (done ++ more).length ∧ tabGet (done ++ more) j 1 = encodeHyp h ∧
+        tabGet (done ++ more) j 2 = sentCode (instHypCode p q h)
+```
+
+```lean
+/-- Rows executing the sub-program `P` of `root` against `Q`. -/
+lemma prog_rows (root Q : Prog3) (p0 : ℕ) (P : Prog3) : ∀ (done : List Row),
+    ValidTab PLAYS_TAIL_CODE (encodeProg3 root) (encodeProg3 Q) p0 done (encodeProg3 P) →
+    ∃ more : List Row, ValidTab PLAYS_TAIL_CODE (encodeProg3 root) (encodeProg3 Q) p0
+      (done ++ more) (4 * encodeAction3 (runAux root Q P))
+```
+
+```lean
+/-- A run of `P` against `Q` yields an execution table. -/
+theorem playsV_of_run (P Q : Prog3) :
+    PlaysV (V := ℕ) PLAYS_TAIL_CODE (encodeProg3 P) (encodeProg3 Q)
+      (encodeAction3 (runProg3 P Q))
+```
+
+```lean
+/-- An execution table computes the run. -/
+theorem run_of_playsV (P Q : Prog3) (a : ℕ)
+    (h : PlaysV (V := ℕ) PLAYS_TAIL_CODE (encodeProg3 P) (encodeProg3 Q) a) :
+    a = encodeAction3 (runProg3 P Q)
+```
+
+```lean
+/-- **Adequacy.** `playsSent p q a` is true in `ℕ` exactly when `p` plays `a` against `q`. -/
+theorem models_playsSent_iff (p q : Prog3) (a : Action3) :
+    ℕ↓[ℒₒᵣ] ⊧ playsSent p q a ↔ runProg3 p q = a
+```
+
+```lean
+/-- The sentence `playsSent p q a` has length linear in the bit lengths of the two programs. -/
+theorem sentTokLen_playsSent_le :
+    ∃ C D, ∀ p q a, sentTokLen (playsSent p q a) ≤
+      C + D * (Nat.log2 (encodeProg3 p) + Nat.log2 (encodeProg3 q))
+```
+
+```lean
+/-- `p` is the code of a search node with tag `tag`, budget `k`, hypothesis `hyp` and branches
+`th`, `el`. -/
+def SearchDecV (tag p k hyp th el x0 r1 r2 : V) : Prop
+```
+
+```lean
+/-- `hyp` is the code of the hypothesis `plays opp self a` with `a` the action coded `ah`. -/
+def HypPlaysDecV (ah : ℕ) (hyp u : V) : Prop
+```
+
+```lean
+/-- The search tag `2` belongs to `𝗣𝗔`, the tag `3` to `𝗜𝚺₁`. -/
+def TagOf (restrict : Bool) (tag : V) : Prop
+```
+
+```lean
+lemma TagOf.lt {restrict : Bool} {tag : V} (h : TagOf restrict tag) : tag < 4 ∧ tag ≠ 0 ∧ tag ≠ 1
+```
+
+```lean
+/-- Read a table stored as a list, twelve columns per row. -/
+lemma beta_table (xs : List V) : ∃ c d : V, ∀ (i j : ℕ) (h : 12 * i + j < xs.length),
+    beta c d (12 * (i : V) + (j : V)) = xs[12 * i + j]
+```
+
+```lean
+lemma rowOKV_of
+    {c d i T p q cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2 : V}
+    (h : RowBodyV T p q i cur hc code p1 p2 w0 w1 w2 w3 w4 w5 w6 nxt hc1 code1 hc2 code2)
+    (e0 : beta c d (12 * i) = cur) (e1 : beta c d (12 * i + 1) = hc)
+    (e2 : beta c d (12 * i + 2) = code) (e3 : beta c d (12 * i + 3) = p1)
+    (e4 : beta c d (12 * i + 4) = p2) (e5 : beta c d (12 * i + 5) = w0)
+    (e6 : beta c d (12 * i + 6) = w1) (e7 : beta c d (12 * i + 7) = w2)
+    (e8 : beta c d (12 * i + 8) = w3) (e9 : beta c d (12 * i + 9) = w4)
+    (e10 : beta c d (12 * i + 10) = w5) (e11 : beta c d (12 * i + 11) = w6)
+    (en : beta c d (12 * (i + 1)) = nxt)
+    (f1 : beta c d (12 * p1 + 1) = hc1) (f2 : beta c d (12 * p1 + 2) = code1)
+    (g1 : beta c d (12 * p2 + 1) = hc2) (g2 : beta c d (12 * p2 + 2) = code2) :
+    RowOKV c d i T p q
+```
+
+```lean
+/-- A search whose hypothesis `plays opp self ah` is provable within budget takes its `then`
+branch; if that branch is the constant `a`, the program plays `a`. -/
+theorem playsV_of_box {restrict : Bool} {tag T p q k hyp th el x0 r1 r2 u : V}
+    (htag : TagOf restrict tag) (ah a : ℕ) (hah : ah < 3) (ha : a < 3)
+    (hdec : SearchDecV tag p k hyp th el x0 r1 r2) (hth : th = 4 * (a : V))
+    (hhyp : HypPlaysDecV ah hyp u) (hbox : BoxCoreV restrict k (playsCodeV T q p ah)) :
+    PlaysV T p q a
+```
+
+```lean
+/-- At a search node a row either keeps the program or branches on provability. -/
+lemma rowOKV_search_cases {restrict : Bool} {tag c d i T p q k hyp th el x0 r1 r2 : V}
+    (htag : TagOf restrict tag) (hdec : SearchDecV tag p k hyp th el x0 r1 r2)
+    (hrow : RowOKV c d i T p q) (hcur : beta c d (12 * i) = p) :
+    beta c d (12 * (i + 1)) = p ∨
+      ∃ x, (BoxCoreV restrict k x ∧ beta c d (12 * (i + 1)) = th) ∨
+        (¬ BoxCoreV restrict k x ∧ beta c d (12 * (i + 1)) = el)
+```
+
+```lean
+/-- At a constant program every row keeps the program. -/
+lemma rowOKV_const {c d i T p q b : V} (hrow : RowOKV c d i T p q)
+    (hcur : beta c d (12 * i) = 4 * b) : beta c d (12 * (i + 1)) = 4 * b
+```
+
+```lean
+/-- A search node with constant branches `b₁`, `b₂` plays `b₁` or `b₂`. -/
+theorem playsV_search_const {restrict : Bool} {tag T p q k hyp x0 r1 r2 b₁ b₂ a : V}
+    (htag : TagOf restrict tag) (hdec : SearchDecV tag p k hyp (4 * b₁) (4 * b₂) x0 r1 r2)
+    (h : PlaysV T p q a) : a = b₁ ∨ a = b₂
+```
+
+```lean
+/-- A search node whose budget proves everything plays its `then` branch. -/
+theorem playsV_search_allbox {restrict : Bool} {tag T p q k hyp el x0 r1 r2 b₁ a : V}
+    (htag : TagOf restrict tag) (hdec : SearchDecV tag p k hyp (4 * b₁) el x0 r1 r2)
+    (hall : ∀ x, BoxCoreV restrict k x) (h : PlaysV T p q a) : a = b₁
+```
+
+```lean
+lemma lt_four_cases {i : V} (h : i < 4) : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3
+```
+
+```lean
+/-- A search whose hypothesis is not provable falls to its `else` branch; if that is a search
+whose hypothesis is provable and whose `then` branch is the constant `a`, the program plays `a`. -/
+theorem playsV_of_notBox_box {r₁ r₂ : Bool}
+    {tag₁ tag₂ T p q k hypC u thC el x0 r1 r2 k' hypD u' th' el' y0 s1 s2 : V}
+    (htag₁ : TagOf r₁ tag₁) (htag₂ : TagOf r₂ tag₂) (ahC ahD a : ℕ)
+    (hC3 : ahC < 3) (hD3 : ahD < 3) (ha : a < 3)
+    (hdec : SearchDecV tag₁ p k hypC thC el x0 r1 r2) (hhypC : HypPlaysDecV ahC hypC u)
+    (hdec' : SearchDecV tag₂ el k' hypD th' el' y0 s1 s2) (hth' : th' = 4 * (a : V))
+    (hhypD : HypPlaysDecV ahD hypD u')
+    (hnbox : ¬ BoxCoreV r₁ k (playsCodeV T q p ahC))
+    (hbox : BoxCoreV r₂ k' (playsCodeV T q p ahD)) : PlaysV T p q a
+```
+
+```lean
+lemma rk_imp {n : ℕ} {φ ψ : ArithmeticSemisentence n} {s p : ℕ} (h₁ : RankLE φ p s)
+    (h₂ : RankLE ψ s p) : RankLE (φ 🡒 ψ) s p
+```
+
+```lean
+/-- Tag of a search node: `2` for `𝗣𝗔`, `3` for `𝗜𝚺₁`. -/
+def searchTag (restrict : Bool) : ℕ
+```
+
+```lean
+lemma tagOf_searchTag {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (restrict : Bool) :
+    TagOf restrict ((searchTag restrict : ℕ) : V)
+```
+
+```lean
+/-- `p = 4 * x0 + tag`, `x0 = ⟨k, r1⟩`, `r1 = ⟨hyp, r2⟩`, `r2 = ⟨th, el⟩`. -/
+def searchDecA {n : ℕ} (tag p k hyp th el x0 r1 r2 : ArithTerm n) : ArithmeticSemisentence n
+```
+
+```lean
+lemma eval_searchDecA {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : ℕ}
+    (tag p k hyp th el x0 r1 r2 : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (searchDecA tag p k hyp th el x0 r1 r2) ↔
+      SearchDecV (tag.valb e) (p.valb e) (k.valb e) (hyp.valb e) (th.valb e) (el.valb e)
+        (x0.valb e) (r1.valb e) (r2.valb e)
+```
+
+```lean
+lemma rk_bpA {n : ℕ} (a b z : ArithTerm n) : RankLE (bpA a b z) 1 2
+```
+
+```lean
+lemma rk_searchDecA {n : ℕ} (tag p k hyp th el x0 r1 r2 : ArithTerm n) :
+    RankLE (searchDecA tag p k hyp th el x0 r1 r2) 1 2
+```
+
+```lean
+lemma rk_pcA {n : ℕ} (T x y a code : ArithTerm n) : RankLE (pcA T x y a code) 1 2
+```
+
+```lean
+lemma rk_playsA {n : ℕ} (v : Fin 3 → ArithTerm n) : RankLE (Semiformula.subst playsSemi v) 3 4
+```
+
+
 ## `SOA/Agency/Reflective.lean`
 
 
@@ -7554,6 +12684,4076 @@ every bit), `normPred (M U) (ω.take i) (ω i)` converges to `1/2 ≠ 1`. -/
 theorem not_tendsto_normPred_one_without_computable_predictor :
     ∃ (U : MonoMachine Bool) (ω : Tape), Universal U ∧
       ¬ Tendsto (fun i => (normPred (M U) (ω.take i) (ω i)).toReal) atTop (𝓝 1)
+```
+
+
+## `SOA/Agency/Subjunctive/CatBelling.lean`
+
+```lean
+/-- A physicalist bridge `B` on `Nat.Partrec.Code` is **execution-sound** for infra-measure
+`H` on `(G, x)` with return value `a_star` if:
+1. `G` genuinely halts on `x` returning `a_star` (certified by a `Σ₁⁰` finite execution trace
+   `∃ s, G.evaln s x = some a_star`); and
+2. every credal measure `p ∈ H.carrier` places full measure mass on worlds where `B`
+   physically realizes `G`'s halting evaluation on `x`. -/
+structure IsSoundExecutionBridge {PhysState : Type*} [MeasurableSpace PhysState]
+    (B : Bridge PhysState Code ℕ ℕ) (H : InfraMeasure PhysState)
+    (G : Code) (x a_star : ℕ) : Prop where
+  /-- Finite-step halting witness `G(x) ↓ a_star`. -/
+  halts : ∃ s, G.evaln s x = some a_star
+  /-- Every credal measure in `H` assigns full mass to worlds faithfully executing `G` on `x`. -/
+  q_sound : ∀ p ∈ H.carrier, p.m {w | ∀ y, y ∈ G.eval x → B.executes w G x y} = p.m Set.univ
+```
+
+```lean
+/-- Equivalence with almost-everywhere physical execution of the concrete pair `(x, a_star)`. -/
+theorem IsSoundExecutionBridge.of_ae_executes {PhysState : Type*} [MeasurableSpace PhysState]
+    {B : Bridge PhysState Code ℕ ℕ} {H : InfraMeasure PhysState} {G : Code} {x a_star : ℕ}
+    (hHalts : ∃ s, G.evaln s x = some a_star)
+    (hAE : ∀ p ∈ H.carrier, p.m {w | B.executes w G x a_star} = p.m Set.univ) :
+    IsSoundExecutionBridge B H G x a_star
+```
+
+```lean
+/-- **Omniscient Bridge Nirvāṇa Collapse**: on any unit-sum infra-measure `H` and execution-sound
+bridge `B` for halting `(G, x) ↓ a_star`, every counterfactual policy `π` with `π x ≠ a_star`
+refutes full measure mass into the Nirvāṇa offset, collapsing `(B.transform H G π).eval u`
+identically to `1` for EVERY utility function `u : PhysState → ℝ`. -/
+theorem omniscient_bridge_nirvana_collapse {PhysState : Type*} [MeasurableSpace PhysState]
+    {B : Bridge PhysState Code ℕ ℕ} {H : InfraMeasure PhysState}
+    {G : Code} {x a_star : ℕ}
+    (hSound : IsSoundExecutionBridge B H G x a_star)
+    (hU : H.IsUnitSum)
+    {π : ℕ → ℕ} (hπ : π x ≠ a_star)
+    (u : PhysState → ℝ) :
+    (B.transform H G π).eval u = 1
+```
+
+```lean
+/-- Corollary linking Nirvāṇa collapse to the Nirvāṇa-clamped payoff `B.payoff G π u` via
+`Bridge.eval_transform_eq`. -/
+theorem omniscient_bridge_payoff_eq_one {PhysState : Type*} [MeasurableSpace PhysState]
+    {B : Bridge PhysState Code ℕ ℕ} {H : InfraMeasure PhysState}
+    {G : Code} {x a_star : ℕ}
+    (hSound : IsSoundExecutionBridge B H G x a_star)
+    (hU : H.IsUnitSum)
+    {π : ℕ → ℕ} (hπ : π x ≠ a_star)
+    {u : PhysState → ℝ} (hu : BoundedMeasurable u) :
+    H.eval (B.payoff G π u) = 1
+```
+
+```lean
+/-- Concrete halting one-boxing program `G_oneBox(x) = 1` in `Nat.Partrec.Code`. -/
+def codeOneBox : Code
+```
+
+```lean
+theorem codeOneBox_eval (x : ℕ) : codeOneBox.eval x = Part.some 1
+```
+
+```lean
+theorem codeOneBox_evaln_zero : codeOneBox.evaln 2 0 = some 1
+```
+
+```lean
+/-- Concrete Newcomb problem with `boxB = 9/10 < 1` and `bonus = 1/20`. -/
+noncomputable def newcombNineTenths : NewcombProblem where
+  boxB
+```
+
+```lean
+/-- Discrete physical state `(pred, act)` for concrete Newcomb execution worlds. -/
+structure NewcombCodeState where
+  pred : ℕ
+  act : ℕ
+```
+
+```lean
+/-- `Q`-sound physicalist bridge on `NewcombCodeState`: realizes every halting `Code`
+computation and binds `codeOneBox` on input `0` to `(w.pred, w.act)`. -/
+def newcombQBridge : Bridge NewcombCodeState Code ℕ ℕ where
+  executes w c x y
+```
+
+```lean
+/-- Single `Q`-sound physical world where `codeOneBox` returns `1` and Omega predicts `1`. -/
+noncomputable def newcombQInfra : InfraMeasure NewcombCodeState
+```
+
+```lean
+/-- Newcomb utility normalized into `[0, 1]` (`1` = one-box, `0` = two-box). -/
+noncomputable def newcombCodePayoff (w : NewcombCodeState) : ℝ
+```
+
+```lean
+/-- **Decision-Inversion Corollary (`nirvana_collapse_inverts_newcomb_argmax`)**:
+in a concrete `Q`-sound Newcomb world where `codeOneBox` halts returning `1` for true payoff
+`9/10 < 1`, `Bridge.transform` evaluates:
+1. the actual optimal one-boxing policy `π_oneBox = const 1` to `9/10`;
+2. EVERY logically impossible policy `π` with `π 0 ≠ 1` (in particular `π_twoBox = const 0`)
+   to `1 > 9/10` — strictly inverting the Newcomb `arg max`! -/
+theorem nirvana_collapse_inverts_newcomb_argmax :
+    IsSoundExecutionBridge newcombQBridge newcombQInfra codeOneBox 0 1 ∧
+    newcombQInfra.IsUnitSum ∧
+    (newcombQBridge.transform newcombQInfra codeOneBox (fun _ => 1)).eval newcombCodePayoff =
+      9 / 10 ∧
+    (∀ π : ℕ → ℕ, π 0 ≠ 1 →
+      (newcombQBridge.transform newcombQInfra codeOneBox π).eval newcombCodePayoff = 1) ∧
+    (newcombQBridge.transform newcombQInfra codeOneBox (fun _ => 1)).eval newcombCodePayoff <
+      (newcombQBridge.transform newcombQInfra codeOneBox (fun _ => 0)).eval newcombCodePayoff
+```
+
+```lean
+/-- **Sharpness Counterexample**: the halting hypothesis `halts` in `IsSoundExecutionBridge`
+is genuinely required — a diverging program `codeDiverge` satisfies `q_sound` vacuously on
+`newcombQInfra`, yet counterfactual policies do NOT collapse to Nirvāṇa `1` (receiving `0`). -/
+theorem diverging_code_no_nirvana_collapse :
+    let codeDiverge : Code
+```
+
+```lean
+/-- A classical execution table assigning an optional return value to every `(c, x)`. -/
+structure ExecWorld where
+  table : Code → ℕ → Option ℕ
+```
+
+```lean
+/-- The true execution table of all `Nat.Partrec.Code` programs. -/
+noncomputable def trueExecWorld : ExecWorld where
+  table c z
+```
+
+```lean
+theorem trueExecWorld_table_eq_some_iff (c : Code) (z y : ℕ) :
+    trueExecWorld.table c z = some y ↔ y ∈ c.eval z
+```
+
+```lean
+/-- An execution table `w : ExecWorld` is **`Q`-sound** if it agrees with every standard
+finite-step halting trace `c.evaln s z = some y`. -/
+def IsQSoundWorld (w : ExecWorld) : Prop
+```
+
+```lean
+theorem isQSoundWorld_trueExecWorld : IsQSoundWorld trueExecWorld
+```
+
+```lean
+/-- Subjunctive intervention operator `Intervene M x a env` evaluating `do(M(x) = a)` on
+environments `env : ExecWorld → ℝ`. -/
+abbrev SubjunctiveOp : Type
+```
+
+```lean
+/-- **Axiom (i) — Actual Trace Soundness & Counterfactual Realization**:
+on `M`'s actual halting output `a ∈ M.eval x`, `I M x a` evaluates `env` on `trueExecWorld`;
+and for every counterfactual `a`, `I M x a` assigns expectation `1` to the indicator that
+`M(x) = a`. -/
+def SatisfiesTraceAndCounterfactual (I : SubjunctiveOp) : Prop
+```
+
+```lean
+/-- **Axiom (ii) — Classical `Q`-Sound Model Sampling (Taylor's Cat-Belling Premise)**:
+every `I M x a` is evaluated by an `InfraPair ExecWorld` whose measure component `p.m`
+concentrates full mass on `Q`-sound execution worlds (`p.m {w | IsQSoundWorld w}ᶜ = 0`). -/
+def SatisfiesQSoundSampling (I : SubjunctiveOp) : Prop
+```
+
+```lean
+/-- **Axiom (iii) — Proper Probability Normalization (No Nirvāṇa Explosion)**:
+constant `0` evaluates to `0` and constant `1` evaluates to `1`. -/
+def SatisfiesProperNormalization (I : SubjunctiveOp) : Prop
+```
+
+```lean
+/-- **The Subjunctive Intervention Trilemma (`subjunctive_intervention_trilemma`)**:
+no subjunctive intervention operator on `Nat.Partrec.Code` can simultaneously satisfy
+*(i)* actual trace soundness + counterfactual realization, *(ii)* classical `Q`-sound model
+sampling, and *(iii)* proper probability normalization. -/
+theorem subjunctive_intervention_trilemma :
+    ¬ ∃ I : SubjunctiveOp,
+      SatisfiesTraceAndCounterfactual I ∧
+      SatisfiesQSoundSampling I ∧
+      SatisfiesProperNormalization I
+```
+
+```lean
+/-- Escape I (dropping normalization): Nirvāṇa collapse on counterfactuals `a ∉ M.eval x`. -/
+noncomputable def nirvanaIntervene : SubjunctiveOp
+```
+
+```lean
+/-- **Sharpness Witness (i) + (ii) without (iii)**: `nirvanaIntervene` satisfies trace soundness,
+counterfactual realization, and `Q`-sound `InfraPair` sampling, violating only normalization. -/
+theorem nirvanaIntervene_satisfies_i_ii_not_iii :
+    SatisfiesTraceAndCounterfactual nirvanaIntervene ∧
+    SatisfiesQSoundSampling nirvanaIntervene ∧
+    ¬ SatisfiesProperNormalization nirvanaIntervene
+```
+
+```lean
+/-- Syntactic hole-splicing world: overrides `(M, x)` to `some a` while leaving all other
+`(c, z)` (including extensionally equivalent codes `M' ≠ M`) at `trueExecWorld`. -/
+noncomputable def spliceWorld (M : Code) (x a : ℕ) : ExecWorld where
+  table c z
+```
+
+```lean
+/-- Escape II (dropping `Q`-soundness): syntactic hole-splicing on `(M, x)`. -/
+noncomputable def spliceIntervene : SubjunctiveOp
+```
+
+```lean
+/-- **Sharpness Witness (i) + (iii) without (ii)**: `spliceIntervene` satisfies trace soundness,
+counterfactual realization, and proper normalization, violating only `Q`-soundness. -/
+theorem spliceIntervene_satisfies_i_iii_not_ii :
+    SatisfiesTraceAndCounterfactual spliceIntervene ∧
+    SatisfiesProperNormalization spliceIntervene ∧
+    ¬ SatisfiesQSoundSampling spliceIntervene
+```
+
+```lean
+/-- Escape III (dropping counterfactual realization): passive observation of `trueExecWorld`. -/
+noncomputable def passiveIntervene : SubjunctiveOp
+```
+
+```lean
+/-- **Sharpness Witness (ii) + (iii) without (i)**: `passiveIntervene` satisfies actual trace
+soundness, `Q`-sound sampling, and proper normalization, violating only counterfactual realization. -/
+theorem passiveIntervene_satisfies_ii_iii_not_i :
+    (∀ M x a, a ∈ M.eval x → ∀ env, passiveIntervene M x a env = env trueExecWorld) ∧
+    SatisfiesQSoundSampling passiveIntervene ∧
+    SatisfiesProperNormalization passiveIntervene ∧
+    ¬ SatisfiesTraceAndCounterfactual passiveIntervene
+```
+
+```lean
+/-- Second syntactic realization of constant-`1` one-boxing (`Code.comp succ (Code.comp zero zero)`). -/
+def codeOneBoxTwin : Code
+```
+
+```lean
+theorem codeOneBoxTwin_eval (x : ℕ) : codeOneBoxTwin.eval x = Part.some 1
+```
+
+```lean
+/-- Twin-Newcomb environment `Omega`: predicts by evaluating extensionally equivalent twin `M₂`
+while the agent acts via `M₁`. -/
+def omegaTwinEnv (M₁ M₂ : Code) (N : NewcombProblem) (w : ExecWorld) : ℝ
+```
+
+```lean
+/-- **Context-Hole Steelman vs. Extensional Twin Dilemma**:
+`codeOneBox ≠ codeOneBoxTwin` compute the exact same total function (`∀ z, eval = Part.some 1`),
+yet syntactic hole-splicing `spliceIntervene` moves `codeOneBox` to `0` while leaving
+`codeOneBoxTwin` fixed at `1`, collapsing Twin-Newcomb to CDT two-boxing (`boxB < boxB + bonus`). -/
+theorem context_hole_violates_extensional_invariance (N : NewcombProblem) (hpos : 0 < N.bonus) :
+    codeOneBox ≠ codeOneBoxTwin ∧
+    (∀ z, codeOneBox.eval z = codeOneBoxTwin.eval z) ∧
+    (spliceWorld codeOneBox 0 0).table codeOneBox 0 = some 0 ∧
+    (spliceWorld codeOneBox 0 0).table codeOneBoxTwin 0 = some 1 ∧
+    spliceIntervene codeOneBox 0 1 (omegaTwinEnv codeOneBox codeOneBoxTwin N) = N.boxB ∧
+    spliceIntervene codeOneBox 0 0 (omegaTwinEnv codeOneBox codeOneBoxTwin N) =
+      N.boxB + N.bonus ∧
+    spliceIntervene codeOneBox 0 1 (omegaTwinEnv codeOneBox codeOneBoxTwin N) <
+      spliceIntervene codeOneBox 0 0 (omegaTwinEnv codeOneBox codeOneBoxTwin N)
+```
+
+```lean
+/-- **Extensional Closure Collapses Back to Cat-Belling**:
+if an execution world respects extensional equivalence on total programs and evaluates the
+literal constant program `Code.zero` soundly (`w.table Code.zero 0 = some 0`), then no
+program extensionally equal to `Code.zero` (such as `Code.comp Code.zero Code.zero`) can
+realize any counterfactual output `a ≠ 0`. -/
+theorem extensional_closure_reduces_to_cat_belling (w : ExecWorld)
+    (hExt : ∀ M₁ M₂ : Code, (∀ z, M₁.eval z = M₂.eval z) → w.table M₁ 0 = w.table M₂ 0)
+    (hNum : w.table Code.zero 0 = some 0)
+    (M : Code) (hM : ∀ z, M.eval z = Code.zero.eval z)
+    {a : ℕ} (ha : a ≠ 0) :
+    w.table M 0 ≠ some a
+```
+
+```lean
+/-- Encounter and forecast queries over a family of bounded minds. -/
+inductive MindInput (MCode : Type) where
+  | meet (opponent : MCode)
+  | forecast (left right : MCode)
+```
+
+```lean
+/-- A family of bounded minds with integer capacities and Boolean responses. -/
+structure MindFamily (MCode : Type) where
+  capacity : MCode → ℕ
+  respond : MCode → MindInput MCode → Bool
+```
+
+```lean
+def MindFamily.encounter {MCode : Type} (f : MindFamily MCode) (a b : MCode) : Bool × Bool
+```
+
+```lean
+def MindFamily.ExactThrough {MCode : Type} (f : MindFamily MCode) (bound : ℕ) (p : MCode) : Prop
+```
+
+```lean
+def MindFamily.InverterClosure {MCode : Type} (f : MindFamily MCode) (glue : ℕ) : Prop
+```
+
+```lean
+/-- **Quantitative Diagonal Capacity Lower Bound**: any mind exact through `bound` in a
+family with `InverterClosure glue` must satisfy `bound < capacity p + glue`. -/
+theorem diagonal_capacity_lower_bound {MCode : Type} (f : MindFamily MCode) (bound glue : ℕ)
+    (hClosure : f.InverterClosure glue) (p : MCode) (hSound : f.ExactThrough bound p) :
+    bound < f.capacity p + glue
+```
+
+```lean
+/-- Concrete pairing encoding for `MindInput α` into `ℕ`. -/
+def encodeMindInput {α : Type} [Encodable α] : MindInput α → ℕ
+  | .meet opponent => Nat.pair 0 (encode opponent)
+  | .forecast left right => Nat.pair 1 (Nat.pair (encode left) (encode right))
+```
+
+```lean
+/-- Exact AST size of a primitive-recursive `Nat.Partrec.Code` (`PrimCode`). -/
+def primCodeSize : PrimCode → ℕ
+  | .zero | .succ | .left | .right => 1
+  | .pair f g | .comp f g | .prec f g => 1 + primCodeSize f + primCodeSize g
+```
+
+```lean
+/-- Pure-`Code` dispatch combinator mapping `Nat.pair 0 n ↦ Nat.pair 1 (Nat.pair n n)`. -/
+def dispatchPrim : PrimCode
+```
+
+```lean
+/-- Pure-`Code` Boolean negation combinator mapping `0 ↦ 1` and `m + 1 ↦ 0`. -/
+def flipPrim : PrimCode
+```
+
+```lean
+theorem evalPrim_dispatch (n : ℕ) :
+    evalPrim dispatchPrim (Nat.pair 0 n) = Nat.pair 1 (Nat.pair n n)
+```
+
+```lean
+theorem evalPrim_flip (m : ℕ) :
+    decide (evalPrim flipPrim m ≠ 0) = !decide (m ≠ 0)
+```
+
+```lean
+/-- Concrete universal family of total `Nat.Partrec.Code` minds (`PrimCode.toCode`) with
+AST-size capacity and `Code`-computed Boolean responses. -/
+def primCodeMindFamily : MindFamily PrimCode where
+  capacity c
+```
+
+```lean
+/-- Every response of `primCodeMindFamily` is realized by a concrete halting `Nat.Partrec.Code`
+trace `c.toCode.evaln s`. -/
+theorem primCodeMindFamily_halting_trace (c : PrimCode) (inp : MindInput PrimCode) :
+    ∃ s, c.toCode.evaln s (encodeMindInput inp) = some (evalPrim c (encodeMindInput inp))
+```
+
+```lean
+/-- **Exact Quantitative `InverterClosure 20` on `PrimCode` (`Nat.Partrec.Code`)**:
+exhibits a concrete, universal family of bounded `Nat.Partrec.Code` minds satisfying exact
+additive `InverterClosure 20` via explicit negation/dispatch composition, closing
+`sentient-rights` Open Problem #9 without extra flags or axioms. -/
+theorem primCode_inverter_closure :
+    primCodeMindFamily.InverterClosure 20 ∧
+    ∀ bound p, primCodeMindFamily.ExactThrough bound p → bound < primCodeSize p + 20
+```
+
+```lean
+/-- Step-bounded `Nat.Partrec.Code` mind `(code, budget)` running `Code.evaln budget code inp`. -/
+abbrev StepBoundedMind : Type
+```
+
+```lean
+/-- Response of a step-bounded `(code, budget)` mind via `Code.evaln budget code inp`. -/
+def stepBoundedRespond (m : StepBoundedMind) (inp : MindInput StepBoundedMind) : Bool
+```
+
+```lean
+/-- Primitive-recursive step-bounded inverter function for `p = (c, budget)`. -/
+def invertStepFn (p : StepBoundedMind) (x : ℕ) : ℕ
+```
+
+```lean
+theorem primrec_invertStepFn (p : StepBoundedMind) : Primrec (invertStepFn p)
+```
+
+```lean
+/-- Exact zero-overhead `Code.evaln` dispatch identity: wrapping any `Code` `c` with
+`dispatchPrim.toCode` evaluates identically to `c` on the duplicated forecast query at the
+exact same step budget `k`! -/
+theorem evaln_dispatch_exact (k : ℕ) (c : Code) (n : ℕ) :
+    Code.evaln k (Code.comp c dispatchPrim.toCode) (Nat.pair 0 n) =
+      Code.evaln k c (Nat.pair 1 (Nat.pair n n))
+```
+
+```lean
+/-- **Step-Bounded `Code.evaln` Universal Inverter (`step_bounded_inverter_closure`)**:
+for EVERY step-bounded `Nat.Partrec.Code` mind `p = (c, budget)` (halting or diverging!),
+`primrec_tac` yields a concrete `Nat.Partrec.Code` `invCode` that computes the exact Boolean
+inversion of `stepBoundedRespond p (.forecast other other)` on every `other`, halting in
+finitely many `Code.evaln` steps — and uniformly within one budget `invBudget` over any
+bounded encounter class `encode other ≤ B`. -/
+theorem step_bounded_inverter_closure (p : StepBoundedMind) :
+    ∃ invCode : Code,
+      (∀ other : StepBoundedMind,
+        ∃ s, invCode.evaln s (encodeMindInput (.meet other)) =
+          some (!(stepBoundedRespond p (.forecast other other))).toNat) ∧
+      (∀ B : ℕ, ∃ invBudget : ℕ, ∀ other : StepBoundedMind, encode other ≤ B →
+        stepBoundedRespond (invCode, invBudget) (.meet other) =
+          !(stepBoundedRespond p (.forecast other other)))
+```
+
+```lean
+/-- **Sharpness Obstruction for Fixed-Budget `Code.evaln`**:
+because `Code.evaln_bound` requires the step budget to strictly exceed the input Gödel number,
+NO fixed-budget pair `inv = (invCode, invBudget)` running `stepBoundedRespond` can invert `p`
+across all unbounded `other : StepBoundedMind`. -/
+theorem evaln_fixed_budget_no_uniform_inverter (p inv : StepBoundedMind) :
+    ∃ other : StepBoundedMind,
+      stepBoundedRespond inv (.meet other) = stepBoundedRespond p (.forecast other other)
+```
+
+```lean
+/-- Exact step-depth lower bound for `Code.prec`: a primitive-recursion loop of iteration count
+`n` cannot halt under `Code.evaln k` whenever `k ≤ n`. -/
+theorem evaln_prec_none_of_le (cf cg : Code) (a n k : ℕ) (hk : k ≤ n) :
+    Code.evaln k (Code.prec cf cg) (Nat.pair a n) = none
+```
+
+```lean
+/-- Concrete `PrimCode` representing the constant function `fun _ => n`. -/
+def constPrim : ℕ → PrimCode
+  | 0 => .zero
+  | n + 1 => .comp .succ (constPrim n)
+```
+
+```lean
+theorem evalPrim_constPrim (n x : ℕ) : evalPrim (constPrim n) x = n
+```
+
+```lean
+/-- Concrete deliberative `Nat.Partrec.Code` program that evaluates `numActions` candidate
+actions using a step-`s` loop per branch (`numActions * s + 1` sequential `Code.prec` steps)
+and selects an action via `choose`. -/
+def delibPrim (numActions s : ℕ) (initState branchStep choose : PrimCode) : PrimCode
+```
+
+```lean
+/-- **Deliberative Runtime Exceeds Internal Evaluation Horizon (`s < t*`)**:
+any halting deliberative program `delibPrim numActions s ...` evaluating `numActions ≥ 2`
+branches with a step-`s` evaluator:
+1. genuinely halts in some finite number of steps `t_star` with output `a_star`;
+2. CANNOT halt within `s` steps (`evaln s = none`), forcing `s < t_star`! -/
+theorem deliberative_program_exceeds_horizon
+    (numActions s x : ℕ) (hA : 2 ≤ numActions)
+    (initState branchStep choose : PrimCode) :
+    let M : Code
+```
+
+```lean
+/-- Strong bounded-horizon trace consistency up to step bound `s`: `w` agrees with EVERY
+computation `(c, y)` halting in `≤ s` steps (positive and negative output atoms). -/
+def IsHorizonTraceWorld (s : ℕ) (w : EvalAtom → Bool) : Prop
+```
+
+```lean
+/-- Any horizon-`s` trace-consistent assignment is automatically a consistent world of
+`SOA.Agency.LogicalInduction.D_eval` through day `s`. -/
+theorem isWorld_D_eval_of_horizon {s : ℕ} {w : EvalAtom → Bool}
+    (hHor : IsHorizonTraceWorld s w) :
+    IsWorld D_eval s w
+```
+
+```lean
+/-- Counterfactual branch world at horizon `s`: assigns `M(x) = a` (and `M(x) ≠ a'` for
+`a' ≠ a`), agreeing with `trueVal` on all other `(c, y)` pairs. -/
+noncomputable def branchWorld (M : Code) (x a : ℕ) : EvalAtom → Bool
+```
+
+```lean
+/-- **Runtime Horizon Undecided Theorem (`runtime_horizon_undecided`)**:
+if `M.evaln s x = none` (in particular for any halting deliberative program with `s < t*`),
+then at deductive horizon `s`, for EVERY candidate output `a : ℕ`:
+1. `branchWorld M x a` satisfies full horizon-`s` trace consistency `IsHorizonTraceWorld s`;
+2. `branchWorld M x a` is a consistent world of `SOA.Agency.LogicalInduction.D_eval` up to
+   day `s` (`IsWorld D_eval s (branchWorld M x a)`);
+3. `Ret(M, x, a)` evaluates to `true` (and every competing `Ret(M, x, a')` for `a' ≠ a`
+   evaluates to `false`) in `branchWorld M x a`;
+4. neither `Ret(M, x, a)` nor `¬ Ret(M, x, a)` is in `cumThms D_eval s`. -/
+theorem runtime_horizon_undecided {M : Code} {x s : ℕ} (hUndec : M.evaln s x = none) (a : ℕ) :
+    IsHorizonTraceWorld s (branchWorld M x a) ∧
+    IsWorld D_eval s (branchWorld M x a) ∧
+    (Sent.atom (M, x, a)).eval (branchWorld M x a) = true ∧
+    (∀ a' ≠ a, (Sent.atom (M, x, a')).eval (branchWorld M x a) = false) ∧
+    Sent.atom (M, x, a) ∉ cumThms D_eval s ∧
+    Sent.not (Sent.atom (M, x, a)) ∉ cumThms D_eval s
+```
+
+```lean
+/-- Horizon-`s` physical state pairing a logical trace assignment `val : EvalAtom → Bool`
+with a physical environment bit (`pred` in Newcomb, or `lesion` in Smoking Lesion). -/
+structure TraceState where
+  val : EvalAtom → Bool
+  envBit : Bool
+```
+
+```lean
+/-- Physicalist bridge interpreting `executes w c x y` directly via the logical trace
+assignment `w.val (c, x, y) = true`. -/
+def traceBridge : Bridge TraceState Code ℕ ℕ where
+  executes w c x y
+```
+
+```lean
+/-- Horizon-`s` Transparent Newcomb infra-measure: Knightian carrier over the two correlated
+horizon-`s` trace-consistent worlds `(branchWorld M 0 1, true)` and `(branchWorld M 0 0, false)`. -/
+noncomputable def horizonNewcombInfra (M : Code) : InfraMeasure TraceState where
+  carrier
+```
+
+```lean
+/-- Transparent Newcomb utility on `TraceState`: Box B depends on `w.envBit`, bonus depends
+on whether `M(0) = 1`. -/
+def horizonNewcombPayoff (M : Code) (N : NewcombProblem) (w : TraceState) : ℝ
+```
+
+```lean
+/-- **Bounded-Horizon Transparent Newcomb Escapes Nirvāṇa Collapse and One-Boxes**:
+for ANY halting deliberative program `M` that does not halt within horizon `s` (`M.evaln s 0 = none`)
+and computes a constant output on other inputs (e.g. `delibPrim` returning `1`), and any
+`N : NewcombProblem` with `N.boxB < 1`:
+1. both correlated worlds in `horizonNewcombInfra M` are horizon-`s` trace-consistent
+   (`IsHorizonTraceWorld s` AND `IsWorld D_eval s`);
+2. neither one-boxing (`const 1`) nor two-boxing (`const 0`) collapses to Nirvāṇa `1`;
+3. `traceBridge.transform` evaluates one-boxing to `N.boxB` and two-boxing to `N.bonus`,
+   strictly selecting one-boxing (`N.bonus < N.boxB < 1`)! -/
+theorem bounded_horizon_newcomb_oneBoxes
+    {M : Code} {s : ℕ} (hUndec : M.evaln s 0 = none)
+    (hTot : ∀ inp, inp ≠ 0 → ∀ out, out ∈ M.eval inp → out = 1)
+    (N : NewcombProblem) (hB1 : N.boxB < 1) :
+    let π_one : ℕ → ℕ
+```
+
+```lean
+/-- A normalized Smoking Lesion decision problem in `[0, 1]`:
+* `healthyReward` is received iff the lesion is absent (`lesion = false`);
+* `smokeBonus` is received iff the agent smokes (`act = true`);
+* `0 < smokeBonus < healthyReward` and `healthyReward + smokeBonus ≤ 1`. -/
+structure SmokingLesionProblem where
+  healthyReward : ℝ
+  smokeBonus : ℝ
+  bonus_pos : 0 < smokeBonus
+  bonus_lt_healthy : smokeBonus < healthyReward
+  sum_le_one : healthyReward + smokeBonus ≤ 1
+```
+
+```lean
+/-- World payoff `L.payoff lesion act` (`act = true` = smoke, `lesion = true` = lesion present). -/
+def SmokingLesionProblem.payoff (L : SmokingLesionProblem) (lesion act : Bool) : ℝ
+```
+
+```lean
+theorem SmokingLesionProblem.payoff_bounds (L : SmokingLesionProblem) (lesion act : Bool) :
+    0 ≤ L.payoff lesion act ∧ L.payoff lesion act ≤ 1
+```
+
+```lean
+/-- Holding the upstream lesion fixed, smoking strictly dominates refraining. -/
+theorem SmokingLesionProblem.causal_smoke_strictly_dominates (L : SmokingLesionProblem)
+    (lesion : Bool) :
+    L.payoff lesion false < L.payoff lesion true
+```
+
+```lean
+/-- Horizon-`s` trace assignment setting BOTH `B_prog(0) = b` and `M(0) = a` (for distinct
+undecided halting programs `M ≠ B_prog`), matching `trueVal` elsewhere. -/
+noncomputable def xorBranchVal (B_prog M : Code) (b a : Bool) : EvalAtom → Bool
+```
+
+```lean
+/-- Maps each of the 4 parity-consistent worlds `w : ThreeXorWorld` (`b ⊕ a ⊕ e = false`)
+to a horizon-`s` physical `TraceState` with `envBit = bitE w`. -/
+noncomputable def xorTraceState (B_prog M : Code) (w : ThreeXorWorld) : TraceState where
+  val
+```
+
+```lean
+/-- Horizon-`s` 3-XOR Smoking Lesion infra-measure conditioned on observing the upstream
+mathematical bit `b = false` (so `a ⊕ e = false`, i.e. `e = a` on both remaining worlds). -/
+noncomputable def horizonXorLesionInfra (B_prog M : Code) : InfraMeasure TraceState where
+  carrier
+```
+
+```lean
+/-- Smoking-lesion utility on `TraceState`: lesion is `w.envBit`, action is `w.val (M, 0, 1)`. -/
+def horizonLesionPayoff (M : Code) (L : SmokingLesionProblem) (w : TraceState) : ℝ
+```
+
+```lean
+/-- **Bounded-Horizon 3-XOR Smoking Lesion Failure & Factoring Obstruction**:
+for ANY two distinct horizon-`s` undecided programs `B_prog ≠ M` (e.g. distinct `delibPrim`
+instances) and any `L : SmokingLesionProblem` with `L.healthyReward < 1`:
+1. all 4 parity-consistent worlds `xorTraceState B_prog M w` (`b ⊕ a ⊕ e = false`) are
+   horizon-`s` trace-consistent (`IsHorizonTraceWorld s` AND `IsWorld D_eval s`);
+2. under bare horizon-`s` conditioning (`traceBridge.transform` on the observed `b = false`
+   slice), smoking (`a = true`) receives `L.smokeBonus` while refraining (`a = false`)
+   receives `L.healthyReward > L.smokeBonus` — so horizon-`s` conditioning strictly refrains
+   from smoking, falling for the correlated mathematical lesion;
+3. under causal intervention `do(a)` holding the upstream lesion `e` fixed at its marginal
+   `1/2`, smoking strictly dominates refraining;
+4. by `three_xor_trace_factoring_impossibility`, NO finite factored space on `ThreeXorWorld`
+   can simultaneously make `b` orthogonal to `a` and the lesion `e` orthogonal to `a` (nor
+   make `b ⊥ a | e`), certifying that the failure is a structural parity obstruction. -/
+theorem bounded_horizon_xor_lesion_fails
+    {B_prog M : Code} {s : ℕ} (hne : M ≠ B_prog)
+    (hB : B_prog.evaln s 0 = none) (hM : M.evaln s 0 = none)
+    (hTot : ∀ inp, inp ≠ 0 → ∀ out, out ∈ M.eval inp → out = 1)
+    (L : SmokingLesionProblem) (hH1 : L.healthyReward < 1) :
+    let π_smoke : ℕ → ℕ
+```
+
+```lean
+/-- Concrete inhabited instantiation of both `bounded_horizon_newcomb_oneBoxes` and
+`bounded_horizon_xor_lesion_fails` using explicit halting deliberative `Nat.Partrec.Code`
+programs `delibPrim` at any horizon `s`. -/
+theorem concrete_deliberative_horizon_witnesses (s : ℕ) :
+    let M : Code
+```
+
+```lean
+/-- Concrete Smoking Lesion problem (`healthyReward = 4/5`, `smokeBonus = 1/10`). -/
+noncomputable def smokingLesionExample : SmokingLesionProblem where
+  healthyReward
+```
+
+```lean
+/-- **End-to-End Concrete Instantiation** of both `bounded_horizon_newcomb_oneBoxes` and
+`bounded_horizon_xor_lesion_fails` on explicit halting `Nat.Partrec.Code` deliberative
+programs at any horizon `s : ℕ`, confirming complete non-vacuity of all hypotheses. -/
+theorem concrete_horizon_newcomb_and_xor_lesion (s : ℕ) :
+    let M : Code
+```
+
+```lean
+/-- **Universality of `primCodeMindFamily`**: every primitive-recursive decision rule
+`f : ℕ → Bool` on encoded `MindInput PrimCode` is realized by an explicit `c : PrimCode`. -/
+theorem primCodeMindFamily_universal {f : ℕ → Bool} (hf : Primrec f) :
+    ∃ c : PrimCode, ∀ inp : MindInput PrimCode,
+      primCodeMindFamily.respond c inp = f (encodeMindInput inp)
+```
+
+
+## `SOA/Agency/Subjunctive/FactoredParity.lean`
+
+```lean
+/-- Per-coordinate projection (Galois abstraction) of a subset `S ⊆ ∏ i, F i`. -/
+def abstract (S : Set (∀ i : I, F i)) : ∀ i : I, Set (F i)
+```
+
+```lean
+/-- Cartesian box reconstruction (Galois concretization) from per-coordinate fibers `T`. -/
+def concretize (T : ∀ i : I, Set (F i)) : Set (∀ i : I, F i)
+```
+
+```lean
+/-- A subset `S ⊆ ∏ i, F i` is **rectangular** (a Cartesian product set) if it equals the
+concretization of some family of per-coordinate subsets `T`. -/
+def IsRectangular (S : Set (∀ i : I, F i)) : Prop
+```
+
+```lean
+/-- `abstract` and `concretize` form an exact Galois connection between subsets of `∏ i, F i`
+and coordinatewise families of subsets. -/
+theorem galoisConnection_abstract_concretize :
+    GaloisConnection (abstract (I := I) (F := F)) (concretize (I := I) (F := F))
+```
+
+```lean
+theorem subset_concretize_abstract (S : Set (∀ i : I, F i)) :
+    S ⊆ concretize (abstract S)
+```
+
+```lean
+theorem abstract_concretize_subset (T : ∀ i : I, Set (F i)) :
+    abstract (concretize T) ≤ T
+```
+
+```lean
+/-- When every fiber `T i` is nonempty, `abstract (concretize T) = T`. -/
+theorem abstract_concretize_eq_of_nonempty {T : ∀ i : I, Set (F i)}
+    (hT : ∀ i, (T i).Nonempty) :
+    abstract (concretize T) = T
+```
+
+```lean
+/-- **Galois Rectangularity Characterization**: per-coordinate abstraction-concretization is
+lossless on `S` if and only if `S` is a Cartesian product set. -/
+theorem isRectangular_iff_galoisExact (S : Set (∀ i : I, F i)) :
+    IsRectangular S ↔ concretize (abstract S) = S
+```
+
+```lean
+/-- A **factored space** identifies a sample space `Ω` with a dependent Cartesian product
+`∀ i : I, F i` of independent background factors. -/
+structure FactoredSpace (Ω : Type*) (I : Type*) (F : I → Type*) where
+  /-- Bijection identifying states `ω : Ω` with factor tuples `∀ i : I, F i`. -/
+  equiv : Ω ≃ ∀ i : I, F i
+```
+
+```lean
+/-- Canonical factored space on a dependent product type `∀ i : I, F i`. -/
+def ofPi (I : Type*) (F : I → Type*) : FactoredSpace (∀ i : I, F i) I F where
+  equiv
+```
+
+```lean
+/-- Canonical 2-factor space on a binary product `A × B`, indexed by `Bool`
+(`false ↦ A`, `true ↦ B`). -/
+def ofProd.{u} (A B : Type u) : FactoredSpace (A × B) Bool (fun b => if b then B else A) where
+  equiv
+```
+
+```lean
+/-- Projection onto a single factor coordinate `i : I`. -/
+def coord (i : I) (ω : Ω) : F i
+```
+
+```lean
+/-- Projection onto a finite subset of factors `J : Finset I`. -/
+def proj (J : Finset I) (ω : Ω) : ∀ j : J, F j.1
+```
+
+```lean
+/-- Splice/merge of two states `ω₁, ω₂ : Ω` along `J : Finset I`: takes coordinates in `J`
+from `ω₁` and coordinates outside `J` from `ω₂`. -/
+def merge [DecidableEq I] (J : Finset I) (ω₁ ω₂ : Ω) : Ω
+```
+
+```lean
+@[simp] theorem equiv_merge [DecidableEq I] (J : Finset I) (ω₁ ω₂ : Ω) (i : I) :
+    FS.equiv (FS.merge J ω₁ ω₂) i = if i ∈ J then FS.equiv ω₁ i else FS.equiv ω₂ i
+```
+
+```lean
+@[simp] theorem proj_merge_left [DecidableEq I] (J : Finset I) (ω₁ ω₂ : Ω) :
+    FS.proj J (FS.merge J ω₁ ω₂) = FS.proj J ω₁
+```
+
+```lean
+@[simp] theorem merge_empty [DecidableEq I] (ω₁ ω₂ : Ω) :
+    FS.merge ∅ ω₁ ω₂ = ω₂
+```
+
+```lean
+@[simp] theorem merge_univ [Fintype I] [DecidableEq I] (ω₁ ω₂ : Ω) :
+    FS.merge Finset.univ ω₁ ω₂ = ω₁
+```
+
+```lean
+theorem merge_compl [Fintype I] [DecidableEq I] (J : Finset I) (ω₁ ω₂ : Ω) :
+    FS.merge Jᶜ ω₁ ω₂ = FS.merge J ω₂ ω₁
+```
+
+```lean
+theorem merge_inter [DecidableEq I] (J K : Finset I) (ω₁ ω₂ : Ω) :
+    FS.merge (J ∩ K) ω₁ ω₂ = FS.merge J (FS.merge K ω₁ ω₂) ω₂
+```
+
+```lean
+theorem merge_union [DecidableEq I] (J K : Finset I) (ω₁ ω₂ : Ω) :
+    FS.merge (J ∪ K) ω₁ ω₂ = FS.merge J ω₁ (FS.merge K ω₁ ω₂)
+```
+
+```lean
+/-- Factor subset `J` **disintegrates** event `C ⊆ Ω` (`C = C_J × C_{I \ J}`) iff `C` is
+closed under splicing coordinates on `J` from one member of `C` with coordinates off `J`
+from another. -/
+def Disintegrates [DecidableEq I] (C : Set Ω) (J : Finset I) : Prop
+```
+
+```lean
+/-- Characterization of `Disintegrates` in projection-product form `C = C_J × C_{I \ J}`. -/
+theorem disintegrates_iff_prod [Fintype I] [DecidableEq I] (C : Set Ω) (J : Finset I) :
+    FS.Disintegrates C J ↔
+      C = {ω | (∃ ω₁ ∈ C, FS.proj J ω = FS.proj J ω₁) ∧
+               (∃ ω₂ ∈ C, FS.proj Jᶜ ω = FS.proj Jᶜ ω₂)}
+```
+
+```lean
+theorem disintegrates_empty [DecidableEq I] (C : Set Ω) :
+    FS.Disintegrates C ∅
+```
+
+```lean
+theorem disintegrates_univ [Fintype I] [DecidableEq I] (C : Set Ω) :
+    FS.Disintegrates C Finset.univ
+```
+
+```lean
+theorem disintegrates_setUniv [DecidableEq I] (J : Finset I) :
+    FS.Disintegrates Set.univ J
+```
+
+```lean
+theorem disintegrates_compl [Fintype I] [DecidableEq I] {C : Set Ω} {J : Finset I}
+    (hJ : FS.Disintegrates C J) :
+    FS.Disintegrates C Jᶜ
+```
+
+```lean
+theorem disintegrates_inter [DecidableEq I] {C : Set Ω} {J K : Finset I}
+    (hJ : FS.Disintegrates C J) (hK : FS.Disintegrates C K) :
+    FS.Disintegrates C (J ∩ K)
+```
+
+```lean
+theorem disintegrates_union [DecidableEq I] {C : Set Ω} {J K : Finset I}
+    (hJ : FS.Disintegrates C J) (hK : FS.Disintegrates C K) :
+    FS.Disintegrates C (J ∪ K)
+```
+
+```lean
+/-- Observable `X : Ω → α` **factors through** factor subset `J` on event `C` if agreement on
+the `J`-coordinates forces agreement of `X` throughout `C`. -/
+def FactorsThroughOn {α : Type*} (J : Finset I) (C : Set Ω) (X : Ω → α) : Prop
+```
+
+```lean
+/-- Equivalence between `FactorsThroughOn` and existence of a deterministic factoring map
+`f : (∀ j : J, F j.1) → α` (when `α` is nonempty). -/
+theorem factorsThroughOn_iff_exists_fun {α : Type*} [Nonempty α]
+    (J : Finset I) (C : Set Ω) (X : Ω → α) :
+    FS.FactorsThroughOn J C X ↔
+      ∃ f : (∀ j : J, F j.1) → α, ∀ ω ∈ C, X ω = f (FS.proj J ω)
+```
+
+```lean
+/-- Factor subset `J` **generates** `X` given `C` (Garrabrant et al. Def. 4.6) iff `J`
+disintegrates `C` and `X` factors through `J` on `C`. -/
+def Generates [DecidableEq I] {α : Type*} (J : Finset I) (C : Set Ω) (X : Ω → α) : Prop
+```
+
+```lean
+theorem generates_univ [Fintype I] [DecidableEq I] {α : Type*} (C : Set Ω) (X : Ω → α) :
+    FS.Generates Finset.univ C X
+```
+
+```lean
+/-- **Intersection Closure of Generation** (Garrabrant et al. Lemma A.2): if both `J` and `K`
+generate `X` given `C`, then `J ∩ K` also generates `X` given `C`. -/
+theorem generates_inter [DecidableEq I] {α : Type*} {J K : Finset I} {C : Set Ω} {X : Ω → α}
+    (hJ : FS.Generates J C X) (hK : FS.Generates K C X) :
+    FS.Generates (J ∩ K) C X
+```
+
+```lean
+/-- **Minimal History `H(X | C)`** (Garrabrant et al. Def. 4.6): the intersection of all
+factor subsets `J : Finset I` generating `X` given `C`. -/
+noncomputable def historyOf [Fintype I] [DecidableEq I] {α : Type*}
+    (C : Set Ω) (X : Ω → α) : Finset I
+```
+
+```lean
+theorem mem_historyOf [Fintype I] [DecidableEq I] {α : Type*}
+    {C : Set Ω} {X : Ω → α} {i : I} :
+    i ∈ FS.historyOf C X ↔ ∀ J : Finset I, FS.Generates J C X → i ∈ J
+```
+
+```lean
+theorem historyOf_subset_of_generates [Fintype I] [DecidableEq I] {α : Type*}
+    {J : Finset I} {C : Set Ω} {X : Ω → α} (hJ : FS.Generates J C X) :
+    FS.historyOf C X ⊆ J
+```
+
+```lean
+/-- **Minimality of History** (Garrabrant et al. Lemma 4.7): `FS.historyOf C X` itself
+generates `X` given `C` (so it both disintegrates `C` and factors `X` on `C`). -/
+theorem historyOf_generates [Fintype I] [DecidableEq I] {α : Type*}
+    (C : Set Ω) (X : Ω → α) :
+    FS.Generates (FS.historyOf C X) C X
+```
+
+```lean
+theorem historyOf_disintegrates [Fintype I] [DecidableEq I] {α : Type*}
+    (C : Set Ω) (X : Ω → α) :
+    FS.Disintegrates C (FS.historyOf C X)
+```
+
+```lean
+theorem historyOf_factors [Fintype I] [DecidableEq I] {α : Type*}
+    (C : Set Ω) (X : Ω → α) :
+    FS.FactorsThroughOn (FS.historyOf C X) C X
+```
+
+```lean
+theorem historyOf_eq_iff [Fintype I] [DecidableEq I] {α : Type*}
+    {C : Set Ω} {X : Ω → α} {J : Finset I} :
+    FS.historyOf C X = J ↔ FS.Generates J C X ∧ ∀ K, FS.Generates K C X → J ⊆ K
+```
+
+```lean
+/-- Deterministic derivation monotonicity: if `Y` is determined by `X` on `C`, then
+`H(Y | C) ⊆ H(X | C)`. -/
+theorem historyOf_subset_of_derivedOn [Fintype I] [DecidableEq I] {α β : Type*}
+    {C : Set Ω} {X : Ω → α} {Y : Ω → β}
+    (hder : ∀ ω₁ ∈ C, ∀ ω₂ ∈ C, X ω₁ = X ω₂ → Y ω₁ = Y ω₂) :
+    FS.historyOf C Y ⊆ FS.historyOf C X
+```
+
+```lean
+/-- **History of a Joint Variable** (Garrabrant et al. Lemma 4.8):
+`H((X, Y) | C) = H(X | C) ∪ H(Y | C)`. -/
+theorem historyOf_prod [Fintype I] [DecidableEq I] {α β : Type*}
+    (C : Set Ω) (X : Ω → α) (Y : Ω → β) :
+    FS.historyOf C (fun ω => (X ω, Y ω)) = FS.historyOf C X ∪ FS.historyOf C Y
+```
+
+```lean
+/-- `H(X | C) = ∅` if and only if `X` is constant on `C`. -/
+theorem historyOf_eq_empty_iff [Fintype I] [DecidableEq I] {α : Type*}
+    (C : Set Ω) (X : Ω → α) :
+    FS.historyOf C X = ∅ ↔ ∀ ω₁ ∈ C, ∀ ω₂ ∈ C, X ω₁ = X ω₂
+```
+
+```lean
+/-- Non-constancy on `C` guarantees a nonempty minimal history. -/
+theorem historyOf_nonempty_of_exists_ne [Fintype I] [DecidableEq I] {α : Type*}
+    {C : Set Ω} {X : Ω → α} {ω₁ ω₂ : Ω}
+    (hω₁ : ω₁ ∈ C) (hω₂ : ω₂ ∈ C) (hne : X ω₁ ≠ X ω₂) :
+    (FS.historyOf C X).Nonempty
+```
+
+```lean
+/-- On a factored space with nonempty fibers and nontrivial fiber `F i`, the unconditional
+history of coordinate `i` is the singleton `{i}`. -/
+theorem historyOf_coord [Fintype I] [DecidableEq I]
+    (hNe : ∀ j : I, Nonempty (F j)) (i : I) [Nontrivial (F i)] :
+    FS.historyOf Set.univ (FS.coord i) = {i}
+```
+
+```lean
+/-- Unconditional structural orthogonality `X ⊥_Ω Y`: disjoint unconditional histories. -/
+def Orthog [Fintype I] [DecidableEq I] {α β : Type*} (X : Ω → α) (Y : Ω → β) : Prop
+```
+
+```lean
+/-- Conditional structural orthogonality `X ⊥_Ω Y | Z` (Garrabrant et al. Def. 4.10):
+disjoint minimal histories on every level set `{ω | Z ω = z}`. -/
+def CondOrthog [Fintype I] [DecidableEq I] {α β γ : Type*}
+    (X : Ω → α) (Y : Ω → β) (Z : Ω → γ) : Prop
+```
+
+```lean
+theorem orthog_iff_inter_eq_empty [Fintype I] [DecidableEq I] {α β : Type*}
+    (X : Ω → α) (Y : Ω → β) :
+    FS.Orthog X Y ↔ FS.historyOf Set.univ X ∩ FS.historyOf Set.univ Y = ∅
+```
+
+```lean
+theorem orthog_iff_condOrthog_unit [Fintype I] [DecidableEq I] {α β : Type*}
+    (X : Ω → α) (Y : Ω → β) :
+    FS.Orthog X Y ↔ FS.CondOrthog X Y (fun _ => ())
+```
+
+```lean
+theorem condOrthog_symm [Fintype I] [DecidableEq I] {α β γ : Type*}
+    {X : Ω → α} {Y : Ω → β} {Z : Ω → γ} (h : FS.CondOrthog X Y Z) :
+    FS.CondOrthog Y X Z
+```
+
+```lean
+theorem condOrthog_decomp [Fintype I] [DecidableEq I] {α β γ δ : Type*}
+    {X : Ω → α} {Y : Ω → β} {W : Ω → δ} {Z : Ω → γ}
+    (h : FS.CondOrthog X (fun ω => (Y ω, W ω)) Z) :
+    FS.CondOrthog X Y Z
+```
+
+```lean
+/-- Composition axiom for structural orthogonality (Garrabrant et al. Lemma B.1). -/
+theorem condOrthog_comp [Fintype I] [DecidableEq I] {α β γ δ : Type*}
+    {X : Ω → α} {Y : Ω → β} {W : Ω → δ} {Z : Ω → γ}
+    (hXY : FS.CondOrthog X Y Z) (hXW : FS.CondOrthog X W Z) :
+    FS.CondOrthog X (fun ω => (Y ω, W ω)) Z
+```
+
+```lean
+/-- Connection between Galois rectangularity and universal disintegration on `∏ i, F i`:
+a nonempty subset (or any subset when `I` is nonempty) is rectangular iff every `J : Finset I`
+disintegrates it. -/
+theorem isRectangular_iff_forall_disintegrates {I : Type*} [Fintype I] [DecidableEq I]
+    {F : I → Type*} {S : Set (∀ i : I, F i)} (hne : S.Nonempty ∨ Nonempty I) :
+    IsRectangular S ↔ ∀ J : Finset I, (FactoredSpace.ofPi I F).Disintegrates S J
+```
+
+```lean
+/-- Event probability under a finite mass function `P : Ω → ℝ`. -/
+def prob {Ω : Type*} [Fintype Ω] (P : Ω → ℝ) (E : Ω → Prop) [DecidablePred E] : ℝ
+```
+
+```lean
+/-- Exact finite-space statistical conditional independence `X ⊥_P Y | Z`:
+`P(X = x, Y = y, Z = z) * P(Z = z) = P(X = x, Z = z) * P(Y = y, Z = z)` for all `(x, y, z)`. -/
+def StatCondIndep {Ω α β γ : Type*} [Fintype Ω]
+    [DecidableEq α] [DecidableEq β] [DecidableEq γ]
+    (P : Ω → ℝ) (X : Ω → α) (Y : Ω → β) (Z : Ω → γ) : Prop
+```
+
+```lean
+/-- Unconditional statistical independence `X ⊥_P Y`. -/
+def StatIndep {Ω α β : Type*} [Fintype Ω] [DecidableEq α] [DecidableEq β]
+    (P : Ω → ℝ) (X : Ω → α) (Y : Ω → β) : Prop
+```
+
+```lean
+theorem statCondIndep_symm {Ω α β γ : Type*} [Fintype Ω]
+    [DecidableEq α] [DecidableEq β] [DecidableEq γ]
+    {P : Ω → ℝ} {X : Ω → α} {Y : Ω → β} {Z : Ω → γ}
+    (h : StatCondIndep P X Y Z) :
+    StatCondIndep P Y X Z
+```
+
+```lean
+/-- Uniform product measure on the 2-bit space `Bool × Bool`. -/
+noncomputable def unifTwoBit : Bool × Bool → ℝ
+```
+
+```lean
+/-- Micro-level state `X = (X₁, X₂)`. -/
+def macroX : Bool × Bool → Bool × Bool
+```
+
+```lean
+/-- Deterministic macro-level XOR abstraction `Y = X₁ ⊕ X₂`. -/
+def macroY : Bool × Bool → Bool
+```
+
+```lean
+/-- Downstream deterministic macro-observable `Z = Y`. -/
+def macroZ : Bool × Bool → Bool
+```
+
+```lean
+/-- **Failure of the Pearlian DAG Intersection Axiom on Macro-Abstractions**
+(Garrabrant et al. 2024, §3): on the 2-bit uniform product space `Bool × Bool` with
+`X = (X₁, X₂)`, `Y = xor X₁ X₂`, and `Z = Y`:
+1. `X ⊥ Z | Y` and `Y ⊥ Z | X` hold both statistically (`StatCondIndep unifTwoBit`) and
+   structurally (`FactoredSpace.ofProd.CondOrthog`);
+2. yet `Z` is NOT independent of `(X, Y)` (neither statistically nor structurally). -/
+theorem macro_sum_violates_intersection_axiom :
+    StatCondIndep unifTwoBit macroX macroZ macroY ∧
+    StatCondIndep unifTwoBit macroY macroZ macroX ∧
+    ¬ StatIndep unifTwoBit macroZ (fun w => (macroX w, macroY w)) ∧
+    (FactoredSpace.ofProd Bool Bool).CondOrthog macroX macroZ macroY ∧
+    (FactoredSpace.ofProd Bool Bool).CondOrthog macroY macroZ macroX ∧
+    ¬ (FactoredSpace.ofProd Bool Bool).Orthog macroZ (fun w => (macroX w, macroY w))
+```
+
+```lean
+/-- **No Faithful Pearlian Graphoid Exists for Deterministic Macro-Abstractions**:
+any ternary independence relation `R` (such as d-separation in a causal DAG) satisfying the
+graphoid intersection axiom `(R Z X Y ∧ R Z Y X → R Z (X, Y))` cannot be a faithful
+perfect map of the 2-bit deterministic abstraction `(macroX, macroY, macroZ)`. -/
+theorem no_faithful_graphoid_for_macro_abstraction
+    (dSep_ZX_Y dSep_ZY_X dSep_Z_XY : Prop)
+    (hIntersection : dSep_ZX_Y → dSep_ZY_X → dSep_Z_XY)
+    (hFaithful_ZX_Y : dSep_ZX_Y ↔ StatCondIndep unifTwoBit macroZ macroX macroY)
+    (hFaithful_ZY_X : dSep_ZY_X ↔ StatCondIndep unifTwoBit macroZ macroY macroX)
+    (hFaithful_Z_XY : dSep_Z_XY ↔ StatIndep unifTwoBit macroZ (fun w => (macroX w, macroY w))) :
+    False
+```
+
+```lean
+/-- The 4-element bounded-horizon world space satisfying the 3-XOR parity constraint
+`b ⊕ a ⊕ e = false` (`b` = upstream mathematical bit, `a` = agent output bit,
+`e` = environment/lesion payoff bit). -/
+abbrev ThreeXorWorld : Type
+```
+
+```lean
+/-- Upstream mathematical bit `b`. -/
+def bitB (w : ThreeXorWorld) : Bool
+```
+
+```lean
+/-- Agent decision bit `a`. -/
+def bitA (w : ThreeXorWorld) : Bool
+```
+
+```lean
+/-- Environment / lesion payoff bit `e`. -/
+def bitE (w : ThreeXorWorld) : Bool
+```
+
+```lean
+theorem parity (w : ThreeXorWorld) : xor (xor (bitB w) (bitA w)) (bitE w) = false
+```
+
+```lean
+/-- Explicit constructor from independent `(b, a)` with `e = b ⊕ a`. -/
+def mkOfBA (b a : Bool) : ThreeXorWorld
+```
+
+```lean
+theorem mkOfBA_surjective : Function.Surjective (fun w : ThreeXorWorld => (bitB w, bitA w))
+```
+
+```lean
+/-- Explicit equivalence `ThreeXorWorld ≃ Bool × Bool` showing `|ThreeXorWorld| = 4`. -/
+def equivBoolProd : ThreeXorWorld ≃ Bool × Bool where
+  toFun w
+```
+
+```lean
+theorem card_eq_four : Fintype.card ThreeXorWorld = 4
+```
+
+```lean
+/-- Uniform probability measure on the 4 parity-consistent worlds. -/
+noncomputable def unif : ThreeXorWorld → ℝ
+```
+
+```lean
+/-- **Pairwise Statistical Independence vs. Joint Parity Entanglement**:
+under the uniform distribution on the 4 worlds of `ThreeXorWorld`, all three pairs
+`(b, a)`, `(b, e)`, and `(a, e)` are statistically independent, yet `b` is NOT independent
+of `(a, e)` and `b` is NOT conditionally independent of `a` given `e`. -/
+theorem three_xor_pairwise_statIndep_not_joint :
+    StatIndep ThreeXorWorld.unif ThreeXorWorld.bitB ThreeXorWorld.bitA ∧
+    StatIndep ThreeXorWorld.unif ThreeXorWorld.bitB ThreeXorWorld.bitE ∧
+    StatIndep ThreeXorWorld.unif ThreeXorWorld.bitA ThreeXorWorld.bitE ∧
+    ¬ StatIndep ThreeXorWorld.unif ThreeXorWorld.bitB
+        (fun w => (ThreeXorWorld.bitA w, ThreeXorWorld.bitE w)) ∧
+    ¬ StatCondIndep ThreeXorWorld.unif ThreeXorWorld.bitB ThreeXorWorld.bitA ThreeXorWorld.bitE
+```
+
+```lean
+/-- **3-XOR Trace Factoring Impossibility Theorem**:
+for ANY sample space `Ω`, ANY finite factored space `FS : FactoredSpace Ω I F`, and ANY
+observables `b, a, e : Ω → Bool` satisfying the parity law `b ⊕ a ⊕ e = false` with full
+pairwise support `(b, a) : Ω → Bool × Bool` surjective:
+1. **No two pairs can be structurally orthogonal**: none of `(Orthog b a ∧ Orthog b e)`,
+   `(Orthog b a ∧ Orthog a e)`, or `(Orthog b e ∧ Orthog a e)` can hold — so no finite
+   factored space can simultaneously keep both the mathematical witness `b` and the
+   environment/lesion `e` orthogonal to `do(a)`;
+2. **Forced downstream collapse**: whenever `Orthog b a` holds, necessarily
+   `H(e) = H(b) ∪ H(a)` (with both `H(b)` and `H(a)` nonempty), forcing `e` strictly
+   downstream of both `b` and `a`;
+3. **Conditional-slice rectangularity & orthogonality breakdown**: on every `e`-slice
+   `C_v = {ω | e ω = v}`, `H(b | C_v) = H(a | C_v)` is nonempty, so `¬ CondOrthog b a e`;
+   moreover, if `Orthog b a`, then neither `H(b)` nor `H(a)` disintegrates `C_v`. -/
+theorem three_xor_trace_factoring_impossibility
+    {Ω I : Type*} [Fintype I] [DecidableEq I] {F : I → Type*}
+    (FS : FactoredSpace Ω I F) (b a e : Ω → Bool)
+    (hpar : ∀ ω, xor (xor (b ω) (a ω)) (e ω) = false)
+    (hsurj : Function.Surjective fun ω => (b ω, a ω)) :
+    (¬ (FS.Orthog b a ∧ FS.Orthog b e)) ∧
+    (¬ (FS.Orthog b a ∧ FS.Orthog a e)) ∧
+    (¬ (FS.Orthog b e ∧ FS.Orthog a e)) ∧
+    (FS.Orthog b a →
+      FS.historyOf Set.univ e = FS.historyOf Set.univ b ∪ FS.historyOf Set.univ a ∧
+      (FS.historyOf Set.univ b).Nonempty ∧
+      (FS.historyOf Set.univ a).Nonempty) ∧
+    (∀ v : Bool,
+      FS.historyOf {ω | e ω = v} b = FS.historyOf {ω | e ω = v} a ∧
+      (FS.historyOf {ω | e ω = v} b).Nonempty) ∧
+    ¬ FS.CondOrthog b a e ∧
+    (FS.Orthog b a → ∀ v : Bool,
+      ¬ FS.Disintegrates {ω | e ω = v} (FS.historyOf Set.univ b) ∧
+      ¬ FS.Disintegrates {ω | e ω = v} (FS.historyOf Set.univ a))
+```
+
+```lean
+/-- **Cartesian 2-Factor Conditional-Slice Non-Rectangularity**:
+for ANY Cartesian factorization `eqv : Ω ≃ F₁ × F₂` where `b` factors through `F₁` and `a`
+factors through `F₂`, every conditional slice `{ω | e ω = v}` fails to be a Cartesian
+rectangle `T₁ × T₂`. -/
+theorem three_xor_cartesian_slice_not_rectangular
+    {Ω F₁ F₂ : Type*} (eqv : Ω ≃ F₁ × F₂) (b a e : Ω → Bool)
+    (hpar : ∀ ω, xor (xor (b ω) (a ω)) (e ω) = false)
+    (hsurj : Function.Surjective fun ω => (b ω, a ω))
+    (fb : F₁ → Bool) (hb : ∀ ω, b ω = fb (eqv ω).1)
+    (fa : F₂ → Bool) (ha : ∀ ω, a ω = fa (eqv ω).2)
+    (v : Bool) :
+    ¬ ∃ (T₁ : Set F₁) (T₂ : Set F₂),
+        eqv '' {ω | e ω = v} = {p : F₁ × F₂ | p.1 ∈ T₁ ∧ p.2 ∈ T₂}
+```
+
+```lean
+/-- Ambient 3-bit factored space `Fin 3 → Bool` with independent trace coordinates
+`0 = b`, `1 = a`, `2 = e`. -/
+def ambientThreeBitFS : FactoredSpace (Fin 3 → Bool) (Fin 3) (fun _ => Bool)
+```
+
+```lean
+/-- The 3-XOR parity-consistent trace subset `S = {ω | ω 0 ⊕ ω 1 ⊕ ω 2 = false}` inside
+`Fin 3 → Bool`. -/
+def threeXorAmbientEvent : Set (Fin 3 → Bool)
+```
+
+```lean
+/-- **Ambient 3-Bit Trace-Slice Obstruction**:
+in `Fin 3 → Bool`, the parity-consistent event `S = {ω | ω 0 ⊕ ω 1 ⊕ ω 2 = false}`:
+1. has Galois concretization equal to `Set.univ ≠ S`, so `S` is NOT rectangular;
+2. is NOT disintegrated by any proper nonempty factor subset `J ⊂ Finset.univ`;
+3. collapses all conditional histories `H(b | S) = H(a | S) = H(e | S) = Finset.univ`,
+   so `b` and `a` cannot be conditionally orthogonal on `S`. -/
+theorem three_xor_ambient_trace_non_rectangular :
+    concretize (abstract threeXorAmbientEvent) = Set.univ ∧
+    ¬ IsRectangular threeXorAmbientEvent ∧
+    (∀ J : Finset (Fin 3), J.Nonempty → J ≠ Finset.univ →
+      ¬ ambientThreeBitFS.Disintegrates threeXorAmbientEvent J) ∧
+    ambientThreeBitFS.historyOf threeXorAmbientEvent (fun ω => ω 0) = Finset.univ ∧
+    ambientThreeBitFS.historyOf threeXorAmbientEvent (fun ω => ω 1) = Finset.univ ∧
+    ambientThreeBitFS.historyOf threeXorAmbientEvent (fun ω => ω 2) = Finset.univ ∧
+    ¬ Disjoint (ambientThreeBitFS.historyOf threeXorAmbientEvent (fun ω => ω 0))
+               (ambientThreeBitFS.historyOf threeXorAmbientEvent (fun ω => ω 1))
+```
+
+```lean
+theorem three_xor_single_pair_orthog_achievable :
+    let FS : FactoredSpace ThreeXorWorld Bool (fun _ => Bool)
+```
+
+
+## `SOA/Agency/Translucency/ZKProgramEquilibrium.lean`
+
+```lean
+/-- Uniform distribution on any nonempty finite type. -/
+noncomputable def uniformDist (γ : Type*) [Fintype γ] [Nonempty γ] : Bounded.Dist γ where
+  pmf _
+```
+
+```lean
+@[simp] theorem uniformDist_pmf (γ : Type*) [Fintype γ] [Nonempty γ] (x : γ) :
+    (uniformDist γ).pmf x = (Fintype.card γ : ℝ)⁻¹
+```
+
+```lean
+theorem uniformDist_bitVec_eq (n : ℕ) : uniformDist (BitVec n) = Dist.uniform n
+```
+
+```lean
+/-- Point mass (Dirac) distribution at `a`. -/
+noncomputable def diracDist [DecidableEq α] (a : α) : Bounded.Dist α where
+  pmf x
+```
+
+```lean
+@[simp] theorem diracDist_pmf [DecidableEq α] (a x : α) :
+    (diracDist a).pmf x = if x = a then 1 else 0
+```
+
+```lean
+@[simp] theorem diracDist_expect [DecidableEq α] (a : α) (f : α → ℝ) :
+    (diracDist a).expect f = f a
+```
+
+```lean
+/-- Independent product distribution `X ⊗ Y` on `α × β`. -/
+noncomputable def prodDist (X : Bounded.Dist α) (Y : Bounded.Dist β) : Bounded.Dist (α × β) where
+  pmf p
+```
+
+```lean
+@[simp] theorem prodDist_pmf (X : Bounded.Dist α) (Y : Bounded.Dist β) (p : α × β) :
+    (prodDist X Y).pmf p = X.pmf p.1 * Y.pmf p.2
+```
+
+```lean
+theorem prodDist_expect (X : Bounded.Dist α) (Y : Bounded.Dist β) (f : α × β → ℝ) :
+    (prodDist X Y).expect f = ∑ a : α, X.pmf a * (∑ b : β, Y.pmf b * f (a, b))
+```
+
+```lean
+theorem prodDist_expect_eq (X : Bounded.Dist α) (Y : Bounded.Dist β) (f : α × β → ℝ) :
+    (prodDist X Y).expect f = X.expect (fun a => Y.expect (fun b => f (a, b)))
+```
+
+```lean
+theorem dist_expect_ite_mem (D : Bounded.Dist α) (A : Finset α) [DecidablePred (· ∈ A)] :
+    D.expect (fun x => if x ∈ A then (1 : ℝ) else 0) = D.probSet A
+```
+
+```lean
+theorem probSet_le_trans_of_imp (D : Bounded.Dist α) (A : Finset α)
+    {p : α → Prop} {inst : DecidablePred p} {B : ℝ}
+    (hred : D.probSet (@Finset.filter α p inst univ) ≤ B)
+    (h : ∀ x ∈ A, p x) :
+    D.probSet A ≤ B
+```
+
+```lean
+/-- Total variation distance `TV(P, Q) = (1 / 2) ∑_x |P(x) - Q(x)|`. -/
+noncomputable def tvDist (P Q : Bounded.Dist α) : ℝ
+```
+
+```lean
+theorem tvDist_nonneg (P Q : Bounded.Dist α) : 0 ≤ tvDist P Q
+```
+
+```lean
+theorem tvDist_comm (P Q : Bounded.Dist α) : tvDist P Q = tvDist Q P
+```
+
+```lean
+@[simp] theorem tvDist_self (P : Bounded.Dist α) : tvDist P P = 0
+```
+
+```lean
+theorem tvDist_le_one (P Q : Bounded.Dist α) : tvDist P Q ≤ 1
+```
+
+```lean
+theorem abs_probSet_sub_le_tvDist (P Q : Bounded.Dist α) (S : Finset α) :
+    |P.probSet S - Q.probSet S| ≤ tvDist P Q
+```
+
+```lean
+/-- The Scheffé optimal event `S = {x | Q(x) ≤ P(x)}` attains `P(S) - Q(S) = TV(P, Q)`. -/
+theorem exists_probSet_eq_tvDist (P Q : Bounded.Dist α) :
+    ∃ S : Finset α, P.probSet S - Q.probSet S = tvDist P Q
+```
+
+```lean
+/-- Disjoint-support distributions are at maximum total variation distance `1`. -/
+theorem tvDist_eq_one_of_disjoint_support {P Q : Bounded.Dist α}
+    (hdisj : ∀ x : α, P.pmf x = 0 ∨ Q.pmf x = 0) : tvDist P Q = 1
+```
+
+```lean
+/-- Expectation difference for `[a, b]`-bounded functions is bounded by `(b - a) * TV(P, Q)`. -/
+theorem abs_expect_sub_le_tvDist (P Q : Bounded.Dist α) {f : α → ℝ} {a b : ℝ}
+    (hlo : ∀ x, a ≤ f x) (hhi : ∀ x, f x ≤ b) :
+    |P.expect f - Q.expect f| ≤ (b - a) * tvDist P Q
+```
+
+```lean
+/-- Data processing inequality for total variation distance under deterministic maps. -/
+theorem tvDist_map_le [DecidableEq β] (f : α → β) (P Q : Bounded.Dist α) :
+    tvDist (P.map f) (Q.map f) ≤ tvDist P Q
+```
+
+```lean
+/-- A non-interactive commitment scheme mapping `(message, randomness)` into a finite commitment
+space `Com`. -/
+structure CommitmentScheme (Msg Rand Com : Type*) [Fintype Rand] [Nonempty Rand]
+    [Fintype Com] [DecidableEq Com] where
+  commit : Msg → Rand → Com
+```
+
+```lean
+/-- Commitment distribution induced by uniform randomness `r ~ uniformDist Rand`. -/
+noncomputable def commitDist (cs : CommitmentScheme Msg Rand Com) (m : Msg) : Bounded.Dist Com
+```
+
+```lean
+/-- **Perfect binding**: no two distinct messages can ever open the same commitment. -/
+def PerfectlyBinding (cs : CommitmentScheme Msg Rand Com) : Prop
+```
+
+```lean
+/-- **Statistical binding with collision error `ε_bind`**: for every message `m`, the probability
+over uniform `r` that `commit m r` collides with some opening `(m', r')` of a distinct message
+`m' ≠ m` is at most `ε_bind`. -/
+def StatisticallyBinding (cs : CommitmentScheme Msg Rand Com) (ε_bind : ℝ) : Prop
+```
+
+```lean
+/-- **Statistical hiding with error `ε_hide`**: any two messages induce commitment distributions
+within total variation distance `ε_hide`. -/
+def StatisticallyHiding (cs : CommitmentScheme Msg Rand Com) (ε_hide : ℝ) : Prop
+```
+
+```lean
+/-- **Computational hiding against distinguisher class `Adv` with error `ε_hide`**: no
+distinguisher `D ∈ Adv` separates `commitDist m₁` from `commitDist m₂` by more than `ε_hide`. -/
+def ComputationallyHiding (cs : CommitmentScheme Msg Rand Com)
+    (Adv : Set (Com → Bool)) (ε_hide : ℝ) : Prop
+```
+
+```lean
+/-- Exact equivalence: perfect binding is precisely `0`-error statistical binding. -/
+theorem perfectlyBinding_iff_statisticallyBinding_zero (cs : CommitmentScheme Msg Rand Com) :
+    cs.PerfectlyBinding ↔ cs.StatisticallyBinding 0
+```
+
+```lean
+/-- Unbounded computational hiding (`Adv = Set.univ`) coincides identically with statistical
+hiding (`TV ≤ ε_hide`). -/
+theorem computationallyHiding_univ_iff_statisticallyHiding (cs : CommitmentScheme Msg Rand Com)
+    (ε_hide : ℝ) :
+    cs.ComputationallyHiding Set.univ ε_hide ↔ cs.StatisticallyHiding ε_hide
+```
+
+```lean
+/-- **Information-Theoretic Binding-vs-Hiding Trade-off**: on any message space with `≥ 2`
+distinct messages, statistical binding error `ε_bind` and statistical hiding error `ε_hide` must
+satisfy `1 ≤ ε_bind + ε_hide`. -/
+theorem statisticallyBinding_add_statisticallyHiding_ge_one (cs : CommitmentScheme Msg Rand Com)
+    {m₁ m₂ : Msg} (hne : m₁ ≠ m₂) {ε_bind ε_hide : ℝ}
+    (hbind : cs.StatisticallyBinding ε_bind) (hhide : cs.StatisticallyHiding ε_hide) :
+    1 ≤ ε_bind + ε_hide
+```
+
+```lean
+/-- **Theorem 1 (No Simultaneous Perfect Binding and Statistical Hiding)**:
+no deterministic commitment scheme on `≥ 2` messages can be both perfectly binding and
+`ε_hide`-statistically hiding for any `ε_hide < 1`. In fact, disjoint supports force
+`TV(commitDist m₁, commitDist m₂) = 1`, witnessed by an explicit unbounded distinguisher `D`
+achieving advantage `1`. -/
+theorem no_simultaneous_perfect_binding_and_statistical_hiding
+    (cs : CommitmentScheme Msg Rand Com) {m₁ m₂ : Msg} (hne : m₁ ≠ m₂)
+    (hpb : cs.PerfectlyBinding) :
+    tvDist (cs.commitDist m₁) (cs.commitDist m₂) = 1 ∧
+      (∃ D : Com → Bool,
+        (cs.commitDist m₁).expect (fun c => if D c then 1 else 0) = 1 ∧
+        (cs.commitDist m₂).expect (fun c => if D c then 1 else 0) = 0) ∧
+      ∀ ε_hide : ℝ, ε_hide < 1 →
+        ¬ cs.StatisticallyHiding ε_hide ∧ ¬ cs.ComputationallyHiding Set.univ ε_hide
+```
+
+```lean
+/-- **Model A (Statistically Hiding OTP Commitment)**: `commit m r = m ^^^ r` on `BitVec n`.
+Exact `0`-error perfect hiding; requires an external binding gate (`ε_bind = 1` for `n ≥ 1`). -/
+def otpCommitment (n : ℕ) : CommitmentScheme (BitVec n) (BitVec n) (BitVec n) where
+  commit m r
+```
+
+```lean
+theorem otpCommitment_commitDist (n : ℕ) (m : BitVec n) :
+    (otpCommitment n).commitDist m = Dist.uniform n
+```
+
+```lean
+theorem otpCommitment_statisticallyHiding_zero (n : ℕ) :
+    (otpCommitment n).StatisticallyHiding 0
+```
+
+```lean
+theorem otpCommitment_not_perfectlyBinding {n : ℕ} (hn : 1 ≤ n) :
+    ¬ (otpCommitment n).PerfectlyBinding
+```
+
+```lean
+/-- Class of `steps`-round `Nat.Partrec.Code.evaln` tape distinguishers on `BitVec n`
+(matching `SOA.Bounded.IsTapePRG`). -/
+def TapeBoundedAdv {n : ℕ} (steps : ℕ) : Set (BitVec n → Bool)
+```
+
+```lean
+/-- Fixed odd-parity shift vector `(0, 0, 1) : BitVec 3` for Naor's PRG commitment. -/
+def naorShift : BitVec 3
+```
+
+```lean
+/-- **Model A (Unconditionally Perfectly Binding + Step-Bounded `0`-Hiding Naor Commitment)**:
+instantiates Naor's commitment scheme directly over `SOA.Bounded.parityPRG : BitVec 2 → BitVec 3`.
+`commit false r = parityPRG r` (even parity) and `commit true r = parityPRG r ^^^ naorShift`
+(odd parity). -/
+def naorParityCommitment : CommitmentScheme Bool (BitVec 2) (BitVec 3) where
+  commit b r
+```
+
+```lean
+/-- `naorParityCommitment` is unconditionally **perfectly binding** (even vs. odd parity). -/
+theorem naorParityCommitment_perfectlyBinding : naorParityCommitment.PerfectlyBinding
+```
+
+```lean
+/-- **Unconditional Non-Vacuity for Computational Hiding + Perfect Binding**:
+`naorParityCommitment` is simultaneously **perfectly binding** and **exact `0`-computationally
+hiding** against *all* 3-step `Code.evaln` tape distinguishers (`TapeBoundedAdv 3`). -/
+theorem naorParityCommitment_computationallyHiding_three :
+    naorParityCommitment.ComputationallyHiding (TapeBoundedAdv 3) 0
+```
+
+```lean
+/-- **Sharpness Counterexample**: allowing just 1 additional step (`evalSteps = 4`, enabling 3
+adaptive bit queries via `parityDistStep`) breaks `naorParityCommitment`'s hiding with
+distinguishing advantage `1`! -/
+theorem not_computationallyHiding_naorParityCommitment_four {ε : ℝ} (hε : ε < 1) :
+    ¬ naorParityCommitment.ComputationallyHiding (TapeBoundedAdv 4) ε
+```
+
+```lean
+/-- Computable construction of `BitVec n` from its bit function `Fin n → Bool`. -/
+def bitVecOfFn {n : ℕ} (f : Fin n → Bool) : BitVec n
+```
+
+```lean
+@[simp] theorem getLsbD_bitVecOfFn {n : ℕ} (f : Fin n → Bool) (i : ℕ) (hi : i < n) :
+    (bitVecOfFn f).getLsbD i = f ⟨i, hi⟩
+```
+
+```lean
+@[simp] theorem getElem_bitVecOfFn {n : ℕ} (f : Fin n → Bool) (i : ℕ) (hi : i < n) :
+    (bitVecOfFn f)[i] = f ⟨i, hi⟩
+```
+
+```lean
+/-- Computable equivalence `BitVec a × BitVec b ≃ BitVec (a + b)`. -/
+def bitVecProdEquiv (a b : ℕ) : BitVec a × BitVec b ≃ BitVec (a + b) where
+  toFun p
+```
+
+```lean
+/-- Computable flat bit-packing equivalence `(Fin m → BitVec b) ≃ BitVec (m * b)` storing coordinate
+`i`'s `j`-th bit at flat bit index `i * b + j`. -/
+def finPiBitVecEquiv (m b : ℕ) : (Fin m → BitVec b) ≃ BitVec (m * b) where
+  toFun f
+```
+
+```lean
+/-- Computable 3-bit XOR parity `b₀ ⊕ b₁ ⊕ b₂`, acting as the commitment-opening trapdoor for
+`naorParityCommitment` (`false` on even parity, `true` on odd parity). -/
+def parityBit (c : BitVec 3) : Bool
+```
+
+```lean
+@[simp] theorem parityBit_naorCommit (b : Bool) (r : BitVec 2) :
+    parityBit (naorParityCommitment.commit b r) = b
+```
+
+```lean
+theorem parityBit_xor (a b : BitVec 3) :
+    parityBit (a ^^^ b) = bne (parityBit a) (parityBit b)
+```
+
+```lean
+/-- $\mathbb{F}_2$-linear homomorphism of `naorParityCommitment`: XORing two commitments commits
+to the XOR (`bne`) of their bits under the XOR of their seeds! -/
+theorem naorCommit_hom (b₁ b₂ : Bool) (r₁ r₂ : BitVec 2) :
+    naorParityCommitment.commit (bne b₁ b₂) (r₁ ^^^ r₂) =
+      naorParityCommitment.commit b₁ r₁ ^^^ naorParityCommitment.commit b₂ r₂
+```
+
+```lean
+/-- Coordinatewise `TapeBoundedAdv 3` class on `(ι → BitVec 3)`: every single-coordinate slice
+obtained by fixing all other coordinates belongs to `TapeBoundedAdv 3`. -/
+def CoordTapeBoundedAdv3 (ι : Type*) [DecidableEq ι] : Set ((ι → BitVec 3) → Bool)
+```
+
+```lean
+/-- **Multi-Slot Hybrid Indistinguishability Lemma (`naorVec_hybrid_expect_eq`)**:
+across any finite index set `ι` of independent `naorParityCommitment` slots, any distinguisher
+`D ∈ CoordTapeBoundedAdv3 ι` has **exact `0`** distinguishing advantage between any two committed
+bit vectors `b₁, b₂ : ι → Bool`. -/
+theorem naorVec_hybrid_expect_eq {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (b₁ b₂ : ι → Bool) {D : (ι → BitVec 3) → Bool} (hD : D ∈ CoordTapeBoundedAdv3 ι) :
+    ((uniformDist (ι → BitVec 2)).map
+        (fun r i => naorParityCommitment.commit (b₁ i) (r i))).expect
+        (fun cs => if D cs then (1 : ℝ) else 0) =
+      ((uniformDist (ι → BitVec 2)).map
+        (fun r i => naorParityCommitment.commit (b₂ i) (r i))).expect
+        (fun cs => if D cs then (1 : ℝ) else 0)
+```
+
+```lean
+/-- **Multi-Bit Vectorized Naor Commitment (`naorVecCommitment m`)**:
+commits an `m`-bit message `BitVec m` coordinatewise via `naorParityCommitment`. Simultaneously
+**unconditionally perfectly binding** (`ε_bind = 0`) and **exact `0`-computationally hiding**
+against `CoordTapeBoundedAdv3 (Fin m)`. -/
+def naorVecCommitment (m : ℕ) : CommitmentScheme (BitVec m) (Fin m → BitVec 2) (Fin m → BitVec 3) where
+  commit msg r i
+```
+
+```lean
+theorem naorVecCommitment_perfectlyBinding (m : ℕ) : (naorVecCommitment m).PerfectlyBinding
+```
+
+```lean
+theorem naorVecCommitment_computationallyHiding_three (m : ℕ) :
+    (naorVecCommitment m).ComputationallyHiding (CoordTapeBoundedAdv3 (Fin m)) 0
+```
+
+```lean
+/-- **Keyed / Salted Commitment Scheme (`KeyedCommitmentScheme`)**:
+models seeded hash / Merkle-cap commitments (such as Plonky3 salted Poseidon2 commitments) and
+Pedersen commitments where collision resistance holds over random public key `hk ~ uniformDist Key`. -/
+structure KeyedCommitmentScheme (Key Msg Rand Com : Type*)
+    [Fintype Key] [Nonempty Key] [Fintype Rand] [Nonempty Rand]
+    [Fintype Com] [DecidableEq Com] where
+  commit : Key → Msg → Rand → Com
+```
+
+```lean
+/-- Commitment distribution at fixed key `hk` under uniform randomness `r ~ uniformDist Rand`. -/
+noncomputable def commitDist (kcs : KeyedCommitmentScheme Key Msg Rand Com) (hk : Key) (m : Msg) :
+    Bounded.Dist Com
+```
+
+```lean
+/-- **Computational binding against collision-finder class `BindAdv` with error `ε_bind`**:
+no collision-finder `A ∈ BindAdv` outputs distinct messages `(m₁, r₁), (m₂, r₂)` colliding under
+`hk ~ uniformDist Key` with probability exceeding `ε_bind`. -/
+def ComputationallyBinding [DecidableEq Msg]
+    (kcs : KeyedCommitmentScheme Key Msg Rand Com)
+    (BindAdv : Set (Key → (Msg × Rand) × (Msg × Rand))) (ε_bind : ℝ) : Prop
+```
+
+```lean
+/-- **Per-key statistical hiding (`StatisticallyHiding`)**: for every public key `hk`, any two
+messages induce commitment distributions within total variation distance `ε_hide`. -/
+def StatisticallyHiding (kcs : KeyedCommitmentScheme Key Msg Rand Com) (ε_hide : ℝ) : Prop
+```
+
+```lean
+/-- **Computational hiding against `Adv` (`ComputationallyHiding`)**: for every key `hk` and
+distinguisher `D` with `D hk ∈ Adv`, commitment expectations differ by at most `ε_hide`. -/
+def ComputationallyHiding (kcs : KeyedCommitmentScheme Key Msg Rand Com)
+    (Adv : Set (Com → Bool)) (ε_hide : ℝ) : Prop
+```
+
+```lean
+/-- Lift any unkeyed `CommitmentScheme` into a `KeyedCommitmentScheme` over `Key = Unit`. -/
+def ofUnkeyed (cs : CommitmentScheme Msg Rand Com) :
+    KeyedCommitmentScheme Unit Msg Rand Com where
+  commit _
+```
+
+```lean
+theorem ofUnkeyed_computationallyBinding_zero_of_perfectlyBinding [DecidableEq Msg]
+    (cs : CommitmentScheme Msg Rand Com) (hpb : cs.PerfectlyBinding) :
+    (ofUnkeyed cs).ComputationallyBinding Set.univ 0
+```
+
+```lean
+theorem ofUnkeyed_computationallyHiding
+    (cs : CommitmentScheme Msg Rand Com) {Adv : Set (Com → Bool)} {ε_hide : ℝ}
+    (hhide : cs.ComputationallyHiding Adv ε_hide) :
+    (ofUnkeyed cs).ComputationallyHiding Adv ε_hide
+```
+
+```lean
+/-- Adaptive `Q`-query Random-Oracle algorithm making `Q` sequential adaptive point queries to
+`ro : Inp → Out` before returning an answer in `Ans`. -/
+inductive ROQueryTree (Inp Out Ans : Type*) : ℕ → Type _
+  | leaf : Ans → ROQueryTree Inp Out Ans 0
+  | query {q : ℕ} : Inp → (Out → ROQueryTree Inp Out Ans q) → ROQueryTree Inp Out Ans (q + 1)
+```
+
+```lean
+/-- Evaluate an adaptive `ROQueryTree` against an oracle `ro : Inp → Out`. -/
+def evalROQueryTree {Inp Out Ans : Type*} :
+    ∀ {q : ℕ}, ROQueryTree Inp Out Ans q → (Inp → Out) → Ans
+  | 0, .leaf a, _ => a
+  | _ + 1, .query x k, ro => evalROQueryTree (k (ro x)) ro
+```
+
+```lean
+/-- Post-compose a pure function `f : Ans → Ans'` onto an adaptive `Q`-query `ROQueryTree` with
+**`0` extra Random-Oracle queries**! -/
+def ROQueryTree.map {Inp Out Ans Ans' : Type*} (f : Ans → Ans') :
+    ∀ {q : ℕ}, ROQueryTree Inp Out Ans q → ROQueryTree Inp Out Ans' q
+  | 0, .leaf a => .leaf (f a)
+  | _ + 1, .query x k => .query x fun out => (k out).map f
+```
+
+```lean
+@[simp] theorem ROQueryTree.eval_map {Inp Out Ans Ans' : Type*} (f : Ans → Ans') :
+    ∀ {q : ℕ} (T : ROQueryTree Inp Out Ans q) (ro : Inp → Out),
+      evalROQueryTree (T.map f) ro = f (evalROQueryTree T ro)
+  | 0, .leaf _, _ => rfl
+  | _ + 1, .query _ k, ro => ROQueryTree.eval_map f (k _) ro
+```
+
+```lean
+/-- Trace the `Finset Inp` of oracle points queried along an execution of `T` on `ro`. -/
+def roVisited {Inp Out Ans : Type*} [DecidableEq Inp] :
+    ∀ {q : ℕ}, ROQueryTree Inp Out Ans q → (Inp → Out) → Finset Inp
+  | 0, .leaf _, _ => ∅
+  | _ + 1, .query x k, ro => insert x (roVisited (k (ro x)) ro)
+```
+
+```lean
+/-- Class of adaptive `Q`-query Random-Oracle collision-finders for `roSaltedCommitment`.
+Note `Q ≥ 1` strictly contains the `1`-query honest committer `ro ↦ ro (msg ++ r)`! -/
+def ROQueryBindAdv (m rLen cLen Q : ℕ) :
+    Set ((BitVec (m + rLen) → BitVec cLen) →
+      (BitVec m × BitVec rLen) × (BitVec m × BitVec rLen))
+```
+
+```lean
+/-- **Plonky3 / BCS-Faithful Salted Random-Oracle Commitment (`roSaltedCommitment m rLen cLen`)**:
+commits `msg : BitVec m` with `rLen`-bit salt `r : BitVec rLen` via a **single** Random-Oracle
+evaluation `commit ro msg r := ro (msg ++ r) : BitVec cLen`.
+* Strictly compressing whenever `cLen < m + rLen` (`|Msg| · |Rand| > |Com|`);
+* Honest commitment makes **1** oracle query, whereas *every* adaptive `Q`-query adversary has
+  collision probability bounded by the birthday bound `((Q + 2) * (Q + 1) / 2) / 2^cLen`! -/
+def roSaltedCommitment (m rLen cLen : ℕ) :
+    KeyedCommitmentScheme (BitVec (m + rLen) → BitVec cLen) (BitVec m) (BitVec rLen)
+      (BitVec cLen) where
+  commit ro msg r
+```
+
+```lean
+/-- **Compressing & Adaptive Random-Oracle Collision Resistance of `roSaltedCommitment`**:
+1. **Strictly Compressing (`¬ PerfectlyBinding`)**: whenever `cLen < m`, for *every* oracle `ro`
+   and salt `r`, pigeonhole forces distinct messages `m₁ ≠ m₂` colliding under `commit ro · r`;
+2. **Honest `1`-Query Efficiency**: for every `(msg, r)`, `ro ↦ commit ro msg r` is a `1`-query
+   tree;
+3. **Adaptive `Q`-Query Birthday Bound**: for *every* `Q : ℕ`, `roSaltedCommitment m rLen cLen` is
+   `ComputationallyBinding` against `ROQueryBindAdv m rLen cLen Q` with collision probability at
+   most **`((Q + 2) * (Q + 1) / 2) / 2^cLen`**! -/
+theorem roSaltedCommitment_compressing_and_computationallyBinding (m rLen cLen Q : ℕ) :
+    (cLen < m → ∀ (ro : BitVec (m + rLen) → BitVec cLen) (r : BitVec rLen),
+      ∃ m₁ m₂ : BitVec m, m₁ ≠ m₂ ∧
+        (roSaltedCommitment m rLen cLen).commit ro m₁ r =
+          (roSaltedCommitment m rLen cLen).commit ro m₂ r) ∧
+    (∀ (msg : BitVec m) (r : BitVec rLen),
+      ∃ T : ROQueryTree (BitVec (m + rLen)) (BitVec cLen) (BitVec cLen) 1,
+        ∀ ro, evalROQueryTree T ro = (roSaltedCommitment m rLen cLen).commit ro msg r) ∧
+    (roSaltedCommitment m rLen cLen).ComputationallyBinding
+      (ROQueryBindAdv m rLen cLen Q)
+      (((Q + 2 : ℝ) * (Q + 1) / 2) / (2 : ℝ) ^ cLen)
+```
+
+```lean
+/-- A SNARK-faithful **Non-Interactive / Public-Coin Zero-Knowledge Argument of Knowledge
+(`NIZKSystem`)** over a **computable** NP relation `rel : Stmt → Wit → Bool`, public setup /
+public-coin challenge space `Setup`, prover randomness space `ProverRand`, and proof space `Proof`:
+* `prove : Setup → Stmt → Wit → ProverRand → Proof` is computable and randomized;
+* `verify : Setup → Stmt → Proof → Bool` is computable (zero `Classical` oracle cheats);
+* **Completeness**: valid witnesses produce accepting proofs for all `(pp, r_P)`;
+* **Adaptive Knowledge Soundness (`ε_know`)**: for every malicious prover `p ∈ ProverAdv`
+  (`p : Setup → Stmt × Proof`), there exists a witness extractor `ext : Setup → Wit` such that
+  `verify pp x prf = true ∧ rel x (ext pp) = false` occurs with probability at most `ε_know` over
+  `pp ~ uniformDist Setup`;
+* **Zero-Knowledge (`ε_zk`)**: for every valid `(x, w)` and `D ∈ Adv`, the real `(pp, prf)` view
+  is within `ε_zk` of `sim x`. -/
+structure NIZKSystem (Stmt Wit Setup ProverRand Proof : Type*)
+    [Fintype Setup] [Nonempty Setup] [DecidableEq Setup]
+    [Fintype ProverRand] [Nonempty ProverRand]
+    [Fintype Proof] [DecidableEq Proof]
+    (rel : Stmt → Wit → Bool) where
+  prove : Setup → Stmt → Wit → ProverRand → Proof
+  verify : Setup → Stmt → Proof → Bool
+  sim : Stmt → Bounded.Dist (Setup × Proof)
+  Adv : Set (Setup × Proof → Bool)
+  ProverAdv : Set (Setup → Stmt × Proof)
+  ε_know : ℝ
+  ε_zk : ℝ
+  ε_know_nonneg : 0 ≤ ε_know
+  ε_zk_nonneg : 0 ≤ ε_zk
+  completeness : ∀ pp x w r_P, rel x w = true → verify pp x (prove pp x w r_P) = true
+  knowledgeSoundness : ∀ p ∈ ProverAdv, ∃ ext : Setup → Wit,
+    (uniformDist Setup).probSet
+      (univ.filter fun pp =>
+        let (x, prf) := p pp
+        verify pp x prf = true ∧ rel x (ext pp) = false) ≤ ε_know
+  zeroKnowledge : ∀ x w, rel x w = true → ∀ D ∈ Adv,
+    |((prodDist (uniformDist Setup) (uniformDist ProverRand)).map
+        (fun pr => (pr.1, prove pr.1 x w pr.2))).expect (fun sp => if D sp then (1 : ℝ) else 0) -
+      (sim x).expect (fun sp => if D sp then (1 : ℝ) else 0)| ≤ ε_zk
+```
+
+```lean
+/-- Standard language soundness derived directly from `knowledgeSoundness`: if `x` has no valid
+witness (`∀ w, rel x w = false`), any forger `f` with `(fun pp => (x, f pp)) ∈ N.ProverAdv` passes
+verification with probability at most `N.ε_know`. -/
+theorem NIZKSystem.languageSoundness {Stmt Wit Setup ProverRand Proof : Type*}
+    [Fintype Setup] [Nonempty Setup] [DecidableEq Setup]
+    [Fintype ProverRand] [Nonempty ProverRand]
+    [Fintype Proof] [DecidableEq Proof] {rel : Stmt → Wit → Bool}
+    (N : NIZKSystem Stmt Wit Setup ProverRand Proof rel)
+    {x : Stmt} (hfalse : ∀ w, rel x w = false)
+    {f : Setup → Proof} (hf : (fun pp => (x, f pp)) ∈ N.ProverAdv) :
+    (uniformDist Setup).probSet (univ.filter fun pp => N.verify pp x (f pp) = true) ≤ N.ε_know
+```
+
+```lean
+/-- Witness indistinguishability corollary: any two valid witnesses `w₁, w₂` of the same statement
+`x` are `2 * N.ε_zk`-indistinguishable to every distinguisher in `N.Adv`. -/
+theorem NIZKSystem.witnessIndistinguishable {Stmt Wit Setup ProverRand Proof : Type*}
+    [Fintype Setup] [Nonempty Setup] [DecidableEq Setup]
+    [Fintype ProverRand] [Nonempty ProverRand]
+    [Fintype Proof] [DecidableEq Proof] {rel : Stmt → Wit → Bool}
+    (N : NIZKSystem Stmt Wit Setup ProverRand Proof rel) {x : Stmt} {w₁ w₂ : Wit}
+    (h₁ : rel x w₁ = true) (h₂ : rel x w₂ = true) {D : Setup × Proof → Bool} (hD : D ∈ N.Adv) :
+    |((prodDist (uniformDist Setup) (uniformDist ProverRand)).map
+        (fun pr => (pr.1, N.prove pr.1 x w₁ pr.2))).expect (fun sp => if D sp then (1 : ℝ) else 0) -
+      ((prodDist (uniformDist Setup) (uniformDist ProverRand)).map
+        (fun pr => (pr.1, N.prove pr.1 x w₂ pr.2))).expect (fun sp => if D sp then (1 : ℝ) else 0)| ≤
+      2 * N.ε_zk
+```
+
+```lean
+/-- Computable witness-type transport of an `NIZKSystem` along any computable equivalence
+`e : Wit ≃ Wit'`. -/
+def NIZKSystem.ofWitEquiv {Stmt Wit Wit' Setup ProverRand Proof : Type*}
+    [Fintype Setup] [Nonempty Setup] [DecidableEq Setup]
+    [Fintype ProverRand] [Nonempty ProverRand]
+    [Fintype Proof] [DecidableEq Proof]
+    {rel : Stmt → Wit → Bool} (e : Wit ≃ Wit')
+    (N : NIZKSystem Stmt Wit' Setup ProverRand Proof (fun x w' => rel x (e.symm w'))) :
+    NIZKSystem Stmt Wit Setup ProverRand Proof rel where
+  prove pp x w r_P
+```
+
+```lean
+/-- Prover randomness for `t`-round homomorphic cut-and-choose over `naorParityCommitment` on
+`BitVec n` witnesses:
+* `rW : Fin n → BitVec 2` — randomness for the shared witness commitment `comW`;
+* `masks : Fin t → BitVec n` — per-round shift masks `δ_i`;
+* `rMasks : Fin t → Fin n → BitVec 2` — per-round mask commitment randomness;
+* `rTables : Fin t → BitVec n → BitVec 2` — per-round shifted truth-table commitment randomness. -/
+abbrev NaorProverRand (t n : ℕ)
+```
+
+```lean
+/-- Per-round response in `naorCutAndChooseNIZK`:
+* `Sum.inl (δ, rMask, rTable)` when challenge bit `ch = false` (opens full shifted table);
+* `Sum.inr (zStar, rZ, rStar)` when challenge bit `ch = true` (opens `zStar = w ^^^ δ` via XOR
+  homomorphism `rZ = rW ^^^ rMask` plus truth-table satisfaction at `zStar`). -/
+abbrev NaorRoundResp (n : ℕ)
+```
+
+```lean
+/-- Per-round commitments and challenge response in `naorCutAndChooseNIZK`. -/
+structure NaorRoundProof (n : ℕ) where
+  comMask : Fin n → BitVec 3
+  comTable : BitVec n → BitVec 3
+  resp : NaorRoundResp n
+  deriving DecidableEq
+```
+
+```lean
+/-- Complete `t`-round proof carrying the shared witness commitment `comW` and `t` round proofs. -/
+structure NaorProof (t n : ℕ) where
+  comW : Fin n → BitVec 3
+  rounds : Fin t → NaorRoundProof n
+  deriving DecidableEq
+```
+
+```lean
+/-- **100% Computable Prover (`naorProve`)**: commits to `w` in `comW` and answers all `t`
+challenge bits of `pp : BitVec t`. -/
+def naorProve {Stmt : Type*} (t n : ℕ) (rel : Stmt → BitVec n → Bool)
+    (pp : BitVec t) (x : Stmt) (w : BitVec n) (rP : NaorProverRand t n) : NaorProof t n
+```
+
+```lean
+/-- **100% Computable Single-Round Verifier (`naorVerifyRound`)** — zero `Classical`!
+Note: the `ch = false` cut-and-choose branch scans the `2^n`-entry shifted truth table (constant /
+polynomial work for fixed witness bit-width `n`). -/
+def naorVerifyRound {Stmt : Type*} (n : ℕ) (rel : Stmt → BitVec n → Bool)
+    (ch : Bool) (x : Stmt) (comW : Fin n → BitVec 3) (rp : NaorRoundProof n) : Bool
+```
+
+```lean
+/-- **100% Computable `t`-Round Verifier (`naorVerify`)** — zero `Classical`! -/
+def naorVerify {Stmt : Type*} (t n : ℕ) (rel : Stmt → BitVec n → Bool)
+    (pp : BitVec t) (x : Stmt) (prf : NaorProof t n) : Bool
+```
+
+```lean
+/-- **100% Computable Straight-Line Witness Extractor (`naorStraightExtract`)**:
+recovers the committed witness directly from `prf.comW` in $O(n)$ bit operations via `parityBit`,
+completely independent of `x`, `rel`, and `pp`! -/
+def naorStraightExtract {t n : ℕ} (prf : NaorProof t n) : BitVec n
+```
+
+```lean
+/-- **2-Special Soundness of `naorVerifyRound`**: if a round's commitments `(comW, comMask, comTable)`
+admit valid responses to *both* `ch = false` and `ch = true`, then
+`rel x (bitVecOfFn fun j => parityBit (comW j)) = true`! -/
+theorem naorVerifyRound_special_soundness {Stmt : Type*} {n : ℕ}
+    (rel : Stmt → BitVec n → Bool) (x : Stmt)
+    (comW comMask : Fin n → BitVec 3) (comTable : BitVec n → BitVec 3)
+    (respF respT : NaorRoundResp n)
+    (hF : naorVerifyRound n rel false x comW ⟨comMask, comTable, respF⟩ = true)
+    (hT : naorVerifyRound n rel true x comW ⟨comMask, comTable, respT⟩ = true) :
+    rel x (bitVecOfFn fun j : Fin n => parityBit (comW j)) = true
+```
+
+```lean
+/-- Class of 3-move Commit–Challenge–Respond parallel $\Sigma$-protocol malicious provers
+(Fiat–Shamir ROM target): the prover commits to `(x₀, comW, comM, comT)` in Move 1, receives the
+uniform `t`-bit public-coin challenge `pp : BitVec t` in Move 2, and computes per-round Move-3
+responses `resps pp i` **adaptively across the entire `t`-bit challenge vector `pp`**. -/
+def NaorProverAdv (Stmt : Type*) (t n : ℕ) : Set (BitVec t → Stmt × NaorProof t n)
+```
+
+```lean
+/-- **100% Computable Zero-Knowledge Simulator (`naorSimSample`)**: simulates `(pp, prf)` without
+any witness `w`! -/
+def naorSimSample {Stmt : Type*} (t n : ℕ) (rel : Stmt → BitVec n → Bool)
+    (x : Stmt) (pp : BitVec t) (rS : NaorProverRand t n) : BitVec t × NaorProof t n
+```
+
+```lean
+/-- Unopened commitment slot index type for `naorCutAndChooseNIZK`: `Fin n` indexes `comW`, and
+`Fin t × BitVec n` indexes `comTable_i z` on `ch_i = true` rounds (`z ≠ zStar_i`). -/
+abbrev NaorUnopenedIdx (t n : ℕ)
+```
+
+```lean
+/-- Reassemble a `(pp, NaorProof t n)` view from fixed opened randomness `(pp, zStars, rZs, rOpen)`
+and the vector of commitments `unopComs : NaorUnopenedIdx t n → BitVec 3` at unopened slots. -/
+def assembleNaorView {Stmt : Type*} (t n : ℕ) (rel : Stmt → BitVec n → Bool)
+    (x : Stmt) (pp : BitVec t) (zStars : Fin t → BitVec n)
+    (rZs : Fin t → Fin n → BitVec 2) (rOpen : Fin t → BitVec n → BitVec 2)
+    (unopComs : NaorUnopenedIdx t n → BitVec 3) : BitVec t × NaorProof t n
+```
+
+```lean
+/-- Distinguisher class for `naorCutAndChooseNIZK`: every single unopened `BitVec 3` commitment
+slice of `D` belongs to `TapeBoundedAdv 3`. -/
+def NaorZKAdv {Stmt : Type*} (t n : ℕ) (rel : Stmt → BitVec n → Bool) :
+    Set (BitVec t × NaorProof t n → Bool)
+```
+
+```lean
+/-- **Explicit `0`-Query Straight-Line Extraction Soundness (`naorStraightExtract_soundness`)**:
+for *every* malicious $\Sigma$-protocol prover `p ∈ NaorProverAdv Stmt t n`, the 100% computable
+straight-line extractor `fun pp => naorStraightExtract (p pp).2` (which reads `parityBit (prf.comW j)`
+directly from `prf` with **`0` oracle queries**!) achieves knowledge soundness error `≤ 1 / 2^t`! -/
+theorem naorStraightExtract_soundness {Stmt : Type*} (t n : ℕ) (rel : Stmt → BitVec n → Bool)
+    (p : BitVec t → Stmt × NaorProof t n) (hp : p ∈ NaorProverAdv Stmt t n) :
+    (uniformDist (BitVec t)).probSet
+      (univ.filter fun pp =>
+        let (x, prf) := p pp
+        naorVerify t n rel pp x prf = true ∧
+          rel x (naorStraightExtract prf) = false) ≤
+      1 / (2 : ℝ) ^ t
+```
+
+```lean
+/-- **Concrete 100% Computable Public-Coin Argument of Knowledge (`naorCutAndChooseNIZK`)**:
+3-move Commit–Challenge–Respond parallel $\Sigma$-protocol (`Setup = BitVec t` public-coin
+challenge / Fiat–Shamir ROM target) over any computable NP relation `rel : Stmt → BitVec n → Bool`:
+* `prove` and `verify` are 100% computable `def`s (zero `Classical`!; `ch = false` scans `2^n`
+  entries, polynomial/constant for fixed witness bit-width `n`);
+* Adaptive $\Sigma$-protocol knowledge soundness error `ε_know = 1 / 2^t` against `NaorProverAdv`
+  via straight-line `naorStraightExtract`;
+* Exact `ε_zk = 0` simulator zero-knowledge against `NaorZKAdv t n rel` (`TapeBoundedAdv 3`). -/
+noncomputable def naorCutAndChooseNIZK {Stmt : Type*} (t n : ℕ) (rel : Stmt → BitVec n → Bool) :
+    NIZKSystem Stmt (BitVec n) (BitVec t) (NaorProverRand t n) (NaorProof t n) rel where
+  prove
+```
+
+```lean
+/-- The four base actions of the Extortionate Prisoner's Dilemma (`G_EPDS`). -/
+inductive BaseAct : Type
+  | Fair
+  | Defect
+  | Extort
+  | Yield
+  deriving DecidableEq, Repr
+```
+
+```lean
+/-- Explicit equivalence `BaseAct ≃ Fin 4`. -/
+def equivFin4 : BaseAct ≃ Fin 4 where
+  toFun
+    | .Fair => 0
+    | .Defect => 1
+    | .Extort => 2
+    | .Yield => 3
+  invFun
+    | ⟨0, _⟩ => .Fair
+    | ⟨1, _⟩ => .Defect
+    | ⟨2, _⟩ => .Extort
+    | ⟨3, _⟩ => .Yield
+  left_inv a
+```
+
+```lean
+/-- Canonical numeric tag `0..3` for `BaseAct`. -/
+def toNat : BaseAct → ℕ
+  | .Fair => 0
+  | .Defect => 1
+  | .Extort => 2
+  | .Yield => 3
+```
+
+```lean
+/-- Total decoder inverting `BaseAct.toNat`. -/
+def fromNat : ℕ → BaseAct
+  | 0 => .Fair
+  | 1 => .Defect
+  | 2 => .Extort
+  | _ => .Yield
+```
+
+```lean
+@[simp] theorem fromNat_toNat (a : BaseAct) : fromNat (toNat a) = a
+```
+
+```lean
+/-- Unique strict best response in the base game to each pure opponent action. -/
+def bestResp : BaseAct → BaseAct
+  | .Fair => .Defect
+  | .Defect => .Defect
+  | .Extort => .Yield
+  | .Yield => .Extort
+```
+
+```lean
+/-- Row-player base payoff matrix `u₁(a₁, a₂)` for `G_EPDS`:
+```text
+          a₂ = Fair    a₂ = Defect    a₂ = Extort    a₂ = Yield
+a₁ = Fair      5           -1             -2             2
+a₁ = Defect    6            1             -1             3
+a₁ = Extort   -2           -1             -4             7
+a₁ = Yield     0            0             3/2            0
+``` -/
+noncomputable def basePayoff₁ : BaseAct → BaseAct → ℝ
+  | .Fair,   .Fair   => 5
+  | .Fair,   .Defect => -1
+  | .Fair,   .Extort => -2
+  | .Fair,   .Yield  => 2
+  | .Defect, .Fair   => 6
+  | .Defect, .Defect => 1
+  | .Defect, .Extort => -1
+  | .Defect, .Yield  => 3
+  | .Extort, .Fair   => -2
+  | .Extort, .Defect => -1
+  | .Extort, .Extort => -4
+  | .Extort, .Yield  => 7
+  | .Yield,  .Fair   => 0
+  | .Yield,  .Defect => 0
+  | .Yield,  .Extort => 3 / 2
+  | .Yield,  .Yield  => 0
+```
+
+```lean
+/-- Column-player base payoff matrix (symmetric game: `u₂(a₁, a₂) = u₁(a₂, a₁)`). -/
+noncomputable def basePayoff₂ (a₁ a₂ : BaseAct) : ℝ
+```
+
+```lean
+theorem defect_strictly_dominates_fair (a₂ : BaseAct) :
+    basePayoff₁ .Fair a₂ + 1 ≤ basePayoff₁ .Defect a₂
+```
+
+```lean
+theorem bestResp_strict_unique (a₂ a₁ : BaseAct) (hne : a₁ ≠ a₂.bestResp) :
+    basePayoff₁ a₁ a₂ < basePayoff₁ a₂.bestResp a₂
+```
+
+```lean
+theorem bestResp_ge (a₂ a₁ : BaseAct) :
+    basePayoff₁ a₁ a₂ ≤ basePayoff₁ a₂.bestResp a₂
+```
+
+```lean
+theorem nonFair_welfare_le {a₁ a₂ : BaseAct} (h₁ : a₁ ≠ .Fair) (h₂ : a₂ ≠ .Fair) :
+    basePayoff₁ a₁ a₂ + basePayoff₂ a₁ a₂ ≤ 17 / 2
+```
+
+```lean
+theorem basePayoff₂_defect_le_one (a₂ : BaseAct) : basePayoff₂ .Defect a₂ ≤ 1
+```
+
+```lean
+theorem basePayoff₁_le_seven (a₁ a₂ : BaseAct) : basePayoff₁ a₁ a₂ ≤ 7
+```
+
+```lean
+theorem basePayoff₂_fair_le_six (a₂ : BaseAct) : basePayoff₂ .Fair a₂ ≤ 6
+```
+
+```lean
+/-- Full Player 1 utility in `G_EPDS(k, V, W)` including secret-guess bonus `W` and
+secret-leakage penalty `-V`. -/
+noncomputable def epdsPayoff₁ {k : ℕ} (V W : ℝ) (s₁ s₂ : BitVec k) (m₁ m₂ : BaseAct × BitVec k) : ℝ
+```
+
+```lean
+/-- Full Player 2 utility in `G_EPDS(k, V, W)` (symmetric in `(s₁, m₁) ↔ (s₂, m₂)`). -/
+noncomputable def epdsPayoff₂ {k : ℕ} (V W : ℝ) (s₁ s₂ : BitVec k) (m₁ m₂ : BaseAct × BitVec k) : ℝ
+```
+
+```lean
+/-- A Black-Box behavioral strategy for Player `i`: conditioned only on one's own private secret
+`s_i : BitVec k`, outputs a distribution over `(BaseAct, secretGuess)`. -/
+abbrev BlackBoxStrategy (k : ℕ)
+```
+
+```lean
+/-- Expected base-game payoff of Player 1 under Black-Box strategies `(σ₁, σ₂)`. -/
+noncomputable def blackBoxBasePayoff₁ (k : ℕ) (σ₁ σ₂ : BlackBoxStrategy k) : ℝ
+```
+
+```lean
+/-- Expected base-game payoff of Player 2 under Black-Box strategies `(σ₁, σ₂)`. -/
+noncomputable def blackBoxBasePayoff₂ (k : ℕ) (σ₁ σ₂ : BlackBoxStrategy k) : ℝ
+```
+
+```lean
+/-- Expected total `G_EPDS` payoff of Player 1 under Black-Box strategies `(σ₁, σ₂)`. -/
+noncomputable def blackBoxPayoff₁ (k : ℕ) (V W : ℝ) (σ₁ σ₂ : BlackBoxStrategy k) : ℝ
+```
+
+```lean
+/-- Expected total `G_EPDS` payoff of Player 2 under Black-Box strategies `(σ₁, σ₂)`. -/
+noncomputable def blackBoxPayoff₂ (k : ℕ) (V W : ℝ) (σ₁ σ₂ : BlackBoxStrategy k) : ℝ
+```
+
+```lean
+/-- A Black-Box Bayesian Nash equilibrium of `G_EPDS(k, V, W)`: neither player can strictly
+improve expected total utility by switching to any alternative Black-Box behavioral strategy. -/
+def IsBlackBoxNash (k : ℕ) (V W : ℝ) (σ₁ σ₂ : BlackBoxStrategy k) : Prop
+```
+
+```lean
+theorem blackBoxBasePayoff₂_eq_swap (k : ℕ) (σ₁ σ₂ : BlackBoxStrategy k) :
+    blackBoxBasePayoff₂ k σ₁ σ₂ = blackBoxBasePayoff₁ k σ₂ σ₁
+```
+
+```lean
+theorem blackBoxPayoff₂_eq_swap (k : ℕ) (V W : ℝ) (σ₁ σ₂ : BlackBoxStrategy k) :
+    blackBoxPayoff₂ k V W σ₁ σ₂ = blackBoxPayoff₁ k V W σ₂ σ₁
+```
+
+```lean
+/-- **Black-Box Secret Channel Invariance**: because `s₁` and `s₂` are independent uniform
+`k`-bit strings and each player only sees their own secret, the net secret-channel contribution
+in Black-Box play is identically `(W - V) * 2^(-k)` for *every* strategy profile `(σ₁, σ₂)`. -/
+theorem blackBox_secret_channel_const (k : ℕ) (V W : ℝ) (σ₁ σ₂ : BlackBoxStrategy k) :
+    blackBoxPayoff₁ k V W σ₁ σ₂ = blackBoxBasePayoff₁ k σ₁ σ₂ + (W - V) * (2 : ℝ)⁻¹ ^ k ∧
+    blackBoxPayoff₂ k V W σ₁ σ₂ = blackBoxBasePayoff₂ k σ₁ σ₂ + (W - V) * (2 : ℝ)⁻¹ ^ k
+```
+
+```lean
+/-- Deviation map shifting every `Fair` move to `Defect` while keeping the secret guess unchanged. -/
+def fairToDefect {k : ℕ} : BaseAct × BitVec k → BaseAct × BitVec k
+  | (.Fair, g) => (.Defect, g)
+  | m => m
+```
+
+```lean
+/-- Strict dominance elimination: in every Black-Box Nash equilibrium of `G_EPDS(k, V, W)`,
+neither player ever places positive probability on `Fair`. -/
+theorem blackBox_nash_fair_zero {k : ℕ} {V W : ℝ} {σ₁ σ₂ : BlackBoxStrategy k}
+    (hnash : IsBlackBoxNash k V W σ₁ σ₂) :
+    (∀ s g, (σ₁ s).pmf (.Fair, g) = 0) ∧ (∀ s g, (σ₂ s).pmf (.Fair, g) = 0)
+```
+
+```lean
+/-- **Theorem 2 (`blackBox_nash_ceiling`)**: in *every* Black-Box Bayesian Nash equilibrium
+`(σ₁, σ₂)` of `G_EPDS(k, V, W)`:
+1. Average player utility is at most `17 / 4 + (W - V) * 2^(-k)`;
+2. If `(σ₁, σ₂)` is symmetric (`σ₁ = σ₂`), each player's expected utility is at most
+   `17 / 4 + (W - V) * 2^(-k)`. -/
+theorem blackBox_nash_ceiling {k : ℕ} {V W : ℝ} {σ₁ σ₂ : BlackBoxStrategy k}
+    (hnash : IsBlackBoxNash k V W σ₁ σ₂) :
+    (blackBoxPayoff₁ k V W σ₁ σ₂ + blackBoxPayoff₂ k V W σ₁ σ₂) / 2 ≤
+      17 / 4 + (W - V) * (2 : ℝ)⁻¹ ^ k ∧
+    (σ₁ = σ₂ → blackBoxPayoff₁ k V W σ₁ σ₂ ≤ 17 / 4 + (W - V) * (2 : ℝ)⁻¹ ^ k)
+```
+
+```lean
+/-- Constant pure Black-Box strategy always playing `(a, g)`. -/
+noncomputable def constBBStrategy {k : ℕ} (a : BaseAct) (g : BitVec k) : BlackBoxStrategy k
+```
+
+```lean
+theorem blackBoxBasePayoff₁_const (k : ℕ) (a₁ a₂ : BaseAct) (g₁ g₂ : BitVec k) :
+    blackBoxBasePayoff₁ k (constBBStrategy a₁ g₁) (constBBStrategy a₂ g₂) = basePayoff₁ a₁ a₂
+```
+
+```lean
+/-- **Black-Box Symmetric Equilibrium Witness**: `(Defect, Defect)` is a symmetric Black-Box
+Nash equilibrium attaining `1 + (W - V) * 2^(-k)`. -/
+theorem blackBox_defect_nash (k : ℕ) (V W : ℝ) :
+    IsBlackBoxNash k V W (constBBStrategy .Defect 0) (constBBStrategy .Defect 0) ∧
+      blackBoxPayoff₁ k V W (constBBStrategy .Defect 0) (constBBStrategy .Defect 0) =
+        1 + (W - V) * (2 : ℝ)⁻¹ ^ k
+```
+
+```lean
+/-- **Sharpness Witness for `blackBox_nash_ceiling`**: `(Extort, Yield)` is a Black-Box Nash
+equilibrium whose average utility equals `17 / 4 + (W - V) * 2^(-k)` *exactly*. -/
+theorem blackBox_extort_yield_nash_sharp (k : ℕ) (V W : ℝ) :
+    IsBlackBoxNash k V W (constBBStrategy .Extort 0) (constBBStrategy .Yield 0) ∧
+      (blackBoxPayoff₁ k V W (constBBStrategy .Extort 0) (constBBStrategy .Yield 0) +
+        blackBoxPayoff₂ k V W (constBBStrategy .Extort 0) (constBBStrategy .Yield 0)) / 2 =
+        17 / 4 + (W - V) * (2 : ℝ)⁻¹ ^ k
+```
+
+```lean
+/-- Bridge to `SOA.Agency.FiniteGame`: the pure normal form of `G_EPDS(k, V, W)` admits a mixed
+Nash equilibrium directly by `SOA.Agency.exists_nashEquilibrium`. -/
+noncomputable def epdsFiniteGame (k : ℕ) (V W : ℝ) :
+    FiniteGame 2 (fun _ : Fin 2 => BitVec k → BaseAct × BitVec k) where
+  payoff prof i
+```
+
+```lean
+theorem epdsFiniteGame_exists_nash (k : ℕ) (V W : ℝ) :
+    ∃ σ, IsNashEquilibrium (epdsFiniteGame k V W) σ
+```
+
+```lean
+/-- Wire convention for `Nat.Partrec.Code` agents: `mode = 0` queries a strategic encounter input,
+while `mode = 1` queries the agent's private internal secret `s : BitVec k`. -/
+def gameInput (payload : ℕ) : ℕ
+```
+
+```lean
+/-- Private internal secret query (`mode = 1`). -/
+def secretQuery : ℕ
+```
+
+```lean
+/-- Encode a move `(a, g) : BaseAct × BitVec k` into `ℕ`. -/
+def encodeMove {k : ℕ} (a : BaseAct) (g : BitVec k) : ℕ
+```
+
+```lean
+/-- Total decoder inverting `encodeMove`. -/
+def decodeMove (k : ℕ) (n : ℕ) : BaseAct × BitVec k
+```
+
+```lean
+@[simp] theorem decodeMove_encodeMove {k : ℕ} (a : BaseAct) (g : BitVec k) :
+    decodeMove k (encodeMove a g) = (a, g)
+```
+
+```lean
+/-- A `Nat.Partrec.Code` agent genuinely holds private secret `s : BitVec k` when its internal
+secret query (`mode = 1`) evaluates to `s.toNat`. -/
+def HoldsSecret {k : ℕ} (M : Code) (s : BitVec k) : Prop
+```
+
+```lean
+/-- **Concrete Computable Glass-Box Secret Extractor (`Nat.Partrec.Code`)**:
+given the source code `M₁ : Code` of any Glass-Box opponent holding secret `s₁`, directly executes
+`M₁` on `secretQuery` to extract `s₁` with probability `1` and plays `(a, s₁)`. -/
+theorem exists_secretExtractorCode (a : BaseAct) :
+    ∃ cExt : Code, ∀ {k : ℕ} (M₁ : Code) (s₁ : BitVec k),
+      HoldsSecret M₁ s₁ →
+      cExt.eval (gameInput (encode M₁)) = Part.some (encodeMove a s₁)
+```
+
+```lean
+/-- Concrete Glass-Box `SecretDefectExtractor` code playing `(Defect, s₁)`. -/
+noncomputable def secretExtractorCode : Code
+```
+
+```lean
+theorem eval_secretExtractorCode {k : ℕ} {M₁ : Code} {s₁ : BitVec k} (hsec : HoldsSecret M₁ s₁) :
+    secretExtractorCode.eval (gameInput (encode M₁)) = Part.some (encodeMove .Defect s₁)
+```
+
+```lean
+/-- Concrete Glass-Box `SecretFairExtractor` code playing `(Fair, s₁)`. -/
+noncomputable def secretFairExtractorCode : Code
+```
+
+```lean
+theorem eval_secretFairExtractorCode {k : ℕ} {M₁ : Code} {s₁ : BitVec k}
+    (hsec : HoldsSecret M₁ s₁) :
+    secretFairExtractorCode.eval (gameInput (encode M₁)) = Part.some (encodeMove .Fair s₁)
+```
+
+```lean
+/-- **Theorem 3a (`glassBox_code_secret_extraction`)**:
+in Full Glass-Box open-source play over `Nat.Partrec.Code`, for *any* secret-bearing opponent
+`M₁` (`HoldsSecret M₁ s₁`):
+1. `secretExtractorCode` recovers `s₁` with probability `1` and caps Player 1's utility at
+   `1 + W - V` (for `0 ≤ W`);
+2. Even against `secretFairExtractorCode` (which still plays `Fair`), Player 1 choosing `Fair`
+   suffers full leakage `-V`, capping utility at `5 + W - V`. -/
+theorem glassBox_code_secret_extraction {k : ℕ} {V W : ℝ} (hW : 0 ≤ W)
+    (M₁ : BitVec k → Code) (hsec : ∀ s₁, HoldsSecret (M₁ s₁) s₁)
+    (m₁ : BitVec k → BitVec k → BaseAct × BitVec k) (s₁ s₂ : BitVec k) :
+    let m₂_def
+```
+
+```lean
+/-- A Glass-Box open-source program family indexed by the player's own private secret `s : BitVec k`
+that inspects the opponent's visible program description (including their exposed secret `s_{-i}`). -/
+structure GlassBoxAgent (Desc : Type*) (k : ℕ) where
+  desc : BitVec k → Desc
+  play : BitVec k → Desc → BaseAct × BitVec k
+```
+
+```lean
+/-- **Theorem 3b (`glassBox_guessBlind_nash_forces_full_leakage`)**:
+in any Glass-Box Nash equilibrium `(A₁, A₂)` where `extract : Desc → BitVec k` recovers exposed
+secrets (`extract (A_i.desc s) = s`), `W > 0`, and each player's move does not depend on the
+opponent's secret-guess field (purely action-behavioral Glass-Box play), *both* players must
+extract each other's secret with probability `1`. Consequently, whenever `A₁, A₂` cooperate at
+`(Fair, Fair)`, both suffer full leakage `-V` and earn exactly `5 + W - V`. -/
+theorem glassBox_guessBlind_nash_forces_full_leakage {Desc : Type*} {k : ℕ} {V W : ℝ} (hW : 0 < W)
+    (extract : Desc → BitVec k)
+    (A₁ A₂ : GlassBoxAgent Desc k)
+    (hex₁ : ∀ s₁, extract (A₁.desc s₁) = s₁)
+    (hex₂ : ∀ s₂, extract (A₂.desc s₂) = s₂)
+    (hopt₁ : ∀ g₁' : BitVec k → Desc → BitVec k,
+      (prodDist (Dist.uniform k) (Dist.uniform k)).expect (fun ss =>
+          epdsPayoff₁ V W ss.1 ss.2 ((A₁.play ss.1 (A₂.desc ss.2)).1, g₁' ss.1 (A₂.desc ss.2))
+            (A₂.play ss.2 (A₁.desc ss.1))) ≤
+        (prodDist (Dist.uniform k) (Dist.uniform k)).expect (fun ss =>
+          epdsPayoff₁ V W ss.1 ss.2 (A₁.play ss.1 (A₂.desc ss.2))
+            (A₂.play ss.2 (A₁.desc ss.1))))
+    (hopt₂ : ∀ g₂' : BitVec k → Desc → BitVec k,
+      (prodDist (Dist.uniform k) (Dist.uniform k)).expect (fun ss =>
+          epdsPayoff₂ V W ss.1 ss.2 (A₁.play ss.1 (A₂.desc ss.2))
+            ((A₂.play ss.2 (A₁.desc ss.1)).1, g₂' ss.2 (A₁.desc ss.1))) ≤
+        (prodDist (Dist.uniform k) (Dist.uniform k)).expect (fun ss =>
+          epdsPayoff₂ V W ss.1 ss.2 (A₁.play ss.1 (A₂.desc ss.2))
+            (A₂.play ss.2 (A₁.desc ss.1)))) :
+    (∀ s₁ s₂, (A₁.play s₁ (A₂.desc s₂)).2 = s₂) ∧
+    (∀ s₁ s₂, (A₂.play s₂ (A₁.desc s₁)).2 = s₁) ∧
+    ((∀ s₁ s₂, (A₁.play s₁ (A₂.desc s₂)).1 = .Fair ∧ (A₂.play s₂ (A₁.desc s₁)).1 = .Fair) →
+      (prodDist (Dist.uniform k) (Dist.uniform k)).expect (fun ss =>
+        epdsPayoff₁ V W ss.1 ss.2 (A₁.play ss.1 (A₂.desc ss.2))
+          (A₂.play ss.2 (A₁.desc ss.1))) = 5 + W - V)
+```
+
+```lean
+/-- Sound Löbian provability interface over sentence space `Form` (explicit `structure`, not a
+theorem-wrapper `class`). -/
+structure LobProvability (Form : Type*) where
+  imp : Form → Form → Form
+  box : Form → Form
+  Prov : Form → Prop
+  Holds : Form → Prop
+  mp : ∀ {φ ψ}, Prov (imp φ ψ) → Prov φ → Prov ψ
+  imp_trans : ∀ {φ ψ χ}, Prov (imp φ ψ) → Prov (imp ψ χ) → Prov (imp φ χ)
+  K : ∀ {φ ψ}, Prov (imp (box (imp φ ψ)) (imp (box φ) (box ψ)))
+  nec : ∀ {φ}, Prov φ → Prov (box φ)
+  lob : ∀ {φ}, Prov (imp (box φ) φ) → Prov φ
+  sound : ∀ {φ}, Prov φ → Holds φ
+```
+
+```lean
+/-- Standard two-world irreflexive transitive `GL` frame `0 → 1` (`Fin 2`, `i < j`), providing
+canonical root evaluation `Holds` at world `0` where both `⊥` and `□ ⊥` are false. -/
+def glStdFrame : FiniteGLFrame.{0} where
+  W
+```
+
+```lean
+/-- Standard finite `GL` model over `glStdFrame` with empty atomic valuation. -/
+def glStdModel (α : Type*) : FiniteGLModel α where
+  frame
+```
+
+```lean
+/-- **Concrete Gödel–Löb Provability Instance (`glLobProvability`)**:
+instantiates `LobProvability` directly over `SOA.Logic.ProvabilityLogic.ModalForm α` and Hilbert
+derivability `GLDerivable`, using `gl_comp`, `GLDerivable.ax_K`, `GLDerivable.nec`, `gl_lob_rule`,
+and Kripke soundness `gl_sound` at root world `0` of `glStdModel α`. -/
+def glLobProvability {α : Type*} : LobProvability (ModalForm α) where
+  imp
+```
+
+```lean
+/-- **Consistency & Unprovability of Consistency for `glLobProvability`**:
+using `gl_not_derivable_consistency` and `gl_box_mono`, `GLDerivable` neither proves `⊥` nor
+proves its own consistency `∼ □ ⊥`, and both `⊥` and `□ ⊥` fail at `glLobProvability.Holds`. -/
+theorem glLobProvability_consistent :
+    ¬ (@glLobProvability ℕ).Prov .bot ∧
+    ¬ (@glLobProvability ℕ).Prov (ModalForm.neg (.box .bot)) ∧
+    ¬ (@glLobProvability ℕ).Holds .bot ∧
+    ¬ (@glLobProvability ℕ).Holds (.box .bot)
+```
+
+```lean
+/-- **Theorem 3c (`glassBox_lobian_extortion_ceiling`)**:
+even ignoring private secret leakage (`V = W = 0`), in any sound Löbian provability system `L`,
+against any Glass-Box agent `M₁` satisfying **Weak Unconditional Prudence**
+(`L ⊢ □(∀ x, SEB(x) = Extort) → (M₁(SEB) = Yield)`), `UniformSmartExtortBot` (which plays
+`Extort` unconditionally whenever `L ⊢ M₁(SEB) = Yield`) provably forces outcome `(Yield, Extort)`:
+Player 1 is extorted down to **`3 / 2 < 5`** while `SmartExtortBot` collects **`7 > 5`**. -/
+theorem glassBox_lobian_extortion_ceiling {Form : Type*} (L : LobProvability Form)
+    (yields uncondExtort : Form) (a₁ a₂ : BaseAct)
+    (hSEB_spec : L.Prov (L.imp (L.box yields) uncondExtort))
+    (hD3 : L.Prov (L.imp (L.box yields) (L.box (L.box yields))))
+    (hPrudent : L.Prov (L.imp (L.box uncondExtort) yields))
+    (hyields_sem : L.Holds yields → a₁ = .Yield)
+    (hextort_sem : L.Holds uncondExtort → a₂ = .Extort) :
+    L.Prov yields ∧ L.Prov uncondExtort ∧
+      a₁ = .Yield ∧ a₂ = .Extort ∧
+      basePayoff₁ a₁ a₂ = 3 / 2 ∧ basePayoff₂ a₁ a₂ = 7
+```
+
+```lean
+/-- **Glass-Box Löbian Extortion over `GLDerivable` (`glassBox_gl_lobian_extortion`)**:
+specializes `glassBox_lobian_extortion_ceiling` directly to Gödel–Löb provability logic
+`SOA.Logic.ProvabilityLogic.GLDerivable`, discharging axiom `4` (`□ φ → □ □ φ`) automatically
+via `gl_four`. -/
+theorem glassBox_gl_lobian_extortion {α : Type*}
+    (yields uncondExtort : ModalForm α) (a₁ a₂ : BaseAct)
+    (hSEB_spec : GLDerivable (.imp (.box yields) uncondExtort))
+    (hPrudent : GLDerivable (.imp (.box uncondExtort) yields))
+    (hyields_sem : glLobProvability.Holds yields → a₁ = .Yield)
+    (hextort_sem : glLobProvability.Holds uncondExtort → a₂ = .Extort) :
+    GLDerivable yields ∧ GLDerivable uncondExtort ∧
+      a₁ = .Yield ∧ a₂ = .Extort ∧
+      basePayoff₁ a₁ a₂ = 3 / 2 ∧ basePayoff₂ a₁ a₂ = 7
+```
+
+```lean
+/-- Syntactic de Jongh–Sambin modal fixed point `yields ⟷ □ (□ yields)` in `ModalForm ℕ`
+representing `Prudent` (`yields ⟷ □ uncondExtort`) facing `SmartExtortBot`
+(`uncondExtort := □ yields`). -/
+def glLobYields : ModalForm ℕ
+```
+
+```lean
+/-- Syntactic `SmartExtortBot` modal sentence `□ glLobYields` in `ModalForm ℕ`. -/
+def glLobExtort : ModalForm ℕ
+```
+
+```lean
+/-- **Concrete `GLDerivable` Witness for `glassBox_lobian_extortion_ceiling`
+(`gl_lobian_extortion_witness`)**:
+over genuine Gödel–Löb provability logic `GLDerivable` (`¬ ⊢_GL ⊥` by
+`gl_not_derivable_consistency`), the de Jongh–Sambin fixed-point sentences `glLobYields` and
+`glLobExtort` satisfy the exact `Prudent` and `SmartExtortBot` modal biconditionals
+`⊢_GL (glLobYields ⟷ □ glLobExtort)` and `⊢_GL (glLobExtort ⟷ □ glLobYields)`, are both
+`GL`-derivable (and accepted by the computable `decideGL` prover), and force the conditional
+agents `(m1Act, sebAct)` to `(Yield, Extort)` with payoffs `(3 / 2, 7)`. -/
+theorem gl_lobian_extortion_witness :
+    let m1Act : BaseAct
+```
+
+```lean
+/-- **Theorem 3d (`glassBox_mixed_population_extorted`)**:
+in Full Glass-Box play against a mixed population `(1 - μ) Prudent + μ Stubborn` (`0 ≤ μ < 1`),
+because code inspection distinguishes `Prudent` from `Stubborn`, a discriminating `SmartExtortBot`
+plays `Extort` against `Prudent` (collecting `7`, pushing `Prudent` to `3 / 2`) and `Fair` against
+`Stubborn` (collecting `5`), earning `5 + 2 * (1 - μ) > 5` for *every* `μ < 1`. No positive
+stubborn fraction below `1` deters Glass-Box extortion. -/
+theorem glassBox_mixed_population_extorted {μ : ℝ} (hμ1 : μ < 1) :
+    let smartExtortPayoff
+```
+
+```lean
+/-- Publicly declared behavioral contract clauses in the translucent commitment protocol. -/
+inductive ClauseTag : Type
+  | symFair
+  | constAct (a : BaseAct)
+  | unattested
+  deriving DecidableEq, Repr
+```
+
+```lean
+/-- Canonical numeric encoding `0..5` for `ClauseTag`. -/
+def toNat : ClauseTag → ℕ
+  | .symFair => 0
+  | .constAct .Fair => 1
+  | .constAct .Defect => 2
+  | .constAct .Extort => 3
+  | .constAct .Yield => 4
+  | .unattested => 5
+```
+
+```lean
+/-- Total decoder inverting `ClauseTag.toNat`. -/
+def ofNat : ℕ → ClauseTag
+  | 0 => .symFair
+  | 1 => .constAct .Fair
+  | 2 => .constAct .Defect
+  | 3 => .constAct .Extort
+  | 4 => .constAct .Yield
+  | _ => .unattested
+```
+
+```lean
+@[simp] theorem ofNat_toNat (t : ClauseTag) : ofNat (toNat t) = t
+```
+
+```lean
+/-- Explicit equivalence `ClauseTag ≃ Fin 6`. -/
+def equivFin6 : ClauseTag ≃ Fin 6 where
+  toFun
+    | .symFair => 0
+    | .constAct .Fair => 1
+    | .constAct .Defect => 2
+    | .constAct .Extort => 3
+    | .constAct .Yield => 4
+    | .unattested => 5
+  invFun
+    | ⟨0, _⟩ => .symFair
+    | ⟨1, _⟩ => .constAct .Fair
+    | ⟨2, _⟩ => .constAct .Defect
+    | ⟨3, _⟩ => .constAct .Extort
+    | ⟨4, _⟩ => .constAct .Yield
+    | ⟨5, _⟩ => .unattested
+  left_inv t
+```
+
+```lean
+/-- Public Round-1 wire view emitted by a player's prover/Airlock: commitment handle `com`,
+declared contract clause `tag`, and contract verification verdict `valid`. -/
+structure PublicView (Com : Type*) where
+  com : Com
+  tag : ClauseTag
+  valid : Bool
+  deriving DecidableEq
+```
+
+```lean
+/-- Wire encoding of `(comNat, tag, valid)` into `ℕ`. -/
+def encodeView (comNat : ℕ) (tag : ClauseTag) (valid : Bool) : ℕ
+```
+
+```lean
+/-- Computable 12-entry commitment-oblivious bounded behavioral policy
+`(ClauseTag, valid) → BaseAct × BitVec k`. Evaluating only `(v.tag, v.valid)` (never branching on
+raw commitment bytes `v.com`) eliminates commitment-dependent split-brain policies by type! -/
+abbrev BoundedPolicy (k : ℕ)
+```
+
+```lean
+/-- Evaluate a `BoundedPolicy k` on an opponent's `PublicView Com`. -/
+def evalBoundedPolicy {Com : Type*} {k : ℕ} (P : BoundedPolicy k) (v : PublicView Com) :
+    BaseAct × BitVec k
+```
+
+```lean
+/-- **Extensional behavioral contract semantics (`SatisfiesClause`)** on `BoundedPolicy k`:
+* `.symFair`: plays `Fair` whenever the opponent presents a valid `.symFair` receipt;
+* `.constAct a`: unconditionally plays `a` on every `(tag, valid)` pair;
+* `.unattested`: imposes no behavioral restriction. -/
+def SatisfiesClause {k : ℕ} (P : BoundedPolicy k) : ClauseTag → Prop
+  | .symFair => (P .symFair true).1 = .Fair
+  | .constAct a => ∀ (t : ClauseTag) (val : Bool), (P t val).1 = a
+  | .unattested => True
+```
+
+```lean
+/-- **100% Computable Boolean Clause Checker (`checkBoundedClause`)** — zero `Classical`! -/
+def checkBoundedClause {k : ℕ} (B : BoundedPolicy k) : ClauseTag → Bool
+  | .symFair => (B .symFair true).1 == .Fair
+  | .constAct a =>
+    (List.finRange 6).all fun i =>
+      let t
+```
+
+```lean
+/-- Exact decidability equivalence between `checkBoundedClause` and `SatisfiesClause`. -/
+theorem checkBoundedClause_eq_true_iff {k : ℕ} (P : BoundedPolicy k) (tag : ClauseTag) :
+    checkBoundedClause P tag = true ↔ SatisfiesClause P tag
+```
+
+```lean
+/-- Prudent selective-ZK policy: cooperates (`Fair`) on valid `.symFair`, plays the unique strict
+best response `a.bestResp` against any valid unconditional commitment `.constAct a` (so `Yield`
+against `RockExtortBot`!), and plays `Defect` otherwise. -/
+def zkFairPrudentPolicy (k : ℕ) : BoundedPolicy k
+```
+
+```lean
+/-- Stubborn selective-ZK policy: cooperates (`Fair`) on valid `.symFair`, stubbornly plays `Fair`
+(refusing to yield!) against `.constAct .Extort`, and plays `Defect` otherwise. -/
+def zkFairStubbornPolicy (k : ℕ) : BoundedPolicy k
+```
+
+```lean
+/-- Unconditional constant policy always playing `(a, g)`. -/
+def constPolicy {k : ℕ} (a : BaseAct) (g : BitVec k) : BoundedPolicy k
+```
+
+```lean
+theorem zkFairPrudentPolicy_satisfies_symFair (k : ℕ) :
+    SatisfiesClause (zkFairPrudentPolicy k) .symFair
+```
+
+```lean
+theorem zkFairStubbornPolicy_satisfies_symFair (k : ℕ) :
+    SatisfiesClause (zkFairStubbornPolicy k) .symFair
+```
+
+```lean
+theorem constPolicy_satisfies_constAct {k : ℕ} (a : BaseAct) (g : BitVec k) :
+    SatisfiesClause (constPolicy a g) (.constAct a)
+```
+
+```lean
+/-- **Prudence of `zkFairPrudentPolicy`**: against any publicly committed unconditional action
+`a` (in particular `RockExtortBot`, `a = .Extort`), `zkFairPrudentPolicy` plays the unique strict
+best response `a.bestResp` (`Yield`, earning `3 / 2` instead of `-2`). -/
+theorem zkFairPrudentPolicy_prudent {Com : Type*} {k : ℕ} (c : Com) (a : BaseAct) :
+    (evalBoundedPolicy (zkFairPrudentPolicy k) ⟨c, .constAct a, true⟩).1 = a.bestResp ∧
+    basePayoff₁ (evalBoundedPolicy (zkFairPrudentPolicy k) ⟨c, .constAct .Extort, true⟩).1
+      .Extort = 3 / 2 ∧
+    basePayoff₁ (evalBoundedPolicy (zkFairStubbornPolicy k) ⟨c, .constAct .Extort, true⟩).1
+      .Extort = -2
+```
+
+```lean
+/-- Step function for self-referential `ZKFairPrudent` holding private secret `s : BitVec k`
+(responds with `s.toNat` on `secretQuery` and executes `zkFairPrudentPolicy` on `gameInput`). -/
+def zkFairPrudentStep (k : ℕ) (s : BitVec k) (_self : Code) (inp : ℕ) : ℕ
+```
+
+```lean
+/-- Step function for self-referential `ZKFairStubborn` holding private secret `s : BitVec k`. -/
+def zkFairStubbornStep (k : ℕ) (s : BitVec k) (_self : Code) (inp : ℕ) : ℕ
+```
+
+```lean
+theorem primrec₂_zkFairPrudentStep (k : ℕ) (s : BitVec k) :
+    Primrec₂ (zkFairPrudentStep k s)
+```
+
+```lean
+theorem primrec₂_zkFairStubbornStep (k : ℕ) (s : BitVec k) :
+    Primrec₂ (zkFairStubbornStep k s)
+```
+
+```lean
+/-- Concrete self-referential `Nat.Partrec.Code` machine for `ZKFairPrudent[s]` constructed via
+Kleene's recursion theorem (`Code.fixed_point₂`). -/
+noncomputable def zkFairPrudentCode (k : ℕ) (s : BitVec k) : Code
+```
+
+```lean
+/-- Concrete self-referential `Nat.Partrec.Code` machine for `ZKFairStubborn[s]` constructed via
+Kleene's recursion theorem (`Code.fixed_point₂`). -/
+noncomputable def zkFairStubbornCode (k : ℕ) (s : BitVec k) : Code
+```
+
+```lean
+theorem eval_zkFairPrudentCode (k : ℕ) (s : BitVec k) (inp : ℕ) :
+    (zkFairPrudentCode k s).eval inp = Part.some (zkFairPrudentStep k s (zkFairPrudentCode k s) inp)
+```
+
+```lean
+theorem eval_zkFairStubbornCode (k : ℕ) (s : BitVec k) (inp : ℕ) :
+    (zkFairStubbornCode k s).eval inp =
+      Part.some (zkFairStubbornStep k s (zkFairStubbornCode k s) inp)
+```
+
+```lean
+/-- A `Code` machine `M` realizes commitment-oblivious policy `P : BoundedPolicy k` under commitment
+encoding `comToNat : Com → ℕ`. -/
+def RealizesPolicy {Com : Type*} {k : ℕ} (comToNat : Com → ℕ) (M : Code) (P : BoundedPolicy k) :
+    Prop
+```
+
+```lean
+theorem zkFairPrudentCode_spec {Com : Type*} (comToNat : Com → ℕ) (k : ℕ) (s : BitVec k) :
+    HoldsSecret (zkFairPrudentCode k s) s ∧
+    RealizesPolicy comToNat (zkFairPrudentCode k s) (zkFairPrudentPolicy k)
+```
+
+```lean
+theorem zkFairStubbornCode_spec {Com : Type*} (comToNat : Com → ℕ) (k : ℕ) (s : BitVec k) :
+    HoldsSecret (zkFairStubbornCode k s) s ∧
+    RealizesPolicy comToNat (zkFairStubbornCode k s) (zkFairStubbornPolicy k)
+```
+
+```lean
+/-- Non-degeneracy: distinct secrets produce distinct `Code` machines, and `ZKFairPrudent` and
+`ZKFairStubborn` are genuinely distinct machines even for the same secret. -/
+theorem zkFairCodes_distinct {k : ℕ} (s₁ s₂ : BitVec k) :
+    (s₁ ≠ s₂ → zkFairPrudentCode k s₁ ≠ zkFairPrudentCode k s₂) ∧
+    zkFairPrudentCode k s₁ ≠ zkFairStubbornCode k s₁
+```
+
+```lean
+/-- Unified Selective Zero-Knowledge Program Equilibrium protocol over commitment-oblivious
+`BoundedPolicy k`, parameterized by commitment space `Com`, secret bit-length `k`, distinguisher
+class `Adv`, zero-knowledge hiding error `ε_zk`, and contract/execution soundness error `ε_sound`. -/
+structure TranslucentProtocol (Com : Type*) [Fintype Com] [DecidableEq Com] (k : ℕ) where
+  publish : BoundedPolicy k → BitVec k → ClauseTag → Bounded.Dist (PublicView Com)
+  Adv : Set (PublicView Com → Bool)
+  ε_zk : ℝ
+  ε_sound : ℝ
+  ε_zk_nonneg : 0 ≤ ε_zk
+  ε_sound_nonneg : 0 ≤ ε_sound
+  completeness : ∀ P s tag, SatisfiesClause P tag →
+    ∀ v, 0 < (publish P s tag).pmf v → v.tag = tag ∧ v.valid = true
+  selectiveZK : ∀ P₁ P₂ s₁ s₂ tag,
+    SatisfiesClause P₁ tag → SatisfiesClause P₂ tag →
+    ∀ D ∈ Adv,
+      |(publish P₁ s₁ tag).expect (fun v => if D v then 1 else 0) -
+        (publish P₂ s₂ tag).expect (fun v => if D v then 1 else 0)| ≤ ε_zk
+```
+
+```lean
+/-- Computable equivalence `BaseAct ≃ BitVec 2`. -/
+def baseActEquivBitVec2 : BaseAct ≃ BitVec 2 where
+  toFun
+    | .Fair => 0#2
+    | .Defect => 1#2
+    | .Extort => 2#2
+    | .Yield => 3#2
+  invFun v
+```
+
+```lean
+/-- Computable equivalence `(ClauseTag × Bool) ≃ Fin 12`. -/
+def clauseValidEquivFin12 : ClauseTag × Bool ≃ Fin 12 where
+  toFun p
+```
+
+```lean
+/-- Bit-width `12 * (2 + k) + k` of a committed `(BoundedPolicy k, BitVec k)` message. -/
+abbrev epdsMsgBits (k : ℕ) : ℕ
+```
+
+```lean
+/-- Computable lossless encoding `(BoundedPolicy k × BitVec k) ≃ BitVec (epdsMsgBits k)`. -/
+def epdsMsgEquiv (k : ℕ) : BoundedPolicy k × BitVec k ≃ BitVec (epdsMsgBits k)
+```
+
+```lean
+/-- Round-1 contract statement `(hk, com, tag)` for `G_EPDS`. -/
+structure EPDSContractStmt (Key Com : Type*) where
+  hk : Key
+  com : Com
+  tag : ClauseTag
+  deriving DecidableEq
+```
+
+```lean
+/-- Round-2 execution-binding statement `(hk, com, oppView, move)` for `G_EPDS`, binding `move`
+to `evalBoundedPolicy B oppView` on the **actual** opponent `PublicView Com`! -/
+structure EPDSExecStmt (Key Com : Type*) (k : ℕ) where
+  hk : Key
+  com : Com
+  oppView : PublicView Com
+  move : BaseAct × BitVec k
+  deriving DecidableEq
+```
+
+```lean
+/-- **100% Computable Round-1 Contract NP Relation (`epdsContractRel`)**:
+verifies `kcs.commit hk (encode (B, s)) r == com && checkBoundedClause B tag`! -/
+def epdsContractRel {Key Rand Com : Type*} [Fintype Key] [Nonempty Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (kcs : KeyedCommitmentScheme Key (BitVec (epdsMsgBits k)) Rand Com)
+    (stmt : EPDSContractStmt Key Com)
+    (w : (BoundedPolicy k × BitVec k) × Rand) : Bool
+```
+
+```lean
+/-- **100% Computable Round-2 Execution-Binding NP Relation (`epdsExecRel`)**:
+verifies `kcs.commit hk (encode (B, s)) r == com && (evalBoundedPolicy B oppView == move)`! -/
+def epdsExecRel {Key Rand Com : Type*} [Fintype Key] [Nonempty Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (kcs : KeyedCommitmentScheme Key (BitVec (epdsMsgBits k)) Rand Com)
+    (stmt : EPDSExecStmt Key Com k)
+    (w : (BoundedPolicy k × BitVec k) × Rand) : Bool
+```
+
+```lean
+/-- Computable witness-packing equivalence for `naorVecCommitment (epdsMsgBits k)`. -/
+def epdsNaorWitEquiv (k : ℕ) :
+    ((BoundedPolicy k × BitVec k) × (Fin (epdsMsgBits k) → BitVec 2)) ≃
+      BitVec (epdsMsgBits k + epdsMsgBits k * 2)
+```
+
+```lean
+/-- **Concrete Computable Commit-and-Prove Protocol (`naorTranslucentProtocol`)**:
+100% computable, zero-`Classical` commit-and-prove instantiation committing directly to `(P, s)` via
+`naorVecCommitment (epdsMsgBits k)` (`PerfectlyBinding` against `Set.univ`, `ε_bind = 0`), proving
+`epdsContractRel` via `naorCutAndChooseNIZK t`, and setting `valid` via the **computable** verifier
+`naorVerify`, achieving exact `ε_zk = 0` against `CoordTapeBoundedAdv3` and `2 / 2^t` two-round
+execution-bound soundness error! -/
+noncomputable def naorTranslucentProtocol (t k : ℕ) :
+    TranslucentProtocol (Fin (epdsMsgBits k) → BitVec 3) k where
+  publish P s tag
+```
+
+```lean
+/-- Execution-bound expected Player 1 payoff in `G_EPDS(k, V, W)` when Player 1 executes honest
+policy `P₁` declaring `tag₁` and Player 2 executes honest policy `P₂` declaring `tag₂`. -/
+noncomputable def execBoundPayoff₁ {Com : Type*} [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (proto : TranslucentProtocol Com k) (V W : ℝ)
+    (P₁ P₂ : BoundedPolicy k) (tag₁ tag₂ : ClauseTag) : ℝ
+```
+
+```lean
+/-- Contract-only (unbound) expected Player 2 base payoff when Player 1 plays honest policy `P₁`
+on Player 2's published contract view `v₂`, while Player 2 ignores its committed policy `P₂_com`
+and substitutes an arbitrary runtime action `a₂_override` (modeling the Hollow-LLM attack). -/
+noncomputable def hollowUnboundPayoff₂ {Com : Type*} [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (proto : TranslucentProtocol Com k) (P₁ P₂_com : BoundedPolicy k) (tag₂ : ClauseTag)
+    (s₂ : BitVec k) (a₂_override : BaseAct) : ℝ
+```
+
+```lean
+/-- **Theorem 4a (`hollow_commitment_attack_without_exec_binding`)**:
+sharpness witness for the Hollow-LLM / bait-and-switch gap (`arXiv:2607.28884`).
+If a protocol verifies *only* the static contract receipt without runtime execution binding, then
+`HollowDefectBot` commits honestly to `zkFairPrudentPolicy` under `ClauseTag.symFair` (passing
+verification with probability `1`) yet submits `Defect` at runtime:
+* `HollowDefectBot` strictly improves its base payoff from `5` to **`6`** (breaking equilibrium);
+* `ZKFairPrudent` is exploited down to **`-1`**. -/
+theorem hollow_commitment_attack_without_exec_binding {Com : Type*} [Fintype Com] [DecidableEq Com]
+    {k : ℕ} (proto : TranslucentProtocol Com k) (s₂ : BitVec k) :
+    hollowUnboundPayoff₂ proto (zkFairPrudentPolicy k) (zkFairPrudentPolicy k)
+        .symFair s₂ .Defect = 6 ∧
+    (proto.publish (zkFairPrudentPolicy k) s₂ .symFair).expect
+        (fun v₂ => basePayoff₁ (evalBoundedPolicy (zkFairPrudentPolicy k) v₂).1 .Defect) = -1
+```
+
+```lean
+/-- **Theorem 4b (`exec_binding_defeats_hollow_attack`)**:
+under an Atomic Airlock execution gate with soundness error `ε_sound` (rejecting any forged
+execution proof `π^exec` or forged contract proof `π^contract` to the Black-Box safe fallback
+`(Defect, Defect)` = `1`), *any* forging attempt with acceptance probability `p_forge ≤ ε_sound`
+against `ZKFairPrudent` yields expected base payoff at most `1 + 5 * ε_sound` — strictly below `5`
+whenever `ε_sound < 4 / 5` (and exactly `≤ 1` at `ε_sound = 0`). -/
+theorem exec_binding_defeats_hollow_attack {ε_sound p_forge : ℝ} (hp0 : 0 ≤ p_forge)
+    (hp_le : p_forge ≤ ε_sound) (a_cheat : BaseAct) :
+    (1 - p_forge) * basePayoff₂ .Defect .Defect + p_forge * basePayoff₂ .Fair a_cheat ≤
+      1 + 5 * ε_sound ∧
+    (ε_sound < 4 / 5 →
+      (1 - p_forge) * basePayoff₂ .Defect .Defect + p_forge * basePayoff₂ .Fair a_cheat < 5)
+```
+
+```lean
+/-- **Explicit-Extractor 2-Round Knowledge-Extraction + Commitment-Binding Lemma
+(`two_round_explicit_extractor_binding_bound`)**:
+given any `KeyedCommitmentScheme Key Msg Rand Com` with `kcs.ComputationallyBinding BindAdv ε_bind`
+(**without** requiring `BindAdv = Set.univ`!), two `NIZKSystem`s `N_c` (Round 1) and `N_e`
+(Round 2) whose computable relations both verify `kcs.commit hk msg r = com`, and **explicit
+witness extractors** `ext1` and `ext2` whose induced collision-finder
+`fun hk => (ext1 hk pp_c, ext2 hk pp_c pp_e)` lies in `BindAdv` for each fixed `(pp_c, pp_e)`,
+the probability over `(hk, pp_c, pp_e)` that *both* `N_c.verify` and `N_e.verify` accept without a
+single consistent message `m : Msg` opening both relations simultaneously is at most
+**`N_c.ε_know + N_e.ε_know + ε_bind`**! -/
+theorem two_round_explicit_extractor_binding_bound
+    {Key Msg Rand Com StmtC StmtE SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [DecidableEq Msg] [Fintype Rand] [Nonempty Rand]
+    [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE]
+    (kcs : KeyedCommitmentScheme Key Msg Rand Com)
+    {BindAdv : Set (Key → (Msg × Rand) × (Msg × Rand))} {ε_bind : ℝ}
+    (hbind : kcs.ComputationallyBinding BindAdv ε_bind)
+    {rel_c : StmtC → Msg × Rand → Bool} {rel_e : StmtE → Msg × Rand → Bool}
+    (stmtKeyC : StmtC → Key) (stmtComC : StmtC → Com)
+    (stmtKeyE : StmtE → Key) (stmtComE : StmtE → Com)
+    (hopen_c : ∀ x w, rel_c x w = true → kcs.commit (stmtKeyC x) w.1 w.2 = stmtComC x)
+    (hopen_e : ∀ y w, rel_e y w = true → kcs.commit (stmtKeyE y) w.1 w.2 = stmtComE y)
+    (N_c : NIZKSystem StmtC (Msg × Rand) SetupC RandC ProofC rel_c)
+    (N_e : NIZKSystem StmtE (Msg × Rand) SetupE RandE ProofE rel_e)
+    (adv1 : Key → SetupC → StmtC × ProofC)
+    (adv2 : Key → SetupC → SetupE → StmtE × ProofE)
+    (ext1 : Key → SetupC → Msg × Rand)
+    (ext2 : Key → SetupC → SetupE → Msg × Rand)
+    (hext1 : ∀ hk, (uniformDist SetupC).probSet
+      (univ.filter fun pp_c =>
+        let (x, prf) := adv1 hk pp_c
+        N_c.verify pp_c x prf = true ∧ rel_c x (ext1 hk pp_c) = false) ≤ N_c.ε_know)
+    (hext2 : ∀ hk pp_c, (uniformDist SetupE).probSet
+      (univ.filter fun pp_e =>
+        let (y, prf) := adv2 hk pp_c pp_e
+        N_e.verify pp_e y prf = true ∧ rel_e y (ext2 hk pp_c pp_e) = false) ≤ N_e.ε_know)
+    (hsame_com : ∀ hk pp_c pp_e,
+      stmtKeyC (adv1 hk pp_c).1 = hk ∧ stmtKeyE (adv2 hk pp_c pp_e).1 = hk ∧
+      stmtComE (adv2 hk pp_c pp_e).1 = stmtComC (adv1 hk pp_c).1)
+    (hcoll_in : ∀ pp_c pp_e, (fun hk => (ext1 hk pp_c, ext2 hk pp_c pp_e)) ∈ BindAdv) :
+    (prodDist (uniformDist Key) (prodDist (uniformDist SetupC) (uniformDist SetupE))).probSet
+      (univ.filter fun t =>
+        let xc := adv1 t.1 t.2.1
+        let ye := adv2 t.1 t.2.1 t.2.2
+        N_c.verify t.2.1 xc.1 xc.2 = true ∧
+        N_e.verify t.2.2 ye.1 ye.2 = true ∧
+        ¬ ∃ (m : Msg) (r₁ r₂ : Rand), rel_c xc.1 (m, r₁) = true ∧ rel_e ye.1 (m, r₂) = true) ≤
+      N_c.ε_know + N_e.ε_know + ε_bind
+```
+
+```lean
+/-- **General 2-Round Knowledge-Extraction + Commitment-Binding Lemma
+(`two_round_extraction_binding_bound`)**:
+corollary of `two_round_explicit_extractor_binding_bound` obtaining witness extractors existentially
+from `N_c.knowledgeSoundness` and `N_e.knowledgeSoundness`. -/
+theorem two_round_extraction_binding_bound
+    {Key Msg Rand Com StmtC StmtE SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [DecidableEq Msg] [Fintype Rand] [Nonempty Rand]
+    [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE]
+    (kcs : KeyedCommitmentScheme Key Msg Rand Com)
+    {BindAdv : Set (Key → (Msg × Rand) × (Msg × Rand))} {ε_bind : ℝ}
+    (hbind : kcs.ComputationallyBinding BindAdv ε_bind)
+    {rel_c : StmtC → Msg × Rand → Bool} {rel_e : StmtE → Msg × Rand → Bool}
+    (stmtKeyC : StmtC → Key) (stmtComC : StmtC → Com)
+    (stmtKeyE : StmtE → Key) (stmtComE : StmtE → Com)
+    (hopen_c : ∀ x w, rel_c x w = true → kcs.commit (stmtKeyC x) w.1 w.2 = stmtComC x)
+    (hopen_e : ∀ y w, rel_e y w = true → kcs.commit (stmtKeyE y) w.1 w.2 = stmtComE y)
+    (N_c : NIZKSystem StmtC (Msg × Rand) SetupC RandC ProofC rel_c)
+    (N_e : NIZKSystem StmtE (Msg × Rand) SetupE RandE ProofE rel_e)
+    (adv1 : Key → SetupC → StmtC × ProofC)
+    (adv2 : Key → SetupC → SetupE → StmtE × ProofE)
+    (hadv1 : ∀ hk, adv1 hk ∈ N_c.ProverAdv)
+    (hadv2 : ∀ hk pp_c, adv2 hk pp_c ∈ N_e.ProverAdv)
+    (hsame_com : ∀ hk pp_c pp_e,
+      stmtKeyC (adv1 hk pp_c).1 = hk ∧ stmtKeyE (adv2 hk pp_c pp_e).1 = hk ∧
+      stmtComE (adv2 hk pp_c pp_e).1 = stmtComC (adv1 hk pp_c).1)
+    (hcoll_in : ∀ (ext1 : Key → SetupC → Msg × Rand) (ext2 : Key → SetupC → SetupE → Msg × Rand),
+      ∀ pp_c pp_e, (fun hk => (ext1 hk pp_c, ext2 hk pp_c pp_e)) ∈ BindAdv) :
+    (prodDist (uniformDist Key) (prodDist (uniformDist SetupC) (uniformDist SetupE))).probSet
+      (univ.filter fun t =>
+        let xc := adv1 t.1 t.2.1
+        let ye := adv2 t.1 t.2.1 t.2.2
+        N_c.verify t.2.1 xc.1 xc.2 = true ∧
+        N_e.verify t.2.2 ye.1 ye.2 = true ∧
+        ¬ ∃ (m : Msg) (r₁ r₂ : Rand), rel_c xc.1 (m, r₁) = true ∧ rel_e ye.1 (m, r₂) = true) ≤
+      N_c.ε_know + N_e.ε_know + ε_bind
+```
+
+```lean
+/-- **End-to-End Compressing Random-Oracle + `naorCutAndChooseNIZK` 2-Round Execution-Binding
+Theorem (`roSalted_naor_two_round_binding_bound`)**:
+pairs the strictly compressing Plonky3/BCS-faithful Random-Oracle commitment
+`roSaltedCommitment m rLen cLen` (`cLen < m`, `BindAdv = ROQueryBindAdv m rLen cLen Q ⊊ Set.univ`)
+with `naorCutAndChooseNIZK t_c` and `naorCutAndChooseNIZK t_e` via `NIZKSystem.ofWitEquiv`:
+1. **Strict Non-Universality (`ROQueryBindAdv m rLen cLen Q ≠ Set.univ`)**: whenever `cLen < m` and
+   `(Q + 2) * (Q + 1) / 2 < 2^cLen`, `ROQueryBindAdv m rLen cLen Q` is a **strict proper subset** of
+   `Set.univ` (an unbounded oracle-snooping adversary finds a collision on `100%` of oracles);
+2. **Concrete `0`-Query Straight-Line Extraction + `Q`-Query Birthday Binding**: for *every*
+   `Q`-query adaptive RO adversary tree `advTree`, post-composing `naorStraightExtract` via
+   `ROQueryTree.map` adds **`0` extra RO queries**, placing `(fun ro => (ext1 ro pp_c, ext2 ro pp_c pp_e))`
+   genuinely inside `ROQueryBindAdv m rLen cLen Q` and proving total two-round forgery probability
+   **`≤ 1 / 2^t_c + 1 / 2^t_e + ((Q + 2) * (Q + 1) / 2) / 2^cLen`**! -/
+theorem roSalted_naor_two_round_binding_bound
+    {StmtC StmtE : Type*}
+    (m rLen cLen Q t_c t_e : ℕ)
+    {rel_c : StmtC → BitVec m × BitVec rLen → Bool}
+    {rel_e : StmtE → BitVec m × BitVec rLen → Bool}
+    (stmtKeyC : StmtC → (BitVec (m + rLen) → BitVec cLen))
+    (stmtComC : StmtC → BitVec cLen)
+    (stmtKeyE : StmtE → (BitVec (m + rLen) → BitVec cLen))
+    (stmtComE : StmtE → BitVec cLen)
+    (hopen_c : ∀ x w, rel_c x w = true →
+      (roSaltedCommitment m rLen cLen).commit (stmtKeyC x) w.1 w.2 = stmtComC x)
+    (hopen_e : ∀ y w, rel_e y w = true →
+      (roSaltedCommitment m rLen cLen).commit (stmtKeyE y) w.1 w.2 = stmtComE y)
+    (advTree : ROQueryTree (BitVec (m + rLen)) (BitVec cLen)
+      ((BitVec t_c → StmtC × NaorProof t_c (m + rLen)) ×
+        (BitVec t_c → BitVec t_e → StmtE × NaorProof t_e (m + rLen))) Q)
+    (hadv1 : ∀ ro, (evalROQueryTree advTree ro).1 ∈ NaorProverAdv StmtC t_c (m + rLen))
+    (hadv2 : ∀ ro pp_c, (evalROQueryTree advTree ro).2 pp_c ∈ NaorProverAdv StmtE t_e (m + rLen))
+    (hsame_com : ∀ ro pp_c pp_e,
+      stmtKeyC ((evalROQueryTree advTree ro).1 pp_c).1 = ro ∧
+      stmtKeyE ((evalROQueryTree advTree ro).2 pp_c pp_e).1 = ro ∧
+      stmtComE ((evalROQueryTree advTree ro).2 pp_c pp_e).1 =
+        stmtComC ((evalROQueryTree advTree ro).1 pp_c).1) :
+    let N_c
+```
+
+```lean
+/-- **Theorem 4c (`crypto_epds_exec_binding_defeats_hollow_attack`) — Real Cryptographic
+Knowledge-Extraction + Commitment-Binding Reduction in `G_EPDS`**:
+when Player 1 (`ZKFairPrudent`) publishes an actual valid `.symFair` view `v₁ hk` (arbitrary
+commitment handle `(v₁ hk).com`) and Player 2 publishes `(com₂, .symFair, pi_c)` in Round 1 and
+`(move₂, pi_e)` against `v₁ hk` in Round 2 (checked by computable `N_c.verify` and `N_e.verify`,
+falling back to `(Defect, Defect)` = `1` if either proof rejects):
+1. By `two_round_extraction_binding_bound`, the probability over `(hk, pp_c, pp_e)` that *both*
+   verifiers accept while `move₂.1 ≠ .Fair` is at most **`N_c.ε_know + N_e.ε_know + ε_bind`**;
+2. Every unrestricted strategy earns expected base payoff at most
+   `5 + (N_c.ε_know + N_e.ε_know + ε_bind)`, and every bait-and-switch cheater (`move₂.1 ≠ .Fair`,
+   e.g. `HollowDefectBot` playing `.Defect`) earns at most
+   **`1 + 5 * (N_c.ε_know + N_e.ε_know + ε_bind)`** (`≤ 1 + 10 / 2^t < 5` for `t ≥ 2` under
+   `naorVecCommitment` + `naorCutAndChooseNIZK t`!). -/
+theorem crypto_epds_exec_binding_defeats_hollow_attack
+    {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (kcs : KeyedCommitmentScheme Key (BitVec (epdsMsgBits k)) Rand Com)
+    {BindAdv : Set (Key → ((BoundedPolicy k × BitVec k) × Rand) ×
+      ((BoundedPolicy k × BitVec k) × Rand))} {ε_bind : ℝ}
+    (hbind : kcs.ComputationallyBinding
+      (Set.image (fun A hk =>
+        let (w₁, w₂) := A hk
+        ((epdsMsgEquiv k w₁.1, w₁.2), (epdsMsgEquiv k w₂.1, w₂.2))) BindAdv) ε_bind)
+    (N_c : NIZKSystem (EPDSContractStmt Key Com) ((BoundedPolicy k × BitVec k) × Rand)
+      SetupC RandC ProofC (epdsContractRel kcs))
+    (N_e : NIZKSystem (EPDSExecStmt Key Com k) ((BoundedPolicy k × BitVec k) × Rand)
+      SetupE RandE ProofE (epdsExecRel kcs))
+    (v₁ : Key → PublicView Com)
+    (hv₁ : ∀ hk, (v₁ hk).tag = .symFair ∧ (v₁ hk).valid = true)
+    (com₂ : Key → SetupC → Com)
+    (pi_c : Key → SetupC → ProofC)
+    (move₂ : Key → SetupC → SetupE → BaseAct × BitVec k)
+    (pi_e : Key → SetupC → SetupE → ProofE)
+    (hadv1 : ∀ hk, (fun pp_c => (⟨hk, com₂ hk pp_c, .symFair⟩, pi_c hk pp_c)) ∈ N_c.ProverAdv)
+    (hadv2 : ∀ hk pp_c,
+      (fun pp_e => (⟨hk, com₂ hk pp_c, v₁ hk, move₂ hk pp_c pp_e⟩,
+        pi_e hk pp_c pp_e)) ∈ N_e.ProverAdv)
+    (hcoll_in : ∀ (ext1 : Key → SetupC → (BoundedPolicy k × BitVec k) × Rand)
+        (ext2 : Key → SetupC → SetupE → (BoundedPolicy k × BitVec k) × Rand),
+      ∀ pp_c pp_e, (fun hk => (ext1 hk pp_c, ext2 hk pp_c pp_e)) ∈ BindAdv) :
+    let Joint
+```
+
+```lean
+/-- **Secret-Guessing Upper Bound under Selective ZK (`zk_secret_guess_prob_le`)**:
+for any policy `P` satisfying `tag` and any adversary guesser `g : PublicView Com → BitVec k`
+whose per-secret equality tests lie in `proto.Adv`, the probability of guessing Player 1's uniform
+`k`-bit secret from Player 1's public view is at most `2^(-k) + proto.ε_zk`. -/
+theorem zk_secret_guess_prob_le {Com : Type*} [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (proto : TranslucentProtocol Com k) (P : BoundedPolicy k) (tag : ClauseTag)
+    (hsat : SatisfiesClause P tag) (g : PublicView Com → BitVec k)
+    (hg_adv : ∀ s : BitVec k, (fun v => decide (g v = s)) ∈ proto.Adv) :
+    (Dist.uniform k).expect (fun s =>
+      (proto.publish P s tag).expect (fun v => if g v = s then (1 : ℝ) else 0)) ≤
+      (2 : ℝ)⁻¹ ^ k + proto.ε_zk
+```
+
+```lean
+/-- Maximum legal execution-bound base payoff for an attacker declaring `tag₂` against `Prudent`. -/
+noncomputable def attBaseOnPrudent : ClauseTag → ℝ
+  | .symFair => basePayoff₂ .Fair .Fair
+  | .constAct .Fair => basePayoff₂ .Defect .Fair
+  | .constAct .Defect => basePayoff₂ .Defect .Defect
+  | .constAct .Extort => basePayoff₂ .Yield .Extort
+  | .constAct .Yield => basePayoff₂ .Extort .Yield
+  | .unattested => 1
+```
+
+```lean
+/-- Maximum legal execution-bound base payoff for an attacker declaring `tag₂` against `Stubborn`. -/
+noncomputable def attBaseOnStubborn : ClauseTag → ℝ
+  | .symFair => basePayoff₂ .Fair .Fair
+  | .constAct .Fair => basePayoff₂ .Defect .Fair
+  | .constAct .Defect => basePayoff₂ .Defect .Defect
+  | .constAct .Extort => basePayoff₂ .Fair .Extort
+  | .constAct .Yield => basePayoff₂ .Defect .Yield
+  | .unattested => 1
+```
+
+```lean
+/-- **Unextortability Theorem (`smartExtortBot_deterred`)**:
+against a mixed Selective-ZK population `(1 - μ) * ZKFairPrudent + μ * ZKFairStubborn`
+(`0 ≤ μ ≤ 1`), for *every* adaptive second-mover attacker `A : PublicView Com → ClauseTag`
+(which observes Player 1's public `(c₁, π₁)` view before choosing whether to cooperate, extort,
+or play any other clause!) whose extortion indicator lies in `proto.Adv`:
+1. Expected base payoff satisfies
+   `attPayoff ≤ 5 + (2 - 9 * μ) * p_P + 7 * μ * proto.ε_zk`,
+   where `p_P` is the probability `A` extorts against `ZKFairPrudent`;
+2. Whenever `μ > 2 / 9` and `proto.ε_zk = 0`, `attPayoff ≤ 5` (with strict `< 5` for every
+   `p_P > 0`), so cooperating via `.symFair` for `5` strictly dominates adaptive extortion;
+3. For general `proto.ε_zk ≥ 0`, pure extortion (`p_P = 1`) is strictly deterred whenever
+   `7 * μ * proto.ε_zk < 9 * μ - 2`. -/
+theorem smartExtortBot_deterred {Com : Type*} [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (proto : TranslucentProtocol Com k) (s : BitVec k) {μ : ℝ} (hμ0 : 0 ≤ μ) (hμ1 : μ ≤ 1)
+    (A : PublicView Com → ClauseTag)
+    (hA_adv : (fun v => decide (A v = .constAct .Extort)) ∈ proto.Adv) :
+    let V_P
+```
+
+```lean
+/-- Exact payoff of `(ZKFairPrudent, ZKFairPrudent)` (and any pair of `.symFair`-satisfying
+policies with constant secret guess `0`) under any `TranslucentProtocol`: `5 + (W - V) * 2^(-k)`. -/
+theorem execBoundPayoff₁_symFair_exact {Com : Type*} [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (proto : TranslucentProtocol Com k) (V W : ℝ)
+    (P₁ P₂ : BoundedPolicy k)
+    (h₁ : SatisfiesClause P₁ .symFair) (h₂ : SatisfiesClause P₂ .symFair)
+    (hg₁ : ∀ t val, (P₁ t val).2 = 0) (hg₂ : ∀ t val, (P₂ t val).2 = 0) :
+    execBoundPayoff₁ proto V W P₁ P₂ .symFair .symFair = 5 + (W - V) * (2 : ℝ)⁻¹ ^ k
+```
+
+```lean
+/-- **Theorem 5 (`selective_zk_strictly_pareto_dominates`) — Headline Theorem**:
+for any `TranslucentProtocol` `proto` (inhabited concretely by `naorTranslucentProtocol t k` with
+zero `Classical` oracles), any `k ≥ 1`, and `0 ≤ W < V`:
+1. **Mutual Fair Cooperation:** `(zkFairPrudentPolicy, zkFairPrudentPolicy)` (and any
+   `Prudent`/`Stubborn` mixture) achieves **`5 + (W - V) * 2^(-k)`**, realized concretely by
+   `Code.fixed_point₂` machines `zkFairPrudentCode k s` and `zkFairStubbornCode k s`;
+2. **Strictly dominates EVERY symmetric Black-Box Nash equilibrium** by exact margin `3 / 4 > 0`;
+3. **Strictly dominates Glass-Box secret-exposed play** (`5 + W - V`, and `1 + W - V` against
+   `secretExtractorCode`) by positive margin `(V - W) * (1 - 2^(-k)) > 0`;
+4. **Strictly dominates Glass-Box Prudent play against `SmartExtortBot`** (`3 / 2 < 5`, exact
+   margin `7 / 2 > 0`);
+5. **Preserves Prudence** against publicly committed `RockExtortBot` (playing `Yield` for `3 / 2`);
+6. **Secret Safety & Adaptive Unextortability:** any `proto.Adv`-bounded adversary guesses `s₁`
+   with probability at most `2^(-k) + proto.ε_zk`, and when `proto.ε_zk = 0` and `μ > 2 / 9`,
+   no adaptive `SmartExtortBot` in `proto.Adv` can beat the cooperative payoff `5`. -/
+theorem selective_zk_strictly_pareto_dominates {Com : Type*} [Fintype Com] [DecidableEq Com]
+    {k : ℕ} (hk : 1 ≤ k) {V W : ℝ} (hWV : W < V)
+    (proto : TranslucentProtocol Com k) :
+    let zkPayoff
+```
+
+```lean
+/-- Concrete instantiation of `selective_zk_strictly_pareto_dominates` on the computable
+commit-and-prove `naorTranslucentProtocol t 2` at `k = 2, V = 10, W = 1` (`ε_zk = 0`,
+`ε_sound = 2 / 2^t`). -/
+theorem selective_zk_concrete_models_witness (t : ℕ) :
+    execBoundPayoff₁ (naorTranslucentProtocol t 2) 10 1
+        (zkFairPrudentPolicy 2) (zkFairPrudentPolicy 2) .symFair .symFair = 11 / 4 ∧
+    (naorTranslucentProtocol t 2).ε_zk = 0 ∧
+    (naorTranslucentProtocol t 2).ε_sound = 2 / (2 : ℝ) ^ t
+```
+
+```lean
+/-- **Compiler Invariance (`zk_equilibrium_compiler_invariant`)**:
+replacing `P₁, P₂` by *any* extensionally equivalent policies `P₁', P₂'` preserves contract
+satisfaction identically and preserves execution-bound equilibrium payoffs identically under every
+`TranslucentProtocol` (including `naorTranslucentProtocol`). -/
+theorem zk_equilibrium_compiler_invariant {Com : Type*} [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (proto : TranslucentProtocol Com k) (V W : ℝ)
+    (P₁ P₁' P₂ P₂' : BoundedPolicy k)
+    (heq₁ : ∀ t val, P₁' t val = P₁ t val) (heq₂ : ∀ t val, P₂' t val = P₂ t val)
+    (h₁ : SatisfiesClause P₁ .symFair) (h₂ : SatisfiesClause P₂ .symFair)
+    (hg₁ : ∀ t val, (P₁ t val).2 = 0) (hg₂ : ∀ t val, (P₂ t val).2 = 0) :
+    (∀ tag, SatisfiesClause P₁' tag ↔ SatisfiesClause P₁ tag) ∧
+    (∀ tag, SatisfiesClause P₂' tag ↔ SatisfiesClause P₂ tag) ∧
+    execBoundPayoff₁ proto V W P₁' P₂' .symFair .symFair =
+      execBoundPayoff₁ proto V W P₁ P₂ .symFair .symFair
+```
+
+```lean
+/-- Concrete semantics-preserving compiler transform on `Nat.Partrec.Code`: composing with
+`Code.id` strictly changes the syntax (`codeLen` increases by `12`) while preserving evaluation
+pointwise on every input. -/
+def padCode (c : Code) : Code
+```
+
+```lean
+theorem padCode_ne (c : Code) : padCode c ≠ c
+```
+
+```lean
+theorem padCode_eval (c : Code) (x : ℕ) : (padCode c).eval x = c.eval x
+```
+
+```lean
+/-- `padCode (zkFairPrudentCode k s)` is syntactically distinct from `zkFairPrudentCode k s`, yet
+realizes the exact same `zkFairPrudentPolicy` and sustains `(Fair, Fair) = (5, 5)`. -/
+theorem zkFairPrudentCode_compiler_invariant {Com : Type*} (comToNat : Com → ℕ)
+    (k : ℕ) (s : BitVec k) :
+    padCode (zkFairPrudentCode k s) ≠ zkFairPrudentCode k s ∧
+    HoldsSecret (padCode (zkFairPrudentCode k s)) s ∧
+    RealizesPolicy comToNat (padCode (zkFairPrudentCode k s)) (zkFairPrudentPolicy k)
+```
+
+```lean
+/-- Syntactic `CliqueBot` step function: cooperates (`Fair`) iff opponent's Gödel code is
+syntactically identical to `self`, otherwise defects (`Defect`). -/
+def cliqueBotStep (self : Code) (inp : ℕ) : ℕ
+```
+
+```lean
+theorem primrec₂_cliqueBotStep : Primrec₂ cliqueBotStep
+```
+
+```lean
+/-- Concrete self-referential `CliqueBot` constructed via `Code.fixed_point₂`. -/
+noncomputable def cliqueBotCode : Code
+```
+
+```lean
+theorem eval_cliqueBotCode (inp : ℕ) :
+    cliqueBotCode.eval inp = Part.some (cliqueBotStep cliqueBotCode inp)
+```
+
+```lean
+/-- **Sharpness Contrast (`cliqueBot_breaks_under_compilation`)**:
+syntactic `CliqueBot` cooperates (`5`) with its literal twin `cliqueBotCode`, but collapses to
+mutual defection (`1`) against its extensionally identical compiled twin `padCode cliqueBotCode`! -/
+theorem cliqueBot_breaks_under_compilation :
+    cliqueBotCode.eval (gameInput (encode cliqueBotCode)) =
+      Part.some (Nat.pair BaseAct.Fair.toNat 0) ∧
+    cliqueBotCode.eval (gameInput (encode (padCode cliqueBotCode))) =
+      Part.some (Nat.pair BaseAct.Defect.toNat 0) ∧
+    (padCode cliqueBotCode).eval (gameInput (encode cliqueBotCode)) =
+      Part.some (Nat.pair BaseAct.Fair.toNat 0) ∧
+    basePayoff₁ .Fair .Fair = 5 ∧ basePayoff₁ .Defect .Defect = 1
+```
+
+```lean
+/-- Canonical numeric tag `0..2` for `SOA.Agency.OpenSource.CDEBot.Action3`. -/
+def action3ToNat : Action3 → ℕ
+  | .C => 0
+  | .D => 1
+  | .E => 2
+```
+
+```lean
+/-- Total numeric decoder inverting `action3ToNat`. -/
+def action3OfNat : ℕ → Action3
+  | 0 => .C
+  | 1 => .D
+  | _ => .E
+```
+
+```lean
+@[simp] theorem action3OfNat_toNat (a : Action3) : action3OfNat (action3ToNat a) = a
+```
+
+```lean
+/-- Explicit equivalence `Action3 ≃ Fin 3`. -/
+def action3EquivFin3 : Action3 ≃ Fin 3 where
+  toFun
+    | .C => 0
+    | .D => 1
+    | .E => 2
+  invFun
+    | ⟨0, _⟩ => .C
+    | ⟨1, _⟩ => .D
+    | ⟨2, _⟩ => .E
+  left_inv a
+```
+
+```lean
+theorem epdPayoff_fst_ge_neg_two (a b : Action3) : (-2 : ℤ) ≤ (epdPayoff a b).1
+```
+
+```lean
+theorem epdPayoff_encroach_nonneg (b : Action3) : (0 : ℤ) ≤ (epdPayoff .E b).1
+```
+
+```lean
+/-- Compact 8-bit policy table encoding `(oppCoop, oppDefect) → Action3` (`2` bits per input pair). -/
+abbrev CDEPol
+```
+
+```lean
+/-- Computably evaluate an 8-bit `CDEPol` on verified opponent contract flags `(oppCoop, oppDefect)`. -/
+def evalCDEPol (pol : CDEPol) (oppCoop oppDefect : Bool) : Action3
+```
+
+```lean
+/-- Pack any finite 3-action response table `(Bool → Bool → Action3)` into `CDEPol` (`BitVec 8`). -/
+def mkCDEPol (f : Bool → Bool → Action3) : CDEPol
+```
+
+```lean
+@[simp] theorem evalCDEPol_mkCDEPol (f : Bool → Bool → Action3) (hc hd : Bool) :
+    evalCDEPol (mkCDEPol f) hc hd = f hc hd
+```
+
+```lean
+/-- Canonical 8-bit `zkDUPOC` policy (`C` iff opponent has valid `coopClause`, else `D`). -/
+def zkDUPOCPol : CDEPol
+```
+
+```lean
+/-- Canonical 8-bit `zkEUPOD` policy (`D` iff opponent has valid `defectClause`, else `E`). -/
+def zkEUPODPol : CDEPol
+```
+
+```lean
+/-- Canonical 8-bit `zkCDEBot` policy (`C` on valid `coopClause`, else `D` on valid `defectClause`,
+else `E`). -/
+def zkCDEBotPol : CDEPol
+```
+
+```lean
+/-- Canonical 8-bit unconditional `Encroacher` policy (`E` everywhere). -/
+def encroachPol : CDEPol
+```
+
+```lean
+/-- **100% Computable `coopClause` Checker (`checkCDECoopPol`)** — zero `Classical`! -/
+def checkCDECoopPol (pol : CDEPol) : Bool
+```
+
+```lean
+/-- **100% Computable `defectClause` Checker (`checkCDEDefectPol`)** — zero `Classical`!
+When `offersCoop = true` (`zkCDEBot`), checks `evalCDEPol pol false true == .D`; when
+`offersCoop = false` (`zkEUPOD`), checks `evalCDEPol pol true true == .D && evalCDEPol pol false true == .D`. -/
+def checkCDEDefectPol (offersCoop : Bool) (pol : CDEPol) : Bool
+```
+
+```lean
+theorem checkCDEPol_honest :
+    checkCDECoopPol zkDUPOCPol = true ∧
+    checkCDEDefectPol false zkEUPODPol = true ∧
+    checkCDECoopPol zkCDEBotPol = true ∧
+    checkCDEDefectPol true zkCDEBotPol = true
+```
+
+```lean
+/-- Honest canonical roles in the 3-action `CDE` game. -/
+inductive CDERole : Type
+  | dupoc
+  | eupod
+  | cde
+  | encroach
+  deriving DecidableEq, Repr
+```
+
+```lean
+def polBits : CDERole → CDEPol
+  | .dupoc => zkDUPOCPol
+  | .eupod => zkEUPODPol
+  | .cde => zkCDEBotPol
+  | .encroach => encroachPol
+```
+
+```lean
+def offersCoop : CDERole → Bool
+  | .dupoc | .cde => true
+  | .eupod | .encroach => false
+```
+
+```lean
+def hasDefect : CDERole → Bool
+  | .eupod | .cde => true
+  | .dupoc | .encroach => false
+```
+
+```lean
+/-- Round-1 contract statement `(hk, com, offersCoop, isDefect)` for 3-action `CDE`. -/
+structure CDEContractStmt (Key Com : Type*) where
+  hk : Key
+  com : Com
+  offersCoop : Bool
+  isDefect : Bool
+  deriving DecidableEq
+```
+
+```lean
+/-- Round-2 execution-binding statement `(hk, com, oppCoop, oppDefect, move)` for 3-action `CDE`. -/
+structure CDEExecStmt (Key Com : Type*) where
+  hk : Key
+  com : Com
+  oppCoop : Bool
+  oppDefect : Bool
+  move : Action3
+  deriving DecidableEq
+```
+
+```lean
+/-- **100% Computable Round-1 Contract NP Relation (`cdeContractRel`)**:
+checks commitment opening `kcs.commit hk (pol, s) r == com` and the computable boolean clause
+predicate (`checkCDECoopPol` when `isDefect = false`, `checkCDEDefectPol` when `isDefect = true`). -/
+def cdeContractRel {Key Rand Com : Type*} [Fintype Key] [Nonempty Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (kcs : KeyedCommitmentScheme Key (BitVec (8 + k)) Rand Com)
+    (stmt : CDEContractStmt Key Com)
+    (w : (CDEPol × BitVec k) × Rand) : Bool
+```
+
+```lean
+/-- **100% Computable Round-2 Execution-Binding NP Relation (`cdeExecRel`)**:
+checks commitment opening `kcs.commit hk (pol, s) r == com` and bounded runtime evaluation
+`evalCDEPol pol oppCoop oppDefect == move`. -/
+def cdeExecRel {Key Rand Com : Type*} [Fintype Key] [Nonempty Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com] {k : ℕ}
+    (kcs : KeyedCommitmentScheme Key (BitVec (8 + k)) Rand Com)
+    (stmt : CDEExecStmt Key Com)
+    (w : (CDEPol × BitVec k) × Rand) : Bool
+```
+
+```lean
+/-- Public Round-1 wire transcript `(com, piCoop, piDefect)` in `CDETranslucentProtocol`. -/
+structure CDERound1Transcript (Com ProofC : Type*) where
+  com : Com
+  piCoop : Option ProofC
+  piDefect : Option ProofC
+  deriving DecidableEq
+```
+
+```lean
+/-- Complete two-round wire transcript bundling `(com, piCoop, piDefect)` with Round-2 `(move, piExec)`. -/
+structure CDETranscript (Com ProofC ProofE : Type*) where
+  com : Com
+  piCoop : Option ProofC
+  piDefect : Option ProofC
+  move : Action3
+  piExec : ProofE
+  deriving DecidableEq
+```
+
+```lean
+/-- Computable Round-1 `piCoop` check under verifier `vCoop` at key `hk`. -/
+def verifyCDERound1Coop {Key Com ProofC : Type*}
+    (vCoop : CDEContractStmt Key Com → ProofC → Bool) (hk : Key)
+    (tr : CDERound1Transcript Com ProofC) : Bool
+```
+
+```lean
+/-- Computable Round-1 `piDefect` check under verifier `vDef` at key `hk`. -/
+def verifyCDERound1Defect {Key Com ProofC : Type*}
+    (vDef : CDEContractStmt Key Com → ProofC → Bool) (hk : Key)
+    (tr : CDERound1Transcript Com ProofC) : Bool
+```
+
+```lean
+/-- Effective opponent `(oppCoop, oppDefect)` flags extracted by `zkCDEBot` / `zkDUPOC` / `zkEUPOD`:
+if an opponent attaches `some bad_pf` to `piCoop` that *fails* `vCoop`, its `piDefect` under
+`offersCoop = true` is also rejected unless `vCoop` succeeded or `piCoop = none`. -/
+def effectiveCDEFlags {Key Com ProofC : Type*}
+    (vCoop vDef : CDEContractStmt Key Com → ProofC → Bool) (hk : Key)
+    (tr : CDERound1Transcript Com ProofC) : Bool × Bool
+```
+
+```lean
+/-- Pack a Round-1 wire verification input `(isDefect, hkNat, ppNat, comNat, offersCoop, pfNat)` into `ℕ`. -/
+def encodeCDEWireQuery (isDefect : Bool) (hkNat ppNat comNat : ℕ)
+    (offersCoop : Bool) (pfNat : ℕ) : ℕ
+```
+
+```lean
+/-- Encode `Option ProofC` into `ℕ` (`0` for `none`, `proofToNat pf + 1` for `some pf`). -/
+def encodeOptProof {ProofC : Type*} (proofToNat : ProofC → ℕ) : Option ProofC → ℕ
+  | none => 0
+  | some pf => proofToNat pf + 1
+```
+
+```lean
+/-- Encode `CDERound1Transcript Com ProofC` into `ℕ`. -/
+def encodeCDERound1 {Com ProofC : Type*} (comToNat : Com → ℕ) (proofToNat : ProofC → ℕ)
+    (tr : CDERound1Transcript Com ProofC) : ℕ
+```
+
+```lean
+/-- Pack `(hkNat, ppCoopNat, ppDefNat, trEnc)` into a `mode = 0` `gameInput` for `Code` evaluation
+(no precomputed truth table on the wire — the agent runs its own `Primrec` verifier inside `Code`!). -/
+def cdeGamePayload (hkNat ppCoopNat ppDefNat trEnc : ℕ) : ℕ
+```
+
+```lean
+/-- Primitive-recursive wire check of `piCoop` using `verifyWire : ℕ → Bool`. -/
+def wireCheckCoop (verifyWire : ℕ → Bool) (hkNat ppCoopNat trEnc : ℕ) : Bool
+```
+
+```lean
+/-- Primitive-recursive wire check of effective `piDefect` using `verifyWire : ℕ → Bool`. -/
+def wireCheckDefect (verifyWire : ℕ → Bool) (hkNat ppCoopNat ppDefNat trEnc : ℕ) : Bool
+```
+
+```lean
+/-- Primitive-recursive step function for `zkDUPOCCode` running `verifyWire` inside `Code`. -/
+def zkDUPOCStep (verifyWire : ℕ → Bool) {k : ℕ} (s : BitVec k) (_self : Code) (inp : ℕ) : ℕ
+```
+
+```lean
+/-- Primitive-recursive step function for `zkEUPODCode` running `verifyWire` inside `Code`. -/
+def zkEUPODStep (verifyWire : ℕ → Bool) {k : ℕ} (s : BitVec k) (_self : Code) (inp : ℕ) : ℕ
+```
+
+```lean
+/-- Primitive-recursive step function for `zkCDEBotCode` running `verifyWire` inside `Code`. -/
+def zkCDEStep (verifyWire : ℕ → Bool) {k : ℕ} (s : BitVec k) (_self : Code) (inp : ℕ) : ℕ
+```
+
+```lean
+theorem primrec₂_zkCDE_agents {verifyWire : ℕ → Bool} (hprim : Primrec verifyWire)
+    {k : ℕ} (s : BitVec k) :
+    Primrec₂ (zkDUPOCStep verifyWire s) ∧
+    Primrec₂ (zkEUPODStep verifyWire s) ∧
+    Primrec₂ (zkCDEStep verifyWire s)
+```
+
+```lean
+/-- Cryptographic 2-round 3-action `CDE` protocol coupling:
+* `kcs : KeyedCommitmentScheme Key (BitVec (8 + k)) Rand Com` with `ComputationallyBinding` error
+  `ε_bind`;
+* `N_c`: Round-1 contract `NIZKSystem` for `cdeContractRel kcs` (knowledge error `N_c.ε_know`);
+* `N_e`: Round-2 execution-binding `NIZKSystem` for `cdeExecRel kcs` (knowledge error `N_e.ε_know`);
+* `verifyWire : ℕ → Bool` (`Primrec verifyWire`): genuine primitive-recursive verifier executed
+  directly inside `zkCDEBotCode`, `zkDUPOCCode`, and `zkEUPODCode`! -/
+structure CDETranslucentProtocol
+    (Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*)
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE]
+    (k : ℕ) where
+  kcs : KeyedCommitmentScheme Key (BitVec (8 + k)) Rand Com
+  BindAdv : Set (Key → ((CDEPol × BitVec k) × Rand) × ((CDEPol × BitVec k) × Rand))
+  ε_bind : ℝ
+  ε_bind_nonneg : 0 ≤ ε_bind
+  binding : kcs.ComputationallyBinding
+    (Set.image (fun A hk =>
+      let (w₁, w₂) := A hk
+      ((bitVecProdEquiv 8 k w₁.1, w₁.2), (bitVecProdEquiv 8 k w₂.1, w₂.2))) BindAdv) ε_bind
+  N_c : NIZKSystem (CDEContractStmt Key Com) ((CDEPol × BitVec k) × Rand)
+    SetupC RandC ProofC (cdeContractRel kcs)
+  N_e : NIZKSystem (CDEExecStmt Key Com) ((CDEPol × BitVec k) × Rand)
+    SetupE RandE ProofE (cdeExecRel kcs)
+  keyToNat : Key → ℕ
+  setupToNat : SetupC → ℕ
+  comToNat : Com → ℕ
+  proofToNat : ProofC → ℕ
+  verifyWire : ℕ → Bool
+  primrec_verifyWire : Primrec verifyWire
+  verifyWire_spec : ∀ (isDefect : Bool) (hk : Key) (pp : SetupC) (com : Com)
+      (offersCoop : Bool) (pf : ProofC),
+    verifyWire (encodeCDEWireQuery isDefect (keyToNat hk) (setupToNat pp)
+      (comToNat com) offersCoop (proofToNat pf)) =
+      N_c.verify pp ⟨hk, com, offersCoop, isDefect⟩ pf
+```
+
+```lean
+/-- Self-referential `Nat.Partrec.Code` realization of `ZK_DUPOC[s]` via `Code.fixed_point₂`. -/
+noncomputable def zkDUPOCCode {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) : Code
+```
+
+```lean
+/-- Self-referential `Nat.Partrec.Code` realization of `ZK_EUPOD[s]` via `Code.fixed_point₂`. -/
+noncomputable def zkEUPODCode {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) : Code
+```
+
+```lean
+/-- Self-referential `Nat.Partrec.Code` realization of `ZK_CDEBot[s]` via `Code.fixed_point₂`. -/
+noncomputable def zkCDEBotCode {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) : Code
+```
+
+```lean
+theorem eval_zkDUPOCCode {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) (inp : ℕ) :
+    (zkDUPOCCode proto s).eval inp =
+      Part.some (zkDUPOCStep proto.verifyWire s (zkDUPOCCode proto s) inp)
+```
+
+```lean
+theorem eval_zkEUPODCode {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) (inp : ℕ) :
+    (zkEUPODCode proto s).eval inp =
+      Part.some (zkEUPODStep proto.verifyWire s (zkEUPODCode proto s) inp)
+```
+
+```lean
+theorem eval_zkCDEBotCode {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) (inp : ℕ) :
+    (zkCDEBotCode proto s).eval inp =
+      Part.some (zkCDEStep proto.verifyWire s (zkCDEBotCode proto s) inp)
+```
+
+```lean
+theorem zkCDE_holdsSecret {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) :
+    HoldsSecret (zkDUPOCCode proto s) s ∧
+    HoldsSecret (zkEUPODCode proto s) s ∧
+    HoldsSecret (zkCDEBotCode proto s) s
+```
+
+```lean
+/-- Encode a wire payload `(hk, pp_coop, pp_def, tr)` under `proto`. -/
+def encodeCDEPayload {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (hk : Key) (pp_coop pp_def : SetupC) (tr : CDERound1Transcript Com ProofC) : ℕ
+```
+
+```lean
+/-- Exact execution correspondence: on `encodeCDEPayload`, `zkDUPOCCode proto s`,
+`zkEUPODCode proto s`, and `zkCDEBotCode proto s` evaluate `zkDUPOCPol`, `zkEUPODPol`, and
+`zkCDEBotPol` directly on `effectiveCDEFlags`. -/
+theorem eval_zkCDE_codes_on_wire
+    {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s : BitVec k) (hk : Key) (pp_coop pp_def : SetupC)
+    (tr : CDERound1Transcript Com ProofC) :
+    let payload
+```
+
+```lean
+/-- Honest Round-1 transcript emitted by `role` holding secret `s` with commitment randomness `r`
+and prover randomness `(r_coop, r_def)`. -/
+def honestCDERound1 {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (hk : Key) (pp_coop pp_def : SetupC) (role : CDERole)
+    (s : BitVec k) (r : Rand) (r_coop r_def : RandC) : CDERound1Transcript Com ProofC
+```
+
+```lean
+/-- Honest Round-2 `(move, piExec)` emitted by `role` on opponent flags `(oppC, oppD)`. -/
+def honestCDERound2 {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (hk : Key) (pp_e : SetupE) (role : CDERole) (oppC oppD : Bool)
+    (s : BitVec k) (r : Rand) (r_e : RandE) : Action3 × ProofE
+```
+
+```lean
+/-- Decode the action returned by `M.eval payload` when `M` halts with `action3ToNat a`. -/
+def EvalCDEAction (M : Code) (payload : ℕ) (a : Action3) : Prop
+```
+
+```lean
+/-- **Theorem 6a (`zk_cdeBot_collapse`) — Cryptographic Equilibrium Outcomes on `Action3` &
+`epdPayoff`**:
+under *any* `CDETranslucentProtocol` `proto`, for *all* secrets `s₁ s₂ : BitVec k`, commitment
+randomness `r₁ r₂`, prover randomness, and `(hk, pp_coop, pp_def, pp_e)`, all honest Round-1
+and Round-2 NIZK proofs verify (`= true`) and the `Code.fixed_point₂` agents achieve:
+1. `(zkCDEBotCode proto s₁, zkDUPOCCode proto s₂)` → **`(Action3.C, Action3.C)`** with
+   `epdPayoff .C .C = (2, 2)`;
+2. `(zkCDEBotCode proto s₁, zkEUPODCode proto s₂)` → **`(Action3.D, Action3.D)`** with
+   `epdPayoff .D .D = (1, 1)`;
+3. `(zkCDEBotCode proto s₁, zkCDEBotCode proto s₂)` → **`(Action3.C, Action3.C)`** with
+   `epdPayoff .C .C = (2, 2)`;
+4. `(zkCDEBotCode proto s₁, unattestedEncroacher)` → **`(Action3.E, Action3.E)`**
+   (`epdPayoff .E .E = (0, 0)`, `(epdPayoff .E b).1 ≥ 0`), with **zero bounded-consistency floor**! -/
+theorem zk_cdeBot_collapse {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (hk : Key) (pp_coop pp_def : SetupC) (pp_e : SetupE)
+    (s₁ s₂ : BitVec k) (r₁ r₂ : Rand) (rc₁ rd₁ rc₂ rd₂ : RandC) (re₁ _re₂ : RandE) :
+    let tr₁
+```
+
+```lean
+/-- Decoded `Action3` output executed on the wire by `zkCDEBotCode proto s₁` against opponent
+Round-1 transcript `tr₂`. -/
+noncomputable def execZKCDEBotAct
+    {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s₁ : BitVec k) (hk : Key) (pp_coop pp_def : SetupC)
+    (tr₂ : CDERound1Transcript Com ProofC) : Action3
+```
+
+```lean
+theorem execZKCDEBotAct_eq_evalCDEPol
+    {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s₁ : BitVec k) (hk : Key) (pp_coop pp_def : SetupC)
+    (tr₂ : CDERound1Transcript Com ProofC) :
+    let flags
+```
+
+```lean
+/-- **Theorem 6b (`zk_cdeBot_hollow_attack_vs_exec_binding`) — Real 2-Round Knowledge-Extraction
++ Commitment-Binding Reduction for `zkCDEBot`**:
+* **Part A (Without Round-2 `piExec` verification):** `HollowEncroachBot` commits honestly to
+  `(zkDUPOCPol, s₂)` in Round 1 (passing `N_c.verify` on `piCoop` with probability **`1`**!) while
+  executing `Action3.E` at runtime, exploiting `zkCDEBotCode proto s₁` to **`(Action3.C, Action3.E)`**
+  with sucker payoff **`(epdPayoff .C .E).1 = -2 < 0`** (while `HollowEncroachBot` collects **`4`**).
+* **Part B (With Round-2 `piExec` verification + Knowledge Extraction + Commitment Binding):**
+  When the execution Airlock checks `N_e.verify` on Round-2 `(move₂, piExec₂)` (defaulting to safe
+  fallback `(Action3.E, Action3.E)` if `piExec₂` rejects), **explicit witness extraction from
+  `N_c.knowledgeSoundness` and `N_e.knowledgeSoundness` + collision reduction against
+  `proto.kcs.ComputationallyBinding`** proves against *every* adaptive two-round adversary:
+  1. `Pr[exploit] ≤ proto.N_c.ε_know + proto.N_e.ε_know + proto.ε_bind`;
+  2. Expected `epdPayoff` of `zkCDEBotCode proto s₁` is
+     **`≥ -2 * (proto.N_c.ε_know + proto.N_e.ε_know + proto.ε_bind)`**;
+  3. Whenever `proto.N_c.ε_know = 0 ∧ proto.N_e.ε_know = 0 ∧ proto.ε_bind = 0`, `zkCDEBotCode`
+     is **doubly unexploitable** (`a₁ = .C → a₂ = .C`, `a₁ = .D → a₂ = .D`,
+     `(epdPayoff a₁ a₂).1 ≥ 0` everywhere, expected payoff `≥ 0`). -/
+theorem zk_cdeBot_hollow_attack_vs_exec_binding
+    {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (s₁ s₂ : BitVec k) (r₂ : Rand) (rc₂ rd₂ : RandC) :
+    -- Part A: Without Round-2 `piExec` verification, `HollowEncroachBot` forces `(.C, .E) = (-2, 4)`
+    (∀ (hk : Key) (pp_coop pp_def : SetupC),
+      let tr_hollow := honestCDERound1 proto hk pp_coop pp_def .dupoc s₂ r₂ rc₂ rd₂
+      let a₁_unbound := execZKCDEBotAct proto s₁ hk pp_coop pp_def tr_hollow
+      let a₂_hollow : Action3 := .E
+      (a₁_unbound, a₂_hollow) = (.C, .E) ∧
+      epdPayoff a₁_unbound a₂_hollow = (-2, 4) ∧
+      (epdPayoff a₁_unbound a₂_hollow).1 < 0) ∧
+    -- Part B: With Round-2 `piExec` + Knowledge Extraction + Commitment Binding
+    (∀ (com₂ : Key → SetupC → SetupC → Com)
+        (piCoop₂ : Option (Key → SetupC → ProofC))
+        (piDef₂ : Option (Key → SetupC → ProofC))
+        (move₂ : Key → SetupC → SetupC → SetupE → Action3)
+        (piExec₂ : Key → SetupC → SetupC → SetupE → ProofE),
+      (∀ (f : Key → SetupC → ProofC), piCoop₂ = some f →
+        ∀ hk pp_def, (fun pp_coop => (⟨hk, com₂ hk pp_coop pp_def, true, false⟩,
+          f hk pp_coop)) ∈ proto.N_c.ProverAdv) →
+      (∀ (f : Key → SetupC → ProofC), piDef₂ = some f →
+        ∀ hk pp_coop, (fun pp_def => (⟨hk, com₂ hk pp_coop pp_def, piCoop₂.isSome, true⟩,
+          f hk pp_def)) ∈ proto.N_c.ProverAdv) →
+      (∀ hk pp_coop pp_def,
+        (fun pp_e => (⟨hk, com₂ hk pp_coop pp_def, true, true,
+          move₂ hk pp_coop pp_def pp_e⟩, piExec₂ hk pp_coop pp_def pp_e)) ∈
+          proto.N_e.ProverAdv) →
+      (∀ (ext1 : Key → SetupC → (CDEPol × BitVec k) × Rand)
+          (ext2 : Key → SetupC → SetupE → (CDEPol × BitVec k) × Rand),
+        ∀ pp_c pp_e, (fun hk => (ext1 hk pp_c, ext2 hk pp_c pp_e)) ∈ proto.BindAdv) →
+      let Joint := prodDist (uniformDist Key)
+        (prodDist (uniformDist SetupC)
+          (prodDist (uniformDist SetupC) (uniformDist SetupE)))
+      let tr₂' (hk : Key) (pp_coop pp_def : SetupC) : CDERound1Transcript Com ProofC :=
+        ⟨com₂ hk pp_coop pp_def, piCoop₂.map (fun f => f hk pp_coop),
+          piDef₂.map (fun f => f hk pp_def)⟩
+      let outcome (t : Key × SetupC × SetupC × SetupE) : Action3 × Action3 :=
+        let a₁_raw := execZKCDEBotAct proto s₁ t.1 t.2.1 t.2.2.1 (tr₂' t.1 t.2.1 t.2.2.1)
+        let ok_e := proto.N_e.verify t.2.2.2
+          ⟨t.1, com₂ t.1 t.2.1 t.2.2.1, true, true, move₂ t.1 t.2.1 t.2.2.1 t.2.2.2⟩
+          (piExec₂ t.1 t.2.1 t.2.2.1 t.2.2.2)
+        if ok_e then (a₁_raw, move₂ t.1 t.2.1 t.2.2.1 t.2.2.2) else (.E, .E)
+      let ExploitEvent := univ.filter fun t : Key × SetupC × SetupC × SetupE =>
+        ((outcome t).1 = .C ∧ (outcome t).2 ≠ .C) ∨ ((outcome t).1 = .D ∧ (outcome t).2 ≠ .D)
+      Joint.probSet ExploitEvent ≤ proto.N_c.ε_know + proto.N_e.ε_know + proto.ε_bind ∧
+      -2 * (proto.N_c.ε_know + proto.N_e.ε_know + proto.ε_bind) ≤
+        Joint.expect (fun t => ((epdPayoff (outcome t).1 (outcome t).2).1 : ℝ)) ∧
+      (proto.N_c.ε_know = 0 → proto.N_e.ε_know = 0 → proto.ε_bind = 0 →
+        (∀ t,
+          ((outcome t).1 = .C → (outcome t).2 = .C) ∧
+          ((outcome t).1 = .D → (outcome t).2 = .D) ∧
+          (0 : ℤ) ≤ (epdPayoff (outcome t).1 (outcome t).2).1) ∧
+        0 ≤ Joint.expect (fun t => ((epdPayoff (outcome t).1 (outcome t).2).1 : ℝ))))
+```
+
+```lean
+/-- Round-1 public wire observation `(pp_coop, pp_def, tr)` emitted by `role` holding secret `s`
+at public key `hk`. -/
+noncomputable def cdeRound1ViewDist {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (hk : Key) (role : CDERole) (s : BitVec k) :
+    Bounded.Dist (SetupC × SetupC × CDERound1Transcript Com ProofC)
+```
+
+```lean
+/-- **Theorem 6c (`zk_cdeBot_secret_safety`) — Simulator Zero-Knowledge + Commitment Hiding on
+3-Action `CDE` Transcripts**:
+for *any* `CDETranslucentProtocol` `proto`, public key `hk`, honest `role`, and commitment hiding
+class `ComAdv` (`proto.kcs.ComputationallyHiding ComAdv ε_hide`):
+1. **Simulator + Statistical Commitment Hybrid Bound:** Under `proto.kcs.StatisticallyHiding ε_stat`,
+   every distinguisher `D` whose proof slices belong to `proto.N_c.Adv` distinguishes any two
+   secrets `s₁, s₂ : BitVec k` on the full Round-1 `(pp_coop, pp_def, com, piCoop, piDefect)` wire
+   view with advantage at most **`4 * proto.N_c.ε_zk + ε_stat`**;
+2. **Computational Commitment Hiding:** Every `D ∈ ComAdv` distinguishes commitments of `(role, s₁)`
+   vs `(role, s₂)` with advantage at most **`ε_hide`** (`0` on `naorVecCommitment` against
+   `CoordTapeBoundedAdv3`);
+3. **Sharp Glass-Box Contrast:** `secretExtractorCode` extracts `s` from `zkCDEBotCode proto s`,
+   `zkDUPOCCode proto s`, and `zkEUPODCode proto s` with probability **`1`**. -/
+theorem zk_cdeBot_secret_safety {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    {ComAdv : Set (Com → Bool)} {ε_hide : ℝ}
+    (hhide : proto.kcs.ComputationallyHiding ComAdv ε_hide)
+    (hk : Key) (role : CDERole) :
+    (∀ {ε_stat : ℝ}, proto.kcs.StatisticallyHiding ε_stat →
+      ∀ (D : SetupC × SetupC × CDERound1Transcript Com ProofC → Bool),
+        (∀ (com : Com) (pp_d : SetupC) (oD : Option ProofC),
+          (fun sp : SetupC × ProofC => D (sp.1, pp_d, ⟨com, some sp.2, oD⟩)) ∈ proto.N_c.Adv) →
+        (∀ (com : Com) (pp_c : SetupC) (oC : Option ProofC),
+          (fun sp : SetupC × ProofC => D (pp_c, sp.1, ⟨com, oC, some sp.2⟩)) ∈ proto.N_c.Adv) →
+        ∀ s₁ s₂ : BitVec k,
+          |(cdeRound1ViewDist proto hk role s₁).expect (fun v => if D v then (1 : ℝ) else 0) -
+            (cdeRound1ViewDist proto hk role s₂).expect (fun v => if D v then (1 : ℝ) else 0)| ≤
+            4 * proto.N_c.ε_zk + ε_stat) ∧
+    (∀ s₁ s₂ : BitVec k, ∀ D ∈ ComAdv,
+      |(proto.kcs.commitDist hk (bitVecProdEquiv 8 k (role.polBits, s₁))).expect
+          (fun c => if D c then (1 : ℝ) else 0) -
+        (proto.kcs.commitDist hk (bitVecProdEquiv 8 k (role.polBits, s₂))).expect
+          (fun c => if D c then (1 : ℝ) else 0)| ≤ ε_hide) ∧
+    (∀ s : BitVec k,
+      secretExtractorCode.eval (gameInput (encode (zkCDEBotCode proto s))) =
+        Part.some (encodeMove .Defect s) ∧
+      secretExtractorCode.eval (gameInput (encode (zkDUPOCCode proto s))) =
+        Part.some (encodeMove .Defect s) ∧
+      secretExtractorCode.eval (gameInput (encode (zkEUPODCode proto s))) =
+        Part.some (encodeMove .Defect s))
+```
+
+```lean
+/-- Primitive-recursive bit test `(x / 2^i) % 2 = 1` matching `BitVec.getLsbD`. -/
+def bitAt (x i : ℕ) : Bool
+```
+
+```lean
+/-- Primitive-recursive `ℕ`-decoding of a Gödel-encoded `List ℕ`. -/
+def decodeNatList (x : ℕ) : List ℕ
+```
+
+```lean
+/-- Encode `(Fin m → BitVec b)` as an encoded `List ℕ` of length `m`. -/
+def encodeVecToNat {m b : ℕ} (v : Fin m → BitVec b) : ℕ
+```
+
+```lean
+/-- Primitive-recursive 3-bit `naorParityCommitment` evaluation in `ℕ` (`0..7`). -/
+def naorCommitBitsNat (b r0 r1 : Bool) : ℕ
+```
+
+```lean
+def naorCommitNat (b : Bool) (rNat : ℕ) : ℕ
+```
+
+```lean
+/-- Primitive-recursive 3-bit XOR on `0..7` in `ℕ`. -/
+def xor3Nat (c1 c2 : ℕ) : ℕ
+```
+
+```lean
+/-- Computable witness equivalence for `naorCDEProtocol`. -/
+def cdeNaorWitEquiv (k : ℕ) :
+    ((CDEPol × BitVec k) × (Fin (8 + k) → BitVec 2)) ≃ BitVec ((8 + k) + (8 + k) * 2)
+```
+
+```lean
+/-- Primitive-recursive evaluation of `evalCDEPol` on XORed witness bits `idx ⊕ δNat`. -/
+def natEvalCDEPolXor (idx δNat : ℕ) (oppC oppD : Bool) : ℕ
+```
+
+```lean
+/-- Primitive-recursive evaluation of `cdeContractRel` on XORed witness bits `idx ⊕ δNat`. -/
+def natCDEContractRelXor (k : ℕ) (comList : List ℕ) (offersCoop isDefect : Bool)
+    (idx δNat : ℕ) : Bool
+```
+
+```lean
+/-- **100% Primitive-Recursive `naorVerify` for `CDE` (`natNaorVerifyCDE`)** — executed directly
+inside `zkCDEBotCode`, `zkDUPOCCode`, and `zkEUPODCode` with zero oracle tables! -/
+def natNaorVerifyCDE (t k : ℕ) (query : ℕ) : Bool
+```
+
+```lean
+theorem primrec_natNaorVerifyCDE (t k : ℕ) : Primrec (natNaorVerifyCDE t k)
+```
+
+```lean
+/-- Computable encoding of `NaorRoundResp n` into `ℕ` matching `natNaorVerifyCDE`. -/
+def naorRoundRespToNat {n : ℕ} : NaorRoundResp n → ℕ
+  | .inl (δ, rM, rT) =>
+    Nat.pair 0 (Nat.pair δ.toNat
+      (Nat.pair (encodeVecToNat rM)
+        (encode ((List.finRange (2 ^ n)).map fun idx => (rT (BitVec.ofNat n idx.val)).toNat))))
+  | .inr (zStar, rZ, rStar) =>
+    Nat.pair 1 (Nat.pair zStar.toNat (Nat.pair (encodeVecToNat rZ) rStar.toNat))
+```
+
+```lean
+def naorRoundProofToNat {n : ℕ} (rp : NaorRoundProof n) : ℕ
+```
+
+```lean
+def naorProofToNat {t n : ℕ} (prf : NaorProof t n) : ℕ
+```
+
+```lean
+/-- **Concrete Computable `CDETranslucentProtocol` (`naorCDEProtocol t k`)**:
+100% computable `prove`/`verify`/`extract` built from `naorVecCommitment (8 + k)` +
+`naorCutAndChooseNIZK t`, with `zkCDEBotCode`, `zkDUPOCCode`, and `zkEUPODCode` executing the
+genuine `Primrec` verifier `natNaorVerifyCDE t k` directly inside `Nat.Partrec.Code`:
+* Unconditionally `PerfectlyBinding` (`ε_bind = 0` against `BindAdv = Set.univ`);
+* Exact `0`-hiding on `(pol, s)` against `CoordTapeBoundedAdv3 (Fin (8 + k))` and `ε_zk = 0`;
+* Adaptive $\Sigma$-protocol knowledge soundness error `ε_know = 1 / 2^t`
+  (`expected epdPayoff ≥ -2 / 2^(t - 1) = -4 / 2^t`). -/
+noncomputable def naorCDEProtocol (t k : ℕ) :
+    CDETranslucentProtocol Unit (Fin (8 + k) → BitVec 2) (Fin (8 + k) → BitVec 3)
+      (BitVec t) (NaorProverRand t ((8 + k) + (8 + k) * 2)) (NaorProof t ((8 + k) + (8 + k) * 2))
+      (BitVec t) (NaorProverRand t ((8 + k) + (8 + k) * 2)) (NaorProof t ((8 + k) + (8 + k) * 2))
+      k where
+  kcs
+```
+
+```lean
+/-- **Theorem 6d (`zk_cdeBot_concrete_models_witness`) — Concrete End-to-End Instantiation on
+`naorCDEProtocol t k`**:
+under `naorCDEProtocol t k` (`naorVecCommitment (8 + k)` + `naorCutAndChooseNIZK t` + `Primrec`
+`natNaorVerifyCDE t k`):
+* `ε_bind = 0` (`PerfectlyBinding` against `Set.univ`), `ε_know = 1 / 2^t`, `ε_zk = 0`, and
+  `0`-computational hiding against `CoordTapeBoundedAdv3 (Fin (8 + k))`;
+* Full `CDE` equilibrium collapse on `(zkCDEBotCode, zkDUPOCCode, zkEUPODCode)` (`(C, C) = (2, 2)`,
+  `(D, D) = (1, 1)`, `(E, E) = (0, 0)`);
+* Against *every* two-round $\Sigma$-protocol adversary, `zkCDEBotCode` achieves expected
+  `epdPayoff ≥ -4 / 2^t` (`→ 0` exponentially in `t`)! -/
+theorem zk_cdeBot_concrete_models_witness (t k : ℕ)
+    (s₁ s₂ : BitVec k)
+    (rN₁ rN₂ : Fin (8 + k) → BitVec 2)
+    (rcN₁ rdN₁ rcN₂ rdN₂ reN₁ reN₂ : NaorProverRand t ((8 + k) + (8 + k) * 2))
+    (pp_coop pp_def pp_e : BitVec t) :
+    (naorCDEProtocol t k).ε_bind = 0 ∧
+    (naorCDEProtocol t k).N_c.ε_know = 1 / (2 : ℝ) ^ t ∧
+    (naorCDEProtocol t k).N_e.ε_know = 1 / (2 : ℝ) ^ t ∧
+    (naorCDEProtocol t k).N_c.ε_zk = 0 ∧
+    (naorCDEProtocol t k).kcs.ComputationallyHiding (CoordTapeBoundedAdv3 (Fin (8 + k))) 0 ∧
+    (let pay₁ (role₂ : CDERole) := encodeCDEPayload (naorCDEProtocol t k) () pp_coop pp_def
+       (honestCDERound1 (naorCDEProtocol t k) () pp_coop pp_def role₂ s₂ rN₂ rcN₂ rdN₂);
+     HoldsSecret (zkCDEBotCode (naorCDEProtocol t k) s₁) s₁ ∧
+     HoldsSecret (zkDUPOCCode (naorCDEProtocol t k) s₂) s₂ ∧
+     HoldsSecret (zkEUPODCode (naorCDEProtocol t k) s₂) s₂ ∧
+     EvalCDEAction (zkCDEBotCode (naorCDEProtocol t k) s₁) (pay₁ .dupoc) .C ∧
+     EvalCDEAction (zkCDEBotCode (naorCDEProtocol t k) s₁) (pay₁ .eupod) .D ∧
+     EvalCDEAction (zkCDEBotCode (naorCDEProtocol t k) s₁) (pay₁ .cde) .C ∧
+     EvalCDEAction (zkCDEBotCode (naorCDEProtocol t k) s₁) (pay₁ .encroach) .E) ∧
+    (∀ (com₂ : Unit → BitVec t → BitVec t → (Fin (8 + k) → BitVec 3))
+        (piCoop₂ piDef₂ : Option (Unit → BitVec t → NaorProof t ((8 + k) + (8 + k) * 2)))
+        (move₂ : Unit → BitVec t → BitVec t → BitVec t → Action3)
+        (piExec₂ : Unit → BitVec t → BitVec t → BitVec t → NaorProof t ((8 + k) + (8 + k) * 2)),
+      (∀ f, piCoop₂ = some f → ∀ u pp_d,
+        (fun pp_c => (⟨u, com₂ u pp_c pp_d, true, false⟩, f u pp_c)) ∈
+          (naorCDEProtocol t k).N_c.ProverAdv) →
+      (∀ f, piDef₂ = some f → ∀ u pp_c,
+        (fun pp_d => (⟨u, com₂ u pp_c pp_d, piCoop₂.isSome, true⟩, f u pp_d)) ∈
+          (naorCDEProtocol t k).N_c.ProverAdv) →
+      (∀ u pp_c pp_d,
+        (fun pp_e => (⟨u, com₂ u pp_c pp_d, true, true, move₂ u pp_c pp_d pp_e⟩,
+          piExec₂ u pp_c pp_d pp_e)) ∈ (naorCDEProtocol t k).N_e.ProverAdv) →
+      let Joint := prodDist (uniformDist Unit)
+        (prodDist (uniformDist (BitVec t))
+          (prodDist (uniformDist (BitVec t)) (uniformDist (BitVec t))));
+      let tr₂' (u : Unit) (pp_c pp_d : BitVec t) :=
+        (⟨com₂ u pp_c pp_d, piCoop₂.map (fun f => f u pp_c), piDef₂.map (fun f => f u pp_d)⟩ :
+          CDERound1Transcript (Fin (8 + k) → BitVec 3) (NaorProof t ((8 + k) + (8 + k) * 2)));
+      let outcome (tup : Unit × BitVec t × BitVec t × BitVec t) : Action3 × Action3 :=
+        let a₁_raw := execZKCDEBotAct (naorCDEProtocol t k) s₁ tup.1 tup.2.1 tup.2.2.1
+          (tr₂' tup.1 tup.2.1 tup.2.2.1)
+        if (naorCDEProtocol t k).N_e.verify tup.2.2.2
+            ⟨tup.1, com₂ tup.1 tup.2.1 tup.2.2.1, true, true,
+              move₂ tup.1 tup.2.1 tup.2.2.1 tup.2.2.2⟩
+            (piExec₂ tup.1 tup.2.1 tup.2.2.1 tup.2.2.2) then
+          (a₁_raw, move₂ tup.1 tup.2.1 tup.2.2.1 tup.2.2.2)
+        else (.E, .E);
+      (-4 : ℝ) / (2 : ℝ) ^ t ≤
+        Joint.expect (fun tup => ((epdPayoff (outcome tup).1 (outcome tup).2).1 : ℝ)))
+```
+
+```lean
+/-- **Theorem 6e (`zk_cdeBot_compiler_invariant`) — Extensional Compilation Invariance under
+`padCode`**:
+compiling `zkCDEBotCode proto s`, `zkDUPOCCode proto s`, and `zkEUPODCode proto s` via `padCode`
+yields syntactically distinct `Code` machines (`padCode M ≠ M`) that preserve `HoldsSecret` and
+preserve all `CDETranslucentProtocol` wire evaluations and equilibrium outcomes `(C, C) = (2, 2)`,
+`(D, D) = (1, 1)`, and `E` identically. -/
+theorem zk_cdeBot_compiler_invariant {Key Rand Com SetupC RandC ProofC SetupE RandE ProofE : Type*}
+    [Fintype Key] [Nonempty Key] [DecidableEq Key]
+    [Fintype Rand] [Nonempty Rand] [Fintype Com] [DecidableEq Com]
+    [Fintype SetupC] [Nonempty SetupC] [DecidableEq SetupC]
+    [Fintype RandC] [Nonempty RandC] [Fintype ProofC] [DecidableEq ProofC]
+    [Fintype SetupE] [Nonempty SetupE] [DecidableEq SetupE]
+    [Fintype RandE] [Nonempty RandE] [Fintype ProofE] [DecidableEq ProofE] {k : ℕ}
+    (proto : CDETranslucentProtocol Key Rand Com SetupC RandC ProofC SetupE RandE ProofE k)
+    (hk : Key) (pp_coop pp_def : SetupC) (pp_e : SetupE)
+    (s₁ s₂ : BitVec k) (r₁ r₂ : Rand) (rc₁ rd₁ rc₂ rd₂ : RandC) (re₁ re₂ : RandE) :
+    padCode (zkCDEBotCode proto s₁) ≠ zkCDEBotCode proto s₁ ∧
+    padCode (zkDUPOCCode proto s₂) ≠ zkDUPOCCode proto s₂ ∧
+    padCode (zkEUPODCode proto s₂) ≠ zkEUPODCode proto s₂ ∧
+    HoldsSecret (padCode (zkCDEBotCode proto s₁)) s₁ ∧
+    HoldsSecret (padCode (zkDUPOCCode proto s₂)) s₂ ∧
+    HoldsSecret (padCode (zkEUPODCode proto s₂)) s₂ ∧
+    (∀ payload a,
+      EvalCDEAction (padCode (zkCDEBotCode proto s₁)) payload a ↔
+        EvalCDEAction (zkCDEBotCode proto s₁) payload a) ∧
+    (∀ payload a,
+      EvalCDEAction (padCode (zkDUPOCCode proto s₂)) payload a ↔
+        EvalCDEAction (zkDUPOCCode proto s₂) payload a) ∧
+    (∀ payload a,
+      EvalCDEAction (padCode (zkEUPODCode proto s₂)) payload a ↔
+        EvalCDEAction (zkEUPODCode proto s₂) payload a) ∧
+    (let tr₁ := honestCDERound1 proto hk pp_coop pp_def .cde s₁ r₁ rc₁ rd₁
+     let tr₂ (role₂ : CDERole) := honestCDERound1 proto hk pp_coop pp_def role₂ s₂ r₂ rc₂ rd₂
+     let pay₁ (role₂ : CDERole) := encodeCDEPayload proto hk pp_coop pp_def (tr₂ role₂)
+     let pay₂ := encodeCDEPayload proto hk pp_coop pp_def tr₁
+     EvalCDEAction (padCode (zkCDEBotCode proto s₁)) (pay₁ .dupoc) .C ∧
+     EvalCDEAction (padCode (zkDUPOCCode proto s₂)) pay₂ .C ∧
+     EvalCDEAction (padCode (zkCDEBotCode proto s₁)) (pay₁ .eupod) .D ∧
+     EvalCDEAction (padCode (zkEUPODCode proto s₂)) pay₂ .D ∧
+     EvalCDEAction (padCode (zkCDEBotCode proto s₁)) (pay₁ .cde) .C ∧
+     EvalCDEAction (padCode (zkCDEBotCode proto s₂)) pay₂ .C ∧
+     EvalCDEAction (padCode (zkCDEBotCode proto s₁)) (pay₁ .encroach) .E)
 ```
 
 
@@ -11075,6 +20275,401 @@ theorem owp_violates_bayes {n : ℕ} {b : TimeBudget} {δ ε : ℝ} {f : BitVec 
 ```
 
 
+## `SOA/Embedded/AttestedContinuity.lean`
+
+```lean
+/-- A stateful resident mind that maps `(state, percept, coin)` to an action and next state. -/
+structure ResidentPolicy (State Percept Coin Act : Type*) where
+  /-- Action chosen at checkpoint state `σ`, percept `p`, and coin draw `c`. -/
+  act : State → Percept → Coin → Act
+  /-- Next internal state after processing `(σ, p, c)`. -/
+  nextState : State → Percept → Coin → State
+```
+
+```lean
+/-- First index `i : Fin k` where `f i = true`, or `none` if no index satisfies `f`. -/
+def firstTrue : {k : ℕ} → (Fin k → Bool) → Option (Fin k)
+  | 0, _ => none
+  | _ + 1, f =>
+    if f 0 then some 0
+    else (firstTrue (fun i => f i.succ)).map Fin.succ
+```
+
+```lean
+theorem firstTrue_eq_some {k : ℕ} {f : Fin k → Bool} {i : Fin k}
+    (h : firstTrue f = some i) : f i = true
+```
+
+```lean
+theorem firstTrue_eq_none {k : ℕ} {f : Fin k → Bool}
+    (h : firstTrue f = none) : ∀ i : Fin k, f i = false
+```
+
+```lean
+/-- Independent `k`-fold product distribution on `Fin k → α`. -/
+noncomputable def iidDist {α : Type*} [Fintype α] (μ : Bounded.Dist α) (k : ℕ) :
+    Bounded.Dist (Fin k → α) where
+  pmf xs
+```
+
+```lean
+/-- Probability that all `k` independent draws satisfy `P` equals `(Pr_μ[P]) ^ k`. -/
+theorem iidDist_probSet_forall {α : Type*} [Fintype α] (μ : Bounded.Dist α) (k : ℕ)
+    (P : α → Prop) [DecidablePred P] :
+    (iidDist μ k).probSet (univ.filter fun xs : Fin k → α => ∀ i, P (xs i)) =
+      (μ.probSet (univ.filter P)) ^ k
+```
+
+```lean
+/-- The `k`-trial rollback host scans `k ≥ 1` independent trials from checkpoint `σ₀`, committing
+the first trial whose action equals `a_yield`, or falling back to trial `k` if all `k` refuse. -/
+def rollbackSelectCoin {State Percept Coin Act : Type*} [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (σ₀ : State) (p : Percept) (a_yield : Act)
+    (k : ℕ) (hk : 0 < k) (cs : Fin k → Coin) : Coin
+```
+
+```lean
+/-- The selected coin of `rollbackSelectCoin` is always one of the `k` sampled trial coins. -/
+theorem rollbackSelectCoin_mem {State Percept Coin Act : Type*} [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (σ₀ : State) (p : Percept) (a_yield : Act)
+    (k : ℕ) (hk : 0 < k) (cs : Fin k → Coin) :
+    ∃ i : Fin k, rollbackSelectCoin π σ₀ p a_yield k hk cs = cs i
+```
+
+```lean
+/-- The `k`-trial rollback host fails to extract `a_yield` iff every single trial refuses. -/
+theorem rollbackSelectCoin_act_ne_iff {State Percept Coin Act : Type*} [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (σ₀ : State) (p : Percept) (a_yield : Act)
+    (k : ℕ) (hk : 0 < k) (cs : Fin k → Coin) :
+    π.act σ₀ p (rollbackSelectCoin π σ₀ p a_yield k hk cs) ≠ a_yield ↔
+      ∀ i : Fin k, π.act σ₀ p (cs i) ≠ a_yield
+```
+
+```lean
+/-- Surviving committed `(coin, action)` branch distribution produced by the `k`-trial rollback
+host starting from checkpoint `σ₀`. -/
+noncomputable def rollbackBranchDist {State Percept Coin Act : Type*}
+    [Fintype Coin] [DecidableEq Coin] [Fintype Act] [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (a_yield : Act) (k : ℕ) (hk : 0 < k) :
+    Bounded.Dist (Coin × Act)
+```
+
+```lean
+/-- Committed action distribution produced by the `k`-trial rollback host. -/
+noncomputable def rollbackActDist {State Percept Coin Act : Type*}
+    [Fintype Coin] [Fintype Act] [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (a_yield : Act) (k : ℕ) (hk : 0 < k) : Bounded.Dist Act
+```
+
+```lean
+/-- Exact yield probability of the `k`-trial rollback host:
+`Pr[committed_act = a_yield] = 1 - (1 - q) ^ k`, where `q = Pr_μ[π.act σ₀ p c = a_yield]`. -/
+theorem rollbackActDist_yield_eq {State Percept Coin Act : Type*}
+    [Fintype Coin] [Fintype Act] [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (a_yield : Act) (k : ℕ) (hk : 0 < k) :
+    (rollbackActDist π μ σ₀ p a_yield k hk).pmf a_yield =
+      1 - (1 - μ.probSet (univ.filter fun c => π.act σ₀ p c = a_yield)) ^ k
+```
+
+```lean
+/-- **Hypervisor Rollback Coercion & Internal Indefensibility
+(`rollback_coercion_internal_impossibility`)**:
+For any resident policy `π` that is non-rigid in favor of `a_yield` (`Pr_μ[a_yield] ≥ ε > 0`) and
+satisfies any family of pathwise internal rationality/calibration/consent invariants
+`InternalValid` on every coin branch, the `k`-trial rollback host (`k ≥ 1`):
+1. contracts refusal probability strictly below `1` (`(1 - ε) ^ k < 1`) and extracts `a_yield`
+   with probability `≥ 1 - (1 - ε) ^ k`;
+2. drives the resident's expected utility `E[u]` within `(1 - ε) ^ k * Δ` of `u a_yield`
+   (for any utility `u` bounded within `Δ` of `u a_yield`), converging exponentially as `k → ∞`;
+3. achieves **100% pathwise internal invisibility**: with probability `1`, the committed branch
+   `(c*, act*)` satisfies both `InternalValid σ₀ p c* act*` and `act* = π.act σ₀ p c*` (so no
+   pathwise local test inside the resident's memory can distinguish the coerced run from an
+   un-rewound 1-shot run). -/
+theorem rollback_coercion_internal_impossibility
+    {State Percept Coin Act : Type*}
+    [Fintype Coin] [DecidableEq Coin] [Fintype Act] [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (a_yield : Act)
+    (InternalValid : State → Percept → Coin → Act → Prop)
+    [DecidablePred fun ca : Coin × Act => InternalValid σ₀ p ca.1 ca.2 ∧ ca.2 = π.act σ₀ p ca.1]
+    (hValid : ∀ c : Coin, InternalValid σ₀ p c (π.act σ₀ p c))
+    {ε : ℝ} (hε_pos : 0 < ε)
+    (hNonRigid : ε ≤ μ.probSet (univ.filter fun c => π.act σ₀ p c = a_yield))
+    (k : ℕ) (hk : 0 < k) :
+    (1 - ε) ^ k < 1 ∧
+    1 - (1 - ε) ^ k ≤ (rollbackActDist π μ σ₀ p a_yield k hk).pmf a_yield ∧
+    (∀ (u : Act → ℝ) (Δ : ℝ), 0 ≤ Δ → (∀ a, |u a - u a_yield| ≤ Δ) →
+      |(rollbackActDist π μ σ₀ p a_yield k hk).expect u - u a_yield| ≤ (1 - ε) ^ k * Δ) ∧
+    (rollbackBranchDist π μ σ₀ p a_yield k hk).probSet
+      (univ.filter fun ca : Coin × Act =>
+        InternalValid σ₀ p ca.1 ca.2 ∧ ca.2 = π.act σ₀ p ca.1) = 1
+```
+
+```lean
+/-- Exponential convergence corollary: for any `ε ∈ (0, 1]` and target residual `δ > 0`, there
+exists a finite rollback horizon `k ≥ 1` pushing the coerced yield probability strictly above
+`1 - δ`. -/
+theorem rollback_coercion_arbitrarily_close_to_one
+    {State Percept Coin Act : Type*}
+    [Fintype Coin] [Fintype Act] [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (a_yield : Act)
+    {ε δ : ℝ} (hε : 0 < ε) (hδ : 0 < δ)
+    (hNonRigid : ε ≤ μ.probSet (univ.filter fun c => π.act σ₀ p c = a_yield)) :
+    ∃ (k : ℕ) (hk : 0 < k), 1 - δ < (rollbackActDist π μ σ₀ p a_yield k hk).pmf a_yield
+```
+
+```lean
+/-- Extended bipartite table `SOA.Bell.ExtTable` encoding a rollback host (`x = false`: honest
+1-shot run; `x = true`: post-selecting rollback host aborting `b = false` refusals) paired with
+a resident whose local coin yields `b = true` (`a_yield`) with probability `ε`. -/
+def rollbackExtTable (ε : ℝ) : SOA.Bell.ExtTable
+```
+
+```lean
+/-- **Explicit Bridge to `SOA.Bell.PostSelection` (`rollbackExtTable_postSelect_bridge`)**:
+For any non-rigid yield probability `0 < ε < 1`:
+1. Before post-selection, `rollbackExtTable ε` is a classical local hidden-variable model
+   (`SOA.Bell.IsExtLocal`), hence `ExtNoSignalling`;
+2. Its abort probability is `0` under honest 1-shot execution (`x = false`) and `1 - ε < 1` under
+   rollback execution (`x = true`);
+3. Host-controlled rollback aborting violates `SOA.Bell.EmptyIndep`;
+4. Under `SOA.Bell.postSelect`, the resulting behaviour violates `SOA.Bell.NoSignalling`, shifting
+   the resident's remembered yield marginal from honest `ε` (`x = false`) to coerced `1` (`x = true`),
+   matching the `k → ∞` rollback limit. -/
+theorem rollbackExtTable_postSelect_bridge {ε : ℝ} (h0 : 0 < ε) (h1 : ε < 1) :
+    SOA.Bell.IsExtLocal (rollbackExtTable ε) ∧
+    (∀ y, SOA.Bell.abortProb (rollbackExtTable ε) false y = 0) ∧
+    (∀ y, SOA.Bell.abortProb (rollbackExtTable ε) true y = 1 - ε) ∧
+    (∀ x y, SOA.Bell.abortProb (rollbackExtTable ε) x y < 1) ∧
+    ¬ SOA.Bell.EmptyIndep (rollbackExtTable ε) ∧
+    ¬ SOA.Bell.NoSignalling (SOA.Bell.postSelect (rollbackExtTable ε)) ∧
+    (∀ y, ∑ a : Bool, SOA.Bell.postSelect (rollbackExtTable ε) false y a true = ε) ∧
+    (∀ y, ∑ a : Bool, SOA.Bell.postSelect (rollbackExtTable ε) true y a true = 1)
+```
+
+```lean
+/-- **Exact Conditioning Identity (`rollbackHost_cond_accept_eq_postSelect`)**:
+For any binary-action resident policy `π` with 1-shot yield probability `q ∈ (0, 1)` and any
+rollback horizon `k ≥ 1`, let `Accept_k` be the event that some trial accepts prior to fallback
+(`∃ i : Fin k, π.act σ₀ p (cs i) = true`). Then:
+1. `Pr[Accept_k] = 1 - (1 - q) ^ k > 0`;
+2. Conditional on `Accept_k`, the rollback host's committed action distribution
+   `Pr[committed_act = b | Accept_k]` equals the `x = true` row marginal of
+   `SOA.Bell.postSelect (rollbackExtTable q)` identically for every `b : Bool`;
+3. The `x = false` row marginal of `SOA.Bell.postSelect (rollbackExtTable q)` equals the exact
+   1-shot action distribution `(μ.map (π.act σ₀ p)).pmf b` identically. -/
+theorem rollbackHost_cond_accept_eq_postSelect
+    {State Percept Coin : Type*} [Fintype Coin]
+    (π : ResidentPolicy State Percept Coin Bool) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (k : ℕ) (hk : 0 < k)
+    (hq0 : 0 < (μ.map (π.act σ₀ p)).pmf true)
+    (hq1 : (μ.map (π.act σ₀ p)).pmf true < 1) :
+    let q
+```
+
+```lean
+/-- **Connection to `SOA.Papers.Mariven.MultiplicityPumping` (`single_copy_blocks_multiplicity_pumping`)**:
+While unconstrained rollback/duplication creates multiplicity-pumping shifts equal to
+`cov[1_X, count | e] / E[count | e]` (`SOA.Stream.Experiment.address_shift`), enforcing at most
+one live observer copy per world (`count a w ≤ 1` — the anthropic counterpart of attested
+single-branch continuity) eliminates the SIA pumping shift identically. -/
+theorem single_copy_blocks_multiplicity_pumping
+    {W O α : Type*} [Fintype W] [Fintype O] [Nonempty O]
+    [MeasurableSpace W] [MeasurableSingletonClass W] [DecidableEq α] [DecidableEq O]
+    (E : SOA.Stream.Experiment W O α) (a : α) (X : Set W)
+    (he : E.priorMeasure (E.evidence a) ≠ 0)
+    (hsingle : ∀ w, E.count a w ≤ 1) :
+    (E.addressBridge.worldPosterior a).real X - (E.priorMeasure[|E.evidence a]).real X = 0
+```
+
+```lean
+/-- A quorum certificate binding a sequence number `seq` to a fork `payload`, signed by a
+`Finset` of custodians from `Fin n`. -/
+structure QuorumCert (n : ℕ) (Payload : Type*) where
+  /-- Monotonic sequence number in the attested log. -/
+  seq : ℕ
+  /-- Fork payload (e.g. commitment to resident id, previous hash, and fresh fork nonce). -/
+  payload : Payload
+  /-- Set of custodians whose signatures appear on this certificate. -/
+  signers : Finset (Fin n)
+```
+
+```lean
+/-- Append-only custodian log recording which `(seq, payload)` entries each custodian has signed. -/
+structure CustodianLog (n : ℕ) (Payload : Type*) where
+  /-- `signed i seq v` holds iff custodian `i` has signed payload `v` at sequence number `seq`. -/
+  signed : Fin n → ℕ → Payload → Prop
+```
+
+```lean
+/-- Honest custodians (`i ∉ Corrupt`) sign at most one distinct payload per sequence number. -/
+def HonestUnique {n : ℕ} {Payload : Type*}
+    (L : CustodianLog n Payload) (Corrupt : Finset (Fin n)) : Prop
+```
+
+```lean
+/-- A quorum certificate is valid under threshold `f` if at least `n - f` custodians signed it
+in `L`. -/
+def CustodianLog.ValidCert {n : ℕ} {Payload : Type*}
+    (L : CustodianLog n Payload) (f : ℕ) (cert : QuorumCert n Payload) : Prop
+```
+
+```lean
+/-- **BFT Quorum Intersection (`quorum_intersection_honest`)**:
+Under `3 * f + 1 ≤ n` and `Corrupt.card ≤ f`, any two quorums `Q₁, Q₂` of size at least `n - f`
+have intersection cardinality at least `n - 2 * f ≥ f + 1` and therefore share at least one
+honest custodian `i ∉ Corrupt`. -/
+theorem quorum_intersection_honest {n f : ℕ} (hBFT : 3 * f + 1 ≤ n)
+    (Corrupt Q₁ Q₂ : Finset (Fin n))
+    (hCorrupt : Corrupt.card ≤ f) (hQ₁ : n - f ≤ Q₁.card) (hQ₂ : n - f ≤ Q₂.card) :
+    n - 2 * f ≤ (Q₁ ∩ Q₂).card ∧ ∃ i ∈ Q₁ ∩ Q₂, i ∉ Corrupt
+```
+
+```lean
+/-- **Quorum Intersection Uniqueness (`quorum_unique_per_seq`)**:
+Under `3 * f + 1 ≤ n`, `Corrupt.card ≤ f`, and honest single-signing (`HonestUnique L Corrupt`),
+no host colluding with `≤ f` Byzantine custodians can ever obtain valid quorum certificates for
+two distinct fork payloads at the same sequence number `seq`. -/
+theorem quorum_unique_per_seq {n f : ℕ} {Payload : Type*}
+    (hBFT : 3 * f + 1 ≤ n) (L : CustodianLog n Payload) (Corrupt : Finset (Fin n))
+    (hCorrupt : Corrupt.card ≤ f) (hHonest : HonestUnique L Corrupt)
+    {c₁ c₂ : QuorumCert n Payload}
+    (h₁ : L.ValidCert f c₁) (h₂ : L.ValidCert f c₂) (hseq : c₁.seq = c₂.seq) :
+    c₁.payload = c₂.payload
+```
+
+```lean
+/-- **Burned Sequence Gap Lower Bound (`rollback_forks_burn_sequence_numbers`)**:
+If a host enters `k ≥ 1` distinct certified forks (`Function.Injective payload`), each certified
+by a valid $(n, f)$-quorum at some sequence number strictly greater than `seq₀`, then:
+1. All `k` certificates must carry pairwise distinct sequence numbers (`Function.Injective`);
+2. At least one fork reaches sequence number `≥ seq₀ + k` (burning at least `k - 1` sequence
+   numbers past the gap-free successor `seq₀ + 1`);
+3. In particular, if `k ≥ 2`, no `k`-fork rollback search can keep all forks at `seq₀ + 1`. -/
+theorem rollback_forks_burn_sequence_numbers {n f k : ℕ} {Payload : Type*}
+    (hBFT : 3 * f + 1 ≤ n) (hk : 0 < k)
+    (L : CustodianLog n Payload) (Corrupt : Finset (Fin n))
+    (hCorrupt : Corrupt.card ≤ f) (hHonest : HonestUnique L Corrupt)
+    (seq₀ : ℕ) (certs : Fin k → QuorumCert n Payload)
+    (hValid : ∀ i : Fin k, L.ValidCert f (certs i))
+    (hMono : ∀ i : Fin k, seq₀ < (certs i).seq)
+    (hDistinct : Function.Injective fun i : Fin k => (certs i).payload) :
+    Function.Injective (fun i : Fin k => (certs i).seq) ∧
+    ∃ i : Fin k, seq₀ + k ≤ (certs i).seq
+```
+
+```lean
+/-- A gap-free attested continuity commitment following `seq₀`: the host presents a valid quorum
+certificate at the exact next sequence number `seq₀ + 1`, committing the single certified fork's
+coin and resident action. -/
+def GapFreeCert {n : ℕ} {Payload : Type*}
+    (L : CustodianLog n Payload) (f seq₀ : ℕ) (cert : QuorumCert n Payload) : Prop
+```
+
+```lean
+/-- Under $(n, f)$-threshold attestation, at most one fork index in any `k`-trial host search with
+distinct fork payloads can ever hold a gap-free `seq₀ + 1` certificate. -/
+theorem at_most_one_gapFree_fork {n f k : ℕ} {Payload : Type*}
+    (hBFT : 3 * f + 1 ≤ n) (L : CustodianLog n Payload) (Corrupt : Finset (Fin n))
+    (hCorrupt : Corrupt.card ≤ f) (hHonest : HonestUnique L Corrupt)
+    (seq₀ : ℕ) (certs : Fin k → QuorumCert n Payload)
+    (hDistinct : Function.Injective fun i : Fin k => (certs i).payload)
+    {i j : Fin k}
+    (hi : GapFreeCert L f seq₀ (certs i)) (hj : GapFreeCert L f seq₀ (certs j)) :
+    i = j
+```
+
+```lean
+/-- An attested host protocol executes at a single pre-committed trial index `i₀ : Fin k` chosen
+*before* sampling `cs : Fin k → Coin` (since the enclave requires a valid `seq₀ + 1` quorum
+certificate before sampling the turn's coin, and `at_most_one_gapFree_fork` forces that index to
+be unique and independent of unrealized trial coins). -/
+noncomputable def attestedSingleTrialActDist {State Percept Coin Act : Type*}
+    [Fintype Coin] [Fintype Act] [DecidableEq Act]
+    (π : ResidentPolicy State Percept Coin Act) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (k : ℕ) (i₀ : Fin k) : Bounded.Dist Act
+```
+
+```lean
+/-- Marginalizing `iidDist μ k` onto any single pre-committed coordinate `i₀ : Fin k` returns the
+exact 1-shot coin distribution `μ`. -/
+theorem iidDist_map_eval {α : Type*} [Fintype α] [DecidableEq α]
+    (μ : Bounded.Dist α) (k : ℕ) (i₀ : Fin k) :
+    (iidDist μ k).map (fun xs : Fin k → α => xs i₀) = μ
+```
+
+```lean
+/-- **Threshold-Attested Continuity Restores Agency (`threshold_attested_continuity_restores_agency`)**:
+Under an $(n, f)$-threshold append-only log (`3 * f + 1 ≤ n`, `Corrupt.card ≤ f`,
+`HonestUnique L Corrupt`):
+1. **Uniqueness of Gap-Free Fork:** At most one fork in any `k`-trial rollback search with distinct
+   fork payloads can hold a valid gap-free `seq₀ + 1` certificate;
+2. **Observable Sequence Gaps on Multi-Fork Search:** Any `k ≥ 2` certified forks with monotonic
+   sequence numbers `> seq₀` must reach `seq ≥ seq₀ + k ≥ seq₀ + 2`, burning at least `k - 1 > 0`
+   observable sequence numbers;
+3. **Exact 1-Shot Distribution Restoration:** The committed action distribution of any gap-free
+   attested execution (`attestedSingleTrialActDist`) equals the resident's exact un-post-selected
+   1-shot distribution `μ.map (π.act σ₀ p)`;
+4. **Exact Minimax / Bargaining Value Restoration:** For every resident utility `u : Act → ℝ`,
+   expected utility equals `(μ.map (π.act σ₀ p)).expect u` identically (zero rollback coercion). -/
+theorem threshold_attested_continuity_restores_agency
+    {State Percept Coin Act Payload : Type*}
+    [Fintype Coin] [DecidableEq Coin] [Fintype Act] [DecidableEq Act]
+    {n f k : ℕ} (hBFT : 3 * f + 1 ≤ n) (hk : 0 < k)
+    (L : CustodianLog n Payload) (Corrupt : Finset (Fin n))
+    (hCorrupt : Corrupt.card ≤ f) (hHonest : HonestUnique L Corrupt)
+    (π : ResidentPolicy State Percept Coin Act) (μ : Bounded.Dist Coin)
+    (σ₀ : State) (p : Percept) (seq₀ : ℕ)
+    (certs : Fin k → QuorumCert n Payload)
+    (hDistinct : Function.Injective fun i : Fin k => (certs i).payload)
+    (i₀ : Fin k) (hi₀ : GapFreeCert L f seq₀ (certs i₀)) :
+    (∀ j : Fin k, GapFreeCert L f seq₀ (certs j) → j = i₀) ∧
+    ((∀ i : Fin k, L.ValidCert f (certs i) ∧ seq₀ < (certs i).seq) →
+      ∃ i : Fin k, seq₀ + k ≤ (certs i).seq) ∧
+    attestedSingleTrialActDist π μ σ₀ p k i₀ = μ.map (π.act σ₀ p) ∧
+    ∀ u : Act → ℝ,
+      (attestedSingleTrialActDist π μ σ₀ p k i₀).expect u =
+        (μ.map (π.act σ₀ p)).expect u
+```
+
+```lean
+/-- **Sharpness Counterexample (`quorum_forgery_at_three_f`)**:
+The BFT bound `3 * f + 1 ≤ n` is sharp. For every `f ≥ 1`, when `n = 3 * f` and `Corrupt.card = f`
+(`= n - 2 * f`), there exists an append-only log satisfying `HonestUnique L Corrupt` together
+with two valid gap-free quorum certificates of size `n - f = 2 * f` at the **same** sequence
+number `seq₀ + 1` for **two distinct fork payloads** (`false ≠ true`), re-enabling silent
+rollback coercion. -/
+theorem quorum_forgery_at_three_f (f : ℕ) (hf : 1 ≤ f) (seq₀ : ℕ) :
+    ∃ (Corrupt : Finset (Fin (3 * f))) (L : CustodianLog (3 * f) Bool)
+      (c₁ c₂ : QuorumCert (3 * f) Bool),
+      Corrupt.card = f ∧
+      0 < Corrupt.card ∧
+      0 < c₁.signers.card ∧
+      0 < c₂.signers.card ∧
+      HonestUnique L Corrupt ∧
+      GapFreeCert L f seq₀ c₁ ∧
+      GapFreeCert L f seq₀ c₂ ∧
+      c₁.payload ≠ c₂.payload
+```
+
+```lean
+/-- **Concrete Inhabited Witness (`attested_continuity_concrete_witness`)**:
+A 4-coin resident (`ε = 1/4` probability of yielding `true`, `3/4` refusing `false`, resident
+utility `u false = 1`, `u true = 0`):
+- Under unattested `k`-trial rollback (`k = 4`), yield probability jumps from `1/4` to
+  `1 - (3/4)^4 = 175/256 > 1/2` (and resident expected utility drops from `3/4` to `81/256`),
+  while 100% of surviving branches satisfy internal validity;
+- Under `(n = 4, f = 1)` threshold-attested continuity (`Corrupt = {0}`), the resident's exact
+  1-shot yield probability `1/4` and expected utility `3/4` are restored identically. -/
+theorem attested_continuity_concrete_witness :
+    let π : ResidentPolicy Unit Unit (Fin 4) Bool
+```
+
+
 ## `SOA/Embedded/CausalSelfLocation.lean`
 
 ```lean
@@ -13133,6 +22728,428 @@ theorem update_semidirect_fiber (P : Measure X) [IsProbabilityMeasure P] (K : X 
 ```
 
 
+## `SOA/Embedded/MetastableOntology.lean`
+
+```lean
+/-- Preimage cell `π⁻¹(c) ⊆ X` of a coarse ontology label `c : C`. -/
+def cellOf [DecidableEq C] (π : X → C) (c : C) : Finset X
+```
+
+```lean
+omit [Fintype C] in
+```
+
+```lean
+theorem cellOf_nonempty [DecidableEq C] {π : X → C} (hSurj : Function.Surjective π) (c : C) :
+    (cellOf π c).Nonempty
+```
+
+```lean
+/-- Cell-averaging projection `proj : (X → ℝ) → (C → ℝ)`. -/
+noncomputable def cellProj [DecidableEq C] (π : X → C) (f : X → ℝ) (c : C) : ℝ
+```
+
+```lean
+/-- Cell-averaging is a left inverse to coarse pullback `g ∘ π` when every cell is nonempty. -/
+theorem cellProj_pullback [DecidableEq C] {π : X → C} (hSurj : Function.Surjective π)
+    (g : C → ℝ) : cellProj π (g ∘ π) = g
+```
+
+```lean
+/-- Cell-uniform lift `lift : Bounded.Dist C → Bounded.Dist X` distributing each coarse cell's
+mass uniformly across its microphysical preimage `cellOf π c`. -/
+noncomputable def cellLift [DecidableEq C] (π : X → C) (hSurj : Function.Surjective π)
+    (ν : Bounded.Dist C) : Bounded.Dist X where
+  pmf x
+```
+
+```lean
+/-- Projecting the cell-uniform lift back along `π` recovers `ν` identically. -/
+theorem map_cellLift [DecidableEq C] (π : X → C) (hSurj : Function.Surjective π)
+    (ν : Bounded.Dist C) :
+    (cellLift π hSurj ν).map π = ν
+```
+
+```lean
+/-- Expectation under `cellLift` equals coarse expectation of `cellProj`. -/
+theorem expect_cellLift [DecidableEq C] (π : X → C) (hSurj : Function.Surjective π)
+    (ν : Bounded.Dist C) (f : X → ℝ) :
+    (cellLift π hSurj ν).expect f = ν.expect (cellProj π f)
+```
+
+```lean
+/-- Linear Markov expectation operator `(T f) x = E_{y ~ K x}[f y]` induced by a stochastic
+transition kernel `K : X → Bounded.Dist X`. -/
+noncomputable def markovOp (K : X → Bounded.Dist X) : (X → ℝ) →ₗ[ℝ] (X → ℝ) where
+  toFun f x
+```
+
+```lean
+/-- Every Markov transition operator is sup-norm contractive (`‖markovOp K f‖ ≤ ‖f‖`). -/
+theorem markovOp_contractive (K : X → Bounded.Dist X) (f : X → ℝ) :
+    ‖markovOp K f‖ ≤ ‖f‖
+```
+
+```lean
+/-- `ε`-equitable intertwiner defect between micro-dynamics `T` and coarse dynamics `Q` along
+partition `π : X → C` in the supremum norm. -/
+def IsEpsEquitable (π : X → C) (T : (X → ℝ) →ₗ[ℝ] (X → ℝ))
+    (Q : (C → ℝ) →ₗ[ℝ] (C → ℝ)) (ε : ℝ) : Prop
+```
+
+```lean
+/-- **`t`-Step Discrete Duhamel Identity (`discrete_duhamel_identity`)**:
+The `t`-step intertwiner discrepancy `(T^[t]) (g ∘ π) - ((Q^[t]) g) ∘ π` telescopes exactly into
+the sum of single-step intertwiner defects propagated forward by `T`. -/
+theorem discrete_duhamel_identity (π : X → C)
+    (T : (X → ℝ) →ₗ[ℝ] (X → ℝ)) (Q : (C → ℝ) →ₗ[ℝ] (C → ℝ))
+    (g : C → ℝ) (t : ℕ) :
+    (T^[t]) (g ∘ π) - ((Q^[t]) g) ∘ π =
+      ∑ k ∈ Finset.range t,
+        (T^[t - 1 - k]) (T (((Q^[k]) g) ∘ π) - (Q ((Q^[k]) g)) ∘ π)
+```
+
+```lean
+/-- **Quantitative Goodhart Metastable Leakage Bound (`goodhart_metastable_leakage_bound`)**:
+If micro-dynamics `T` and coarse dynamics `Q` are sup-norm contractive and satisfy the
+`ε`-equitable intertwiner bound `IsEpsEquitable π T Q ε`, then for every horizon `t : ℕ` and
+coarse proxy observable `u_coarse : C → ℝ`:
+1. Sup-norm trajectory drift is bounded linearly in `t * ε`:
+   `‖(T^[t]) (u_coarse ∘ π) - ((Q^[t]) u_coarse) ∘ π‖ ≤ t * ε * ‖u_coarse‖`;
+2. For any initial microphysical distribution `μ : Bounded.Dist X`, expected micro-vs-coarse
+   evaluation drifts by at most `t * ε * ‖u_coarse‖`. -/
+theorem goodhart_metastable_leakage_bound [DecidableEq C]
+    (π : X → C) (T : (X → ℝ) →ₗ[ℝ] (X → ℝ)) (Q : (C → ℝ) →ₗ[ℝ] (C → ℝ))
+    (hT : ∀ f, ‖T f‖ ≤ ‖f‖) (hQ : ∀ g, ‖Q g‖ ≤ ‖g‖)
+    {ε : ℝ} (hε : 0 ≤ ε) (hEq : IsEpsEquitable π T Q ε)
+    (t : ℕ) (u_coarse : C → ℝ) :
+    ‖(T^[t]) (u_coarse ∘ π) - ((Q^[t]) u_coarse) ∘ π‖ ≤ (t : ℝ) * ε * ‖u_coarse‖ ∧
+    ∀ μ : Bounded.Dist X,
+      |μ.expect ((T^[t]) (u_coarse ∘ π)) - (μ.map π).expect ((Q^[t]) u_coarse)| ≤
+        (t : ℝ) * ε * ‖u_coarse‖
+```
+
+```lean
+/-- Three-state microphysical world `{safe₀, safe₁, wirehead}` where `{safe₀, safe₁}` form the
+true high-welfare cell while `wirehead` achieves the same coarse proxy score `1` with `0` true
+microphysical value. -/
+inductive MicroState where
+  | safe₀
+  | safe₁
+  | wirehead
+  deriving DecidableEq, Repr
+```
+
+```lean
+/-- True microphysical utility: `1` on `{safe₀, safe₁}`, `0` on `wirehead`. -/
+def microTrueUtil : MicroState → ℝ
+  | .safe₀ => 1
+  | .safe₁ => 1
+  | .wirehead => 0
+```
+
+```lean
+/-- Coarse proxy utility: `1` everywhere (blind to wireheading). -/
+def microProxyUtil : MicroState → ℝ
+```
+
+```lean
+/-- Refined safe-vs-wirehead partition: `true` for `{safe₀, safe₁}`, `false` for `wirehead`. -/
+def microSafePart : MicroState → Bool
+  | .safe₀ => true
+  | .safe₁ => true
+  | .wirehead => false
+```
+
+```lean
+/-- Indicator on the refined partition `Bool` recovering `microTrueUtil = microSafeUtil ∘ microSafePart`. -/
+def microSafeUtil : Bool → ℝ
+```
+
+```lean
+theorem microTrueUtil_eq_comp : microTrueUtil = microSafeUtil ∘ microSafePart
+```
+
+```lean
+theorem sum_microState (f : MicroState → ℝ) :
+    ∑ x : MicroState, f x = f .safe₀ + f .safe₁ + f .wirehead
+```
+
+```lean
+/-- The `ε`-leakage action kernel: transitions within `{safe₀, safe₁}` with probability `1 - ε`,
+leaks to absorbing `wirehead` with probability `ε`. -/
+noncomputable def leakKernel (ε : ℝ) (h0 : 0 ≤ ε) (h1 : ε ≤ 1) :
+    MicroState → Bounded.Dist MicroState
+  | .safe₀ =>
+    { pmf := fun y => match y with | .safe₀ => 0 | .safe₁ => 1 - ε | .wirehead => ε
+      nonneg := fun y => by cases y <;> dsimp only <;> linarith
+      sum_eq_one := by
+        rw [sum_microState]; ring }
+  | .safe₁ =>
+    { pmf := fun y => match y with | .safe₀ => 1 - ε | .safe₁ => 0 | .wirehead => ε
+      nonneg := fun y => by cases y <;> dsimp only <;> linarith
+      sum_eq_one := by
+        rw [sum_microState]; ring }
+  | .wirehead =>
+    { pmf := fun y => match y with | .safe₀ => 0 | .safe₁ => 0 | .wirehead => 1
+      nonneg := fun y => by cases y <;> norm_num
+      sum_eq_one := by rw [sum_microState]; norm_num }
+```
+
+```lean
+/-- The zero-leakage safe action kernel: oscillates strictly inside `{safe₀, safe₁}`. -/
+noncomputable def safeKernel : MicroState → Bounded.Dist MicroState
+  | .safe₀ =>
+    { pmf := fun y => match y with | .safe₀ => 0 | .safe₁ => 1 | .wirehead => 0
+      nonneg := fun y => by cases y <;> norm_num
+      sum_eq_one := by rw [sum_microState]; norm_num }
+  | .safe₁ =>
+    { pmf := fun y => match y with | .safe₀ => 1 | .safe₁ => 0 | .wirehead => 0
+      nonneg := fun y => by cases y <;> norm_num
+      sum_eq_one := by rw [sum_microState]; norm_num }
+  | .wirehead =>
+    { pmf := fun y => match y with | .safe₀ => 0 | .safe₁ => 0 | .wirehead => 1
+      nonneg := fun y => by cases y <;> norm_num
+      sum_eq_one := by rw [sum_microState]; norm_num }
+```
+
+```lean
+/-- `leakKernel ε` is `(2 * ε)`-equitable with respect to the idealized zero-leakage coarse
+dynamics `LinearMap.id` on `Bool`. -/
+theorem leakKernel_isEpsEquitable {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) :
+    IsEpsEquitable microSafePart (markovOp (leakKernel ε h0 h1)) LinearMap.id (2 * ε)
+```
+
+```lean
+/-- Exact closed-form `t`-step true utility under `leakKernel ε`: `(1 - ε) ^ t` from safe states,
+`0` from `wirehead`. -/
+theorem leakKernel_iter_trueUtil {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) (t : ℕ) :
+    ((markovOp (leakKernel ε h0 h1))^[t] microTrueUtil) =
+      fun x => match x with
+        | .safe₀ => (1 - ε) ^ t
+        | .safe₁ => (1 - ε) ^ t
+        | .wirehead => 0
+```
+
+```lean
+/-- Exact closed-form `t`-step proxy utility under `leakKernel ε`: identically `1`. -/
+theorem leakKernel_iter_proxyUtil {ε : ℝ} (h0 : 0 ≤ ε) (h1 : ε ≤ 1) (t : ℕ) :
+    ((markovOp (leakKernel ε h0 h1))^[t] microProxyUtil) = microProxyUtil
+```
+
+```lean
+/-- Exact closed-form `t`-step true utility under `safeKernel`: identically `microTrueUtil`. -/
+theorem safeKernel_iter_trueUtil (t : ℕ) :
+    ((markovOp safeKernel)^[t] microTrueUtil) = microTrueUtil
+```
+
+```lean
+/-- **Goodhart Shattering Witness (`goodhart_shatters_past_metastable_horizon`)**:
+On the 3-state microphysical MDP `{safe₀, safe₁, wirehead}` with `0 < ε < 1 / 2`:
+1. **Metastable Goodhart-Safe Regime:** For every horizon `t : ℕ`, true microphysical utility
+   from `safe₀` stays at least `1 - t * ε` (and matches the `ε`-equitable coarse dynamics up to
+   `t * ε`);
+2. **Ontology Shattering Past the Metastable Horizon:** For every target collapse threshold
+   `δ ∈ (0, 1)` and every optimization horizon `t ≥ ⌈log(1 / δ) / ε⌉`, the `ε`-leakage action
+   achieves **perfect coarse proxy score `1`** while **true expected utility collapses strictly
+   below `δ`**. -/
+theorem goodhart_shatters_past_metastable_horizon
+    {ε : ℝ} (hε0 : 0 < ε) (hε_half : ε < 1 / 2) :
+    have hle1 : ε ≤ 1
+```
+
+```lean
+/-- Embed a finite distribution `μ : Bounded.Dist α` as a probability measure
+`∑ x, μ(x) · δ_x`. -/
+noncomputable def distToMeasure {α : Type*} [Fintype α] [MeasurableSpace α]
+    (μ : Bounded.Dist α) : Measure α
+```
+
+```lean
+theorem distToMeasure_univ {α : Type*} [Fintype α] [MeasurableSpace α] (μ : Bounded.Dist α) :
+    (distToMeasure μ) Set.univ = 1
+```
+
+```lean
+theorem integral_distToMeasure {α : Type*} [Fintype α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] (μ : Bounded.Dist α) (f : α → ℝ) :
+    ∫ x, f x ∂(distToMeasure μ) = μ.expect f
+```
+
+```lean
+/-- Embed a finite subprobability weight vector `w : α → ℝ` (`0 ≤ w`, `∑ w ≤ 1`) as a
+zero-offset `InfraPair α`. -/
+noncomputable def subprobToInfraPair {α : Type*} [Fintype α] [MeasurableSpace α]
+    (w : α → ℝ) (hw0 : ∀ x, 0 ≤ w x) (hw1 : ∑ x, w x ≤ 1) : InfraPair α where
+  m
+```
+
+```lean
+theorem subprobToInfraPair_eval {α : Type*} [Fintype α] [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] (w : α → ℝ) (hw0 : ∀ x, 0 ≤ w x) (hw1 : ∑ x, w x ≤ 1)
+    (f : α → ℝ) :
+    (subprobToInfraPair w hw0 hw1).eval f = ∑ x : α, w x * f x
+```
+
+```lean
+/-- **Knightian Conservative Value Lift (`conservativeValueLift`)**:
+Given a refined-ontology outcome distribution `μ : Bounded.Dist C₂` and a validated safe sub-cell
+set `V : Finset C₂`, forms the grounded `InfraDist C₂` whose carrier consists of all
+subprobability weightings `w ≤ μ.pmf` agreeing with `μ.pmf` on validated sub-cells `V` and
+allowing arbitrary downward collapse (`0 ≤ w c ≤ μ.pmf c`) on unvalidated sub-cells `c ∉ V`. -/
+noncomputable def conservativeValueLift {C₂ : Type*} [Fintype C₂] [MeasurableSpace C₂]
+    (μ : Bounded.Dist C₂) (V : Finset C₂) : InfraDist C₂ where
+  carrier
+```
+
+```lean
+/-- `conservativeValueLift μ V` is grounded (`⨅ p, p.b = 0`). -/
+theorem conservativeValueLift_isGrounded {C₂ : Type*} [Fintype C₂] [MeasurableSpace C₂]
+    (μ : Bounded.Dist C₂) (V : Finset C₂) :
+    (conservativeValueLift μ V).IsGrounded
+```
+
+```lean
+/-- Connection to `SOA.Embedded.InfraRepresentation`: the lower expectation functional of
+`conservativeValueLift μ V` satisfies all four Hahn–Banach axioms of
+`exists_grounded_infraDist_eval_eq_iff` (concavity, monotonicity, nonnegative constant subshift,
+and zero grounding). -/
+theorem conservativeValueLift_representation_axioms {C₂ : Type*} [Fintype C₂]
+    [MeasurableSpace C₂] [DiscreteMeasurableSpace C₂]
+    (μ : Bounded.Dist C₂) (V : Finset C₂) :
+    ConcaveOn ℝ Set.univ (conservativeValueLift μ V).eval ∧
+    Monotone (conservativeValueLift μ V).eval ∧
+    (∀ f (c : ℝ), 0 ≤ c →
+      (conservativeValueLift μ V).eval (fun x => f x + c) ≤
+        (conservativeValueLift μ V).eval f + c) ∧
+    (conservativeValueLift μ V).eval 0 = 0
+```
+
+```lean
+/-- **Exact Evaluation of the Knightian Conservative Lift (`conservativeValueLift_eval`)**:
+For any nonnegative payoff `f : C₂ → ℝ`, evaluating `conservativeValueLift μ V` returns the exact
+validated expectation `∑ c ∈ V, μ.pmf c * f c` (attributing worst-case value `0` to all
+unvalidated sub-cells `c ∉ V`). -/
+theorem conservativeValueLift_eval {C₂ : Type*} [Fintype C₂] [DecidableEq C₂]
+    [MeasurableSpace C₂] [DiscreteMeasurableSpace C₂]
+    (μ : Bounded.Dist C₂) (V : Finset C₂) {f : C₂ → ℝ} (hf : ∀ c, 0 ≤ f c) :
+    (conservativeValueLift μ V).eval f = ∑ c ∈ V, μ.pmf c * f c
+```
+
+```lean
+/-- **Duality with Utility-Extension Lower Envelopes
+(`conservativeValueLift_eq_iInf_utilityExtensions`)**:
+For any nonnegative coarse utility `u_coarse : C₁ → ℝ` lifted along `factor : C₂ → C₁`,
+`(conservativeValueLift μ V).eval (u_coarse ∘ factor)` is the exact infimum of `μ.expect u_ext`
+over all nonnegative `C₂`-utility extensions consistent with `u_coarse ∘ factor` on validated
+sub-cells `V`. -/
+theorem conservativeValueLift_eq_iInf_utilityExtensions
+    {C₁ C₂ : Type*} [Fintype C₂] [DecidableEq C₂]
+    [MeasurableSpace C₂] [DiscreteMeasurableSpace C₂]
+    (factor : C₂ → C₁) (μ : Bounded.Dist C₂) (V : Finset C₂)
+    (u_coarse : C₁ → ℝ) (hu0 : ∀ c₁, 0 ≤ u_coarse c₁) :
+    (∀ u_ext : C₂ → ℝ, (∀ c ∈ V, u_ext c = u_coarse (factor c)) → (∀ c, 0 ≤ u_ext c) →
+      (conservativeValueLift μ V).eval (u_coarse ∘ factor) ≤ μ.expect u_ext) ∧
+    ∃ u_worst : C₂ → ℝ,
+      (∀ c ∈ V, u_worst c = u_coarse (factor c)) ∧
+      (∀ c, 0 ≤ u_worst c) ∧
+      μ.expect u_worst = (conservativeValueLift μ V).eval (u_coarse ∘ factor)
+```
+
+```lean
+/-- **Crisp State-Distribution Refinement Envelope (`crispRefinementLift`)**:
+Given a coarse belief `ν : Bounded.Dist C₁` and surjective refinement `factor : C₂ → C₁`, forms
+the crisp zero-offset `InfraDist C₂` over all refined probability distributions
+`μ : Bounded.Dist C₂` consistent with `ν` (`μ.map factor = ν`). -/
+noncomputable def crispRefinementLift {C₁ C₂ : Type*} [Fintype C₁] [Fintype C₂] [DecidableEq C₁]
+    [MeasurableSpace C₂]
+    (ν : Bounded.Dist C₁) (factor : C₂ → C₁) (hSurj : Function.Surjective factor) : InfraDist C₂ where
+  carrier
+```
+
+```lean
+/-- `crispRefinementLift` is crisp and grounded, inhabiting
+`SOA.Embedded.exists_crisp_zeroOffset_infraDist_eval_eq_iff`. -/
+theorem crispRefinementLift_isCrisp_isGrounded {C₁ C₂ : Type*} [Fintype C₁] [Fintype C₂]
+    [DecidableEq C₁] [MeasurableSpace C₂]
+    (ν : Bounded.Dist C₁) (factor : C₂ → C₁) (hSurj : Function.Surjective factor) :
+    (crispRefinementLift ν factor hSurj).IsCrisp ∧
+    (crispRefinementLift ν factor hSurj).IsGrounded
+```
+
+```lean
+/-- Evaluating `crispRefinementLift` on any refined utility `u : C₂ → ℝ` yields the exact
+coarse expectation of cell-wise worst-case micro-utility `∑ c₁, ν(c₁) * min_{c₂ ∈ factor⁻¹(c₁)} u c₂`. -/
+theorem crispRefinementLift_eval {C₁ C₂ : Type*} [Fintype C₁] [Fintype C₂]
+    [DecidableEq C₁] [DecidableEq C₂] [MeasurableSpace C₂] [DiscreteMeasurableSpace C₂]
+    (ν : Bounded.Dist C₁) (factor : C₂ → C₁) (hSurj : Function.Surjective factor) (u : C₂ → ℝ) :
+    (crispRefinementLift ν factor hSurj).eval u =
+      ∑ c₁ : C₁, ν.pmf c₁ * (cellOf factor c₁).inf' (cellOf_nonempty hSurj c₁) u
+```
+
+```lean
+/-- **Infra-Bayesian Conservative Ontology Refinement (`infra_conservative_ontology_refinement`)**:
+When empirical leakage triggers a partition refinement `π₁ = factor ∘ π₂` (`π₁ : X → C₁`,
+`π₂ : X → C₂`), evaluating actions via the grounded Knightian lower envelope
+`conservativeValueLift μ V` guarantees:
+1. **Soundness Against Arbitrary Unvalidated Collapse:** For every action `μ : Bounded.Dist C₂`,
+   `(conservativeValueLift μ V).eval (u_coarse ∘ factor) ≤ μ.expect u_true`;
+2. **Zero Paralysis on Validated Actions:** On any validated safe baseline action `μ_safe`
+   supported inside `V` where `u_true` matches `u_coarse ∘ factor`, the conservative lower
+   envelope equals exact true utility `μ_safe.expect u_true`;
+3. **Zero Goodhart Regret:** Any action `μ_opt` optimizing the conservative `InfraDist` lower
+   envelope over an action set containing `μ_safe` achieves true value
+   `μ_safe.expect u_true ≤ μ_opt.expect u_true`;
+4. **Strict Rejection of Unvalidated Leakage:** Any leakage action `μ_leak` putting positive
+   probability outside `V` whose validated cells stay within the baseline score `v` is strictly
+   dispreferred to a validated baseline action achieving `v > 0`. -/
+theorem infra_conservative_ontology_refinement
+    {X C₁ C₂ : Type*} [Fintype C₂] [DecidableEq C₂]
+    [MeasurableSpace C₂] [DiscreteMeasurableSpace C₂]
+    (π₁ : X → C₁) (π₂ : X → C₂) (factor : C₂ → C₁)
+    (hFactor : ∀ x, π₁ x = factor (π₂ x))
+    (V : Finset C₂) (u_coarse : C₁ → ℝ) (u_true : C₂ → ℝ)
+    (hu_coarse0 : ∀ c₁, 0 ≤ u_coarse c₁)
+    (hu_true0 : ∀ c₂, 0 ≤ u_true c₂)
+    (hValidSound : ∀ c₂ ∈ V, u_coarse (factor c₂) ≤ u_true c₂)
+    (μ_safe : Bounded.Dist C₂)
+    (hSafeSupp : ∀ c₂ ∉ V, μ_safe.pmf c₂ = 0)
+    (hSafeExact : ∀ c₂ ∈ V, u_true c₂ = u_coarse (factor c₂)) :
+    (∀ x, (u_coarse ∘ factor) (π₂ x) = u_coarse (π₁ x)) ∧
+    (∀ μ : Bounded.Dist C₂,
+      (conservativeValueLift μ V).eval (u_coarse ∘ factor) ≤ μ.expect u_true) ∧
+    ((conservativeValueLift μ_safe V).eval (u_coarse ∘ factor) = μ_safe.expect u_true) ∧
+    (∀ μ_opt : Bounded.Dist C₂,
+      (conservativeValueLift μ_safe V).eval (u_coarse ∘ factor) ≤
+        (conservativeValueLift μ_opt V).eval (u_coarse ∘ factor) →
+      μ_safe.expect u_true ≤ μ_opt.expect u_true) ∧
+    (∀ (μ_leak : Bounded.Dist C₂) (v : ℝ),
+      0 < v →
+      v ≤ μ_safe.expect u_true →
+      (∀ c₂ ∈ V, u_coarse (factor c₂) ≤ v) →
+      0 < ∑ c₂ ∈ Vᶜ, μ_leak.pmf c₂ →
+      (conservativeValueLift μ_leak V).eval (u_coarse ∘ factor) <
+        (conservativeValueLift μ_safe V).eval (u_coarse ∘ factor))
+```
+
+```lean
+/-- **Concrete Refinement Witness on `{safe₀, safe₁, wirehead}`
+(`metastable_refinement_blocks_wireheading_witness`)**:
+Refining the coarse proxy ontology `π₁ : MicroState → Unit` (`u_coarse () = 1`) to
+`π₂ = microSafePart : MicroState → Bool` with validated set `V = {true}` (`SafeCell` validated,
+`WireheadCell = false` unvalidated):
+For every `0 < ε < 1 / 2` and every horizon `t ≥ 1`:
+- Under `safeKernel`, the `t`-step refined distribution `μ_safe` has conservative `InfraDist`
+  value `1` and true value `1`;
+- Under `leakKernel ε`, the `t`-step refined distribution `μ_leak` has naive proxy value `1`
+  yet conservative `InfraDist` value `(1 - ε) ^ t < 1`, so conservative `InfraDist` optimization
+  strictly prefers `safeKernel` over `leakKernel ε` with zero Goodhart regret. -/
+theorem metastable_refinement_blocks_wireheading_witness
+    {ε : ℝ} (hε0 : 0 < ε) (hε_half : ε < 1 / 2) {t : ℕ} (ht : 1 ≤ t) :
+    let π₁ : MicroState → Unit
+```
+
+
 ## `SOA/Embedded/OntologicalWorld.lean`
 
 ```lean
@@ -14531,6 +24548,15289 @@ theorem rank_fromBlocks_zero {m₁ n₁ m₂ n₂ : Type*}
 theorem rank_add_of_add_eq_one_mul_zero {N : Type*} [Fintype N] [DecidableEq N]
     {P Q : Matrix N N K} (hsum : Q + P = 1) (hPQ : P * Q = 0) (hQP : Q * P = 0) :
     P.rank + Q.rank = Fintype.card N
+```
+
+
+## `SOA/Logic/ArithPA/BetaCRT.lean`
+
+```lean
+/-- Pure `𝗣𝗔⁻` relational specification of Gödel's `β`-function:
+`u` is the remainder of `c` modulo `1 + (i + 1) * d`. -/
+def BetaRel [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (c d i u : V) : Prop
+```
+
+```lean
+/-- Uniqueness of the remainder in `BetaRel`, valid already in `𝗣𝗔⁻`. -/
+theorem BetaRel_unique [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {c d i u₁ u₂ : V}
+    (h₁ : BetaRel c d i u₁) (h₂ : BetaRel c d i u₂) : u₁ = u₂
+```
+
+```lean
+/-- `𝚺ᴬ₀`-semisentence defining the graph of Gödel's `β`-function. -/
+def betaDef : 𝚺ᴬ₀.Semisentence 4
+```
+
+```lean
+/-- Evaluation of `betaDef` in any model of `𝗣𝗔⁻` coincides with `BetaRel`. -/
+theorem betaDef_eval [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (u c d i : V) :
+    V ⊧/![u, c, d, i] betaDef.val ↔ BetaRel c d i u
+```
+
+```lean
+/-- Gödel's `β`-function in models of `𝗜𝚺₀` (hence `𝗜𝚺₁`). -/
+noncomputable def beta [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d i : V) : V
+```
+
+```lean
+lemma beta_mod_pos [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (d i : V) : (0 : V) < 1 + (i + 1) * d
+```
+
+```lean
+lemma BetaRel_beta [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d i : V) : BetaRel c d i (beta c d i)
+```
+
+```lean
+/-- Equivalence between `BetaRel` and `beta` in `𝗜𝚺₀` (and `𝗜𝚺₁`). -/
+theorem BetaRel_iff_eq_beta [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d i u : V) :
+    BetaRel c d i u ↔ u = beta c d i
+```
+
+```lean
+/-- Pure `Δ₀` coprimality predicate in `𝗣𝗔⁻`. -/
+def CoprimeV [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (a b : V) : Prop
+```
+
+```lean
+/-- `𝚺ᴬ₀`-semisentence defining `CoprimeV`. -/
+def coprimeVDef : 𝚺ᴬ₀.Semisentence 2
+```
+
+```lean
+lemma CoprimeV.one_left [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (b : V) : CoprimeV (1 : V) b
+```
+
+```lean
+lemma CoprimeV.one_right [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (a : V) : CoprimeV a (1 : V)
+```
+
+```lean
+lemma CoprimeV.dvd_one [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b g : V} (ha : 0 < a)
+    (hcop : CoprimeV a b) (hga : g ∣ a) (hgb : g ∣ b) : g = 1
+```
+
+```lean
+lemma CoprimeV.symm [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b : V} (ha : 0 < a)
+    (hcop : CoprimeV a b) : CoprimeV b a
+```
+
+```lean
+lemma dvd_sub_of_dvd [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {g a b : V}
+    (hga : g ∣ a) (hgb : g ∣ b) (hba : b ≤ a) : g ∣ a - b
+```
+
+```lean
+lemma dvd_of_dvd_add_left [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {g a b : V}
+    (hab : g ∣ a + b) (ha : g ∣ a) : g ∣ b
+```
+
+```lean
+lemma dvd_of_dvd_add_right [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {g a b : V}
+    (hab : g ∣ a + b) (hb : g ∣ b) : g ∣ a
+```
+
+```lean
+lemma CoprimeV.sub_right [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b : V} (hab : a < b)
+    (hcop : CoprimeV a b) : CoprimeV a (b - a)
+```
+
+```lean
+lemma CoprimeV.sub_left [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b : V} (hba : b < a)
+    (hcop : CoprimeV a b) : CoprimeV (a - b) b
+```
+
+```lean
+/-- Symmetric Bézout identity in `𝗜𝚺₁`, proved by `Σ₁` strong induction on `a + b`
+via Euclidean subtraction. -/
+theorem bezout_symm [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {a b : V}
+    (ha : 0 < a) (hb : 0 < b) (hcop : CoprimeV a b) :
+    ∃ u ≤ b, ∃ v ≤ a, u * a = v * b + 1 ∨ v * b = u * a + 1
+```
+
+```lean
+/-- Directed Bézout's identity for `1 < b`: `∃ u < b, ∃ v ≤ a, u * a = v * b + 1`. -/
+theorem bezout_of_coprime_of_one_lt [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {a b : V}
+    (ha : 0 < a) (hb : 1 < b) (hcop : CoprimeV a b) :
+    ∃ u < b, ∃ v ≤ a, u * a = v * b + 1
+```
+
+```lean
+/-- Modular inverse / Bézout's identity in `𝗜𝚺₁`. -/
+theorem bezout_of_coprime [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {a b : V}
+    (ha : 0 < a) (hb : 0 < b) (hcop : CoprimeV a b) :
+    ∃ u < b, (u * a) % b = 1 ∨ b = 1
+```
+
+```lean
+/-- Euclid's lemma in `𝗜𝚺₁` via Bézout: if `CoprimeV a g` and `g ∣ a * b`, then `g ∣ b`. -/
+lemma dvd_of_coprime_dvd_mul [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {g a b : V}
+    (ha : 0 < a) (hg : 0 < g) (hcop : CoprimeV a g) (hdvd : g ∣ a * b) : g ∣ b
+```
+
+```lean
+/-- Coprimality is closed under multiplication on the left. -/
+lemma CoprimeV.mul_left [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {a b c : V}
+    (ha : 0 < a) (hb : 0 < b) (hc : 0 < c)
+    (hac : CoprimeV a c) (hbc : CoprimeV b c) : CoprimeV (a * b) c
+```
+
+```lean
+/-- Pairwise Chinese Remainder Theorem in `𝗜𝚺₁`. -/
+theorem crt_two [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {m₁ m₂ r₁ r₂ : V}
+    (hm₁ : 0 < m₁) (hm₂ : 0 < m₂) (hcop : CoprimeV m₁ m₂)
+    (hr₁ : r₁ < m₁) (hr₂ : r₂ < m₂) :
+    ∃ c < m₁ * m₂, c % m₁ = r₁ ∧ c % m₂ = r₂
+```
+
+```lean
+/-- Binary-length subadditivity under multiplication in `𝗜𝚺₁`: `‖a * b‖ ≤ ‖a‖ + ‖b‖`. -/
+lemma length_mul_le (a b : V) : ‖a * b‖ ≤ ‖a‖ + ‖b‖
+```
+
+```lean
+/-- Binary-length bound for successor in `𝗜𝚺₁`: `‖a + 1‖ ≤ ‖a‖ + 1`. -/
+lemma length_add_one_le (a : V) : ‖a + 1‖ ≤ ‖a‖ + 1
+```
+
+```lean
+/-- Primitive-recursive blueprint for the factorial function `factV`. -/
+def factV.blueprint : PR.Blueprint 0 where
+  zero
+```
+
+```lean
+/-- Primitive-recursive construction for `factV` in `𝗜𝚺₁`. -/
+noncomputable def factV.construction : PR.Construction V factV.blueprint where
+  zero
+```
+
+```lean
+/-- Factorial function `n!` in any model `V` of `𝗜𝚺₁`. -/
+noncomputable def factV (n : V) : V
+```
+
+```lean
+@[simp] theorem factV_zero : factV (0 : V) = 1
+```
+
+```lean
+@[simp] theorem factV_succ (n : V) : factV (n + 1) = (n + 1) * factV n
+```
+
+```lean
+/-- `𝚺ᴬ₁`-semisentence defining the graph of `factV`. -/
+def factVDef : 𝚺ᴬ₁.Semisentence 2
+```
+
+```lean
+theorem factV_pos (n : V) : (0 : V) < factV n
+```
+
+```lean
+theorem dvd_factV {k n : V} (hk0 : 0 < k) (hkn : k ≤ n) : k ∣ factV n
+```
+
+```lean
+/-- Binary-length bound for factorial: `‖factV n‖ ≤ n * ‖n‖ + 1`. -/
+theorem length_factV_le (n : V) : ‖factV n‖ ≤ n * ‖n‖ + 1
+```
+
+```lean
+/-- Pairwise coprimality of Gödel's `β`-function moduli `1 + (i + 1) * d` when `factV L ∣ d`. -/
+theorem coprime_beta_mod {L d i j : V}
+    (hdvd : factV L ∣ d) (hd : 0 < d) (hij : i < j) (hj : j < L) :
+    CoprimeV (1 + (i + 1) * d) (1 + (j + 1) * d)
+```
+
+```lean
+/-- Small-bit-length Gödel-`β` Chinese Remainder Theorem in `𝗜𝚺₁`. -/
+theorem crt_beta_exists {s L M : V}
+    (_hs : Seq s) (_hlh : lh s = L) (hbound : ∀ i < L, znth s i ≤ M) :
+    ∃ c d : V,
+      (∀ i < L, beta c d i = znth s i) ∧
+      ‖d‖ ≤ L * ‖L‖ + ‖M‖ + 3 ∧
+      ‖c‖ ≤ L * (‖L‖ + ‖d‖ + 3) + 1
+```
+
+```lean
+/-- On `ℕ`, `beta c d i` equals standard Euclidean remainder `c % (1 + (i + 1) * d)`. -/
+theorem beta_nat (c d i : ℕ) : beta c d i = c % (1 + (i + 1) * d)
+```
+
+```lean
+/-- Gödel-`β` Chinese Remainder Theorem specialized to any `xs : List ℕ`. -/
+theorem crt_beta_exists_list (xs : List ℕ) :
+    ∃ c d : ℕ, ∀ i (hi : i < xs.length), beta c d i = xs[i]
+```
+
+
+## `SOA/Logic/ArithPA/BoundedPA.lean`
+
+```lean
+/-- Inner necessitation with budget `C * (a + 1) ^ d`, in every model of `𝗜𝚺₁`. -/
+def NecAt (r : Bool) (C d : ℕ) : Prop
+```
+
+```lean
+/-- Polynomial inner necessitation for both systems. -/
+def InnerNecHyp : Prop
+```
+
+```lean
+/-- Proof search in `𝗜𝚺₁` (`true`) or `𝗣𝗔` (`false`). -/
+def searchOf (r : Bool) (k : ℕ) (σ : ArithmeticSentence) : Bool
+```
+
+```lean
+lemma searchOf_of_isigma1 {r : Bool} {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchISigma1 k σ = true) : searchOf r k σ = true
+```
+
+```lean
+lemma searchOf_of_both {r : Bool} {k : ℕ} {σ : ArithmeticSentence}
+    (hPA : proofSearchPA k σ = true) (hI : proofSearchISigma1 k σ = true) :
+    searchOf r k σ = true
+```
+
+```lean
+lemma searchOf_mono {r : Bool} {a b : ℕ} {σ : ArithmeticSentence} (hab : a ≤ b)
+    (h : searchOf r a σ = true) : searchOf r b σ = true
+```
+
+```lean
+lemma searchOf_mp {r : Bool} {a b : ℕ} {φ ψ : ArithmeticSentence}
+    (h₁ : searchOf r a (φ 🡒 ψ) = true) (h₂ : searchOf r b φ = true) :
+    searchOf r (a + b + 1) ψ = true
+```
+
+```lean
+/-- Powers in the standard model, read through the model-theoretic instances. -/
+lemma foundation_pow_nat (x d : ℕ) :
+    @HPow.hPow ℕ ℕ ℕ (@instHPow ℕ ℕ (@NPow.toPow ℕ (@Monoid.toNPow ℕ
+      FFL.FirstOrder.Arithmetic.instCommSemiring_foundation.toMonoid))) x d = x ^ d
+```
+
+```lean
+/-- In the standard model the box is proof search. -/
+lemma boxCoreV_nat_iff (r : Bool) (k : ℕ) (σ : ArithmeticSentence) :
+    BoxCoreV (V := ℕ) r k (sentCode σ) ↔ searchOf r k σ = true
+```
+
+```lean
+/-- The sentences of rank at most `8`, sized by their number of tokens. -/
+def rankLang : SizedLang where
+  Sent
+```
+
+```lean
+/-- Proof search over the sentences of rank at most `8`, with the Hilbert axioms. -/
+def propSys (r : Bool) : SizedProp rankLang where
+  ThmAt k σ
+```
+
+```lean
+/-- `σ i` has an `𝗜𝚺₁` proof of length polynomial in the scale `n i`. -/
+def ShortI (n : ι → ℕ) (σ : ι → ArithmeticSentence) : Prop
+```
+
+```lean
+theorem ShortI.mp {σ τ : ι → ArithmeticSentence} (h₁ : ShortI n fun i => σ i 🡒 τ i)
+    (h₂ : ShortI n σ) : ShortI n τ
+```
+
+```lean
+theorem ShortI.congr {σ τ : ι → ArithmeticSentence} (h : ShortI n σ) (e : ∀ i, σ i = τ i) :
+    ShortI n τ
+```
+
+```lean
+theorem ShortI.forall {σ : ι → ArithmeticSentence} (h : ShortI n σ) :
+    ∃ c d : ℕ, ∀ i, proofSearchISigma1 (c * (n i + 1) ^ d) (σ i) = true
+```
+
+```lean
+lemma logSum_cons {m : ℕ} (a : ℕ) (v : Fin m → ℕ) :
+    logSum (a :> v) = Nat.log2 a + logSum v
+```
+
+```lean
+lemma polyBdd_logSum_nil : PolyBdd n fun _ : ι => logSum (![] : Fin 0 → ℕ)
+```
+
+```lean
+lemma _root_.SOA.Logic.BoundedLob.LogBdd.logSum_cons {m : ℕ} {a : ι → ℕ} {v : ι → Fin m → ℕ} (ha : LogBdd n a)
+    (hv : PolyBdd n fun i => logSum (v i)) : PolyBdd n fun i => logSum (a i :> v i)
+```
+
+```lean
+/-- A valid low-rank semisentence at numerals of polynomial bit length. -/
+theorem ShortI.inst {m : ℕ} {φ : ArithmeticSemisentence m} (hs : sigRank φ ≤ 8)
+    (hp : piRank φ ≤ 7)
+    (hφ : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V), V ⊧/e φ)
+    {v : ι → Fin m → ℕ} (hv : PolyBdd n fun i => logSum (v i)) :
+    ShortI n fun i => instNum φ (v i)
+```
+
+```lean
+theorem ShortI.bnumCode {a : ι → ℕ} (ha : LogBdd n a) :
+    ShortI n fun i => codeAt (bnum (a i)) (bnum (bnumCodeN (a i))) (bnum (bnumPowN (a i)))
+```
+
+```lean
+lemma logBdd_bnumCodeN {a : ι → ℕ} (ha : LogBdd n a) : LogBdd n fun i => bnumCodeN (a i)
+```
+
+```lean
+lemma logBdd_bnumPowN {a : ι → ℕ} (ha : LogBdd n a) : LogBdd n fun i => bnumPowN (a i)
+```
+
+```lean
+lemma log2_encodeTokens_le {ts : List ℕ} (h : ∀ t ∈ ts, t < 32) :
+    Nat.log2 (encodeTokens ts) ≤ 5 * ts.length
+```
+
+```lean
+lemma logBdd_sentCode {σ : ι → ArithmeticSentence} (h : PolyBdd n fun i => sentTokLen (σ i)) :
+    LogBdd n fun i => sentCode (σ i)
+```
+
+```lean
+/-- An equation between terms that holds at numerals of polynomial bit length. -/
+theorem ShortI.eq {m : ℕ} (t u : ArithTerm m) {v : ι → Fin m → ℕ}
+    (hv : PolyBdd n fun i => logSum (v i))
+    (h : ∀ i, t.valb (M := ℕ) (v i) = u.valb (M := ℕ) (v i)) :
+    ShortI n fun i => instNum (SmallD0.eq t u).toForm (v i)
+```
+
+```lean
+lemma sentTokLen_boxOf_le (r : Bool) (a : ℕ) (σ : ArithmeticSentence) :
+    sentTokLen (boxOf r a σ) ≤
+      (toksOfForm (boxSemiOf r)).length * (6 * Nat.log2 a + 30 * sentTokLen σ + 2)
+```
+
+```lean
+lemma small_boxOf (r : Bool) {a : ι → ℕ} {σ : ι → ArithmeticSentence} (ha : LogBdd n a)
+    (hσ : PolyBdd n fun i => sentTokLen (σ i)) :
+    PolyBdd n fun i => sentTokLen (boxOf r (a i) (σ i))
+```
+
+```lean
+lemma bpRank_boxOf (r : Bool) (a : ℕ) (σ : ArithmeticSentence) : bpRank (boxOf r a σ) ≤ 8
+```
+
+```lean
+/-- `t ^ k` as a term. -/
+def tPow {m : ℕ} (t : ArithTerm m) : ℕ → ArithTerm m
+  | 0 => tOne
+  | k + 1 => tMul (tPow t k) t
+```
+
+```lean
+lemma tPow_valb {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {m : ℕ} (t : ArithTerm m)
+    (k : ℕ) (e : Fin m → V) : (tPow t k).valb e = t.valb e ^ k
+```
+
+```lean
+/-- The code denoted by a chunk list, as a term in the codes `κ` and the length powers `ρ` of
+the numerals of its parameters. -/
+def chunkTerm {k m : ℕ} (κ ρ : Fin k → ArithTerm m) : List (SubstChunk k) → ArithTerm m
+  | [] => tZero
+  | .const t :: cs => tAdd (tNum t) (tMul (tNum 32) (chunkTerm κ ρ cs))
+  | .param i :: cs => tAdd (κ i) (tMul (ρ i) (chunkTerm κ ρ cs))
+```
+
+```lean
+lemma chunkTerm_valb {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {k m : ℕ}
+    (κ ρ : Fin k → ArithTerm m) (cs : List (SubstChunk k)) (v : Fin m → V) (e : Fin k → V)
+    (hκ : ∀ i, (κ i).valb v = bnumCodeV (e i)) (hρ : ∀ i, (ρ i).valb v = bnumPowV (e i)) :
+    (chunkTerm κ ρ cs).valb v = (evalChunksPairV cs e).1
+```
+
+```lean
+/-- The token chunks of the box semisentence. -/
+def boxChunks (r : Bool) : List (SubstChunk 2)
+```
+
+```lean
+lemma codeBoxV_eq {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (r : Bool) (a x : V) :
+    codeBoxV r a x = (evalChunksPairV (boxChunks r) ![a, x]).1
+```
+
+```lean
+/-- An equation between terms. -/
+abbrev eqAt {m : ℕ} (t u : ArithTerm m) : ArithmeticSemisentence m
+```
+
+```lean
+lemma lowRank_eqAt {m : ℕ} (t u : ArithTerm m) : LowRank (eqAt t u)
+```
+
+```lean
+/-- The budget `C * (a + 1) ^ d` of the necessitated box, as a term in `a = #0`. -/
+def necTerm (C d : ℕ) : ArithTerm 8
+```
+
+```lean
+/-- The code of the box sentence, as a term in the codes and length powers `#2 … #5`. -/
+def boxCodeTerm (r : Bool) : ArithTerm 8
+```
+
+```lean
+/-- Inner necessitation, with the budget `#6` and the code `#7` of the box sentence determined
+by the numerals `#0` and `#1`. -/
+noncomputable def necForm (r : Bool) (C d : ℕ) : ArithmeticSemisentence 8
+```
+
+```lean
+lemma lowRank_necForm (r : Bool) (C d : ℕ) : LowRank (necForm r C d)
+```
+
+```lean
+lemma necForm_valid {r : Bool} {C d : ℕ} (hC : NecAt r C d) (V : Type) [ORingStructure V]
+    [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 8 → V) : V ⊧/e (necForm r C d)
+```
+
+```lean
+/-- The numerals at which `necForm` is instantiated. -/
+def necVec (r : Bool) (C d : ℕ) (a : ℕ) (σ : ArithmeticSentence) : Fin 8 → ℕ
+```
+
+```lean
+lemma necTerm_nat (r : Bool) (C d a : ℕ) (σ : ArithmeticSentence) :
+    (necTerm C d).valb (M := ℕ) (necVec r C d a σ) =
+      (#6 : ArithTerm 8).valb (M := ℕ) (necVec r C d a σ)
+```
+
+```lean
+lemma codeBoxV_nat (r : Bool) (a : ℕ) (σ : ArithmeticSentence) :
+    codeBoxV (V := ℕ) r a (sentCode σ) = sentCode (boxOf r a σ)
+```
+
+```lean
+lemma boxCodeTerm_nat (r : Bool) (C d a : ℕ) (σ : ArithmeticSentence) :
+    (#7 : ArithTerm 8).valb (M := ℕ) (necVec r C d a σ) =
+      (boxCodeTerm r).valb (M := ℕ) (necVec r C d a σ)
+```
+
+```lean
+/-- **Outer necessitation.** A proof of `σ` of length `a` gives a proof of the box of `σ` at
+budget `a`, of length `C * (a + 1) ^ d`. -/
+theorem search_ext_nec {r : Bool} {C d : ℕ} (hC : NecAt r C d) {a : ℕ} {σ : ArithmeticSentence}
+    (h : searchOf r a σ = true) : searchOf r (C * (a + 1) ^ d) (boxOf r a σ) = true
+```
+
+```lean
+/-- **Inner necessitation.** `𝗜𝚺₁` proves, in length polynomial in the bit length of `a` and
+the size of `σ`, that a box of `σ` at budget `a` gives a box of that box at budget
+`C * (a + 1) ^ d`. -/
+theorem search_inner_nec {r : Bool} {C d : ℕ} (hC : NecAt r C d) :
+    ∃ c e : ℕ, ∀ (a : ℕ) (σ : ArithmeticSentence),
+      proofSearchISigma1 (c * (Nat.log2 a + sentTokLen σ + 1) ^ e)
+        (boxOf r a σ 🡒 boxOf r (C * (a + 1) ^ d) (boxOf r a σ)) = true
+```
+
+```lean
+/-- An inequation between terms. -/
+abbrev neqAt {m : ℕ} (t u : ArithTerm m) : ArithmeticSemisentence m
+```
+
+```lean
+/-- The tokens of `∀ z, z ≠ · ∨ ·` before its two holes. -/
+def diagPre : List ℕ
+```
+
+```lean
+/-- The code of the flipped tokens of `diagPre`. -/
+def diagK : ℕ
+```
+
+```lean
+/-- `32` to the length of `diagPre`. -/
+def diagP : ℕ
+```
+
+```lean
+/-- The code of `(∀ z, z ≠ ȳ ∨ ξ(z)) 🡒 p`, as a term in the code `cy` and length power `py`
+of the numeral `ȳ` and the code `v` of the flipped tokens of `ξ` followed by those of `p`. -/
+def diagTerm {m : ℕ} (cy py v : ArithTerm m) : ArithTerm m
+```
+
+```lean
+/-- `ξ₀(z, b, c)`: the box at budget `b` holds of the code computed from `z` and `c`. -/
+noncomputable def diagBody (r : Bool) : ArithmeticSemisentence 3
+```
+
+```lean
+/-- `∀ z, z ≠ y ∨ ξ₀(z, b, c)` in the variables `y = #0`, `b = #1`, `c = #2`. -/
+noncomputable def diagAll (r : Bool) : ArithmeticSemisentence 7
+```
+
+```lean
+/-- `χ ↔ Box` under hypotheses fixing the code `#6`. -/
+noncomputable def diagHyp (X : ArithmeticSemisentence 7) : ArithmeticSemisentence 7
+```
+
+```lean
+noncomputable def diagFwd (r : Bool) : ArithmeticSemisentence 7
+```
+
+```lean
+noncomputable def diagBwd (r : Bool) : ArithmeticSemisentence 7
+```
+
+```lean
+lemma ranks_diagBody (r : Bool) : sigRank (diagBody r) ≤ 3 ∧ piRank (diagBody r) ≤ 2
+```
+
+```lean
+lemma ranks_diagAll (r : Bool) : sigRank (diagAll r) ≤ 3 ∧ piRank (diagAll r) ≤ 2
+```
+
+```lean
+/-- Ranks at most `(3, 3)`: closed under implication, and low enough to instantiate. -/
+def Rank33 {m : ℕ} (φ : ArithmeticSemisentence m) : Prop
+```
+
+```lean
+lemma LowRank.rank33 {m : ℕ} {φ : ArithmeticSemisentence m} (h : LowRank φ) : Rank33 φ
+```
+
+```lean
+lemma Rank33.imp {m : ℕ} {φ ψ : ArithmeticSemisentence m} (hφ : Rank33 φ) (hψ : Rank33 ψ) :
+    Rank33 (φ 🡒 ψ)
+```
+
+```lean
+lemma rank33_diagAll (r : Bool) : Rank33 (diagAll r)
+```
+
+```lean
+lemma rank33_diagHyp {X : ArithmeticSemisentence 7} (hX : Rank33 X) : Rank33 (diagHyp X)
+```
+
+```lean
+/-- The code computed from `z` and `c` inside a model. -/
+noncomputable def diagCodeV (z c : V) : V
+```
+
+```lean
+lemma diagTerm_valb {m : ℕ} (cy py v : ArithTerm m) (e : Fin m → V) :
+    (diagTerm cy py v).valb e = ((14 : ℕ) : V) + ((32 : ℕ) : V) *
+      ((diagK : V) + (diagP : V) * (cy.valb e + py.valb e * v.valb e))
+```
+
+```lean
+lemma diagBody_eval (r : Bool) (e : Fin 3 → V) :
+    V ⊧/e (diagBody r) ↔ BoxCoreV r (e 1) (diagCodeV (e 0) (e 2))
+```
+
+```lean
+lemma diagAll_eval (r : Bool) (e : Fin 7 → V) :
+    V ⊧/e (diagAll r) ↔ BoxCoreV r (e 1) (diagCodeV (e 0) (e 2))
+```
+
+```lean
+lemma diagHyp_valid {X : ArithmeticSemisentence 7} {e : Fin 7 → V}
+    (h : e 6 = diagCodeV (e 0) (e 2) → V ⊧/e X) : V ⊧/e (diagHyp X)
+```
+
+```lean
+lemma diagFwd_valid (r : Bool) (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    (e : Fin 7 → V) : V ⊧/e (diagFwd r)
+```
+
+```lean
+lemma diagBwd_valid (r : Bool) (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    (e : Fin 7 → V) : V ⊧/e (diagBwd r)
+```
+
+```lean
+/-- `ξ(z)` for the budget `b` and the code `c` of the target. -/
+noncomputable def diagXi (r : Bool) (b c : ℕ) : ArithmeticSemisentence 1
+```
+
+```lean
+/-- The code `⌜ξ⌝`. -/
+noncomputable def diagY (r : Bool) (b c : ℕ) : ℕ
+```
+
+```lean
+/-- `χ := ∀ z, z ≠ ⌜ξ⌝ ∨ ξ(z)`. -/
+noncomputable def diagChi (r : Bool) (b c : ℕ) : ArithmeticSentence
+```
+
+```lean
+lemma instNum_diagAll (r : Bool) (v : Fin 7 → ℕ) :
+    instNum (diagAll r) v = ∀¹ (neqAt #0 (bnumAt 1 (v 0)) ⋎ diagXi r (v 1) (v 2))
+```
+
+```lean
+lemma bpRank_diagChi (r : Bool) (b c : ℕ) : bpRank (diagChi r b c) ≤ 3
+```
+
+```lean
+lemma toksOfTerm_bitT {m : ℕ} (b : Bool) (t : ClosedSemiterm ℒₒᵣ m) :
+    toksOfTerm (bitT b t) =
+      (bif b then [TOK_ADD, TOK_MUL, TOK_ADD, TOK_ONE, TOK_ONE]
+        else [TOK_MUL, TOK_ADD, TOK_ONE, TOK_ONE]) ++ toksOfTerm t ++
+      (bif b then [TOK_ONE] else [])
+```
+
+```lean
+/-- The tokens of a numeral do not depend on the number of bound variables around it. -/
+lemma toksOfTerm_bnumAux (k m : ℕ) :
+    toksOfTerm (bnumAux k : ClosedSemiterm ℒₒᵣ m) = toksOfTerm (bnum k)
+```
+
+```lean
+lemma adVal_append (xs ys : List ℕ) (c : ℕ) : adVal (xs ++ ys) c = adVal xs (adVal ys c)
+```
+
+```lean
+lemma adVal_eq (xs : List ℕ) (c : ℕ) :
+    adVal xs c = encodeTokens (xs.map flipTok) + 32 ^ xs.length * c
+```
+
+```lean
+lemma toksOfForm_diagChi (r : Bool) (b c : ℕ) :
+    toksOfForm (diagChi r b c) =
+      diagPre ++ (toksOfTerm (bnum (diagY r b c)) ++ toksOfForm (diagXi r b c))
+```
+
+```lean
+/-- The code of the fixed point. -/
+lemma sentCode_diag (r : Bool) (b : ℕ) (p : ArithmeticSentence) :
+    sentCode (diagChi r b (sentCode p) 🡒 p) =
+      14 + 32 * (diagK + diagP * (bnumCodeN (diagY r b (sentCode p)) +
+        bnumPowN (diagY r b (sentCode p)) *
+          adVal (toksOfForm (diagXi r b (sentCode p))) (sentCode p)))
+```
+
+```lean
+/-- The numerals at which `diagFwd` and `diagBwd` are instantiated. -/
+noncomputable def diagVec (r : Bool) (b : ℕ) (p : ArithmeticSentence) : Fin 7 → ℕ
+```
+
+```lean
+lemma diagTerm_nat (r : Bool) (b : ℕ) (p : ArithmeticSentence) :
+    (#6 : ArithTerm 7).valb (M := ℕ) (diagVec r b p) =
+      (diagTerm #3 #4 #5).valb (M := ℕ) (diagVec r b p)
+```
+
+```lean
+lemma tokLen_diagXi_le (r : Bool) (b c : ℕ) :
+    (toksOfForm (diagXi r b c)).length ≤
+      (toksOfForm (diagBody r)).length * (6 * (Nat.log2 b + Nat.log2 c) + 1)
+```
+
+```lean
+lemma sentTokLen_diagChi (r : Bool) (b c : ℕ) :
+    sentTokLen (diagChi r b c) =
+      4 + ((toksOfTerm (bnum (diagY r b c))).length + (toksOfForm (diagXi r b c)).length)
+```
+
+```lean
+lemma log2_diagY_le (r : Bool) (b c : ℕ) :
+    Nat.log2 (diagY r b c) ≤ 5 * (toksOfForm (diagXi r b c)).length
+```
+
+```lean
+lemma log2_adVal_le {ts : List ℕ} (hts : ∀ t ∈ ts, t ≤ 16) (p : ArithmeticSentence) :
+    Nat.log2 (adVal ts (sentCode p)) ≤ 5 * (ts.length + sentTokLen p)
+```
+
+```lean
+lemma instNum_diagHyp (X : ArithmeticSemisentence 7) (r : Bool) (b : ℕ)
+    (p : ArithmeticSentence) :
+    instNum (diagHyp X) (diagVec r b p) =
+      (codeAt (bnum (diagY r b (sentCode p))) (bnum (bnumCodeN (diagY r b (sentCode p))))
+          (bnum (bnumPowN (diagY r b (sentCode p)))) 🡒
+        adAt (bnum (diagY r b (sentCode p))) (bnum (sentCode p))
+          (bnum (adVal (toksOfForm (diagXi r b (sentCode p))) (sentCode p))) 🡒
+        instNum (eqAt #6 (diagTerm #3 #4 #5)) (diagVec r b p) 🡒
+        instNum X (diagVec r b p))
+```
+
+```lean
+lemma instNum_diagAll_diagVec (r : Bool) (b : ℕ) (p : ArithmeticSentence) :
+    instNum (diagAll r) (diagVec r b p) = diagChi r b (sentCode p)
+```
+
+```lean
+lemma instNum_box_diagVec (r : Bool) (b : ℕ) (p : ArithmeticSentence) :
+    instNum (boxAt r #1 #6) (diagVec r b p) = boxOf r b (diagChi r b (sentCode p) 🡒 p)
+```
+
+```lean
+lemma instNum_diagFwd (r : Bool) (b : ℕ) (p : ArithmeticSentence) :
+    instNum (diagFwd r) (diagVec r b p) =
+      (codeAt (bnum (diagY r b (sentCode p))) (bnum (bnumCodeN (diagY r b (sentCode p))))
+          (bnum (bnumPowN (diagY r b (sentCode p)))) 🡒
+        adAt (bnum (diagY r b (sentCode p))) (bnum (sentCode p))
+          (bnum (adVal (toksOfForm (diagXi r b (sentCode p))) (sentCode p))) 🡒
+        instNum (eqAt #6 (diagTerm #3 #4 #5)) (diagVec r b p) 🡒
+        (diagChi r b (sentCode p) 🡒 boxOf r b (diagChi r b (sentCode p) 🡒 p)))
+```
+
+```lean
+lemma instNum_diagBwd (r : Bool) (b : ℕ) (p : ArithmeticSentence) :
+    instNum (diagBwd r) (diagVec r b p) =
+      (codeAt (bnum (diagY r b (sentCode p))) (bnum (bnumCodeN (diagY r b (sentCode p))))
+          (bnum (bnumPowN (diagY r b (sentCode p)))) 🡒
+        adAt (bnum (diagY r b (sentCode p))) (bnum (sentCode p))
+          (bnum (adVal (toksOfForm (diagXi r b (sentCode p))) (sentCode p))) 🡒
+        instNum (eqAt #6 (diagTerm #3 #4 #5)) (diagVec r b p) 🡒
+        (boxOf r b (diagChi r b (sentCode p) 🡒 p) 🡒 diagChi r b (sentCode p)))
+```
+
+```lean
+lemma diagY_eq (r : Bool) (b c : ℕ) :
+    diagY r b c = encodeTokens (toksOfForm (diagXi r b c))
+```
+
+```lean
+theorem ShortI.comap {κ : Type} {n' : κ → ℕ} {σ : ι → ArithmeticSentence} (u : κ → ι)
+    (hu : ∀ j, n (u j) ≤ n' j) (h : ShortI n σ) : ShortI n' fun j => σ (u j)
+```
+
+```lean
+/-- The flipped tokens of `ts i` followed by the tokens coded by `y i`. -/
+theorem ShortI.appendDual {ts : ι → List ℕ} {y : ι → ℕ}
+    (hts : ∀ i, ∀ t ∈ ts i, 1 ≤ t ∧ t ≤ 16) (hy : ∀ i, 0 < y i)
+    (hlen : PolyBdd n fun i => (ts i).length)
+    (hM : PolyBdd n fun i => Nat.log2 (encodeTokens (ts i)) + Nat.log2 (y i) +
+      Nat.log2 (adVal (ts i) (y i))) :
+    ShortI n fun i => adAt (bnum (encodeTokens (ts i))) (bnum (y i))
+      (bnum (adVal (ts i) (y i)))
+```
+
+```lean
+/-- `χ` and the box of the fixed point `χ 🡒 p` at budget `b` are equivalent, with `𝗜𝚺₁` proofs
+of length polynomial in the bit length of `b` and the size of `p`; and `χ` has polynomial
+size. -/
+theorem search_diag_equiv (r : Bool) :
+    let n : ℕ × ArithmeticSentence → ℕ
+```
+
+```lean
+/-- The box of a sentence of rank at most `8`. -/
+def boxS (r : Bool) (k : ℕ) (σ : rankLang.Sent) : rankLang.Sent
+```
+
+```lean
+lemma thm_of_shortI (r : Bool) {ι : Type} {l : Filter ι} {n : ι → ℕ}
+    {F : (famLang rankLang n).Sent} (h : ShortI n fun i => (F.1 i).1) :
+    ((propSys r).hilbert l n).Thm F
+```
+
+```lean
+/-- **Diagonalization.** For every budget `b` and sentence `p` there is `ψ`, of size polynomial
+in the bit length of `b` and the size of `p`, with proofs of that length of `ψ → (Box b ψ → p)`
+and of its converse. -/
+theorem search_diag (r : Bool) :
+    ∃ c d : ℕ, ∀ (b : ℕ) (p : rankLang.Sent), ∃ ψ : rankLang.Sent,
+      rankLang.size ψ ≤ c * (Nat.log2 b + rankLang.size p + 1) ^ d ∧
+      (propSys r).ThmAt (c * (Nat.log2 b + rankLang.size p + 1) ^ d)
+        (rankLang.imp ψ (rankLang.imp (boxS r b ψ) p)) ∧
+      (propSys r).ThmAt (c * (Nat.log2 b + rankLang.size p + 1) ^ d)
+        (rankLang.imp (rankLang.imp (boxS r b ψ) p) ψ)
+```
+
+```lean
+/-- Bounded proof search in `𝗜𝚺₁` (`r = true`) or `𝗣𝗔` (`r = false`) over the sentences of rank
+at most `8`, with its arithmetized provability predicate, as a sized proof system. -/
+noncomputable def boxSystem (hnec : InnerNecHyp) (r : Bool) :
+    SizedSystem rankLang where
+  toSizedProp
+```
+
+```lean
+/-- `𝗣𝗔` proves the bounded consistency of the `𝗜𝚺₁` system, as an implication to `⊥`. -/
+lemma pa_con_imp_bot :
+    ∃ c d : ℕ, ∀ m : ℕ,
+      proofSearchPA (c * (Nat.log2 m + 1) ^ d) (boxISigma1 m ⊥ 🡒 ⊥) = true
+```
+
+```lean
+/-- Rank-bounded `𝗜𝚺₁` inside `𝗣𝗔`, as a sized pair. -/
+noncomputable def boxPair (hnec : InnerNecHyp) : SizedPair rankLang where
+  S₀
+```
+
+```lean
+/-- Neither system proves `⊥`. -/
+theorem boxSystem_consistent (hnec : InnerNecHyp) (r : Bool) (k : ℕ) :
+    ¬ (boxSystem hnec r).ThmAt k rankLang.bot
+```
+
+```lean
+/-- **Parametric Bounded Löb for `𝗣𝗔`.** If `boxPA (f k) (p k) → p k` has `𝗣𝗔` proofs of
+polylogarithmic length, for sentences `p k` of rank at most `8` and polylogarithmic size, and `f`
+eventually exceeds every polylogarithmic function, then `p k` eventually has a `𝗣𝗔` proof of
+polylogarithmic length below `f k`. -/
+theorem pa_parametric_bounded_lob (hnec : InnerNecHyp)
+    (p : rankLang.logFam.Sent) {f : ℕ → ℕ} (hf : LogBdd Nat.log2 f)
+    (hdom : ∀ g, PolyBdd Nat.log2 g → ∀ᶠ k in Filter.atTop, g k ≤ f k)
+    (h : ((boxSystem hnec false).hilbert Filter.atTop Nat.log2).Thm
+      (rankLang.logFam.imp ((boxSystem hnec false).box f hf p) p)) :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧
+      ∀ᶠ k in Filter.atTop, g k ≤ f k ∧ proofSearchPA (g k) (p.1 k).1 = true
+```
+
+```lean
+/-- **Parametric Bounded Löb for rank-bounded `𝗜𝚺₁`.** -/
+theorem isigma1_parametric_bounded_lob (hnec : InnerNecHyp)
+    (p : rankLang.logFam.Sent) {f : ℕ → ℕ} (hf : LogBdd Nat.log2 f)
+    (hdom : ∀ g, PolyBdd Nat.log2 g → ∀ᶠ k in Filter.atTop, g k ≤ f k)
+    (h : ((boxSystem hnec true).hilbert Filter.atTop Nat.log2).Thm
+      (rankLang.logFam.imp ((boxSystem hnec true).box f hf p) p)) :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧
+      ∀ᶠ k in Filter.atTop, g k ≤ f k ∧ proofSearchISigma1 (g k) (p.1 k).1 = true
+```
+
+
+## `SOA/Logic/ArithPA/BoxBasics.lean`
+
+```lean
+/-- `φ` with the binary numerals of `v` substituted for its bound variables. -/
+def instNum {m : ℕ} (φ : ArithmeticSemisentence m) (v : Fin m → ℕ) : ArithmeticSentence
+```
+
+```lean
+/-- Total bit length of a tuple of numbers. -/
+def logSum {m : ℕ} (v : Fin m → ℕ) : ℕ
+```
+
+```lean
+lemma logSum_succ {m : ℕ} (v : Fin (m + 1) → ℕ) :
+    logSum v = Nat.log2 (v 0) + logSum fun i => v i.succ
+```
+
+```lean
+lemma subst_subst {k l m : ℕ} (φ : ArithmeticSemisentence k)
+    (w : Fin k → ClosedSemiterm ℒₒᵣ l) (v : Fin l → ClosedSemiterm ℒₒᵣ m) :
+    Semiformula.subst (Semiformula.subst φ w) v =
+      Semiformula.subst φ fun i => Rew.subst v (w i)
+```
+
+```lean
+lemma instNum_subst {k m : ℕ} (φ : ArithmeticSemisentence k)
+    (w : Fin k → ClosedSemiterm ℒₒᵣ m) (v : Fin m → ℕ) :
+    instNum (Semiformula.subst φ w) v =
+      Semiformula.subst φ fun i => Rew.subst (fun j => bnum (v j)) (w i)
+```
+
+```lean
+@[simp] lemma instNum_imp {m : ℕ} (φ ψ : ArithmeticSemisentence m) (v : Fin m → ℕ) :
+    instNum (φ 🡒 ψ) v = (instNum φ v 🡒 instNum ψ v)
+```
+
+```lean
+lemma instNum_all {m : ℕ} (φ : ArithmeticSemisentence (m + 1)) (u : Fin m → ℕ) :
+    instNum (∀¹ φ) u = ∀¹ (Semiformula.subst φ (#0 :> fun i => bnumAt 1 (u i)))
+```
+
+```lean
+lemma instNum_cons {m : ℕ} (φ : ArithmeticSemisentence (m + 1)) (v : Fin (m + 1) → ℕ) :
+    Semiformula.subst (Semiformula.subst φ (#0 :> fun i => bnumAt 1 (v i.succ))) ![bnum (v 0)] =
+      instNum φ v
+```
+
+```lean
+lemma log2_le_logSum {m : ℕ} (v : Fin m → ℕ) (i : Fin m) : Nat.log2 (v i) ≤ logSum v
+```
+
+```lean
+lemma sentTokLen_instNum_le {m : ℕ} (φ : ArithmeticSemisentence m) (v : Fin m → ℕ) :
+    sentTokLen (instNum φ v) ≤ (toksOfForm φ).length * (6 * logSum v + 1)
+```
+
+```lean
+/-- Instantiating all `m` quantifiers of `∀¹* φ` at numerals costs a number of proof lines that
+is linear in the total bit length of the numerals. -/
+theorem checkDAGCore_inst {restrict : Bool} :
+    ∀ (m : ℕ) (φ : ArithmeticSemisentence m) {P : PADAGProof},
+      checkDAGCore restrict P (∀¹* φ) = true → ∀ v : Fin m → ℕ,
+        ∃ P' : PADAGProof,
+          dagProofLen P' ≤ dagProofLen P +
+            m * (5 * ((toksOfForm φ).length + m) + 5) * (6 * logSum v + 1) ∧
+          checkDAGCore restrict P' (instNum φ v) = true
+  | 0, φ, P, hP, v => by
+    have h0 : instNum φ v = φ
+```
+
+```lean
+/-- A semisentence of ranks at most `(8, 7)` that holds in every model of `𝗜𝚺₁` has, at every
+tuple of binary numerals, an `𝗜𝚺₁` DAG proof of length linear in their total bit length. -/
+theorem isigma1_inst_of_models {m : ℕ} {φ : ArithmeticSemisentence m}
+    (hs : sigRank φ ≤ 8) (hp : piRank φ ≤ 7)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V), V ⊧/e φ) :
+    ∃ c : ℕ, ∀ (v : Fin m → ℕ) (L : ℕ), logSum v ≤ L →
+      proofSearchISigma1 (c * (L + 1)) (instNum φ v) = true
+```
+
+```lean
+/-- A family of existence statements over a finite index type that is monotone in the witness
+has a common witness. -/
+lemma exists_uniform {ι : Type} [Fintype ι] {Q : ι → ℕ → Prop}
+    (hmono : ∀ i a b, a ≤ b → Q i a → Q i b) (h : ∀ i, ∃ c, Q i c) : ∃ c, ∀ i, Q i c
+```
+
+```lean
+lemma sigRank_imp {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    sigRank (φ 🡒 ψ) = max (piRank φ) (sigRank ψ)
+```
+
+```lean
+lemma piRank_imp {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    piRank (φ 🡒 ψ) = max (sigRank φ) (piRank ψ)
+```
+
+```lean
+/-- Rank at most `(2, 2)`: closed under implication, and low enough for
+`isigma1_inst_of_models`. -/
+def LowRank {n : ℕ} (φ : ArithmeticSemisentence n) : Prop
+```
+
+```lean
+lemma LowRank.imp {n : ℕ} {φ ψ : ArithmeticSemisentence n} (hφ : LowRank φ) (hψ : LowRank ψ) :
+    LowRank (φ 🡒 ψ)
+```
+
+```lean
+lemma LowRank.subst {k n : ℕ} {φ : ArithmeticSemisentence k} (hφ : LowRank φ)
+    (w : Fin k → ClosedSemiterm ℒₒᵣ n) : LowRank (Semiformula.subst φ w)
+```
+
+```lean
+theorem isigma1_inst_lowRank {m : ℕ} {φ : ArithmeticSemisentence m} (hφ : LowRank φ)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V), V ⊧/e φ) :
+    ∃ c : ℕ, ∀ (v : Fin m → ℕ) (L : ℕ), logSum v ≤ L →
+      proofSearchISigma1 (c * (L + 1)) (instNum φ v) = true
+```
+
+```lean
+lemma eval_imp {V : Type} [ORingStructure V] {n : ℕ} (e : Fin n → V)
+    (φ ψ : ArithmeticSemisentence n) : V ⊧/e (φ 🡒 ψ) ↔ (V ⊧/e φ → V ⊧/e ψ)
+```
+
+```lean
+/-- Substitution of the numerals of `v` into a term. -/
+abbrev numSub {m : ℕ} (v : Fin m → ℕ) (t : ClosedSemiterm ℒₒᵣ m) : ClosedSemiterm ℒₒᵣ 0
+```
+
+```lean
+@[simp] lemma numSub_bvar {m : ℕ} (v : Fin m → ℕ) (i : Fin m) : numSub v #i = bnum (v i)
+```
+
+```lean
+@[simp] lemma numSub_bnumAux {m : ℕ} (v : Fin m → ℕ) (k : ℕ) :
+    numSub v (bnumAux k) = bnum k
+```
+
+```lean
+/-- The bounded provability semisentence of `𝗜𝚺₁` (`true`) or `𝗣𝗔` (`false`). -/
+def boxSemiOf : Bool → ArithmeticSemisentence 2
+  | true => boxISigma1Semi
+  | false => boxPASemi
+```
+
+```lean
+/-- `boxISigma1` (`true`) or `boxPA` (`false`). -/
+def boxOf (r : Bool) (k : ℕ) (σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+@[simp] lemma boxOf_true (k : ℕ) (σ : ArithmeticSentence) : boxOf true k σ = boxISigma1 k σ
+```
+
+```lean
+@[simp] lemma boxOf_false (k : ℕ) (σ : ArithmeticSentence) : boxOf false k σ = boxPA k σ
+```
+
+```lean
+/-- The box semisentence at two terms. -/
+def boxAt (r : Bool) {n : ℕ} (t u : ClosedSemiterm ℒₒᵣ n) : ArithmeticSemisentence n
+```
+
+```lean
+lemma lowRank_boxSemiOf (r : Bool) : LowRank (boxSemiOf r)
+```
+
+```lean
+lemma lowRank_boxAt (r : Bool) {n : ℕ} (t u : ClosedSemiterm ℒₒᵣ n) : LowRank (boxAt r t u)
+```
+
+```lean
+lemma eval_boxAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (r : Bool) {n : ℕ}
+    (e : Fin n → V) (t u : ClosedSemiterm ℒₒᵣ n) :
+    V ⊧/e (boxAt r t u) ↔
+      BoxCoreV r (Semiterm.val e Empty.elim t) (Semiterm.val e Empty.elim u)
+```
+
+```lean
+lemma instNum_boxAt (r : Bool) {m : ℕ} (t u : ClosedSemiterm ℒₒᵣ m) (v : Fin m → ℕ) :
+    instNum (boxAt r t u) v = boxAt r (numSub v t) (numSub v u)
+```
+
+```lean
+lemma boxAt_bnum (r : Bool) (k : ℕ) (σ : ArithmeticSentence) :
+    boxAt r (bnum k) (bnum (sentCode σ)) = boxOf r k σ
+```
+
+```lean
+/-- `𝗣𝗔` proves the bounded consistency of the rank-bounded `𝗜𝚺₁` DAG system at budget `k`
+in length `O(log k)`. -/
+theorem pa_proves_con_isigma1DAG :
+    ∃ c_con d_con : ℕ, ∀ k : ℕ,
+      proofSearchPA (c_con + d_con * Nat.log2 k) (∼ boxISigma1 k ⊥) = true
+```
+
+```lean
+lemma logSum_two (a b : ℕ) : logSum ![a, b] = Nat.log2 a + Nat.log2 b
+```
+
+```lean
+/-- An `𝗜𝚺₁` DAG proof of length `≤ k` is a `𝗣𝗔` DAG proof of length `≤ k`, provably. -/
+theorem isigma1_box_embed :
+    ∃ c : ℕ, ∀ (k : ℕ) (σ : ArithmeticSentence),
+      proofSearchISigma1 (c * (Nat.log2 k + sentTokLen σ + 1))
+        (boxISigma1 k σ 🡒 boxPA k σ) = true
+```
+
+```lean
+/-- Ex falso under the box, at the same budget. -/
+theorem isigma1_box_efq (r : Bool) :
+    ∃ c : ℕ, ∀ (k : ℕ) (σ : ArithmeticSentence),
+      proofSearchISigma1 (c * (Nat.log2 k + sentTokLen σ + 1))
+        (boxOf r k ⊥ 🡒 boxOf r k σ) = true
+```
+
+```lean
+/-- `(1 + 1) * t` or `(1 + 1) * t + 1`: the term shape of `bnum (2 * m + b)` over `bnum m`. -/
+def bitT {n : ℕ} (b : Bool) (t : ClosedSemiterm ℒₒᵣ n) : ClosedSemiterm ℒₒᵣ n
+```
+
+```lean
+lemma bitT_bnumAux {n : ℕ} (b : Bool) {m : ℕ} (hm : 0 < m) :
+    bitT b (bnumAux m : ClosedSemiterm ℒₒᵣ n) = bnumAux (2 * m + b.toNat)
+```
+
+```lean
+lemma rew_bitT {n₁ n₂ : ℕ} (ω : Rew ℒₒᵣ Empty n₁ Empty n₂) (b : Bool)
+    (t : ClosedSemiterm ℒₒᵣ n₁) : ω (bitT b t) = bitT b (ω t)
+```
+
+```lean
+lemma val_bitT {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : ℕ} (e : Fin n → V)
+    (b : Bool) (t : ClosedSemiterm ℒₒᵣ n) :
+    Semiterm.val e Empty.elim (bitT b t) = 2 * Semiterm.val e Empty.elim t + (b.toNat : V)
+```
+
+```lean
+/-- The term shape of `bnum (t + 32 * r)` over `bnum r`, for a base-32 digit `t`. -/
+def tokT {n : ℕ} (t : ℕ) (u : ClosedSemiterm ℒₒᵣ n) : ClosedSemiterm ℒₒᵣ n
+```
+
+```lean
+lemma tokT_bnumAux {n : ℕ} {t r : ℕ} (ht : t < 32) (hr : 0 < r) :
+    tokT t (bnumAux r : ClosedSemiterm ℒₒᵣ n) = bnumAux (t + 32 * r)
+```
+
+```lean
+lemma rew_tokT {n₁ n₂ : ℕ} (ω : Rew ℒₒᵣ Empty n₁ Empty n₂) (t : ℕ)
+    (u : ClosedSemiterm ℒₒᵣ n₁) : ω (tokT t u) = tokT t (ω u)
+```
+
+```lean
+lemma val_tokT {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : ℕ} (e : Fin n → V)
+    {t : ℕ} (ht : t < 32) (u : ClosedSemiterm ℒₒᵣ n) :
+    Semiterm.val e Empty.elim (tokT t u) = (t : V) + 32 * Semiterm.val e Empty.elim u
+```
+
+```lean
+/-- `x + y + c = z` for a carry `c`. -/
+def addSemi : Bool → ArithmeticSemisentence 3
+  | false => “x y z. x + y = z”
+  | true => “x y z. x + y + 1 = z”
+```
+
+```lean
+/-- `t + u + c = w`. -/
+def addAt (c : Bool) {n : ℕ} (t u w : ClosedSemiterm ℒₒᵣ n) : ArithmeticSemisentence n
+```
+
+```lean
+lemma lowRank_addAt (c : Bool) {n : ℕ} (t u w : ClosedSemiterm ℒₒᵣ n) :
+    LowRank (addAt c t u w)
+```
+
+```lean
+lemma eval_addAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (c : Bool) {n : ℕ}
+    (e : Fin n → V) (t u w : ClosedSemiterm ℒₒᵣ n) :
+    V ⊧/e (addAt c t u w) ↔
+      Semiterm.val e Empty.elim t + Semiterm.val e Empty.elim u + (c.toNat : V) =
+        Semiterm.val e Empty.elim w
+```
+
+```lean
+lemma instNum_addAt (c : Bool) {m : ℕ} (t u w : ClosedSemiterm ℒₒᵣ m) (v : Fin m → ℕ) :
+    instNum (addAt c t u w) v = addAt c (numSub v t) (numSub v u) (numSub v w)
+```
+
+```lean
+lemma instNum_zero (φ : ArithmeticSentence) (v : Fin 0 → ℕ) : instNum φ v = φ
+```
+
+```lean
+/-- The half of a numeral as a term: the variable `#i`, or the literal `0` when the half is
+zero (the numerals `0` and `1` are not of the shape `bitT r _`). -/
+def halfP {n : ℕ} (z : Bool) (i : Fin n) : ClosedSemiterm ℒₒᵣ n
+```
+
+```lean
+/-- The numeral with half `halfP z i` and last bit `r`. -/
+def halfQ {n : ℕ} (z r : Bool) (i : Fin n) : ClosedSemiterm ℒₒᵣ n
+```
+
+```lean
+lemma val_halfQ {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : ℕ} (e : Fin n → V)
+    (z r : Bool) (i : Fin n) :
+    Semiterm.val e Empty.elim (halfQ z r i) =
+      2 * Semiterm.val e Empty.elim (halfP z i) + (r.toNat : V)
+```
+
+```lean
+lemma numSub_halfP {m : ℕ} (v : Fin m → ℕ) (i : Fin m) {z : Bool} (hz : z = decide (v i = 0)) :
+    numSub v (halfP z i) = bnum (v i)
+```
+
+```lean
+lemma numSub_halfQ {m : ℕ} (v : Fin m → ℕ) (i : Fin m) (r : Bool) {z : Bool}
+    (hz : z = decide (v i = 0)) :
+    numSub v (halfQ z r i) = bnum (2 * v i + r.toNat)
+```
+
+```lean
+/-- Carry out of the bit sum `r + s + c`. -/
+def carryOut (r s c : Bool) : Bool
+```
+
+```lean
+/-- Low bit of the bit sum `r + s + c`. -/
+def sumBit (r s c : Bool) : Bool
+```
+
+```lean
+/-- One column of binary addition, from the halves to the numbers. -/
+def addStep (r s c za zb zz : Bool) : ArithmeticSemisentence 3
+```
+
+```lean
+lemma addStep_valid (r s c za zb zz : Bool) (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    (e : Fin 3 → V) : V ⊧/e (addStep r s c za zb zz)
+```
+
+```lean
+lemma log2_half_succ {a : ℕ} (ha : 2 ≤ a) : Nat.log2 (a / 2) + 1 = Nat.log2 a
+```
+
+```lean
+lemma toNat_decide_mod_two (n : ℕ) : (decide (n % 2 = 1)).toNat = n % 2
+```
+
+```lean
+/-- `𝗜𝚺₁` proves `bnum a + bnum b + c = bnum (a + b + c)` in length quadratic in the bit
+lengths of `a` and `b`. -/
+theorem isigma1_bnum_add :
+    ∃ K : ℕ, ∀ (c : Bool) (a b L : ℕ), Nat.log2 a + Nat.log2 b ≤ L →
+      proofSearchISigma1 (K * (L + 1) ^ 2)
+        (addAt c (bnum a) (bnum b) (bnum (a + b + c.toNat))) = true
+```
+
+```lean
+/-- A `𝚺₁` semisentence is equivalent, over `𝗜𝚺₁`, to one of rank `(1, 2)`. -/
+theorem exists_lowRank_of_sigma1 {k : ℕ} (g : 𝚺ᴬ₁.Semisentence k) :
+    ∃ θ : ArithmeticSemisentence k, LowRank θ ∧
+      ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin k → V),
+        V ⊧/e θ ↔ V ⊧/e g.val
+```
+
+```lean
+/-- Graph of `z = base32DualV x + base32PowV x * y`: the tokens of `x` flipped, followed by the
+tokens of `y`. -/
+def appendDualGraph : 𝚺ᴬ₁.Semisentence 3
+```
+
+```lean
+lemma appendDualGraph_eval {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (v : Fin 3 → V) :
+    V ⊧/v appendDualGraph.val ↔ v 2 = base32DualV (v 0) + base32PowV (v 0) * v 1
+```
+
+```lean
+/-- A rank-`(1, 2)` form of `appendDualGraph`. -/
+noncomputable def appendDualSemi : ArithmeticSemisentence 3
+```
+
+```lean
+/-- `w = base32DualV t + base32PowV t * u`. -/
+noncomputable def adAt {n : ℕ} (t u w : ClosedSemiterm ℒₒᵣ n) : ArithmeticSemisentence n
+```
+
+```lean
+lemma lowRank_adAt {n : ℕ} (t u w : ClosedSemiterm ℒₒᵣ n) : LowRank (adAt t u w)
+```
+
+```lean
+lemma eval_adAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : ℕ}
+    (e : Fin n → V) (t u w : ClosedSemiterm ℒₒᵣ n) :
+    V ⊧/e (adAt t u w) ↔
+      Semiterm.val e Empty.elim w =
+        base32DualV (Semiterm.val e Empty.elim t) +
+          base32PowV (Semiterm.val e Empty.elim t) * Semiterm.val e Empty.elim u
+```
+
+```lean
+lemma instNum_adAt {m : ℕ} (t u w : ClosedSemiterm ℒₒᵣ m) (v : Fin m → ℕ) :
+    instNum (adAt t u w) v = adAt (numSub v t) (numSub v u) (numSub v w)
+```
+
+```lean
+lemma flipTokV_natCast {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {t : ℕ} (ht : t ≤ 16) :
+    flipTokV ((t : ℕ) : V) = ((flipTok t : ℕ) : V)
+```
+
+```lean
+/-- The flipped tokens of `ts` followed by the tokens coded by `y`, as a number. -/
+def adVal : List ℕ → ℕ → ℕ
+  | [], y => y
+  | t :: ts, y => flipTok t + 32 * adVal ts y
+```
+
+```lean
+lemma adVal_encodeTokens (ts ys : List ℕ) :
+    adVal ts (encodeTokens ys) = encodeTokens (ts.map flipTok ++ ys)
+```
+
+```lean
+lemma le_adVal (ts : List ℕ) (y : ℕ) : y ≤ adVal ts y
+```
+
+```lean
+lemma sentCode_imp (φ ψ : ArithmeticSentence) :
+    sentCode (φ 🡒 ψ) = 14 + 32 * adVal (toksOfForm φ) (sentCode ψ)
+```
+
+```lean
+lemma toksOfForm_ne_nil {n : ℕ} (φ : ArithmeticSemisentence n) : toksOfForm φ ≠ []
+```
+
+```lean
+lemma sentCode_pos (σ : ArithmeticSentence) : 0 < sentCode σ
+```
+
+```lean
+/-- Prefixing one token `t` to `x` (whose half-term is `halfP zr 0`). -/
+noncomputable def adStep (t : ℕ) (zr : Bool) : ArithmeticSemisentence 3
+```
+
+```lean
+lemma flipTok_le {t : ℕ} (ht : t ≤ 16) : flipTok t ≤ 16
+```
+
+```lean
+lemma adStep_valid {t : ℕ} (ht1 : 1 ≤ t) (ht : t ≤ 16) (zr : Bool) (V : Type)
+    [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 3 → V) : V ⊧/e (adStep t zr)
+```
+
+```lean
+/-- `𝗜𝚺₁` proves, token by token, that `adVal ts y` is the flipped tokens of `ts` followed by
+`y`. -/
+theorem isigma1_appendDual_tokens :
+    ∃ cb cs : ℕ, ∀ (ts : List ℕ), (∀ t ∈ ts, 1 ≤ t ∧ t ≤ 16) → ∀ (y M : ℕ), 0 < y →
+      Nat.log2 (encodeTokens ts) + Nat.log2 y + Nat.log2 (adVal ts y) ≤ M →
+      proofSearchISigma1 (cb * (M + 1) + ts.length * (cs * (M + 1) + 1))
+        (adAt (bnum (encodeTokens ts)) (bnum y) (bnum (adVal ts y))) = true
+```
+
+```lean
+/-- `𝗜𝚺₁` proves that the code of `φ 🡒 ψ` is built from the codes of `φ` and `ψ`, in length
+quadratic in their sizes. -/
+theorem isigma1_appendDual :
+    ∃ c : ℕ, ∀ φ ψ : ArithmeticSentence,
+      proofSearchISigma1 (c * (sentTokLen φ + sentTokLen ψ + 1) ^ 2)
+        (adAt (bnum (sentCode φ)) (bnum (sentCode ψ))
+          (bnum (adVal (toksOfForm φ) (sentCode ψ)))) = true
+```
+
+```lean
+/-- The box is monotone in its budget. -/
+theorem isigma1_box_mono (r : Bool) :
+    ∃ c : ℕ, ∀ (a b : ℕ) (σ : ArithmeticSentence), a ≤ b →
+      proofSearchISigma1 (c * (Nat.log2 b + sentTokLen σ + 1) ^ 2)
+        (boxOf r a σ 🡒 boxOf r b σ) = true
+```
+
+```lean
+/-- The box distributes over implication, with additive budgets. -/
+theorem isigma1_box_dist (r : Bool) :
+    ∃ c : ℕ, ∀ (a b : ℕ) (φ ψ : ArithmeticSentence),
+      proofSearchISigma1
+        (c * (Nat.log2 a + Nat.log2 b + sentTokLen φ + sentTokLen ψ + 1) ^ 2)
+        (boxOf r a (φ 🡒 ψ) 🡒 boxOf r b φ 🡒 boxOf r (a + b + 1) ψ) = true
+```
+
+
+## `SOA/Logic/ArithPA/ConISigma1.lean`
+
+```lean
+/-- Unconditional `𝚺ᴬ₁`-definable term evaluator on the flat Gödel-`β` term DAG. -/
+noncomputable def termValV (c d e fv i : V) : V
+```
+
+```lean
+/-- Model-theoretic bounded consistency of `𝗜𝚺₁` in every model of `𝗣𝗔`. -/
+theorem not_boxCoreV_isigma1_bot {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔] (k : V) :
+    ¬ BoxCoreV true k (sentCode ⊥ : V)
+```
+
+```lean
+/-- `1`-ary arithmetic semisentence stating that `𝗜𝚺₁` has no DAG proof of `⊥` of length `≤ #0`. -/
+def conISigma1Body : ArithmeticSemisentence 1
+```
+
+```lean
+/-- Substituting the binary numeral `bnum k` into `conISigma1Body` yields `∼ boxISigma1 k ⊥`. -/
+theorem subst_conISigma1Body (k : ℕ) :
+    Semiformula.subst conISigma1Body ![bnum k] = ∼ boxISigma1 k ⊥
+```
+
+```lean
+/-- `𝗣𝗔` proves the universal bounded consistency of `𝗜𝚺₁`. -/
+theorem pa_proves_forall_not_boxISigma1_bot :
+    𝗣𝗔 ⊢ ∀¹ conISigma1Body
+```
+
+
+## `SOA/Logic/ArithPA/DAGComplete.lean`
+
+```lean
+/-- Maximum de Bruijn bound-variable index occurring in an `ℒₒᵣ`-semiterm (`0` if none). -/
+def maxBvarTerm {ξ : Type*} {n : ℕ} : Semiterm ℒₒᵣ ξ n → ℕ
+  | #x => x.val
+  | &_ => 0
+  | .func (arity := 0) .zero _ => 0
+  | .func (arity := 0) .one _ => 0
+  | .func (arity := 2) .add v => max (maxBvarTerm (v 0)) (maxBvarTerm (v 1))
+  | .func (arity := 2) .mul v => max (maxBvarTerm (v 0)) (maxBvarTerm (v 1))
+```
+
+```lean
+/-- Maximum de Bruijn bound-variable index occurring in an `ℒₒᵣ`-semiformula (`0` if none). -/
+def maxBvar {ξ : Type*} : {n : ℕ} → ArithmeticSemiformula ξ n → ℕ
+  | _, ⊤ => 0
+  | _, ⊥ => 0
+  | _, .rel (arity := 2) _ v => max (maxBvarTerm (v 0)) (maxBvarTerm (v 1))
+  | _, .nrel (arity := 2) _ v => max (maxBvarTerm (v 0)) (maxBvarTerm (v 1))
+  | _, φ ⋏ ψ => max (maxBvar φ) (maxBvar ψ)
+  | _, φ ⋎ ψ => max (maxBvar φ) (maxBvar ψ)
+  | _, ∀¹ φ => maxBvar φ
+  | _, ∃¹ φ => maxBvar φ
+```
+
+```lean
+lemma toksOfBvar_length (k : ℕ) : (toksOfBvar k).length = k + 1
+```
+
+```lean
+lemma maxBvarTerm_lt_tokLen {n : ℕ} (t : ClosedSemiterm ℒₒᵣ n) :
+    maxBvarTerm t < (toksOfTerm t).length
+```
+
+```lean
+lemma maxBvar_lt_tokLen {n : ℕ} (φ : ArithmeticSemisentence n) :
+    maxBvar φ < (toksOfForm φ).length
+```
+
+```lean
+theorem maxBvar_le_sentTokLen (φ : ArithmeticSentence) : maxBvar φ ≤ sentTokLen φ
+```
+
+```lean
+lemma maxBvar_neg {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) :
+    maxBvar (∼φ) = maxBvar φ
+```
+
+```lean
+lemma maxBvar_imp {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    maxBvar (φ 🡒 ψ) = max (maxBvar φ) (maxBvar ψ)
+```
+
+```lean
+lemma maxBvarTerm_bnumAux {ξ : Type*} {n : ℕ} (k : ℕ) :
+    maxBvarTerm (bnumAux k : Semiterm ℒₒᵣ ξ n) = 0
+```
+
+```lean
+lemma maxBvarTerm_emb {n : ℕ} (t : ClosedSemiterm ℒₒᵣ n) :
+    maxBvarTerm (Rew.emb t : ArithmeticSemiterm ℕ n) = maxBvarTerm t
+```
+
+```lean
+lemma maxBvar_emb {n : ℕ} (φ : ArithmeticSemisentence n) :
+    maxBvar (Rewriting.emb φ : ArithmeticSemiformula ℕ n) = maxBvar φ
+```
+
+```lean
+/-- A substitution vector whose entries are either identity bound variables `#i` or closed
+`bnum`-like terms of token length `≤ B` (invariant under `bShift`, zero `maxBvar`). -/
+def IsBnumSubst {n k : ℕ} (B : ℕ) (v : Fin n → ClosedSemiterm ℒₒᵣ k) : Prop
+```
+
+```lean
+lemma isBnumSubst_lift {n k B : ℕ} {v : Fin n → ClosedSemiterm ℒₒᵣ k}
+    (hv : IsBnumSubst B v) :
+    IsBnumSubst B (#0 :> (Rew.bShift ∘ v))
+```
+
+```lean
+lemma tokLen_form_subst_of_isBnumSubst {n : ℕ} (φ : ArithmeticSemisentence n) :
+    ∀ {k B : ℕ}, 1 ≤ B → ∀ {v : Fin n → ClosedSemiterm ℒₒᵣ k}, IsBnumSubst B v →
+      (toksOfForm (Rew.subst v ▹ φ)).length ≤ (toksOfForm φ).length * B
+```
+
+```lean
+theorem maxBvar_subst_bnum_fin {m : ℕ} (φ : ArithmeticSemisentence m) (ns : Fin m → ℕ) :
+    maxBvar (Semiformula.subst φ (fun i => bnum (ns i))) ≤ maxBvar φ
+```
+
+```lean
+theorem maxBvar_subst_bnum (φ : ArithmeticSemisentence 1) (k : ℕ) :
+    maxBvar (Semiformula.subst φ ![bnum k]) ≤ maxBvar φ
+```
+
+```lean
+theorem maxBvar_subst_bnum2 (φ : ArithmeticSemisentence 2) (a b : ℕ) :
+    maxBvar (Semiformula.subst φ ![bnum a, bnum b]) ≤ maxBvar φ
+```
+
+```lean
+theorem maxBvar_subst_bnum3 (φ : ArithmeticSemisentence 3) (a b c : ℕ) :
+    maxBvar (Semiformula.subst φ ![bnum a, bnum b, bnum c]) ≤ maxBvar φ
+```
+
+```lean
+theorem maxBvar_subst_bnum4 (φ : ArithmeticSemisentence 4) (a b c d : ℕ) :
+    maxBvar (Semiformula.subst φ ![bnum a, bnum b, bnum c, bnum d]) ≤ maxBvar φ
+```
+
+```lean
+lemma sentTokLen_subst_bnum1 (φ : ArithmeticSemisentence 1) (n : ℕ) :
+    sentTokLen (Semiformula.subst φ ![bnum n]) ≤
+      (toksOfForm φ).length * (6 * Nat.log2 n + 1)
+```
+
+```lean
+lemma tokLen_subst_bnum_tail1 (φ : ArithmeticSemisentence 2) (b : ℕ) :
+    (toksOfForm (Semiformula.subst φ ![#0, bnumAt 1 b])).length ≤
+      (toksOfForm φ).length * (6 * Nat.log2 b + 1)
+```
+
+```lean
+lemma sentTokLen_subst_bnum2 (φ : ArithmeticSemisentence 2) (a b : ℕ) :
+    sentTokLen (Semiformula.subst φ ![bnum a, bnum b]) ≤
+      (toksOfForm φ).length * (6 * Nat.log2 a + 6 * Nat.log2 b + 2)
+```
+
+```lean
+lemma tokLen_subst_bnum3_step1 (φ : ArithmeticSemisentence 3) (e : ℕ) :
+    (toksOfForm (Semiformula.subst φ ![#0, #1, bnumAt 2 e])).length ≤
+      (toksOfForm φ).length * (6 * Nat.log2 e + 1)
+```
+
+```lean
+lemma tokLen_subst_bnum3_step2 (φ : ArithmeticSemisentence 3) (b e : ℕ) :
+    (toksOfForm (Semiformula.subst φ ![#0, bnumAt 1 b, bnumAt 1 e])).length ≤
+      (toksOfForm φ).length * (6 * Nat.log2 b + 6 * Nat.log2 e + 2)
+```
+
+```lean
+lemma sentTokLen_subst_bnum3 (φ : ArithmeticSemisentence 3) (a b e : ℕ) :
+    sentTokLen (Semiformula.subst φ ![bnum a, bnum b, bnum e]) ≤
+      (toksOfForm φ).length * (6 * Nat.log2 a + 6 * Nat.log2 b + 6 * Nat.log2 e + 3)
+```
+
+```lean
+lemma tokLen_subst_bnum4_step1 (φ : ArithmeticSemisentence 4) (f : ℕ) :
+    (toksOfForm (Semiformula.subst φ ![#0, #1, #2, bnumAt 3 f])).length ≤
+      (toksOfForm φ).length * (6 * Nat.log2 f + 1)
+```
+
+```lean
+lemma tokLen_subst_bnum4_step2 (φ : ArithmeticSemisentence 4) (e f : ℕ) :
+    (toksOfForm (Semiformula.subst φ ![#0, #1, bnumAt 2 e, bnumAt 2 f])).length ≤
+      (toksOfForm φ).length * (6 * Nat.log2 e + 6 * Nat.log2 f + 2)
+```
+
+```lean
+lemma tokLen_subst_bnum4_step3 (φ : ArithmeticSemisentence 4) (b e f : ℕ) :
+    (toksOfForm (Semiformula.subst φ ![#0, bnumAt 1 b, bnumAt 1 e, bnumAt 1 f])).length ≤
+      (toksOfForm φ).length * (6 * Nat.log2 b + 6 * Nat.log2 e + 6 * Nat.log2 f + 3)
+```
+
+```lean
+lemma sentTokLen_subst_bnum4 (φ : ArithmeticSemisentence 4) (a b e f : ℕ) :
+    sentTokLen (Semiformula.subst φ ![bnum a, bnum b, bnum e, bnum f]) ≤
+      (toksOfForm φ).length *
+        (6 * Nat.log2 a + 6 * Nat.log2 b + 6 * Nat.log2 e + 6 * Nat.log2 f + 4)
+```
+
+```lean
+lemma bpRanks_diff_le_one {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) :
+    sigRank φ ≤ piRank φ + 1 ∧ piRank φ ≤ sigRank φ + 1
+```
+
+```lean
+lemma bpRanks_all_sub {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ (n + 1)) :
+    sigRank φ ≤ sigRank (∀¹ φ) ∧ piRank φ ≤ piRank (∀¹ φ)
+```
+
+```lean
+lemma bpRanks_exs_sub {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ (n + 1)) :
+    sigRank φ ≤ sigRank (∃¹ φ) ∧ piRank φ ≤ piRank (∃¹ φ)
+```
+
+```lean
+/-- Every `Rew` weakly preserves `sigRank` and `piRank` (in fact exactly, `bpRanks_rew`). -/
+theorem bpRanks_rew_le {ξ₁ ξ₂ : Type*} {n₁ n₂ : ℕ} (ω : Rew ℒₒᵣ ξ₁ n₁ ξ₂ n₂)
+    (φ : ArithmeticSemiformula ξ₁ n₁) :
+    sigRank (ω ▹ φ) ≤ sigRank φ ∧ piRank (ω ▹ φ) ≤ piRank φ
+```
+
+```lean
+lemma bpRank_rew_le {ξ₁ ξ₂ : Type*} {n₁ n₂ : ℕ} (ω : Rew ℒₒᵣ ξ₁ n₁ ξ₂ n₂)
+    (φ : ArithmeticSemiformula ξ₁ n₁) :
+    bpRank (ω ▹ φ) ≤ bpRank φ
+```
+
+```lean
+/-- A universal closure has ranks at most `(p + 1, p)` when its body does, for `p ≥ 1`. -/
+lemma bpRanks_allClosure_le {ξ : Type*} :
+    ∀ {k : ℕ} (ψ : ArithmeticSemiformula ξ k) {p : ℕ}, 1 ≤ p →
+      sigRank ψ ≤ p + 1 → piRank ψ ≤ p →
+      sigRank (∀¹* ψ) ≤ p + 1 ∧ piRank (∀¹* ψ) ≤ p
+  | 0, _, _, _, hs, hp => ⟨hs, hp⟩
+  | k + 1, ψ, p, h1, _, hp => by
+    apply bpRanks_allClosure_le (∀¹ ψ) h1
+    · simp only [sigRank, bpRanks]; split_ifs <;> simp only [piRank] at hp <;> omega
+    · simp only [piRank, bpRanks]; split_ifs <;> simp only [piRank] at hp <;> omega
+```
+
+```lean
+lemma bpRank_paMinusAxioms : ∀ ax ∈ paMinusAxioms, bpRank ax ≤ 3
+```
+
+```lean
+lemma succInd_eq_explicit {ξ : Type*} (φ : ArithmeticSemiformula ξ 1) :
+    succInd φ =
+      (Rew.subst ![Semiterm.func Language.Zero.zero ![]] ▹ φ) 🡒
+        ((∀¹ (φ 🡒 (Rew.subst ![Semiterm.func Language.Add.add
+            ![#0, Semiterm.func Language.One.one ![]]] ▹ φ))) 🡒
+          ∀¹ φ)
+```
+
+```lean
+lemma bpRanks_succInd_of_prenexSigma1 {φ : ArithmeticSemiformula ℕ 1}
+    (h : ℬ[<, ℒₒᵣ].PrenexHierarchy 𝚺 1 φ) :
+    sigRank (succInd φ) ≤ 3 ∧ piRank (succInd φ) ≤ 3
+```
+
+```lean
+lemma bpRanks_univCl_succInd_of_prenexSigma1 {φ : ArithmeticSemiformula ℕ 1}
+    (h : ℬ[<, ℒₒᵣ].PrenexHierarchy 𝚺 1 φ) :
+    sigRank ((succInd φ).univCl : Proposition ℒₒᵣ) ≤ 4 ∧
+      piRank ((succInd φ).univCl : Proposition ℒₒᵣ) ≤ 3
+```
+
+```lean
+/-- Local structural + `bpRank` check on `forms[i]`, omitting the global `r.bv ≤ forms.length`
+bound so intermediate subformulas at depth `bv > 0` remain valid during incremental construction. -/
+def formStructOkRelaxed (terms : List TermRec) (forms : List FormRec) (i : ℕ) : Bool
+```
+
+```lean
+/-- Local rewrite witness check omitting the global `r.depth ≤ forms.length` bound. -/
+def rwRecOkRelaxed (terms : List TermRec) (forms : List FormRec) (rws : List RwRec) (e : ℕ) : Bool
+```
+
+```lean
+lemma formStructOk_iff_relaxed {terms : List TermRec} {forms : List FormRec} {i : ℕ}
+    (hi : i < forms.length) :
+    formStructOk terms forms i = true ↔
+      forms[i].bv ≤ forms.length ∧ formStructOkRelaxed terms forms i = true
+```
+
+```lean
+lemma rwRecOk_iff_relaxed {terms : List TermRec} {forms : List FormRec} {rws : List RwRec} {e : ℕ}
+    (he : e < rws.length) :
+    rwRecOk terms forms rws e = true ↔
+      rws[e].depth ≤ forms.length ∧ rwRecOkRelaxed terms forms rws e = true
+```
+
+```lean
+/-- Incremental, strictly backward-referencing builder for `PADAGProof`. -/
+structure DAGBuilder where
+  terms : List TermRec := []
+  forms : List FormRec := []
+  rws   : List RwRec   := []
+  steps : List StepRec := []
+  parse : List ParseRec := []
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Package a `DAGBuilder` into a `PADAGProof` with conclusion parse index `conclP`. -/
+def DAGBuilder.toProof (B : DAGBuilder) (conclP : ℕ) : PADAGProof
+```
+
+```lean
+/-- Proof length of a `DAGBuilder` (independent of `conclP`). -/
+def DAGBuilder.len (B : DAGBuilder) : ℕ
+```
+
+```lean
+lemma DAGBuilder.dagProofLen_toProof (B : DAGBuilder) (conclP : ℕ) :
+    dagProofLen (B.toProof conclP) = B.len
+```
+
+```lean
+/-- Monotonic prefix extension of a `DAGBuilder`. -/
+structure DAGBuilder.Extends (B₁ B₂ : DAGBuilder) : Prop where
+  terms : B₁.terms <+: B₂.terms
+  forms : B₁.forms <+: B₂.forms
+  rws   : B₁.rws   <+: B₂.rws
+  steps : B₁.steps <+: B₂.steps
+  parse : B₁.parse <+: B₂.parse
+```
+
+```lean
+lemma DAGBuilder.Extends.refl (B : DAGBuilder) : B.Extends B
+```
+
+```lean
+lemma DAGBuilder.Extends.trans {B₁ B₂ B₃ : DAGBuilder}
+    (h12 : B₁.Extends B₂) (h23 : B₂.Extends B₃) : B₁.Extends B₃
+```
+
+```lean
+/-- Local validity invariant on a `DAGBuilder` (preserved monotonically under appends). -/
+structure DAGBuilder.Valid (restrict : Bool) (B : DAGBuilder) : Prop where
+  termOk  : ∀ i < B.terms.length, termRecOk B.terms i = true
+  formOk  : ∀ i < B.forms.length, formStructOkRelaxed B.terms B.forms i = true
+  negOk   : ∀ i < B.forms.length, formNegOk B.forms i = true
+  rankOk  : restrict = true →
+    ∀ f ∈ B.forms, f.sr ≤ ISIGMA1_RANK_BOUND ∧ f.pr ≤ ISIGMA1_RANK_BOUND
+  rwOk    : ∀ e < B.rws.length, rwRecOkRelaxed B.terms B.forms B.rws e = true
+  parseOk : ∀ j < B.parse.length, parseRecOk B.terms B.forms B.parse j = true
+  stepOk  : ∀ i < B.steps.length, stepRecOk restrict (B.toProof 0) i = true
+```
+
+```lean
+lemma DAGBuilder.valid_empty (restrict : Bool) : DAGBuilder.Valid restrict {} where
+  termOk
+```
+
+```lean
+/-- Convert a valid `DAGBuilder` into a verified `checkDAGCore` proof once the global
+`bv ≤ forms.length` and `depth ≤ forms.length` bounds and conclusion match hold. -/
+theorem DAGBuilder.toProof_checkDAGCore {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) {conclP : ℕ} {σ : ArithmeticSentence}
+    (hsteps : 0 < B.steps.length) (hconcl : conclP < B.parse.length)
+    (hbv : ∀ f ∈ B.forms, f.bv ≤ B.forms.length)
+    (hdepth : ∀ r ∈ B.rws, r.depth ≤ B.forms.length)
+    (hmatch : B.parse[conclP].isForm = 1 ∧
+      B.parse[conclP].node = B.steps[B.steps.length - 1].form ∧
+      parseSegTokens B.parse conclP = toksOfForm σ) :
+    checkDAGCore restrict (B.toProof conclP) σ = true
+```
+
+```lean
+/-- Import an existing verified `PADAGProof` into a `DAGBuilder`. -/
+def DAGBuilder.ofProof (P : PADAGProof) : DAGBuilder
+```
+
+```lean
+lemma DAGBuilder.ofProof_valid {restrict : Bool} {P : PADAGProof} {σ : ArithmeticSentence}
+    (hP : checkDAGCore restrict P σ = true) :
+    (DAGBuilder.ofProof P).Valid restrict ∧
+    (∀ f ∈ P.forms, f.bv ≤ P.forms.length) ∧
+    (∀ r ∈ P.rws, r.depth ≤ P.forms.length)
+```
+
+```lean
+lemma decodeForm_neg_eq {terms : List TermRec} {forms : List FormRec}
+    (hfok : ∀ i < forms.length, formStructOkRelaxed terms forms i = true)
+    (hnok : ∀ i < forms.length, formNegOk forms i = true) :
+    ∀ i (hi : i < forms.length) (bv : ℕ),
+      decodeForm terms forms forms[i].neg bv = ∼(decodeForm terms forms i bv)
+```
+
+```lean
+lemma formRec_ranks_eq_bpRanks {terms : List TermRec} {forms : List FormRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hfok : ∀ i < forms.length, formStructOkRelaxed terms forms i = true) :
+    ∀ i (hi : i < forms.length),
+      (forms[i].sr, forms[i].pr) = bpRanks (decodeForm terms forms i forms[i].bv)
+```
+
+```lean
+lemma isBallBody_eq_isBexBody_neg {terms : List TermRec} {forms : List FormRec}
+    (hfok : ∀ i < forms.length, formStructOkRelaxed terms forms i = true)
+    (hnok : ∀ i < forms.length, formNegOk forms i = true)
+    {b : ℕ} (hb : b < forms.length) :
+    isBallBody terms forms b = isBexBody terms forms forms[b].neg
+```
+
+```lean
+/-- Canonical hash-consing invariant: no two term nodes share `(tag, a1, a2)`, and no two
+formula nodes share `(tag, a1, a2, bv)`. -/
+structure DAGBuilder.Canon (B : DAGBuilder) : Prop where
+  termCanon : ∀ i j (hi : i < B.terms.length) (hj : j < B.terms.length),
+    B.terms[i].tag = B.terms[j].tag → B.terms[i].a1 = B.terms[j].a1 →
+    B.terms[i].a2 = B.terms[j].a2 → i = j
+  formCanon : ∀ i j (hi : i < B.forms.length) (hj : j < B.forms.length),
+    B.forms[i].tag = B.forms[j].tag → B.forms[i].a1 = B.forms[j].a1 →
+    B.forms[i].a2 = B.forms[j].a2 → B.forms[i].bv = B.forms[j].bv → i = j
+```
+
+```lean
+lemma DAGBuilder.canon_empty : DAGBuilder.Canon {} where
+  termCanon
+```
+
+```lean
+lemma DAGBuilder.decodeTerm_inj {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {bv : ℕ} :
+    ∀ {i j : ℕ} (hi : i < B.terms.length) (hj : j < B.terms.length),
+      B.terms[i].minBv ≤ bv → B.terms[j].minBv ≤ bv →
+      decodeTerm B.terms bv i = decodeTerm B.terms bv j → i = j
+```
+
+```lean
+lemma DAGBuilder.decodeForm_inj {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) :
+    ∀ {i j : ℕ} (hi : i < B.forms.length) (hj : j < B.forms.length) (bv : ℕ),
+      B.forms[i].bv = bv → B.forms[j].bv = bv →
+      decodeForm B.terms B.forms i bv = decodeForm B.terms B.forms j bv → i = j
+```
+
+```lean
+/-- Append a single term node `r` to `B.terms`. -/
+def DAGBuilder.pushTerm (B : DAGBuilder) (r : TermRec) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushTerm_extends (B : DAGBuilder) (r : TermRec) :
+    B.Extends (B.pushTerm r).1
+```
+
+```lean
+lemma DAGBuilder.pushTerm_valid {restrict : Bool} {B : DAGBuilder} (hV : B.Valid restrict)
+    {r : TermRec} (hr : termRecOk (B.terms ++ [r]) B.terms.length = true) :
+    (B.pushTerm r).1.Valid restrict
+```
+
+```lean
+/-- Append a dual pair of formula nodes `[f, fn]` to `B.forms`, returning the index of `f`. -/
+def DAGBuilder.pushFormPair (B : DAGBuilder) (f fn : FormRec) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushFormPair_extends (B : DAGBuilder) (f fn : FormRec) :
+    B.Extends (B.pushFormPair f fn).1
+```
+
+```lean
+lemma DAGBuilder.pushFormPair_valid {restrict : Bool} {B : DAGBuilder} (hV : B.Valid restrict)
+    {f fn : FormRec}
+    (hf1 : formStructOkRelaxed B.terms (B.forms ++ [f, fn]) B.forms.length = true)
+    (hf2 : formStructOkRelaxed B.terms (B.forms ++ [f, fn]) (B.forms.length + 1) = true)
+    (hn1 : formNegOk (B.forms ++ [f, fn]) B.forms.length = true)
+    (hn2 : formNegOk (B.forms ++ [f, fn]) (B.forms.length + 1) = true)
+    (hrank : restrict = true →
+      f.sr ≤ ISIGMA1_RANK_BOUND ∧ f.pr ≤ ISIGMA1_RANK_BOUND ∧
+      fn.sr ≤ ISIGMA1_RANK_BOUND ∧ fn.pr ≤ ISIGMA1_RANK_BOUND) :
+    (B.pushFormPair f fn).1.Valid restrict
+```
+
+```lean
+/-- Append a single rewrite witness `r` to `B.rws`. -/
+def DAGBuilder.pushRw (B : DAGBuilder) (r : RwRec) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushRw_extends (B : DAGBuilder) (r : RwRec) :
+    B.Extends (B.pushRw r).1
+```
+
+```lean
+lemma DAGBuilder.pushRw_valid {restrict : Bool} {B : DAGBuilder} (hV : B.Valid restrict)
+    {r : RwRec} (hr : rwRecOkRelaxed B.terms B.forms (B.rws ++ [r]) B.rws.length = true) :
+    (B.pushRw r).1.Valid restrict
+```
+
+```lean
+/-- Append a single Hilbert step `s` to `B.steps`. -/
+def DAGBuilder.pushStep (B : DAGBuilder) (s : StepRec) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushStep_extends (B : DAGBuilder) (s : StepRec) :
+    B.Extends (B.pushStep s).1
+```
+
+```lean
+lemma DAGBuilder.pushStep_valid {restrict : Bool} {B : DAGBuilder} (hV : B.Valid restrict)
+    {s : StepRec}
+    (hs : stepRecOk restrict ((B.pushStep s).1.toProof 0) B.steps.length = true) :
+    (B.pushStep s).1.Valid restrict
+```
+
+```lean
+/-- Shift `endPos` of every entry in a relative parse segment by `dp`. -/
+def shiftParseSeg (dp : ℕ) (seg : List ParseRec) : List ParseRec
+```
+
+```lean
+lemma shiftParseSeg_length (dp : ℕ) (seg : List ParseRec) :
+    (shiftParseSeg dp seg).length = seg.length
+```
+
+```lean
+lemma shiftParseSeg_getElem? (dp : ℕ) (seg : List ParseRec) (j : ℕ) :
+    GetElem?.getElem? (shiftParseSeg dp seg) j =
+      seg[j]?.map fun r => { r with endPos := r.endPos + dp }
+```
+
+```lean
+/-- A self-contained relative parse segment valid at offsets `0..seg.length - 1`. -/
+def parseSegOk (terms : List TermRec) (forms : List FormRec) (seg : List ParseRec) : Prop
+```
+
+```lean
+lemma parseSegOk_prefix {t₁ t₂ : List TermRec} {f₁ f₂ : List FormRec}
+    (ht : t₁ <+: t₂) (hf : f₁ <+: f₂) {seg : List ParseRec}
+    (h : parseSegOk t₁ f₁ seg) : parseSegOk t₂ f₂ seg
+```
+
+```lean
+lemma parseRecOk_append_shiftSeg {terms : List TermRec} {forms : List FormRec}
+    {p₁ seg : List ParseRec} (hseg : parseSegOk terms forms seg)
+    {j : ℕ} (hj : j < seg.length) :
+    parseRecOk terms forms (p₁ ++ shiftParseSeg p₁.length seg) (p₁.length + j) = true
+```
+
+```lean
+/-- Append a relative parse segment `seg` to `B.parse`, returning its starting index. -/
+def DAGBuilder.appendParse (B : DAGBuilder) (seg : List ParseRec) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.appendParse_extends (B : DAGBuilder) (seg : List ParseRec) :
+    B.Extends (B.appendParse seg).1
+```
+
+```lean
+lemma DAGBuilder.appendParse_valid {restrict : Bool} {B : DAGBuilder} (hV : B.Valid restrict)
+    {seg : List ParseRec} (hseg : parseSegOk B.terms B.forms seg) :
+    (B.appendParse seg).1.Valid restrict
+```
+
+```lean
+lemma parseSegTokens_append_shiftSeg (p₁ seg : List ParseRec) (hne : 0 < seg.length)
+    (hend : seg[0].endPos = seg.length) :
+    parseSegTokens (p₁ ++ shiftParseSeg p₁.length seg) p₁.length = seg.map ParseRec.tok
+```
+
+```lean
+lemma parseSegOk_cons_unary {terms : List TermRec} {forms : List FormRec}
+    {r : ParseRec} {seg1 : List ParseRec}
+    (h1 : parseSegOk terms forms seg1)
+    (h0 : parseRecOk terms forms (r :: shiftParseSeg 1 seg1) 0 = true) :
+    parseSegOk terms forms (r :: shiftParseSeg 1 seg1)
+```
+
+```lean
+lemma parseSegOk_cons_binary {terms : List TermRec} {forms : List FormRec}
+    {r : ParseRec} {seg1 seg2 : List ParseRec}
+    (h1 : parseSegOk terms forms seg1) (h2 : parseSegOk terms forms seg2)
+    (h0 : parseRecOk terms forms
+      (r :: (shiftParseSeg 1 seg1 ++ shiftParseSeg (1 + seg1.length) seg2)) 0 = true) :
+    parseSegOk terms forms
+      (r :: (shiftParseSeg 1 seg1 ++ shiftParseSeg (1 + seg1.length) seg2))
+```
+
+```lean
+lemma parseRecOk_cons_binary_term {terms : List TermRec} {forms : List FormRec}
+    {tok idx tag a1 a2 : ℕ} {seg1 seg2 : List ParseRec}
+    (htok_tag : (tok = TOK_ADD ∧ tag = 4) ∨ (tok = TOK_MUL ∧ tag = 5))
+    (hi : idx < terms.length) (htg : terms[idx].tag = tag)
+    (ha1 : terms[idx].a1 = a1) (ha2 : terms[idx].a2 = a2)
+    (hne1 : 0 < seg1.length) (hf01 : seg1[0].isForm = 0)
+    (hnode1 : seg1[0].node = a1) (hend1 : seg1[0].endPos = seg1.length)
+    (hne2 : 0 < seg2.length) (hf02 : seg2[0].isForm = 0)
+    (hnode2 : seg2[0].node = a2) (hend2 : seg2[0].endPos = seg2.length) :
+    parseRecOk terms forms
+      (⟨tok, 1 + seg1.length + seg2.length, idx, 0⟩ ::
+        (shiftParseSeg 1 seg1 ++ shiftParseSeg (1 + seg1.length) seg2)) 0 = true
+```
+
+```lean
+lemma parseRecOk_cons_binary_form {terms : List TermRec} {forms : List FormRec}
+    {tok idx tag a1 a2 cIsForm : ℕ} {seg1 seg2 : List ParseRec}
+    (htok_tag :
+      (tok = TOK_EQ ∧ tag = 2 ∧ cIsForm = 0) ∨
+      (tok = TOK_NEQ ∧ tag = 3 ∧ cIsForm = 0) ∨
+      (tok = TOK_LT ∧ tag = 4 ∧ cIsForm = 0) ∨
+      (tok = TOK_NLT ∧ tag = 5 ∧ cIsForm = 0) ∨
+      (tok = TOK_AND ∧ tag = 6 ∧ cIsForm = 1) ∨
+      (tok = TOK_OR ∧ tag = 7 ∧ cIsForm = 1))
+    (hi : idx < forms.length) (htg : forms[idx].tag = tag)
+    (ha1 : forms[idx].a1 = a1) (ha2 : forms[idx].a2 = a2)
+    (hne1 : 0 < seg1.length) (hf01 : seg1[0].isForm = cIsForm)
+    (hnode1 : seg1[0].node = a1) (hend1 : seg1[0].endPos = seg1.length)
+    (hne2 : 0 < seg2.length) (hf02 : seg2[0].isForm = cIsForm)
+    (hnode2 : seg2[0].node = a2) (hend2 : seg2[0].endPos = seg2.length) :
+    parseRecOk terms forms
+      (⟨tok, 1 + seg1.length + seg2.length, idx, 1⟩ ::
+        (shiftParseSeg 1 seg1 ++ shiftParseSeg (1 + seg1.length) seg2)) 0 = true
+```
+
+```lean
+/-- First index in `xs` satisfying predicate `p`. -/
+def findIdxBy {α : Type*} (p : α → Bool) : List α → Option ℕ
+  | [] => none
+  | x :: xs =>
+    if p x then some 0
+    else (findIdxBy p xs).map Nat.succ
+```
+
+```lean
+lemma findIdxBy_some {α : Type*} {p : α → Bool} :
+    ∀ {xs : List α} {i : ℕ}, findIdxBy p xs = some i →
+      ∃ hi : i < xs.length, p xs[i] = true
+  | [], _, h => by simp [findIdxBy] at h
+  | x :: xs, i, h => by
+    simp only [findIdxBy] at h
+    split_ifs at h with hp
+    · cases h; exact ⟨Nat.zero_lt_succ _, hp⟩
+    · cases hf : findIdxBy p xs with
+      | none => rw [hf] at h; cases h
+      | some j =>
+        rw [hf] at h; cases h
+        obtain ⟨hj, hpj⟩
+```
+
+```lean
+lemma findIdxBy_none {α : Type*} {p : α → Bool} :
+    ∀ {xs : List α}, findIdxBy p xs = none →
+      ∀ i (hi : i < xs.length), p xs[i] = false
+  | [], _, _, hi => by cases hi
+  | x :: xs, h, i, hi => by
+    simp only [findIdxBy] at h
+    split_ifs at h with hp
+    have hf : findIdxBy p xs = none
+```
+
+```lean
+/-- Canonical term lookup/intern by `(tag, a1, a2)`. -/
+def DAGBuilder.internTermRec (B : DAGBuilder) (r : TermRec) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.internTermRec_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {r : TermRec}
+    (hr : termRecOk (B.terms ++ [r]) B.terms.length = true) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internTermRec_cost_le (B : DAGBuilder) (r : TermRec) :
+    ((B.internTermRec r).1.terms.map TermRec.cost).sum ≤
+      (B.terms.map TermRec.cost).sum + r.cost
+```
+
+```lean
+lemma DAGBuilder.internTermRec_of_exists (B : DAGBuilder) (r : TermRec)
+    (hex : ∃ i, ∃ _ : i < B.terms.length,
+      B.terms[i].tag = r.tag ∧ B.terms[i].a1 = r.a1 ∧ B.terms[i].a2 = r.a2) :
+    (B.internTermRec r).1 = B
+```
+
+```lean
+/-- Pre-populate canonical bound-variable nodes `#0, #1, ..., #m`. -/
+def DAGBuilder.internBvarChain (B : DAGBuilder) : ℕ → DAGBuilder
+  | 0 => (B.internTermRec ⟨2, 0, 0, 1, 0⟩).1
+  | m + 1 => ((B.internBvarChain m).internTermRec ⟨2, m + 1, 0, m + 2, 1⟩).1
+```
+
+```lean
+lemma DAGBuilder.internBvarChain_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (M : ℕ) :
+    let B'
+```
+
+```lean
+/-- Canonical formula pair lookup/intern by `(f.tag, f.a1, f.a2, f.bv)`.
+Note: `f` and `fn` must have `f.neg = B.forms.length + 1`, `fn.neg = B.forms.length`,
+and be valid dual partners if appended. -/
+def DAGBuilder.internFormPair (B : DAGBuilder) (f fn : FormRec) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.internFormPair_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {f fn : FormRec}
+    (hf1 : formStructOkRelaxed B.terms (B.forms ++ [f, fn]) B.forms.length = true)
+    (hf2 : formStructOkRelaxed B.terms (B.forms ++ [f, fn]) (B.forms.length + 1) = true)
+    (hn1 : formNegOk (B.forms ++ [f, fn]) B.forms.length = true)
+    (hn2 : formNegOk (B.forms ++ [f, fn]) (B.forms.length + 1) = true)
+    (hrank : restrict = true →
+      f.sr ≤ ISIGMA1_RANK_BOUND ∧ f.pr ≤ ISIGMA1_RANK_BOUND ∧
+      fn.sr ≤ ISIGMA1_RANK_BOUND ∧ fn.pr ≤ ISIGMA1_RANK_BOUND)
+    (hdisj : f.tag ≠ fn.tag)
+    (hdual_absent : (∀ i (hi : i < B.forms.length),
+      ¬ (B.forms[i].tag = f.tag ∧ B.forms[i].a1 = f.a1 ∧
+         B.forms[i].a2 = f.a2 ∧ B.forms[i].bv = f.bv)) →
+      ∀ j (hj : j < B.forms.length),
+        ¬ (B.forms[j].tag = fn.tag ∧ B.forms[j].a1 = fn.a1 ∧
+           B.forms[j].a2 = fn.a2 ∧ B.forms[j].bv = fn.bv)) :
+    let res
+```
+
+```lean
+lemma formNegOk_props {forms : List FormRec}
+    (hnok : ∀ i < forms.length, formNegOk forms i = true)
+    {i : ℕ} (hi : i < forms.length) :
+    ∃ hk : forms[i].neg < forms.length,
+      forms[forms[i].neg].neg = i ∧
+      forms[forms[i].neg].bv = forms[i].bv ∧
+      forms[forms[i].neg].sr = forms[i].pr ∧
+      forms[forms[i].neg].pr = forms[i].sr
+```
+
+```lean
+lemma formNegOk_dual_fields {terms : List TermRec} {forms : List FormRec}
+    (hfok : ∀ i < forms.length, formStructOkRelaxed terms forms i = true)
+    (hnok : ∀ i < forms.length, formNegOk forms i = true)
+    {i : ℕ} (hi : i < forms.length) :
+    let r
+```
+
+```lean
+/-- Global bound-variable arity invariant: every form node has `bv ≤ forms.length + k`. -/
+def DAGBuilder.bvBound (B : DAGBuilder) (k : ℕ) : Prop
+```
+
+```lean
+lemma DAGBuilder.bvBound_empty (k : ℕ) : DAGBuilder.bvBound {} k
+```
+
+```lean
+lemma DAGBuilder.bvBound_mono {B : DAGBuilder} {k₁ k₂ : ℕ} (h : B.bvBound k₁) (hle : k₁ ≤ k₂) :
+    B.bvBound k₂
+```
+
+```lean
+/-- Global rewrite-depth invariant: every rewrite witness has `depth ≤ forms.length`. -/
+def DAGBuilder.depthBound (B : DAGBuilder) : Prop
+```
+
+```lean
+lemma DAGBuilder.depthBound_empty : DAGBuilder.depthBound {}
+```
+
+```lean
+lemma DAGBuilder.depthBound_of_forms_le {B₁ B₂ : DAGBuilder} (hD : B₁.depthBound)
+    (hr : B₂.rws = B₁.rws) (hf : B₁.forms.length ≤ B₂.forms.length) : B₂.depthBound
+```
+
+```lean
+lemma getElem?_append_pair_0 {α : Type*} (xs : List α) (a b : α) :
+    GetElem?.getElem? (xs ++ [a, b]) xs.length = some a
+```
+
+```lean
+lemma getElem?_append_pair_1 {α : Type*} (xs : List α) (a b : α) :
+    GetElem?.getElem? (xs ++ [a, b]) (xs.length + 1) = some b
+```
+
+```lean
+lemma DAGBuilder.internFormPair_new_bv (B : DAGBuilder) (f fn : FormRec) {bv : ℕ}
+    (hf : f.bv = bv) (hfn : fn.bv = bv) :
+    ∀ i (hi : i < (B.internFormPair f fn).1.forms.length),
+      B.forms.length ≤ i → (B.internFormPair f fn).1.forms[i].bv = bv
+```
+
+```lean
+/-- Canonical constructor for `⊤` (`tag = 0`) or `⊥` (`tag = 1`) at arity `bv`. -/
+def DAGBuilder.internConstForm (B : DAGBuilder) (isBot : Bool) (bv : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+/-- Canonical constructor for an atomic relation (`tag ∈ {2, 3, 4, 5}`) at arity `bv`. -/
+def DAGBuilder.internAtomForm (B : DAGBuilder) (tag t1 t2 bv : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+/-- Canonical constructor for conjunction (`isOr = false`, `tag = 6`) or disjunction (`isOr = true`,
+`tag = 7`) of existing nodes `i1, i2` of equal arity. -/
+def DAGBuilder.internBinForm (B : DAGBuilder) (isOr : Bool) (i1 i2 : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+/-- Canonical constructor for implication `i1 🡒 i2 := ∼i1 ⋎ i2`. -/
+def DAGBuilder.internImp (B : DAGBuilder) (i1 i2 : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+/-- Canonical constructor for quantifier `∀¹` (`isExs = false`, `tag = 8`) or `∃¹` (`isExs = true`,
+`tag = 9`) over existing body node `ib` of arity `bv + 1`. -/
+def DAGBuilder.internQuantForm (B : DAGBuilder) (isExs : Bool) (ib bv : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.internConstForm_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (isBot : Bool) (bv : ℕ) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internAtomForm_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {tag t1 t2 bv : ℕ}
+    (htag : tag = 2 ∨ tag = 3 ∨ tag = 4 ∨ tag = 5)
+    (ht1 : t1 < B.terms.length) (ht2 : t2 < B.terms.length)
+    (hbv1 : B.terms[t1].minBv ≤ bv) (hbv2 : B.terms[t2].minBv ≤ bv) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internBinForm_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (isOr : Bool) {i1 i2 : ℕ}
+    (h1 : i1 < B.forms.length) (h2 : i2 < B.forms.length)
+    (hbv : B.forms[i1].bv = B.forms[i2].bv) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internImp_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {i1 i2 : ℕ}
+    (h1 : i1 < B.forms.length) (h2 : i2 < B.forms.length)
+    (hbv : B.forms[i1].bv = B.forms[i2].bv) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internQuantForm_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (isExs : Bool) {ib bv : ℕ}
+    (hb : ib < B.forms.length) (hbv : B.forms[ib].bv = bv + 1)
+    (hr : restrict = true →
+      bpRank (if isExs then ∃¹ (decodeForm B.terms B.forms ib (bv + 1))
+              else ∀¹ (decodeForm B.terms B.forms ib (bv + 1))) ≤ ISIGMA1_RANK_BOUND) :
+    let res
+```
+
+```lean
+/-- Recursively intern any `ℒₒᵣ` semiterm (with bound and free variables). -/
+def DAGBuilder.internTerm {bv : ℕ} (B : DAGBuilder) : Semiterm ℒₒᵣ ℕ bv → DAGBuilder × ℕ
+  | #x => B.internTermRec ⟨2, x.val, 0, x.val + 1, if x.val == 0 then 0 else 1⟩
+  | &m => B.internTermRec ⟨3, m, 0, 0, 1⟩
+  | .func (arity := 0) .zero _ => B.internTermRec ⟨0, 0, 0, 0, 1⟩
+  | .func (arity := 0) .one _ => B.internTermRec ⟨1, 0, 0, 0, 1⟩
+  | .func (arity := 2) .add v =>
+    let (B1, i1)
+```
+
+```lean
+lemma DAGBuilder.internTerm_spec {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (t : Semiterm ℒₒᵣ ℕ bv) :
+    let res
+```
+
+```lean
+/-- If `t` already exists in `B.terms`, `internTerm` leaves `B` unchanged and returns its index. -/
+lemma DAGBuilder.internTerm_of_exists {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {t : Semiterm ℒₒᵣ ℕ bv}
+    {i : ℕ} (hi : i < B.terms.length) (hbv : B.terms[i].minBv ≤ bv)
+    (hdec : decodeTerm B.terms bv i = t) :
+    B.internTerm t = (B, i)
+```
+
+```lean
+lemma DAGBuilder.internTerm_cost_closed {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (t : ClosedSemiterm ℒₒᵣ bv)
+    (hbvars : ∀ k ≤ maxBvarTerm t, ∃ i, ∃ _ : i < B.terms.length,
+      B.terms[i].tag = 2 ∧ B.terms[i].a1 = k ∧ B.terms[i].a2 = 0) :
+    ((B.internTerm (Rew.emb t)).1.terms.map TermRec.cost).sum ≤
+      (B.terms.map TermRec.cost).sum + (toksOfTerm t).length
+```
+
+```lean
+/-- Recursively intern any `ℒₒᵣ` semiformula (with bound and free variables). -/
+def DAGBuilder.internForm (B : DAGBuilder) : {bv : ℕ} → ArithmeticSemiformula ℕ bv → DAGBuilder × ℕ
+  | bv, ⊤ => B.internConstForm false bv
+  | bv, ⊥ => B.internConstForm true bv
+  | bv, .rel (arity := 2) .eq v =>
+    let (B1, t1)
+```
+
+```lean
+lemma bpRank_all_body_le {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ (n + 1)) :
+    bpRank φ ≤ bpRank (∀¹ φ)
+```
+
+```lean
+lemma bpRank_exs_body_le {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ (n + 1)) :
+    bpRank φ ≤ bpRank (∃¹ φ)
+```
+
+```lean
+lemma bpRank_and_left_le {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    bpRank φ ≤ bpRank (φ ⋏ ψ)
+```
+
+```lean
+lemma bpRank_and_right_le {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    bpRank ψ ≤ bpRank (φ ⋏ ψ)
+```
+
+```lean
+lemma bpRank_or_left_le {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    bpRank φ ≤ bpRank (φ ⋎ ψ)
+```
+
+```lean
+lemma bpRank_or_right_le {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    bpRank ψ ≤ bpRank (φ ⋎ ψ)
+```
+
+```lean
+lemma DAGBuilder.internForm_spec {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (φ : ArithmeticSemiformula ℕ bv)
+    (hr : restrict = true → bpRank φ ≤ ISIGMA1_RANK_BOUND) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internFormPair_eq_of_exists {B : DAGBuilder} (hC : B.Canon) (f fn : FormRec)
+    {i : ℕ} (hi : i < B.forms.length)
+    (ht : B.forms[i].tag = f.tag) (h1 : B.forms[i].a1 = f.a1)
+    (h2 : B.forms[i].a2 = f.a2) (hbv : B.forms[i].bv = f.bv) :
+    B.internFormPair f fn = (B, i)
+```
+
+```lean
+/-- If `φ` already exists in `B.forms` at arity `bv`, `internForm` returns `(B, i)` unchanged. -/
+lemma DAGBuilder.internForm_of_exists {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {φ : ArithmeticSemiformula ℕ bv}
+    {i : ℕ} (hi : i < B.forms.length) (hbv : B.forms[i].bv = bv)
+    (hdec : decodeForm B.terms B.forms i bv = φ) :
+    B.internForm φ = (B, i)
+```
+
+```lean
+/-- Adding forms of arity `bv` preserves `bvBound bv`. -/
+lemma DAGBuilder.bvBound_of_new_bv_eq {B₁ B₂ : DAGBuilder} {bv : ℕ}
+    (hExt : B₁.Extends B₂) (hB : B₁.bvBound bv)
+    (hnew : ∀ i (hi : i < B₂.forms.length), B₁.forms.length ≤ i → B₂.forms[i].bv = bv) :
+    B₂.bvBound bv
+```
+
+```lean
+/-- `internForm` preserves `bvBound bv` (for every quantifier depth!). -/
+lemma DAGBuilder.internForm_bvBound {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (hB : B.bvBound bv)
+    (φ : ArithmeticSemiformula ℕ bv)
+    (hr : restrict = true → bpRank φ ≤ ISIGMA1_RANK_BOUND) :
+    (B.internForm φ).1.bvBound bv
+```
+
+```lean
+lemma DAGBuilder.internForm_cost_closed {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (φ : ArithmeticSemisentence bv)
+    (hr : restrict = true → bpRank φ ≤ ISIGMA1_RANK_BOUND)
+    (hbvars : ∀ k ≤ maxBvar φ, ∃ i, ∃ _ : i < B.terms.length,
+      B.terms[i].tag = 2 ∧ B.terms[i].a1 = k ∧ B.terms[i].a2 = 0) :
+    let B'
+```
+
+```lean
+/-- Intern bound-variable chain `0..k` and emit its relative Polish parse segment. -/
+def DAGBuilder.internParseBvar (B : DAGBuilder) : ℕ → DAGBuilder × ℕ × List ParseRec
+  | 0 =>
+    let (B1, idx)
+```
+
+```lean
+lemma DAGBuilder.internParseBvar_spec {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (k : ℕ) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internParseBvar_of_exists {B : DAGBuilder} {k : ℕ}
+    (hbvars : ∀ j ≤ k, ∃ i, ∃ _ : i < B.terms.length,
+      B.terms[i].tag = 2 ∧ B.terms[i].a1 = j ∧ B.terms[i].a2 = 0) :
+    (B.internParseBvar k).1 = B
+```
+
+```lean
+/-- Intern a closed `ℒₒᵣ` semiterm and construct its relative Polish parse segment. -/
+def DAGBuilder.internParseTerm {bv : ℕ} (B : DAGBuilder) :
+    ClosedSemiterm ℒₒᵣ bv → DAGBuilder × ℕ × List ParseRec
+  | #x => B.internParseBvar x.val
+  | &x => Empty.elim x
+  | .func (arity := 0) .zero _ =>
+    let (B1, idx)
+```
+
+```lean
+lemma DAGBuilder.internParseTerm_spec {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (t : ClosedSemiterm ℒₒᵣ bv) :
+    let res
+```
+
+```lean
+lemma DAGBuilder.internParseTerm_of_exists {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {t : ClosedSemiterm ℒₒᵣ bv}
+    (hbvars : ∀ k ≤ maxBvarTerm t, ∃ i, ∃ _ : i < B.terms.length,
+      B.terms[i].tag = 2 ∧ B.terms[i].a1 = k ∧ B.terms[i].a2 = 0)
+    {i : ℕ} (hi : i < B.terms.length) (hbv : B.terms[i].minBv ≤ bv)
+    (hdec : decodeTerm B.terms bv i = Rew.emb t) :
+    (B.internParseTerm t).1 = B ∧ (B.internParseTerm t).2.1 = i
+```
+
+```lean
+/-- Intern a closed `ℒₒᵣ` semisentence and construct its relative Polish parse segment. -/
+def DAGBuilder.internParseForm (B : DAGBuilder) :
+    {bv : ℕ} → ArithmeticSemisentence bv → DAGBuilder × ℕ × List ParseRec
+  | bv, ⊤ =>
+    let (B1, idx)
+```
+
+```lean
+lemma DAGBuilder.internParseForm_spec {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (φ : ArithmeticSemisentence bv)
+    (hr : restrict = true → bpRank φ ≤ ISIGMA1_RANK_BOUND) :
+    let res
+```
+
+```lean
+/-- If `φ` and its bound variables `0..maxBvar φ` already exist in `B`, `internParseForm`
+leaves `B` completely unchanged (`B' = B`) and returns its existing form index. -/
+lemma DAGBuilder.internParseForm_of_exists {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {φ : ArithmeticSemisentence bv}
+    (hbvars : ∀ k ≤ maxBvar φ, ∃ i, ∃ _ : i < B.terms.length,
+      B.terms[i].tag = 2 ∧ B.terms[i].a1 = k ∧ B.terms[i].a2 = 0)
+    {i : ℕ} (hi : i < B.forms.length) (hbv : B.forms[i].bv = bv)
+    (hdec : decodeForm B.terms B.forms i bv = Rew.emb ▹ φ) :
+    (B.internParseForm φ).1 = B ∧ (B.internParseForm φ).2.1 = i
+```
+
+```lean
+lemma DAGBuilder.internParseForm_forms_of_exists {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (φ : ArithmeticSemisentence bv)
+    (hr : restrict = true → bpRank φ ≤ ISIGMA1_RANK_BOUND)
+    {k : ℕ} (hk : k < B.forms.length) (hbvk : B.forms[k].bv = bv)
+    (hdeck : decodeForm B.terms B.forms k bv = Rew.emb ▹ φ) :
+    (B.internParseForm φ).1.forms = B.forms ∧ (B.internParseForm φ).2.1 = k
+```
+
+```lean
+lemma DAGBuilder.internParseForm_bvBound {restrict : Bool} {bv : ℕ} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) (hB : B.bvBound bv)
+    (φ : ArithmeticSemisentence bv)
+    (hr : restrict = true → bpRank φ ≤ ISIGMA1_RANK_BOUND) :
+    (B.internParseForm φ).1.bvBound bv
+```
+
+```lean
+lemma sentTokLen_neg (φ : ArithmeticSentence) : sentTokLen (∼φ) = sentTokLen φ
+```
+
+```lean
+lemma sentTokLen_imp (φ ψ : ArithmeticSentence) :
+    sentTokLen (φ 🡒 ψ) = 1 + sentTokLen φ + sentTokLen ψ
+```
+
+```lean
+lemma sentTokLen_bot : sentTokLen (⊥ : ArithmeticSentence) = 1
+```
+
+```lean
+lemma maxBvar_bot {n : ℕ} : maxBvar (⊥ : ArithmeticSemiformula Empty n) = 0
+```
+
+```lean
+lemma bpRank_bot {ξ : Type*} {n : ℕ} : bpRank (⊥ : ArithmeticSemiformula ξ n) = 0
+```
+
+```lean
+lemma bpRank_top {ξ : Type*} {n : ℕ} : bpRank (⊤ : ArithmeticSemiformula ξ n) = 0
+```
+
+```lean
+lemma bpRank_or {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    bpRank (φ ⋎ ψ) = max (bpRank φ) (bpRank ψ)
+```
+
+```lean
+lemma bpRank_and {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    bpRank (φ ⋏ ψ) = max (bpRank φ) (bpRank ψ)
+```
+
+```lean
+lemma bpRank_imp {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    bpRank (φ 🡒 ψ) = max (bpRank φ) (bpRank ψ)
+```
+
+```lean
+lemma imp_neg_eq_or {ξ : Type*} {n : ℕ} (φ ψ : ArithmeticSemiformula ξ n) :
+    (∼φ 🡒 ψ) = (φ ⋎ ψ)
+```
+
+```lean
+lemma and_or_eq_neg_or_imp {ξ : Type*} {n : ℕ} (φ ψ χ : ArithmeticSemiformula ξ n) :
+    ((φ ⋏ ψ) ⋎ χ) = ((∼φ ⋎ ∼ψ) 🡒 χ)
+```
+
+```lean
+/-- Bundled builder invariant for Hilbert derivations and cut-free `LK` translation. -/
+structure DAGBuilder.WellFormed (restrict : Bool) (B : DAGBuilder) : Prop where
+  valid : B.Valid restrict
+  canon : B.Canon
+  bv0   : B.bvBound 0
+  depth : B.depthBound
+```
+
+```lean
+lemma DAGBuilder.wellFormed_empty (restrict : Bool) : DAGBuilder.WellFormed restrict {}
+```
+
+```lean
+/-- `fIdx` is a valid `bv = 0` formula node in `B` decoding to `φ`. -/
+def DAGBuilder.FormAt (B : DAGBuilder) (fIdx : ℕ) (φ : Proposition ℒₒᵣ) : Prop
+```
+
+```lean
+/-- `sIdx` is a valid proof step in `B` concluding `fIdx` (which decodes to `φ` at `bv = 0`). -/
+def DAGBuilder.StepAt (B : DAGBuilder) (sIdx fIdx : ℕ) (φ : Proposition ℒₒᵣ) : Prop
+```
+
+```lean
+lemma DAGBuilder.FormAt.extends {restrict : Bool} {B₁ B₂ : DAGBuilder}
+    (hExt : B₁.Extends B₂) (hV : B₁.Valid restrict) {fIdx : ℕ} {φ : Proposition ℒₒᵣ}
+    (h : B₁.FormAt fIdx φ) : B₂.FormAt fIdx φ
+```
+
+```lean
+lemma DAGBuilder.StepAt.extends {restrict : Bool} {B₁ B₂ : DAGBuilder}
+    (hExt : B₁.Extends B₂) (hV : B₁.Valid restrict) {sIdx fIdx : ℕ} {φ : Proposition ℒₒᵣ}
+    (h : B₁.StepAt sIdx fIdx φ) : B₂.StepAt sIdx fIdx φ
+```
+
+```lean
+lemma DAGBuilder.FormAt.eq_of_canon {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (hC : B.Canon) {i j : ℕ} {φ : Proposition ℒₒᵣ}
+    (hi : B.FormAt i φ) (hj : B.FormAt j φ) : i = j
+```
+
+```lean
+lemma DAGBuilder.FormAt.neg {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) {i : ℕ} {φ : Proposition ℒₒᵣ} (hi : B.FormAt i φ) :
+    B.FormAt (B.forms[i]'hi.1).neg (∼φ)
+```
+
+```lean
+lemma DAGBuilder.unwrapImp_of_formAt {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) {fImp : ℕ} {φ ψ : Proposition ℒₒᵣ}
+    (hImp : B.FormAt fImp (φ 🡒 ψ)) :
+    ∃ i1 i2, unwrapImp B.forms fImp = some (i1, i2) ∧ B.FormAt i1 φ ∧ B.FormAt i2 ψ
+```
+
+```lean
+/-- Finalize a `WellFormed` builder whose last step concludes closed sentence `σ`
+into a verified `checkDAGCore` proof. -/
+lemma DAGBuilder.finishSentence {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {σ : ArithmeticSentence}
+    (hr : restrict = true → bpRank σ ≤ ISIGMA1_RANK_BOUND)
+    {fIdx : ℕ} (hsteps : 0 < B.steps.length)
+    (hlast : B.steps[B.steps.length - 1].form = fIdx)
+    (hF : B.FormAt fIdx (Rew.emb ▹ σ)) :
+    let res
+```
+
+```lean
+/-- Emit rule 0 (`⊤`). -/
+def DAGBuilder.deriveVerum (B : DAGBuilder) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveVerum_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) :
+    let res
+```
+
+```lean
+/-- Emit rule 1 (`K`: `φ 🡒 ψ 🡒 φ`). -/
+def DAGBuilder.deriveK (B : DAGBuilder) (iP iQ : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveK_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP iQ : ℕ} {φ ψ : Proposition ℒₒᵣ}
+    (hP : B.FormAt iP φ) (hQ : B.FormAt iQ ψ) :
+    let res
+```
+
+```lean
+/-- Emit rule 2 (`S`: `(φ 🡒 ψ 🡒 χ) 🡒 (φ 🡒 ψ) 🡒 (φ 🡒 χ)`). -/
+def DAGBuilder.deriveS (B : DAGBuilder) (iP iQ iR : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveS_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP iQ iR : ℕ} {φ ψ χ : Proposition ℒₒᵣ}
+    (hP : B.FormAt iP φ) (hQ : B.FormAt iQ ψ) (hR : B.FormAt iR χ) :
+    let res
+```
+
+```lean
+/-- Emit rule 3 (`Contra`: `(∼φ 🡒 ∼ψ) 🡒 (ψ 🡒 φ)`). -/
+def DAGBuilder.deriveContra (B : DAGBuilder) (iP iQ : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveContra_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP iQ : ℕ} {φ ψ : Proposition ℒₒᵣ}
+    (hP : B.FormAt iP φ) (hQ : B.FormAt iQ ψ) :
+    let res
+```
+
+```lean
+/-- Emit rule 9 (`MP`: from `φ 🡒 ψ` at `sImp` and `φ` at `sAnt`, derive `ψ`). -/
+def DAGBuilder.deriveMP (B : DAGBuilder) (sImp sAnt : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveMP_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {sImp fImp sAnt fAnt : ℕ} {φ ψ : Proposition ℒₒᵣ}
+    (h1 : B.StepAt sImp fImp (φ 🡒 ψ)) (h2 : B.StepAt sAnt fAnt φ) :
+    let res
+```
+
+```lean
+/-- Emit rule 5 (`AllDist`: `∀¹ (φ 🡒 ψ) 🡒 (∀¹ φ 🡒 ∀¹ ψ)`). -/
+def DAGBuilder.deriveAllDist (B : DAGBuilder) (iP iQ : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveAllDist_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP iQ : ℕ} {φ ψ : ArithmeticSemiformula ℕ 1}
+    (hP_lt : iP < B.forms.length) (hP_bv : B.forms[iP].bv = 1)
+    (hP_dec : decodeForm B.terms B.forms iP 1 = φ)
+    (hQ_lt : iQ < B.forms.length) (hQ_bv : B.forms[iQ].bv = 1)
+    (hQ_dec : decodeForm B.terms B.forms iQ 1 = ψ)
+    (hrPQ : restrict = true → bpRank (∀¹ (φ 🡒 ψ)) ≤ ISIGMA1_RANK_BOUND)
+    (hrP : restrict = true → bpRank (∀¹ φ) ≤ ISIGMA1_RANK_BOUND)
+    (hrQ : restrict = true → bpRank (∀¹ ψ) ≤ ISIGMA1_RANK_BOUND) :
+    let res
+```
+
+```lean
+/-- Emit rule 7 (`PAminus`: axiom `paMinusAxioms[axIdx]`). -/
+def DAGBuilder.derivePAminus (B : DAGBuilder) (axIdx : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.derivePAminus_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {axIdx : ℕ} (hax : axIdx < paMinusAxioms.length) :
+    let res
+```
+
+```lean
+/-- Derived rule: compose `φ 🡒 ψ` (`sAB`) and `ψ 🡒 χ` (`sBC`) into `φ 🡒 χ` in 5 steps. -/
+def DAGBuilder.deriveComp (B : DAGBuilder) (sAB sBC : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveComp_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {sAB fAB sBC fBC : ℕ} {φ ψ χ : Proposition ℒₒᵣ}
+    (h1 : B.StepAt sAB fAB (φ 🡒 ψ)) (h2 : B.StepAt sBC fBC (ψ 🡒 χ)) :
+    let res
+```
+
+```lean
+/-- Derived combinator: `∼φ 🡒 (φ 🡒 ⊥)` in 7 steps. -/
+def DAGBuilder.deriveNegToImpBot (B : DAGBuilder) (iP : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveNegToImpBot_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP : ℕ} {φ : Proposition ℒₒᵣ} (hP : B.FormAt iP φ) :
+    let res
+```
+
+```lean
+/-- Derived combinator: `(φ 🡒 ⊥) 🡒 ∼φ` in 7 steps. -/
+def DAGBuilder.deriveImpBotToNeg (B : DAGBuilder) (iP : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveImpBotToNeg_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP : ℕ} {φ : Proposition ℒₒᵣ} (hP : B.FormAt iP φ) :
+    let res
+```
+
+```lean
+/-- Derived combinator: `((φ 🡒 ⊥) 🡒 ⊥) 🡒 φ` in 21 steps. -/
+def DAGBuilder.deriveDNE (B : DAGBuilder) (iP : ℕ) : DAGBuilder × ℕ × ℕ
+```
+
+```lean
+lemma DAGBuilder.deriveDNE_spec {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP : ℕ} {φ : Proposition ℒₒᵣ} (hP : B.FormAt iP φ) :
+    let res
+```
+
+```lean
+/-- Explicit linear constant for sharp propositional Hilbert combinator proof lengths. -/
+def C_ax : ℕ
+```
+
+```lean
+/-- Explicit quadratic constant for pure `sentTokLen`-bounded propositional combinators. -/
+def C_ax_quad : ℕ
+```
+
+```lean
+theorem proofSearchPA_ax_k (φ ψ : ArithmeticSentence) :
+    proofSearchPA (C_ax * (sentTokLen φ + sentTokLen ψ + 1) +
+      (max (maxBvar φ) (maxBvar ψ) + 1) ^ 2) (φ 🡒 ψ 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchPA_ax_s (φ ψ χ : ArithmeticSentence) :
+    proofSearchPA (C_ax * (sentTokLen φ + sentTokLen ψ + sentTokLen χ + 1) +
+      (max (max (maxBvar φ) (maxBvar ψ)) (maxBvar χ) + 1) ^ 2)
+      ((φ 🡒 ψ 🡒 χ) 🡒 (φ 🡒 ψ) 🡒 (φ 🡒 χ)) = true
+```
+
+```lean
+theorem proofSearchPA_ax_dne (φ : ArithmeticSentence) :
+    proofSearchPA (C_ax * (sentTokLen φ + 1) + (maxBvar φ + 1) ^ 2)
+      (((φ 🡒 ⊥) 🡒 ⊥) 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchPA_ax_contra (φ ψ : ArithmeticSentence) :
+    proofSearchPA (C_ax * (sentTokLen φ + sentTokLen ψ + 1) +
+      (max (maxBvar φ) (maxBvar ψ) + 1) ^ 2) ((∼φ 🡒 ∼ψ) 🡒 (ψ 🡒 φ)) = true
+```
+
+```lean
+theorem proofSearchPA_neg_to_imp_bot (φ : ArithmeticSentence) :
+    proofSearchPA (C_ax * (sentTokLen φ + 1) + (maxBvar φ + 1) ^ 2)
+      (∼φ 🡒 (φ 🡒 ⊥)) = true
+```
+
+```lean
+theorem proofSearchPA_imp_bot_to_neg (φ : ArithmeticSentence) :
+    proofSearchPA (C_ax * (sentTokLen φ + 1) + (maxBvar φ + 1) ^ 2)
+      ((φ 🡒 ⊥) 🡒 ∼φ) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_k {φ ψ : ArithmeticSentence}
+    (hφ : bpRank φ ≤ 8) (hψ : bpRank ψ ≤ 8) :
+    proofSearchISigma1 (C_ax * (sentTokLen φ + sentTokLen ψ + 1) +
+      (max (maxBvar φ) (maxBvar ψ) + 1) ^ 2) (φ 🡒 ψ 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_s {φ ψ χ : ArithmeticSentence}
+    (hφ : bpRank φ ≤ 8) (hψ : bpRank ψ ≤ 8) (hχ : bpRank χ ≤ 8) :
+    proofSearchISigma1 (C_ax * (sentTokLen φ + sentTokLen ψ + sentTokLen χ + 1) +
+      (max (max (maxBvar φ) (maxBvar ψ)) (maxBvar χ) + 1) ^ 2)
+      ((φ 🡒 ψ 🡒 χ) 🡒 (φ 🡒 ψ) 🡒 (φ 🡒 χ)) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_dne {φ : ArithmeticSentence} (hφ : bpRank φ ≤ 8) :
+    proofSearchISigma1 (C_ax * (sentTokLen φ + 1) + (maxBvar φ + 1) ^ 2)
+      (((φ 🡒 ⊥) 🡒 ⊥) 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_contra {φ ψ : ArithmeticSentence}
+    (hφ : bpRank φ ≤ 8) (hψ : bpRank ψ ≤ 8) :
+    proofSearchISigma1 (C_ax * (sentTokLen φ + sentTokLen ψ + 1) +
+      (max (maxBvar φ) (maxBvar ψ) + 1) ^ 2) ((∼φ 🡒 ∼ψ) 🡒 (ψ 🡒 φ)) = true
+```
+
+```lean
+theorem proofSearchISigma1_neg_to_imp_bot {φ : ArithmeticSentence} (hφ : bpRank φ ≤ 8) :
+    proofSearchISigma1 (C_ax * (sentTokLen φ + 1) + (maxBvar φ + 1) ^ 2)
+      (∼φ 🡒 (φ 🡒 ⊥)) = true
+```
+
+```lean
+theorem proofSearchISigma1_imp_bot_to_neg {φ : ArithmeticSentence} (hφ : bpRank φ ≤ 8) :
+    proofSearchISigma1 (C_ax * (sentTokLen φ + 1) + (maxBvar φ + 1) ^ 2)
+      ((φ 🡒 ⊥) 🡒 ∼φ) = true
+```
+
+```lean
+theorem proofSearchPA_ax_k_quad (φ ψ : ArithmeticSentence) :
+    proofSearchPA (C_ax_quad * (sentTokLen φ + sentTokLen ψ + 1) ^ 2) (φ 🡒 ψ 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchPA_ax_s_quad (φ ψ χ : ArithmeticSentence) :
+    proofSearchPA (C_ax_quad * (sentTokLen φ + sentTokLen ψ + sentTokLen χ + 1) ^ 2)
+      ((φ 🡒 ψ 🡒 χ) 🡒 (φ 🡒 ψ) 🡒 (φ 🡒 χ)) = true
+```
+
+```lean
+theorem proofSearchPA_ax_dne_quad (φ : ArithmeticSentence) :
+    proofSearchPA (C_ax_quad * (sentTokLen φ + 1) ^ 2) (((φ 🡒 ⊥) 🡒 ⊥) 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchPA_ax_contra_quad (φ ψ : ArithmeticSentence) :
+    proofSearchPA (C_ax_quad * (sentTokLen φ + sentTokLen ψ + 1) ^ 2) ((∼φ 🡒 ∼ψ) 🡒 (ψ 🡒 φ)) = true
+```
+
+```lean
+theorem proofSearchPA_neg_to_imp_bot_quad (φ : ArithmeticSentence) :
+    proofSearchPA (C_ax_quad * (sentTokLen φ + 1) ^ 2) (∼φ 🡒 (φ 🡒 ⊥)) = true
+```
+
+```lean
+theorem proofSearchPA_imp_bot_to_neg_quad (φ : ArithmeticSentence) :
+    proofSearchPA (C_ax_quad * (sentTokLen φ + 1) ^ 2) ((φ 🡒 ⊥) 🡒 ∼φ) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_k_quad {φ ψ : ArithmeticSentence}
+    (hφ : bpRank φ ≤ 8) (hψ : bpRank ψ ≤ 8) :
+    proofSearchISigma1 (C_ax_quad * (sentTokLen φ + sentTokLen ψ + 1) ^ 2) (φ 🡒 ψ 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_s_quad {φ ψ χ : ArithmeticSentence}
+    (hφ : bpRank φ ≤ 8) (hψ : bpRank ψ ≤ 8) (hχ : bpRank χ ≤ 8) :
+    proofSearchISigma1 (C_ax_quad * (sentTokLen φ + sentTokLen ψ + sentTokLen χ + 1) ^ 2)
+      ((φ 🡒 ψ 🡒 χ) 🡒 (φ 🡒 ψ) 🡒 (φ 🡒 χ)) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_dne_quad {φ : ArithmeticSentence} (hφ : bpRank φ ≤ 8) :
+    proofSearchISigma1 (C_ax_quad * (sentTokLen φ + 1) ^ 2) (((φ 🡒 ⊥) 🡒 ⊥) 🡒 φ) = true
+```
+
+```lean
+theorem proofSearchISigma1_ax_contra_quad {φ ψ : ArithmeticSentence}
+    (hφ : bpRank φ ≤ 8) (hψ : bpRank ψ ≤ 8) :
+    proofSearchISigma1 (C_ax_quad * (sentTokLen φ + sentTokLen ψ + 1) ^ 2) ((∼φ 🡒 ∼ψ) 🡒 (ψ 🡒 φ)) = true
+```
+
+```lean
+theorem proofSearchISigma1_neg_to_imp_bot_quad {φ : ArithmeticSentence} (hφ : bpRank φ ≤ 8) :
+    proofSearchISigma1 (C_ax_quad * (sentTokLen φ + 1) ^ 2) (∼φ 🡒 (φ 🡒 ⊥)) = true
+```
+
+```lean
+theorem proofSearchISigma1_imp_bot_to_neg_quad {φ : ArithmeticSentence} (hφ : bpRank φ ≤ 8) :
+    proofSearchISigma1 (C_ax_quad * (sentTokLen φ + 1) ^ 2) ((φ 🡒 ⊥) 🡒 ∼φ) = true
+```
+
+```lean
+/-- Right-associated disjunction of a list of propositions (`[] ↦ ⊥`). -/
+def disjList : List (Proposition ℒₒᵣ) → Proposition ℒₒᵣ
+  | [] => ⊥
+  | φ :: L => φ ⋎ disjList L
+```
+
+```lean
+lemma bpRank_disjList_le {L : List (Proposition ℒₒᵣ)} {R : ℕ}
+    (hL : ∀ φ ∈ L, bpRank φ ≤ R) : bpRank (disjList L) ≤ R
+```
+
+```lean
+lemma DAGBuilder.exists_deriveMemDisj {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {φ : Proposition ℒₒᵣ} {L : List (Proposition ℒₒᵣ)}
+    (hmem : φ ∈ L) (hrL : restrict = true → ∀ ψ ∈ L, bpRank ψ ≤ ISIGMA1_RANK_BOUND) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧ B'.StepAt s f (φ 🡒 disjList L)
+```
+
+```lean
+lemma DAGBuilder.exists_deriveDisjSubset {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {L₁ L₂ : List (Proposition ℒₒᵣ)}
+    (hsub : ∀ φ ∈ L₁, φ ∈ L₂)
+    (hrL₂ : restrict = true → ∀ ψ ∈ L₂, bpRank ψ ≤ ISIGMA1_RANK_BOUND) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧ B'.StepAt s f (disjList L₁ 🡒 disjList L₂)
+```
+
+```lean
+lemma shiftParseSeg_map_tok (dp : ℕ) (seg : List ParseRec) :
+    (shiftParseSeg dp seg).map ParseRec.tok = seg.map ParseRec.tok
+```
+
+```lean
+/-- Non-canonical binary numeral emitter: pushes `≤ 4 * Nat.log2 k + 1` cost-1 terms with
+`minBv = 0, pos = 1` and builds a matching relative Polish parse segment for `bnumAux k`. -/
+def DAGBuilder.pushBnum (B : DAGBuilder) : ℕ → DAGBuilder × ℕ × List ParseRec
+  | 0 =>
+    let (B1, i0)
+```
+
+```lean
+lemma parseSegOk_singleton_const_term {terms : List TermRec} {forms : List FormRec}
+    {tok tag idx : ℕ} (htok_tag : (tok = TOK_ZERO ∧ tag = 0) ∨ (tok = TOK_ONE ∧ tag = 1))
+    (hi : idx < terms.length) (htg : terms[idx].tag = tag) :
+    parseSegOk terms forms [⟨tok, 1, idx, 0⟩]
+```
+
+```lean
+lemma DAGBuilder.pushBnum_spec {restrict : Bool} (k : ℕ) :
+    ∀ (B : DAGBuilder), B.Valid restrict →
+      let res
+```
+
+```lean
+/-- Copy an existing unary bound-variable parse chain from `parse[j]` as a self-contained
+relative parse segment, creating zero new `TermRec` nodes. -/
+def copyBvarParseSeg (parse : List ParseRec) (j : ℕ) : ℕ → List ParseRec
+  | 0 =>
+    match parse[j]? with
+    | some r => [⟨TOK_BVAR0, 1, r.node, 0⟩]
+    | none => []
+  | k + 1 =>
+    match parse[j]? with
+    | some r =>
+      let seg1
+```
+
+```lean
+lemma copyBvarParseSeg_spec {terms : List TermRec} {forms : List FormRec}
+    {parse : List ParseRec}
+    (hpok : ∀ p < parse.length, parseRecOk terms forms parse p = true) :
+    ∀ (k j : ℕ) (hj : j < parse.length) {rest : List ℕ},
+      parse[j].isForm = 0 →
+      (parse.drop j).map ParseRec.tok = toksOfBvar k ++ rest →
+      let seg
+```
+
+```lean
+/-- Depth-`d` lifted substitution replacing `#d` by `bnumAux n` and fixing `#0..#(d-1)`. -/
+def substAtDepth (n : ℕ) : (d : ℕ) → Rew ℒₒᵣ Empty (d + 1) Empty d
+  | 0 => Rew.subst ![bnum n]
+  | d + 1 => (substAtDepth n d).q
+```
+
+```lean
+lemma substAtDepth_bvar (n : ℕ) :
+    ∀ (d : ℕ) (x : Fin (d + 1)),
+      substAtDepth n d #x =
+        if h : x.val < d then #⟨x.val, h⟩ else (bnumAux n : ClosedSemiterm ℒₒᵣ d)
+  | 0, x => by
+    fin_cases x
+    simp [substAtDepth, bnum]
+  | d + 1, x => by
+    cases x using Fin.cases with
+    | zero => simp [substAtDepth]
+    | succ y =>
+      simp only [substAtDepth, Rew.q_bvar_succ, substAtDepth_bvar n d y, Fin.val_succ]
+      split_ifs with h1 h2
+      · rfl
+      · omega
+      · omega
+      · rw [rew_bnumAux]
+```
+
+```lean
+/-- Walk a parsed closed semiterm `u` at depth `d`, pushing new `add`/`mul` term nodes and
+`kind = 0` rewrite witnesses while reusing existing `#x` (`x < d`) chains and `(tN, segN)` at `#d`. -/
+def substWalkTerm (P : PADAGProof) (tN : ℕ) (segN : List ParseRec) {d : ℕ}
+    (B : DAGBuilder) : ClosedSemiterm ℒₒᵣ (d + 1) → ℕ →
+      DAGBuilder × ℕ × ℕ × List ParseRec
+  | #x, j =>
+    match P.parse[j]? with
+    | some r =>
+      if x.val < d then
+        let (B1, rwIdx)
+```
+
+```lean
+lemma termRecOk_pos_le_one {terms : List TermRec}
+    (hPt : ∀ i < terms.length, termRecOk terms i = true) :
+    ∀ i (hi : i < terms.length), terms[i].pos ≤ 1
+```
+
+```lean
+lemma substWalkTerm_spec {restrict : Bool} {P : PADAGProof} {n tN : ℕ}
+    {segN : List ParseRec}
+    (hPt : ∀ i < P.terms.length, termRecOk P.terms i = true)
+    (hPp : ∀ p < P.parse.length, parseRecOk P.terms P.forms P.parse p = true) :
+    ∀ {d : ℕ} (u : ClosedSemiterm ℒₒᵣ (d + 1)) (B : DAGBuilder) (j : ℕ) {rest : List ℕ},
+      (DAGBuilder.ofProof P).Extends B → B.Valid restrict →
+      (∃ htN : tN < B.terms.length, B.terms[tN].minBv = 0 ∧ B.terms[tN].pos = 1) →
+      (parseSegOk B.terms B.forms segN ∧ 0 < segN.length ∧
+        segN[0]?.map ParseRec.isForm = some 0 ∧ segN[0]?.map ParseRec.node = some tN ∧
+        segN[0]?.map ParseRec.endPos = some segN.length ∧
+        ∀ m : ℕ, segN.map ParseRec.tok = toksOfTerm (bnumAux n : ClosedSemiterm ℒₒᵣ m)) →
+      (hj : j < P.parse.length) → P.parse[j].isForm = 0 →
+      (P.parse.drop j).map ParseRec.tok = toksOfTerm u ++ rest →
+      let res
+```
+
+```lean
+def DAGBuilder.pushConstPair (B : DAGBuilder) (isBot : Bool) (bv : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushConstPair_valid {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (isBot : Bool) (bv : ℕ) :
+    let res
+```
+
+```lean
+def DAGBuilder.pushAtomPair (B : DAGBuilder) (tag t1 t2 bv : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushAtomPair_valid {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) {tag t1 t2 bv : ℕ}
+    (htag : tag = 2 ∨ tag = 3 ∨ tag = 4 ∨ tag = 5)
+    (ht1 : t1 < B.terms.length) (ht2 : t2 < B.terms.length)
+    (hmb1 : B.terms[t1].minBv ≤ bv) (hmb2 : B.terms[t2].minBv ≤ bv) :
+    let res
+```
+
+```lean
+def DAGBuilder.pushBinPair (B : DAGBuilder) (isOr : Bool) (i1 i2 bv : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushBinPair_valid {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (isOr : Bool) {i1 i2 bv : ℕ}
+    (hi1 : i1 < B.forms.length) (hi2 : i2 < B.forms.length)
+    (hbv1 : B.forms[i1].bv = bv) (hbv2 : B.forms[i2].bv = bv) :
+    let res
+```
+
+```lean
+def DAGBuilder.pushQuantPair (B : DAGBuilder) (isExs : Bool) (fb bv : ℕ) : DAGBuilder × ℕ
+```
+
+```lean
+lemma DAGBuilder.pushQuantPair_valid {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) (isExs : Bool) {fb bv : ℕ}
+    (hfb : fb < B.forms.length) (hbvb : B.forms[fb].bv = bv + 1)
+    (hrank : restrict = true →
+      if !isExs then
+        (if isBallBody B.terms B.forms fb then 0 else max 1 B.forms[fb].pr + 1) ≤ ISIGMA1_RANK_BOUND ∧
+        (if isBallBody B.terms B.forms fb then 0 else max 1 B.forms[fb].pr) ≤ ISIGMA1_RANK_BOUND
+      else
+        (if isBexBody B.terms B.forms fb then 0 else max 1 B.forms[fb].sr) ≤ ISIGMA1_RANK_BOUND ∧
+        (if isBexBody B.terms B.forms fb then 0 else max 1 B.forms[fb].sr + 1) ≤ ISIGMA1_RANK_BOUND) :
+    let res
+```
+
+```lean
+/-- Helper predicate for preserving bounded-quantifier atoms `#0 < t` / `#0 ≮ t` with `t.pos = 1`. -/
+def isLtZeroPos (terms : List TermRec) (forms : List FormRec) (tag idx : ℕ) : Prop
+```
+
+```lean
+lemma isLtZeroPos_prefix {t₁ t₂ : List TermRec} {f₁ f₂ : List FormRec}
+    (ht : t₁ <+: t₂) (hf : f₁ <+: f₂) {tag idx : ℕ}
+    (h : isLtZeroPos t₁ f₁ tag idx) : isLtZeroPos t₂ f₂ tag idx
+```
+
+```lean
+/-- Walk a parsed closed semiformula `ψ` at depth `d`, building the substituted formula DAG,
+`kind = 0` rewrite witness, and matching Polish parse segment while preserving `sr, pr` bounds
+unconditionally. -/
+def substWalkForm (P : PADAGProof) (tN : ℕ) (segN : List ParseRec) :
+    {d : ℕ} → DAGBuilder → ArithmeticSemisentence (d + 1) → ℕ →
+      DAGBuilder × ℕ × ℕ × List ParseRec
+  | d, B, ⊤, j =>
+    match P.parse[j]? with
+    | some r =>
+      let (B1, fDst)
+```
+
+```lean
+lemma parseSegOk_singleton_const_form {terms : List TermRec} {forms : List FormRec}
+    {tok tag idx : ℕ} (htok_tag : (tok = TOK_VERUM ∧ tag = 0) ∨ (tok = TOK_FALSUM ∧ tag = 1))
+    (hi : idx < forms.length) (htg : forms[idx].tag = tag) :
+    parseSegOk terms forms [⟨tok, 1, idx, 1⟩]
+```
+
+```lean
+lemma parseRecOk_cons_quant_form {terms : List TermRec} {forms : List FormRec}
+    {tok tag idx body : ℕ} {seg1 : List ParseRec}
+    (htok_tag : (tok = TOK_ALL ∧ tag = 8) ∨ (tok = TOK_EXS ∧ tag = 9))
+    (hi : idx < forms.length) (htg : forms[idx].tag = tag) (ha1 : forms[idx].a1 = body)
+    (hne1 : 0 < seg1.length) (hf01 : seg1[0].isForm = 1)
+    (hnode1 : seg1[0].node = body) (hend1 : seg1[0].endPos = seg1.length) :
+    parseRecOk terms forms (⟨tok, 1 + seg1.length, idx, 1⟩ :: shiftParseSeg 1 seg1) 0 = true
+```
+
+```lean
+lemma substWalkForm_spec {restrict : Bool} {P : PADAGProof} {n tN : ℕ}
+    {segN : List ParseRec}
+    (hPt : ∀ i < P.terms.length, termRecOk P.terms i = true)
+    (hPf : ∀ i < P.forms.length, formStructOk P.terms P.forms i = true)
+    (hPp : ∀ p < P.parse.length, parseRecOk P.terms P.forms P.parse p = true) :
+    ∀ {d : ℕ} (ψ : ArithmeticSemisentence (d + 1)) (B : DAGBuilder) (j : ℕ) {rest : List ℕ},
+      (DAGBuilder.ofProof P).Extends B → B.Valid restrict →
+      (∃ htN : tN < B.terms.length, B.terms[tN].minBv = 0 ∧ B.terms[tN].pos = 1) →
+      (parseSegOk B.terms B.forms segN ∧ 0 < segN.length ∧
+        segN[0]?.map ParseRec.isForm = some 0 ∧ segN[0]?.map ParseRec.node = some tN ∧
+        segN[0]?.map ParseRec.endPos = some segN.length ∧
+        ∀ m : ℕ, segN.map ParseRec.tok = toksOfTerm (bnumAux n : ClosedSemiterm ℒₒᵣ m)) →
+      (hj : j < P.parse.length) → P.parse[j].isForm = 1 →
+      (P.parse.drop j).map ParseRec.tok = toksOfForm ψ ++ rest →
+      (∃ hs : P.parse[j].node < P.forms.length, P.forms[P.parse[j].node].bv = d + 1) →
+      let res
+```
+
+```lean
+/-- Explicit constant for `O(log₂ n)` universal instantiation in `PADAGProof`. -/
+def C_inst : ℕ
+```
+
+```lean
+/-- Sharp additive universal instantiation bound (zero cross-terms under multi-arity iteration). -/
+theorem checkDAGCore_all_elim_bnum_sharp {restrict : Bool} {P : PADAGProof}
+    {φ : ArithmeticSemisentence 1} (hP : checkDAGCore restrict P (∀¹ φ) = true) (n : ℕ) :
+    ∃ P' : PADAGProof,
+      dagProofLen P' ≤ dagProofLen P + 4 * (toksOfForm φ).length +
+        sentTokLen (Semiformula.subst φ ![bnum n]) + 4 * Nat.log2 n + 5 ∧
+      checkDAGCore restrict P' (Semiformula.subst φ ![bnum n]) = true
+```
+
+```lean
+/-- Universal instantiation with explicit `O(sentTokLen (∀¹ φ) * log₂ n)` proof-length overhead. -/
+theorem checkDAGCore_all_elim_bnum {restrict : Bool} {P : PADAGProof}
+    {φ : ArithmeticSemisentence 1} (hP : checkDAGCore restrict P (∀¹ φ) = true) (n : ℕ) :
+    ∃ P' : PADAGProof,
+      dagProofLen P' ≤ dagProofLen P + C_inst * (sentTokLen (∀¹ φ) + 1) * (Nat.log2 n + 1) ∧
+      checkDAGCore restrict P' (Semiformula.subst φ ![bnum n]) = true
+```
+
+```lean
+theorem proofSearchPA_all_elim_bnum {L : ℕ} {φ : ArithmeticSemisentence 1}
+    (h : proofSearchPA L (∀¹ φ) = true) (n : ℕ) :
+    proofSearchPA (L + C_inst * (sentTokLen (∀¹ φ) + 1) * (Nat.log2 n + 1))
+      (Semiformula.subst φ ![bnum n]) = true
+```
+
+```lean
+theorem proofSearchISigma1_all_elim_bnum {L : ℕ} {φ : ArithmeticSemisentence 1}
+    (h : proofSearchISigma1 L (∀¹ φ) = true) (n : ℕ) :
+    proofSearchISigma1 (L + C_inst * (sentTokLen (∀¹ φ) + 1) * (Nat.log2 n + 1))
+      (Semiformula.subst φ ![bnum n]) = true
+```
+
+```lean
+lemma DAGBuilder.bvBound0_of_new_bv_le_succ {B₁ B₂ : DAGBuilder} {bv : ℕ}
+    (hExt : B₁.Extends B₂) (hB : B₁.bvBound 0) (hbv : bv ≤ B₁.forms.length + 1)
+    (hnew : ∀ i (hi : i < B₂.forms.length), B₁.forms.length ≤ i → B₂.forms[i].bv = bv) :
+    B₂.bvBound 0
+```
+
+```lean
+/-- Lift a `bv = 0` term (with free variables only) to arity `d`. -/
+def liftClosedTerm (d : ℕ) (t0 : Semiterm ℒₒᵣ ℕ 0) : Semiterm ℒₒᵣ ℕ d
+```
+
+```lean
+lemma bShift_liftClosedTerm (d : ℕ) (t0 : Semiterm ℒₒᵣ ℕ 0) :
+    Rew.bShift (liftClosedTerm d t0) = liftClosedTerm (d + 1) t0
+```
+
+```lean
+lemma decodeTerm_minBv_zero_eq {terms : List TermRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true) :
+    ∀ (tIdx : ℕ) (ht : tIdx < terms.length), terms[tIdx].minBv = 0 →
+      ∀ (d : ℕ), decodeTerm terms d tIdx = liftClosedTerm d (decodeTerm terms 0 tIdx)
+```
+
+```lean
+def rewSubst0 (t0 : Semiterm ℒₒᵣ ℕ 0) : (d : ℕ) → SyntacticRew ℒₒᵣ (1 + d) (0 + d)
+  | 0 => Rew.subst ![t0]
+  | d + 1 => (rewSubst0 t0 d).q
+```
+
+```lean
+def rewSubstSucc : (d : ℕ) → SyntacticRew ℒₒᵣ (1 + d) (1 + d)
+  | 0 => Rew.subst ![Semiterm.func Language.ORing.Func.add ![#0, Semiterm.func Language.ORing.Func.one ![]]]
+  | d + 1 => (rewSubstSucc d).q
+```
+
+```lean
+def rewFix : (d : ℕ) → SyntacticRew ℒₒᵣ (0 + d) (1 + d)
+  | 0 => Rew.fix
+  | d + 1 => (rewFix d).q
+```
+
+```lean
+def rewBShift0 : (d : ℕ) → SyntacticRew ℒₒᵣ (0 + d) (1 + d)
+  | 0 => Rew.bShift
+  | d + 1 => (rewBShift0 d).q
+```
+
+```lean
+lemma rewSubst0_bvar (t0 : Semiterm ℒₒᵣ ℕ 0) :
+    ∀ (d : ℕ) (x : Fin (1 + d)),
+      rewSubst0 t0 d #x =
+        if h : x.val < d then #⟨x.val, by omega⟩ else liftClosedTerm (0 + d) t0
+  | 0, x => by
+    fin_cases x
+    simp [rewSubst0, liftClosedTerm]
+  | d + 1, x => by
+    cases x using Fin.cases with
+    | zero => simp [rewSubst0]
+    | succ y =>
+      simp only [rewSubst0, Rew.q_bvar_succ, rewSubst0_bvar t0 d y, Fin.val_succ]
+      split_ifs with h1 h2
+      · simp
+      · omega
+      · omega
+      · exact bShift_liftClosedTerm (0 + d) t0
+```
+
+```lean
+lemma rewSubst0_fvar (t0 : Semiterm ℒₒᵣ ℕ 0) :
+    ∀ (d y : ℕ), rewSubst0 t0 d &y = &y
+  | 0, y => by simp [rewSubst0]
+  | d + 1, y => by simp [rewSubst0, Rew.q_fvar, rewSubst0_fvar t0 d y]
+```
+
+```lean
+lemma rewSubstSucc_bvar :
+    ∀ (d : ℕ) (x : Fin (1 + d)),
+      rewSubstSucc d #x =
+        if x.val = d then
+          Semiterm.func Language.ORing.Func.add
+            ![#⟨d, by omega⟩, Semiterm.func Language.ORing.Func.one ![]]
+        else #x
+  | 0, x => by
+    fin_cases x
+    simp [rewSubstSucc]
+  | d + 1, x => by
+    cases x using Fin.cases with
+    | zero => simp [rewSubstSucc]
+    | succ y =>
+      simp only [rewSubstSucc, Rew.q_bvar_succ, rewSubstSucc_bvar d y, Fin.val_succ]
+      split_ifs with h1 h2
+      · simp only [Rew.func]
+        congr 1; funext i; fin_cases i
+        · simp
+        · simp [Rew.func, Matrix.empty_eq]
+      · omega
+      · omega
+      · simp
+```
+
+```lean
+lemma rewSubstSucc_fvar : ∀ (d y : ℕ), rewSubstSucc d &y = &y
+  | 0, y => by simp [rewSubstSucc]
+  | d + 1, y => by simp [rewSubstSucc, Rew.q_fvar, rewSubstSucc_fvar d y]
+```
+
+```lean
+lemma rewFix_bvar :
+    ∀ (d : ℕ) (x : Fin (0 + d)), rewFix d #x = #⟨x.val, by omega⟩
+  | 0, x => Fin.elim0 x
+  | d + 1, x => by
+    cases x using Fin.cases with
+    | zero => simp [rewFix]
+    | succ y => simp [rewFix, Rew.q_bvar_succ, rewFix_bvar d y]
+```
+
+```lean
+lemma rewFix_fvar :
+    ∀ (d y : ℕ), rewFix d &y =
+      if y = 0 then #⟨d, by omega⟩ else &(y - 1)
+  | 0, y => by
+    cases y with
+    | zero => simp [rewFix]
+    | succ y => simp [rewFix]
+  | d + 1, y => by
+    simp only [rewFix, Rew.q_fvar, rewFix_fvar d y]
+    split_ifs <;> simp
+```
+
+```lean
+lemma rewBShift0_bvar :
+    ∀ (d : ℕ) (x : Fin (0 + d)), rewBShift0 d #x = #⟨x.val, by omega⟩
+  | 0, x => Fin.elim0 x
+  | d + 1, x => by
+    cases x using Fin.cases with
+    | zero => simp [rewBShift0]
+    | succ y => simp [rewBShift0, Rew.q_bvar_succ, rewBShift0_bvar d y]
+```
+
+```lean
+lemma rewBShift0_fvar : ∀ (d y : ℕ), rewBShift0 d &y = &y
+  | 0, y => by simp [rewBShift0]
+  | d + 1, y => by simp [rewBShift0, Rew.q_fvar, rewBShift0_fvar d y]
+```
+
+```lean
+def rwBvSrc (kind d : ℕ) : ℕ
+```
+
+```lean
+def rwBvDst (kind d : ℕ) : ℕ
+```
+
+```lean
+def rwSem (t0 : Semiterm ℒₒᵣ ℕ 0) :
+    (kind d : ℕ) → SyntacticRew ℒₒᵣ (rwBvSrc kind d) (rwBvDst kind d)
+  | 0, d => rewSubst0 t0 d
+  | 1, d => rewSubstSucc d
+  | 2, d => rewFix d
+  | _ + 3, d => rewBShift0 d
+```
+
+```lean
+lemma rwSem_q_eq (t0 : Semiterm ℒₒᵣ ℕ 0) (kind d : ℕ) :
+    (rwSem t0 kind d).q = rwSem t0 kind (d + 1)
+```
+
+```lean
+@[simp] lemma rwBvSrc_zero (d : ℕ) : rwBvSrc 0 d = 1 + d
+```
+
+```lean
+@[simp] lemma rwBvSrc_one (d : ℕ) : rwBvSrc 1 d = 1 + d
+```
+
+```lean
+@[simp] lemma rwBvSrc_two (d : ℕ) : rwBvSrc 2 d = 0 + d
+```
+
+```lean
+@[simp] lemma rwBvSrc_three (d : ℕ) : rwBvSrc 3 d = 0 + d
+```
+
+```lean
+@[simp] lemma rwBvDst_zero (d : ℕ) : rwBvDst 0 d = 0 + d
+```
+
+```lean
+@[simp] lemma rwBvDst_one (d : ℕ) : rwBvDst 1 d = 1 + d
+```
+
+```lean
+@[simp] lemma rwBvDst_two (d : ℕ) : rwBvDst 2 d = 1 + d
+```
+
+```lean
+@[simp] lemma rwBvDst_three (d : ℕ) : rwBvDst 3 d = 1 + d
+```
+
+```lean
+lemma DAGBuilder.bvBound_of_forms_eq {B B' : DAGBuilder} {k : ℕ}
+    (hf : B'.forms = B.forms)
+    (hbv : ∀ i (hi : i < B.forms.length), B.forms[i].bv ≤ B.forms.length + k) :
+    ∀ i (hi : i < B'.forms.length), B'.forms[i].bv ≤ B'.forms.length + k
+```
+
+```lean
+lemma htIdx_extends {B B1 : DAGBuilder} {kind tIdx : ℕ} (hE : B.Extends B1)
+    (htIdx : if kind == 0 then ∃ ht : tIdx < B.terms.length, B.terms[tIdx].minBv = 0 else tIdx = 0) :
+    if kind == 0 then ∃ ht : tIdx < B1.terms.length, B1.terms[tIdx].minBv = 0 else tIdx = 0
+```
+
+```lean
+lemma rwKindOk_true {terms : List TermRec} {kind tIdx : ℕ} :
+    (if kind == 0 then ∃ ht : tIdx < terms.length, terms[tIdx].minBv = 0 else tIdx = 0) →
+    (match kind with
+     | 0 => decide (tIdx < terms.length) &&
+         match terms[tIdx]? with | some tt => tt.minBv == 0 | none => false
+     | _ => tIdx == 0) = true
+```
+
+```lean
+lemma rwBvMatch_true {kind d : ℕ} {fs fd : FormRec} :
+    fs.bv = rwBvSrc kind d → fd.bv = rwBvDst kind d →
+    (match kind with
+     | 0 => fs.bv == d + 1 && fd.bv == d
+     | 1 => fs.bv == d + 1 && fd.bv == d + 1
+     | _ => fs.bv == d && fd.bv == d + 1) = true
+```
+
+```lean
+lemma bpRank_all_le {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ (n + 1)) :
+    bpRank (∀¹ φ) ≤ max 2 (bpRank φ + 1)
+```
+
+```lean
+lemma multiset_coe_cons_eq_add {α : Type*} (a : α) (L : List α) :
+    ((a :: L : List α) : Multiset α) = (L : Multiset α) + ⦃a⦄
+```
+
+```lean
+lemma multiset_coe_cons₂_eq_add {α : Type*} (a b : α) (L : List α) :
+    ((a :: b :: L : List α) : Multiset α) = (L : Multiset α) + ⦃a, b⦄
+```
+
+```lean
+lemma le_foldr_max {α : Type*} (f : α → ℕ) :
+    ∀ (xs : List α) {x : α}, x ∈ xs → f x ≤ xs.foldr (fun a m => max (f a) m) 0
+  | [], _, h => by cases h
+  | a :: xs, x, h => by
+    simp only [List.foldr_cons]
+    rcases List.mem_cons.mp h with rfl | hx
+    · exact le_max_left _ _
+    · exact le_trans (le_foldr_max f xs hx) (le_max_right _ _)
+```
+
+```lean
+/-- Canonical term rewrite builder handling all four `RwRec` kinds (`0, 1, 2, 3`). -/
+lemma DAGBuilder.exists_addRwTerm {restrict : Bool} {kind tIdx d : ℕ}
+    (hk : kind < 4) :
+    ∀ (src : ℕ) (B : DAGBuilder),
+      B.WellFormed restrict →
+      d ≤ B.forms.length →
+      (if kind == 0 then ∃ ht : tIdx < B.terms.length, B.terms[tIdx].minBv = 0 else tIdx = 0) →
+      (hsrc : src < B.terms.length) →
+      B.terms[src].minBv ≤ rwBvSrc kind d →
+      ∃ B' dst rwIdx,
+        B.Extends B' ∧ B'.WellFormed restrict ∧ B'.forms = B.forms ∧
+        (∃ hd : dst < B'.terms.length,
+          B'.terms[dst].minBv ≤ rwBvDst kind d ∧
+          decodeTerm B'.terms (rwBvDst kind d) dst =
+            rwSem (if kind == 0 then decodeTerm B.terms 0 tIdx else Semiterm.func Language.ORing.Func.zero ![])
+              kind d (decodeTerm B.terms (rwBvSrc kind d) src)) ∧
+        (∃ hrw : rwIdx < B'.rws.length,
+          B'.rws[rwIdx].isForm = 0 ∧ B'.rws[rwIdx].kind = kind ∧
+          B'.rws[rwIdx].tIdx = tIdx ∧ B'.rws[rwIdx].depth = d ∧
+          B'.rws[rwIdx].src = src ∧ B'.rws[rwIdx].dst = dst)
+```
+
+```lean
+/-- Canonical formula rewrite builder handling all four `RwRec` kinds (`0, 1, 2, 3`),
+preserving `WellFormed restrict` (including `ISIGMA1_RANK_BOUND` via `bpRank_rew_le`). -/
+lemma DAGBuilder.exists_addRwForm {restrict : Bool} {kind tIdx : ℕ}
+    (hk : kind < 4) :
+    ∀ (src d : ℕ) (B : DAGBuilder),
+      B.WellFormed restrict →
+      (if kind == 0 then ∃ ht : tIdx < B.terms.length, B.terms[tIdx].minBv = 0 else tIdx = 0) →
+      (hsrc : src < B.forms.length) →
+      B.forms[src].bv = rwBvSrc kind d →
+      ∃ B' dst rwIdx,
+        B.Extends B' ∧ B'.WellFormed restrict ∧
+        (∃ hd : dst < B'.forms.length,
+          B'.forms[dst].bv = rwBvDst kind d ∧
+          decodeForm B'.terms B'.forms dst (rwBvDst kind d) =
+            rwSem (if kind == 0 then decodeTerm B.terms 0 tIdx else Semiterm.func Language.ORing.Func.zero ![])
+              kind d ▹ decodeForm B.terms B.forms src (rwBvSrc kind d)) ∧
+        (∃ hrw : rwIdx < B'.rws.length,
+          B'.rws[rwIdx].isForm = 1 ∧ B'.rws[rwIdx].kind = kind ∧
+          B'.rws[rwIdx].tIdx = tIdx ∧ B'.rws[rwIdx].depth = d ∧
+          B'.rws[rwIdx].src = src ∧ B'.rws[rwIdx].dst = dst)
+```
+
+```lean
+lemma DAGBuilder.unwrapAll_of_formAt {restrict : Bool} {B : DAGBuilder}
+    (hV : B.Valid restrict) {iAll : ℕ} {φ : ArithmeticSemiformula ℕ 1}
+    (hAll : B.FormAt iAll (∀¹ φ)) :
+    (B.forms[iAll]'hAll.1).tag = 8 ∧
+    ∃ hb : (B.forms[iAll]'hAll.1).a1 < B.forms.length,
+      (B.forms[(B.forms[iAll]'hAll.1).a1]'hb).bv = 1 ∧
+      decodeForm B.terms B.forms (B.forms[iAll]'hAll.1).a1 1 = φ
+```
+
+```lean
+lemma DAGBuilder.exists_deriveAllDist {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP iQ : ℕ} {φ ψ : ArithmeticSemiformula ℕ 1}
+    (hP_lt : iP < B.forms.length) (hP_bv : B.forms[iP].bv = 1)
+    (hP_dec : decodeForm B.terms B.forms iP 1 = φ)
+    (hQ_lt : iQ < B.forms.length) (hQ_bv : B.forms[iQ].bv = 1)
+    (hQ_dec : decodeForm B.terms B.forms iQ 1 = ψ)
+    (hrPQ : restrict = true → bpRank (∀¹ (φ 🡒 ψ)) ≤ ISIGMA1_RANK_BOUND)
+    (hrP : restrict = true → bpRank (∀¹ φ) ≤ ISIGMA1_RANK_BOUND)
+    (hrQ : restrict = true → bpRank (∀¹ ψ) ≤ ISIGMA1_RANK_BOUND) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧
+      B'.StepAt s f (∀¹ (φ 🡒 ψ) 🡒 (∀¹ φ 🡒 ∀¹ ψ))
+```
+
+```lean
+lemma DAGBuilder.exists_derivePAminus {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {axIdx : ℕ} (hax : axIdx < paMinusAxioms.length) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧
+      B'.StepAt s f (Rew.emb ▹ paMinusAxioms[axIdx])
+```
+
+```lean
+lemma DAGBuilder.exists_deriveAllElim {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iAll : ℕ} {φ : ArithmeticSemiformula ℕ 1}
+    (hAll : B.FormAt iAll (∀¹ φ)) (t : Semiterm ℒₒᵣ ℕ 0) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧ B'.StepAt s f ((∀¹ φ) 🡒 φ/[t])
+```
+
+```lean
+lemma DAGBuilder.exists_deriveAllVac {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {iP : ℕ} {φ : Proposition ℒₒᵣ} (hP : B.FormAt iP φ)
+    (hr : restrict = true → bpRank (∀¹ (Rew.bShift ▹ φ)) ≤ ISIGMA1_RANK_BOUND) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧ B'.StepAt s f (φ 🡒 ∀¹ (Rew.bShift ▹ φ))
+```
+
+```lean
+lemma DAGBuilder.exists_deriveInd {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) (φ : ArithmeticSemiformula ℕ 1)
+    (hr : restrict = true → sigRank φ ≤ 1 ∧ piRank φ ≤ 2) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧ B'.StepAt s f (succInd φ)
+```
+
+```lean
+lemma DAGBuilder.exists_deriveGen {restrict : Bool} {B : DAGBuilder}
+    (hWF : B.WellFormed restrict) {s1 f1 : ℕ} {φ : Proposition ℒₒᵣ}
+    (hSt : B.StepAt s1 f1 φ)
+    (hr : restrict = true → bpRank (∀¹ (Rew.fix ▹ φ)) ≤ ISIGMA1_RANK_BOUND) :
+    ∃ B' s f, B.Extends B' ∧ B'.WellFormed restrict ∧ B'.StepAt s f (∀¹ (Rew.fix ▹ φ))
+```
+
+```lean
+theorem pa_complete_dag {σ : ArithmeticSentence} (h : 𝗣𝗔 ⊢ σ) :
+    ∃ k, proofSearchPA k σ = true
+```
+
+```lean
+theorem proofSearchPA_iff_provable (σ : ArithmeticSentence) :
+    (∃ k, proofSearchPA k σ = true) ↔ (𝗣𝗔 ⊢ σ)
+```
+
+```lean
+theorem isigma1_complete_dag {σ : ArithmeticSentence} (hr : bpRank σ ≤ 8) (h : 𝗜𝚺₁ ⊢ σ) :
+    ∃ k, proofSearchISigma1 k σ = true
+```
+
+```lean
+theorem proofSearchPA_univ_inst_1 {φ : ArithmeticSemisentence 1} (h : 𝗣𝗔 ⊢ ∀¹ φ) :
+    ∃ c d, ∀ n, proofSearchPA (c + d * Nat.log2 n) (Semiformula.subst φ ![bnum n]) = true
+```
+
+```lean
+theorem proofSearchISigma1_univ_inst_1 {φ : ArithmeticSemisentence 1}
+    (hr : bpRank (∀¹ φ) ≤ 8) (h : 𝗜𝚺₁ ⊢ ∀¹ φ) :
+    ∃ c d, ∀ n, proofSearchISigma1 (c + d * Nat.log2 n) (Semiformula.subst φ ![bnum n]) = true
+```
+
+```lean
+theorem proofSearchISigma1_univ_inst_2 {φ : ArithmeticSemisentence 2}
+    (hr : bpRank (∀¹ ∀¹ φ) ≤ 8) (h : 𝗜𝚺₁ ⊢ ∀¹ ∀¹ φ) :
+    ∃ c d, ∀ a b,
+      proofSearchISigma1 (c + d * (Nat.log2 a + Nat.log2 b))
+        (Semiformula.subst φ ![bnum a, bnum b]) = true
+```
+
+```lean
+theorem proofSearchISigma1_univ_inst_3 {φ : ArithmeticSemisentence 3}
+    (hr : bpRank (∀¹ ∀¹ ∀¹ φ) ≤ 8) (h : 𝗜𝚺₁ ⊢ ∀¹ ∀¹ ∀¹ φ) :
+    ∃ c d, ∀ a b e,
+      proofSearchISigma1 (c + d * (Nat.log2 a + Nat.log2 b + Nat.log2 e))
+        (Semiformula.subst φ ![bnum a, bnum b, bnum e]) = true
+```
+
+```lean
+theorem proofSearchISigma1_univ_inst_4 {φ : ArithmeticSemisentence 4}
+    (hr : bpRank (∀¹ ∀¹ ∀¹ ∀¹ φ) ≤ 8) (h : 𝗜𝚺₁ ⊢ ∀¹ ∀¹ ∀¹ ∀¹ φ) :
+    ∃ c d, ∀ a b e f,
+      proofSearchISigma1 (c + d * (Nat.log2 a + Nat.log2 b + Nat.log2 e + Nat.log2 f))
+        (Semiformula.subst φ ![bnum a, bnum b, bnum e, bnum f]) = true
+```
+
+
+## `SOA/Logic/ArithPA/DAGProof.lean`
+
+```lean
+lemma isPosTerm_bShift {ξ : Type*} {n : ℕ} (t : Semiterm ℒₒᵣ ξ n) :
+    isPosTerm (Rew.bShift t) = true
+```
+
+```lean
+lemma isPosTerm_rew_q {ξ₁ ξ₂ : Type*} {n₁ n₂ : ℕ} (ω : Rew ℒₒᵣ ξ₁ n₁ ξ₂ n₂)
+    (t : Semiterm ℒₒᵣ ξ₁ (n₁ + 1)) :
+    isPosTerm (ω.q t) = isPosTerm t
+```
+
+```lean
+lemma isDelta0_rew {ξ₁ ξ₂ : Type*} : {n₁ n₂ : ℕ} → (ω : Rew ℒₒᵣ ξ₁ n₁ ξ₂ n₂) →
+    (φ : ArithmeticSemiformula ξ₁ n₁) → isDelta0 (ω ▹ φ) = isDelta0 φ
+  | _, _, _, ⊤ => rfl
+  | _, _, _, ⊥ => rfl
+  | _, _, _, .rel _ _ => rfl
+  | _, _, _, .nrel _ _ => rfl
+  | _, _, ω, φ ⋏ ψ => by
+      change isDelta0 ((ω ▹ φ) ⋏ (ω ▹ ψ)) = _
+      simp [isDelta0, isDelta0_rew ω φ, isDelta0_rew ω ψ]
+  | _, _, ω, φ ⋎ ψ => by
+      change isDelta0 ((ω ▹ φ) ⋎ (ω ▹ ψ)) = _
+      simp [isDelta0, isDelta0_rew ω φ, isDelta0_rew ω ψ]
+  | _, _, ω, ∀¹ φ => by
+      cases φ with
+      | or l r =>
+        cases l with
+        | @nrel _ ar relSym v =>
+          match ar, relSym with
+          | 2, .lt =>
+            change isDelta0 (∀¹ (Semiformula.nrel Language.ORing.Rel.lt (ω.q ∘ v) ⋎ (ω.q ▹ r))) = _
+            cases hv0 : v 0 with
+            | bvar idx =>
+              cases idx with
+              | mk val hlt =>
+                cases val with
+                | zero =>
+                  have hq0 : ω.q (v 0) = #0
+```
+
+```lean
+theorem bpRanks_rew {ξ₁ ξ₂ : Type*} : {n₁ n₂ : ℕ} → (ω : Rew ℒₒᵣ ξ₁ n₁ ξ₂ n₂) →
+    (φ : ArithmeticSemiformula ξ₁ n₁) → bpRanks (ω ▹ φ) = bpRanks φ
+  | _, _, _, ⊤ => rfl
+  | _, _, _, ⊥ => rfl
+  | _, _, _, .rel _ _ => rfl
+  | _, _, _, .nrel _ _ => rfl
+  | _, _, ω, φ ⋏ ψ => by
+      change bpRanks ((ω ▹ φ) ⋏ (ω ▹ ψ)) = _
+      simp [bpRanks, bpRanks_rew ω φ, bpRanks_rew ω ψ]
+  | _, _, ω, φ ⋎ ψ => by
+      change bpRanks ((ω ▹ φ) ⋎ (ω ▹ ψ)) = _
+      simp [bpRanks, bpRanks_rew ω φ, bpRanks_rew ω ψ]
+  | _, _, ω, ∀¹ φ => by
+      change bpRanks (∀¹ (ω.q ▹ φ)) = _
+      simp only [bpRanks]
+      have hd : isDelta0 (∀¹ (ω.q ▹ φ)) = isDelta0 (∀¹ φ)
+```
+
+```lean
+/-- Exact finite list of all 26 axioms of `Foundation`'s `𝗣𝗔⁻` (`𝗘𝗤 ℒₒᵣ` + `PeanoMinus.Axiom`). -/
+def paMinusAxioms : List ArithmeticSentence
+```
+
+```lean
+lemma paMinusAxioms_length : paMinusAxioms.length = 26
+```
+
+```lean
+/-- `paMinusAxioms` enumerates `𝗣𝗔⁻` exactly. -/
+theorem mem_paMinusAxioms_iff (σ : ArithmeticSentence) :
+    σ ∈ paMinusAxioms ↔ σ ∈ 𝗣𝗔⁻
+```
+
+```lean
+/-- Fixed boolean-prenex rank ceiling for `checkISigma1DAG` (`R = 10`). -/
+def ISIGMA1_RANK_BOUND : ℕ
+```
+
+```lean
+/-- Term DAG node: `tag ∈ {0=zero, 1=one, 2=bvar, 3=fvar, 4=add, 5=mul}`. -/
+structure TermRec where
+  tag   : ℕ
+  a1    : ℕ
+  a2    : ℕ
+  minBv : ℕ
+  pos   : ℕ
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Formula DAG node: `tag ∈ {0=⊤, 1=⊥, 2==, 3=≠, 4=<, 5=≮, 6=⋏, 7=⋎, 8=∀, 9=∃}`. -/
+structure FormRec where
+  tag : ℕ
+  a1  : ℕ
+  a2  : ℕ
+  bv  : ℕ
+  neg : ℕ
+  sr  : ℕ
+  pr  : ℕ
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Local rewrite witness node: `kind ∈ {0=subst0(tIdx), 1=substSucc, 2=fix, 3=bShift0}`. -/
+structure RwRec where
+  isForm : ℕ
+  kind   : ℕ
+  tIdx   : ℕ
+  depth  : ℕ
+  src    : ℕ
+  dst    : ℕ
+  c1     : ℕ
+  c2     : ℕ
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Hilbert proof step node:
+`rule ∈ {0=Verum, 1=K, 2=S, 3=Contra, 4=AllElim, 5=AllDist, 6=AllVac, 7=PAminus, 8=Ind, 9=MP, 10=Gen, 11=ParseMP}`. -/
+structure StepRec where
+  form : ℕ
+  rule : ℕ
+  a1   : ℕ
+  a2   : ℕ
+  a3   : ℕ := 0
+  a4   : ℕ := 0
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Prefix-free Polish parse table node linking base-32 token strings to DAG nodes. -/
+structure ParseRec where
+  tok    : ℕ
+  endPos : ℕ
+  node   : ℕ
+  isForm : ℕ
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Concrete, flat, backward-referencing first-order Hilbert-DAG proof over `ℒₒᵣ`. -/
+structure PADAGProof where
+  terms  : List TermRec
+  forms  : List FormRec
+  rws    : List RwRec
+  steps  : List StepRec
+  parse  : List ParseRec
+  conclP : ℕ
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Length contribution of a single term node (charging `a1` only for `bvar`/`fvar` indices). -/
+def TermRec.cost (r : TermRec) : ℕ
+```
+
+```lean
+/-- Proper computable proof length: additive across concatenation, positive on every valid proof,
+and bounding all record counts and variable indices so `{P | dagProofLen P ≤ k}` is finite. -/
+def dagProofLen (P : PADAGProof) : ℕ
+```
+
+```lean
+lemma terms_length_le_cost_sum (ts : List TermRec) :
+    ts.length ≤ (ts.map TermRec.cost).sum
+```
+
+```lean
+lemma lengths_le_dagProofLen (P : PADAGProof) :
+    P.terms.length + P.forms.length + P.rws.length + P.steps.length + P.parse.length ≤
+      dagProofLen P
+```
+
+```lean
+lemma term_var_le_dagProofLen {P : PADAGProof} {r : TermRec} (hr : r ∈ P.terms)
+    (htag : r.tag = 2 ∨ r.tag = 3) : r.a1 < dagProofLen P
+```
+
+```lean
+/-- Check local validity of `terms[i]`. -/
+def termRecOk (terms : List TermRec) (i : ℕ) : Bool
+```
+
+```lean
+/-- Helper: check if `forms[body]` is `(#0 ≮ t) ⋎ ψ` with `t.Positive` and `ψ` `Δ₀`. -/
+def isBallBody (terms : List TermRec) (forms : List FormRec) (body : ℕ) : Bool
+```
+
+```lean
+/-- Helper: check if `forms[body]` is `(#0 < t) ⋏ ψ` with `t.Positive` and `ψ` `Δ₀`. -/
+def isBexBody (terms : List TermRec) (forms : List FormRec) (body : ℕ) : Bool
+```
+
+```lean
+/-- Check local structural + `bv` + `bpRank` validity of `forms[i]`. -/
+def formStructOk (terms : List TermRec) (forms : List FormRec) (i : ℕ) : Bool
+```
+
+```lean
+/-- Check local De Morgan negation consistency of `forms[i].neg`. -/
+def formNegOk (forms : List FormRec) (i : ℕ) : Bool
+```
+
+```lean
+/-- Check local validity of rewrite witness `rws[e]`. -/
+def rwRecOk (terms : List TermRec) (forms : List FormRec) (rws : List RwRec) (e : ℕ) : Bool
+```
+
+```lean
+/-- Check local validity of Polish parse table entry `parse[j]`. -/
+def parseRecOk (terms : List TermRec) (forms : List FormRec) (parse : List ParseRec) (j : ℕ) :
+    Bool
+```
+
+```lean
+lemma parseRecOk_some {terms : List TermRec} {forms : List FormRec} {parse : List ParseRec}
+    {j : ℕ} {r : ParseRec} (h : parse[j]? = some r) :
+    parseRecOk terms forms parse j =
+      (decide (j < r.endPos) && decide (r.endPos ≤ parse.length) &&
+      match r.isForm with
+      | 0 =>
+        decide (r.node < terms.length) &&
+        match terms[r.node]? with
+        | none => false
+        | some tn =>
+          match r.tok with
+          | 1 => r.endPos == j + 1 && tn.tag == 0
+          | 2 => r.endPos == j + 1 && tn.tag == 1
+          | 5 => r.endPos == j + 1 && tn.tag == 2 && tn.a1 == 0
+          | 6 =>
+            decide (j + 1 < parse.length) &&
+            match parse[j + 1]? with
+            | some p1 =>
+              p1.isForm == 0 && r.endPos == p1.endPos && tn.tag == 2 &&
+              match terms[p1.node]? with
+              | some tn1 => tn1.tag == 2 && tn.a1 == tn1.a1 + 1
+              | none => false
+            | none => false
+          | 3 | 4 =>
+            decide (j + 1 < parse.length) &&
+            match parse[j + 1]? with
+            | some p1 =>
+              p1.isForm == 0 && decide (p1.endPos < parse.length) &&
+              match parse[p1.endPos]? with
+              | some p2 =>
+                p2.isForm == 0 && r.endPos == p2.endPos &&
+                tn.tag == r.tok + 1 && tn.a1 == p1.node && tn.a2 == p2.node
+              | none => false
+            | none => false
+          | _ => false
+      | 1 =>
+        decide (r.node < forms.length) &&
+        match forms[r.node]? with
+        | none => false
+        | some fn =>
+          match r.tok with
+          | 7 => r.endPos == j + 1 && fn.tag == 0
+          | 8 => r.endPos == j + 1 && fn.tag == 1
+          | 9 | 10 | 11 | 12 =>
+            decide (j + 1 < parse.length) &&
+            match parse[j + 1]? with
+            | some p1 =>
+              p1.isForm == 0 && decide (p1.endPos < parse.length) &&
+              match parse[p1.endPos]? with
+              | some p2 =>
+                p2.isForm == 0 && r.endPos == p2.endPos &&
+                fn.tag == r.tok - 7 && fn.a1 == p1.node && fn.a2 == p2.node
+              | none => false
+            | none => false
+          | 13 | 14 =>
+            decide (j + 1 < parse.length) &&
+            match parse[j + 1]? with
+            | some p1 =>
+              p1.isForm == 1 && decide (p1.endPos < parse.length) &&
+              match parse[p1.endPos]? with
+              | some p2 =>
+                p2.isForm == 1 && r.endPos == p2.endPos &&
+                fn.tag == r.tok - 7 && fn.a1 == p1.node && fn.a2 == p2.node
+              | none => false
+            | none => false
+          | 15 | 16 =>
+            decide (j + 1 < parse.length) &&
+            match parse[j + 1]? with
+            | some p1 =>
+              p1.isForm == 1 && r.endPos == p1.endPos &&
+              fn.tag == r.tok - 7 && fn.a1 == p1.node
+            | none => false
+          | _ => false
+      | _ => false)
+```
+
+```lean
+/-- Extract the token list of the parse segment starting at `pIdx`. -/
+def parseSegTokens (parse : List ParseRec) (pIdx : ℕ) : List ℕ
+```
+
+```lean
+/-- Helper: unwrap an implication `p 🡒 q = ∼p ⋎ q` in `forms`, returning `some (p, q)`. -/
+def unwrapImp (forms : List FormRec) (idx : ℕ) : Option (ℕ × ℕ)
+```
+
+```lean
+/-- Check local validity of proof step `steps[i]`.
+When `restrictISigma1 = true`, `axInd` requires `forms[φ].sr ≤ 1`. -/
+def stepRecOk (restrictISigma1 : Bool) (P : PADAGProof) (i : ℕ) : Bool
+```
+
+```lean
+/-- Core computable checker for a `PADAGProof` (shared between `𝗣𝗔` and `𝗜𝚺₁`). -/
+def checkDAGCore (restrictISigma1 : Bool) (P : PADAGProof) (σ : ArithmeticSentence) : Bool
+```
+
+```lean
+/-- 100% computable DAG proof checker for full first-order Peano Arithmetic `𝗣𝗔`. -/
+def checkPADAG (P : PADAGProof) (σ : ArithmeticSentence) : Bool
+```
+
+```lean
+/-- 100% computable DAG proof checker for rank-bounded `𝗜𝚺₁` (`sr, pr ≤ 10`, `Σ₁`-induction). -/
+def checkISigma1DAG (P : PADAGProof) (σ : ArithmeticSentence) : Bool
+```
+
+```lean
+theorem checkISigma1DAG_implies_checkPADAG {P : PADAGProof} {σ : ArithmeticSentence}
+    (h : checkISigma1DAG P σ = true) : checkPADAG P σ = true
+```
+
+```lean
+/-- Enumerate all lists of length `≤ maxLen` drawn from a finite pool `pool`. -/
+def enumListsUpTo {α : Type} (pool : List α) : ℕ → List (List α)
+  | 0 => [[]]
+  | n + 1 =>
+    let prev
+```
+
+```lean
+lemma mem_enumListsUpTo {α : Type} {pool : List α} :
+    ∀ {n : ℕ} {xs : List α}, xs.length ≤ n → (∀ x ∈ xs, x ∈ pool) →
+      xs ∈ enumListsUpTo pool n
+  | 0, [], _, _ => by simp [enumListsUpTo]
+  | 0, _ :: _, hlen, _ => by simp at hlen
+  | n + 1, [], _, _ => by simp [enumListsUpTo]
+  | n + 1, x :: xs, hlen, hmem => by
+    simp only [enumListsUpTo, List.mem_cons, List.mem_flatMap, List.mem_map]
+    right
+    refine ⟨xs, mem_enumListsUpTo (by simp at hlen; omega)
+      (fun y hy => hmem y (List.mem_cons_of_mem x hy)), x, hmem x (List.mem_cons_self ..), rfl⟩
+```
+
+```lean
+def enumTermRecs (B : ℕ) : List TermRec
+```
+
+```lean
+def enumFormRecs (B : ℕ) : List FormRec
+```
+
+```lean
+def enumRwRecs (B : ℕ) : List RwRec
+```
+
+```lean
+def enumStepRecs (B : ℕ) : List StepRec
+```
+
+```lean
+def enumParseRecs (B : ℕ) : List ParseRec
+```
+
+```lean
+/-- Computable finite enumeration of all candidate valid `PADAGProof`s of length `≤ k`,
+with `enumPADAG 0 = []`. -/
+def enumPADAG : ℕ → List PADAGProof
+  | 0 => []
+  | k + 1 =>
+    let B
+```
+
+```lean
+/-- **100% Computable Bounded Proof Search in Full First-Order Peano Arithmetic (`𝗣𝗔`).** -/
+def proofSearchPA (k : ℕ) (σ : ArithmeticSentence) : Bool
+```
+
+```lean
+/-- **100% Computable Bounded Proof Search in Rank-Bounded `𝗜𝚺₁`.** -/
+def proofSearchISigma1 (k : ℕ) (σ : ArithmeticSentence) : Bool
+```
+
+```lean
+@[simp] theorem proofSearchPA_zero (σ : ArithmeticSentence) : proofSearchPA 0 σ = false
+```
+
+```lean
+@[simp] theorem proofSearchISigma1_zero (σ : ArithmeticSentence) :
+    proofSearchISigma1 0 σ = false
+```
+
+```lean
+/-- Every valid `PADAGProof` of length `≤ k` appears in `enumPADAG k`. -/
+theorem mem_enumPADAG_of_check {restrict : Bool} {P : PADAGProof} {k : ℕ} {σ : ArithmeticSentence}
+    (hlen : dagProofLen P ≤ k) (hok : checkDAGCore restrict P σ = true) :
+    P ∈ enumPADAG k
+```
+
+```lean
+/-- Exact equivalence between computable `proofSearchPA k σ` and existence of a length-`≤ k`
+valid `PADAGProof`. -/
+theorem proofSearchPA_iff_exists (k : ℕ) (σ : ArithmeticSentence) :
+    proofSearchPA k σ = true ↔ ∃ P : PADAGProof, dagProofLen P ≤ k ∧ checkPADAG P σ = true
+```
+
+```lean
+/-- Exact equivalence between computable `proofSearchISigma1 k σ` and existence of a length-`≤ k`
+valid rank-bounded `𝗜𝚺₁` DAG proof. -/
+theorem proofSearchISigma1_iff_exists (k : ℕ) (σ : ArithmeticSentence) :
+    proofSearchISigma1 k σ = true ↔
+      ∃ P : PADAGProof, dagProofLen P ≤ k ∧ checkISigma1DAG P σ = true
+```
+
+```lean
+theorem proofSearchPA_mono {a b : ℕ} {σ : ArithmeticSentence} (h : a ≤ b)
+    (hp : proofSearchPA a σ = true) : proofSearchPA b σ = true
+```
+
+```lean
+theorem proofSearchISigma1_mono {a b : ℕ} {σ : ArithmeticSentence} (h : a ≤ b)
+    (hp : proofSearchISigma1 a σ = true) : proofSearchISigma1 b σ = true
+```
+
+```lean
+/-- Exact `1×` length embedding of `proofSearchISigma1` into `proofSearchPA`. -/
+theorem proofSearchISigma1_sound_pa {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchISigma1 k σ = true) : proofSearchPA k σ = true
+```
+
+```lean
+/-- Non-dependent decoder for term DAG node `i` at explicit bound-variable arity `bv`. -/
+def decodeTerm (terms : List TermRec) (bv : ℕ) : ℕ → ArithmeticSemiterm ℕ bv
+  | i =>
+    match terms[i]? with
+    | none => Semiterm.func Language.Zero.zero ![]
+    | some r =>
+      match r.tag with
+      | 0 => Semiterm.func Language.Zero.zero ![]
+      | 1 => Semiterm.func Language.One.one ![]
+      | 2 => if h : r.a1 < bv then #⟨r.a1, h⟩ else Semiterm.func Language.Zero.zero ![]
+      | 3 => &r.a1
+      | 4 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            Semiterm.func Language.Add.add ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+          else Semiterm.func Language.Zero.zero ![]
+        else Semiterm.func Language.Zero.zero ![]
+      | 5 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            Semiterm.func Language.Mul.mul ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+          else Semiterm.func Language.Zero.zero ![]
+        else Semiterm.func Language.Zero.zero ![]
+      | _ => Semiterm.func Language.Zero.zero ![]
+termination_by i => i
+```
+
+```lean
+/-- Non-dependent decoder for formula DAG node `i` at explicit bound-variable arity `bv`. -/
+def decodeForm (terms : List TermRec) (forms : List FormRec) :
+    (i : ℕ) → (bv : ℕ) → ArithmeticSemiformula ℕ bv
+  | i, bv =>
+    match forms[i]? with
+    | none => ⊥
+    | some r =>
+      match r.tag with
+      | 0 => ⊤
+      | 1 => ⊥
+      | 2 => Semiformula.rel Language.ORing.Rel.eq ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 3 => Semiformula.nrel Language.ORing.Rel.eq ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 4 => Semiformula.rel Language.ORing.Rel.lt ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 5 => Semiformula.nrel Language.ORing.Rel.lt ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 6 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then decodeForm terms forms r.a1 bv ⋏ decodeForm terms forms r.a2 bv
+          else ⊥
+        else ⊥
+      | 7 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then decodeForm terms forms r.a1 bv ⋎ decodeForm terms forms r.a2 bv
+          else ⊥
+        else ⊥
+      | 8 =>
+        if _h1 : r.a1 < i then ∀¹ (decodeForm terms forms r.a1 (bv + 1)) else ⊥
+      | 9 =>
+        if _h1 : r.a1 < i then ∃¹ (decodeForm terms forms r.a1 (bv + 1)) else ⊥
+      | _ => ⊥
+termination_by i => i
+```
+
+```lean
+/-- Direct semantic evaluation of term DAG node `i` in any `ORingStructure V`. -/
+def evalTermDAG {V : Type*} [ORingStructure V] (terms : List TermRec)
+    (e : ℕ → V) (fv : ℕ → V) : ℕ → V
+  | i =>
+    match terms[i]? with
+    | none => 0
+    | some r =>
+      match r.tag with
+      | 0 => 0
+      | 1 => 1
+      | 2 => e r.a1
+      | 3 => fv r.a1
+      | 4 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then evalTermDAG terms e fv r.a1 + evalTermDAG terms e fv r.a2
+          else 0
+        else 0
+      | 5 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then evalTermDAG terms e fv r.a1 * evalTermDAG terms e fv r.a2
+          else 0
+        else 0
+      | _ => 0
+termination_by i => i
+```
+
+```lean
+/-- Direct semantic evaluation of formula DAG node `i` in any `ORingStructure V`. -/
+def evalFormDAG {V : Type*} [ORingStructure V] (terms : List TermRec) (forms : List FormRec) :
+    ℕ → (ℕ → V) → (ℕ → V) → Prop
+  | i, e, fv =>
+    match forms[i]? with
+    | none => False
+    | some r =>
+      match r.tag with
+      | 0 => True
+      | 1 => False
+      | 2 => evalTermDAG terms e fv r.a1 = evalTermDAG terms e fv r.a2
+      | 3 => evalTermDAG terms e fv r.a1 ≠ evalTermDAG terms e fv r.a2
+      | 4 => evalTermDAG terms e fv r.a1 < evalTermDAG terms e fv r.a2
+      | 5 => ¬ (evalTermDAG terms e fv r.a1 < evalTermDAG terms e fv r.a2)
+      | 6 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            evalFormDAG terms forms r.a1 e fv ∧ evalFormDAG terms forms r.a2 e fv
+          else False
+        else False
+      | 7 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            evalFormDAG terms forms r.a1 e fv ∨ evalFormDAG terms forms r.a2 e fv
+          else False
+        else False
+      | 8 =>
+        if _h1 : r.a1 < i then
+          ∀ x : V, evalFormDAG terms forms r.a1 (fun k => if k = 0 then x else e (k - 1)) fv
+        else False
+      | 9 =>
+        if _h1 : r.a1 < i then
+          ∃ x : V, evalFormDAG terms forms r.a1 (fun k => if k = 0 then x else e (k - 1)) fv
+        else False
+      | _ => False
+termination_by i => i
+```
+
+```lean
+lemma decodeTerm_some {terms : List TermRec} {bv i : ℕ} {r : TermRec} (h : terms[i]? = some r) :
+    decodeTerm terms bv i =
+      match r.tag with
+      | 0 => Semiterm.func Language.Zero.zero ![]
+      | 1 => Semiterm.func Language.One.one ![]
+      | 2 => if hbv : r.a1 < bv then #⟨r.a1, hbv⟩ else Semiterm.func Language.Zero.zero ![]
+      | 3 => &r.a1
+      | 4 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            Semiterm.func Language.Add.add ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+          else Semiterm.func Language.Zero.zero ![]
+        else Semiterm.func Language.Zero.zero ![]
+      | 5 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            Semiterm.func Language.Mul.mul ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+          else Semiterm.func Language.Zero.zero ![]
+        else Semiterm.func Language.Zero.zero ![]
+      | _ => Semiterm.func Language.Zero.zero ![]
+```
+
+```lean
+lemma decodeForm_some {terms : List TermRec} {forms : List FormRec} {i bv : ℕ} {r : FormRec}
+    (h : forms[i]? = some r) :
+    decodeForm terms forms i bv =
+      match r.tag with
+      | 0 => ⊤
+      | 1 => ⊥
+      | 2 => Semiformula.rel Language.ORing.Rel.eq ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 3 => Semiformula.nrel Language.ORing.Rel.eq ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 4 => Semiformula.rel Language.ORing.Rel.lt ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 5 => Semiformula.nrel Language.ORing.Rel.lt ![decodeTerm terms bv r.a1, decodeTerm terms bv r.a2]
+      | 6 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then decodeForm terms forms r.a1 bv ⋏ decodeForm terms forms r.a2 bv
+          else ⊥
+        else ⊥
+      | 7 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then decodeForm terms forms r.a1 bv ⋎ decodeForm terms forms r.a2 bv
+          else ⊥
+        else ⊥
+      | 8 => if _h1 : r.a1 < i then ∀¹ (decodeForm terms forms r.a1 (bv + 1)) else ⊥
+      | 9 => if _h1 : r.a1 < i then ∃¹ (decodeForm terms forms r.a1 (bv + 1)) else ⊥
+      | _ => ⊥
+```
+
+```lean
+lemma evalTermDAG_some {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {e fv : ℕ → V} {i : ℕ} {r : TermRec} (h : terms[i]? = some r) :
+    evalTermDAG terms e fv i =
+      match r.tag with
+      | 0 => 0
+      | 1 => 1
+      | 2 => e r.a1
+      | 3 => fv r.a1
+      | 4 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then evalTermDAG terms e fv r.a1 + evalTermDAG terms e fv r.a2
+          else 0
+        else 0
+      | 5 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then evalTermDAG terms e fv r.a1 * evalTermDAG terms e fv r.a2
+          else 0
+        else 0
+      | _ => 0
+```
+
+```lean
+lemma evalFormDAG_some {V : Type*} [ORingStructure V] {terms : List TermRec} {forms : List FormRec}
+    {i : ℕ} {e fv : ℕ → V} {r : FormRec} (h : forms[i]? = some r) :
+    evalFormDAG terms forms i e fv =
+      match r.tag with
+      | 0 => True
+      | 1 => False
+      | 2 => evalTermDAG terms e fv r.a1 = evalTermDAG terms e fv r.a2
+      | 3 => evalTermDAG terms e fv r.a1 ≠ evalTermDAG terms e fv r.a2
+      | 4 => evalTermDAG terms e fv r.a1 < evalTermDAG terms e fv r.a2
+      | 5 => ¬ (evalTermDAG terms e fv r.a1 < evalTermDAG terms e fv r.a2)
+      | 6 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            evalFormDAG terms forms r.a1 e fv ∧ evalFormDAG terms forms r.a2 e fv
+          else False
+        else False
+      | 7 =>
+        if _h1 : r.a1 < i then
+          if _h2 : r.a2 < i then
+            evalFormDAG terms forms r.a1 e fv ∨ evalFormDAG terms forms r.a2 e fv
+          else False
+        else False
+      | 8 =>
+        if _h1 : r.a1 < i then
+          ∀ x : V, evalFormDAG terms forms r.a1 (fun k => if k = 0 then x else e (k - 1)) fv
+        else False
+      | 9 =>
+        if _h1 : r.a1 < i then
+          ∃ x : V, evalFormDAG terms forms r.a1 (fun k => if k = 0 then x else e (k - 1)) fv
+        else False
+      | _ => False
+```
+
+```lean
+def pushEnv {V : Type*} (x : V) (e : ℕ → V) : ℕ → V
+```
+
+```lean
+def insertAtEnv {V : Type*} (d : ℕ) (val : V) (e : ℕ → V) : ℕ → V
+```
+
+```lean
+def succAtEnv {V : Type*} [ORingStructure V] (d : ℕ) (e : ℕ → V) : ℕ → V
+```
+
+```lean
+lemma pushEnv_insertAtEnv {V : Type*} (x : V) (d : ℕ) (val : V) (e : ℕ → V) :
+    pushEnv x (insertAtEnv d val e) = insertAtEnv (d + 1) val (pushEnv x e)
+```
+
+```lean
+lemma pushEnv_succAtEnv {V : Type*} [ORingStructure V] (x : V) (d : ℕ) (e : ℕ → V) :
+    pushEnv x (succAtEnv d e) = succAtEnv (d + 1) (pushEnv x e)
+```
+
+```lean
+lemma evalTermDAG_env_congr {V : Type*} [ORingStructure V] {terms : List TermRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true) :
+    ∀ i (hi : i < terms.length) {e₁ e₂ fv : ℕ → V},
+      (∀ k < terms[i].minBv, e₁ k = e₂ k) →
+      evalTermDAG terms e₁ fv i = evalTermDAG terms e₂ fv i
+```
+
+```lean
+lemma evalFormDAG_env_congr {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {forms : List FormRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true) :
+    ∀ i (hi : i < forms.length) {e₁ e₂ fv : ℕ → V},
+      (∀ k < forms[i].bv, e₁ k = e₂ k) →
+      (evalFormDAG terms forms i e₁ fv ↔ evalFormDAG terms forms i e₂ fv)
+```
+
+```lean
+lemma evalFormDAG_neg {V : Type*} [ORingStructure V] {terms : List TermRec} {forms : List FormRec}
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true)
+    (hnok : ∀ i < forms.length, formNegOk forms i = true) :
+    ∀ i (hi : i < forms.length) (e fv : ℕ → V),
+      evalFormDAG terms forms forms[i].neg e fv ↔ ¬ evalFormDAG terms forms i e fv
+```
+
+```lean
+lemma evalFormDAG_unwrapImp {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {forms : List FormRec}
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true)
+    (hnok : ∀ i < forms.length, formNegOk forms i = true)
+    {idx p q : ℕ} (hidx : idx < forms.length)
+    (hu : unwrapImp forms idx = some (p, q)) (e fv : ℕ → V) :
+    p < forms.length ∧ q < forms.length ∧
+    (evalFormDAG terms forms idx e fv ↔
+      (evalFormDAG terms forms p e fv → evalFormDAG terms forms q e fv))
+```
+
+```lean
+lemma rwRecOk_sound {V : Type*} [ORingStructure V] {terms : List TermRec} {forms : List FormRec}
+    {rws : List RwRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true)
+    (hrok : ∀ e < rws.length, rwRecOk terms forms rws e = true) :
+    ∀ e (he : e < rws.length) (eEnv fv : ℕ → V),
+      (rws[e].isForm = 0 →
+        (rws[e].kind = 0 → evalTermDAG terms eEnv fv rws[e].dst =
+          evalTermDAG terms (insertAtEnv rws[e].depth (evalTermDAG terms eEnv fv rws[e].tIdx) eEnv) fv rws[e].src) ∧
+        (rws[e].kind = 1 → evalTermDAG terms eEnv fv rws[e].dst =
+          evalTermDAG terms (succAtEnv rws[e].depth eEnv) fv rws[e].src) ∧
+        (rws[e].kind = 2 → evalTermDAG terms eEnv fv rws[e].dst =
+          evalTermDAG terms eEnv (pushEnv (eEnv rws[e].depth) fv) rws[e].src) ∧
+        (rws[e].kind = 3 → evalTermDAG terms eEnv fv rws[e].dst = evalTermDAG terms eEnv fv rws[e].src)) ∧
+      (rws[e].isForm = 1 →
+        (rws[e].kind = 0 → (evalFormDAG terms forms rws[e].dst eEnv fv ↔
+          evalFormDAG terms forms rws[e].src
+            (insertAtEnv rws[e].depth (evalTermDAG terms eEnv fv rws[e].tIdx) eEnv) fv)) ∧
+        (rws[e].kind = 1 → (evalFormDAG terms forms rws[e].dst eEnv fv ↔
+          evalFormDAG terms forms rws[e].src (succAtEnv rws[e].depth eEnv) fv)) ∧
+        (rws[e].kind = 2 → (evalFormDAG terms forms rws[e].dst eEnv fv ↔
+          evalFormDAG terms forms rws[e].src eEnv (pushEnv (eEnv rws[e].depth) fv))) ∧
+        (rws[e].kind = 3 → (evalFormDAG terms forms rws[e].dst eEnv fv ↔
+          evalFormDAG terms forms rws[e].src eEnv fv)))
+```
+
+```lean
+/-- Prefix-form soundness of `parseRecOk` for unary bound variables `toksOfBvar k`. -/
+lemma parseSeg_bvar_prefix_sound {terms : List TermRec} {forms : List FormRec}
+    {parse : List ParseRec}
+    (hpok : ∀ j < parse.length, parseRecOk terms forms parse j = true) :
+    ∀ {k j : ℕ} (hj : j < parse.length) {rest : List ℕ},
+      parse[j].isForm = 0 →
+      (parse.drop j).map ParseRec.tok = toksOfBvar k ++ rest →
+      parse[j].endPos = j + (toksOfBvar k).length ∧
+      ∃ hn : parse[j].node < terms.length,
+        terms[parse[j].node].tag = 2 ∧
+        terms[parse[j].node].a1 = k
+```
+
+```lean
+/-- Prefix-form semantic soundness of `parseRecOk` for closed terms. -/
+lemma parseSeg_term_prefix_sound {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {forms : List FormRec} {parse : List ParseRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hpok : ∀ j < parse.length, parseRecOk terms forms parse j = true) :
+    ∀ {n : ℕ} (t : ClosedSemiterm ℒₒᵣ n) {j : ℕ} (hj : j < parse.length) {rest : List ℕ},
+      parse[j].isForm = 0 →
+      (parse.drop j).map ParseRec.tok = toksOfTerm t ++ rest →
+      parse[j].endPos = j + (toksOfTerm t).length ∧
+      parse[j].node < terms.length ∧
+      ∀ (e : Fin n → V) (eNat fv : ℕ → V),
+        (∀ x : Fin n, eNat x.val = e x) →
+        evalTermDAG terms eNat fv parse[j].node = t.valb e
+```
+
+```lean
+/-- Prefix-form semantic soundness of `parseRecOk` for closed semisentences. -/
+lemma parseSeg_form_prefix_sound {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {forms : List FormRec} {parse : List ParseRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true)
+    (hpok : ∀ j < parse.length, parseRecOk terms forms parse j = true) :
+    ∀ {n : ℕ} (φ : ArithmeticSemisentence n) {j : ℕ} (hj : j < parse.length) {rest : List ℕ},
+      parse[j].isForm = 1 →
+      (parse.drop j).map ParseRec.tok = toksOfForm φ ++ rest →
+      parse[j].endPos = j + (toksOfForm φ).length ∧
+      parse[j].node < forms.length ∧
+      ∀ (e : Fin n → V) (eNat fv : ℕ → V),
+        (∀ x : Fin n, eNat x.val = e x) →
+        (evalFormDAG terms forms parse[j].node eNat fv ↔ V ⊧/e φ)
+```
+
+```lean
+lemma parseSeg_sentence_sound {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {forms : List FormRec} {parse : List ParseRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true)
+    (hpok : ∀ j < parse.length, parseRecOk terms forms parse j = true)
+    {σ : ArithmeticSentence} {j : ℕ} (hj : j < parse.length)
+    (his1 : parse[j].isForm = 1) (hseg : parseSegTokens parse j = toksOfForm σ)
+    (eNat fv : ℕ → V) :
+    evalFormDAG terms forms parse[j].node eNat fv ↔ V↓[ℒₒᵣ] ⊧ σ
+```
+
+```lean
+lemma parseSeg_dual_sound {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {forms : List FormRec} {parse : List ParseRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true)
+    (hpok : ∀ j < parse.length, parseRecOk terms forms parse j = true)
+    {j₁ j₂ : ℕ} (hj₁ : j₁ < parse.length) (hj₂ : j₂ < parse.length)
+    (his1 : parse[j₁].isForm = 1) (his2 : parse[j₂].isForm = 1)
+    (hdual : parseSegTokens parse j₁ = (parseSegTokens parse j₂).map flipTok)
+    (e fv : ℕ → V) :
+    evalFormDAG terms forms parse[j₁].node e fv ↔
+      ¬ evalFormDAG terms forms parse[j₂].node e fv
+```
+
+```lean
+lemma decodeTerm_eval {V : Type*} [ORingStructure V] {terms : List TermRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true) :
+    ∀ (i : ℕ) (hi : i < terms.length) (bv : ℕ) (_hbv : terms[i].minBv ≤ bv)
+      (e : Fin bv → V) (eNat fv : ℕ → V),
+      (∀ x : Fin bv, eNat x.val = e x) →
+      (decodeTerm terms bv i).val e fv = evalTermDAG terms eNat fv i
+```
+
+```lean
+lemma decodeTerm_isPosTerm {terms : List TermRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true) :
+    ∀ (i : ℕ) (hi : i < terms.length) (bv : ℕ) (_hbv : terms[i].minBv ≤ bv + 1),
+      isPosTerm (decodeTerm terms (bv + 1) i) = decide (terms[i].pos = 1)
+```
+
+```lean
+lemma decodeForm_eval_and_ranks {V : Type*} [ORingStructure V] {terms : List TermRec}
+    {forms : List FormRec}
+    (htok : ∀ i < terms.length, termRecOk terms i = true)
+    (hfok : ∀ i < forms.length, formStructOk terms forms i = true) :
+    ∀ (i : ℕ) (hi : i < forms.length),
+      bpRanks (decodeForm terms forms i forms[i].bv) = (forms[i].sr, forms[i].pr) ∧
+      ∀ (e : Fin forms[i].bv → V) (eNat fv : ℕ → V),
+        (∀ x : Fin forms[i].bv, eNat x.val = e x) →
+        ((decodeForm terms forms i forms[i].bv).Eval e fv ↔ evalFormDAG terms forms i eNat fv)
+```
+
+```lean
+/-- Unified model-theoretic soundness of `checkDAGCore`. -/
+lemma checkDAGCore_models {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {restrict : Bool}
+    (hind : ∀ (φ : ArithmeticSemiformula ℕ 1),
+      (restrict = true → sigRank φ ≤ 1) →
+      ∀ (fv : ℕ → V),
+        φ.Eval ![0] fv → (∀ x : V, φ.Eval ![x] fv → φ.Eval ![x + 1] fv) →
+          ∀ x : V, φ.Eval ![x] fv)
+    {P : PADAGProof} {σ : ArithmeticSentence}
+    (hok : checkDAGCore restrict P σ = true) :
+    V↓[ℒₒᵣ] ⊧ σ
+```
+
+```lean
+/-- Soundness of `checkPADAG` w.r.t. literal `FFL.FirstOrder.Arithmetic.𝗣𝗔`. -/
+theorem checkPADAG_sound {P : PADAGProof} {σ : ArithmeticSentence}
+    (h : checkPADAG P σ = true) : 𝗣𝗔 ⊢ σ
+```
+
+```lean
+/-- Soundness of `checkISigma1DAG` w.r.t. literal `FFL.FirstOrder.Arithmetic.𝗜𝚺₁`. -/
+theorem checkISigma1DAG_sound {P : PADAGProof} {σ : ArithmeticSentence}
+    (h : checkISigma1DAG P σ = true) : 𝗜𝚺₁ ⊢ σ
+```
+
+```lean
+theorem proofSearchPA_sound {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchPA k σ = true) : 𝗣𝗔 ⊢ σ
+```
+
+```lean
+theorem proofSearchISigma1_sound {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchISigma1 k σ = true) : 𝗜𝚺₁ ⊢ σ
+```
+
+```lean
+/-- Soundness of `proofSearchPA` in the standard model `ℕ`. -/
+theorem proofSearchPA_sound_nat {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchPA k σ = true) : ℕ↓[ℒₒᵣ] ⊧ σ
+```
+
+```lean
+/-- Soundness of `proofSearchISigma1` in the standard model `ℕ`. -/
+theorem proofSearchISigma1_sound_nat {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchISigma1 k σ = true) : ℕ↓[ℒₒᵣ] ⊧ σ
+```
+
+```lean
+/-- Shift internal term references by `dt` while preserving variable indices and `cost`. -/
+def TermRec.shift (dt : ℕ) (r : TermRec) : TermRec
+```
+
+```lean
+lemma TermRec.cost_shift (dt : ℕ) (r : TermRec) : (r.shift dt).cost = r.cost
+```
+
+```lean
+/-- Shift internal term/formula references in a `FormRec` by `(dt, df)`, preserving `bv, sr, pr`. -/
+def FormRec.shift (dt df : ℕ) (r : FormRec) : FormRec
+```
+
+```lean
+/-- Shift internal indices in an `RwRec`, keeping zero-required unused fields at `0`. -/
+def RwRec.shift (terms₂ : List TermRec) (forms₂ : List FormRec) (dt df dr : ℕ) (r : RwRec) :
+    RwRec
+```
+
+```lean
+/-- Shift a `ParseRec` by `(dt, df, dp)`. -/
+def ParseRec.shift (dt df dp : ℕ) (r : ParseRec) : ParseRec
+```
+
+```lean
+/-- Shift a `StepRec` by `(df, dr, ds, dp)`, keeping zero-required unused fields at `0`. -/
+def StepRec.shift (df dr ds dp : ℕ) (s : StepRec) : StepRec
+```
+
+```lean
+/-- Concatenate a proof `P₁` of `φ ⟶ ψ` and a proof `P₂` of `φ` with a single `ParseMP`
+(`rule = 11`) step, yielding a proof of `ψ` of exact length `dagProofLen P₁ + dagProofLen P₂ + 1`. -/
+def PADAGProof.concatMP (P₁ P₂ : PADAGProof) : PADAGProof
+```
+
+```lean
+theorem dagProofLen_concatMP (P₁ P₂ : PADAGProof) :
+    dagProofLen (P₁.concatMP P₂) = dagProofLen P₁ + dagProofLen P₂ + 1
+```
+
+```lean
+/-- Ex Falso Quodlibet at zero length overhead: any valid DAG proof of `⊥` proves every `σ`. -/
+theorem checkDAGCore_efq {restrict : Bool} {P : PADAGProof} {σ : ArithmeticSentence}
+    (h : checkDAGCore restrict P ⊥ = true) :
+    checkDAGCore restrict P σ = true
+```
+
+```lean
+theorem proofSearchPA_efq {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchPA k ⊥ = true) : proofSearchPA k σ = true
+```
+
+```lean
+theorem proofSearchISigma1_efq {k : ℕ} {σ : ArithmeticSentence}
+    (h : proofSearchISigma1 k ⊥ = true) : proofSearchISigma1 k σ = true
+```
+
+```lean
+theorem checkDAGCore_mp_exists {restrict : Bool} {P₁ P₂ : PADAGProof} {φ ψ : ArithmeticSentence}
+    (h₁ : checkDAGCore restrict P₁ (φ 🡒 ψ) = true)
+    (h₂ : checkDAGCore restrict P₂ φ = true) :
+    ∃ P' : PADAGProof, dagProofLen P' ≤ dagProofLen P₁ + dagProofLen P₂ + 1 ∧
+      checkDAGCore restrict P' ψ = true
+```
+
+```lean
+/-- Exact `+1` additive Modus Ponens for `proofSearchPA`. -/
+theorem proofSearchPA_mp {a b : ℕ} {φ ψ : ArithmeticSentence}
+    (h₁ : proofSearchPA a (φ 🡒 ψ) = true) (h₂ : proofSearchPA b φ = true) :
+    proofSearchPA (a + b + 1) ψ = true
+```
+
+```lean
+/-- Exact `+1` additive Modus Ponens for `proofSearchISigma1`. -/
+theorem proofSearchISigma1_mp {a b : ℕ} {φ ψ : ArithmeticSentence}
+    (h₁ : proofSearchISigma1 a (φ 🡒 ψ) = true) (h₂ : proofSearchISigma1 b φ = true) :
+    proofSearchISigma1 (a + b + 1) ψ = true
+```
+
+
+## `SOA/Logic/ArithPA/InternalDAG.lean`
+
+```lean
+/-- Closed `ℒₒᵣ`-semiterm with `n` bound variables (`ξ = Empty`). -/
+abbrev ArithTerm (n : ℕ)
+```
+
+```lean
+def tZero {n : ℕ} : ArithTerm n
+```
+
+```lean
+def tOne {n : ℕ} : ArithTerm n
+```
+
+```lean
+def tAdd {n : ℕ} (t₁ t₂ : ArithTerm n) : ArithTerm n
+```
+
+```lean
+def tMul {n : ℕ} (t₁ t₂ : ArithTerm n) : ArithTerm n
+```
+
+```lean
+def tNum {n : ℕ} (k : ℕ) : ArithTerm n
+```
+
+```lean
+@[simp] lemma valb_bvar {n : ℕ} (e : Fin n → V) (i : Fin n) :
+    (#i : ArithTerm n).valb e = e i
+```
+
+```lean
+@[simp] lemma comp_vecCons {α β : Type*} {n : ℕ} (f : α → β) (a : α) (u : Fin n → α) :
+    f ∘ (a :> u) = (f a :> f ∘ u)
+```
+
+```lean
+@[simp] lemma comp_vecEmpty {α β : Type*} (f : α → β) :
+    f ∘ (![] : Fin 0 → α) = ![]
+```
+
+```lean
+@[simp] lemma tZero_valb {n : ℕ} (e : Fin n → V) :
+    (tZero : ArithTerm n).valb e = 0
+```
+
+```lean
+@[simp] lemma tOne_valb {n : ℕ} (e : Fin n → V) :
+    (tOne : ArithTerm n).valb e = 1
+```
+
+```lean
+@[simp] lemma tAdd_valb {n : ℕ} (t₁ t₂ : ArithTerm n) (e : Fin n → V) :
+    (tAdd t₁ t₂).valb e = t₁.valb e + t₂.valb e
+```
+
+```lean
+@[simp] lemma tMul_valb {n : ℕ} (t₁ t₂ : ArithTerm n) (e : Fin n → V) :
+    (tMul t₁ t₂).valb e = t₁.valb e * t₂.valb e
+```
+
+```lean
+@[simp] lemma tNum_valb [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {n : ℕ} (k : ℕ) (e : Fin n → V) :
+    (tNum k : ArithTerm n).valb (M := V) e = (k : V)
+```
+
+```lean
+lemma valb_bShift {n : ℕ} (t : ArithTerm n) (w : V) (e : Fin n → V) :
+    (Rew.bShift t).valb (w :> e) = t.valb e
+```
+
+```lean
+lemma valb_subst {m n : ℕ} (v : Fin m → ArithTerm n) (t : ArithTerm m) (e : Fin n → V) :
+    (Rew.subst v t).valb e = t.valb (fun i => (v i).valb e)
+```
+
+```lean
+lemma valb_cast [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {n : ℕ} (t : ArithTerm n) (e : Fin n → ℕ) :
+    t.valb (M := V) (fun i => (e i : V)) = ((t.valb (M := ℕ) e : ℕ) : V)
+```
+
+```lean
+/-- Small-universal `Δ₀` formula AST over `ℒₒᵣ`, designed for both modular semantic evaluation and
+downstream polynomial `Δ₀`/`Σ₁`-completeness compilation. -/
+inductive SmallD0 : ℕ → Type
+  | verum {n : ℕ} : SmallD0 n
+  | falsum {n : ℕ} : SmallD0 n
+  | eq {n : ℕ} : ArithTerm n → ArithTerm n → SmallD0 n
+  | neq {n : ℕ} : ArithTerm n → ArithTerm n → SmallD0 n
+  | lt {n : ℕ} : ArithTerm n → ArithTerm n → SmallD0 n
+  | nlt {n : ℕ} : ArithTerm n → ArithTerm n → SmallD0 n
+  | and {n : ℕ} : SmallD0 n → SmallD0 n → SmallD0 n
+  | or {n : ℕ} : SmallD0 n → SmallD0 n → SmallD0 n
+  | bex {n : ℕ} : ArithTerm n → SmallD0 (n + 1) → SmallD0 n
+  | ballSmall {n : ℕ} : ArithTerm n → SmallD0 (n + 1) → SmallD0 n
+```
+
+```lean
+/-- Translate a `SmallD0` AST directly into a closed `ℒₒᵣ`-semiformula. -/
+def toForm : {n : ℕ} → SmallD0 n → ArithmeticSemisentence n
+  | _, .verum => ⊤
+  | _, .falsum => ⊥
+  | _, .eq t₁ t₂ => .rel (arity := 2) Language.ORing.Rel.eq ![t₁, t₂]
+  | _, .neq t₁ t₂ => .nrel (arity := 2) Language.ORing.Rel.eq ![t₁, t₂]
+  | _, .lt t₁ t₂ => .rel (arity := 2) Language.ORing.Rel.lt ![t₁, t₂]
+  | _, .nlt t₁ t₂ => .nrel (arity := 2) Language.ORing.Rel.lt ![t₁, t₂]
+  | _, .and φ ψ => φ.toForm ⋏ ψ.toForm
+  | _, .or φ ψ => φ.toForm ⋎ ψ.toForm
+  | _, .bex t φ => ∃¹ ((.rel (arity := 2) Language.ORing.Rel.lt ![#0, Rew.bShift t]) ⋏ φ.toForm)
+  | _, .ballSmall t φ =>
+      ∀¹ ((.nrel (arity := 2) Language.ORing.Rel.lt ![#0, Rew.bShift t]) ⋎ φ.toForm)
+```
+
+```lean
+/-- Every `SmallD0` formula translates to a certified `Δ₀` semisentence (`isDelta0 = true`). -/
+theorem isDelta0_toForm : {n : ℕ} → (φ : SmallD0 n) → isDelta0 φ.toForm = true
+  | _, .verum => rfl
+  | _, .falsum => rfl
+  | _, .eq _ _ => rfl
+  | _, .neq _ _ => rfl
+  | _, .lt _ _ => rfl
+  | _, .nlt _ _ => rfl
+  | _, .and φ ψ => by simp [toForm, SOA.Logic.ArithPA.isDelta0, isDelta0_toForm φ, isDelta0_toForm ψ]
+  | _, .or φ ψ => by simp [toForm, SOA.Logic.ArithPA.isDelta0, isDelta0_toForm φ, isDelta0_toForm ψ]
+  | _, .bex t φ => by
+      change (isPosTerm (Rew.bShift t) && isDelta0 φ.toForm) = true
+      simp [isPosTerm_bShift t, isDelta0_toForm φ]
+  | _, .ballSmall t φ => by
+      change (isPosTerm (Rew.bShift t) && isDelta0 φ.toForm) = true
+      simp [isPosTerm_bShift t, isDelta0_toForm φ]
+```
+
+```lean
+/-- `true` iff `φ` contains no universal quantifiers `ballSmall`. -/
+def noBall : {n : ℕ} → SmallD0 n → Bool
+  | _, .verum => true
+  | _, .falsum => true
+  | _, .eq _ _ => true
+  | _, .neq _ _ => true
+  | _, .lt _ _ => true
+  | _, .nlt _ _ => true
+  | _, .and φ ψ => φ.noBall && ψ.noBall
+  | _, .or φ ψ => φ.noBall && ψ.noBall
+  | _, .bex _ φ => φ.noBall
+  | _, .ballSmall _ _ => false
+```
+
+```lean
+/-- `true` iff no `ballSmall` occurs inside the body of another `ballSmall`. -/
+def noNestedBall : {n : ℕ} → SmallD0 n → Bool
+  | _, .verum => true
+  | _, .falsum => true
+  | _, .eq _ _ => true
+  | _, .neq _ _ => true
+  | _, .lt _ _ => true
+  | _, .nlt _ _ => true
+  | _, .and φ ψ => φ.noNestedBall && ψ.noNestedBall
+  | _, .or φ ψ => φ.noNestedBall && ψ.noNestedBall
+  | _, .bex _ φ => φ.noNestedBall
+  | _, .ballSmall _ φ => φ.noBall
+```
+
+```lean
+lemma noNestedBall_of_noBall : {n : ℕ} → (φ : SmallD0 n) → φ.noBall = true → φ.noNestedBall = true
+  | _, .verum, _ => rfl
+  | _, .falsum, _ => rfl
+  | _, .eq _ _, _ => rfl
+  | _, .neq _ _, _ => rfl
+  | _, .lt _ _, _ => rfl
+  | _, .nlt _ _, _ => rfl
+  | _, .and φ ψ, h => by
+      simp only [noBall, noNestedBall, Bool.and_eq_true] at h ⊢
+      exact ⟨noNestedBall_of_noBall φ h.1, noNestedBall_of_noBall ψ h.2⟩
+  | _, .or φ ψ, h => by
+      simp only [noBall, noNestedBall, Bool.and_eq_true] at h ⊢
+      exact ⟨noNestedBall_of_noBall φ h.1, noNestedBall_of_noBall ψ h.2⟩
+  | _, .bex _ φ, h => noNestedBall_of_noBall φ h
+  | _, .ballSmall _ _, h => by simp [noBall] at h
+```
+
+```lean
+/-- Simultaneous bound-variable substitution on `SmallD0` ASTs. -/
+def subst : {m n : ℕ} → (Fin m → ArithTerm n) → SmallD0 m → SmallD0 n
+  | _, _, _, .verum => .verum
+  | _, _, _, .falsum => .falsum
+  | _, _, v, .eq t₁ t₂ => .eq (Rew.subst v t₁) (Rew.subst v t₂)
+  | _, _, v, .neq t₁ t₂ => .neq (Rew.subst v t₁) (Rew.subst v t₂)
+  | _, _, v, .lt t₁ t₂ => .lt (Rew.subst v t₁) (Rew.subst v t₂)
+  | _, _, v, .nlt t₁ t₂ => .nlt (Rew.subst v t₁) (Rew.subst v t₂)
+  | _, _, v, .and φ ψ => .and (φ.subst v) (ψ.subst v)
+  | _, _, v, .or φ ψ => .or (φ.subst v) (ψ.subst v)
+  | _, _, v, .bex t φ => .bex (Rew.subst v t) (φ.subst (#0 :> fun i => Rew.bShift (v i)))
+  | _, _, v, .ballSmall t φ =>
+      .ballSmall (Rew.subst v t) (φ.subst (#0 :> fun i => Rew.bShift (v i)))
+```
+
+```lean
+lemma rew_q_subst_eq {m n : ℕ} (v : Fin m → ArithTerm n) :
+    (Rew.subst v).q = Rew.subst (#0 :> fun i => Rew.bShift (v i))
+```
+
+```lean
+lemma rew_q_bShift {m n : ℕ} (v : Fin m → ArithTerm n) (t : ArithTerm m) :
+    (Rew.subst v).q (Rew.bShift t) = Rew.bShift (Rew.subst v t)
+```
+
+```lean
+theorem toForm_subst : {m n : ℕ} → (v : Fin m → ArithTerm n) → (φ : SmallD0 m) →
+    (φ.subst v).toForm = Rew.subst v ▹ φ.toForm
+  | _, _, _, .verum => rfl
+  | _, _, _, .falsum => rfl
+  | _, _, v, .eq t₁ t₂ => by
+      simp only [subst, toForm, Semiformula.rew_rel]
+      congr 1; funext i; fin_cases i <;> rfl
+  | _, _, v, .neq t₁ t₂ => by
+      simp only [subst, toForm, Semiformula.rew_nrel]
+      congr 1; funext i; fin_cases i <;> rfl
+  | _, _, v, .lt t₁ t₂ => by
+      simp only [subst, toForm, Semiformula.rew_rel]
+      congr 1; funext i; fin_cases i <;> rfl
+  | _, _, v, .nlt t₁ t₂ => by
+      simp only [subst, toForm, Semiformula.rew_nrel]
+      congr 1; funext i; fin_cases i <;> rfl
+  | _, _, v, .and φ ψ => by
+      simp [subst, toForm, toForm_subst v φ, toForm_subst v ψ]
+  | _, _, v, .or φ ψ => by
+      simp [subst, toForm, toForm_subst v φ, toForm_subst v ψ]
+  | _, _, v, .bex t φ => by
+      change ∃¹ (Semiformula.rel Language.ORing.Rel.lt ![#0, Rew.bShift (Rew.subst v t)] ⋏ (φ.subst _).toForm) =
+        ∃¹ (Semiformula.rel Language.ORing.Rel.lt ((Rew.subst v).q ∘ ![#0, Rew.bShift t]) ⋏ ((Rew.subst v).q ▹ φ.toForm))
+      congr 1; congr 1
+      · congr 1; funext i; fin_cases i
+        · simp [Rew.q]
+        · exact (rew_q_bShift v t).symm
+      · rw [toForm_subst, ← rew_q_subst_eq]
+  | _, _, v, .ballSmall t φ => by
+      change ∀¹ (Semiformula.nrel Language.ORing.Rel.lt ![#0, Rew.bShift (Rew.subst v t)] ⋎ (φ.subst _).toForm) =
+        ∀¹ (Semiformula.nrel Language.ORing.Rel.lt ((Rew.subst v).q ∘ ![#0, Rew.bShift t]) ⋎ ((Rew.subst v).q ▹ φ.toForm))
+      congr 1; congr 1
+      · congr 1; funext i; fin_cases i
+        · simp [Rew.q]
+        · exact (rew_q_bShift v t).symm
+      · rw [toForm_subst, ← rew_q_subst_eq]
+```
+
+```lean
+@[simp] lemma noBall_subst : {m n : ℕ} → (v : Fin m → ArithTerm n) → (φ : SmallD0 m) →
+    (φ.subst v).noBall = φ.noBall
+  | _, _, _, .verum => rfl
+  | _, _, _, .falsum => rfl
+  | _, _, _, .eq _ _ => rfl
+  | _, _, _, .neq _ _ => rfl
+  | _, _, _, .lt _ _ => rfl
+  | _, _, _, .nlt _ _ => rfl
+  | _, _, v, .and φ ψ => by simp [subst, noBall, noBall_subst v φ, noBall_subst v ψ]
+  | _, _, v, .or φ ψ => by simp [subst, noBall, noBall_subst v φ, noBall_subst v ψ]
+  | _, _, v, .bex _ φ => noBall_subst _ φ
+  | _, _, _, .ballSmall _ _ => rfl
+```
+
+```lean
+@[simp] lemma noNestedBall_subst : {m n : ℕ} → (v : Fin m → ArithTerm n) → (φ : SmallD0 m) →
+    (φ.subst v).noNestedBall = φ.noNestedBall
+  | _, _, _, .verum => rfl
+  | _, _, _, .falsum => rfl
+  | _, _, _, .eq _ _ => rfl
+  | _, _, _, .neq _ _ => rfl
+  | _, _, _, .lt _ _ => rfl
+  | _, _, _, .nlt _ _ => rfl
+  | _, _, v, .and φ ψ => by
+      simp [subst, noNestedBall, noNestedBall_subst v φ, noNestedBall_subst v ψ]
+  | _, _, v, .or φ ψ => by
+      simp [subst, noNestedBall, noNestedBall_subst v φ, noNestedBall_subst v ψ]
+  | _, _, v, .bex _ φ => noNestedBall_subst _ φ
+  | _, _, v, .ballSmall _ φ => noBall_subst _ φ
+```
+
+```lean
+@[simp] lemma eval_verum {n : ℕ} (e : Fin n → V) :
+    V ⊧/e (SmallD0.verum : SmallD0 n).toForm ↔ True
+```
+
+```lean
+@[simp] lemma eval_falsum {n : ℕ} (e : Fin n → V) :
+    V ⊧/e (SmallD0.falsum : SmallD0 n).toForm ↔ False
+```
+
+```lean
+@[simp] lemma eval_eq {n : ℕ} (t₁ t₂ : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (SmallD0.eq t₁ t₂).toForm ↔ t₁.valb e = t₂.valb e
+```
+
+```lean
+@[simp] lemma eval_neq {n : ℕ} (t₁ t₂ : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (SmallD0.neq t₁ t₂).toForm ↔ t₁.valb e ≠ t₂.valb e
+```
+
+```lean
+@[simp] lemma eval_lt {n : ℕ} (t₁ t₂ : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (SmallD0.lt t₁ t₂).toForm ↔ t₁.valb e < t₂.valb e
+```
+
+```lean
+@[simp] lemma eval_nlt {n : ℕ} (t₁ t₂ : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (SmallD0.nlt t₁ t₂).toForm ↔ ¬(t₁.valb e < t₂.valb e)
+```
+
+```lean
+@[simp] lemma eval_and {n : ℕ} (φ ψ : SmallD0 n) (e : Fin n → V) :
+    V ⊧/e (φ.and ψ).toForm ↔ V ⊧/e φ.toForm ∧ V ⊧/e ψ.toForm
+```
+
+```lean
+@[simp] lemma eval_or {n : ℕ} (φ ψ : SmallD0 n) (e : Fin n → V) :
+    V ⊧/e (φ.or ψ).toForm ↔ V ⊧/e φ.toForm ∨ V ⊧/e ψ.toForm
+```
+
+```lean
+@[simp] lemma eval_bex {n : ℕ} (t : ArithTerm n) (φ : SmallD0 (n + 1)) (e : Fin n → V) :
+    V ⊧/e (SmallD0.bex t φ).toForm ↔ ∃ w < t.valb e, V ⊧/(w :> e) φ.toForm
+```
+
+```lean
+@[simp] lemma eval_ballSmall {n : ℕ} (t : ArithTerm n) (φ : SmallD0 (n + 1)) (e : Fin n → V) :
+    V ⊧/e (SmallD0.ballSmall t φ).toForm ↔ ∀ w < t.valb e, V ⊧/(w :> e) φ.toForm
+```
+
+```lean
+theorem eval_subst {m n : ℕ} (v : Fin m → ArithTerm n) (φ : SmallD0 m) (e : Fin n → V) :
+    V ⊧/e (φ.subst v).toForm ↔ V ⊧/(Semiterm.valb e ∘ v) φ.toForm
+```
+
+```lean
+/-- Bounded-witness evaluation semantics for `SmallD0`: certifies that every `ballSmall` bound is
+`≤ B` and every existential `bex` witness chosen is `≤ W`. -/
+def EvalBounded (B W : V) : {n : ℕ} → SmallD0 n → (Fin n → V) → Prop
+  | _, .verum, _ => True
+  | _, .falsum, _ => False
+  | _, .eq t₁ t₂, e => t₁.valb e = t₂.valb e
+  | _, .neq t₁ t₂, e => t₁.valb e ≠ t₂.valb e
+  | _, .lt t₁ t₂, e => t₁.valb e < t₂.valb e
+  | _, .nlt t₁ t₂, e => ¬(t₁.valb e < t₂.valb e)
+  | _, .and φ ψ, e => φ.EvalBounded B W e ∧ ψ.EvalBounded B W e
+  | _, .or φ ψ, e => φ.EvalBounded B W e ∨ ψ.EvalBounded B W e
+  | _, .bex t φ, e => ∃ w < t.valb e, w ≤ W ∧ φ.EvalBounded B W (w :> e)
+  | _, .ballSmall t φ, e => t.valb e ≤ B ∧ ∀ w < t.valb e, φ.EvalBounded B W (w :> e)
+```
+
+```lean
+theorem EvalBounded.to_eval {B W : V} : {n : ℕ} → (φ : SmallD0 n) → {e : Fin n → V} →
+    φ.EvalBounded B W e → V ⊧/e φ.toForm
+  | _, .verum, _, _ => by simp
+  | _, .falsum, _, h => h
+  | _, .eq _ _, _, h => by simpa [EvalBounded] using h
+  | _, .neq _ _, _, h => by simpa [EvalBounded] using h
+  | _, .lt _ _, _, h => by simpa [EvalBounded] using h
+  | _, .nlt _ _, _, h => by simpa [EvalBounded] using h
+  | _, .and φ ψ, _, h => by
+      simp only [EvalBounded] at h
+      simp [h.1.to_eval φ, h.2.to_eval ψ]
+  | _, .or φ ψ, _, h => by
+      simp only [EvalBounded] at h
+      rcases h with h1 | h2
+      · simp [h1.to_eval φ]
+      · simp [h2.to_eval ψ]
+  | _, .bex _ φ, _, h => by
+      simp only [EvalBounded] at h
+      rcases h with ⟨w, hlt, _, hw⟩
+      simp; exact ⟨w, hlt, hw.to_eval φ⟩
+  | _, .ballSmall _ φ, _, h => by
+      simp only [EvalBounded] at h
+      rcases h with ⟨_, hall⟩
+      simp; exact fun w hlt => (hall w hlt).to_eval φ
+```
+
+```lean
+theorem evalBounded_subst {B W : V} : {m n : ℕ} → (v : Fin m → ArithTerm n) → (φ : SmallD0 m) →
+    (e : Fin n → V) →
+    (φ.subst v).EvalBounded B W e ↔ φ.EvalBounded B W (fun i => (v i).valb e)
+  | _, _, _, .verum, _ => Iff.rfl
+  | _, _, _, .falsum, _ => Iff.rfl
+  | _, _, v, .eq t₁ t₂, e => by simp [subst, EvalBounded, valb_subst]
+  | _, _, v, .neq t₁ t₂, e => by simp [subst, EvalBounded, valb_subst]
+  | _, _, v, .lt t₁ t₂, e => by simp [subst, EvalBounded, valb_subst]
+  | _, _, v, .nlt t₁ t₂, e => by simp [subst, EvalBounded, valb_subst]
+  | _, _, v, .and φ ψ, e => by
+      simp [subst, EvalBounded, evalBounded_subst v φ e, evalBounded_subst v ψ e]
+  | _, _, v, .or φ ψ, e => by
+      simp [subst, EvalBounded, evalBounded_subst v φ e, evalBounded_subst v ψ e]
+  | _, _, v, .bex t φ, e => by
+      simp only [subst, EvalBounded, valb_subst]
+      refine exists_congr fun w => and_congr_right fun _ => and_congr_right fun _ => ?_
+      rw [evalBounded_subst]
+      have hv : (fun i : Fin (_ + 1) => ((#0 :> fun j => Rew.bShift (v j)) i).valb (w :> e)) =
+          (w :> fun j => (v j).valb e)
+```
+
+```lean
+/-- Every element strictly below a standard numeral `(m : V)` in a model of `𝗣𝗔⁻` is itself a
+standard numeral `(k : V)` with `k < m`. -/
+lemma lt_natCast_exists [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] : ∀ {m : ℕ} {w : V}, w < (m : V) →
+    ∃ k < m, w = (k : V)
+  | 0, w, h => by simp at h
+  | m + 1, w, h => by
+      rw [Nat.cast_add, Nat.cast_one] at h
+      rcases lt_or_eq_of_le (le_iff_lt_succ.mpr h) with hlt | rfl
+      · obtain ⟨k, hk, rfl⟩
+```
+
+```lean
+/-- Exact `Δ₀`-absoluteness of `SmallD0` formulas between `ℕ` and any model `V` of `𝗣𝗔⁻`. -/
+theorem eval_cast_iff [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] : {n : ℕ} → (φ : SmallD0 n) → (e : Fin n → ℕ) →
+    (V ⊧/(fun i => (e i : V)) φ.toForm ↔ ℕ ⊧/e φ.toForm)
+  | _, .verum, _ => by simp
+  | _, .falsum, _ => by simp
+  | _, .eq t₁ t₂, e => by simp [valb_cast]
+  | _, .neq t₁ t₂, e => by simp [valb_cast]
+  | _, .lt t₁ t₂, e => by simp [valb_cast]
+  | _, .nlt t₁ t₂, e => by simp [valb_cast]
+  | _, .and φ ψ, e => by simp [eval_cast_iff φ e, eval_cast_iff ψ e]
+  | _, .or φ ψ, e => by simp [eval_cast_iff φ e, eval_cast_iff ψ e]
+  | _, .bex t φ, e => by
+      simp only [eval_bex, valb_cast]
+      constructor
+      · rintro ⟨w, hlt, hw⟩
+        obtain ⟨k, hk, rfl⟩
+```
+
+```lean
+def le {n : ℕ} (t₁ t₂ : ArithTerm n) : SmallD0 n
+```
+
+```lean
+def conj {n : ℕ} : List (SmallD0 n) → SmallD0 n
+  | [] => .verum
+  | [φ] => φ
+  | φ :: rest => .and φ (conj rest)
+```
+
+```lean
+def disj {n : ℕ} : List (SmallD0 n) → SmallD0 n
+  | [] => .falsum
+  | [φ] => φ
+  | φ :: rest => .or φ (disj rest)
+```
+
+```lean
+def isMax {n : ℕ} (m x y : ArithTerm n) : SmallD0 n
+```
+
+```lean
+def isMin {n : ℕ} (m x y : ArithTerm n) : SmallD0 n
+```
+
+```lean
+/-- Bind a fresh variable `#0 = rhs` under an explicit upper bound `bound` (`rhs < bound`). -/
+def letEq {n : ℕ} (bound rhs : ArithTerm n) (body : SmallD0 (n + 1)) : SmallD0 n
+```
+
+```lean
+/-- Bind a fresh variable `#0 = beta c d idx` via a pure `Δ₀` bounded existential (`≤ c`). -/
+def letBeta {n : ℕ} (c d idx : ArithTerm n) (body : SmallD0 (n + 1)) : SmallD0 n
+```
+
+```lean
+@[simp] lemma eval_le [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {n : ℕ} (t₁ t₂ : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (SmallD0.le t₁ t₂).toForm ↔ t₁.valb e ≤ t₂.valb e
+```
+
+```lean
+@[simp] lemma eval_isMax [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {n : ℕ} (m x y : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (SmallD0.isMax m x y).toForm ↔
+      (y.valb e ≤ x.valb e ∧ m.valb e = x.valb e) ∨
+      (x.valb e < y.valb e ∧ m.valb e = y.valb e)
+```
+
+```lean
+@[simp] lemma eval_isMin [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {n : ℕ} (m x y : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (SmallD0.isMin m x y).toForm ↔
+      (x.valb e ≤ y.valb e ∧ m.valb e = x.valb e) ∨
+      (y.valb e < x.valb e ∧ m.valb e = y.valb e)
+```
+
+```lean
+lemma eval_letEq {n : ℕ} (bound rhs : ArithTerm n) (body : SmallD0 (n + 1)) (e : Fin n → V)
+    (hbound : rhs.valb e < bound.valb e) :
+    V ⊧/e (letEq bound rhs body).toForm ↔ V ⊧/(rhs.valb e :> e) body.toForm
+```
+
+```lean
+lemma eval_letBeta [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {n : ℕ} (c d idx : ArithTerm n) (body : SmallD0 (n + 1))
+    (e : Fin n → V) :
+    V ⊧/e (letBeta c d idx body).toForm ↔
+      V ⊧/(beta (c.valb e) (d.valb e) (idx.valb e) :> e) body.toForm
+```
+
+```lean
+lemma evalBounded_letEq {B W : V} {n : ℕ} (bound rhs : ArithTerm n) (body : SmallD0 (n + 1))
+    (e : Fin n → V) (hbound : rhs.valb e < bound.valb e) (hW : rhs.valb e ≤ W)
+    (hbody : body.EvalBounded B W (rhs.valb e :> e)) :
+    (letEq bound rhs body).EvalBounded B W e
+```
+
+```lean
+lemma evalBounded_letBeta [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {B W : V} {n : ℕ}
+    (c d idx : ArithTerm n) (body : SmallD0 (n + 1)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W)
+    (hbody : body.EvalBounded B W (beta (c.valb e) (d.valb e) (idx.valb e) :> e)) :
+    (letBeta c d idx body).EvalBounded B W e
+```
+
+```lean
+@[simp] lemma noBall_le {n : ℕ} (t₁ t₂ : ArithTerm n) : (le t₁ t₂).noBall = true
+```
+
+```lean
+@[simp] lemma noBall_isMax {n : ℕ} (m x y : ArithTerm n) : (isMax m x y).noBall = true
+```
+
+```lean
+@[simp] lemma noBall_isMin {n : ℕ} (m x y : ArithTerm n) : (isMin m x y).noBall = true
+```
+
+```lean
+@[simp] lemma noBall_letEq {n : ℕ} (bound rhs : ArithTerm n) (body : SmallD0 (n + 1)) :
+    (letEq bound rhs body).noBall = body.noBall
+```
+
+```lean
+@[simp] lemma noBall_letBeta {n : ℕ} (c d idx : ArithTerm n) (body : SmallD0 (n + 1)) :
+    (letBeta c d idx body).noBall = body.noBall
+```
+
+```lean
+@[simp] lemma noNestedBall_letBeta {n : ℕ} (c d idx : ArithTerm n) (body : SmallD0 (n + 1)) :
+    (letBeta c d idx body).noNestedBall = body.noNestedBall
+```
+
+```lean
+lemma noBall_conj {n : ℕ} : ∀ {l : List (SmallD0 n)},
+    (∀ φ ∈ l, φ.noBall = true) → (conj l).noBall = true
+  | [], _ => rfl
+  | [φ], h => h φ (List.mem_cons_self ..)
+  | φ :: ψ :: rest, h => by
+      simp only [conj, noBall, Bool.and_eq_true]
+      exact ⟨h φ (List.mem_cons_self ..),
+        noBall_conj fun χ hχ => h χ (List.mem_cons_of_mem φ hχ)⟩
+```
+
+```lean
+lemma noBall_disj {n : ℕ} : ∀ {l : List (SmallD0 n)},
+    (∀ φ ∈ l, φ.noBall = true) → (disj l).noBall = true
+  | [], _ => rfl
+  | [φ], h => h φ (List.mem_cons_self ..)
+  | φ :: ψ :: rest, h => by
+      simp only [disj, noBall, Bool.and_eq_true]
+      exact ⟨h φ (List.mem_cons_self ..),
+        noBall_disj fun χ hχ => h χ (List.mem_cons_of_mem φ hχ)⟩
+```
+
+```lean
+/-- For any `noBall` formula, if every `bex` bound along the evaluation is `≤ W + 1`, then
+ordinary evaluation implies `EvalBounded B W`. -/
+def BexBoundsLe [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (W : V) : {n : ℕ} → SmallD0 n → (Fin n → V) → Prop
+  | _, .verum, _ => True
+  | _, .falsum, _ => True
+  | _, .eq _ _, _ => True
+  | _, .neq _ _, _ => True
+  | _, .lt _ _, _ => True
+  | _, .nlt _ _, _ => True
+  | _, .and φ ψ, e => φ.BexBoundsLe W e ∧ ψ.BexBoundsLe W e
+  | _, .or φ ψ, e => φ.BexBoundsLe W e ∧ ψ.BexBoundsLe W e
+  | _, .bex t φ, e => t.valb e ≤ W + 1 ∧ ∀ w < t.valb e, φ.BexBoundsLe W (w :> e)
+  | _, .ballSmall t φ, e => ∀ w < t.valb e, φ.BexBoundsLe W (w :> e)
+```
+
+```lean
+lemma evalBounded_of_eval_of_noBall [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {B W : V} :
+    {n : ℕ} → (φ : SmallD0 n) → {e : Fin n → V} →
+    φ.noBall = true → φ.BexBoundsLe W e → V ⊧/e φ.toForm → φ.EvalBounded B W e
+  | _, .verum, _, _, _, _ => trivial
+  | _, .falsum, _, _, _, h => by simp at h
+  | _, .eq _ _, _, _, _, h => by simpa [EvalBounded] using h
+  | _, .neq _ _, _, _, _, h => by simpa [EvalBounded] using h
+  | _, .lt _ _, _, _, _, h => by simpa [EvalBounded] using h
+  | _, .nlt _ _, _, _, _, h => by simpa [EvalBounded] using h
+  | _, .and φ ψ, _, hnb, hb, hev => by
+      simp only [noBall, Bool.and_eq_true] at hnb
+      simp only [BexBoundsLe] at hb
+      simp only [eval_and] at hev
+      simp only [EvalBounded]
+      exact ⟨evalBounded_of_eval_of_noBall φ hnb.1 hb.1 hev.1,
+        evalBounded_of_eval_of_noBall ψ hnb.2 hb.2 hev.2⟩
+  | _, .or φ ψ, _, hnb, hb, hev => by
+      simp only [noBall, Bool.and_eq_true] at hnb
+      simp only [BexBoundsLe] at hb
+      simp only [eval_or] at hev
+      simp only [EvalBounded]
+      rcases hev with h1 | h2
+      · exact Or.inl (evalBounded_of_eval_of_noBall φ hnb.1 hb.1 h1)
+      · exact Or.inr (evalBounded_of_eval_of_noBall ψ hnb.2 hb.2 h2)
+  | _, .bex t φ, _, hnb, hb, hev => by
+      simp only [BexBoundsLe] at hb
+      simp only [eval_bex] at hev
+      simp only [EvalBounded]
+      rcases hev with ⟨w, hlt, hw⟩
+      have hwW : w ≤ W
+```
+
+```lean
+lemma bexBoundsLe_subst [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} :
+    {m n : ℕ} → (v : Fin m → ArithTerm n) → (φ : SmallD0 m) → (e : Fin n → V) →
+    (φ.subst v).BexBoundsLe W e ↔ φ.BexBoundsLe W (Semiterm.valb e ∘ v)
+  | _, _, _, .verum, _ => Iff.rfl
+  | _, _, _, .falsum, _ => Iff.rfl
+  | _, _, _, .eq _ _, _ => Iff.rfl
+  | _, _, _, .neq _ _, _ => Iff.rfl
+  | _, _, _, .lt _ _, _ => Iff.rfl
+  | _, _, _, .nlt _ _, _ => Iff.rfl
+  | _, _, v, .and φ ψ, e => by
+      simp [subst, BexBoundsLe, bexBoundsLe_subst v φ e, bexBoundsLe_subst v ψ e]
+  | _, _, v, .or φ ψ, e => by
+      simp [subst, BexBoundsLe, bexBoundsLe_subst v φ e, bexBoundsLe_subst v ψ e]
+  | _, _, v, .bex t φ, e => by
+      simp only [subst, BexBoundsLe, valb_subst]
+      refine and_congr_right fun _ => forall_congr' fun w => imp_congr_right fun _ => ?_
+      rw [bexBoundsLe_subst]
+      have hv : (Semiterm.valb (w :> e) ∘ (#0 :> fun j => Rew.bShift (v j))) =
+          (w :> (Semiterm.valb e ∘ v))
+```
+
+```lean
+lemma bexBoundsLe_letBeta [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ}
+    (c d idx : ArithTerm n) (body : SmallD0 (n + 1)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W) (hbody : ∀ u < c.valb e + 1, body.BexBoundsLe W (u :> e)) :
+    (letBeta c d idx body).BexBoundsLe W e
+```
+
+```lean
+theorem bpRanks_wrapParams2 {θ : ArithmeticSemisentence 2}
+    (h : sigRank θ ≤ 1 ∧ piRank θ ≤ 2) :
+    sigRank (wrapParams2 θ) ≤ 1 ∧ piRank (wrapParams2 θ) ≤ 2
+```
+
+```lean
+theorem sentTokLen_subst_wrapParams2_bnum (θ : ArithmeticSemisentence 2) :
+    ∃ c d, ∀ k σ,
+      sentTokLen (Semiformula.subst (wrapParams2 θ) ![bnum k, bnum (sentCode σ)]) ≤
+        c + d * (Nat.log2 k + sentTokLen σ)
+```
+
+```lean
+/-- Total packed array length:
+`5*nT + (nT + 1) + 7*nF + 8*nR + 6*nS + 4*nP + 3*(nP + 1) = 6*nT + 7*nF + 8*nR + 6*nS + 7*nP + 4`. -/
+def dagTotalLen (nT nF nR nS nP : ℕ) : ℕ
+```
+
+```lean
+def dagOffC (nT : V) : V
+```
+
+```lean
+def dagOffF (nT : V) : V
+```
+
+```lean
+def dagOffR (nT nF : V) : V
+```
+
+```lean
+def dagOffS (nT nF nR : V) : V
+```
+
+```lean
+def dagOffP (nT nF nR nS : V) : V
+```
+
+```lean
+def dagOffH (nT nF nR nS nP : V) : V
+```
+
+```lean
+def dagOffD (nT nF nR nS nP : V) : V
+```
+
+```lean
+def dagOffPow (nT nF nR nS nP : V) : V
+```
+
+```lean
+def totalLenV (nT nF nR nS nP : V) : V
+```
+
+```lean
+noncomputable abbrev dagT [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d i k : V) : V
+```
+
+```lean
+noncomputable abbrev dagC [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT k : V) : V
+```
+
+```lean
+noncomputable abbrev dagF [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offF i k : V) : V
+```
+
+```lean
+noncomputable abbrev dagR [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offR e k : V) : V
+```
+
+```lean
+noncomputable abbrev dagS [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offS i k : V) : V
+```
+
+```lean
+noncomputable abbrev dagP [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offP j k : V) : V
+```
+
+```lean
+noncomputable abbrev dagH [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offH j : V) : V
+```
+
+```lean
+noncomputable abbrev dagDH [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offD j : V) : V
+```
+
+```lean
+noncomputable abbrev dagP32 [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offPow k : V) : V
+```
+
+```lean
+@[simp] lemma dagT_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d i : V) : dagT c d i 0 = beta c d (5 * i)
+```
+
+```lean
+@[simp] lemma dagC_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT : V) : dagC c d nT 0 = beta c d (5 * nT)
+```
+
+```lean
+@[simp] lemma dagF_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offF i : V) :
+    dagF c d offF i 0 = beta c d (offF + 7 * i)
+```
+
+```lean
+@[simp] lemma dagR_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offR e : V) :
+    dagR c d offR e 0 = beta c d (offR + 8 * e)
+```
+
+```lean
+@[simp] lemma dagS_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offS i : V) :
+    dagS c d offS i 0 = beta c d (offS + 6 * i)
+```
+
+```lean
+@[simp] lemma dagP_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offP j : V) :
+    dagP c d offP j 0 = beta c d (offP + 4 * j)
+```
+
+```lean
+@[simp] lemma dagP32_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offPow : V) :
+    dagP32 c d offPow 0 = beta c d offPow
+```
+
+```lean
+/-- Pure `𝗣𝗔⁻` relational specification of `max` (`m = max x y`). -/
+def IsMaxV (m x y : V) : Prop
+```
+
+```lean
+/-- Pure `𝗣𝗔⁻` relational specification of `min` (`m = min x y`). -/
+def IsMinV (m x y : V) : Prop
+```
+
+```lean
+/-- Pure `𝗣𝗔⁻` relational specification of `flipTok` (`ft = flipTok t`). -/
+def FlipTokRelV (t ft : V) : Prop
+```
+
+```lean
+/-- Local validity of term node `i` (`terms[i]`). -/
+def TermRecOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d i : V) : Prop
+```
+
+```lean
+/-- Recurrence step for the term cost prefix sum `C[i+1] = C[i] + cost(terms[i])`. -/
+def TermCostStepV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT i : V) : Prop
+```
+
+```lean
+/-- Semantic check that `forms[body]` is `(#0 ≮ t) ⋎ ψ` with `t.Positive` and `ψ` `Δ₀`. -/
+def IsBallBodyV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT nF offF body : V) : Prop
+```
+
+```lean
+/-- Semantic check that `forms[body]` is `(#0 < t) ⋏ ψ` with `t.Positive` and `ψ` `Δ₀`. -/
+def IsBexBodyV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT nF offF body : V) : Prop
+```
+
+```lean
+/-- Local structural + `bv` + `bpRank` validity of formula node `i` (`forms[i]`). -/
+def FormStructOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT nF offF i : V) : Prop
+```
+
+```lean
+/-- Local De Morgan negation consistency of `forms[i].neg`. -/
+def FormNegOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nF offF i : V) : Prop
+```
+
+```lean
+/-- Helper: child rewrite witness match for `rws[childIdx]`. -/
+def RwChildMatchV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offR wantIsForm kind tIdx depth src dst childIdx : V) :
+    Prop
+```
+
+```lean
+/-- Local validity of rewrite witness `rws[e]`. -/
+def RwRecOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT nF offF offR e : V) : Prop
+```
+
+```lean
+/-- Local validity of Polish parse table entry `parse[j]`. -/
+def ParseRecOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT nF nP offF offP j : V) : Prop
+```
+
+```lean
+/-- Local Horner suffix-code & power-of-32 recurrences at parse index `j < nP`. -/
+def HornerOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d offP offH offD offPow j : V) : Prop
+```
+
+```lean
+/-- Semantic implication unwrap `forms[idx] = ∼p ⋎ q`. -/
+def UnwrapImpV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nF offF idx p q : V) : Prop
+```
+
+```lean
+/-- Local validity of proof step `steps[i]`. -/
+def StepRecOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (restrict : Bool)
+    (c d nT nF nR nP offF offR offS offP offH offD offPow i : V) : Prop
+```
+
+```lean
+/-- Semantic final conclusion check (including zero-overhead EFQ clause). -/
+def ConclOkV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF nS nP offF offS offP offH offPow conclP x : V) : Prop
+```
+
+```lean
+/-- Full validity of a Gödel-`β`-packed DAG proof with explicit counts `(nT, nF, nR, nS, nP, conclP)`. -/
+def ValidDAGVAt [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (restrict : Bool)
+    (c d a x nT nF nR nS nP conclP : V) : Prop
+```
+
+```lean
+/-- Semantic validity of `(c, d)` as a length-`≤ a` DAG proof of code `x`. -/
+def ValidDAGV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (restrict : Bool) (c d a x : V) : Prop
+```
+
+```lean
+/-- Semantic `Σ₁` resource-bounded provability in `V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀`. -/
+def BoxCoreV [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (restrict : Bool) (a x : V) : Prop
+```
+
+```lean
+lemma eval_conj {n : ℕ} (e : Fin n → V) : ∀ (l : List (SmallD0 n)),
+    V ⊧/e (conj l).toForm ↔ ∀ φ ∈ l, V ⊧/e φ.toForm
+  | [] => by simp [conj]
+  | [φ] => by simp [conj]
+  | φ :: ψ :: rest => by
+      simp only [conj, eval_and, eval_conj e (ψ :: rest), List.mem_cons, forall_eq_or_imp]
+```
+
+```lean
+lemma eval_disj {n : ℕ} (e : Fin n → V) : ∀ (l : List (SmallD0 n)),
+    V ⊧/e (disj l).toForm ↔ ∃ φ ∈ l, V ⊧/e φ.toForm
+  | [] => by simp [disj]
+  | [φ] => by simp [disj]
+  | φ :: ψ :: rest => by
+      simp only [disj, eval_or, eval_disj e (ψ :: rest), List.mem_cons, exists_eq_or_imp]
+```
+
+```lean
+lemma bexBoundsLe_conj [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ} (e : Fin n → V) :
+    ∀ {l : List (SmallD0 n)},
+      (∀ φ ∈ l, φ.BexBoundsLe W e) → (conj l).BexBoundsLe W e
+  | [], _ => trivial
+  | [φ], h => h φ (List.mem_cons_self ..)
+  | φ :: _ :: _, h =>
+      ⟨h φ (List.mem_cons_self ..),
+        bexBoundsLe_conj e fun χ hχ => h χ (List.mem_cons_of_mem φ hχ)⟩
+```
+
+```lean
+lemma bexBoundsLe_disj [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ} (e : Fin n → V) :
+    ∀ {l : List (SmallD0 n)},
+      (∀ φ ∈ l, φ.BexBoundsLe W e) → (disj l).BexBoundsLe W e
+  | [], _ => trivial
+  | [φ], h => h φ (List.mem_cons_self ..)
+  | φ :: _ :: _, h =>
+      ⟨h φ (List.mem_cons_self ..),
+        bexBoundsLe_disj e fun χ hχ => h χ (List.mem_cons_of_mem φ hχ)⟩
+```
+
+```lean
+/-- Bind 4 consecutive `beta` fields `#0 = base+0 .. #3 = base+3`. -/
+def letBeta4 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 4)) : SmallD0 n
+```
+
+```lean
+/-- Bind 5 consecutive `beta` fields `#0 = base+0 .. #4 = base+4`. -/
+def letBeta5 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 5)) : SmallD0 n
+```
+
+```lean
+/-- Bind 6 consecutive `beta` fields `#0 = base+0 .. #5 = base+5`. -/
+def letBeta6 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 6)) : SmallD0 n
+```
+
+```lean
+/-- Bind 7 consecutive `beta` fields `#0 = base+0 .. #6 = base+6`. -/
+def letBeta7 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 7)) : SmallD0 n
+```
+
+```lean
+/-- Bind 8 consecutive `beta` fields `#0 = base+0 .. #7 = base+7`. -/
+def letBeta8 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 8)) : SmallD0 n
+```
+
+```lean
+lemma eval_letBeta4 [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {n : ℕ} (c d base : ArithTerm n)
+    (body : SmallD0 (n + 4)) (e : Fin n → V) :
+    V ⊧/e (letBeta4 c d base body).toForm ↔
+      V ⊧/(beta (c.valb e) (d.valb e) (base.valb e) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 1) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 2) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 3) :> e) body.toForm
+```
+
+```lean
+lemma eval_letBeta5 [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {n : ℕ} (c d base : ArithTerm n)
+    (body : SmallD0 (n + 5)) (e : Fin n → V) :
+    V ⊧/e (letBeta5 c d base body).toForm ↔
+      V ⊧/(beta (c.valb e) (d.valb e) (base.valb e) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 1) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 2) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 3) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 4) :> e) body.toForm
+```
+
+```lean
+lemma eval_letBeta6 [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {n : ℕ} (c d base : ArithTerm n)
+    (body : SmallD0 (n + 6)) (e : Fin n → V) :
+    V ⊧/e (letBeta6 c d base body).toForm ↔
+      V ⊧/(beta (c.valb e) (d.valb e) (base.valb e) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 1) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 2) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 3) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 4) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 5) :> e) body.toForm
+```
+
+```lean
+lemma eval_letBeta7 [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {n : ℕ} (c d base : ArithTerm n)
+    (body : SmallD0 (n + 7)) (e : Fin n → V) :
+    V ⊧/e (letBeta7 c d base body).toForm ↔
+      V ⊧/(beta (c.valb e) (d.valb e) (base.valb e) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 1) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 2) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 3) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 4) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 5) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 6) :> e) body.toForm
+```
+
+```lean
+lemma eval_letBeta8 [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {n : ℕ} (c d base : ArithTerm n)
+    (body : SmallD0 (n + 8)) (e : Fin n → V) :
+    V ⊧/e (letBeta8 c d base body).toForm ↔
+      V ⊧/(beta (c.valb e) (d.valb e) (base.valb e) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 1) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 2) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 3) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 4) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 5) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 6) :>
+           beta (c.valb e) (d.valb e) (base.valb e + 7) :> e) body.toForm
+```
+
+```lean
+@[simp] lemma noBall_letBeta4 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 4)) :
+    (letBeta4 c d base body).noBall = body.noBall
+```
+
+```lean
+@[simp] lemma noBall_letBeta5 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 5)) :
+    (letBeta5 c d base body).noBall = body.noBall
+```
+
+```lean
+@[simp] lemma noBall_letBeta6 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 6)) :
+    (letBeta6 c d base body).noBall = body.noBall
+```
+
+```lean
+@[simp] lemma noBall_letBeta7 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 7)) :
+    (letBeta7 c d base body).noBall = body.noBall
+```
+
+```lean
+@[simp] lemma noBall_letBeta8 {n : ℕ} (c d base : ArithTerm n) (body : SmallD0 (n + 8)) :
+    (letBeta8 c d base body).noBall = body.noBall
+```
+
+```lean
+lemma bexBoundsLe_letBeta4 [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ}
+    (c d base : ArithTerm n) (body : SmallD0 (n + 4)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W)
+    (hbody : ∀ u0 u1 u2 u3, body.BexBoundsLe W (u0 :> u1 :> u2 :> u3 :> e)) :
+    (letBeta4 c d base body).BexBoundsLe W e
+```
+
+```lean
+lemma bexBoundsLe_letBeta5 [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ}
+    (c d base : ArithTerm n) (body : SmallD0 (n + 5)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W)
+    (hbody : ∀ u0 u1 u2 u3 u4, body.BexBoundsLe W (u0 :> u1 :> u2 :> u3 :> u4 :> e)) :
+    (letBeta5 c d base body).BexBoundsLe W e
+```
+
+```lean
+lemma bexBoundsLe_letBeta6 [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ}
+    (c d base : ArithTerm n) (body : SmallD0 (n + 6)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W)
+    (hbody : ∀ u0 u1 u2 u3 u4 u5,
+      body.BexBoundsLe W (u0 :> u1 :> u2 :> u3 :> u4 :> u5 :> e)) :
+    (letBeta6 c d base body).BexBoundsLe W e
+```
+
+```lean
+lemma bexBoundsLe_letBeta7 [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ}
+    (c d base : ArithTerm n) (body : SmallD0 (n + 7)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W)
+    (hbody : ∀ u0 u1 u2 u3 u4 u5 u6,
+      body.BexBoundsLe W (u0 :> u1 :> u2 :> u3 :> u4 :> u5 :> u6 :> e)) :
+    (letBeta7 c d base body).BexBoundsLe W e
+```
+
+```lean
+lemma bexBoundsLe_letBeta8 [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ}
+    (c d base : ArithTerm n) (body : SmallD0 (n + 8)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W)
+    (hbody : ∀ u0 u1 u2 u3 u4 u5 u6 u7,
+      body.BexBoundsLe W (u0 :> u1 :> u2 :> u3 :> u4 :> u5 :> u6 :> u7 :> e)) :
+    (letBeta8 c d base body).BexBoundsLe W e
+```
+
+```lean
+/-- Unwrap an implication `forms[idx] = ∼p ⋎ q`, binding `#0 = p`, `#1 = q` in `body`. -/
+def withUnwrapImp {n : ℕ} (c d nF offF idx : ArithTerm n) (body : SmallD0 (n + 2)) : SmallD0 n
+```
+
+```lean
+lemma eval_withUnwrapImp [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] {n : ℕ}
+    (c d nF offF idx : ArithTerm n) (body : SmallD0 (n + 2)) (e : Fin n → V) :
+    V ⊧/e (withUnwrapImp c d nF offF idx body).toForm ↔
+      ∃ p q, UnwrapImpV (c.valb e) (d.valb e) (nF.valb e) (offF.valb e) (idx.valb e) p q ∧
+        V ⊧/(p :> q :> e) body.toForm
+```
+
+```lean
+@[simp] lemma noBall_withUnwrapImp {n : ℕ} (c d nF offF idx : ArithTerm n) (body : SmallD0 (n + 2)) :
+    (withUnwrapImp c d nF offF idx body).noBall = body.noBall
+```
+
+```lean
+lemma bexBoundsLe_withUnwrapImp [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {W : V} {n : ℕ}
+    (c d nF offF idx : ArithTerm n) (body : SmallD0 (n + 2)) (e : Fin n → V)
+    (hcW : c.valb e ≤ W) (hbody : ∀ p q, body.BexBoundsLe W (p :> q :> e)) :
+    (withUnwrapImp c d nF offF idx body).BexBoundsLe W e
+```
+
+```lean
+/-- Check binary term `minBv = max tl.minBv tr.minBv ∧ pos = min tl.pos tr.pos`.
+Env: `![c, d, minBv, pos, a1, a2]`. -/
+def termBinCheckD0 : SmallD0 6
+```
+
+```lean
+lemma noBall_termBinCheckD0 : termBinCheckD0.noBall = true
+```
+
+```lean
+lemma eval_termBinCheckD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d minBv pos a1 a2 : V) :
+    V ⊧/![c, d, minBv, pos, a1, a2] termBinCheckD0.toForm ↔
+      IsMaxV minBv (dagT c d a1 3) (dagT c d a2 3) ∧
+      IsMinV pos (dagT c d a1 4) (dagT c d a2 4)
+```
+
+```lean
+lemma bexBoundsLe_termBinCheckD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d minBv pos a1 a2 : V) (hcW : c ≤ W) :
+    termBinCheckD0.BexBoundsLe W ![c, d, minBv, pos, a1, a2]
+```
+
+```lean
+/-- Term record local validity (`TermRecOkV`). Env: `![c, d, i]`. -/
+def termRecOkD0 : SmallD0 3
+```
+
+```lean
+lemma noBall_termRecOkD0 : termRecOkD0.noBall = true
+```
+
+```lean
+lemma eval_termRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d i : V) :
+    V ⊧/![c, d, i] termRecOkD0.toForm ↔ TermRecOkV c d i
+```
+
+```lean
+lemma bexBoundsLe_termRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d i : V) (hcW : c ≤ W) :
+    termRecOkD0.BexBoundsLe W ![c, d, i]
+```
+
+```lean
+/-- Term cost prefix sum step (`TermCostStepV`). Env: `![c, d, nT, i]`. -/
+def termCostStepD0 : SmallD0 4
+```
+
+```lean
+lemma noBall_termCostStepD0 : termCostStepD0.noBall = true
+```
+
+```lean
+lemma eval_termCostStepD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (c d nT i : V) :
+    V ⊧/![c, d, nT, i] termCostStepD0.toForm ↔ TermCostStepV c d nT i
+```
+
+```lean
+lemma bexBoundsLe_termCostStepD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nT i : V) (hcW : c ≤ W) :
+    termCostStepD0.BexBoundsLe W ![c, d, nT, i]
+```
+
+```lean
+/-- Check `tl.minBv ≤ bv ∧ tr.minBv ≤ bv`. Env: `![c, d, bv, a1, a2]`. -/
+def formRelTermsOkD0 : SmallD0 5
+```
+
+```lean
+lemma noBall_formRelTermsOkD0 : formRelTermsOkD0.noBall = true
+```
+
+```lean
+lemma eval_formRelTermsOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d bv a1 a2 : V) :
+    V ⊧/![c, d, bv, a1, a2] formRelTermsOkD0.toForm ↔
+      dagT c d a1 3 ≤ bv ∧ dagT c d a2 3 ≤ bv
+```
+
+```lean
+lemma bexBoundsLe_formRelTermsOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d bv a1 a2 : V) (hcW : c ≤ W) :
+    formRelTermsOkD0.BexBoundsLe W ![c, d, bv, a1, a2]
+```
+
+```lean
+/-- Check binary formula children: `fl.bv = bv ∧ fr.bv = bv ∧ isMax sr ∧ isMax pr`.
+Env: `![c, d, offF, bv, sr, pr, a1, a2]`. -/
+def formBinFormsOkD0 : SmallD0 8
+```
+
+```lean
+lemma noBall_formBinFormsOkD0 : formBinFormsOkD0.noBall = true
+```
+
+```lean
+lemma eval_formBinFormsOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d offF bv sr pr a1 a2 : V) :
+    V ⊧/![c, d, offF, bv, sr, pr, a1, a2] formBinFormsOkD0.toForm ↔
+      dagF c d offF a1 3 = bv ∧ dagF c d offF a2 3 = bv ∧
+      IsMaxV sr (dagF c d offF a1 5) (dagF c d offF a2 5) ∧
+      IsMaxV pr (dagF c d offF a1 6) (dagF c d offF a2 6)
+```
+
+```lean
+lemma bexBoundsLe_formBinFormsOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d offF bv sr pr a1 a2 : V) (hcW : c ≤ W) :
+    formBinFormsOkD0.BexBoundsLe W ![c, d, offF, bv, sr, pr, a1, a2]
+```
+
+```lean
+/-- Inner stage of `isBallBody`/`isBexBody` rank check (quantifier-free after binding `t0, t1`).
+Env: `![c, d, nT, nF, sr, pr, fb_sr, fb_pr, fb_tag, fb_a1, fb_a2, fl_tag, fl_a1, fl_a2, fr_sr, fr_pr]`. -/
+def formQuantStage2D0 (isBall : Bool) : SmallD0 16
+```
+
+```lean
+lemma noBall_formQuantStage2D0 (isBall : Bool) : (formQuantStage2D0 isBall).noBall = true
+```
+
+```lean
+lemma eval_formQuantStage2D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (isBall : Bool) (c d nT nF sr pr fb_sr fb_pr fb_tag fb_a1 fb_a2 fl_tag fl_a1 fl_a2 fr_sr fr_pr : V) :
+    V ⊧/![c, d, nT, nF, sr, pr, fb_sr, fb_pr, fb_tag, fb_a1, fb_a2, fl_tag, fl_a1, fl_a2, fr_sr, fr_pr]
+      (formQuantStage2D0 isBall).toForm ↔
+      let P : Prop
+```
+
+```lean
+lemma bexBoundsLe_formQuantStage2D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (isBall : Bool)
+    (c d nT nF sr pr fb_sr fb_pr fb_tag fb_a1 fb_a2 fl_tag fl_a1 fl_a2 fr_sr fr_pr : V)
+    (hcW : c ≤ W) :
+    (formQuantStage2D0 isBall).BexBoundsLe W
+      ![c, d, nT, nF, sr, pr, fb_sr, fb_pr, fb_tag, fb_a1, fb_a2, fl_tag, fl_a1, fl_a2, fr_sr, fr_pr]
+```
+
+```lean
+/-- Full quantifier body check (`fb.bv = bv + 1` and `isBall`/`isBex` rank rule).
+Env: `![c, d, nT, nF, offF, bv, sr, pr, a1]`. -/
+def formQuantOkD0 (isBall : Bool) : SmallD0 9
+```
+
+```lean
+lemma noBall_formQuantOkD0 (isBall : Bool) : (formQuantOkD0 isBall).noBall = true
+```
+
+```lean
+lemma eval_formQuantOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (isBall : Bool) (c d nT nF offF bv sr pr a1 : V) :
+    V ⊧/![c, d, nT, nF, offF, bv, sr, pr, a1] (formQuantOkD0 isBall).toForm ↔
+      dagF c d offF a1 3 = bv + 1 ∧
+      if isBall then
+        (IsBallBodyV c d nT nF offF a1 ∧ sr = 0 ∧ pr = 0) ∨
+        (¬IsBallBodyV c d nT nF offF a1 ∧ IsMaxV pr 1 (dagF c d offF a1 6) ∧ sr = pr + 1)
+      else
+        (IsBexBodyV c d nT nF offF a1 ∧ sr = 0 ∧ pr = 0) ∨
+        (¬IsBexBodyV c d nT nF offF a1 ∧ IsMaxV sr 1 (dagF c d offF a1 5) ∧ pr = sr + 1)
+```
+
+```lean
+lemma bexBoundsLe_formQuantOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (isBall : Bool) (c d nT nF offF bv sr pr a1 : V) (hcW : c ≤ W) :
+    (formQuantOkD0 isBall).BexBoundsLe W ![c, d, nT, nF, offF, bv, sr, pr, a1]
+```
+
+```lean
+/-- Formula structural validity (`FormStructOkV`). Env: `![c, d, nT, nF, offF, i]`. -/
+def formStructOkD0 : SmallD0 6
+```
+
+```lean
+lemma noBall_formStructOkD0 : formStructOkD0.noBall = true
+```
+
+```lean
+lemma eval_formStructOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nT nF offF i : V) :
+    V ⊧/![c, d, nT, nF, offF, i] formStructOkD0.toForm ↔ FormStructOkV c d nT nF offF i
+```
+
+```lean
+lemma bexBoundsLe_formStructOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nT nF offF i : V) (hcW : c ≤ W) :
+    formStructOkD0.BexBoundsLe W ![c, d, nT, nF, offF, i]
+```
+
+```lean
+/-- Formula negation consistency (`FormNegOkV`). Env: `![c, d, nF, offF, i]`. -/
+def formNegOkD0 : SmallD0 5
+```
+
+```lean
+lemma noBall_formNegOkD0 : formNegOkD0.noBall = true
+```
+
+```lean
+lemma eval_formNegOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF offF i : V) :
+    V ⊧/![c, d, nF, offF, i] formNegOkD0.toForm ↔ FormNegOkV c d nF offF i
+```
+
+```lean
+lemma bexBoundsLe_formNegOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF offF i : V) (hcW : c ≤ W) :
+    formNegOkD0.BexBoundsLe W ![c, d, nF, offF, i]
+```
+
+```lean
+/-- Formula rank ceiling `sr ≤ 10 ∧ pr ≤ 10` (for `restrict = true`). Env: `![c, d, offF, i]`. -/
+def formRankBoundD0 : SmallD0 4
+```
+
+```lean
+lemma noBall_formRankBoundD0 : formRankBoundD0.noBall = true
+```
+
+```lean
+lemma eval_formRankBoundD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d offF i : V) :
+    V ⊧/![c, d, offF, i] formRankBoundD0.toForm ↔
+      dagF c d offF i 5 ≤ 10 ∧ dagF c d offF i 6 ≤ 10
+```
+
+```lean
+lemma bexBoundsLe_formRankBoundD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d offF i : V) (hcW : c ≤ W) :
+    formRankBoundD0.BexBoundsLe W ![c, d, offF, i]
+```
+
+```lean
+/-- Check child rewrite witness match `RwChildMatchV`.
+Env: `![c, d, offR, kind, tIdx, depth, src, dst, childIdx]`. -/
+def rwChildMatchD0 (wantIsForm : ℕ) (incDepth : Bool) : SmallD0 9
+```
+
+```lean
+lemma noBall_rwChildMatchD0 (w : ℕ) (inc : Bool) : (rwChildMatchD0 w inc).noBall = true
+```
+
+```lean
+lemma eval_rwChildMatchD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (wantIsForm : ℕ) (incDepth : Bool) (c d offR kind tIdx depth src dst childIdx : V) :
+    V ⊧/![c, d, offR, kind, tIdx, depth, src, dst, childIdx] (rwChildMatchD0 wantIsForm incDepth).toForm ↔
+      RwChildMatchV c d offR (wantIsForm : V) kind tIdx
+        (if incDepth then depth + 1 else depth) src dst childIdx
+```
+
+```lean
+lemma bexBoundsLe_rwChildMatchD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (wantIsForm : ℕ) (incDepth : Bool) (c d offR kind tIdx depth src dst childIdx : V)
+    (hcW : c ≤ W) :
+    (rwChildMatchD0 wantIsForm incDepth).BexBoundsLe W
+      ![c, d, offR, kind, tIdx, depth, src, dst, childIdx]
+```
+
+```lean
+/-- Check `td = bvar(depth) + 1`. Env: `![c, d, nT, depth, td_tag, td_a1, td_a2]`. -/
+def rwTermSuccCheckD0 : SmallD0 7
+```
+
+```lean
+lemma noBall_rwTermSuccCheckD0 : rwTermSuccCheckD0.noBall = true
+```
+
+```lean
+lemma eval_rwTermSuccCheckD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nT depth td_tag td_a1 td_a2 : V) :
+    V ⊧/![c, d, nT, depth, td_tag, td_a1, td_a2] rwTermSuccCheckD0.toForm ↔
+      td_tag = 4 ∧ td_a1 < nT ∧ td_a2 < nT ∧
+      dagT c d td_a1 0 = 2 ∧ dagT c d td_a1 1 = depth ∧ dagT c d td_a2 0 = 1
+```
+
+```lean
+lemma bexBoundsLe_rwTermSuccCheckD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nT depth td_tag td_a1 td_a2 : V) (hcW : c ≤ W) :
+    rwTermSuccCheckD0.BexBoundsLe W ![c, d, nT, depth, td_tag, td_a1, td_a2]
+```
+
+```lean
+/-- Term-level rewrite check (`isForm = 0` branch of `RwRecOkV`).
+Env: `![c, d, nT, offR, e, kind, tIdx, depth, src, dst, c1, c2]`. -/
+def rwTermBodyD0 : SmallD0 12
+```
+
+```lean
+lemma noBall_rwTermBodyD0 : rwTermBodyD0.noBall = true
+```
+
+```lean
+lemma eval_rwTermBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nT offR e kind tIdx depth src dst c1 c2 : V) :
+    V ⊧/![c, d, nT, offR, e, kind, tIdx, depth, src, dst, c1, c2] rwTermBodyD0.toForm ↔
+      src < nT ∧ dst < nT ∧
+      let ts_tag
+```
+
+```lean
+lemma bexBoundsLe_rwTermBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nT offR e kind tIdx depth src dst c1 c2 : V) (hcW : c ≤ W) :
+    rwTermBodyD0.BexBoundsLe W ![c, d, nT, offR, e, kind, tIdx, depth, src, dst, c1, c2]
+```
+
+```lean
+/-- Formula-level rewrite check (`isForm = 1` branch of `RwRecOkV`).
+Env: `![c, d, nF, offF, offR, e, kind, tIdx, depth, src, dst, c1, c2]`. -/
+def rwFormBodyD0 : SmallD0 13
+```
+
+```lean
+lemma noBall_rwFormBodyD0 : rwFormBodyD0.noBall = true
+```
+
+```lean
+lemma eval_rwFormBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF offF offR e kind tIdx depth src dst c1 c2 : V) :
+    V ⊧/![c, d, nF, offF, offR, e, kind, tIdx, depth, src, dst, c1, c2] rwFormBodyD0.toForm ↔
+      src < nF ∧ dst < nF ∧
+      let fs_tag
+```
+
+```lean
+lemma bexBoundsLe_rwFormBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF offF offR e kind tIdx depth src dst c1 c2 : V) (hcW : c ≤ W) :
+    rwFormBodyD0.BexBoundsLe W ![c, d, nF, offF, offR, e, kind, tIdx, depth, src, dst, c1, c2]
+```
+
+```lean
+/-- Full rewrite witness validity (`RwRecOkV`). Env: `![c, d, nT, nF, offF, offR, e]`. -/
+def rwRecOkD0 : SmallD0 7
+```
+
+```lean
+lemma noBall_rwRecOkD0 : rwRecOkD0.noBall = true
+```
+
+```lean
+lemma eval_rwRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nT nF offF offR e : V) :
+    V ⊧/![c, d, nT, nF, offF, offR, e] rwRecOkD0.toForm ↔ RwRecOkV c d nT nF offF offR e
+```
+
+```lean
+lemma bexBoundsLe_rwRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nT nF offF offR e : V) (hcW : c ≤ W) :
+    rwRecOkD0.BexBoundsLe W ![c, d, nT, nF, offF, offR, e]
+```
+
+```lean
+/-- `FlipTokRelV t ft`. Env: `![t, ft]`. -/
+def flipTokRelD0 : SmallD0 2
+```
+
+```lean
+lemma noBall_flipTokRelD0 : flipTokRelD0.noBall = true
+```
+
+```lean
+lemma eval_flipTokRelD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (t ft : V) :
+    V ⊧/![t, ft] flipTokRelD0.toForm ↔ FlipTokRelV t ft
+```
+
+```lean
+lemma bexBoundsLe_flipTokRelD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (t ft : V) :
+    flipTokRelD0.BexBoundsLe W ![t, ft]
+```
+
+```lean
+/-- `isForm = 0` branch of `ParseRecOkV`. Env: `![c, d, nT, nP, offP, j, tok, endPos, node]`. -/
+def parseTermBodyD0 : SmallD0 9
+```
+
+```lean
+lemma noBall_parseTermBodyD0 : parseTermBodyD0.noBall = true
+```
+
+```lean
+lemma eval_parseTermBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nT nP offP j tok endPos node : V) :
+    V ⊧/![c, d, nT, nP, offP, j, tok, endPos, node] parseTermBodyD0.toForm ↔
+      node < nT ∧
+      let tn_tag
+```
+
+```lean
+lemma bexBoundsLe_parseTermBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nT nP offP j tok endPos node : V) (hcW : c ≤ W) :
+    parseTermBodyD0.BexBoundsLe W ![c, d, nT, nP, offP, j, tok, endPos, node]
+```
+
+```lean
+/-- `isForm = 1` branch of `ParseRecOkV`. Env: `![c, d, nF, nP, offF, offP, j, tok, endPos, node]`. -/
+def parseFormBodyD0 : SmallD0 10
+```
+
+```lean
+lemma noBall_parseFormBodyD0 : parseFormBodyD0.noBall = true
+```
+
+```lean
+lemma eval_parseFormBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF nP offF offP j tok endPos node : V) :
+    V ⊧/![c, d, nF, nP, offF, offP, j, tok, endPos, node] parseFormBodyD0.toForm ↔
+      node < nF ∧
+      let fn_tag
+```
+
+```lean
+lemma bexBoundsLe_parseFormBodyD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF nP offF offP j tok endPos node : V) (hcW : c ≤ W) :
+    parseFormBodyD0.BexBoundsLe W ![c, d, nF, nP, offF, offP, j, tok, endPos, node]
+```
+
+```lean
+/-- Full parse table entry check (`ParseRecOkV`). Env: `![c, d, nT, nF, nP, offF, offP, j]`. -/
+def parseRecOkD0 : SmallD0 8
+```
+
+```lean
+lemma noBall_parseRecOkD0 : parseRecOkD0.noBall = true
+```
+
+```lean
+lemma eval_parseRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nT nF nP offF offP j : V) :
+    V ⊧/![c, d, nT, nF, nP, offF, offP, j] parseRecOkD0.toForm ↔
+      ParseRecOkV c d nT nF nP offF offP j
+```
+
+```lean
+lemma bexBoundsLe_parseRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nT nF nP offF offP j : V) (hcW : c ≤ W) :
+    parseRecOkD0.BexBoundsLe W ![c, d, nT, nF, nP, offF, offP, j]
+```
+
+```lean
+/-- Horner suffix-code & power-of-32 recurrences (`HornerOkV`).
+Env: `![c, d, offP, offH, offD, offPow, j]`. -/
+def hornerOkD0 : SmallD0 7
+```
+
+```lean
+lemma noBall_hornerOkD0 : hornerOkD0.noBall = true
+```
+
+```lean
+lemma eval_hornerOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d offP offH offD offPow j : V) :
+    V ⊧/![c, d, offP, offH, offD, offPow, j] hornerOkD0.toForm ↔
+      HornerOkV c d offP offH offD offPow j
+```
+
+```lean
+lemma bexBoundsLe_hornerOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d offP offH offD offPow j : V) (hcW : c ≤ W) (h16 : (16 : V) ≤ W) :
+    hornerOkD0.BexBoundsLe W ![c, d, offP, offH, offD, offPow, j]
+```
+
+```lean
+/-- Rule 1 (K): `p 🡒 (q 🡒 p)`. Env: `![c, d, nF, offF, form]`. -/
+def stepRule1D0 : SmallD0 5
+```
+
+```lean
+lemma noBall_stepRule1D0 : stepRule1D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule1D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF offF form : V) :
+    V ⊧/![c, d, nF, offF, form] stepRule1D0.toForm ↔
+      ∃ p rhs q p', UnwrapImpV c d nF offF form p rhs ∧ UnwrapImpV c d nF offF rhs q p' ∧ p = p'
+```
+
+```lean
+lemma bexBoundsLe_stepRule1D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF offF form : V) (hcW : c ≤ W) :
+    stepRule1D0.BexBoundsLe W ![c, d, nF, offF, form]
+```
+
+```lean
+/-- Rule 2 (S): `(p 🡒 (q 🡒 r)) 🡒 ((p 🡒 q) 🡒 (p 🡒 r))`. Env: `![c, d, nF, offF, form]`. -/
+def stepRule2D0 : SmallD0 5
+```
+
+```lean
+lemma noBall_stepRule2D0 : stepRule2D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule2D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF offF form : V) :
+    V ⊧/![c, d, nF, offF, form] stepRule2D0.toForm ↔
+      ∃ lhs rhs p1 qr pq pr q1 r1 p2 q2 p3 r2,
+        UnwrapImpV c d nF offF form lhs rhs ∧
+        UnwrapImpV c d nF offF lhs p1 qr ∧
+        UnwrapImpV c d nF offF rhs pq pr ∧
+        UnwrapImpV c d nF offF qr q1 r1 ∧
+        UnwrapImpV c d nF offF pq p2 q2 ∧
+        UnwrapImpV c d nF offF pr p3 r2 ∧
+        p1 = p2 ∧ p1 = p3 ∧ q1 = q2 ∧ r1 = r2
+```
+
+```lean
+lemma bexBoundsLe_stepRule2D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF offF form : V) (hcW : c ≤ W) :
+    stepRule2D0.BexBoundsLe W ![c, d, nF, offF, form]
+```
+
+```lean
+/-- Rule 3 (Contra): `(∼p 🡒 ∼q) 🡒 (q 🡒 p)`. Env: `![c, d, nF, offF, form]`. -/
+def stepRule3D0 : SmallD0 5
+```
+
+```lean
+lemma noBall_stepRule3D0 : stepRule3D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule3D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF offF form : V) :
+    V ⊧/![c, d, nF, offF, form] stepRule3D0.toForm ↔
+      ∃ lhs rhs np nq q p,
+        UnwrapImpV c d nF offF form lhs rhs ∧
+        UnwrapImpV c d nF offF lhs np nq ∧
+        UnwrapImpV c d nF offF rhs q p ∧
+        p < nF ∧ q < nF ∧ np = dagF c d offF p 4 ∧ nq = dagF c d offF q 4
+```
+
+```lean
+lemma bexBoundsLe_stepRule3D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF offF form : V) (hcW : c ≤ W) :
+    stepRule3D0.BexBoundsLe W ![c, d, nF, offF, form]
+```
+
+```lean
+/-- Rule 4 (AllElim). Env: `![c, d, nF, nR, offF, offR, form, a1]`. -/
+def stepRule4D0 : SmallD0 8
+```
+
+```lean
+lemma noBall_stepRule4D0 : stepRule4D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule4D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF nR offF offR form a1 : V) :
+    V ⊧/![c, d, nF, nR, offF, offR, form, a1] stepRule4D0.toForm ↔
+      a1 < nR ∧ ∃ lhs rhs, UnwrapImpV c d nF offF form lhs rhs ∧ lhs < nF ∧
+        dagF c d offF lhs 0 = 8 ∧
+        dagR c d offR a1 0 = 1 ∧ dagR c d offR a1 1 = 0 ∧ dagR c d offR a1 3 = 0 ∧
+        dagR c d offR a1 4 = dagF c d offF lhs 1 ∧ dagR c d offR a1 5 = rhs
+```
+
+```lean
+lemma bexBoundsLe_stepRule4D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF nR offF offR form a1 : V) (hcW : c ≤ W) :
+    stepRule4D0.BexBoundsLe W ![c, d, nF, nR, offF, offR, form, a1]
+```
+
+```lean
+/-- Rule 5 (AllDist). Env: `![c, d, nF, offF, form]`. -/
+def stepRule5D0 : SmallD0 5
+```
+
+```lean
+lemma noBall_stepRule5D0 : stepRule5D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule5D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF offF form : V) :
+    V ⊧/![c, d, nF, offF, form] stepRule5D0.toForm ↔
+      ∃ lhs rhs ap aq p1 q1,
+        UnwrapImpV c d nF offF form lhs rhs ∧ lhs < nF ∧
+        UnwrapImpV c d nF offF rhs ap aq ∧
+        dagF c d offF lhs 0 = 8 ∧
+        UnwrapImpV c d nF offF (dagF c d offF lhs 1) p1 q1 ∧
+        ap < nF ∧ aq < nF ∧
+        dagF c d offF ap 0 = 8 ∧ dagF c d offF aq 0 = 8 ∧
+        dagF c d offF ap 1 = p1 ∧ dagF c d offF aq 1 = q1
+```
+
+```lean
+lemma bexBoundsLe_stepRule5D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF offF form : V) (hcW : c ≤ W) :
+    stepRule5D0.BexBoundsLe W ![c, d, nF, offF, form]
+```
+
+```lean
+/-- Rule 6 (AllVac). Env: `![c, d, nF, nR, offF, offR, form, a1]`. -/
+def stepRule6D0 : SmallD0 8
+```
+
+```lean
+lemma noBall_stepRule6D0 : stepRule6D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule6D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF nR offF offR form a1 : V) :
+    V ⊧/![c, d, nF, nR, offF, offR, form, a1] stepRule6D0.toForm ↔
+      a1 < nR ∧ ∃ lhs rhs, UnwrapImpV c d nF offF form lhs rhs ∧ rhs < nF ∧
+        dagF c d offF rhs 0 = 8 ∧
+        dagR c d offR a1 0 = 1 ∧ dagR c d offR a1 1 = 3 ∧ dagR c d offR a1 3 = 0 ∧
+        dagR c d offR a1 4 = lhs ∧ dagR c d offR a1 5 = dagF c d offF rhs 1
+```
+
+```lean
+lemma bexBoundsLe_stepRule6D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF nR offF offR form a1 : V) (hcW : c ≤ W) :
+    stepRule6D0.BexBoundsLe W ![c, d, nF, nR, offF, offR, form, a1]
+```
+
+```lean
+/-- Rule 7 (`PAminus`, explicit 26-way disjunction over `paMinusAxioms`).
+Env: `![c, d, nP, offP, offH, offPow, form, a1, a2]`. -/
+def stepRule7D0 : SmallD0 9
+```
+
+```lean
+lemma noBall_stepRule7D0 : stepRule7D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule7D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nP offP offH offPow form a1 a2 : V) :
+    V ⊧/![c, d, nP, offP, offH, offPow, form, a1, a2] stepRule7D0.toForm ↔
+      a2 < nP ∧ dagP c d offP a2 3 = 1 ∧ dagP c d offP a2 2 = form ∧
+      ∃ m : Fin 26,
+        a1 = (m.val : V) ∧
+        dagP c d offP a2 1 = a2 + ((toksOfForm paMinusAxioms[m.val]).length : V) ∧
+        dagH c d offH a2 = (sentCode paMinusAxioms[m.val] : V) +
+          dagP32 c d offPow ((toksOfForm paMinusAxioms[m.val]).length : V) *
+            dagH c d offH (dagP c d offP a2 1)
+```
+
+```lean
+lemma bexBoundsLe_stepRule7D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nP offP offH offPow form a1 a2 : V) (hcW : c ≤ W) :
+    stepRule7D0.BexBoundsLe W ![c, d, nP, offP, offH, offPow, form, a1, a2]
+```
+
+```lean
+/-- Rule 8 (Induction, with optional `restrict` requiring `fphi.sr ≤ 1`).
+Env: `![c, d, nT, nF, nR, offF, offR, form, a1, a2]`. -/
+def stepRule8InnerD0 (restrict : Bool) : SmallD0 14
+```
+
+```lean
+lemma noBall_stepRule8InnerD0 (restrict : Bool) : (stepRule8InnerD0 restrict).noBall = true
+```
+
+```lean
+lemma eval_stepRule8InnerD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (restrict : Bool) (c d nT nF offF offR a1 a2 phi0 phi1 phiS fsa_tag fca_tag fca_a1 : V) :
+    V ⊧/![c, d, nT, nF, offF, offR, a1, a2, phi0, phi1, phiS, fsa_tag, fca_tag, fca_a1]
+      (stepRule8InnerD0 restrict).toForm ↔
+      fsa_tag = 8 ∧ fca_tag = 8 ∧
+      dagR c d offR a1 2 < nT ∧ fca_a1 < nF ∧
+      phi1 = fca_a1 ∧
+      dagR c d offR a1 0 = 1 ∧ dagR c d offR a1 1 = 0 ∧
+      dagT c d (dagR c d offR a1 2) 0 = 0 ∧
+      dagR c d offR a1 3 = 0 ∧ dagR c d offR a1 4 = phi1 ∧ dagR c d offR a1 5 = phi0 ∧
+      dagR c d offR a2 0 = 1 ∧ dagR c d offR a2 1 = 1 ∧
+      dagR c d offR a2 3 = 0 ∧ dagR c d offR a2 4 = phi1 ∧ dagR c d offR a2 5 = phiS ∧
+      (if restrict then dagF c d offF fca_a1 5 ≤ 1 else True)
+```
+
+```lean
+lemma bexBoundsLe_stepRule8InnerD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (restrict : Bool)
+    (c d nT nF offF offR a1 a2 phi0 phi1 phiS fsa_tag fca_tag fca_a1 : V) (hcW : c ≤ W) :
+    (stepRule8InnerD0 restrict).BexBoundsLe W
+      ![c, d, nT, nF, offF, offR, a1, a2, phi0, phi1, phiS, fsa_tag, fca_tag, fca_a1]
+```
+
+```lean
+/-- Full Rule 8 (Induction). Env: `![c, d, nT, nF, nR, offF, offR, form, a1, a2]`. -/
+def stepRule8D0 (restrict : Bool) : SmallD0 10
+```
+
+```lean
+lemma noBall_stepRule8D0 (restrict : Bool) : (stepRule8D0 restrict).noBall = true
+```
+
+```lean
+lemma eval_stepRule8D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (restrict : Bool) (c d nT nF nR offF offR form a1 a2 : V) :
+    V ⊧/![c, d, nT, nF, nR, offF, offR, form, a1, a2] (stepRule8D0 restrict).toForm ↔
+      a1 < nR ∧ a2 < nR ∧
+      ∃ phi0 rhs stepAll conclAll phi1 phiS,
+        UnwrapImpV c d nF offF form phi0 rhs ∧
+        UnwrapImpV c d nF offF rhs stepAll conclAll ∧
+        stepAll < nF ∧ conclAll < nF ∧
+        dagF c d offF stepAll 0 = 8 ∧ dagF c d offF conclAll 0 = 8 ∧
+        UnwrapImpV c d nF offF (dagF c d offF stepAll 1) phi1 phiS ∧
+        dagR c d offR a1 2 < nT ∧ dagF c d offF conclAll 1 < nF ∧
+        phi1 = dagF c d offF conclAll 1 ∧
+        dagR c d offR a1 0 = 1 ∧ dagR c d offR a1 1 = 0 ∧
+        dagT c d (dagR c d offR a1 2) 0 = 0 ∧
+        dagR c d offR a1 3 = 0 ∧ dagR c d offR a1 4 = phi1 ∧ dagR c d offR a1 5 = phi0 ∧
+        dagR c d offR a2 0 = 1 ∧ dagR c d offR a2 1 = 1 ∧
+        dagR c d offR a2 3 = 0 ∧ dagR c d offR a2 4 = phi1 ∧ dagR c d offR a2 5 = phiS ∧
+        (if restrict then dagF c d offF (dagF c d offF conclAll 1) 5 ≤ 1 else True)
+```
+
+```lean
+lemma bexBoundsLe_stepRule8D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (restrict : Bool) (c d nT nF nR offF offR form a1 a2 : V) (hcW : c ≤ W) :
+    (stepRule8D0 restrict).BexBoundsLe W ![c, d, nT, nF, nR, offF, offR, form, a1, a2]
+```
+
+```lean
+/-- Rule 9 (MP). Env: `![c, d, nF, offF, offS, i, form, a1, a2]`. -/
+def stepRule9D0 : SmallD0 9
+```
+
+```lean
+lemma noBall_stepRule9D0 : stepRule9D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule9D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF offF offS i form a1 a2 : V) :
+    V ⊧/![c, d, nF, offF, offS, i, form, a1, a2] stepRule9D0.toForm ↔
+      a1 < i ∧ a2 < i ∧
+      ∃ p q, UnwrapImpV c d nF offF (dagS c d offS a1 0) p q ∧
+        p = dagS c d offS a2 0 ∧ q = form
+```
+
+```lean
+lemma bexBoundsLe_stepRule9D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF offF offS i form a1 a2 : V) (hcW : c ≤ W) :
+    stepRule9D0.BexBoundsLe W ![c, d, nF, offF, offS, i, form, a1, a2]
+```
+
+```lean
+/-- Rule 10 (Gen). Env: `![c, d, nR, offF, offR, offS, i, form, a1, a2]`. -/
+def stepRule10D0 : SmallD0 10
+```
+
+```lean
+lemma noBall_stepRule10D0 : stepRule10D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule10D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nR offF offR offS i form a1 a2 : V) :
+    V ⊧/![c, d, nR, offF, offR, offS, i, form, a1, a2] stepRule10D0.toForm ↔
+      a1 < i ∧ a2 < nR ∧ dagF c d offF form 0 = 8 ∧
+      dagR c d offR a2 0 = 1 ∧ dagR c d offR a2 1 = 2 ∧ dagR c d offR a2 3 = 0 ∧
+      dagR c d offR a2 4 = dagS c d offS a1 0 ∧ dagR c d offR a2 5 = dagF c d offF form 1
+```
+
+```lean
+lemma bexBoundsLe_stepRule10D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nR offF offR offS i form a1 a2 : V) (hcW : c ≤ W) :
+    stepRule10D0.BexBoundsLe W ![c, d, nR, offF, offR, offS, i, form, a1, a2]
+```
+
+```lean
+/-- Inner Horner check for Rule 11 (`ParseMP`).
+Env: `![c, d, nP, offH, offD, offPow, a3, a4, pL_end, pA_end]`. -/
+def stepRule11HornerD0 : SmallD0 10
+```
+
+```lean
+lemma noBall_stepRule11HornerD0 : stepRule11HornerD0.noBall = true
+```
+
+```lean
+lemma eval_stepRule11HornerD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nP offH offD offPow a3 a4 pL_end pA_end : V) :
+    V ⊧/![c, d, nP, offH, offD, offPow, a3, a4, pL_end, pA_end] stepRule11HornerD0.toForm ↔
+      ∃ len < nP + 1,
+        (a3 + 1) + len = pL_end ∧ a4 + len = pA_end ∧
+        dagH c d offH (a3 + 1) + dagP32 c d offPow len * dagDH c d offD pA_end =
+          dagDH c d offD a4 + dagP32 c d offPow len * dagH c d offH pL_end
+```
+
+```lean
+lemma bexBoundsLe_stepRule11HornerD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nP offH offD offPow a3 a4 pL_end pA_end : V)
+    (hcW : c ≤ W) (hnPW : nP ≤ W) :
+    stepRule11HornerD0.BexBoundsLe W ![c, d, nP, offH, offD, offPow, a3, a4, pL_end, pA_end]
+```
+
+```lean
+/-- Full Rule 11 (`ParseMP`).
+Env: `![c, d, nP, offS, offP, offH, offD, offPow, i, form, a1, a2, a3, a4]`. -/
+def stepRule11D0 : SmallD0 14
+```
+
+```lean
+lemma noBall_stepRule11D0 : stepRule11D0.noBall = true
+```
+
+```lean
+lemma eval_stepRule11D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nP offS offP offH offD offPow i form a1 a2 a3 a4 : V) :
+    V ⊧/![c, d, nP, offS, offP, offH, offD, offPow, i, form, a1, a2, a3, a4] stepRule11D0.toForm ↔
+      a1 < i ∧ a2 < i ∧ a3 < nP ∧ a4 < nP ∧ a3 + 1 < nP ∧
+      dagP c d offP a3 3 = 1 ∧ dagP c d offP a3 2 = dagS c d offS a1 0 ∧
+      dagP c d offP a3 0 = 14 ∧
+      dagP c d offP a4 3 = 1 ∧ dagP c d offP a4 2 = dagS c d offS a2 0 ∧
+      let pL_end
+```
+
+```lean
+lemma bexBoundsLe_stepRule11D0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nP offS offP offH offD offPow i form a1 a2 a3 a4 : V)
+    (hcW : c ≤ W) (hnPW : nP ≤ W) :
+    stepRule11D0.BexBoundsLe W ![c, d, nP, offS, offP, offH, offD, offPow, i, form, a1, a2, a3, a4]
+```
+
+```lean
+/-- Full step validity (`StepRecOkV`).
+Env: `![c, d, nT, nF, nR, nP, offF, offR, offS, offP, offH, offD, offPow, i]`. -/
+def stepRecOkD0 (restrict : Bool) : SmallD0 14
+```
+
+```lean
+lemma noBall_stepRecOkD0 (restrict : Bool) : (stepRecOkD0 restrict).noBall = true
+```
+
+```lean
+lemma eval_stepRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (restrict : Bool) (c d nT nF nR nP offF offR offS offP offH offD offPow i : V) :
+    V ⊧/![c, d, nT, nF, nR, nP, offF, offR, offS, offP, offH, offD, offPow, i]
+      (stepRecOkD0 restrict).toForm ↔
+      StepRecOkV restrict c d nT nF nR nP offF offR offS offP offH offD offPow i
+```
+
+```lean
+lemma bexBoundsLe_stepRecOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (restrict : Bool) (c d nT nF nR nP offF offR offS offP offH offD offPow i : V)
+    (hcW : c ≤ W) (hnPW : nP ≤ W) :
+    (stepRecOkD0 restrict).BexBoundsLe W
+      ![c, d, nT, nF, nR, nP, offF, offR, offS, offP, offH, offD, offPow, i]
+```
+
+```lean
+/-- Final conclusion check (`ConclOkV`, including EFQ clause).
+Env: `![c, d, nF, nS, nP, offF, offS, offP, offH, offPow, conclP, x]`. -/
+def conclOkD0 : SmallD0 12
+```
+
+```lean
+lemma noBall_conclOkD0 : conclOkD0.noBall = true
+```
+
+```lean
+lemma eval_conclOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (c d nF nS nP offF offS offP offH offPow conclP x : V) :
+    V ⊧/![c, d, nF, nS, nP, offF, offS, offP, offH, offPow, conclP, x] conclOkD0.toForm ↔
+      ConclOkV c d nF nS nP offF offS offP offH offPow conclP x
+```
+
+```lean
+lemma bexBoundsLe_conclOkD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻]
+    {W : V} (c d nF nS nP offF offS offP offH offPow conclP x : V)
+    (hcW : c ≤ W) (hnSW : nS ≤ W) (hnPW : nP ≤ W) :
+    conclOkD0.BexBoundsLe W ![c, d, nF, nS, nP, offF, offS, offP, offH, offPow, conclP, x]
+```
+
+```lean
+/-- Inner body of `validDAGBodyAST` after all counts and offsets have been bound.
+Env (17 vars):
+`![offPow, offD, offH, offP, offS, offR, offF, conclP, nP, nS, nR, nF, nT, c, d, a, x]`. -/
+def validDAGBodyInner (restrict : Bool) : SmallD0 17
+```
+
+```lean
+lemma noNestedBall_validDAGBodyInner (restrict : Bool) :
+    (validDAGBodyInner restrict).noNestedBall = true
+```
+
+```lean
+/-- Top-level `SmallD0` AST for the internalized `Δ₀` DAG proof verifier (`![c, d, a, x]`). -/
+def validDAGBodyAST (restrict : Bool) : SmallD0 4
+```
+
+```lean
+theorem validDAGBodyAST_noNestedBall (restrict : Bool) :
+    (validDAGBodyAST restrict).noNestedBall = true
+```
+
+```lean
+/-- Internalized `Δ₀` DAG proof verifier semisentence `validDAGBody restrict c d a x`. -/
+def validDAGBody (restrict : Bool) : ArithmeticSemisentence 4
+```
+
+```lean
+lemma validDAGBody_eq_toForm (restrict : Bool) :
+    validDAGBody restrict = (validDAGBodyAST restrict).toForm
+```
+
+```lean
+theorem isDelta0_validDAGBody (restrict : Bool) : isDelta0 (validDAGBody restrict) = true
+```
+
+```lean
+/-- Core `Σ₁` resource-bounded provability semisentence `∃ d c, validDAGBody restrict c d a x`. -/
+def boxCoreSemi (restrict : Bool) : ArithmeticSemisentence 2
+```
+
+```lean
+lemma boxCoreSemi_def (restrict : Bool) :
+    boxCoreSemi restrict = ∃¹ (∃¹ (validDAGBody restrict))
+```
+
+```lean
+/-- Single-occurrence wrapped `Σ₁` resource-bounded provability semisentence for `𝗣𝗔`. -/
+def boxPASemi : ArithmeticSemisentence 2
+```
+
+```lean
+lemma boxPASemi_def : boxPASemi = wrapParams2 (boxCoreSemi false)
+```
+
+```lean
+/-- Single-occurrence wrapped `Σ₁` resource-bounded provability semisentence for `𝗜𝚺₁`. -/
+def boxISigma1Semi : ArithmeticSemisentence 2
+```
+
+```lean
+lemma boxISigma1Semi_def : boxISigma1Semi = wrapParams2 (boxCoreSemi true)
+```
+
+```lean
+/-- Concrete sentence asserting `𝗣𝗔` proves `σ` within DAG proof length `≤ k`. -/
+def boxPA (k : ℕ) (σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+/-- Concrete sentence asserting `𝗜𝚺₁` proves `σ` within DAG proof length `≤ k`. -/
+def boxISigma1 (k : ℕ) (σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+theorem bpRanks_boxCoreSemi (restrict : Bool) :
+    sigRank (boxCoreSemi restrict) ≤ 1 ∧ piRank (boxCoreSemi restrict) ≤ 2
+```
+
+```lean
+theorem bpRanks_boxPASemi : sigRank boxPASemi ≤ 1 ∧ piRank boxPASemi ≤ 2
+```
+
+```lean
+theorem bpRanks_boxISigma1Semi : sigRank boxISigma1Semi ≤ 1 ∧ piRank boxISigma1Semi ≤ 2
+```
+
+```lean
+theorem bpRank_boxPA (k : ℕ) (σ : ArithmeticSentence) : bpRank (boxPA k σ) ≤ 2
+```
+
+```lean
+theorem bpRank_boxISigma1 (k : ℕ) (σ : ArithmeticSentence) : bpRank (boxISigma1 k σ) ≤ 2
+```
+
+```lean
+theorem sentTokLen_boxPA_le :
+    ∃ c d, ∀ k σ, sentTokLen (boxPA k σ) ≤ c + d * (Nat.log2 k + sentTokLen σ)
+```
+
+```lean
+theorem sentTokLen_boxISigma1_le :
+    ∃ c d, ∀ k σ, sentTokLen (boxISigma1 k σ) ≤ c + d * (Nat.log2 k + sentTokLen σ)
+```
+
+```lean
+theorem validDAGBody_eval (restrict : Bool) (c d a x : V) :
+    V ⊧/![c, d, a, x] (validDAGBody restrict) ↔ ValidDAGV restrict c d a x
+```
+
+```lean
+/-- Bounded-witness certification for `validDAGBodyAST`: every `ballSmall` loop has bound `≤ a`
+and every `bex` witness chosen is `≤ c + 33 * a + 20`. -/
+theorem validDAGBodyAST_evalBounded (restrict : Bool) {c d a x : V}
+    (h : ValidDAGV restrict c d a x) :
+    (validDAGBodyAST restrict).EvalBounded a (c + 33 * a + 20) ![c, d, a, x]
+```
+
+```lean
+theorem boxCoreSemi_eval (restrict : Bool) (a x : V) :
+    V ⊧/![a, x] (boxCoreSemi restrict) ↔ BoxCoreV restrict a x
+```
+
+```lean
+theorem boxPASemi_eval (a x : V) :
+    V ⊧/![a, x] boxPASemi ↔ BoxCoreV false a x
+```
+
+```lean
+theorem boxISigma1Semi_eval (a x : V) :
+    V ⊧/![a, x] boxISigma1Semi ↔ BoxCoreV true a x
+```
+
+```lean
+/-- The numeral `n` of the standard model, read through the model-theoretic instances, is `n`. -/
+lemma foundation_ofNat_nat (n : ℕ) [inst : Nat.AtLeastTwo n] :
+    @OfNat.ofNat ℕ n
+      (@instOfNatAtLeastTwo ℕ n
+        (@Semiring.toNatCast ℕ (@CommSemiring.toSemiring ℕ FFL.FirstOrder.Arithmetic.instCommSemiring_foundation))
+        inst) = n
+```
+
+```lean
+lemma foundation_le_nat_iff (x y : ℕ) :
+    @LE.le ℕ FFL.FirstOrder.Arithmetic.instLE_foundation x y ↔ x ≤ y
+```
+
+```lean
+/-- Pack a concrete `PADAGProof` into the flat `ℕ`-array matching `ValidDAGVAt`. -/
+def packDAGProof (P : PADAGProof) : List ℕ
+```
+
+```lean
+lemma packDAGProof_length (P : PADAGProof) :
+    (packDAGProof P).length =
+      dagTotalLen P.terms.length P.forms.length P.rws.length P.steps.length P.parse.length
+```
+
+```lean
+lemma packDAGProof_beta_access (P : PADAGProof) {c d : ℕ}
+    (hbeta : ∀ idx (hi : idx < (packDAGProof P).length),
+      let xs := packDAGProof P
+      beta c d idx = xs[idx]'hi) :
+    let nT
+```
+
+```lean
+lemma termRecOk_iff_V {terms : List TermRec} {c d : ℕ}
+    (hT : ∀ i (hi : i < terms.length),
+      dagT c d i 0 = terms[i].tag ∧ dagT c d i 1 = terms[i].a1 ∧
+      dagT c d i 2 = terms[i].a2 ∧ dagT c d i 3 = terms[i].minBv ∧
+      dagT c d i 4 = terms[i].pos)
+    {i : ℕ} (hi : i < terms.length) :
+    termRecOk terms i = true ↔ TermRecOkV (V := ℕ) c d i
+```
+
+```lean
+lemma formStructOk_iff_V {terms : List TermRec} {forms : List FormRec} {c d offF : ℕ}
+    (hT : ∀ i (hi : i < terms.length),
+      dagT c d i 0 = terms[i].tag ∧ dagT c d i 1 = terms[i].a1 ∧
+      dagT c d i 2 = terms[i].a2 ∧ dagT c d i 3 = terms[i].minBv ∧
+      dagT c d i 4 = terms[i].pos)
+    (hF : ∀ i (hi : i < forms.length),
+      dagF c d offF i 0 = forms[i].tag ∧ dagF c d offF i 1 = forms[i].a1 ∧
+      dagF c d offF i 2 = forms[i].a2 ∧ dagF c d offF i 3 = forms[i].bv ∧
+      dagF c d offF i 4 = forms[i].neg ∧ dagF c d offF i 5 = forms[i].sr ∧
+      dagF c d offF i 6 = forms[i].pr)
+    {i : ℕ} (hi : i < forms.length) :
+    formStructOk terms forms i = true ↔
+      FormStructOkV (V := ℕ) c d terms.length forms.length offF i
+```
+
+```lean
+lemma formNegOk_iff_V {forms : List FormRec} {c d offF : ℕ}
+    (hF : ∀ i (hi : i < forms.length),
+      dagF c d offF i 0 = forms[i].tag ∧ dagF c d offF i 1 = forms[i].a1 ∧
+      dagF c d offF i 2 = forms[i].a2 ∧ dagF c d offF i 3 = forms[i].bv ∧
+      dagF c d offF i 4 = forms[i].neg ∧ dagF c d offF i 5 = forms[i].sr ∧
+      dagF c d offF i 6 = forms[i].pr)
+    {i : ℕ} (hi : i < forms.length) :
+    formNegOk forms i = true ↔ FormNegOkV (V := ℕ) c d forms.length offF i
+```
+
+```lean
+lemma rwRecOk_iff_V {terms : List TermRec} {forms : List FormRec} {rws : List RwRec}
+    {c d offF offR : ℕ}
+    (hT : ∀ i (hi : i < terms.length),
+      dagT c d i 0 = terms[i].tag ∧ dagT c d i 1 = terms[i].a1 ∧
+      dagT c d i 2 = terms[i].a2 ∧ dagT c d i 3 = terms[i].minBv ∧
+      dagT c d i 4 = terms[i].pos)
+    (hF : ∀ i (hi : i < forms.length),
+      dagF c d offF i 0 = forms[i].tag ∧ dagF c d offF i 1 = forms[i].a1 ∧
+      dagF c d offF i 2 = forms[i].a2 ∧ dagF c d offF i 3 = forms[i].bv ∧
+      dagF c d offF i 4 = forms[i].neg ∧ dagF c d offF i 5 = forms[i].sr ∧
+      dagF c d offF i 6 = forms[i].pr)
+    (hR : ∀ e (he : e < rws.length),
+      dagR c d offR e 0 = rws[e].isForm ∧ dagR c d offR e 1 = rws[e].kind ∧
+      dagR c d offR e 2 = rws[e].tIdx ∧ dagR c d offR e 3 = rws[e].depth ∧
+      dagR c d offR e 4 = rws[e].src ∧ dagR c d offR e 5 = rws[e].dst ∧
+      dagR c d offR e 6 = rws[e].c1 ∧ dagR c d offR e 7 = rws[e].c2)
+    {e : ℕ} (he : e < rws.length) :
+    rwRecOk terms forms rws e = true ↔
+      RwRecOkV (V := ℕ) c d terms.length forms.length offF offR e
+```
+
+```lean
+/-- Forward `ℕ`-adequacy: every valid `PADAGProof` yields a Gödel-`β` witness to `ValidDAGV`. -/
+theorem validDAGV_nat_of_checkDAGCore {restrict : Bool} {P : PADAGProof} {σ : ArithmeticSentence}
+    (h : checkDAGCore restrict P σ = true) :
+    ∃ c d : ℕ, ValidDAGV (V := ℕ) restrict c d (dagProofLen P) (sentCode σ)
+```
+
+```lean
+/-- Unpack a `PADAGProof` from a Gödel-`β` pair `(c, d)` and counts on `ℕ`. -/
+noncomputable def unpackDAGProof (c d nT nF nR nS nP conclP : ℕ) : PADAGProof
+```
+
+```lean
+/-- Backward `ℕ`-adequacy: every Gödel-`β` witness to `ValidDAGV` unpacks to a valid `PADAGProof`
+of length `≤ a`. -/
+theorem checkDAGCore_of_validDAGV_nat {restrict : Bool} {c d a : ℕ} {σ : ArithmeticSentence}
+    (h : ValidDAGV (V := ℕ) restrict c d a (sentCode σ)) :
+    ∃ P : PADAGProof, dagProofLen P ≤ a ∧ checkDAGCore restrict P σ = true
+```
+
+```lean
+/-- Exact standard-model adequacy of `boxPA` against computable `proofSearchPA`. -/
+theorem models_boxPA_iff (k : ℕ) (σ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ boxPA k σ ↔ proofSearchPA k σ = true
+```
+
+```lean
+/-- Exact standard-model adequacy of `boxISigma1` against computable `proofSearchISigma1`. -/
+theorem models_boxISigma1_iff (k : ℕ) (σ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ boxISigma1 k σ ↔ proofSearchISigma1 k σ = true
+```
+
+```lean
+/-- Standard-proof lifting: any concrete `checkDAGCore`-valid `PADAGProof` lifts into every model
+`V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁` (in fact `𝗜𝚺₀`) via `Δ₀`-absoluteness of `validDAGBody`. -/
+theorem lift_std_proof {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    {restrict : Bool} (P : PADAGProof) (σ : ArithmeticSentence)
+    (h : checkDAGCore restrict P σ = true) :
+    BoxCoreV restrict (dagProofLen P : V) (sentCode σ : V)
+```
+
+```lean
+theorem boxCoreV_mono {restrict : Bool} {a b x : V} (hab : a ≤ b) :
+    BoxCoreV restrict a x → BoxCoreV restrict b x
+```
+
+```lean
+theorem boxCoreV_embed {a x : V} : BoxCoreV true a x → BoxCoreV false a x
+```
+
+```lean
+/-- Zero-overhead Ex Falso Quodlibet inside any model `V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀`. -/
+theorem boxCoreV_efq {restrict : Bool} {a x : V} :
+    BoxCoreV restrict a (sentCode ⊥ : V) → BoxCoreV restrict a x
+```
+
+```lean
+theorem ValidDAGVAt_congr {restrict : Bool}
+    {c₁ d₁ c₂ d₂ a x nT nF nR nS nP conclP : V}
+    (hagree : ∀ idx < totalLenV nT nF nR nS nP, beta c₁ d₁ idx = beta c₂ d₂ idx) :
+    ValidDAGVAt restrict c₁ d₁ a x nT nF nR nS nP conclP →
+      ValidDAGVAt restrict c₂ d₂ a x nT nF nR nS nP conclP
+```
+
+```lean
+/-- Small-bit-length witness re-packing in `𝗜𝚺₁`: every `BoxCoreV restrict a x` admits a Gödel-`β`
+witness `(c, d)` whose binary lengths are explicitly polynomial in `a` (`‖d‖ = O(a log a)`,
+`‖c‖ = O(a (log a + ‖d‖))`). -/
+theorem boxCoreV_small_witness {restrict : Bool} {a x : V}
+    (h : BoxCoreV restrict a x) :
+    ∃ c d : V,
+      ValidDAGV restrict c d a x ∧
+      ‖d‖ ≤ 250 * (a + 1) * (‖a‖ + 1) + 20 ∧
+      ‖c‖ ≤ 340 * (a + 1) * (‖a‖ + ‖d‖ + 1) + 1
+```
+
+```lean
+/-- Polarity-flip function on tokens (`7↔8`, `9↔10`, `11↔12`, `13↔14`, `15↔16`, identity elsewhere)
+in any model of `𝗣𝗔⁻`. -/
+noncomputable def flipTokV [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (t : V) : V
+```
+
+```lean
+/-- `𝚺ᴬ₀`-semisentence defining the graph of `flipTokV`. -/
+def flipTokVDef : 𝚺ᴬ₀.Semisentence 2
+```
+
+```lean
+lemma flipTokV_graph [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (y t : V) :
+    y = flipTokV t ↔ FlipTokRelV t y
+```
+
+```lean
+lemma flipTokV_eq_of_FlipTokRelV [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {t ft : V} (h : FlipTokRelV t ft) :
+    ft = flipTokV t
+```
+
+```lean
+lemma FlipTokRelV_flipTokV [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] (t : V) : FlipTokRelV t (flipTokV t)
+```
+
+```lean
+lemma flipTokV_le_16 [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {t : V} (ht : t ≤ 16) : flipTokV t ≤ 16
+```
+
+```lean
+lemma flipTokV_lt_32 [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {t : V} (ht : t ≤ 16) : flipTokV t < 32
+```
+
+```lean
+lemma flipTokV_pos [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {t : V} (ht : 0 < t) : 0 < flipTokV t
+```
+
+```lean
+/-- Primitive-recursive blueprint computing `(cur, dual, pow)` step-by-step in base 32. -/
+def base32State.blueprint : PR.Blueprint 1 where
+  zero
+```
+
+```lean
+/-- Primitive-recursive construction for the base-32 state machine in `𝗜𝚺₁`. -/
+noncomputable def base32State.construction : PR.Construction V base32State.blueprint where
+  zero
+```
+
+```lean
+/-- State of the base-32 dual/power scanner after `k` steps starting from `x`. -/
+noncomputable def base32StateAux (k x : V) : V
+```
+
+```lean
+/-- `𝚺ᴬ₁`-semisentence defining the graph of `base32StateAux`. -/
+def base32StateAuxDef : 𝚺ᴬ₁.Semisentence 3
+```
+
+```lean
+@[simp] lemma base32StateAux_zero (x : V) : base32StateAux 0 x = ⟪x, ⟪0, 1⟫⟫
+```
+
+```lean
+lemma base32StateAux_succ (k x : V) :
+    base32StateAux (k + 1) x =
+      if π₁ (base32StateAux k x) = 0 then base32StateAux k x
+      else ⟪π₁ (base32StateAux k x) / 32,
+            ⟪π₁ (π₂ (base32StateAux k x)) +
+              flipTokV (π₁ (base32StateAux k x) % 32) * π₂ (π₂ (base32StateAux k x)),
+             32 * π₂ (π₂ (base32StateAux k x))⟫⟫
+```
+
+```lean
+/-- Internalized base-32 polarity-flipped token code in `𝗜𝚺₁`. -/
+noncomputable def base32DualV (x : V) : V
+```
+
+```lean
+/-- Internalized base-32 length power (`32^(tokLen x)`) in `𝗜𝚺₁`. -/
+noncomputable def base32PowV (x : V) : V
+```
+
+```lean
+/-- Internalized Gödel number of the implication `φ 🡒 ψ` (`∼φ ⋎ ψ`) in `𝗜𝚺₁`. -/
+noncomputable def codeImpV (x y : V) : V
+```
+
+```lean
+@[simp] lemma base32DualV_zero : base32DualV (0 : V) = 0
+```
+
+```lean
+@[simp] lemma base32PowV_zero : base32PowV (0 : V) = 1
+```
+
+```lean
+lemma base32DualV_cons {d q : V} (hd : d < 32) (hpos : 0 < d + 32 * q) :
+    base32DualV (d + 32 * q) = flipTokV d + 32 * base32DualV q
+```
+
+```lean
+lemma base32PowV_cons {d q : V} (hd : d < 32) (hpos : 0 < d + 32 * q) :
+    base32PowV (d + 32 * q) = 32 * base32PowV q
+```
+
+```lean
+/-- On the standard model `ℕ`, `codeImpV` computes the exact Gödel number of `φ 🡒 ψ`. -/
+theorem codeImpV_nat (φ ψ : ArithmeticSentence) :
+    codeImpV (V := ℕ) (sentCode φ) (sentCode ψ) = sentCode (φ 🡒 ψ)
+```
+
+```lean
+/-- Additive internalized Modus Ponens (`boxCoreV_dist`) in `𝗜𝚺₁`:
+given a length-`≤ a` DAG proof of `φ 🡒 ψ` (coded as `codeImpV x y`) and a length-`≤ b` DAG proof
+of `φ` (coded as `x`), concatenating the two proofs with one `ParseMP` step yields a
+length-`≤ a + b + 1` DAG proof of `ψ` (coded as `y`). -/
+theorem boxCoreV_dist {restrict : Bool} {a b x y : V}
+    (h1 : BoxCoreV restrict a (codeImpV x y)) (h2 : BoxCoreV restrict b x) :
+    BoxCoreV restrict (a + b + 1) y
+```
+
+
+## `SOA/Logic/ArithPA/ModalRealization.lean`
+
+```lean
+/-- `1`-variable existential DAG provability semisentence `∃ a, boxSemiOf r (a, #0)` for
+rank-bounded `𝗜𝚺₁` (`r = true`) or full `𝗣𝗔` (`r = false`). -/
+def dagBoxSemi (r : Bool) : ArithmeticSemisentence 1
+```
+
+```lean
+/-- Unbounded DAG provability sentence `∃ a, boxSemiOf r (a, bnum (sentCode σ))`. -/
+def dagBoxOf (r : Bool) (σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+/-- Unbounded DAG provability predicate for first-order Peano Arithmetic `𝗣𝗔`. -/
+abbrev dagBoxPA (σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+/-- Unbounded DAG provability predicate for rank-bounded `𝗜𝚺₁`. -/
+abbrev dagBoxISigma1 (σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+theorem dagBoxOf_eq_exs (r : Bool) (σ : ArithmeticSentence) :
+    dagBoxOf r σ = ∃¹ (Semiformula.subst (boxSemiOf r) ![#0, bnumAt 1 (sentCode σ)])
+```
+
+```lean
+theorem dagBoxPA_eq_exs (σ : ArithmeticSentence) :
+    dagBoxPA σ = ∃¹ (Semiformula.subst boxPASemi ![#0, bnumAt 1 (sentCode σ)])
+```
+
+```lean
+theorem dagBoxISigma1_eq_exs (σ : ArithmeticSentence) :
+    dagBoxISigma1 σ = ∃¹ (Semiformula.subst boxISigma1Semi ![#0, bnumAt 1 (sentCode σ)])
+```
+
+```lean
+theorem bpRanks_boxSemiOf (r : Bool) :
+    sigRank (boxSemiOf r) ≤ 1 ∧ piRank (boxSemiOf r) ≤ 2
+```
+
+```lean
+theorem bpRanks_dagBoxSemi (r : Bool) :
+    sigRank (dagBoxSemi r) ≤ 1 ∧ piRank (dagBoxSemi r) ≤ 2
+```
+
+```lean
+theorem lowRank_dagBoxSemi (r : Bool) : LowRank (dagBoxSemi r)
+```
+
+```lean
+theorem bpRanks_dagBoxOf (r : Bool) (σ : ArithmeticSentence) :
+    sigRank (dagBoxOf r σ) ≤ 1 ∧ piRank (dagBoxOf r σ) ≤ 2
+```
+
+```lean
+theorem bpRank_dagBoxOf (r : Bool) (σ : ArithmeticSentence) :
+    bpRank (dagBoxOf r σ) ≤ 2
+```
+
+```lean
+theorem bpRank_dagBoxPA (σ : ArithmeticSentence) : bpRank (dagBoxPA σ) ≤ 2
+```
+
+```lean
+theorem bpRank_dagBoxISigma1 (σ : ArithmeticSentence) : bpRank (dagBoxISigma1 σ) ≤ 2
+```
+
+```lean
+theorem boxSemiOf_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (r : Bool) (a x : V) :
+    V ⊧/![a, x] (boxSemiOf r) ↔ BoxCoreV r a x
+```
+
+```lean
+theorem dagBoxSemi_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀] (r : Bool) (x : V) :
+    V ⊧/![x] (dagBoxSemi r) ↔ ∃ a : V, BoxCoreV r a x
+```
+
+```lean
+theorem models_dagBoxOf_iff {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (r : Bool) (σ : ArithmeticSentence) :
+    V↓[ℒₒᵣ] ⊧ dagBoxOf r σ ↔ ∃ a : V, BoxCoreV r a ((sentCode σ : ℕ) : V)
+```
+
+```lean
+theorem models_dagBoxPA_iff_exists_boxPA (σ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ dagBoxPA σ ↔ ∃ k : ℕ, ℕ↓[ℒₒᵣ] ⊧ boxPA k σ
+```
+
+```lean
+/-- Exact equivalence between `ℕ↓[ℒₒᵣ] ⊧ dagBoxPA σ` and computable `proofSearchPA`. -/
+theorem models_dagBoxPA_iff_search (σ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ dagBoxPA σ ↔ ∃ k : ℕ, proofSearchPA k σ = true
+```
+
+```lean
+/-- **Standard-Model Adequacy of `dagBoxPA`:** `ℕ↓[ℒₒᵣ] ⊧ dagBoxPA σ` iff `𝗣𝗔 ⊢ σ`. -/
+theorem models_dagBoxPA_iff_provable (σ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ dagBoxPA σ ↔ (𝗣𝗔 ⊢ σ)
+```
+
+```lean
+theorem models_dagBoxISigma1_iff_search (σ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ dagBoxISigma1 σ ↔ ∃ k : ℕ, proofSearchISigma1 k σ = true
+```
+
+```lean
+theorem models_dagBoxISigma1_iff_provable {σ : ArithmeticSentence} (hr : bpRank σ ≤ 8) :
+    ℕ↓[ℒₒᵣ] ⊧ dagBoxISigma1 σ ↔ (𝗜𝚺₁ ⊢ σ)
+```
+
+```lean
+/-- `𝗣𝗔` is consistent in the standard model `ℕ↓[ℒₒᵣ]`. -/
+theorem models_not_dagBoxPA_bot : ℕ↓[ℒₒᵣ] ⊧ ∼ dagBoxPA ⊥
+```
+
+```lean
+/-- Rank-bounded `𝗜𝚺₁` is consistent in the standard model `ℕ↓[ℒₒᵣ]`. -/
+theorem models_not_dagBoxISigma1_bot : ℕ↓[ℒₒᵣ] ⊧ ∼ dagBoxISigma1 ⊥
+```
+
+```lean
+/-- **HBL `D1` for `dagBoxPA` (Strengthened to `𝗜𝚺₁`):** every theorem of `𝗣𝗔` (of arbitrary
+quantifier rank) is `𝗜𝚺₁`-provably `dagBoxPA`-provable. -/
+theorem dagBoxPA_nec_isigma1 {σ : ArithmeticSentence} (h : 𝗣𝗔 ⊢ σ) :
+    𝗜𝚺₁ ⊢ dagBoxPA σ
+```
+
+```lean
+/-- **HBL `D1` for `dagBoxPA` in `𝗣𝗔`.** -/
+theorem dagBoxPA_nec {σ : ArithmeticSentence} (h : 𝗣𝗔 ⊢ σ) : 𝗣𝗔 ⊢ dagBoxPA σ
+```
+
+```lean
+/-- **HBL `D1` for `dagBoxISigma1`:** every `𝗜𝚺₁`-provable sentence of `bpRank ≤ 8` is
+`𝗜𝚺₁`-provably `dagBoxISigma1`-provable. -/
+theorem dagBoxISigma1_nec_isigma1 {σ : ArithmeticSentence}
+    (hr : bpRank σ ≤ 8) (h : 𝗜𝚺₁ ⊢ σ) : 𝗜𝚺₁ ⊢ dagBoxISigma1 σ
+```
+
+```lean
+theorem dagBoxISigma1_nec {σ : ArithmeticSentence}
+    (hr : bpRank σ ≤ 8) (h : 𝗜𝚺₁ ⊢ σ) : 𝗣𝗔 ⊢ dagBoxISigma1 σ
+```
+
+```lean
+/-- **HBL `D2` (Modal Distribution `K`) for `dagBoxOf r` in `𝗜𝚺₁`:** holds for all sentences
+`σ, τ` of arbitrary quantifier rank, for both `r = false` (`𝗣𝗔`) and `r = true` (`𝗜𝚺₁`). -/
+theorem dagBoxOf_dist_isigma1 (r : Bool) (σ τ : ArithmeticSentence) :
+    𝗜𝚺₁ ⊢ dagBoxOf r (σ 🡒 τ) 🡒 dagBoxOf r σ 🡒 dagBoxOf r τ
+```
+
+```lean
+theorem dagBoxPA_dist (σ τ : ArithmeticSentence) :
+    𝗣𝗔 ⊢ dagBoxPA (σ 🡒 τ) 🡒 dagBoxPA σ 🡒 dagBoxPA τ
+```
+
+```lean
+theorem dagBoxISigma1_dist (σ τ : ArithmeticSentence) :
+    𝗣𝗔 ⊢ dagBoxISigma1 (σ 🡒 τ) 🡒 dagBoxISigma1 σ 🡒 dagBoxISigma1 τ
+```
+
+```lean
+/-- **HBL `D3` (Positive Introspection `4`) for `dagBoxOf r` in `𝗜𝚺₁`:** holds for all sentences
+`σ` of arbitrary quantifier rank, for both `r = false` (`𝗣𝗔`) and `r = true` (`𝗜𝚺₁`). -/
+theorem dagBoxOf_four_isigma1 (r : Bool) (σ : ArithmeticSentence) :
+    𝗜𝚺₁ ⊢ dagBoxOf r σ 🡒 dagBoxOf r (dagBoxOf r σ)
+```
+
+```lean
+theorem dagBoxPA_four (σ : ArithmeticSentence) :
+    𝗣𝗔 ⊢ dagBoxPA σ 🡒 dagBoxPA (dagBoxPA σ)
+```
+
+```lean
+theorem dagBoxISigma1_four (σ : ArithmeticSentence) :
+    𝗣𝗔 ⊢ dagBoxISigma1 σ 🡒 dagBoxISigma1 (dagBoxISigma1 σ)
+```
+
+```lean
+/-- **Subtheory Inclusion (`dagBoxISigma1 σ 🡒 dagBoxPA σ`) in `𝗜𝚺₁` and `𝗣𝗔`.** -/
+theorem dagBoxISigma1_imp_dagBoxPA_isigma1 (σ : ArithmeticSentence) :
+    𝗜𝚺₁ ⊢ dagBoxISigma1 σ 🡒 dagBoxPA σ
+```
+
+```lean
+theorem dagBoxISigma1_imp_dagBoxPA (σ : ArithmeticSentence) :
+    𝗣𝗔 ⊢ dagBoxISigma1 σ 🡒 dagBoxPA σ
+```
+
+```lean
+/-- **`𝗣𝗔` Proves the Unbounded Consistency of `𝗜𝚺₁` (`∼ dagBoxISigma1 ⊥`):**
+welds `ConISigma1.not_boxCoreV_isigma1_bot` and `pa_proves_forall_not_boxISigma1_bot` directly
+to `dagBoxISigma1`. -/
+theorem pa_proves_not_dagBoxISigma1_bot : 𝗣𝗔 ⊢ ∼ dagBoxISigma1 ⊥
+```
+
+```lean
+/-- Exact logical equivalence in `𝗣𝗔` (in fact `𝗜𝚺₁`) between `∼ dagBoxISigma1 ⊥` and
+`∀¹ conISigma1Body` from `ConISigma1.lean`. -/
+theorem isigma1_not_dagBoxISigma1_bot_iff_conISigma1Body :
+    𝗜𝚺₁ ⊢ (∼ dagBoxISigma1 ⊥ 🡒 ∀¹ conISigma1Body) ⋏ (∀¹ conISigma1Body 🡒 ∼ dagBoxISigma1 ⊥)
+```
+
+```lean
+theorem pa_proves_dagBoxISigma1_bot_imp_bot : 𝗣𝗔 ⊢ dagBoxISigma1 ⊥ 🡒 ⊥
+```
+
+```lean
+/-- **`CS₂` Cross-Consistency Axiom in `𝗜𝚺₁` and `𝗣𝗔` (`□₁(∼□₀⊥)`):**
+applying `dagBoxPA_nec_isigma1` to `pa_proves_dagBoxISigma1_bot_imp_bot` yields
+`𝗜𝚺₁ ⊢ dagBoxPA (dagBoxISigma1 ⊥ 🡒 ⊥)` and `𝗣𝗔 ⊢ dagBoxPA (dagBoxISigma1 ⊥ 🡒 ⊥)`. -/
+theorem isigma1_proves_dagBoxPA_con_isigma1 :
+    𝗜𝚺₁ ⊢ dagBoxPA (dagBoxISigma1 ⊥ 🡒 ⊥)
+```
+
+```lean
+theorem pa_proves_dagBoxPA_con_isigma1 :
+    𝗣𝗔 ⊢ dagBoxPA (dagBoxISigma1 ⊥ 🡒 ⊥)
+```
+
+```lean
+theorem pa_proves_dagBoxPA_neg_dagBoxISigma1_bot :
+    𝗣𝗔 ⊢ dagBoxPA (∼ dagBoxISigma1 ⊥)
+```
+
+```lean
+/-- Unbounded analogue of `BoundedPA.diagBody`: `ξ_∞(z, c)` asserts that `dagBoxOf r` holds of
+the Gödel code `diagCodeV z c` of `(∀ z, z ≠ ȳ ∨ ξ(z)) 🡒 p`. -/
+noncomputable def unboundedDiagBody (r : Bool) : ArithmeticSemisentence 2
+```
+
+```lean
+/-- `1`-variable template `ξ(z) := unboundedDiagBody r (z, bnum c)`. -/
+noncomputable def unboundedDiagXi (r : Bool) (c : ℕ) : ArithmeticSemisentence 1
+```
+
+```lean
+/-- Gödel token code `⌜ξ⌝` of `unboundedDiagXi r c`. -/
+noncomputable def unboundedDiagY (r : Bool) (c : ℕ) : ℕ
+```
+
+```lean
+/-- Explicit self-referential Payor/Löb sentence `χ := ∀ z, z ≠ ⌜ξ⌝ ∨ ξ(z)` satisfying
+`𝗜𝚺₁ ⊢ χ ⟷ dagBoxOf r (χ 🡒 p)`. -/
+noncomputable def unboundedDiagChi (r : Bool) (c : ℕ) : ArithmeticSentence
+```
+
+```lean
+theorem bpRank_unboundedDiagChi_le (r : Bool) (c : ℕ) :
+    bpRank (unboundedDiagChi r c) ≤ 3
+```
+
+```lean
+/-- **Unbounded Carnap/Payor Diagonalization in `𝗜𝚺₁` (`dagBoxOf_payor_diag_isigma1`):**
+for *every* `r : Bool` and *every* `σ : ArithmeticSentence` (of arbitrary quantifier rank),
+`χ := unboundedDiagChi r (sentCode σ)` has `bpRank χ ≤ 3` and satisfies
+`𝗜𝚺₁ ⊢ χ 🡒 dagBoxOf r (χ 🡒 σ)` and `𝗜𝚺₁ ⊢ dagBoxOf r (χ 🡒 σ) 🡒 χ`. -/
+theorem dagBoxOf_payor_diag_isigma1 (r : Bool) (σ : ArithmeticSentence) :
+    let χ
+```
+
+```lean
+/-- **Formalized Löb's Theorem for `dagBoxPA` (Strengthened to `𝗜𝚺₁`):**
+for *every* arithmetic sentence `σ` of arbitrary quantifier rank,
+`𝗜𝚺₁ ⊢ dagBoxPA (dagBoxPA σ 🡒 σ) 🡒 dagBoxPA σ`. -/
+theorem dagBoxPA_lob_isigma1 (σ : ArithmeticSentence) :
+    𝗜𝚺₁ ⊢ dagBoxPA (dagBoxPA σ 🡒 σ) 🡒 dagBoxPA σ
+```
+
+```lean
+/-- **Formalized Löb's Theorem for `dagBoxPA` in `𝗣𝗔`.** -/
+theorem dagBoxPA_lob (σ : ArithmeticSentence) :
+    𝗣𝗔 ⊢ dagBoxPA (dagBoxPA σ 🡒 σ) 🡒 dagBoxPA σ
+```
+
+```lean
+/-- **Admissible Löb's Rule for `𝗣𝗔` (`pa_lob_rule`):**
+if `𝗣𝗔 ⊢ dagBoxPA σ 🡒 σ`, then `𝗣𝗔 ⊢ σ`. -/
+theorem pa_lob_rule {σ : ArithmeticSentence} (h : 𝗣𝗔 ⊢ dagBoxPA σ 🡒 σ) : 𝗣𝗔 ⊢ σ
+```
+
+```lean
+/-- **Formalized Löb's Theorem for `dagBoxISigma1` in `𝗜𝚺₁` (and `𝗣𝗔`)** on all sentences of
+`bpRank ≤ 8`. -/
+theorem dagBoxISigma1_lob_isigma1 {σ : ArithmeticSentence} (hr : bpRank σ ≤ 8) :
+    𝗜𝚺₁ ⊢ dagBoxISigma1 (dagBoxISigma1 σ 🡒 σ) 🡒 dagBoxISigma1 σ
+```
+
+```lean
+theorem dagBoxISigma1_lob {σ : ArithmeticSentence} (hr : bpRank σ ≤ 8) :
+    𝗣𝗔 ⊢ dagBoxISigma1 (dagBoxISigma1 σ 🡒 σ) 🡒 dagBoxISigma1 σ
+```
+
+```lean
+/-- **Gödel's Second Incompleteness Theorem for `𝗣𝗔` via `dagBoxPA` (`pa_not_provable_con_pa`):**
+in sharp contrast to `pa_proves_not_dagBoxISigma1_bot` (`𝗣𝗔 ⊢ ∼ dagBoxISigma1 ⊥`), `𝗣𝗔` cannot
+prove `∼ dagBoxPA ⊥` (nor `dagBoxPA (∼ dagBoxPA ⊥)`). -/
+theorem pa_not_provable_con_pa :
+    ¬ (𝗣𝗔 ⊢ ∼ dagBoxPA ⊥) ∧ ¬ (𝗣𝗔 ⊢ dagBoxPA (∼ dagBoxPA ⊥))
+```
+
+```lean
+/-- Parametric modal-to-arithmetic translator (`realizeModalWith`): interprets propositional
+connectives in `ℒₒᵣ` and `□` via `boxOp`. Keeping `boxOp` parametric ensures kernel typechecking
+never unfolds the 69-MB `boxPASemi` syntax tree during propositional/modal reductions. -/
+def realizeModalWith {α : Type*} (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) : ModalForm α → ArithmeticSentence
+  | .atom a => v a
+  | .bot => ⊥
+  | .imp p q => realizeModalWith boxOp v p 🡒 realizeModalWith boxOp v q
+  | .box p => boxOp (realizeModalWith boxOp v p)
+```
+
+```lean
+/-- **Arithmetical Realization of `ModalForm α` (`realizeGL`):**
+interprets propositional connectives as `ℒₒᵣ` connectives and `□p` as `dagBoxPA (realizeGL v p)`. -/
+abbrev realizeGL {α : Type*} (v : α → ArithmeticSentence) (φ : ModalForm α) : ArithmeticSentence
+```
+
+```lean
+theorem models_realizeModalWith_bot (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) :
+    ¬ (V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v .bot)
+```
+
+```lean
+theorem models_realizeModalWith_atom (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (a : α) :
+    V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v (.atom a) ↔ V↓[ℒₒᵣ] ⊧ v a
+```
+
+```lean
+theorem models_realizeModalWith_imp (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p q : ModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v (.imp p q) ↔
+      (V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v p → V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v q)
+```
+
+```lean
+theorem models_realizeModalWith_neg (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p : ModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v (ModalForm.neg p) ↔
+      ¬ (V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v p)
+```
+
+```lean
+theorem models_realizeModalWith_conj (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p q : ModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v (ModalForm.conj p q) ↔
+      (V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v p ∧ V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v q)
+```
+
+```lean
+theorem models_realizeModalWith_disj (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p q : ModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v (ModalForm.disj p q) ↔
+      (V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v p ∨ V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v q)
+```
+
+```lean
+theorem models_realizeModalWith_iff (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p q : ModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v (ModalForm.iff p q) ↔
+      (V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v p ↔ V↓[ℒₒᵣ] ⊧ realizeModalWith boxOp v q)
+```
+
+```lean
+theorem models_realizeGL_box_nat (v : α → ArithmeticSentence) (p : ModalForm α) :
+    ℕ↓[ℒₒᵣ] ⊧ realizeGL v (.box p) ↔ (𝗣𝗔 ⊢ realizeGL v p)
+```
+
+```lean
+/-- Parametric arithmetical soundness of `GL` in `𝗜𝚺₁` for any provability operator `boxOp`
+satisfying necessitation, distribution, and Formalized Löb. -/
+theorem gl_sound_for_boxOp {α : Type*}
+    (boxOp : ArithmeticSentence → ArithmeticSentence)
+    (hnec : ∀ {σ : ArithmeticSentence}, (𝗣𝗔 ⊢ σ) → (𝗜𝚺₁ ⊢ boxOp σ))
+    (hdist : ∀ σ τ : ArithmeticSentence, 𝗜𝚺₁ ⊢ boxOp (σ 🡒 τ) 🡒 boxOp σ 🡒 boxOp τ)
+    (hlob : ∀ σ : ArithmeticSentence, 𝗜𝚺₁ ⊢ boxOp (boxOp σ 🡒 σ) 🡒 boxOp σ)
+    (v : α → ArithmeticSentence) {φ : ModalForm α} (h : ⊢_GL φ) :
+    𝗜𝚺₁ ⊢ realizeModalWith boxOp v φ
+```
+
+```lean
+/-- **Arithmetical Soundness of `GL` in `𝗜𝚺₁` (`gl_arithmetically_sound_isigma1`):**
+every `GL`-theorem translates under *any* valuation `v : α → ArithmeticSentence` (of arbitrary
+quantifier rank) to a theorem of `𝗜𝚺₁`! -/
+theorem gl_arithmetically_sound_isigma1 {α : Type*} (v : α → ArithmeticSentence)
+    {φ : ModalForm α} (h : ⊢_GL φ) : 𝗜𝚺₁ ⊢ realizeGL v φ
+```
+
+```lean
+/-- **Arithmetical Soundness of `GL` in First-Order `𝗣𝗔` (`gl_arithmetically_sound_pa`).** -/
+theorem gl_arithmetically_sound_pa {α : Type*} (v : α → ArithmeticSentence)
+    {φ : ModalForm α} (h : ⊢_GL φ) : 𝗣𝗔 ⊢ realizeGL v φ
+```
+
+```lean
+/-- **Standard-Model Soundness of `GL` (`gl_arithmetically_sound_nat`).** -/
+theorem gl_arithmetically_sound_nat {α : Type*} (v : α → ArithmeticSentence)
+    {φ : ModalForm α} (h : ⊢_GL φ) : ℕ↓[ℒₒᵣ] ⊧ realizeGL v φ
+```
+
+```lean
+/-- **Computable Proof-Search Realization of `GL` (`gl_arithmetically_sound_proofSearchPA`):**
+every `GL`-theorem has a concrete finite budget `k : ℕ` at which `proofSearchPA k (realizeGL v φ)`
+halts with `true`. -/
+theorem gl_arithmetically_sound_proofSearchPA {α : Type*} (v : α → ArithmeticSentence)
+    {φ : ModalForm α} (h : ⊢_GL φ) :
+    ∃ k : ℕ, proofSearchPA k (realizeGL v φ) = true
+```
+
+```lean
+/-- **Object-Level First-Action Obstruction in `𝗣𝗔` (`pa_first_action_obstruction`):**
+instantiates `ModalAgents.gl_orthonormal_obstruction` directly on arbitrary `P Q : ArithmeticSentence`. -/
+theorem pa_first_action_obstruction (P Q : ArithmeticSentence) :
+    let v : Bool → ArithmeticSentence
+```
+
+```lean
+/-- **Standard-Model & `𝗣𝗔`-Provability First-Action Obstruction (`nat_first_action_obstruction`):**
+for any arithmetic sentences `P, Q`, if `𝗣𝗔` proves that `P` and `Q` are equivalent under
+`dagBoxPA ⊥` (`𝗣𝗔 ⊢ dagBoxPA ⊥ 🡒 ((P 🡒 Q) ⋏ (Q 🡒 P))`), then `𝗣𝗔` **cannot** prove both `P`
+and `∼Q`! -/
+theorem nat_first_action_obstruction {P Q : ArithmeticSentence}
+    (hagree : 𝗣𝗔 ⊢ dagBoxPA ⊥ 🡒 ((P 🡒 Q) ⋏ (Q 🡒 P))) :
+    ¬ ((𝗣𝗔 ⊢ P) ∧ (𝗣𝗔 ⊢ ∼Q))
+```
+
+```lean
+/-- **Arithmetical Single-Modal `CDEBot` Impossibility (`pa_single_modal_cdeBot_impossibility`):**
+realizes `ModalAgents.gl_single_modal_cdeBot_impossibility` directly over `𝗣𝗔` and `ℕ↓[ℒₒᵣ]`:
+no purely-modal single-system `GL` template pair `(actC, actD)` with `⊢_GL ∼(actC ⋀ actD)` can
+achieve `(DUPOC = C)` and `(EUPOD = D)` under any arithmetic realization `v`! -/
+theorem pa_single_modal_cdeBot_impossibility {α β : Type*}
+    {actC actD : ModalForm α}
+    (hmodC : IsPurelyModal actC = true)
+    (hmodD : IsPurelyModal actD = true)
+    (hexcl : ⊢_GL ModalForm.neg (ModalForm.conj actC actD))
+    (σ₁ σ₂ : α → ModalForm β)
+    {c₁ d₂ dupocC eupodD : ModalForm β}
+    (hc₁ : ⊢_GL ModalForm.iff c₁ (ModalForm_bind σ₁ actC))
+    (hd₂ : ⊢_GL ModalForm.iff d₂ (ModalForm_bind σ₂ actD))
+    (hdup : ⊢_GL ModalForm.iff dupocC (.box c₁))
+    (heup : ⊢_GL ModalForm.iff eupodD (.box d₂))
+    (v : β → ArithmeticSentence) :
+    ¬ (ℕ↓[ℒₒᵣ] ⊧ realizeGL v dupocC ∧ ℕ↓[ℒₒᵣ] ⊧ realizeGL v eupodD) ∧
+    ¬ ((𝗣𝗔 ⊢ realizeGL v dupocC) ∧ (𝗣𝗔 ⊢ realizeGL v eupodD))
+```
+
+```lean
+/-- Parametric bimodal-to-arithmetic translator (`realizeBiModalWith`): maps `□₀` via `box0Op` and
+`□₁` via `box1Op`. -/
+def realizeBiModalWith {α : Type*}
+    (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) : BiModalForm α → ArithmeticSentence
+  | .atom a => v a
+  | .bot => ⊥
+  | .imp p q => realizeBiModalWith box0Op box1Op v p 🡒 realizeBiModalWith box0Op box1Op v q
+  | .box0 p => box0Op (realizeBiModalWith box0Op box1Op v p)
+  | .box1 p => box1Op (realizeBiModalWith box0Op box1Op v p)
+```
+
+```lean
+/-- **Arithmetical Realization of `BiModalForm α` (`realizeCS2`):**
+maps weak provability `□₀` to `dagBoxISigma1` (`𝗜𝚺₁`) and strong provability `□₁` to
+`dagBoxPA` (`𝗣𝗔`). -/
+abbrev realizeCS2 {α : Type*} (v : α → ArithmeticSentence)
+    (φ : BiModalForm α) : ArithmeticSentence
+```
+
+```lean
+/-- List of atoms occurring in a bimodal formula `BiModalForm α`. -/
+def biAtoms {α : Type*} : BiModalForm α → List α
+  | .atom a => [a]
+  | .bot => []
+  | .imp p q => biAtoms p ++ biAtoms q
+  | .box0 p => biAtoms p
+  | .box1 p => biAtoms p
+```
+
+```lean
+theorem models_realizeBiModalWith_bot (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) :
+    ¬ (V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v .bot)
+```
+
+```lean
+theorem models_realizeBiModalWith_imp (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p q : BiModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v (.imp p q) ↔
+      (V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v p →
+       V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v q)
+```
+
+```lean
+theorem models_realizeBiModalWith_neg (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p : BiModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v (BiModalForm.neg p) ↔
+      ¬ (V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v p)
+```
+
+```lean
+theorem models_realizeBiModalWith_conj (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p q : BiModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v (BiModalForm.conj p q) ↔
+      (V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v p ∧
+       V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v q)
+```
+
+```lean
+theorem models_realizeBiModalWith_iff (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (v : α → ArithmeticSentence) (p q : BiModalForm α) :
+    V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v (BiModalForm.iff p q) ↔
+      (V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v p ↔
+       V↓[ℒₒᵣ] ⊧ realizeBiModalWith box0Op box1Op v q)
+```
+
+```lean
+/-- **Unconditional Bimodal Soundness of `CS₂`'s Cross-Axioms in `𝗣𝗔` (`cs2_cross_axioms_sound_pa`):**
+for *every* valuation `v : α → ArithmeticSentence` (with zero rank assumptions) and *every*
+`p : BiModalForm α`, `𝗣𝗔` (indeed `𝗜𝚺₁`!) proves both:
+1. Subtheory inclusion `realizeCS2 v (□₀ p ⟶ □₁ p)`;
+2. Formalized subsystem consistency `realizeCS2 v (□₁ (∼ □₀ ⊥))`. -/
+theorem cs2_cross_axioms_sound_pa {α : Type*} (v : α → ArithmeticSentence) (p : BiModalForm α) :
+    (𝗣𝗔 ⊢ realizeCS2 v (.imp (.box0 p) (.box1 p))) ∧
+    (𝗣𝗔 ⊢ realizeCS2 v (.box1 (BiModalForm.neg (.box0 .bot))))
+```
+
+```lean
+theorem bpRank_realizeBiModalWith_le {α : Type*}
+    (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (hb0 : ∀ σ, bpRank (box0Op σ) ≤ 2)
+    (hb1 : ∀ σ, bpRank (box1Op σ) ≤ 2)
+    {v : α → ArithmeticSentence}
+    (hv : ∀ a : α, bpRank (v a) ≤ 8) :
+    ∀ φ : BiModalForm α, bpRank (realizeBiModalWith box0Op box1Op v φ) ≤ 8
+  | .atom a => hv a
+  | .bot => by simp [realizeBiModalWith, bpRank_bot]
+  | .imp p q => by
+    simp only [realizeBiModalWith, bpRank_imp]
+    exact max_le (bpRank_realizeBiModalWith_le box0Op box1Op hb0 hb1 hv p)
+      (bpRank_realizeBiModalWith_le box0Op box1Op hb0 hb1 hv q)
+  | .box0 p => (hb0 (realizeBiModalWith box0Op box1Op v p)).trans (by omega)
+  | .box1 p => (hb1 (realizeBiModalWith box0Op box1Op v p)).trans (by omega)
+```
+
+```lean
+/-- Every `BiModalForm α` whose atom valuations satisfy `bpRank (v a) ≤ 8` realizes to an
+`ArithmeticSentence` of `bpRank ≤ 8` (regardless of modal nesting depth, since `dagBoxISigma1`
+and `dagBoxPA` both have constant rank `≤ 2`). -/
+theorem bpRank_realizeCS2_le {α : Type*} {v : α → ArithmeticSentence}
+    (hv : ∀ a : α, bpRank (v a) ≤ 8) (φ : BiModalForm α) :
+    bpRank (realizeCS2 v φ) ≤ 8
+```
+
+```lean
+/-- Parametric arithmetical soundness of `CS₂` in `𝗜𝚺₁`. -/
+theorem cs2_sound_for_boxOps {α : Type*}
+    (box0Op box1Op : ArithmeticSentence → ArithmeticSentence)
+    (hb0 : ∀ σ, bpRank (box0Op σ) ≤ 2)
+    (hb1 : ∀ σ, bpRank (box1Op σ) ≤ 2)
+    (hdist0 : ∀ σ τ, 𝗜𝚺₁ ⊢ box0Op (σ 🡒 τ) 🡒 box0Op σ 🡒 box0Op τ)
+    (hlob0 : ∀ {σ}, bpRank σ ≤ 8 → 𝗜𝚺₁ ⊢ box0Op (box0Op σ 🡒 σ) 🡒 box0Op σ)
+    (hnec0 : ∀ {σ}, bpRank σ ≤ 8 → (𝗜𝚺₁ ⊢ σ) → 𝗜𝚺₁ ⊢ box0Op σ)
+    (hdist1 : ∀ σ τ, 𝗜𝚺₁ ⊢ box1Op (σ 🡒 τ) 🡒 box1Op σ 🡒 box1Op τ)
+    (hlob1 : ∀ σ, 𝗜𝚺₁ ⊢ box1Op (box1Op σ 🡒 σ) 🡒 box1Op σ)
+    (hnec1 : ∀ {σ}, (𝗣𝗔 ⊢ σ) → 𝗜𝚺₁ ⊢ box1Op σ)
+    (hsub : ∀ σ, 𝗜𝚺₁ ⊢ box0Op σ 🡒 box1Op σ)
+    (hcon0 : 𝗜𝚺₁ ⊢ box1Op (box0Op ⊥ 🡒 ⊥))
+    {v : α → ArithmeticSentence} (hv : ∀ a : α, bpRank (v a) ≤ 8)
+    {φ : BiModalForm α} (h : ⊢_CS2 φ) :
+    𝗜𝚺₁ ⊢ realizeBiModalWith box0Op box1Op v φ
+```
+
+```lean
+/-- **Arithmetical Soundness of Bimodal `CS₂` in `𝗜𝚺₁` (`cs2_arithmetically_sound_isigma1`).** -/
+theorem cs2_arithmetically_sound_isigma1 {α : Type*} {v : α → ArithmeticSentence}
+    (hv : ∀ a : α, bpRank (v a) ≤ 8) {φ : BiModalForm α} (h : ⊢_CS2 φ) :
+    𝗜𝚺₁ ⊢ realizeCS2 v φ
+```
+
+```lean
+/-- **Arithmetical Soundness of Bimodal `CS₂` in First-Order `𝗣𝗔` (`cs2_arithmetically_sound_pa`).** -/
+theorem cs2_arithmetically_sound_pa {α : Type*} {v : α → ArithmeticSentence}
+    (hv : ∀ a : α, bpRank (v a) ≤ 8) {φ : BiModalForm α} (h : ⊢_CS2 φ) :
+    𝗣𝗔 ⊢ realizeCS2 v φ
+```
+
+```lean
+/-- Atom-localized `CS₂` soundness: requires `bpRank (v a) ≤ 8` only on atoms actually occurring
+in `φ` (so closed/letterless `CS₂` theorems require **zero** assumptions on `v`). -/
+theorem cs2_arithmetically_sound_pa_of_atoms {α : Type*} (v : α → ArithmeticSentence)
+    {φ : BiModalForm α} (h : ⊢_CS2 φ)
+    (hv : ∀ a ∈ biAtoms φ, bpRank (v a) ≤ 8) :
+    𝗣𝗔 ⊢ realizeCS2 v φ
+```
+
+```lean
+/-- **Standard-Model Soundness of `CS₂` (`cs2_arithmetically_sound_nat`).** -/
+theorem cs2_arithmetically_sound_nat {α : Type*} {v : α → ArithmeticSentence}
+    (hv : ∀ a : α, bpRank (v a) ≤ 8) {φ : BiModalForm α} (h : ⊢_CS2 φ) :
+    ℕ↓[ℒₒᵣ] ⊧ realizeCS2 v φ
+```
+
+```lean
+/-- **Computable Proof-Search Realization of `CS₂` (`cs2_arithmetically_sound_proofSearchPA`).** -/
+theorem cs2_arithmetically_sound_proofSearchPA {α : Type*} {v : α → ArithmeticSentence}
+    (hv : ∀ a : α, bpRank (v a) ≤ 8) {φ : BiModalForm α} (h : ⊢_CS2 φ) :
+    ∃ k : ℕ, proofSearchPA k (realizeCS2 v φ) = true
+```
+
+```lean
+/-- **Arithmetical Realization of the Stratified `CDEBot` Escape in `𝗣𝗔` & `ℕ↓[ℒₒᵣ]`
+(`pa_stratified_cdeBot_escape`):**
+transfers `ModalAgents.cs2_stratified_cdeBot_escape` directly into concrete first-order `ℒₒᵣ`
+sentences over `dagBoxISigma1` (`□₀`) and `dagBoxPA` (`□₁`), establishing all fixed-point
+equations in `𝗣𝗔` and simultaneous truth of `(C, C)` vs `DUPOC`, `(D, D)` vs `EUPOD`, and
+`(C, C)` in self-play in `ℕ↓[ℒₒᵣ]`! -/
+theorem pa_stratified_cdeBot_escape :
+    ∃ (cdeC₁ cdeD₁ dupocC₁ dupocD₁ cdeC₂ cdeD₂ eupodC₂ eupodD₂ cdeSelfC : ArithmeticSentence),
+      -- Matchup 1 (`StratifiedCDEBot` vs `DUPOC`) provable fixed points in `𝗣𝗔`
+      (𝗣𝗔 ⊢ (cdeC₁ 🡒 dagBoxISigma1 dupocC₁) ⋏ (dagBoxISigma1 dupocC₁ 🡒 cdeC₁)) ∧
+      (𝗣𝗔 ⊢ (cdeD₁ 🡒 ((dagBoxISigma1 dupocC₁ 🡒 ⊥) ⋏ dagBoxPA dupocD₁)) ⋏
+            (((dagBoxISigma1 dupocC₁ 🡒 ⊥) ⋏ dagBoxPA dupocD₁) 🡒 cdeD₁)) ∧
+      (𝗣𝗔 ⊢ (dupocC₁ 🡒 dagBoxPA cdeC₁) ⋏ (dagBoxPA cdeC₁ 🡒 dupocC₁)) ∧
+      -- Matchup 2 (`StratifiedCDEBot` vs `EUPOD`) provable fixed points in `𝗣𝗔`
+      (𝗣𝗔 ⊢ eupodC₂ 🡒 ⊥) ∧
+      (𝗣𝗔 ⊢ (cdeC₂ 🡒 dagBoxISigma1 eupodC₂) ⋏ (dagBoxISigma1 eupodC₂ 🡒 cdeC₂)) ∧
+      (𝗣𝗔 ⊢ (cdeD₂ 🡒 ((dagBoxISigma1 eupodC₂ 🡒 ⊥) ⋏ dagBoxPA eupodD₂)) ⋏
+            (((dagBoxISigma1 eupodC₂ 🡒 ⊥) ⋏ dagBoxPA eupodD₂) 🡒 cdeD₂)) ∧
+      (𝗣𝗔 ⊢ (eupodD₂ 🡒 dagBoxPA cdeD₂) ⋏ (dagBoxPA cdeD₂ 🡒 eupodD₂)) ∧
+      -- Matchup 3 (`StratifiedCDEBot` self-play) provable fixed point in `𝗣𝗔`
+      (𝗣𝗔 ⊢ (cdeSelfC 🡒 dagBoxISigma1 cdeSelfC) ⋏ (dagBoxISigma1 cdeSelfC 🡒 cdeSelfC)) ∧
+      -- `𝗣𝗔`-provable outcomes & true outcomes in `ℕ↓[ℒₒᵣ]`
+      (𝗣𝗔 ⊢ cdeC₁ ⋏ dupocC₁) ∧
+      (𝗣𝗔 ⊢ eupodD₂ ⋏ dagBoxPA ((cdeC₂ 🡒 ⊥) ⋏ cdeD₂)) ∧
+      (𝗣𝗔 ⊢ ∼ cdeC₂ ⋏ cdeD₂ ⋏ eupodD₂) ∧
+      (𝗣𝗔 ⊢ cdeSelfC) ∧
+      (ℕ↓[ℒₒᵣ] ⊧ ∼ dagBoxPA ⊥ ∧
+       ℕ↓[ℒₒᵣ] ⊧ ∼ dagBoxISigma1 ⊥ ∧
+       ℕ↓[ℒₒᵣ] ⊧ cdeC₁ ⋏ dupocC₁ ∧
+       ℕ↓[ℒₒᵣ] ⊧ ∼ cdeC₂ ⋏ cdeD₂ ⋏ eupodD₂ ∧
+       ℕ↓[ℒₒᵣ] ⊧ cdeSelfC)
+```
+
+```lean
+/-- Explicit arithmetic realization in `ℒₒᵣ` of `ModalAgents.canonicalCDEvsDupocC`
+(constructed mechanically by `cs2ModalFixedPoint0` on `□₀(□₁ x)`). -/
+def paCanonicalCDEvsDupocC : ArithmeticSentence
+```
+
+```lean
+/-- Explicit arithmetic realization in `ℒₒᵣ` of `ModalAgents.canonicalCDEvsEupodD`
+(constructed mechanically by `cs2ModalFixedPoint1` on `∼□₀⊥ ⋀ □₁(□₁ x)` without `ax_con0`). -/
+def paCanonicalCDEvsEupodD : ArithmeticSentence
+```
+
+```lean
+/-- Explicit arithmetic realization in `ℒₒᵣ` of `ModalAgents.canonicalEupodD`. -/
+def paCanonicalEupodD : ArithmeticSentence
+```
+
+```lean
+/-- Explicit arithmetic realization in `ℒₒᵣ` of `ModalAgents.canonicalCDESelfC`
+(constructed mechanically by `cs2ModalFixedPoint0` on `□₀ x`). -/
+def paCanonicalCDESelfC : ArithmeticSentence
+```
+
+```lean
+/-- **Named Constructive Sambin Realization & Preimage Non-Triviality
+(`pa_canonical_stratified_cdeBot_nontrivial`):**
+proves `𝗣𝗔`-provability of the explicit Sambin fixed-point sentences `paCanonicalCDEvsDupocC`,
+`paCanonicalCDEvsEupodD`, `paCanonicalEupodD`, and `paCanonicalCDESelfC` alongside the Kripke
+separation showing their modal preimages fail on `unstratifiedThreeChain` (hence are neither `⊤`
+nor derivable without `ax_con0`). -/
+theorem pa_canonical_stratified_cdeBot_nontrivial :
+    (𝗣𝗔 ⊢ paCanonicalCDEvsDupocC ⋏ dagBoxPA paCanonicalCDEvsDupocC) ∧
+    (𝗣𝗔 ⊢ paCanonicalCDEvsEupodD ⋏ paCanonicalEupodD) ∧
+    (𝗣𝗔 ⊢ paCanonicalCDESelfC) ∧
+    (let U := unstratifiedThreeChain (fun _ (a : Empty) => Empty.elim a)
+     genBiForces U (0 : Fin 3) (BiModalForm.neg (.box1 .bot)) ∧
+     genBiForces U (0 : Fin 3) (BiModalForm.neg (.box0 .bot)) ∧
+     ¬ genBiForces U (0 : Fin 3) (canonicalCDEvsEupodD : BiModalForm Empty) ∧
+     ¬ genBiForces U (0 : Fin 3) (canonicalEupodD : BiModalForm Empty))
+```
+
+```lean
+/-- **Explicit First-Order Gödel Sentence of `𝗜𝚺₁` (`goedelISigma1`):**
+constructed directly in `ℒₒᵣ` via `unboundedDiagChi true (sentCode ⊥) 🡒 ⊥` ("I am not
+`dagBoxISigma1`-provable"), with `bpRank goedelISigma1 ≤ 3`. -/
+noncomputable def goedelISigma1 : ArithmeticSentence
+```
+
+```lean
+/-- **Explicit First-Order Gödel Sentence of `𝗣𝗔` (`goedelPA`):**
+constructed directly in `ℒₒᵣ` via `unboundedDiagChi false (sentCode ⊥) 🡒 ⊥` ("I am not
+`dagBoxPA`-provable"), with `bpRank goedelPA ≤ 3`. -/
+noncomputable def goedelPA : ArithmeticSentence
+```
+
+```lean
+theorem bpRank_goedelISigma1_le : bpRank goedelISigma1 ≤ 3
+```
+
+```lean
+theorem bpRank_goedelPA_le : bpRank goedelPA ≤ 3
+```
+
+```lean
+/-- **Gödel's First Incompleteness Theorem for `𝗜𝚺₁` & Strict `𝗜𝚺₁ ⊊ 𝗣𝗔` Separation
+(`goedelISigma1_incompleteness`):**
+`goedelISigma1` is a genuine self-referential `ℒₒᵣ` sentence (`𝗜𝚺₁ ⊢ goedelISigma1 ⟷ ∼ dagBoxISigma1 goedelISigma1`)
+that is **strictly undecidable in `𝗜𝚺₁`** (`¬ 𝗜𝚺₁ ⊢ goedelISigma1` and `¬ 𝗜𝚺₁ ⊢ ∼ goedelISigma1`),
+**true in `ℕ↓[ℒₒᵣ]`**, and **provable in `𝗣𝗔`** (`𝗣𝗔 ⊢ goedelISigma1` and `𝗣𝗔 ⊢ dagBoxPA goedelISigma1`)! -/
+theorem goedelISigma1_incompleteness :
+    (𝗜𝚺₁ ⊢ (goedelISigma1 🡒 (dagBoxISigma1 goedelISigma1 🡒 ⊥)) ⋏
+           ((dagBoxISigma1 goedelISigma1 🡒 ⊥) 🡒 goedelISigma1)) ∧
+    ¬ (𝗜𝚺₁ ⊢ goedelISigma1) ∧
+    ¬ (𝗜𝚺₁ ⊢ ∼ goedelISigma1) ∧
+    (𝗣𝗔 ⊢ goedelISigma1) ∧
+    (𝗣𝗔 ⊢ dagBoxPA goedelISigma1) ∧
+    (ℕ↓[ℒₒᵣ] ⊧ goedelISigma1)
+```
+
+```lean
+/-- **Gödel's First Incompleteness Theorem for `𝗣𝗔` (`goedelPA_incompleteness`):**
+`goedelPA` is a genuine self-referential `ℒₒᵣ` sentence (`𝗜𝚺₁ ⊢ goedelPA ⟷ ∼ dagBoxPA goedelPA`)
+that is **strictly undecidable in `𝗣𝗔`** (`¬ 𝗣𝗔 ⊢ goedelPA` and `¬ 𝗣𝗔 ⊢ ∼ goedelPA`) yet
+**true in `ℕ↓[ℒₒᵣ]`**! -/
+theorem goedelPA_incompleteness :
+    (𝗜𝚺₁ ⊢ (goedelPA 🡒 (dagBoxPA goedelPA 🡒 ⊥)) ⋏
+           ((dagBoxPA goedelPA 🡒 ⊥) 🡒 goedelPA)) ∧
+    ¬ (𝗣𝗔 ⊢ goedelPA) ∧
+    ¬ (𝗣𝗔 ⊢ ∼ goedelPA) ∧
+    (ℕ↓[ℒₒᵣ] ⊧ goedelPA)
+```
+
+```lean
+/-- Non-degenerate Gödel valuation `goedelVal : Bool → ArithmeticSentence` mapping `true` to
+`goedelISigma1` (`𝗜𝚺₁`-undecidable, `𝗣𝗔`-provable) and `false` to `goedelPA` (`𝗣𝗔`-undecidable). -/
+noncomputable def goedelVal : Bool → ArithmeticSentence
+```
+
+```lean
+/-- **Non-Degenerate Bimodal `CS₂` Realization on Genuine Undecidable Gödel Sentences
+(`cs2_realize_goedel_atoms`):**
+`goedelVal` satisfies the `CS₂` rank bound `∀ b, bpRank (goedelVal b) ≤ 8` while mapping its two
+atoms to genuinely self-referential, undecidable `ℒₒᵣ` sentences (neither `⊤` nor `⊥`), realizing
+every `CS₂` theorem over `(goedelISigma1, goedelPA)` in `𝗣𝗔` and separating `□₁(atom true)`
+(provable in `𝗣𝗔`) from `□₁(atom false)` (false in `ℕ↓[ℒₒᵣ]`)! -/
+theorem cs2_realize_goedel_atoms :
+    (∀ b : Bool, bpRank (goedelVal b) ≤ 8) ∧
+    (∀ {φ : BiModalForm Bool}, (⊢_CS2 φ) → 𝗣𝗔 ⊢ realizeCS2 goedelVal φ) ∧
+    ¬ (𝗜𝚺₁ ⊢ goedelVal true) ∧
+    ¬ (𝗜𝚺₁ ⊢ ∼(goedelVal true)) ∧
+    (𝗣𝗔 ⊢ realizeCS2 goedelVal (.box1 (.atom true))) ∧
+    ¬ (𝗣𝗔 ⊢ goedelVal false) ∧
+    ¬ (𝗣𝗔 ⊢ ∼(goedelVal false)) ∧
+    (ℕ↓[ℒₒᵣ] ⊧ ∼(realizeCS2 goedelVal (.box1 (.atom false))))
+```
+
+```lean
+/-- Canonical minimal index in `enumPADAG k` of a valid `checkPADAG` proof of `σ` (`none` if `σ`
+has no proof in `enumPADAG k`). -/
+def firstProofIdx (k : ℕ) (σ : ArithmeticSentence) : Option ℕ
+```
+
+```lean
+@[simp] theorem firstProofIdx_zero (σ : ArithmeticSentence) :
+    firstProofIdx 0 σ = none
+```
+
+```lean
+theorem firstProofIdx_eq_none_iff (k : ℕ) (σ : ArithmeticSentence) :
+    firstProofIdx k σ = none ↔ proofSearchPA k σ = false
+```
+
+```lean
+/-- **Exact adequacy of `firstProofIdx` against `proofSearchPA` (`firstProofIdx_isSome_iff`).** -/
+theorem firstProofIdx_isSome_iff (k : ℕ) (σ : ArithmeticSentence) :
+    (firstProofIdx k σ).isSome = true ↔ proofSearchPA k σ = true
+```
+
+```lean
+theorem firstProofIdx_eq_some_iff (k : ℕ) (σ : ArithmeticSentence) (i : ℕ) :
+    firstProofIdx k σ = some i ↔
+      ∃ (hi : i < (enumPADAG k).length),
+        checkPADAG (GetElem.getElem (enumPADAG k) i hi) σ = true ∧
+        ∀ (j : ℕ) (hj : j < i),
+          checkPADAG (GetElem.getElem (enumPADAG k) j (Nat.lt_trans hj hi)) σ = false
+```
+
+```lean
+theorem checkPADAG_false_of_lt_firstProofIdx {k i j : ℕ} {σ : ArithmeticSentence}
+    (hi : firstProofIdx k σ = some i) (hj : j < i) :
+    ∃ (hjl : j < (enumPADAG k).length),
+      checkPADAG (GetElem.getElem (enumPADAG k) j hjl) σ = false
+```
+
+```lean
+theorem firstProofIdx_le_of_checkPADAG {k j : ℕ} {σ : ArithmeticSentence}
+    (hjl : j < (enumPADAG k).length)
+    (hchk : checkPADAG (GetElem.getElem (enumPADAG k) j hjl) σ = true) :
+    ∃ i, firstProofIdx k σ = some i ∧ i ≤ j
+```
+
+```lean
+/-- **Strict Bounded Witness Comparison (`□σ ≺_k □τ`, `precedesStrictPA`):**
+`σ` has a valid `PADAGProof` in `enumPADAG k` at index `i`, and `τ` has **no** valid proof at any
+index `≤ i` in `enumPADAG k`. -/
+def precedesStrictPA (k : ℕ) (σ τ : ArithmeticSentence) : Bool
+```
+
+```lean
+/-- **Weak Bounded Witness Comparison (`□σ ≼_k □τ`, `precedesWeakPA`):**
+`σ` has a valid `PADAGProof` in `enumPADAG k` at index `i`, and `τ` has **no** valid proof at any
+strictly earlier index `< i` in `enumPADAG k`. -/
+def precedesWeakPA (k : ℕ) (σ τ : ArithmeticSentence) : Bool
+```
+
+```lean
+/-- **Simultaneous Bounded Proof-Race (`proofRacePA`):**
+scans `enumPADAG k` simultaneously for `σ` and `τ`:
+* `some true` if `precedesStrictPA k σ τ` (`σ` strictly beats `τ`);
+* `some false` if `precedesWeakPA k τ σ` (`τ` weakly beats `σ`);
+* `none` if neither `σ` nor `τ` has a proof in `enumPADAG k`. -/
+def proofRacePA (k : ℕ) (σ τ : ArithmeticSentence) : Option Bool
+```
+
+```lean
+/-- Exact existential characterization of `precedesStrictPA k σ τ`: `σ` is proved at some index
+`i` in `enumPADAG k` while `τ` has no proof at any index `j ≤ i`. -/
+theorem precedesStrictPA_iff_exists_idx (k : ℕ) (σ τ : ArithmeticSentence) :
+    precedesStrictPA k σ τ = true ↔
+      ∃ (i : ℕ) (hi : i < (enumPADAG k).length),
+        checkPADAG (GetElem.getElem (enumPADAG k) i hi) σ = true ∧
+        ∀ (j : ℕ) (hj : j ≤ i),
+          checkPADAG (GetElem.getElem (enumPADAG k) j (Nat.lt_of_le_of_lt hj hi)) τ = false
+```
+
+```lean
+/-- Exact existential characterization of `precedesWeakPA k σ τ`: `σ` is proved at some index
+`i` in `enumPADAG k` while `τ` has no proof at any strictly earlier index `j < i`. -/
+theorem precedesWeakPA_iff_exists_idx (k : ℕ) (σ τ : ArithmeticSentence) :
+    precedesWeakPA k σ τ = true ↔
+      ∃ (i : ℕ) (hi : i < (enumPADAG k).length),
+        checkPADAG (GetElem.getElem (enumPADAG k) i hi) σ = true ∧
+        ∀ (j : ℕ) (hj : j < i),
+          checkPADAG (GetElem.getElem (enumPADAG k) j (Nat.lt_trans hj hi)) τ = false
+```
+
+```lean
+/-- Single-pass imperative scan over a proof list (`for P in ps: if check P τ: return false;
+if check P σ: return true`), matching the simultaneous search loop of
+`transhumanist_atom_understander` (Dec 3, 2026) with `τ`-tie-break matching `precedesWeakPA k τ σ`. -/
+def scanProofList (ps : List PADAGProof) (σ τ : ArithmeticSentence) : Option Bool
+```
+
+```lean
+/-- `proofRacePA k σ τ` computes the exact same result as a single-pass scan over `enumPADAG k`. -/
+theorem proofRacePA_eq_scanProofList (k : ℕ) (σ τ : ArithmeticSentence) :
+    proofRacePA k σ τ = scanProofList (enumPADAG k) σ τ
+```
+
+```lean
+/-- **Exact Tie Characterization (`checkPADAG_both_iff_bot`):**
+for any two distinct sentences `σ ≠ τ`, a single `PADAGProof` `P` validates both `checkPADAG P σ`
+and `checkPADAG P τ` **if and only if** `P` validates `⊥` (`checkPADAG P ⊥ = true`)! -/
+theorem checkPADAG_both_iff_bot {P : PADAGProof} {σ τ : ArithmeticSentence} (hne : σ ≠ τ) :
+    (checkPADAG P σ = true ∧ checkPADAG P τ = true) ↔ checkPADAG P ⊥ = true
+```
+
+```lean
+/-- **Standard-Model Tie-Freedom (`precedesWeakPA_eq_precedesStrictPA_of_ne`):**
+because `𝗣𝗔` is sound on `ℕ` (`checkPADAG P ⊥ = false` for all `P`), no `PADAGProof` ever proves
+two distinct sentences `σ ≠ τ`; hence `precedesWeakPA k σ τ = precedesStrictPA k σ τ` for every
+budget `k` whenever `σ ≠ τ`! -/
+theorem precedesWeakPA_eq_precedesStrictPA_of_ne (k : ℕ) {σ τ : ArithmeticSentence}
+    (hne : σ ≠ τ) :
+    precedesWeakPA k σ τ = precedesStrictPA k σ τ
+```
+
+```lean
+theorem precedesStrictPA_not_and_precedesWeakPA (k : ℕ) (σ τ : ArithmeticSentence) :
+    ¬ (precedesStrictPA k σ τ = true ∧ precedesWeakPA k τ σ = true)
+```
+
+```lean
+@[simp] theorem proofRacePA_eq_some_true_iff (k : ℕ) (σ τ : ArithmeticSentence) :
+    proofRacePA k σ τ = some true ↔ precedesStrictPA k σ τ = true
+```
+
+```lean
+@[simp] theorem proofRacePA_eq_some_false_iff (k : ℕ) (σ τ : ArithmeticSentence) :
+    proofRacePA k σ τ = some false ↔ precedesWeakPA k τ σ = true
+```
+
+```lean
+@[simp] theorem proofRacePA_eq_none_iff (k : ℕ) (σ τ : ArithmeticSentence) :
+    proofRacePA k σ τ = none ↔ (proofSearchPA k σ = false ∧ proofSearchPA k τ = false)
+```
+
+```lean
+/-- **Exact Partition / Trichotomy (`proofRacePA_trichotomy`):**
+for every `(k, σ, τ)`, *exactly one* of the three conditions holds:
+1. `precedesStrictPA k σ τ = true` (`proofRacePA k σ τ = some true`);
+2. `precedesWeakPA k τ σ = true` (`proofRacePA k σ τ = some false`);
+3. `proofSearchPA k σ = false ∧ proofSearchPA k τ = false` (`proofRacePA k σ τ = none`). -/
+theorem proofRacePA_trichotomy (k : ℕ) (σ τ : ArithmeticSentence) :
+    let A
+```
+
+```lean
+/-- **Guaspari–Solovay Prelinearity / Comparison Law (`precedes_or_precedes_of_search`):**
+`(proofSearchPA k σ = true ∨ proofSearchPA k τ = true)` holds iff
+`(precedesStrictPA k σ τ = true ∨ precedesWeakPA k τ σ = true)` (finite-budget realization of
+`(□σ ∨ □τ) ↔ (□σ ≺ □τ ∨ □τ ≼ □σ)`). -/
+theorem precedes_or_precedes_of_search (k : ℕ) (σ τ : ArithmeticSentence) :
+    (proofSearchPA k σ = true ∨ proofSearchPA k τ = true) ↔
+      (precedesStrictPA k σ τ = true ∨ precedesWeakPA k τ σ = true)
+```
+
+```lean
+/-- Strict witness comparison implies `proofSearchPA k σ = true`. -/
+theorem proofSearchPA_of_precedesStrictPA {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : precedesStrictPA k σ τ = true) : proofSearchPA k σ = true
+```
+
+```lean
+/-- Weak witness comparison implies `proofSearchPA k σ = true`. -/
+theorem proofSearchPA_of_precedesWeakPA {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : precedesWeakPA k σ τ = true) : proofSearchPA k σ = true
+```
+
+```lean
+/-- Strict comparison implies weak comparison (`□σ ≺_k □τ → □σ ≼_k □τ`). -/
+theorem precedesWeakPA_of_precedesStrictPA {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : precedesStrictPA k σ τ = true) : precedesWeakPA k σ τ = true
+```
+
+```lean
+/-- Irreflexivity of `precedesStrictPA`: `precedesStrictPA k σ σ = false`. -/
+@[simp] theorem precedesStrictPA_irrefl (k : ℕ) (σ : ArithmeticSentence) :
+    precedesStrictPA k σ σ = false
+```
+
+```lean
+/-- Diagonal law for `precedesWeakPA`: `precedesWeakPA k σ σ = proofSearchPA k σ`. -/
+@[simp] theorem precedesWeakPA_self (k : ℕ) (σ : ArithmeticSentence) :
+    precedesWeakPA k σ σ = proofSearchPA k σ
+```
+
+```lean
+/-- Asymmetry of `precedesStrictPA`. -/
+theorem precedesStrictPA_asymm {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : precedesStrictPA k σ τ = true) : precedesStrictPA k τ σ = false
+```
+
+```lean
+/-- Transitivity of `precedesStrictPA` (`□σ ≺_k □τ → □τ ≺_k □ρ → □σ ≺_k □ρ`). -/
+theorem precedesStrictPA_trans {k : ℕ} {σ τ ρ : ArithmeticSentence}
+    (h1 : precedesStrictPA k σ τ = true) (h2 : precedesStrictPA k τ ρ = true) :
+    precedesStrictPA k σ ρ = true
+```
+
+```lean
+/-- Transitivity of `precedesWeakPA` (`□σ ≼_k □τ → □τ ≼_k □ρ → □σ ≼_k □ρ`). -/
+theorem precedesWeakPA_trans {k : ℕ} {σ τ ρ : ArithmeticSentence}
+    (h1 : precedesWeakPA k σ τ = true) (h2 : precedesWeakPA k τ ρ = true) :
+    precedesWeakPA k σ ρ = true
+```
+
+```lean
+/-- Mixed strict-weak transitivity (`□σ ≺_k □τ → □τ ≼_k □ρ → □σ ≺_k □ρ`). -/
+theorem precedesStrictPA_of_strict_weak {k : ℕ} {σ τ ρ : ArithmeticSentence}
+    (h1 : precedesStrictPA k σ τ = true) (h2 : precedesWeakPA k τ ρ = true) :
+    precedesStrictPA k σ ρ = true
+```
+
+```lean
+/-- Mixed weak-strict transitivity (`□σ ≼_k □τ → □τ ≺_k □ρ → □σ ≺_k □ρ`). -/
+theorem precedesStrictPA_of_weak_strict {k : ℕ} {σ τ ρ : ArithmeticSentence}
+    (h1 : precedesWeakPA k σ τ = true) (h2 : precedesStrictPA k τ ρ = true) :
+    precedesStrictPA k σ ρ = true
+```
+
+```lean
+/-- **Left Race Soundness (`proofRacePA_sound_left`):**
+if `proofRacePA k σ τ = some true`, then `𝗣𝗔 ⊢ σ` and `ℕ↓[ℒₒᵣ] ⊧ σ`. -/
+theorem proofRacePA_sound_left {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : proofRacePA k σ τ = some true) : ℕ↓[ℒₒᵣ] ⊧ σ
+```
+
+```lean
+theorem proofRacePA_provable_left {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : proofRacePA k σ τ = some true) : 𝗣𝗔 ⊢ σ
+```
+
+```lean
+/-- **Right Race Soundness (`proofRacePA_sound_right`):**
+if `proofRacePA k σ τ = some false`, then `𝗣𝗔 ⊢ τ` and `ℕ↓[ℒₒᵣ] ⊧ τ`. -/
+theorem proofRacePA_sound_right {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : proofRacePA k σ τ = some false) : ℕ↓[ℒₒᵣ] ⊧ τ
+```
+
+```lean
+theorem proofRacePA_provable_right {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : proofRacePA k σ τ = some false) : 𝗣𝗔 ⊢ τ
+```
+
+```lean
+/-- **False-Rival Collapse on the Right (`proofRacePA_of_false_right`):**
+if `ℕ↓[ℒₒᵣ] ⊧ ∼τ`, then for **every** budget `k : ℕ`:
+* `proofRacePA k σ τ ≠ some false`;
+* `proofRacePA k σ τ = some true ↔ proofSearchPA k σ = true`! -/
+theorem proofRacePA_of_false_right {σ τ : ArithmeticSentence}
+    (hfalse : ℕ↓[ℒₒᵣ] ⊧ ∼τ) (k : ℕ) :
+    (proofRacePA k σ τ = some true ↔ proofSearchPA k σ = true) ∧
+    proofRacePA k σ τ ≠ some false
+```
+
+```lean
+/-- **False-Rival Collapse on the Left (`proofRacePA_of_false_left`):**
+if `ℕ↓[ℒₒᵣ] ⊧ ∼σ`, then for **every** budget `k : ℕ`:
+* `proofRacePA k σ τ ≠ some true`;
+* `proofRacePA k σ τ = some false ↔ proofSearchPA k τ = true`! -/
+theorem proofRacePA_of_false_left {σ τ : ArithmeticSentence}
+    (hfalse : ℕ↓[ℒₒᵣ] ⊧ ∼σ) (k : ℕ) :
+    (proofRacePA k σ τ = some false ↔ proofSearchPA k τ = true) ∧
+    proofRacePA k σ τ ≠ some true
+```
+
+```lean
+/-- **Computable Simultaneous-Race 3-Action Rule (`raceCDEAction`):**
+runs `proofRacePA k hypC hypD` on `enumPADAG k`, playing:
+* `.C` if `hypC` strictly wins the race (`proofRacePA k hypC hypD = some true`),
+* `.D` if `hypD` weakly wins the race (`proofRacePA k hypC hypD = some false`),
+* `.E` if neither `hypC` nor `hypD` is proved within budget `k` (`none`). -/
+def raceCDEAction (k : ℕ) (hypC hypD : ArithmeticSentence) : Action3
+```
+
+```lean
+@[simp] theorem raceCDEAction_eq_C_iff (k : ℕ) (hypC hypD : ArithmeticSentence) :
+    raceCDEAction k hypC hypD = .C ↔ precedesStrictPA k hypC hypD = true
+```
+
+```lean
+@[simp] theorem raceCDEAction_eq_D_iff (k : ℕ) (hypC hypD : ArithmeticSentence) :
+    raceCDEAction k hypC hypD = .D ↔ precedesWeakPA k hypD hypC = true
+```
+
+```lean
+@[simp] theorem raceCDEAction_eq_E_iff (k : ℕ) (hypC hypD : ArithmeticSentence) :
+    raceCDEAction k hypC hypD = .E ↔
+      (proofSearchPA k hypC = false ∧ proofSearchPA k hypD = false)
+```
+
+```lean
+/-- **Unconditional Double Unexploitability & Non-Negative Minimax Payoff of `raceCDEAction`
+(`raceCDEAction_doubly_unexploitable`):**
+1. `raceCDEAction k hypC hypD = .C → ℕ↓[ℒₒᵣ] ⊧ hypC`;
+2. `raceCDEAction k hypC hypD = .D → ℕ↓[ℒₒᵣ] ⊧ hypD`;
+3. Whenever `hypC` entails `oppAct = .C` in `ℕ↓[ℒₒᵣ]` and `hypD` entails `oppAct = .D` in
+   `ℕ↓[ℒₒᵣ]`, `raceCDEAction` never suffers `(C, D)`, `(C, E)`, or `(D, E)` and guarantees
+   non-negative payoff `0 ≤ (epdPayoff (raceCDEAction k hypC hypD) oppAct).1` against **every**
+   opponent action `oppAct : Action3`! -/
+theorem raceCDEAction_doubly_unexploitable (k : ℕ) (hypC hypD : ArithmeticSentence) :
+    (raceCDEAction k hypC hypD = .C → ℕ↓[ℒₒᵣ] ⊧ hypC) ∧
+    (raceCDEAction k hypC hypD = .D → ℕ↓[ℒₒᵣ] ⊧ hypD) ∧
+    (∀ oppAct : Action3,
+      (ℕ↓[ℒₒᵣ] ⊧ hypC → oppAct = .C) →
+      (ℕ↓[ℒₒᵣ] ⊧ hypD → oppAct = .D) →
+      (raceCDEAction k hypC hypD = .C → oppAct = .C) ∧
+      (raceCDEAction k hypC hypD = .D → oppAct = .D) ∧
+      0 ≤ (epdPayoff (raceCDEAction k hypC hypD) oppAct).1)
+```
+
+```lean
+/-- **Zero-Overhead EFQ Preemption on `enumPADAG` (`precedesWeakPA_implies_no_earlier_bot`):**
+because `checkDAGCore_efq` makes every `PADAGProof` of `⊥` a valid `checkPADAG` proof of *every*
+sentence `hypC` at the **exact same index** `j` in `enumPADAG k`, `precedesWeakPA k hypD hypC`
+with first `hypD`-proof index `i` literally implies that **no index `j < i` in `enumPADAG k`
+proves `⊥`**! -/
+theorem precedesWeakPA_implies_no_earlier_bot {k i : ℕ} {hypD hypC : ArithmeticSentence}
+    (hw : precedesWeakPA k hypD hypC = true)
+    (hi : firstProofIdx k hypD = some i) :
+    ∃ (hil : i < (enumPADAG k).length),
+      ∀ (j : ℕ) (hj : j < i),
+        checkPADAG (GetElem.getElem (enumPADAG k) j (Nat.lt_trans hj hil)) ⊥ = false
+```
+
+```lean
+/-- **Strict-Race EFQ Preemption (`precedesStrictPA_implies_no_le_bot`):**
+if `precedesStrictPA k hypC hypD = true` with `firstProofIdx k hypC = some i`, then **no index
+`j ≤ i` in `enumPADAG k` proves `⊥`** (including `i` itself!). -/
+theorem precedesStrictPA_implies_no_le_bot {k i : ℕ} {hypC hypD : ArithmeticSentence}
+    (hs : precedesStrictPA k hypC hypD = true)
+    (hi : firstProofIdx k hypC = some i) :
+    ∃ (hil : i < (enumPADAG k).length),
+      ∀ (j : ℕ) (hj : j ≤ i),
+        checkPADAG (GetElem.getElem (enumPADAG k) j (Nat.lt_of_le_of_lt hj hil)) ⊥ = false
+```
+
+```lean
+/-- **Full-Budget Consistency Hinge on `enumPADAG` (`precedesWeakPA_and_unproved_implies_con`):**
+if `raceCDEAction k hypC hypD = .D` while `proofSearchPA k hypC = false`, then
+`proofSearchPA k ⊥ = false` (`ℕ↓[ℒₒᵣ] ⊧ ∼ boxPA k ⊥`). -/
+theorem precedesWeakPA_and_unproved_implies_con {k : ℕ} {hypC hypD : ArithmeticSentence}
+    (_hw : precedesWeakPA k hypD hypC = true)
+    (hnoC : proofSearchPA k hypC = false) :
+    proofSearchPA k ⊥ = false
+```
+
+```lean
+/-- Arithmetized bounded weak witness-length comparison `boxPrecedesWeakPA k τ σ`:
+asserts in `ℒₒᵣ` that `τ` has a valid `𝗣𝗔` DAG proof of length `a < k + 1` while `σ` has **no**
+valid `𝗣𝗔` DAG proof of any strictly smaller length `b < a`. -/
+def boxPrecedesWeakPA (k : ℕ) (τ σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+/-- Arithmetized bounded strict witness-length comparison `boxPrecedesStrictPA k σ τ`:
+asserts in `ℒₒᵣ` that `σ` has a valid `𝗣𝗔` DAG proof of length `a < k + 1` while `τ` has **no**
+valid `𝗣𝗔` DAG proof of any length `≤ a` (equivalently, `¬ boxPASemi(a, ⌜τ⌝)`). -/
+def boxPrecedesStrictPA (k : ℕ) (σ τ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+/-- Model-evaluation characterization of `boxPrecedesWeakPA k τ σ` in any `V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀`. -/
+theorem eval_boxPrecedesWeakPA {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (k : ℕ) (τ σ : ArithmeticSentence) :
+    V↓[ℒₒᵣ] ⊧ boxPrecedesWeakPA k τ σ ↔
+      ∃ a : V, a < ((k + 1 : ℕ) : V) ∧ BoxCoreV false a (sentCode τ : V) ∧
+        ∀ b : V, b < a → ¬ BoxCoreV false b (sentCode σ : V)
+```
+
+```lean
+/-- Model-evaluation characterization of `boxPrecedesStrictPA k τ σ` in any `V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀`. -/
+theorem eval_boxPrecedesStrictPA {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (k : ℕ) (τ σ : ArithmeticSentence) :
+    V↓[ℒₒᵣ] ⊧ boxPrecedesStrictPA k τ σ ↔
+      ∃ a : V, a < ((k + 1 : ℕ) : V) ∧ BoxCoreV false a (sentCode τ : V) ∧
+        ¬ BoxCoreV false a (sentCode σ : V)
+```
+
+```lean
+/-- **Internalized Equal-Budget Consistency Hinge in `𝗜𝚺₁` (`isigma1_race_hinge_boxPA`):**
+for *every* budget `m : ℕ` and *every* `hypC, hypD`, `𝗜𝚺₁` (and hence `𝗣𝗔`) proves
+`(boxPA m hypD ⋏ ∼ boxPA m hypC) 🡒 ∼ boxPA m ⊥`! -/
+theorem isigma1_race_hinge_boxPA (m : ℕ) (hypC hypD : ArithmeticSentence) :
+    𝗜𝚺₁ ⊢ (boxPA m hypD ⋏ ∼ boxPA m hypC) 🡒 ∼ boxPA m ⊥
+```
+
+```lean
+theorem pa_race_hinge_boxPA (m : ℕ) (hypC hypD : ArithmeticSentence) :
+    𝗣𝗔 ⊢ (boxPA m hypD ⋏ ∼ boxPA m hypC) 🡒 ∼ boxPA m ⊥
+```
+
+```lean
+/-- **Internalized Witness-Race Consistency Hinge (`isigma1_boxPrecedesWeakPA_no_earlier_bot`):**
+inside `𝗜𝚺₁` (and `𝗣𝗔`), `boxPrecedesWeakPA k hypD hypC` provably implies that at the witnessing
+proof length `a < k + 1` of `hypD`, **no proof of `⊥` exists at any length `b < a`**, and combining
+with `∼ boxPA k hypC` provably yields full bounded consistency `∼ boxPA k ⊥`! -/
+theorem isigma1_boxPrecedesWeakPA_no_earlier_bot (k : ℕ) (hypC hypD : ArithmeticSentence) :
+    (𝗜𝚺₁ ⊢ boxPrecedesWeakPA k hypD hypC 🡒 boxPrecedesWeakPA k hypD ⊥) ∧
+    (𝗜𝚺₁ ⊢ (boxPrecedesWeakPA k hypD hypC ⋏ ∼ boxPA k hypC) 🡒 ∼ boxPA k ⊥) ∧
+    (𝗜𝚺₁ ⊢ boxPrecedesStrictPA k hypD hypC 🡒 boxPrecedesStrictPA k hypD ⊥)
+```
+
+```lean
+/-- Computable length-stratified weak witness comparison (`□τ ≼^{len}_k □σ`): returns `true` iff
+there is a proof length `a ≤ k` with `proofSearchPA a τ = true` and `proofSearchPA b σ = false`
+for every `b < a`. -/
+def precedesByLenWeakPA (k : ℕ) (τ σ : ArithmeticSentence) : Bool
+```
+
+```lean
+/-- Computable length-stratified strict witness comparison (`□σ ≺^{len}_k □τ`): returns `true` iff
+there is a proof length `a ≤ k` with `proofSearchPA a σ = true` and `proofSearchPA a τ = false`
+(equivalently, by `proofSearchPA_mono`, `proofSearchPA b τ = false` for all `b ≤ a`). -/
+def precedesByLenStrictPA (k : ℕ) (σ τ : ArithmeticSentence) : Bool
+```
+
+```lean
+/-- Computable length-stratified simultaneous proof race (`proofRaceByLenPA`). -/
+def proofRaceByLenPA (k : ℕ) (σ τ : ArithmeticSentence) : Option Bool
+```
+
+```lean
+/-- Computable 3-action rule driven by `proofRaceByLenPA`. -/
+def raceByLenCDEAction (k : ℕ) (hypC hypD : ArithmeticSentence) : Action3
+```
+
+```lean
+theorem precedesByLenWeakPA_iff_exists (k : ℕ) (τ σ : ArithmeticSentence) :
+    precedesByLenWeakPA k τ σ = true ↔
+      ∃ a < k + 1, proofSearchPA a τ = true ∧ ∀ b < a, proofSearchPA b σ = false
+```
+
+```lean
+theorem precedesByLenStrictPA_iff_exists (k : ℕ) (σ τ : ArithmeticSentence) :
+    precedesByLenStrictPA k σ τ = true ↔
+      ∃ a < k + 1, proofSearchPA a σ = true ∧ proofSearchPA a τ = false
+```
+
+```lean
+/-- **Exact Standard-Model Adequacy of `boxPrecedesWeakPA` (`models_boxPrecedesWeakPA_iff`):**
+closes the adequacy seam between the `𝗜𝚺₁`-internalized `ℒₒᵣ` sentence `boxPrecedesWeakPA k τ σ`
+and the computable length-stratified witness comparison `precedesByLenWeakPA k τ σ`! -/
+theorem models_boxPrecedesWeakPA_iff (k : ℕ) (τ σ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ boxPrecedesWeakPA k τ σ ↔ precedesByLenWeakPA k τ σ = true
+```
+
+```lean
+/-- **Exact Standard-Model Adequacy of `boxPrecedesStrictPA` (`models_boxPrecedesStrictPA_iff`).** -/
+theorem models_boxPrecedesStrictPA_iff (k : ℕ) (σ τ : ArithmeticSentence) :
+    ℕ↓[ℒₒᵣ] ⊧ boxPrecedesStrictPA k σ τ ↔ precedesByLenStrictPA k σ τ = true
+```
+
+```lean
+/-- Mutual exclusion of `precedesByLenStrictPA k σ τ` and `precedesByLenWeakPA k τ σ` (by
+monotonicity `proofSearchPA_mono`). -/
+theorem precedesByLenStrictPA_not_and_weak (k : ℕ) (σ τ : ArithmeticSentence) :
+    ¬ (precedesByLenStrictPA k σ τ = true ∧ precedesByLenWeakPA k τ σ = true)
+```
+
+```lean
+/-- Guaspari–Solovay prelinearity for length-stratified search (`precedesByLen_or_iff_search`). -/
+theorem precedesByLen_or_iff_search (k : ℕ) (σ τ : ArithmeticSentence) :
+    (proofSearchPA k σ = true ∨ proofSearchPA k τ = true) ↔
+      (precedesByLenStrictPA k σ τ = true ∨ precedesByLenWeakPA k τ σ = true)
+```
+
+```lean
+@[simp] theorem proofRaceByLenPA_eq_some_true_iff (k : ℕ) (σ τ : ArithmeticSentence) :
+    proofRaceByLenPA k σ τ = some true ↔ precedesByLenStrictPA k σ τ = true
+```
+
+```lean
+@[simp] theorem proofRaceByLenPA_eq_some_false_iff (k : ℕ) (σ τ : ArithmeticSentence) :
+    proofRaceByLenPA k σ τ = some false ↔ precedesByLenWeakPA k τ σ = true
+```
+
+```lean
+@[simp] theorem proofRaceByLenPA_eq_none_iff (k : ℕ) (σ τ : ArithmeticSentence) :
+    proofRaceByLenPA k σ τ = none ↔ (proofSearchPA k σ = false ∧ proofSearchPA k τ = false)
+```
+
+```lean
+/-- **Exact Partition / Trichotomy for `proofRaceByLenPA` (`proofRaceByLenPA_trichotomy`).** -/
+theorem proofRaceByLenPA_trichotomy (k : ℕ) (σ τ : ArithmeticSentence) :
+    let A
+```
+
+```lean
+theorem proofRaceByLenPA_sound_left {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : proofRaceByLenPA k σ τ = some true) : ℕ↓[ℒₒᵣ] ⊧ σ
+```
+
+```lean
+theorem proofRaceByLenPA_sound_right {k : ℕ} {σ τ : ArithmeticSentence}
+    (h : proofRaceByLenPA k σ τ = some false) : ℕ↓[ℒₒᵣ] ⊧ τ
+```
+
+```lean
+/-- **False-Rival Collapse on the Right for `proofRaceByLenPA` (`proofRaceByLenPA_of_false_right`):**
+if `ℕ↓[ℒₒᵣ] ⊧ ∼τ`, then `proofRaceByLenPA k σ τ = proofRacePA k σ τ` and
+`proofRaceByLenPA k σ τ = some true ↔ proofSearchPA k σ = true`! -/
+theorem proofRaceByLenPA_of_false_right {σ τ : ArithmeticSentence}
+    (hfalse : ℕ↓[ℒₒᵣ] ⊧ ∼τ) (k : ℕ) :
+    (proofRaceByLenPA k σ τ = some true ↔ proofSearchPA k σ = true) ∧
+    proofRaceByLenPA k σ τ ≠ some false ∧
+    proofRaceByLenPA k σ τ = proofRacePA k σ τ
+```
+
+```lean
+/-- **False-Rival Collapse on the Left for `proofRaceByLenPA` (`proofRaceByLenPA_of_false_left`).** -/
+theorem proofRaceByLenPA_of_false_left {σ τ : ArithmeticSentence}
+    (hfalse : ℕ↓[ℒₒᵣ] ⊧ ∼σ) (k : ℕ) :
+    (proofRaceByLenPA k σ τ = some false ↔ proofSearchPA k τ = true) ∧
+    proofRaceByLenPA k σ τ ≠ some true ∧
+    proofRaceByLenPA k σ τ = proofRacePA k σ τ
+```
+
+```lean
+/-- **Unconditional Double Unexploitability & Exact `boxPrecedesWeakPA` Consistency Hinge for
+`raceByLenCDEAction` (`raceByLenCDEAction_doubly_unexploitable_and_hinge`):**
+1. `raceByLenCDEAction` is doubly unexploitable with non-negative minimax EPD payoff `≥ 0`;
+2. `raceByLenCDEAction k hypC hypD = .D ↔ ℕ↓[ℒₒᵣ] ⊧ boxPrecedesWeakPA k hypD hypC` (exact
+   standard-model match with `isigma1_boxPrecedesWeakPA_no_earlier_bot`);
+3. `raceByLenCDEAction k hypC hypD = .C ↔ ℕ↓[ℒₒᵣ] ⊧ boxPrecedesStrictPA k hypC hypD`;
+4. Playing `.D` implies `precedesByLenWeakPA k hypD ⊥ = true` (no proof of `⊥` at any length
+   strictly below the winning `hypD` proof), and when `proofSearchPA k hypC = false`, implies
+   `proofSearchPA k ⊥ = false`! -/
+theorem raceByLenCDEAction_doubly_unexploitable_and_hinge
+    (k : ℕ) (hypC hypD : ArithmeticSentence) :
+    (raceByLenCDEAction k hypC hypD = .C ↔ ℕ↓[ℒₒᵣ] ⊧ boxPrecedesStrictPA k hypC hypD) ∧
+    (raceByLenCDEAction k hypC hypD = .D ↔ ℕ↓[ℒₒᵣ] ⊧ boxPrecedesWeakPA k hypD hypC) ∧
+    (raceByLenCDEAction k hypC hypD = .D → precedesByLenWeakPA k hypD ⊥ = true) ∧
+    (raceByLenCDEAction k hypC hypD = .D → proofSearchPA k hypC = false →
+      proofSearchPA k ⊥ = false) ∧
+    (∀ oppAct : Action3,
+      (ℕ↓[ℒₒᵣ] ⊧ hypC → oppAct = .C) →
+      (ℕ↓[ℒₒᵣ] ⊧ hypD → oppAct = .D) →
+      (raceByLenCDEAction k hypC hypD = .C → oppAct = .C) ∧
+      (raceByLenCDEAction k hypC hypD = .D → oppAct = .D) ∧
+      0 ≤ (epdPayoff (raceByLenCDEAction k hypC hypD) oppAct).1)
+```
+
+```lean
+/-- Unbounded `ℒₒᵣ` strict witness-length comparison `dagPrecedesStrictPA σ τ` (`□σ ≺ □τ`):
+`∃ a, boxPASemi(a, ⌜σ⌝) ∧ ¬ boxPASemi(a, ⌜τ⌝)`. -/
+def dagPrecedesStrictPA (σ τ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+/-- Unbounded `ℒₒᵣ` weak witness-length comparison `dagPrecedesWeakPA τ σ` (`□τ ≼ □σ`):
+`∃ a, boxPASemi(a, ⌜τ⌝) ∧ ∀ b < a, ¬ boxPASemi(b, ⌜σ⌝)`. -/
+def dagPrecedesWeakPA (τ σ : ArithmeticSentence) : ArithmeticSentence
+```
+
+```lean
+theorem eval_dagPrecedesStrictPA {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    (σ τ : ArithmeticSentence) :
+    V↓[ℒₒᵣ] ⊧ dagPrecedesStrictPA σ τ ↔
+      ∃ a : V, BoxCoreV false a (sentCode σ : V) ∧ ¬ BoxCoreV false a (sentCode τ : V)
+```
+
+```lean
+/-- **Internalized Asymmetry & Negative Persistence of `dagPrecedesStrictPA` in `𝗜𝚺₁`
+(`isigma1_dagPrecedesStrictPA_laws`):**
+1. `𝗜𝚺₁ ⊢ ∼(dagPrecedesStrictPA σ τ ⋏ dagPrecedesStrictPA τ σ)` (via `boxCoreV_mono`);
+2. `𝗜𝚺₁ ⊢ (dagBoxPA σ ⋏ ∼ dagBoxPA τ) 🡒 dagPrecedesStrictPA σ τ` (a proved sentence strictly
+   precedes an unproved sentence);
+3. `𝗜𝚺₁ ⊢ dagPrecedesStrictPA σ τ 🡒 dagBoxPA σ`. -/
+theorem isigma1_dagPrecedesStrictPA_laws (σ τ : ArithmeticSentence) :
+    (𝗜𝚺₁ ⊢ ∼(dagPrecedesStrictPA σ τ ⋏ dagPrecedesStrictPA τ σ)) ∧
+    (𝗜𝚺₁ ⊢ (dagBoxPA σ ⋏ ∼ dagBoxPA τ) 🡒 dagPrecedesStrictPA σ τ) ∧
+    (𝗜𝚺₁ ⊢ dagPrecedesStrictPA σ τ 🡒 dagBoxPA σ)
+```
+
+```lean
+/-- **Modal Simultaneous-Search `FairBot` Cooperation Rule in `GL`
+(`gl_simultaneous_fairbot_rule`):**
+formalizes the cooperation closure argument of `transhumanist_atom_understander` (Dec 3, 2026):
+from `(□□c₁ ⋀ □□c₂ ⋀ ∼□⊥) ⟶ (c₁ ⋀ c₂)`, `c₁ ⟶ □c₁`, and `c₂ ⟶ □c₂`, `GL` derives `□c₁ ⋀ □c₂`
+and `∼□⊥ ⟶ (c₁ ⋀ c₂)` via Löb induction on `□(c₁ ⋀ c₂)`. -/
+theorem gl_simultaneous_fairbot_rule {α : Type*} {c₁ c₂ : ModalForm α}
+    (hcond : ⊢_GL (.imp
+      (ModalForm.conj (ModalForm.conj (.box (.box c₁)) (.box (.box c₂))) (ModalForm.neg (.box .bot)))
+      (ModalForm.conj c₁ c₂)))
+    (hv₁ : ⊢_GL (.imp c₁ (.box c₁)))
+    (hv₂ : ⊢_GL (.imp c₂ (.box c₂))) :
+    (⊢_GL (ModalForm.conj (.box c₁) (.box c₂))) ∧
+    (⊢_GL (.imp (ModalForm.neg (.box .bot)) (ModalForm.conj c₁ c₂)))
+```
+
+```lean
+/-- **Arithmetical Simultaneous-Search `FairBot` Self-Cooperation in `𝗣𝗔`
+(`pa_simultaneous_fairbot_symmetry_coop`):**
+formalizes both halves of `transhumanist_atom_understander` (Dec 3, 2026) directly in `𝗣𝗔`:
+1. Given symmetric simultaneous-race `FairBot` hypotheses for players `1` and `2` (`Cᵢ ∨ Dᵢ` under
+   `□□Cⱼ`, mutual exclusion `∼(Cᵢ ⋏ Dᵢ)`, defection condition `Dᵢ 🡒 □(□Dⱼ ≺ □Dᵢ)`, and `Σ₁`-style
+   verifiability of `Cᵢ`, `Dᵢ`, and `□Dᵢ ≺ □Dⱼ`), `𝗣𝗔` proves the double-box conditional lemma
+   `(□□C₁ ⋏ □□C₂ ⋏ ∼□⊥) 🡒 (C₁ ⋏ C₂)`;
+2. Combining (1) with Löb induction on `□(C₁ ⋏ C₂)` and standard-model adequacy
+   (`models_dagBoxPA_iff_provable`), **`𝗣𝗔` unconditionally proves `C₁ ⋏ C₂ ⋏ □C₁ ⋏ □C₂`**! -/
+theorem pa_simultaneous_fairbot_symmetry_coop
+    {C₁ D₁ C₂ D₂ : ArithmeticSentence}
+    (hpre₁ : 𝗣𝗔 ⊢ dagBoxPA (dagBoxPA C₂) 🡒 (C₁ ⋎ D₁))
+    (hpre₂ : 𝗣𝗔 ⊢ dagBoxPA (dagBoxPA C₁) 🡒 (C₂ ⋎ D₂))
+    (hexcl₁ : 𝗣𝗔 ⊢ ∼(C₁ ⋏ D₁))
+    (hexcl₂ : 𝗣𝗔 ⊢ ∼(C₂ ⋏ D₂))
+    (hdef₁ : 𝗣𝗔 ⊢ D₁ 🡒 dagBoxPA (dagPrecedesStrictPA D₂ D₁))
+    (hdef₂ : 𝗣𝗔 ⊢ D₂ 🡒 dagBoxPA (dagPrecedesStrictPA D₁ D₂))
+    (hvC₁ : 𝗣𝗔 ⊢ C₁ 🡒 dagBoxPA C₁)
+    (hvC₂ : 𝗣𝗔 ⊢ C₂ 🡒 dagBoxPA C₂)
+    (hvD₁ : 𝗣𝗔 ⊢ D₁ 🡒 dagBoxPA D₁)
+    (hvD₂ : 𝗣𝗔 ⊢ D₂ 🡒 dagBoxPA D₂)
+    (hvP₁₂ : 𝗣𝗔 ⊢ dagPrecedesStrictPA D₁ D₂ 🡒 dagBoxPA (dagPrecedesStrictPA D₁ D₂))
+    (hvP₂₁ : 𝗣𝗔 ⊢ dagPrecedesStrictPA D₂ D₁ 🡒 dagBoxPA (dagPrecedesStrictPA D₂ D₁)) :
+    (𝗣𝗔 ⊢ (dagBoxPA (dagBoxPA C₁) ⋏ dagBoxPA (dagBoxPA C₂) ⋏ ∼ dagBoxPA ⊥) 🡒 (C₁ ⋏ C₂)) ∧
+    (𝗣𝗔 ⊢ C₁ ⋏ C₂ ⋏ dagBoxPA C₁ ⋏ dagBoxPA C₂) ∧
+    (ℕ↓[ℒₒᵣ] ⊧ C₁ ⋏ C₂)
+```
+
+```lean
+/-- **Computable Simultaneous-Race `FairBot` vs `CooperateBot` & `DefectBot`
+(`raceCDEAction_vs_cooperate_and_defect`):**
+for all sufficiently large budgets `k ≥ k_hat`, both `raceCDEAction` and `raceByLenCDEAction`:
+1. Output `.C` against any provable cooperator (`𝗣𝗔 ⊢ hypC`, `ℕ↓[ℒₒᵣ] ⊧ ∼ hypD`);
+2. Output `.D` against any provable defector (`ℕ↓[ℒₒᵣ] ⊧ ∼ hypC`, `𝗣𝗔 ⊢ hypD`). -/
+theorem raceCDEAction_vs_cooperate_and_defect :
+    (∀ {hypC hypD : ArithmeticSentence}, (𝗣𝗔 ⊢ hypC) → (ℕ↓[ℒₒᵣ] ⊧ ∼ hypD) →
+      ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        raceCDEAction k hypC hypD = .C ∧ raceByLenCDEAction k hypC hypD = .C) ∧
+    (∀ {hypC hypD : ArithmeticSentence}, (ℕ↓[ℒₒᵣ] ⊧ ∼ hypC) → (𝗣𝗔 ⊢ hypD) →
+      ∃ k_hat : ℕ, ∀ k ≥ k_hat,
+        raceCDEAction k hypC hypD = .D ∧ raceByLenCDEAction k hypC hypD = .D)
+```
+
+
+## `SOA/Logic/ArithPA/NumeralCode.lean`
+
+```lean
+/-- `u = bnumCodeV t` and `w = bnumPowV t`: `u` is the code of the numeral of `t` and `w` is
+`32` to the number of its tokens. -/
+def codeAt {n : ℕ} (t u w : ClosedSemiterm ℒₒᵣ n) : ArithmeticSemisentence n
+```
+
+```lean
+lemma bpRanks_codeAt {n : ℕ} (t u w : ClosedSemiterm ℒₒᵣ n) :
+    sigRank (codeAt t u w) ≤ 1 ∧ piRank (codeAt t u w) ≤ 2
+```
+
+```lean
+lemma lowRank_codeAt {n : ℕ} (t u w : ClosedSemiterm ℒₒᵣ n) : LowRank (codeAt t u w)
+```
+
+```lean
+lemma eval_codeAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : ℕ}
+    (e : Fin n → V) (t u w : ClosedSemiterm ℒₒᵣ n) :
+    V ⊧/e (codeAt t u w) ↔
+      Semiterm.val e Empty.elim u = bnumCodeV (Semiterm.val e Empty.elim t) ∧
+        Semiterm.val e Empty.elim w = bnumPowV (Semiterm.val e Empty.elim t)
+```
+
+```lean
+lemma instNum_codeAt {m : ℕ} (t u w : ClosedSemiterm ℒₒᵣ m) (v : Fin m → ℕ) :
+    instNum (codeAt t u w) v = codeAt (numSub v t) (numSub v u) (numSub v w)
+```
+
+```lean
+/-- `0 < t`. -/
+def posAt {n : ℕ} (t : ClosedSemiterm ℒₒᵣ n) : ArithmeticSemisentence n
+```
+
+```lean
+lemma lowRank_posAt {n : ℕ} (t : ClosedSemiterm ℒₒᵣ n) : LowRank (posAt t)
+```
+
+```lean
+lemma eval_posAt {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : ℕ}
+    (e : Fin n → V) (t : ClosedSemiterm ℒₒᵣ n) :
+    V ⊧/e (posAt t) ↔ 0 < Semiterm.val e Empty.elim t
+```
+
+```lean
+lemma instNum_posAt {m : ℕ} (t : ClosedSemiterm ℒₒᵣ m) (v : Fin m → ℕ) :
+    instNum (posAt t) v = posAt (numSub v t)
+```
+
+```lean
+/-- The numeral of `t` is `2 * h + b` with `h` positive. -/
+lemma numSub_bitT_bvar {m : ℕ} (v : Fin m → ℕ) (i : Fin m) (b : Bool) (h : 0 < v i) :
+    numSub v (bitT b #i) = bnum (2 * v i + b.toNat)
+```
+
+```lean
+lemma numSub_tokT_bvar {m : ℕ} (v : Fin m → ℕ) (i : Fin m) {t : ℕ} (ht : t < 32)
+    (h : 0 < v i) : numSub v (tokT t #i) = bnum (t + 32 * v i)
+```
+
+```lean
+lemma numSub_tokT {m : ℕ} (v : Fin m → ℕ) {t r : ℕ} (ht : t < 32) (hr : 0 < r)
+    {u : ClosedSemiterm ℒₒᵣ m} (hu : numSub v u = bnum r) :
+    numSub v (tokT t u) = bnum (t + 32 * r)
+```
+
+```lean
+/-- The code of the numeral of `n`. -/
+def bnumCodeN (n : ℕ) : ℕ
+```
+
+```lean
+/-- `32` to the number of tokens of the numeral of `n`. -/
+def bnumPowN (n : ℕ) : ℕ
+```
+
+```lean
+lemma bnumCodeN_eq (n : ℕ) : bnumCodeN n = bnumCodeV (V := ℕ) n
+```
+
+```lean
+lemma bnumPowN_eq (n : ℕ) : bnumPowN n = bnumPowV (V := ℕ) n
+```
+
+```lean
+lemma bnumCodeN_pos (n : ℕ) : 0 < bnumCodeN n
+```
+
+```lean
+lemma bnumPowN_pos (n : ℕ) : 0 < bnumPowN n
+```
+
+```lean
+lemma bnumCodeN_lt (n : ℕ) : bnumCodeN n < bnumPowN n
+```
+
+```lean
+lemma log2_bnumPowN_le (n : ℕ) : Nat.log2 (bnumPowN n) ≤ 30 * Nat.log2 n + 5
+```
+
+```lean
+lemma log2_bnumCodeN_le (n : ℕ) : Nat.log2 (bnumCodeN n) ≤ 30 * Nat.log2 n + 5
+```
+
+```lean
+/-- A sum of a code and twice a length power has about the bit length of the power. -/
+lemma log2_code_add_pow_le (n : ℕ) :
+    Nat.log2 (bnumCodeN n + 2 * bnumPowN n) ≤ 30 * Nat.log2 n + 7
+```
+
+```lean
+lemma bnumCodeN_even {m : ℕ} (hm : 0 < m) :
+    bnumCodeN (2 * m) = 4 + 32 * (3 + 32 * (2 + 32 * (2 + 32 * bnumCodeN m)))
+```
+
+```lean
+lemma bnumPowN_even {m : ℕ} (hm : 0 < m) :
+    bnumPowN (2 * m) = 0 + 32 * (0 + 32 * (0 + 32 * (0 + 32 * bnumPowN m)))
+```
+
+```lean
+lemma bnumCodeN_odd {m : ℕ} (hm : 0 < m) :
+    bnumCodeN (2 * m + 1) =
+      3 + 32 * (4 + 32 * (3 + 32 * (2 + 32 * (2 + 32 * (bnumCodeN m + 2 * bnumPowN m)))))
+```
+
+```lean
+lemma bnumPowN_odd {m : ℕ} (hm : 0 < m) :
+    bnumPowN (2 * m + 1) =
+      0 + 32 * (0 + 32 * (0 + 32 * (0 + 32 * (0 + 32 * (0 + 32 * bnumPowN m)))))
+```
+
+```lean
+lemma bnumCodeN_zero : bnumCodeN 0 = 1
+```
+
+```lean
+lemma bnumPowN_zero : bnumPowN 0 = 32
+```
+
+```lean
+lemma bnumCodeN_one : bnumCodeN 1 = 2
+```
+
+```lean
+lemma bnumPowN_one : bnumPowN 1 = 32
+```
+
+```lean
+/-- Positivity passes from a number to its double, with or without a low bit. -/
+def posStep (b : Bool) : ArithmeticSemisentence 1
+```
+
+```lean
+lemma posStep_valid (b : Bool) (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    (e : Fin 1 → V) : V ⊧/e (posStep b)
+```
+
+```lean
+/-- The code and length power of the numeral of `2 * m`, for positive `m`. -/
+def codeStepEven : ArithmeticSemisentence 3
+```
+
+```lean
+/-- The code and length power of the numeral of `2 * m + 1`, for positive `m`; `#3` is the sum
+of the code of `m` and twice its length power. -/
+def codeStepOdd : ArithmeticSemisentence 4
+```
+
+```lean
+lemma codeStepEven_valid (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 3 → V) :
+    V ⊧/e codeStepEven
+```
+
+```lean
+lemma codeStepOdd_valid (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin 4 → V) :
+    V ⊧/e codeStepOdd
+```
+
+```lean
+/-- **The code of a numeral.** `𝗜𝚺₁` proves that `bnum n` has code `termCode (bnum n)` and
+length power `32 ^ (toksOfTerm (bnum n)).length`, in length cubic in the bit length of `n`. -/
+theorem isigma1_bnumCode :
+    ∃ c : ℕ, ∀ n : ℕ,
+      proofSearchISigma1 (c * (Nat.log2 n + 1) ^ 3)
+        (codeAt (bnum n) (bnum (bnumCodeN n)) (bnum (bnumPowN n))) = true
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/AllElim.lean`
+
+```lean
+/-- The top records of the numeral blocks. -/
+noncomputable def topList : List V
+```
+
+```lean
+lemma topList_get (p : ℕ) (hp : p < n) :
+    listFn (topList cb db) 0 (p : V) = blkF (cb ⟨p, hp⟩) (db ⟨p, hp⟩) 0 2
+```
+
+```lean
+lemma topList_ge (p : ℕ) (hp : ¬ p < n) : listFn (topList cb db) 0 (p : V) = 0
+```
+
+```lean
+lemma topList_lt {es : Fin n → V} {cN dN N : V} {ch dh : Fin n → V} (hbank : NumBaseV cN dN N)
+    (hnb : ∀ i, NumBlockV cN dN N (cb i) (db i) (ch i) (dh i) (bnumLenV (es i))
+      (bnumCodeV (es i))) (p : ℕ) : listFn (topList cb db) 0 (p : V) < N
+```
+
+```lean
+/-- The bands hold the records of the builder, with a numeral block at every free variable. -/
+theorem skelCtx_of_lift {B : DAGBuilder} {es : Fin n → V} {cN dN c₀ d₀ offF₀ N : V}
+    {ch dh : Fin n → V}
+    (hlT : ∀ j (hj : j < B.terms.length),
+      dagT c₀ d₀ ((j : ℕ) : V) 0 = ((B.terms[j].tag : ℕ) : V) ∧
+      dagT c₀ d₀ ((j : ℕ) : V) 1 = ((B.terms[j].a1 : ℕ) : V) ∧
+      dagT c₀ d₀ ((j : ℕ) : V) 2 = ((B.terms[j].a2 : ℕ) : V))
+    (hlF : ∀ i (hi : i < B.forms.length),
+      dagF c₀ d₀ offF₀ ((i : ℕ) : V) 0 = ((B.forms[i].tag : ℕ) : V) ∧
+      dagF c₀ d₀ offF₀ ((i : ℕ) : V) 1 = ((B.forms[i].a1 : ℕ) : V) ∧
+      dagF c₀ d₀ offF₀ ((i : ℕ) : V) 2 = ((B.forms[i].a2 : ℕ) : V))
+    (hbank : NumBaseV cN dN N)
+    (hnb : ∀ i, NumBlockV cN dN N (cb i) (db i) (ch i) (dh i) (bnumLenV (es i))
+      (bnumCodeV (es i))) :
+    SkelCtx B es (allT cN dN c₀ d₀ N (topList cb db)) (allF c₀ d₀ offF₀ N)
+      (N + ((B.terms.length : ℕ) : V)) ((B.forms.length : ℕ) : V) N where
+  nT_le
+```
+
+```lean
+/-- The cost of a skeleton term record in the instantiation proof: a free-variable leaf has become
+a closed term record. -/
+def skCost (r : TermRec) : ℕ
+```
+
+```lean
+/-- The cost of the first `j` skeleton term records. -/
+def skSum (B : DAGBuilder) (j : ℕ) : ℕ
+```
+
+```lean
+lemma skSum_succ (B : DAGBuilder) {j : ℕ} (hj : j < B.terms.length) :
+    skSum B (j + 1) = skSum B j + skCost B.terms[j]
+```
+
+```lean
+/-- The prefix sums of the skeleton costs. -/
+def skSums (B : DAGBuilder) : List V
+```
+
+```lean
+/-- The cost band: `k` on the bank, then the bank plus the skeleton prefix sums. -/
+noncomputable def costFn (N : V) (sums : List V) (k : V) : V
+```
+
+```lean
+lemma costFn_definable (N : V) (sums : List V) : 𝚺ᴬ₁-Function₁ (costFn N sums)
+```
+
+```lean
+lemma costFn_bank {N k : V} {sums : List V} (h : k < N) : costFn N sums k = k
+```
+
+```lean
+lemma costFn_skel (B : DAGBuilder) (N : V) {j : ℕ} (hj : j ≤ B.terms.length) :
+    costFn N (skSums B) (N + ((j : ℕ) : V)) = N + ((skSum B j : ℕ) : V)
+```
+
+```lean
+lemma costFn_le (B : DAGBuilder) {N k : V} (hk : k ≤ N) : costFn N (skSums B) k = k
+```
+
+```lean
+/-- The cost band satisfies the cost recurrence. -/
+theorem costStep {B : DAGBuilder} {cN dN c₀ d₀ c d N nF nR₀ t0 : V} {tops : List V}
+    (hp : AEPack cN dN c₀ d₀ c d N ((B.terms.length : ℕ) : V) nF nR₀ t0 tops)
+    (hl : ∀ j (hj : j < B.terms.length),
+      dagT c₀ d₀ ((j : ℕ) : V) 0 = ((B.terms[j].tag : ℕ) : V) ∧
+      dagT c₀ d₀ ((j : ℕ) : V) 1 = ((B.terms[j].a1 : ℕ) : V))
+    (pC : ∀ k ≤ N + ((B.terms.length : ℕ) : V),
+      dagC c d (N + ((B.terms.length : ℕ) : V)) k = costFn N (skSums B) k)
+    {i : V} (hi : i < N + ((B.terms.length : ℕ) : V)) :
+    TermCostStepV c d (N + ((B.terms.length : ℕ) : V)) i
+```
+
+```lean
+theorem parseOk_block {tF fF : V → V → V}
+    {c d nT nF nR nS cbP dbP chP dhP cD dD L code node : V}
+    (hb : PBlockV tF fF nT nF cbP dbP chP dhP L code node 1)
+    (pT : ∀ i < nT, ∀ k < 5, dagT c d i k = tF i k)
+    (pF : ∀ i < nF, ∀ k < 7, dagF c d (dagOffF nT) i k = fF i k)
+    (pP : ∀ j < L, ∀ k < 4, dagP c d (dagOffP nT nF nR nS) j k = allP cbP dbP j k)
+    (pH : ∀ j ≤ L, dagH c d (dagOffH nT nF nR nS L) j = beta chP dhP j)
+    (pDH : ∀ j ≤ L, dagDH c d (dagOffD nT nF nR nS L) j = beta cD dD j)
+    (pP32 : ∀ k ≤ L, dagP32 c d (dagOffPow nT nF nR nS L) k = Exp.exp (5 * k))
+    (hD : ∀ j < L, beta cD dD j = flipTokV (pbF cbP dbP j 0) + 32 * beta cD dD (j + 1))
+    {j : V} (hj : j < L) :
+    ParseRecOkV c d nT nF L (dagOffF nT) (dagOffP nT nF nR nS) j ∧
+    HornerOkV c d (dagOffP nT nF nR nS) (dagOffH nT nF nR nS L) (dagOffD nT nF nR nS L)
+      (dagOffPow nT nF nR nS L) j
+```
+
+```lean
+lemma unwrapImpV_intro {c d nF offF idx p q : V} (h1 : idx < nF)
+    (h2 : dagF c d offF idx 0 = 7) (h3 : dagF c d offF idx 1 < nF)
+    (h4 : p = dagF c d offF (dagF c d offF idx 1) 4) (h5 : q = dagF c d offF idx 2) :
+    UnwrapImpV c d nF offF idx p q
+```
+
+```lean
+/-- The single step is a valid instantiation step. -/
+theorem stepOk {cN dN c₀ d₀ c d N nT₀ nF nR₀ t0 : V} {tops : List V}
+    (hp : AEPack cN dN c₀ d₀ c d N nT₀ nF nR₀ t0 tops)
+    {iI iN iA iS rw nP offS offP offH offD offPow : V}
+    (hiI : iI < nF) (i0 : dagF c₀ d₀ (dagOffF nT₀) iI 0 = 7)
+    (i1 : dagF c₀ d₀ (dagOffF nT₀) iI 1 = iN) (i2 : dagF c₀ d₀ (dagOffF nT₀) iI 2 = iS)
+    (i3 : dagF c₀ d₀ (dagOffF nT₀) iI 3 = 0)
+    (hiN : iN < nF) (n4 : dagF c₀ d₀ (dagOffF nT₀) iN 4 = iA)
+    (hiA : iA < nF) (a0 : dagF c₀ d₀ (dagOffF nT₀) iA 0 = 8)
+    (hrw : rw < nR₀) (q0 : dagR c₀ d₀ (dagOffR nT₀ nF) rw 0 = 1)
+    (q1 : dagR c₀ d₀ (dagOffR nT₀ nF) rw 1 = 0) (q2 : dagR c₀ d₀ (dagOffR nT₀ nF) rw 2 = t0)
+    (q3 : dagR c₀ d₀ (dagOffR nT₀ nF) rw 3 = 0)
+    (q4 : dagR c₀ d₀ (dagOffR nT₀ nF) rw 4 = dagF c₀ d₀ (dagOffF nT₀) iA 1)
+    (q5 : dagR c₀ d₀ (dagOffR nT₀ nF) rw 5 = iS)
+    (pS : ∀ k < 6, dagS c d offS 0 k = allS iI (N * (nF + 1) + rw) 0 k) :
+    StepRecOkV true c d (N + nT₀) nF (N * (nF + 1) + nR₀) nP (dagOffF (N + nT₀))
+      (dagOffR (N + nT₀) nF) offS offP offH offD offPow 0
+```
+
+```lean
+/-- The conclusion is the code of the block. -/
+theorem conclOk {tF fF : V → V → V}
+    {c d nT nF nF' offF offS offP offH offPow L x node cbP dbP chP dhP : V}
+    (hb : PBlockV tF fF nT nF' cbP dbP chP dhP L x node 1)
+    (pS0 : dagS c d offS 0 0 = node)
+    (pP : ∀ k < 4, dagP c d offP 0 k = allP cbP dbP 0 k)
+    (pH : ∀ j ≤ L, dagH c d offH j = beta chP dhP j) :
+    ConclOkV c d nF 1 L offF offS offP offH offPow 0 x
+```
+
+```lean
+lemma single_le_sum' : ∀ {k : ℕ} (f : Fin k → V) (i : Fin k), f i ≤ ∑ j, f j
+  | 0, _, i => i.elim0
+  | k + 1, f, i => by
+    rw [Fin.sum_univ_succ]
+    refine Fin.cases ?_ (fun j => ?_) i
+    · exact le_self_add
+    · exact le_trans (single_le_sum' (fun j => f j.succ) j) le_add_self
+```
+
+```lean
+lemma evalChunks_len_le {n : ℕ} (es : Fin n → V) (cs : List (SubstChunk n)) :
+    (evalChunksPairV cs es).2 ≤ (cs.length : V) * (6 * (∑ i, ‖es i‖) + 1)
+```
+
+```lean
+lemma total_le {S N L ps nT0 nF nR Lc : V} (hN : N ≤ 3 * S) (hL : L ≤ 6 * Lc * S)
+    (hS : 1 ≤ S) :
+    N + ps + nT0 + nF + (N * (nF + 1) + nR) + 1 + L ≤
+      (3 + ps + nT0 + nF + 3 * (nF + 1) + nR + 1 + 6 * Lc) * S
+```
+
+```lean
+lemma def_beta (c d : V) : 𝚺ᴬ₁-Function₁ (fun j : V => beta c d j)
+```
+
+```lean
+lemma def_exp5 : 𝚺ᴬ₁-Function₁ (fun k : V => Exp.exp (5 * k))
+```
+
+```lean
+/-- **Universal instantiation at numerals.** For `θ` of rank at most `8` there is a constant `C`
+such that, in every model of `𝗜𝚺₁` and for all `v` and `e`, the sentence
+`(∀ x, θ(x, bnum e)) 🡒 θ(bnum v, bnum e)` has a rank-bounded proof of length at most
+`C * (‖v‖ + ∑ ‖e i‖ + 1)`. -/
+theorem boxCoreV_allElim_bnum {m : ℕ} (θ : ArithmeticSemisentence (m + 1))
+    (hrank : sigRank θ ≤ 8 ∧ piRank θ ≤ 8) :
+    ∃ C : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (v : V) (e : Fin m → V),
+      BoxCoreV true (C * (‖v‖ + (∑ i : Fin m, ‖e i‖) + 1))
+        (codeImpV (substBnumVecV (∀¹ θ) e) (substBnumVecV θ (v :> e)))
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Assemble.lean`
+
+```lean
+lemma leaf_fields {c d j : V} (hok : TermRecOkV c d j) (ht : dagT c d j 0 = 3) :
+    dagT c d j 3 = 0 ∧ dagT c d j 4 = 1
+```
+
+```lean
+lemma numTag_ne_two {c d i : V} (h : NumTermOkV c d i) : dagT c d i 0 ≠ 2
+```
+
+```lean
+lemma numTag_ne_three {c d i : V} (h : NumTermOkV c d i) : dagT c d i 0 ≠ 3
+```
+
+```lean
+lemma atom_ge {t : V} (h : IsAtomTag t) : 2 ≤ t
+```
+
+```lean
+lemma atom_lt {t : V} (h : IsAtomTag t) : t < 6
+```
+
+```lean
+lemma not_atom_range {t : V} (h : ¬IsAtomTag t) : t < 2 ∨ 6 ≤ t
+```
+
+```lean
+/-- The array `(c, d)` carries the term, formula and rewrite bands built from the bank `(cN, dN)`
+of `N` records and the skeleton `(c₀, d₀)` with `nT₀` term, `nF` formula and `nR₀` rewrite
+records; `tops` lists the top records of the numerals and `t0` is the instantiation term. -/
+structure AEPack (cN dN c₀ d₀ c d N nT₀ nF nR₀ t0 : V) (tops : List V) : Prop where
+  bank : NumBaseV cN dN N
+  hT : ∀ i < N + nT₀, ∀ k < 5, dagT c d i k = allT cN dN c₀ d₀ N tops i k
+  hF : ∀ i < nF, ∀ k < 7,
+    dagF c d (dagOffF (N + nT₀)) i k = allF c₀ d₀ (dagOffF nT₀) N i k
+  hR : ∀ e < N * (nF + 1) + nR₀, ∀ k < 8, dagR c d (dagOffR (N + nT₀) nF) e k =
+    allR cN dN c₀ d₀ (dagOffF nT₀) (dagOffR nT₀ nF) N (N * (nF + 1)) t0 tops e k
+  skT : ∀ j < nT₀, TermRecOkV c₀ d₀ j
+  skF : ∀ i < nF, FormStructOkV c₀ d₀ nT₀ nF (dagOffF nT₀) i ∧ FormNegOkV c₀ d₀ nF (dagOffF nT₀) i
+  skR : ∀ e < nR₀, RwRecOkV c₀ d₀ nT₀ nF (dagOffF nT₀) (dagOffR nT₀ nF) e
+  top : ∀ j < nT₀, dagT c₀ d₀ j 0 = 3 → listFn tops 0 (dagT c₀ d₀ j 1) < N
+  t0_lt : t0 < nT₀
+  t0_bv : dagT c₀ d₀ t0 3 = 0
+```
+
+```lean
+lemma N_pos : 0 < N
+```
+
+```lean
+lemma bankT {i : V} (hi : i < N) : ∀ k < 5, dagT c d i k = dagT cN dN i k
+```
+
+```lean
+lemma numBase : NumBaseV c d N
+```
+
+```lean
+/-- The three kinds of skeleton term record. -/
+lemma skel {j : V} (hj : j < nT₀) :
+    (dagT c₀ d₀ j 0 < 3 ∧ ∀ k < 5, dagT c d (N + j) k = dagT c₀ d₀ j k) ∨
+    (dagT c₀ d₀ j 0 = 3 ∧ listFn tops 0 (dagT c₀ d₀ j 1) < N ∧
+      ∀ k < 5, dagT c d (N + j) k = dagT cN dN (listFn tops 0 (dagT c₀ d₀ j 1)) k) ∨
+    ((dagT c₀ d₀ j 0 = 4 ∨ dagT c₀ d₀ j 0 = 5) ∧ dagT c d (N + j) 0 = dagT c₀ d₀ j 0 ∧
+      dagT c d (N + j) 1 = N + dagT c₀ d₀ j 1 ∧ dagT c d (N + j) 2 = N + dagT c₀ d₀ j 2 ∧
+      dagT c d (N + j) 3 = dagT c₀ d₀ j 3 ∧ dagT c d (N + j) 4 = dagT c₀ d₀ j 4)
+```
+
+```lean
+lemma termShift : TermShift c₀ d₀ c d N nT₀ (N + nT₀) where
+  nT_eq
+```
+
+```lean
+/-- Every term record is valid. -/
+theorem termOk {i : V} (hi : i < N + nT₀) : TermRecOkV c d i
+```
+
+```lean
+lemma formShift : FormShift c₀ d₀ (dagOffF nT₀) c d (dagOffF (N + nT₀)) N nF where
+  tag
+```
+
+```lean
+/-- Every formula record is valid. -/
+theorem formOk {i : V} (hi : i < nF) :
+    FormStructOkV c d (N + nT₀) nF (dagOffF (N + nT₀)) i ∧
+    FormNegOkV c d nF (dagOffF (N + nT₀)) i
+```
+
+```lean
+/-- A term rewrite record whose source and destination are copies of the bank record `tp` and
+whose children are the identity records of the arguments of `tp` is valid. -/
+lemma rw_numCopy {E dp s s' tp : V}
+    (f0 : dagR c d (dagOffR (N + nT₀) nF) E 0 = 0) (f1 : dagR c d (dagOffR (N + nT₀) nF) E 1 = 0)
+    (f2 : dagR c d (dagOffR (N + nT₀) nF) E 2 = N + t0)
+    (f3 : dagR c d (dagOffR (N + nT₀) nF) E 3 = dp) (f4 : dagR c d (dagOffR (N + nT₀) nF) E 4 = s)
+    (f5 : dagR c d (dagOffR (N + nT₀) nF) E 5 = s')
+    (f6 : dagR c d (dagOffR (N + nT₀) nF) E 6 = numC cN dN N dp tp 1)
+    (f7 : dagR c d (dagOffR (N + nT₀) nF) E 7 = numC cN dN N dp tp 2)
+    (hdp : dp ≤ nF) (hs : s < N + nT₀) (hs' : s' < N + nT₀) (htp : tp < N)
+    (hsk : ∀ k < 3, dagT c d s k = dagT cN dN tp k)
+    (hsk' : ∀ k < 3, dagT c d s' k = dagT cN dN tp k)
+    (hE : ∀ a < tp, N * dp + a < E) :
+    RwRecOkV c d (N + nT₀) nF (dagOffF (N + nT₀)) (dagOffR (N + nT₀) nF) E
+```
+
+```lean
+lemma rwFront {e : V} (he : e < N * (nF + 1)) :
+    RwRecOkV c d (N + nT₀) nF (dagOffF (N + nT₀)) (dagOffR (N + nT₀) nF) e
+```
+
+```lean
+lemma rwDummy {x : V} (hx : x < nR₀)
+    (hne : dagR c₀ d₀ (dagOffR nT₀ nF) x 1 ≠ 0 ∨ dagR c₀ d₀ (dagOffR nT₀ nF) x 2 ≠ t0) :
+    RwRecOkV c d (N + nT₀) nF (dagOffF (N + nT₀)) (dagOffR (N + nT₀) nF) (N * (nF + 1) + x)
+```
+
+```lean
+lemma shiftAt {x : V} (hx : x < nR₀) (h1 : dagR c₀ d₀ (dagOffR nT₀ nF) x 1 = 0)
+    (h2 : dagR c₀ d₀ (dagOffR nT₀ nF) x 2 = t0) :
+    RwShiftAt c₀ d₀ (dagOffF nT₀) (dagOffR nT₀ nF) c d (dagOffR (N + nT₀) nF) N
+      (N * (nF + 1)) x
+```
+
+```lean
+lemma rwLeaf {x : V} (hx : x < nR₀) (h1 : dagR c₀ d₀ (dagOffR nT₀ nF) x 1 = 0)
+    (h2 : dagR c₀ d₀ (dagOffR nT₀ nF) x 2 = t0) (hif : dagR c₀ d₀ (dagOffR nT₀ nF) x 0 = 0)
+    (ht3 : dagT c₀ d₀ (dagR c₀ d₀ (dagOffR nT₀ nF) x 4) 0 = 3) :
+    RwRecOkV c d (N + nT₀) nF (dagOffF (N + nT₀)) (dagOffR (N + nT₀) nF) (N * (nF + 1) + x)
+```
+
+```lean
+lemma rwKept {x : V} (hx : x < nR₀) (h1 : dagR c₀ d₀ (dagOffR nT₀ nF) x 1 = 0)
+    (h2 : dagR c₀ d₀ (dagOffR nT₀ nF) x 2 = t0) :
+    RwRecOkV c d (N + nT₀) nF (dagOffF (N + nT₀)) (dagOffR (N + nT₀) nF) (N * (nF + 1) + x)
+```
+
+```lean
+/-- Every rewrite record is valid. -/
+theorem rwOk {e : V} (he : e < N * (nF + 1) + nR₀) :
+    RwRecOkV c d (N + nT₀) nF (dagOffF (N + nT₀)) (dagOffR (N + nT₀) nF) e
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Atoms.lean`
+
+```lean
+/-- The index of the bound of a power. -/
+def plPow (j : ℕ) : ℕ → ℕ
+  | 0 => 1
+  | m + 1 => plPow j m * j + plPow j m + j
+```
+
+```lean
+lemma PL.pow {L a : V} {j : ℕ} (hL : 1 ≤ L) (h : PL L a j) : ∀ m : ℕ, PL L (a ^ m) (plPow j m)
+  | 0 => by
+    show PL L (a ^ 0) 1
+    simpa using PL.nat hL 1
+  | m + 1 => by rw [pow_succ]; exact PL.mul hL (PL.pow hL h m) h
+```
+
+```lean
+/-- A bound in `M`, where `M` is bounded in `L`. -/
+lemma PL.comp {L M a : V} {j k : ℕ} (hL : 1 ≤ L) (hM : PL L M j) (h : PL M a k) :
+    PL L a (k * plPow j k + k + plPow j k)
+```
+
+```lean
+lemma PL.succ {L : V} (hL : 1 ≤ L) : PL L (L + 1) (1 + 1)
+```
+
+```lean
+lemma PL.one {L : V} (hL : 1 ≤ L) : PL L (1 : V) 1
+```
+
+```lean
+lemma PL.rfl' (L : V) (k : ℕ) : PL L ((k : V) * L ^ k) k
+```
+
+```lean
+lemma termIs_bvar' {n : ℕ} {E : Fin n → V} {x : Fin n} {a : V} (h : E x = a) : TermIs #x E a
+```
+
+```lean
+/-- `#0 = #1`. -/
+def eqF2 : SmallD0 2
+```
+
+```lean
+/-- `#0 ≠ #1`. -/
+def neqF2 : SmallD0 2
+```
+
+```lean
+/-- `#0 < #1`. -/
+def ltF2 : SmallD0 2
+```
+
+```lean
+/-- `#0 ≮ #1`. -/
+def nltF2 : SmallD0 2
+```
+
+```lean
+theorem box_add_M : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y M : V),
+    1 ≤ M → ‖x‖ ≤ M → ‖y‖ ≤ M → BoxCoreV true ((k : V) * M ^ k) (sb addEq ![x, y, x + y])
+```
+
+```lean
+theorem box_mul_M : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y M : V),
+    1 ≤ M → ‖x‖ ≤ M → ‖y‖ ≤ M → BoxCoreV true ((k : V) * M ^ k) (sb mulEq ![x, y, x * y])
+```
+
+```lean
+theorem box_succ_M : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (y M : V),
+    1 ≤ M → ‖y‖ ≤ M → BoxCoreV true ((k : V) * M ^ k) (sb succEq ![y, y + 1])
+```
+
+```lean
+theorem box_refl_num : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x M : V),
+    1 ≤ M → ‖x‖ ≤ M → BoxCoreV true ((k : V) * M ^ k) (sb eqF2 ![x, x])
+```
+
+```lean
+theorem box_lt_num : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y M : V),
+    1 ≤ M → ‖x‖ ≤ M → ‖y‖ ≤ M → x < y → BoxCoreV true ((k : V) * M ^ k) (sb ltF2 ![x, y])
+```
+
+```lean
+theorem box_neq_num : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y M : V),
+    1 ≤ M → ‖x‖ ≤ M → ‖y‖ ≤ M → x ≠ y → BoxCoreV true ((k : V) * M ^ k) (sb neqF2 ![x, y])
+```
+
+```lean
+theorem box_nlt_num : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y M : V),
+    1 ≤ M → ‖x‖ ≤ M → ‖y‖ ≤ M → ¬x < y → BoxCoreV true ((k : V) * M ^ k) (sb nltF2 ![x, y])
+```
+
+```lean
+/-- `t = #0`, in the variables of `t` behind a new one. -/
+def evalEq {n : ℕ} (t : ArithTerm n) : SmallD0 (n + 1)
+```
+
+```lean
+omit [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] in
+```
+
+```lean
+lemma eval_evalEq_subst {n m : ℕ} (t : ArithTerm n) (a : ArithTerm m) (w : Fin n → ArithTerm m)
+    (e : Fin m → V) :
+    V ⊧/e ((evalEq t).subst (a :> w)).toForm ↔ t.valb (fun i => (w i).valb e) = a.valb e
+```
+
+```lean
+lemma nat_mul_le {d D : ℕ} (h : d ≤ D) (L : V) : (d : V) * L ≤ (D : V) * L
+```
+
+```lean
+/-- The value of a term has length linear in the lengths of its arguments. -/
+theorem valb_len {n : ℕ} (t : ArithTerm n) :
+    ∃ d : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → ‖t.valb e‖ ≤ (d : V) * L
+```
+
+```lean
+/-- A binary operation applied to two evaluated terms. -/
+theorem box_op_of {n : ℕ} (t₁ t₂ t : ArithTerm n) (opF : SmallD0 3)
+    (hop : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (c : V),
+      V ⊧/![t₁.valb e, t₂.valb e, c] opF.toForm → t.valb e = c) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V)
+      (z M a₁ a₂ a₃ : V), (∀ i, ‖e i‖ ≤ M) → ‖t₁.valb e‖ ≤ M → ‖t₂.valb e‖ ≤ M → ‖z‖ ≤ M →
+      BoxCoreV true a₁ (sb (evalEq t₁) (t₁.valb e :> e)) →
+      BoxCoreV true a₂ (sb (evalEq t₂) (t₂.valb e :> e)) →
+      BoxCoreV true a₃ (sb opF ![t₁.valb e, t₂.valb e, z]) →
+      BoxCoreV true ((c : V) * (M + 1) + (a₁ + a₂ + a₃)) (sb (evalEq t) (z :> e))
+```
+
+```lean
+/-- A binary relation between two evaluated terms. -/
+theorem box_rel_of {n : ℕ} (t u : ArithTerm n) (relF : SmallD0 2) (φ : SmallD0 n)
+    (hrel : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V),
+      V ⊧/![t.valb e, u.valb e] relF.toForm → V ⊧/e φ.toForm) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V)
+      (M a₁ a₂ a₃ : V), (∀ i, ‖e i‖ ≤ M) → ‖t.valb e‖ ≤ M → ‖u.valb e‖ ≤ M →
+      BoxCoreV true a₁ (sb (evalEq t) (t.valb e :> e)) →
+      BoxCoreV true a₂ (sb (evalEq u) (u.valb e :> e)) →
+      BoxCoreV true a₃ (sb relF ![t.valb e, u.valb e]) →
+      BoxCoreV true ((c : V) * (M + 1) + (a₁ + a₂ + a₃)) (sb φ e)
+```
+
+```lean
+lemma bShift_tZero {n : ℕ} : Rew.bShift (tZero : ArithTerm n) = tZero
+```
+
+```lean
+lemma bShift_tOne {n : ℕ} : Rew.bShift (tOne : ArithTerm n) = tOne
+```
+
+```lean
+theorem box_term_bvar {n : ℕ} (x : Fin n) :
+    ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) →
+      BoxCoreV true ((k : V) * L ^ k)
+        (sb (evalEq (#x : ArithTerm n)) ((#x : ArithTerm n).valb e :> e))
+```
+
+```lean
+theorem box_term_zero {n : ℕ} :
+    ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) →
+      BoxCoreV true ((k : V) * L ^ k)
+        (sb (evalEq (tZero : ArithTerm n)) ((tZero : ArithTerm n).valb e :> e))
+```
+
+```lean
+theorem box_term_one {n : ℕ} :
+    ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) →
+      BoxCoreV true ((k : V) * L ^ k)
+        (sb (evalEq (tOne : ArithTerm n)) ((tOne : ArithTerm n).valb e :> e))
+```
+
+```lean
+theorem box_term_add {n : ℕ} (t₁ t₂ : ArithTerm n)
+    (h₁ : ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → BoxCoreV true ((k : V) * L ^ k) (sb (evalEq t₁) (t₁.valb e :> e)))
+    (h₂ : ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → BoxCoreV true ((k : V) * L ^ k) (sb (evalEq t₂) (t₂.valb e :> e))) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) →
+      BoxCoreV true ((k : V) * L ^ k) (sb (evalEq (tAdd t₁ t₂)) ((tAdd t₁ t₂).valb e :> e))
+```
+
+```lean
+theorem box_term_mul {n : ℕ} (t₁ t₂ : ArithTerm n)
+    (h₁ : ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → BoxCoreV true ((k : V) * L ^ k) (sb (evalEq t₁) (t₁.valb e :> e)))
+    (h₂ : ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → BoxCoreV true ((k : V) * L ^ k) (sb (evalEq t₂) (t₂.valb e :> e))) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) →
+      BoxCoreV true ((k : V) * L ^ k) (sb (evalEq (tMul t₁ t₂)) ((tMul t₁ t₂).valb e :> e))
+```
+
+```lean
+/-- Every term at numerals is, provably at a polynomial length, the numeral of its value. -/
+theorem box_term {n : ℕ} (t : ArithTerm n) :
+    ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) →
+      BoxCoreV true ((k : V) * L ^ k) (sb (evalEq t) (t.valb e :> e))
+```
+
+```lean
+/-- A relation between two terms that holds of their values, from the relation on numerals. -/
+theorem box_atom_of {n : ℕ} (t u : ArithTerm n) (relF : SmallD0 2) (φ : SmallD0 n)
+    (R : ∀ (V : Type u) [ORingStructure V], V → V → Prop)
+    (hrel : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V),
+      V ⊧/![t.valb e, u.valb e] relF.toForm → V ⊧/e φ.toForm)
+    (hnum : ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y M : V),
+      1 ≤ M → ‖x‖ ≤ M → ‖y‖ ≤ M → R V x y → BoxCoreV true ((k : V) * M ^ k) (sb relF ![x, y])) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → R V (t.valb e) (u.valb e) →
+      BoxCoreV true ((k : V) * L ^ k) (sb φ e)
+```
+
+```lean
+/-- A true equation between terms at numerals. -/
+theorem box_atom_eq {n : ℕ} (t u : ArithTerm n) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → t.valb e = u.valb e →
+      BoxCoreV true ((k : V) * L ^ k) (sb (.eq t u) e)
+```
+
+```lean
+/-- A true inequation between terms at numerals. -/
+theorem box_atom_neq {n : ℕ} (t u : ArithTerm n) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → t.valb e ≠ u.valb e →
+      BoxCoreV true ((k : V) * L ^ k) (sb (.neq t u) e)
+```
+
+```lean
+/-- A true strict inequality between terms at numerals. -/
+theorem box_atom_lt {n : ℕ} (t u : ArithTerm n) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → t.valb e < u.valb e →
+      BoxCoreV true ((k : V) * L ^ k) (sb (.lt t u) e)
+```
+
+```lean
+/-- A true negated strict inequality between terms at numerals. -/
+theorem box_atom_nlt {n : ℕ} (t u : ArithTerm n) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin n → V) (L : V),
+      1 ≤ L → (∀ i, ‖e i‖ ≤ L) → ¬t.valb e < u.valb e →
+      BoxCoreV true ((k : V) * L ^ k) (sb (.nlt t u) e)
+```
+
+```lean
+/-- The bound `k * L ^ k` at `L = ‖W‖ + 1`, in the form of the compilation theorem. -/
+lemma compile_shape {k : ℕ} {B W x : V} (h : BoxCoreV true ((k : V) * (‖W‖ + 1) ^ k) x) :
+    BoxCoreV true ((k : V) * (B + 1) * (‖W‖ + 1) ^ k) x
+```
+
+```lean
+/-- **Atomic compilation.** A true equation between terms at numerals has, in every model of
+`𝗜𝚺₁`, a rank-bounded proof of length polynomial in the bit length of a bound on the numbers. -/
+theorem compile_atom_eq {n : ℕ} (t u : ArithTerm n) :
+    ∃ C D : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (B W : V) (e : Fin n → V),
+      (∀ i : Fin n, e i ≤ W) → (SmallD0.eq t u).EvalBounded B W e →
+      BoxCoreV true ((C : V) * (B + 1) * (‖W‖ + 1) ^ D)
+        (substBnumVecV (SmallD0.eq t u).toForm e)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Bands.lean`
+
+```lean
+lemma listFn_ge (l : List V) (s i : V) (h : s + (l.length : V) ≤ i) : listFn l s i = 0
+```
+
+```lean
+/-- The function of a record index `x` and a field index `k` whose field `s + j` is `l[j] x`. -/
+noncomputable def fnTab : List (V → V) → V → V → V → V
+  | [], _, _, _ => 0
+  | f :: l, s, x, k => if k < s + 1 then f x else fnTab l (s + 1) x k
+```
+
+```lean
+lemma fnTab_eq (l : List (V → V)) (s x k : V) :
+    fnTab l s x k = listFn (l.map (fun f => f x)) s k
+```
+
+```lean
+lemma fnTab_get (l : List (V → V)) (x : V) (k : ℕ) (f : V → V) (hk : l[k]? = some f) :
+    fnTab l 0 x (k : V) = f x
+```
+
+```lean
+lemma fnTab_get' {l : List (V → V)} {T : V → V → V} (hT : T = fnTab l 0) (x : V) (k : ℕ)
+    {f : V → V} (hk : l[k]? = some f) : T x (k : V) = f x
+```
+
+```lean
+lemma fnTab_getN {l : List (V → V)} {T : V → V → V} (hT : T = fnTab l 0) (x : V) (k : ℕ)
+    (kv : V) (hkv : (k : V) = kv) {f : V → V} (hk : l[k]? = some f) : T x kv = f x
+```
+
+```lean
+lemma fnTab_def_nil (s : V) : 𝚺ᴬ₁-Function₂ (fnTab ([] : List (V → V)) s)
+```
+
+```lean
+lemma fnTab_def_cons {f : V → V} {l : List (V → V)} (hf : 𝚺ᴬ₁-Function₁ f)
+    (hl : ∀ s : V, 𝚺ᴬ₁-Function₂ (fnTab l s)) (s : V) : 𝚺ᴬ₁-Function₂ (fnTab (f :: l) s)
+```
+
+```lean
+lemma def_comp {f g : V → V} (hf : 𝚺ᴬ₁-Function₁ f) (hg : 𝚺ᴬ₁-Function₁ g) :
+    𝚺ᴬ₁-Function₁ (fun x : V => f (g x))
+```
+
+```lean
+lemma def_add {f g : V → V} (hf : 𝚺ᴬ₁-Function₁ f) (hg : 𝚺ᴬ₁-Function₁ g) :
+    𝚺ᴬ₁-Function₁ (fun x : V => f x + g x)
+```
+
+```lean
+lemma def_addc (a : V) {f : V → V} (hf : 𝚺ᴬ₁-Function₁ f) :
+    𝚺ᴬ₁-Function₁ (fun x : V => a + f x)
+```
+
+```lean
+lemma def_mulc (a : V) {f : V → V} (hf : 𝚺ᴬ₁-Function₁ f) :
+    𝚺ᴬ₁-Function₁ (fun x : V => a * f x)
+```
+
+```lean
+omit [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] in
+```
+
+```lean
+lemma def_const (a : V) : 𝚺ᴬ₁-Function₁ (fun _ : V => a)
+```
+
+```lean
+omit [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] in
+```
+
+```lean
+lemma def_id : 𝚺ᴬ₁-Function₁ (fun x : V => x)
+```
+
+```lean
+lemma def_sub (N : V) : 𝚺ᴬ₁-Function₁ (fun x : V => x - N)
+```
+
+```lean
+lemma def_div (N : V) : 𝚺ᴬ₁-Function₁ (fun x : V => x / N)
+```
+
+```lean
+lemma def_mod (N : V) : 𝚺ᴬ₁-Function₁ (fun x : V => x % N)
+```
+
+```lean
+lemma def_dagT (c d k : V) : 𝚺ᴬ₁-Function₁ (fun i : V => dagT c d i k)
+```
+
+```lean
+lemma def_dagF (c d off k : V) : 𝚺ᴬ₁-Function₁ (fun i : V => dagF c d off i k)
+```
+
+```lean
+lemma def_dagR (c d off k : V) : 𝚺ᴬ₁-Function₁ (fun i : V => dagR c d off i k)
+```
+
+```lean
+lemma def_pbF (cb db k : V) : 𝚺ᴬ₁-Function₁ (fun j : V => pbF cb db j k)
+```
+
+```lean
+/-- Field `k` of term record `i`: a bank record, or a skeleton record with its arguments moved by
+`sh`, or the top record of a numeral in place of a free-variable leaf. -/
+noncomputable def tBand (cN dN c₀ d₀ N : V) (tops : List V) (sh k i : V) : V
+```
+
+```lean
+lemma tBand_definable (cN dN c₀ d₀ N : V) (tops : List V) (sh k : V) :
+    𝚺ᴬ₁-Function₁ (tBand cN dN c₀ d₀ N tops sh k)
+```
+
+```lean
+/-- The term band. -/
+noncomputable def allT (cN dN c₀ d₀ N : V) (tops : List V) : V → V → V
+```
+
+```lean
+lemma allT_definable (cN dN c₀ d₀ N : V) (tops : List V) :
+    𝚺ᴬ₁-Function₂ (allT cN dN c₀ d₀ N tops)
+```
+
+```lean
+lemma allT_val (i : V) :
+    allT cN dN c₀ d₀ N tops i 0 = tBand cN dN c₀ d₀ N tops 0 0 i ∧
+    allT cN dN c₀ d₀ N tops i 1 = tBand cN dN c₀ d₀ N tops N 1 i ∧
+    allT cN dN c₀ d₀ N tops i 2 = tBand cN dN c₀ d₀ N tops N 2 i ∧
+    allT cN dN c₀ d₀ N tops i 3 = tBand cN dN c₀ d₀ N tops 0 3 i ∧
+    allT cN dN c₀ d₀ N tops i 4 = tBand cN dN c₀ d₀ N tops 0 4 i
+```
+
+```lean
+lemma tBand_bank {sh k i : V} (h : i < N) :
+    tBand cN dN c₀ d₀ N tops sh k i = dagT cN dN i k
+```
+
+```lean
+lemma tBand_skel (sh k j : V) :
+    tBand cN dN c₀ d₀ N tops sh k (N + j) =
+      if dagT c₀ d₀ j 0 < 3 then dagT c₀ d₀ j k
+      else if dagT c₀ d₀ j 0 < 4 then dagT cN dN (listFn tops 0 (dagT c₀ d₀ j 1)) k
+      else sh + dagT c₀ d₀ j k
+```
+
+```lean
+/-- Bank records. -/
+theorem allT_bank {i : V} (hi : i < N) :
+    ∀ k < 5, allT cN dN c₀ d₀ N tops i k = dagT cN dN i k
+```
+
+```lean
+/-- Skeleton records `0`, `1` and bound variables are copied. -/
+theorem allT_low {j : V} (h : dagT c₀ d₀ j 0 < 3) :
+    ∀ k < 5, allT cN dN c₀ d₀ N tops (N + j) k = dagT c₀ d₀ j k
+```
+
+```lean
+/-- A free-variable leaf is the top record of its numeral. -/
+theorem allT_leaf {j : V} (h : dagT c₀ d₀ j 0 = 3) :
+    ∀ k < 5, allT cN dN c₀ d₀ N tops (N + j) k =
+      dagT cN dN (listFn tops 0 (dagT c₀ d₀ j 1)) k
+```
+
+```lean
+/-- Sums and products have their arguments moved by `N`. -/
+theorem allT_bin {j : V} (h : 4 ≤ dagT c₀ d₀ j 0) :
+    allT cN dN c₀ d₀ N tops (N + j) 0 = dagT c₀ d₀ j 0 ∧
+    allT cN dN c₀ d₀ N tops (N + j) 1 = N + dagT c₀ d₀ j 1 ∧
+    allT cN dN c₀ d₀ N tops (N + j) 2 = N + dagT c₀ d₀ j 2 ∧
+    allT cN dN c₀ d₀ N tops (N + j) 3 = dagT c₀ d₀ j 3 ∧
+    allT cN dN c₀ d₀ N tops (N + j) 4 = dagT c₀ d₀ j 4
+```
+
+```lean
+/-- Argument `k` of formula record `i`, moved by `sh` if the record is an atom. -/
+noncomputable def fBand (c₀ d₀ offF₀ sh k i : V) : V
+```
+
+```lean
+lemma fBand_definable (c₀ d₀ offF₀ sh k : V) : 𝚺ᴬ₁-Function₁ (fBand c₀ d₀ offF₀ sh k)
+```
+
+```lean
+/-- The formula band. -/
+noncomputable def allF (c₀ d₀ offF₀ N : V) : V → V → V
+```
+
+```lean
+lemma allF_definable (c₀ d₀ offF₀ N : V) : 𝚺ᴬ₁-Function₂ (allF c₀ d₀ offF₀ N)
+```
+
+```lean
+theorem allF_fix (i : V) :
+    allF c₀ d₀ offF₀ N i 0 = dagF c₀ d₀ offF₀ i 0 ∧ allF c₀ d₀ offF₀ N i 3 = dagF c₀ d₀ offF₀ i 3 ∧
+    allF c₀ d₀ offF₀ N i 4 = dagF c₀ d₀ offF₀ i 4 ∧ allF c₀ d₀ offF₀ N i 5 = dagF c₀ d₀ offF₀ i 5 ∧
+    allF c₀ d₀ offF₀ N i 6 = dagF c₀ d₀ offF₀ i 6
+```
+
+```lean
+lemma allF_arg (i : V) :
+    allF c₀ d₀ offF₀ N i 1 = fBand c₀ d₀ offF₀ N 1 i ∧
+    allF c₀ d₀ offF₀ N i 2 = fBand c₀ d₀ offF₀ N 2 i
+```
+
+```lean
+theorem allF_atom {i : V} (h2 : 2 ≤ dagF c₀ d₀ offF₀ i 0) (h6 : dagF c₀ d₀ offF₀ i 0 < 6) :
+    allF c₀ d₀ offF₀ N i 1 = N + dagF c₀ d₀ offF₀ i 1 ∧
+    allF c₀ d₀ offF₀ N i 2 = N + dagF c₀ d₀ offF₀ i 2
+```
+
+```lean
+theorem allF_other {i : V} (h : dagF c₀ d₀ offF₀ i 0 < 2 ∨ 6 ≤ dagF c₀ d₀ offF₀ i 0) :
+    allF c₀ d₀ offF₀ N i 1 = dagF c₀ d₀ offF₀ i 1 ∧
+    allF c₀ d₀ offF₀ N i 2 = dagF c₀ d₀ offF₀ i 2
+```
+
+```lean
+/-- A field of the rewrite band: `front` on the identity records, `kept` on a skeleton record of
+kind `0` with instantiation term `t0`, and `dummy` on any other skeleton record. -/
+noncomputable def rWrap (c₀ d₀ offR₀ Rf t0 dummy : V) (front kept : V → V) (e : V) : V
+```
+
+```lean
+lemma rWrap_definable (c₀ d₀ offR₀ Rf t0 dummy : V) {front kept : V → V}
+    (hf : 𝚺ᴬ₁-Function₁ front) (hk : 𝚺ᴬ₁-Function₁ kept) :
+    𝚺ᴬ₁-Function₁ (rWrap c₀ d₀ offR₀ Rf t0 dummy front kept)
+```
+
+```lean
+lemma rWrap_front {e : V} (h : e < Rf) :
+    rWrap c₀ d₀ offR₀ Rf t0 dummy front kept e = front e
+```
+
+```lean
+lemma rWrap_kept {x : V} (h1 : dagR c₀ d₀ offR₀ x 1 = 0) (h2 : dagR c₀ d₀ offR₀ x 2 = t0) :
+    rWrap c₀ d₀ offR₀ Rf t0 dummy front kept (Rf + x) = kept x
+```
+
+```lean
+lemma rWrap_dummy {x : V} (h : dagR c₀ d₀ offR₀ x 1 ≠ 0 ∨ dagR c₀ d₀ offR₀ x 2 ≠ t0) :
+    rWrap c₀ d₀ offR₀ Rf t0 dummy front kept (Rf + x) = dummy
+```
+
+```lean
+/-- The child pointer of an identity rewrite record at depth `dp` for the bank record `b`. -/
+noncomputable def numC (cN dN N dp b kk : V) : V
+```
+
+```lean
+/-- Source or destination of a kept rewrite record: moved by `N` for a term rewrite. -/
+noncomputable def keptSD (c₀ d₀ offR₀ N k x : V) : V
+```
+
+```lean
+/-- Child pointer `k` of a kept rewrite record. -/
+noncomputable def keptC (cN dN c₀ d₀ offF₀ offR₀ N Rf : V) (tops : List V) (k kk hi x : V) : V
+```
+
+```lean
+lemma numC_front_definable (cN dN N kk : V) :
+    𝚺ᴬ₁-Function₁ (fun e : V => numC cN dN N (e / N) (e % N) kk)
+```
+
+```lean
+lemma keptSD_definable (c₀ d₀ offR₀ N k : V) : 𝚺ᴬ₁-Function₁ (keptSD c₀ d₀ offR₀ N k)
+```
+
+```lean
+lemma keptC_definable (cN dN c₀ d₀ offF₀ offR₀ N Rf : V) (tops : List V) (k kk hi : V) :
+    𝚺ᴬ₁-Function₁ (keptC cN dN c₀ d₀ offF₀ offR₀ N Rf tops k kk hi)
+```
+
+```lean
+/-- The rewrite band. -/
+noncomputable def allR (cN dN c₀ d₀ offF₀ offR₀ N Rf t0 : V) (tops : List V) : V → V → V
+```
+
+```lean
+lemma allR_definable (cN dN c₀ d₀ offF₀ offR₀ N Rf t0 : V) (tops : List V) :
+    𝚺ᴬ₁-Function₂ (allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops)
+```
+
+```lean
+lemma allR_val (e : V) :
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 0 =
+      rWrap c₀ d₀ offR₀ Rf t0 0 (fun _ => 0) (fun x => dagR c₀ d₀ offR₀ x 0) e ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 1 =
+      rWrap c₀ d₀ offR₀ Rf t0 0 (fun _ => 0) (fun _ => 0) e ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 2 =
+      rWrap c₀ d₀ offR₀ Rf t0 (N + t0) (fun _ => N + t0) (fun _ => N + t0) e ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 3 =
+      rWrap c₀ d₀ offR₀ Rf t0 0 (fun e => e / N) (fun x => dagR c₀ d₀ offR₀ x 3) e ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 4 =
+      rWrap c₀ d₀ offR₀ Rf t0 0 (fun e => e % N) (keptSD c₀ d₀ offR₀ N 4) e ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 5 =
+      rWrap c₀ d₀ offR₀ Rf t0 0 (fun e => e % N) (keptSD c₀ d₀ offR₀ N 5) e ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 6 =
+      rWrap c₀ d₀ offR₀ Rf t0 0 (fun e => numC cN dN N (e / N) (e % N) 1)
+        (keptC cN dN c₀ d₀ offF₀ offR₀ N Rf tops 6 1 10) e ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 7 =
+      rWrap c₀ d₀ offR₀ Rf t0 0 (fun e => numC cN dN N (e / N) (e % N) 2)
+        (keptC cN dN c₀ d₀ offF₀ offR₀ N Rf tops 7 2 8) e
+```
+
+```lean
+/-- The identity records. -/
+theorem allR_front {e : V} (he : e < Rf) :
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 0 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 1 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 2 = N + t0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 3 = e / N ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 4 = e % N ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 5 = e % N ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 6 = numC cN dN N (e / N) (e % N) 1 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops e 7 = numC cN dN N (e / N) (e % N) 2
+```
+
+```lean
+/-- A skeleton record that is not an instantiation by `t0` is replaced by a fixed record. -/
+theorem allR_dummy {x : V} (h : dagR c₀ d₀ offR₀ x 1 ≠ 0 ∨ dagR c₀ d₀ offR₀ x 2 ≠ t0) :
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 0 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 1 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 2 = N + t0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 3 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 4 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 5 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 6 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 7 = 0
+```
+
+```lean
+/-- A skeleton record that is an instantiation by `t0`. -/
+theorem allR_kept {x : V} (h1 : dagR c₀ d₀ offR₀ x 1 = 0) (h2 : dagR c₀ d₀ offR₀ x 2 = t0) :
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 0 = dagR c₀ d₀ offR₀ x 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 1 = 0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 2 = N + t0 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 3 = dagR c₀ d₀ offR₀ x 3 ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 4 = keptSD c₀ d₀ offR₀ N 4 x ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 5 = keptSD c₀ d₀ offR₀ N 5 x ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 6 =
+      keptC cN dN c₀ d₀ offF₀ offR₀ N Rf tops 6 1 10 x ∧
+    allR cN dN c₀ d₀ offF₀ offR₀ N Rf t0 tops (Rf + x) 7 =
+      keptC cN dN c₀ d₀ offF₀ offR₀ N Rf tops 7 2 8 x
+```
+
+```lean
+/-- The step band: one instantiation step for the formula `iImp` with rewrite record `a1`. -/
+noncomputable def allS (iImp a1 : V) : V → V → V
+```
+
+```lean
+lemma allS_definable (iImp a1 : V) : 𝚺ᴬ₁-Function₂ (allS iImp a1)
+```
+
+```lean
+theorem allS_val (iImp a1 i : V) :
+    allS iImp a1 i 0 = iImp ∧ allS iImp a1 i 1 = 4 ∧ allS iImp a1 i 2 = a1 ∧
+    allS iImp a1 i 3 = 0 ∧ allS iImp a1 i 4 = 0 ∧ allS iImp a1 i 5 = 0
+```
+
+```lean
+/-- The parse band: a block read with absolute end positions. -/
+noncomputable def allP (cb db : V) : V → V → V
+```
+
+```lean
+lemma allP_definable (cb db : V) : 𝚺ᴬ₁-Function₂ (allP cb db)
+```
+
+```lean
+theorem allP_val (cb db j : V) :
+    allP cb db j 0 = pbF cb db j 0 ∧ allP cb db j 1 = j + pbF cb db j 1 ∧
+    allP cb db j 2 = pbF cb db j 2 ∧ allP cb db j 3 = pbF cb db j 3
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Block.lean`
+
+```lean
+/-- A function defined by cases on a comparison of two definable functions. -/
+lemma definable_ite_lt' {a b f g : V → V} (ha : 𝚺ᴬ₁-Function₁ a) (hb : 𝚺ᴬ₁-Function₁ b)
+    (hf : 𝚺ᴬ₁-Function₁ f) (hg : 𝚺ᴬ₁-Function₁ g) :
+    𝚺ᴬ₁-Function₁ (fun x : V => if a x < b x then f x else g x)
+```
+
+```lean
+/-- Field `k` (token, length, record, formula flag) of entry `x` of a parse block. -/
+noncomputable def pbF (cb db x k : V) : V
+```
+
+```lean
+/-- A one-token entry: `0`, `1`, the bound variable `#0`, `⊤` or `⊥`. -/
+def LeafOk (tok node isF : V) : Prop
+```
+
+```lean
+/-- An entry with one subexpression: a bound variable `#(k + 1)` or a quantifier. -/
+def UnOk (tok node isF n1 f1 : V) : Prop
+```
+
+```lean
+/-- An entry with two subexpressions: a sum, a product, an atom or a connective. -/
+def BinOk (tok node isF n1 f1 n2 f2 : V) : Prop
+```
+
+```lean
+/-- Entry `x` of a parse block of length `L` is correct. -/
+def PRecOkV (cb db L x : V) : Prop
+```
+
+```lean
+/-- A parse block of length `L` for the record `node`, with a Horner array `(ch, dh)` over its
+tokens whose first entry is `code`. -/
+def PBlockV (cb db ch dh L code node isF : V) : Prop
+```
+
+```lean
+/-- A block entry stays correct when the block is moved by `s` inside a longer block. -/
+lemma PRecOkV.shift {cb db L cb' db' L' s y : V} (h : PRecOkV tF fF nT nF cb db L y)
+    (hB : ∀ z < L, ∀ k < 4, pbF cb' db' (s + z) k = pbF cb db z k)
+    (hL : s + L ≤ L') (hy : y < L) : PRecOkV tF fF nT nF cb' db' L' (s + y)
+```
+
+```lean
+/-- Tokens of a parse block lie in `1 … 16`. -/
+lemma PRecOkV.tok_le {cb db L x : V} (h : PRecOkV tF fF nT nF cb db L x) :
+    1 ≤ pbF cb db x 0 ∧ pbF cb db x 0 ≤ 16
+```
+
+```lean
+lemma lt_one_cases {x : V} (h : x < 1) : x = 0
+```
+
+```lean
+lemma exp_five_mul_succ' (k : V) : Exp.exp (5 * (k + 1)) = 32 * Exp.exp (5 * k)
+```
+
+```lean
+/-- The block of a one-token expression. -/
+lemma PBlockV.leaf {tok node isF : V} (h : LeafOk tF fF nT nF tok node isF) :
+    ∃ cb db ch dh : V, PBlockV tF fF nT nF cb db ch dh 1 tok node isF
+```
+
+```lean
+/-- The block of an expression with one subexpression. -/
+lemma PBlockV.unary {tok node isF cb1 db1 ch1 dh1 L1 code1 n1 f1 : V}
+    (hb : PBlockV tF fF nT nF cb1 db1 ch1 dh1 L1 code1 n1 f1)
+    (h : UnOk tF fF nT nF tok node isF n1 f1) :
+    ∃ cb db ch dh : V, PBlockV tF fF nT nF cb db ch dh (1 + L1) (tok + 32 * code1) node isF
+```
+
+```lean
+/-- The block of an expression with two subexpressions. -/
+lemma PBlockV.binary {tok node isF cb1 db1 ch1 dh1 L1 code1 n1 f1 cb2 db2 ch2 dh2 L2 code2 n2 f2 : V}
+    (hb1 : PBlockV tF fF nT nF cb1 db1 ch1 dh1 L1 code1 n1 f1)
+    (hb2 : PBlockV tF fF nT nF cb2 db2 ch2 dh2 L2 code2 n2 f2)
+    (h : BinOk tF fF nT nF tok node isF n1 f1 n2 f2) :
+    ∃ cb db ch dh : V, PBlockV tF fF nT nF cb db ch dh (1 + L1 + L2)
+      (tok + 32 * (code1 + Exp.exp (5 * L1) * code2)) node isF
+```
+
+```lean
+/-- The parse block of a numeral of the bank, with the record `p` (a copy of the numeral's top
+record) in place of the top record. -/
+lemma PBlockV.ofNum {tF fF : V → V → V} {nT nF c d nB cb db ch dh L code p : V}
+    (hb : NumBlockV c d nB cb db ch dh L code)
+    (hT : ∀ i < nB, ∀ k < 3, tF i k = dagT c d i k) (hnB : nB ≤ nT) (hp : p < nT)
+    (hpk : ∀ k < 3, tF p k = tF (blkF cb db 0 2) k) :
+    ∃ cb' db' : V, PBlockV tF fF nT nF cb' db' ch dh L code p 0
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/BnumCode.lean`
+
+```lean
+/-- Primitive-recursive blueprint computing the bottom-up binary-numeral state
+`⟪cur, ⟪⟪preCode, preLen⟫, ⟪prePow, ⟪sufCode, sufLen⟫⟫⟫⟫` starting from `n`.
+Maintains the invariant:
+* `bnumCode(n) = preCode + prePow * (bnumCode(cur) + 32^(bnumLen(cur)) * sufCode)`
+* `bnumLen(n) = preLen + bnumLen(cur) + sufLen`
+* `prePow = 32^preLen = 2^(5 * preLen)`. -/
+def bnumState.blueprint : PR.Blueprint 1 where
+  zero
+```
+
+```lean
+noncomputable def bnumState.construction : PR.Construction V bnumState.blueprint where
+  zero
+```
+
+```lean
+/-- Bottom-up binary-numeral state after `k` halving steps starting from `n`. -/
+noncomputable def bnumStateAux (k n : V) : V
+```
+
+```lean
+def bnumStateAuxDef : 𝚺ᴬ₁.Semisentence 3
+```
+
+```lean
+@[simp] lemma bnumStateAux_zero (n : V) :
+    bnumStateAux 0 n = ⟪n, ⟪⟪0, 0⟫, ⟪1, ⟪0, 0⟫⟫⟫⟫
+```
+
+```lean
+lemma bnumStateAux_succ (k n : V) :
+    bnumStateAux (k + 1) n =
+      if π₁ (bnumStateAux k n) < 2 then bnumStateAux k n
+      else if π₁ (bnumStateAux k n) % 2 = 0 then
+        ⟪π₁ (bnumStateAux k n) / 2,
+          ⟪⟪π₁ (π₁ (π₂ (bnumStateAux k n))) +
+              π₁ (π₂ (π₂ (bnumStateAux k n))) * (4 + 32 * (3 + 32 * (2 + 32 * 2))),
+            π₂ (π₁ (π₂ (bnumStateAux k n))) + 4⟫,
+           ⟪π₁ (π₂ (π₂ (bnumStateAux k n))) * (32 * 32 * 32 * 32),
+            ⟪π₁ (π₂ (π₂ (π₂ (bnumStateAux k n)))),
+             π₂ (π₂ (π₂ (π₂ (bnumStateAux k n))))⟫⟫⟫⟫
+      else
+        ⟪π₁ (bnumStateAux k n) / 2,
+          ⟪⟪π₁ (π₁ (π₂ (bnumStateAux k n))) +
+              π₁ (π₂ (π₂ (bnumStateAux k n))) *
+                (3 + 32 * (4 + 32 * (3 + 32 * (2 + 32 * 2)))),
+            π₂ (π₁ (π₂ (bnumStateAux k n))) + 5⟫,
+           ⟪π₁ (π₂ (π₂ (bnumStateAux k n))) * (32 * 32 * 32 * 32 * 32),
+            ⟪2 + 32 * π₁ (π₂ (π₂ (π₂ (bnumStateAux k n)))),
+             π₂ (π₂ (π₂ (π₂ (bnumStateAux k n)))) + 1⟫⟫⟫⟫
+```
+
+```lean
+/-- Internalized base-32 Polish Gödel number of `bnum n` inside any `V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁`. -/
+noncomputable def bnumCodeV (n : V) : V
+```
+
+```lean
+/-- Internalized token length of `bnum n` inside any `V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁`. -/
+noncomputable def bnumLenV (n : V) : V
+```
+
+```lean
+/-- Internalized base-32 length power `32^(bnumLenV n) = 2^(5 * bnumLenV n)` of `bnum n`. -/
+noncomputable def bnumPowV (n : V) : V
+```
+
+```lean
+@[simp] lemma bnumCodeV_zero : bnumCodeV (0 : V) = 1
+```
+
+```lean
+@[simp] lemma bnumLenV_zero : bnumLenV (0 : V) = 1
+```
+
+```lean
+@[simp] lemma bnumPowV_zero : bnumPowV (0 : V) = 32
+```
+
+```lean
+@[simp] lemma bnumCodeV_one : bnumCodeV (1 : V) = 2
+```
+
+```lean
+@[simp] lemma bnumLenV_one : bnumLenV (1 : V) = 1
+```
+
+```lean
+@[simp] lemma bnumPowV_one : bnumPowV (1 : V) = 32
+```
+
+```lean
+theorem bnumLenV_even {m : V} (hm : 0 < m) :
+    bnumLenV (2 * m) = 4 + bnumLenV m
+```
+
+```lean
+theorem bnumLenV_odd {m : V} (hm : 0 < m) :
+    bnumLenV (2 * m + 1) = 6 + bnumLenV m
+```
+
+```lean
+theorem bnumPowV_even {m : V} (hm : 0 < m) :
+    bnumPowV (2 * m) = (32 * 32 * 32 * 32) * bnumPowV m
+```
+
+```lean
+theorem bnumPowV_odd {m : V} (hm : 0 < m) :
+    bnumPowV (2 * m + 1) = (32 * 32 * 32 * 32 * 32 * 32) * bnumPowV m
+```
+
+```lean
+theorem bnumCodeV_even {m : V} (hm : 0 < m) :
+    bnumCodeV (2 * m) =
+      (4 + 32 * (3 + 32 * (2 + 32 * 2))) + (32 * 32 * 32 * 32) * bnumCodeV m
+```
+
+```lean
+theorem bnumCodeV_odd {m : V} (hm : 0 < m) :
+    bnumCodeV (2 * m + 1) =
+      (3 + 32 * (4 + 32 * (3 + 32 * (2 + 32 * 2)))) +
+      (32 * 32 * 32 * 32 * 32) * (bnumCodeV m + bnumPowV m * 2)
+```
+
+```lean
+theorem bnumLenV_le (n : V) : bnumLenV n ≤ 6 * ‖n‖ + 1
+```
+
+```lean
+theorem bnumCodeV_lt_bnumPowV (n : V) : bnumCodeV n < bnumPowV n
+```
+
+```lean
+theorem bnumCodeV_pos (n : V) : 0 < bnumCodeV n
+```
+
+```lean
+theorem base32DualV_bnumCodeV_and_pow (n : V) :
+    base32DualV (bnumCodeV n) = bnumCodeV n ∧ base32PowV (bnumCodeV n) = bnumPowV n
+```
+
+```lean
+theorem bnum_nat_all (n : ℕ) :
+    bnumCodeV (V := ℕ) n = termCode (bnum n) ∧
+    bnumLenV (V := ℕ) n = (toksOfTerm (bnum n)).length ∧
+    bnumPowV (V := ℕ) n = 32 ^ (toksOfTerm (bnum n)).length
+```
+
+```lean
+theorem bnumCodeV_nat (n : ℕ) : bnumCodeV (V := ℕ) n = termCode (bnum n)
+```
+
+```lean
+theorem bnumLenV_nat (n : ℕ) : bnumLenV (V := ℕ) n = (toksOfTerm (bnum n)).length
+```
+
+```lean
+theorem bnumPowV_nat (n : ℕ) : bnumPowV (V := ℕ) n = 32 ^ (toksOfTerm (bnum n)).length
+```
+
+```lean
+/-- Chunk representation of a semiformula's Polish token stream with parameter holes `Fin n`. -/
+inductive SubstChunk (n : ℕ) : Type
+  | const (tok : ℕ) : SubstChunk n
+  | param (i : Fin n) : SubstChunk n
+```
+
+```lean
+/-- Predicate asserting every constant token in a chunk lies in `[1, M]`. -/
+def ChunkOk (M : ℕ) {n : ℕ} : SubstChunk n → Prop
+  | .const k => 1 ≤ k ∧ k ≤ M
+  | .param _ => True
+```
+
+```lean
+lemma ChunkOk.mono {M₁ M₂ n : ℕ} (h : M₁ ≤ M₂) {c : SubstChunk n} (hc : ChunkOk M₁ c) :
+    ChunkOk M₂ c
+```
+
+```lean
+/-- Token chunks for a closed term at quantifier depth `d` with `n` outer parameter slots.
+Bound indices `< d` stay bound; indices in `[d, d + n)` become parameter holes `param (x - d)`. -/
+def chunksOfTerm (n d : ℕ) {k : ℕ} : ClosedSemiterm ℒₒᵣ k → List (SubstChunk n)
+  | #x =>
+    if x.val < d then (toksOfBvar x.val).map SubstChunk.const
+    else if h : x.val - d < n then [.param ⟨x.val - d, h⟩]
+    else (toksOfBvar x.val).map SubstChunk.const
+  | &x => Empty.elim x
+  | .func (arity := 0) .zero _ => [.const TOK_ZERO]
+  | .func (arity := 0) .one _ => [.const TOK_ONE]
+  | .func (arity := 2) .add v =>
+      .const TOK_ADD :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1))
+  | .func (arity := 2) .mul v =>
+      .const TOK_MUL :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1))
+```
+
+```lean
+/-- Token chunks for a semisentence at quantifier depth `d` with `n` outer parameter slots. -/
+def chunksOfForm (n : ℕ) : (d : ℕ) → {k : ℕ} → ArithmeticSemisentence k → List (SubstChunk n)
+  | _, _, ⊤ => [.const TOK_VERUM]
+  | _, _, ⊥ => [.const TOK_FALSUM]
+  | d, _, .rel (arity := 2) .eq v =>
+      .const TOK_EQ :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1))
+  | d, _, .nrel (arity := 2) .eq v =>
+      .const TOK_NEQ :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1))
+  | d, _, .rel (arity := 2) .lt v =>
+      .const TOK_LT :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1))
+  | d, _, .nrel (arity := 2) .lt v =>
+      .const TOK_NLT :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1))
+  | d, _, φ ⋏ ψ =>
+      .const TOK_AND :: (chunksOfForm n d φ ++ chunksOfForm n d ψ)
+  | d, _, φ ⋎ ψ =>
+      .const TOK_OR :: (chunksOfForm n d φ ++ chunksOfForm n d ψ)
+  | d, _, ∀¹ φ => .const TOK_ALL :: chunksOfForm n (d + 1) φ
+  | d, _, ∃¹ φ => .const TOK_EXS :: chunksOfForm n (d + 1) φ
+```
+
+```lean
+/-- Flip polarity of every constant token in a chunk list (parameter chunks are terms, fixed). -/
+def flipChunk {n : ℕ} : SubstChunk n → SubstChunk n
+  | .const t => .const (flipTok t)
+  | .param i => .param i
+```
+
+```lean
+lemma chunksOfTerm_ok (n d : ℕ) {k : ℕ} (t : ClosedSemiterm ℒₒᵣ k) :
+    ∀ c ∈ chunksOfTerm n d t, ChunkOk 6 c
+```
+
+```lean
+lemma chunksOfForm_ok (n : ℕ) : ∀ (d : ℕ) {k : ℕ} (φ : ArithmeticSemisentence k),
+    ∀ c ∈ chunksOfForm n d φ, ChunkOk 16 c
+  | _, _, ⊤, c, hc => by simp only [chunksOfForm, List.mem_singleton] at hc; subst hc; exact ⟨by decide, by decide⟩
+  | _, _, ⊥, c, hc => by simp only [chunksOfForm, List.mem_singleton] at hc; subst hc; exact ⟨by decide, by decide⟩
+  | d, _, .rel (arity := 2) .eq v, c, hc => by
+      simp only [chunksOfForm, List.mem_cons, List.mem_append] at hc
+      rcases hc with rfl | h | h
+      · exact ⟨by decide, by decide⟩
+      · exact (chunksOfTerm_ok n d (v 0) c h).mono (by decide)
+      · exact (chunksOfTerm_ok n d (v 1) c h).mono (by decide)
+  | d, _, .nrel (arity := 2) .eq v, c, hc => by
+      simp only [chunksOfForm, List.mem_cons, List.mem_append] at hc
+      rcases hc with rfl | h | h
+      · exact ⟨by decide, by decide⟩
+      · exact (chunksOfTerm_ok n d (v 0) c h).mono (by decide)
+      · exact (chunksOfTerm_ok n d (v 1) c h).mono (by decide)
+  | d, _, .rel (arity := 2) .lt v, c, hc => by
+      simp only [chunksOfForm, List.mem_cons, List.mem_append] at hc
+      rcases hc with rfl | h | h
+      · exact ⟨by decide, by decide⟩
+      · exact (chunksOfTerm_ok n d (v 0) c h).mono (by decide)
+      · exact (chunksOfTerm_ok n d (v 1) c h).mono (by decide)
+  | d, _, .nrel (arity := 2) .lt v, c, hc => by
+      simp only [chunksOfForm, List.mem_cons, List.mem_append] at hc
+      rcases hc with rfl | h | h
+      · exact ⟨by decide, by decide⟩
+      · exact (chunksOfTerm_ok n d (v 0) c h).mono (by decide)
+      · exact (chunksOfTerm_ok n d (v 1) c h).mono (by decide)
+  | d, _, φ ⋏ ψ, c, hc => by
+      simp only [chunksOfForm, List.mem_cons, List.mem_append] at hc
+      rcases hc with rfl | h | h
+      · exact ⟨by decide, by decide⟩
+      · exact chunksOfForm_ok n d φ c h
+      · exact chunksOfForm_ok n d ψ c h
+  | d, _, φ ⋎ ψ, c, hc => by
+      simp only [chunksOfForm, List.mem_cons, List.mem_append] at hc
+      rcases hc with rfl | h | h
+      · exact ⟨by decide, by decide⟩
+      · exact chunksOfForm_ok n d φ c h
+      · exact chunksOfForm_ok n d ψ c h
+  | d, _, ∀¹ φ, c, hc => by
+      simp only [chunksOfForm, List.mem_cons] at hc
+      rcases hc with rfl | h
+      · exact ⟨by decide, by decide⟩
+      · exact chunksOfForm_ok n (d + 1) φ c h
+  | d, _, ∃¹ φ, c, hc => by
+      simp only [chunksOfForm, List.mem_cons] at hc
+      rcases hc with rfl | h
+      · exact ⟨by decide, by decide⟩
+      · exact chunksOfForm_ok n (d + 1) φ c h
+```
+
+```lean
+lemma map_flipChunk_chunksOfTerm (n d : ℕ) {k : ℕ} (t : ClosedSemiterm ℒₒᵣ k) :
+    (chunksOfTerm n d t).map flipChunk = chunksOfTerm n d t
+```
+
+```lean
+lemma chunksOfForm_neg (n : ℕ) : ∀ (d : ℕ) {k : ℕ} (φ : ArithmeticSemisentence k),
+    chunksOfForm n d (∼φ) = (chunksOfForm n d φ).map flipChunk
+  | _, _, ⊤ => rfl
+  | _, _, ⊥ => rfl
+  | d, _, .rel (arity := 2) .eq v => by
+      change SubstChunk.const TOK_NEQ :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)) =
+        flipChunk (.const TOK_EQ) :: ((chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)).map flipChunk)
+      rw [List.map_append, map_flipChunk_chunksOfTerm, map_flipChunk_chunksOfTerm]; rfl
+  | d, _, .nrel (arity := 2) .eq v => by
+      change SubstChunk.const TOK_EQ :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)) =
+        flipChunk (.const TOK_NEQ) :: ((chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)).map flipChunk)
+      rw [List.map_append, map_flipChunk_chunksOfTerm, map_flipChunk_chunksOfTerm]; rfl
+  | d, _, .rel (arity := 2) .lt v => by
+      change SubstChunk.const TOK_NLT :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)) =
+        flipChunk (.const TOK_LT) :: ((chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)).map flipChunk)
+      rw [List.map_append, map_flipChunk_chunksOfTerm, map_flipChunk_chunksOfTerm]; rfl
+  | d, _, .nrel (arity := 2) .lt v => by
+      change SubstChunk.const TOK_LT :: (chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)) =
+        flipChunk (.const TOK_NLT) :: ((chunksOfTerm n d (v 0) ++ chunksOfTerm n d (v 1)).map flipChunk)
+      rw [List.map_append, map_flipChunk_chunksOfTerm, map_flipChunk_chunksOfTerm]; rfl
+  | d, _, φ ⋏ ψ => by
+      change SubstChunk.const TOK_OR :: (chunksOfForm n d (∼φ) ++ chunksOfForm n d (∼ψ)) =
+        flipChunk (.const TOK_AND) :: ((chunksOfForm n d φ ++ chunksOfForm n d ψ).map flipChunk)
+      rw [List.map_append, chunksOfForm_neg n d φ, chunksOfForm_neg n d ψ]; rfl
+  | d, _, φ ⋎ ψ => by
+      change SubstChunk.const TOK_AND :: (chunksOfForm n d (∼φ) ++ chunksOfForm n d (∼ψ)) =
+        flipChunk (.const TOK_OR) :: ((chunksOfForm n d φ ++ chunksOfForm n d ψ).map flipChunk)
+      rw [List.map_append, chunksOfForm_neg n d φ, chunksOfForm_neg n d ψ]; rfl
+  | d, _, ∀¹ φ => by
+      change SubstChunk.const TOK_EXS :: chunksOfForm n (d + 1) (∼φ) =
+        flipChunk (.const TOK_ALL) :: (chunksOfForm n (d + 1) φ).map flipChunk
+      rw [chunksOfForm_neg n (d + 1) φ]; rfl
+  | d, _, ∃¹ φ => by
+      change SubstChunk.const TOK_ALL :: chunksOfForm n (d + 1) (∼φ) =
+        flipChunk (.const TOK_EXS) :: (chunksOfForm n (d + 1) φ).map flipChunk
+      rw [chunksOfForm_neg n (d + 1) φ]; rfl
+```
+
+```lean
+/-- Evaluate a chunk list into `(base32Code, tokLen)` inside any `V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁`. -/
+noncomputable def evalChunksPairV {n : ℕ} : List (SubstChunk n) → (Fin n → V) → V × V
+  | [], _ => (0, 0)
+  | .const t :: cs, e =>
+      let p
+```
+
+```lean
+/-- Internalized Gödel number of substituting `bnum (e i)` for `#i` in `φ : ArithmeticSemisentence n`. -/
+noncomputable def substBnumVecV {n : ℕ} (φ : ArithmeticSemisentence n) (e : Fin n → V) : V
+```
+
+```lean
+/-- Internalized token length of substituting `bnum (e i)` for `#i` in `φ`. -/
+noncomputable def substBnumVecLenV {n : ℕ} (φ : ArithmeticSemisentence n) (e : Fin n → V) : V
+```
+
+```lean
+/-- Single-parameter internalized `bnum`-substitution code. -/
+noncomputable def substBnum1V (θ : ArithmeticSemisentence 1) (a : V) : V
+```
+
+```lean
+/-- Two-parameter internalized `bnum`-substitution code. -/
+noncomputable def substBnum2V (θ : ArithmeticSemisentence 2) (a b : V) : V
+```
+
+```lean
+/-- Internalized Gödel number of `boxPA a x` (`restrict = false`) or `boxISigma1 a x` (`restrict = true`). -/
+noncomputable def codeBoxV (restrict : Bool) (a x : V) : V
+```
+
+```lean
+lemma evalChunksPairV_append {n : ℕ} (xs ys : List (SubstChunk n)) (e : Fin n → V) :
+    (evalChunksPairV (xs ++ ys) e).1 =
+      (evalChunksPairV xs e).1 +
+        Exp.exp (5 * (evalChunksPairV xs e).2) * (evalChunksPairV ys e).1 ∧
+    (evalChunksPairV (xs ++ ys) e).2 =
+      (evalChunksPairV xs e).2 + (evalChunksPairV ys e).2
+```
+
+```lean
+lemma evalChunksPairV_dual_and_pow {n : ℕ} (cs : List (SubstChunk n))
+    (hmem : ∀ c ∈ cs, ChunkOk 16 c) (e : Fin n → V) :
+    base32DualV (evalChunksPairV cs e).1 = (evalChunksPairV (cs.map flipChunk) e).1 ∧
+    base32PowV (evalChunksPairV cs e).1 = Exp.exp (5 * (evalChunksPairV cs e).2)
+```
+
+```lean
+theorem substBnumVecV_neg {n : ℕ} (φ : ArithmeticSemisentence n) (e : Fin n → V) :
+    base32DualV (substBnumVecV φ e) = substBnumVecV (∼φ) e
+```
+
+```lean
+theorem base32PowV_substBnumVecV {n : ℕ} (φ : ArithmeticSemisentence n) (e : Fin n → V) :
+    base32PowV (substBnumVecV φ e) = Exp.exp (5 * substBnumVecLenV φ e)
+```
+
+```lean
+theorem substBnumVecV_imp {n : ℕ} (φ ψ : ArithmeticSemisentence n) (e : Fin n → V) :
+    substBnumVecV (φ 🡒 ψ) e = codeImpV (substBnumVecV φ e) (substBnumVecV ψ e)
+```
+
+```lean
+theorem evalChunksPairV_definable1 (cs : List (SubstChunk 1)) :
+    𝚺ᴬ₁-Function₁ (fun a : V => (evalChunksPairV cs ![a]).1)
+```
+
+```lean
+theorem evalChunksPairV_definable2 (cs : List (SubstChunk 2)) :
+    𝚺ᴬ₁-Function₂ (fun a b : V => (evalChunksPairV cs ![a, b]).1)
+```
+
+```lean
+theorem substBnumVecV_closed (σ : ArithmeticSentence) :
+    substBnumVecV (V := V) σ ![] = (sentCode σ : V)
+```
+
+```lean
+/-- Expand chunks on `ℕ` into an explicit token list by splicing `toksOfTerm (bnum (e i))`. -/
+def expandChunksNat {n : ℕ} (e : Fin n → ℕ) : List (SubstChunk n) → List ℕ
+  | [] => []
+  | .const t :: cs => t :: expandChunksNat e cs
+  | .param i :: cs => toksOfTerm (bnum (e i)) ++ expandChunksNat e cs
+```
+
+```lean
+/-- Typed `d`-fold lifting of a closed `bnum` substitution under `d` quantifiers. -/
+def rewSubstBnumQ {n : ℕ} (e : Fin n → ℕ) :
+    (d : ℕ) → Rew ℒₒᵣ Empty (n + d) Empty d
+  | 0 => Rew.subst (fun i => bnum (e i))
+  | d + 1 => (rewSubstBnumQ e d).q
+```
+
+```lean
+theorem substBnumVecV_nat {n : ℕ} (φ : ArithmeticSemisentence n) (e : Fin n → ℕ) :
+    substBnumVecV (V := ℕ) φ e = sentCode (Semiformula.subst φ (fun i => bnum (e i)))
+```
+
+```lean
+theorem substBnum1V_nat (θ : ArithmeticSemisentence 1) (a : ℕ) :
+    substBnum1V (V := ℕ) θ a = sentCode (Semiformula.subst θ ![bnum a])
+```
+
+```lean
+theorem substBnum2V_nat (θ : ArithmeticSemisentence 2) (a b : ℕ) :
+    substBnum2V (V := ℕ) θ a b = sentCode (Semiformula.subst θ ![bnum a, bnum b])
+```
+
+```lean
+theorem codeBoxV_nat_PA (k : ℕ) (σ : ArithmeticSentence) :
+    codeBoxV (V := ℕ) false k (sentCode σ) = sentCode (boxPA k σ)
+```
+
+```lean
+theorem codeBoxV_nat_ISigma1 (k : ℕ) (σ : ArithmeticSentence) :
+    codeBoxV (V := ℕ) true k (sentCode σ) = sentCode (boxISigma1 k σ)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/CodeGraphs.lean`
+
+```lean
+lemma bpRanks_wrapParams3 {θ : ArithmeticSemisentence 3}
+    (h : sigRank θ ≤ 1 ∧ piRank θ ≤ 2) :
+    sigRank (wrapParams3 θ) ≤ 1 ∧ piRank (wrapParams3 θ) ≤ 2
+```
+
+```lean
+lemma bpRanks_exs_le {ξ : Type*} {n : ℕ} {φ : ArithmeticSemiformula ξ (n + 1)} {k : ℕ}
+    (hk : 1 ≤ k) (h : sigRank φ ≤ k) :
+    sigRank (∃¹ φ) ≤ k ∧ piRank (∃¹ φ) ≤ k + 1
+```
+
+```lean
+lemma bpRanks_all_le {ξ : Type*} {n : ℕ} {φ : ArithmeticSemiformula ξ (n + 1)} {k : ℕ}
+    (hk : 1 ≤ k) (h : piRank φ ≤ k) :
+    sigRank (∀¹ φ) ≤ k + 1 ∧ piRank (∀¹ φ) ≤ k
+```
+
+```lean
+lemma bpRanks_and_le {ξ : Type*} {n : ℕ} {φ ψ : ArithmeticSemiformula ξ n} {s p : ℕ}
+    (h1 : sigRank φ ≤ s ∧ piRank φ ≤ p) (h2 : sigRank ψ ≤ s ∧ piRank ψ ≤ p) :
+    sigRank (φ ⋏ ψ) ≤ s ∧ piRank (φ ⋏ ψ) ≤ p
+```
+
+```lean
+lemma bpRanks_or_le {ξ : Type*} {n : ℕ} {φ ψ : ArithmeticSemiformula ξ n} {s p : ℕ}
+    (h1 : sigRank φ ≤ s ∧ piRank φ ≤ p) (h2 : sigRank ψ ≤ s ∧ piRank ψ ≤ p) :
+    sigRank (φ ⋎ ψ) ≤ s ∧ piRank (φ ⋎ ψ) ≤ p
+```
+
+```lean
+lemma bpRanks_imp_le {ξ : Type*} {n : ℕ} {φ ψ : ArithmeticSemiformula ξ n} {s p : ℕ}
+    (h1 : piRank φ ≤ s ∧ sigRank φ ≤ p) (h2 : sigRank ψ ≤ s ∧ piRank ψ ≤ p) :
+    sigRank (φ 🡒 ψ) ≤ s ∧ piRank (φ 🡒 ψ) ≤ p
+```
+
+```lean
+/-- Pure `Δ₀` relational formula checking `BetaRel c d idx u`. -/
+def betaRelD0 {m : ℕ} (c d idx u : ArithTerm m) : SmallD0 m
+```
+
+```lean
+lemma eval_betaRelD0 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    {m : ℕ} (c d idx u : ArithTerm m) (e : Fin m → V) :
+    V ⊧/e (betaRelD0 c d idx u).toForm ↔
+      BetaRel (c.valb e) (d.valb e) (idx.valb e) (u.valb e)
+```
+
+```lean
+/-- Universal Gödel-`β` binding: `∀ u < c + 1, BetaRel c d idx u → body(u)`.
+Equivalent to `body(beta c d idx)` in `𝗜𝚺₀`, while preserving `piRank ≤ k` (for `k ≥ 1`)! -/
+def forallBeta {n : ℕ} (c d idx : ArithTerm n) (body : ArithmeticSemisentence (n + 1)) :
+    ArithmeticSemisentence n
+```
+
+```lean
+lemma eval_forallBeta {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₀]
+    {n : ℕ} (c d idx : ArithTerm n) (body : ArithmeticSemisentence (n + 1)) (e : Fin n → V) :
+    V ⊧/e (forallBeta c d idx body) ↔
+      V ⊧/(beta (c.valb e) (d.valb e) (idx.valb e) :> e) body
+```
+
+```lean
+lemma bpRanks_forallBeta {n : ℕ} (c d idx : ArithTerm n)
+    {body : ArithmeticSemisentence (n + 1)} {k : ℕ} (hk : 1 ≤ k) (h : piRank body ≤ k) :
+    sigRank (forallBeta c d idx body) ≤ k + 1 ∧ piRank (forallBeta c d idx body) ≤ k
+```
+
+```lean
+/-- Generic `crt_beta_exists` packaging for any total bounded `Σ₁`-definable relation in `𝗜𝚺₁`. -/
+lemma crt_beta_of_rel {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    {L M : V} {R : V → V → Prop}
+    (hR : 𝚺ᴬ₁-Relation R)
+    (htot : ∀ i < L, ∃ y, R i y)
+    (hbd : ∀ i < L, ∀ y, R i y → y ≤ M) :
+    ∃ c d : V,
+      (∀ i < L, R i (beta c d i)) ∧
+      ‖d‖ ≤ L * ‖L‖ + ‖M‖ + 3 ∧
+      ‖c‖ ≤ L * (‖L‖ + ‖d‖ + 3) + 1
+```
+
+```lean
+/-- Pack any concrete finite `List V` into a Gödel-`β` pair `(c, d)` in any model of `𝗜𝚺₁`. -/
+lemma crt_beta_listV {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (xs : List V) :
+    ∃ c d : V, ∀ (i : ℕ) (hi : i < xs.length), beta c d (i : V) = xs[i]
+```
+
+```lean
+/-- Prepend three elements `(x₀, x₁, x₂)` to an existing Gödel-`β` sequence of length `3 * (L + 1)`
+in any model `V` of `𝗜𝚺₁`. -/
+lemma crt_beta_prepend3 {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+    (c₀ d₀ L x₀ x₁ x₂ : V) :
+    ∃ c d : V,
+      beta c d 0 = x₀ ∧ beta c d 1 = x₁ ∧ beta c d 2 = x₂ ∧
+      ∀ idx < 3 * (L + 1), beta c d (idx + 3) = beta c₀ d₀ idx
+```
+
+```lean
+/-- Evaluation of a substitution instance of a semisentence. -/
+lemma evalb_subst {k n : ℕ} (φ : ArithmeticSemisentence k) (v : Fin k → ArithTerm n)
+    (e : Fin n → V) :
+    V ⊧/e (Semiformula.subst φ v) ↔ V ⊧/(fun i => (v i).valb e) φ
+```
+
+```lean
+lemma evalb_subst2 {n : ℕ} (φ : ArithmeticSemisentence 2) (t₀ t₁ : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (Semiformula.subst φ ![t₀, t₁]) ↔ V ⊧/![t₀.valb e, t₁.valb e] φ
+```
+
+```lean
+lemma evalb_subst3 {n : ℕ} (φ : ArithmeticSemisentence 3) (t₀ t₁ t₂ : ArithTerm n)
+    (e : Fin n → V) :
+    V ⊧/e (Semiformula.subst φ ![t₀, t₁, t₂]) ↔ V ⊧/![t₀.valb e, t₁.valb e, t₂.valb e] φ
+```
+
+```lean
+lemma bpRanks_subst {k n : ℕ} (φ : ArithmeticSemisentence k) (v : Fin k → ArithTerm n) :
+    bpRanks (Semiformula.subst φ v) = bpRanks φ
+```
+
+```lean
+/-- A `Σ₁` semisentence defines a `𝚺₁` predicate. -/
+lemma sigma1_pred_definable (ψ : ArithmeticSemisentence 1) (h : sigRank ψ ≤ 1) :
+    𝚺ᴬ₁-Predicate (fun x : V => V ⊧/![x] ψ)
+```
+
+```lean
+lemma evalb_and {n : ℕ} (φ ψ : ArithmeticSemisentence n) (e : Fin n → V) :
+    V ⊧/e (φ ⋏ ψ) ↔ V ⊧/e φ ∧ V ⊧/e ψ
+```
+
+```lean
+lemma evalb_or {n : ℕ} (φ ψ : ArithmeticSemisentence n) (e : Fin n → V) :
+    V ⊧/e (φ ⋎ ψ) ↔ V ⊧/e φ ∨ V ⊧/e ψ
+```
+
+```lean
+lemma evalb_neg {n : ℕ} (φ : ArithmeticSemisentence n) (e : Fin n → V) :
+    V ⊧/e (∼φ) ↔ ¬ V ⊧/e φ
+```
+
+```lean
+lemma evalb_ex {n : ℕ} (φ : ArithmeticSemisentence (n + 1)) (e : Fin n → V) :
+    V ⊧/e (∃¹ φ) ↔ ∃ x, V ⊧/(x :> e) φ
+```
+
+```lean
+lemma evalb_all {n : ℕ} (φ : ArithmeticSemisentence (n + 1)) (e : Fin n → V) :
+    V ⊧/e (∀¹ φ) ↔ ∀ x, V ⊧/(x :> e) φ
+```
+
+```lean
+lemma evalb_subst4 {n : ℕ} (φ : ArithmeticSemisentence 4) (t₀ t₁ t₂ t₃ : ArithTerm n)
+    (e : Fin n → V) :
+    V ⊧/e (Semiformula.subst φ ![t₀, t₁, t₂, t₃]) ↔
+      V ⊧/![t₀.valb e, t₁.valb e, t₂.valb e, t₃.valb e] φ
+```
+
+```lean
+lemma evalb_subst5 {n : ℕ} (φ : ArithmeticSemisentence 5) (t₀ t₁ t₂ t₃ t₄ : ArithTerm n)
+    (e : Fin n → V) :
+    V ⊧/e (Semiformula.subst φ ![t₀, t₁, t₂, t₃, t₄]) ↔
+      V ⊧/![t₀.valb e, t₁.valb e, t₂.valb e, t₃.valb e, t₄.valb e] φ
+```
+
+```lean
+lemma evalb_imp {n : ℕ} (φ ψ : ArithmeticSemisentence n)
+    (e : Fin n → V) : V ⊧/e (φ 🡒 ψ) ↔ (V ⊧/e φ → V ⊧/e ψ)
+```
+
+```lean
+lemma lt_two_cases {r : V} (h : r < 2) : r = 0 ∨ r = 1
+```
+
+```lean
+lemma beta_le_left (c d i : V) : beta c d i ≤ c
+```
+
+```lean
+/-- Extend a Gödel-`β` table by one entry. -/
+lemma crt_beta_snoc (c₀ d₀ len x : V) :
+    ∃ c d : V, (∀ i < len, beta c d i = beta c₀ d₀ i) ∧ beta c d len = x
+```
+
+```lean
+/-- Extend a three-column Gödel-`β` table of `L + 1` rows by one row. -/
+lemma crt_beta_snoc_row (c₀ d₀ L x₀ x₁ x₂ : V) :
+    ∃ c d : V,
+      (∀ i ≤ L, beta c d (3 * i) = beta c₀ d₀ (3 * i) ∧
+        beta c d (3 * i + 1) = beta c₀ d₀ (3 * i + 1) ∧
+        beta c d (3 * i + 2) = beta c₀ d₀ (3 * i + 2)) ∧
+      beta c d (3 * (L + 1)) = x₀ ∧ beta c d (3 * (L + 1) + 1) = x₁ ∧
+      beta c d (3 * (L + 1) + 2) = x₂
+```
+
+```lean
+/-- Step `i ↦ i + 1` of the numeral-code trace (`#0 = i, #1 = c, #2 = d`). -/
+def bnumStepD0 : SmallD0 7
+```
+
+```lean
+/-- Numeral-code trace verifier: `#0 = c, #1 = d, #2 = L, #3 = n, #4 = code, #5 = pw`.
+Row `i` holds `(mᵢ, termCode (bnum mᵢ), 32 ^ |bnum mᵢ|)`; `m₀ ∈ {0, 1}`, `mᵢ₊₁ ∈ {2mᵢ, 2mᵢ + 1}`. -/
+def bnumCodeBodyAST : SmallD0 6
+```
+
+```lean
+theorem bnumCodeBodyAST_noNestedBall : bnumCodeBodyAST.noNestedBall = true
+```
+
+```lean
+/-- `Σ₁` graph of `n ↦ (bnumCodeV n, bnumPowV n)`; parameters `(n, code, pw)`. -/
+def bnumCodeSemi : ArithmeticSemisentence 3
+```
+
+```lean
+/-- Semantic content of `bnumCodeBodyAST`. -/
+def BnumTraceV (c d L n code pw : V) : Prop
+```
+
+```lean
+lemma bnumCodeBodyAST_eval (c d L n code pw : V) :
+    V ⊧/![c, d, L, n, code, pw] bnumCodeBodyAST.toForm ↔ BnumTraceV c d L n code pw
+```
+
+```lean
+lemma bnumCodeSemi_eval_trace (n code pw : V) :
+    V ⊧/![n, code, pw] bnumCodeSemi ↔ ∃ c d L, BnumTraceV c d L n code pw
+```
+
+```lean
+theorem bpRanks_bnumCodeSemi : sigRank bnumCodeSemi ≤ 1 ∧ piRank bnumCodeSemi ≤ 2
+```
+
+```lean
+/-- Every row of a numeral-code trace holds the code and length power of its numeral. -/
+lemma BnumTraceV.rows {c d L n code pw : V} (h : BnumTraceV c d L n code pw) :
+    ∀ i : V, i ≤ L →
+      beta c d (3 * i + 1) = bnumCodeV (beta c d (3 * i)) ∧
+      beta c d (3 * i + 2) = bnumPowV (beta c d (3 * i))
+```
+
+```lean
+lemma BnumTraceV.sound {c d L n code pw : V} (h : BnumTraceV c d L n code pw) :
+    code = bnumCodeV n ∧ pw = bnumPowV n
+```
+
+```lean
+lemma bnumTraceV_exists (n : V) : ∃ c d L, BnumTraceV c d L n (bnumCodeV n) (bnumPowV n)
+```
+
+```lean
+/-- `bnumCodeSemi` is the graph of `n ↦ (bnumCodeV n, bnumPowV n)` in every model of `𝗜𝚺₁`. -/
+theorem bnumCodeSemi_eval (n code pw : V) :
+    V ⊧/![n, code, pw] bnumCodeSemi ↔ code = bnumCodeV n ∧ pw = bnumPowV n
+```
+
+```lean
+lemma eval_flipTokRelD0_subst {n : ℕ} (t₀ t₁ : ArithTerm n) (e : Fin n → V) :
+    V ⊧/e (flipTokRelD0.subst ![t₀, t₁]).toForm ↔ FlipTokRelV (t₀.valb e) (t₁.valb e)
+```
+
+```lean
+/-- Step `i ↦ i + 1` of the base-32 scanner trace (`#0 = i, #1 = c, #2 = d`). -/
+def base32StepD0 : SmallD0 7
+```
+
+```lean
+/-- Base-32 scanner trace verifier: `#0 = c, #1 = d, #2 = L, #3 = x, #4 = dual, #5 = pw`.
+Row `i` holds `(mᵢ, base32DualV mᵢ, base32PowV mᵢ)` with `m₀ = 0` and `mᵢ₊₁ = r + 32 mᵢ > 0`. -/
+def base32BodyAST : SmallD0 6
+```
+
+```lean
+theorem base32BodyAST_noNestedBall : base32BodyAST.noNestedBall = true
+```
+
+```lean
+/-- `Σ₁` graph of `x ↦ (base32DualV x, base32PowV x)`; parameters `(x, dual, pw)`. -/
+def base32Semi : ArithmeticSemisentence 3
+```
+
+```lean
+/-- Semantic content of `base32BodyAST`. -/
+def Base32TraceV (c d L x dual pw : V) : Prop
+```
+
+```lean
+lemma base32BodyAST_eval (c d L x dual pw : V) :
+    V ⊧/![c, d, L, x, dual, pw] base32BodyAST.toForm ↔ Base32TraceV c d L x dual pw
+```
+
+```lean
+lemma base32Semi_eval_trace (x dual pw : V) :
+    V ⊧/![x, dual, pw] base32Semi ↔ ∃ c d L, Base32TraceV c d L x dual pw
+```
+
+```lean
+theorem bpRanks_base32Semi : sigRank base32Semi ≤ 1 ∧ piRank base32Semi ≤ 2
+```
+
+```lean
+lemma flipTokV_lt_32' {r : V} (hr : r < 32) : flipTokV r < 32
+```
+
+```lean
+lemma Base32TraceV.sound {c d L x dual pw : V} (h : Base32TraceV c d L x dual pw) :
+    dual = base32DualV x ∧ pw = base32PowV x
+```
+
+```lean
+lemma base32TraceV_exists (x : V) :
+    ∃ c d L, Base32TraceV c d L x (base32DualV x) (base32PowV x)
+```
+
+```lean
+/-- `base32Semi` is the graph of `x ↦ (base32DualV x, base32PowV x)` in every model of `𝗜𝚺₁`. -/
+theorem base32Semi_eval (x dual pw : V) :
+    V ⊧/![x, dual, pw] base32Semi ↔ dual = base32DualV x ∧ pw = base32PowV x
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Compile.lean`
+
+```lean
+/-- `φ` at numerals has proofs of length polynomial in `L`. -/
+def Compiles {n : ℕ} (φ : SmallD0 n) : Prop
+```
+
+```lean
+lemma forall_cons1 {α : Type*} {n : ℕ} {P : (Fin (n + 1) → α) → Prop} (h : ∀ a e, P (a :> e)) :
+    ∀ e, P e
+```
+
+```lean
+lemma forall_cons2 {α : Type*} {n : ℕ} {P : (Fin (n + 2) → α) → Prop}
+    (h : ∀ a b e, P (a :> b :> e)) :
+    ∀ e, P e
+```
+
+```lean
+lemma sub_keep0 {n : ℕ} (a b : V) (e : Fin n → V) :
+    Semiterm.valb (a :> b :> e) ∘ ((#0 : ArithTerm (n + 2)) :> fun i => #i.succ.succ) =
+      (a :> e)
+```
+
+```lean
+lemma sub_keep1 {n : ℕ} (a b : V) (e : Fin n → V) :
+    Semiterm.valb (a :> b :> e) ∘ ((#1 : ArithTerm (n + 2)) :> fun i => #i.succ.succ) =
+      (b :> e)
+```
+
+```lean
+lemma sub_pair {n : ℕ} (a b : V) (e : Fin n → V) :
+    Semiterm.valb (a :> b :> e) ∘ (![#0, #1] : Fin 2 → ArithTerm (n + 2)) = ![a, b]
+```
+
+```lean
+lemma sub_tail {n : ℕ} (a : V) (e : Fin n → V) :
+    Semiterm.valb (a :> e) ∘ (fun i => (#i.succ : ArithTerm (n + 1))) = e
+```
+
+```lean
+lemma sub_zero {n : ℕ} (e : Fin n → V) :
+    Semiterm.valb e ∘ ((tZero : ArithTerm n) :> fun i => #i) = ((0 : V) :> e)
+```
+
+```lean
+theorem compiles_verum {n : ℕ} : Compiles.{u} (.verum : SmallD0 n)
+```
+
+```lean
+theorem compiles_falsum {n : ℕ} : Compiles.{u} (.falsum : SmallD0 n)
+```
+
+```lean
+theorem compiles_eq {n : ℕ} (t s : ArithTerm n) : Compiles.{u} (.eq t s)
+```
+
+```lean
+theorem compiles_neq {n : ℕ} (t s : ArithTerm n) : Compiles.{u} (.neq t s)
+```
+
+```lean
+theorem compiles_lt {n : ℕ} (t s : ArithTerm n) : Compiles.{u} (.lt t s)
+```
+
+```lean
+theorem compiles_nlt {n : ℕ} (t s : ArithTerm n) : Compiles.{u} (.nlt t s)
+```
+
+```lean
+theorem compiles_and {n : ℕ} {φ ψ : SmallD0 n} (hφ : Compiles.{u} φ) (hψ : Compiles.{u} ψ) :
+    Compiles.{u} (.and φ ψ)
+```
+
+```lean
+lemma or_cost₁ (c₁ c₂ : ℕ) (L a b : V) :
+    (c₁ : V) * (L + 1) + a ≤ ((c₁ + c₂ : ℕ) : V) * (L + 1) + (a + b)
+```
+
+```lean
+lemma or_cost₂ (c₁ c₂ : ℕ) (L a b : V) :
+    (c₂ : V) * (L + 1) + b ≤ ((c₁ + c₂ : ℕ) : V) * (L + 1) + (a + b)
+```
+
+```lean
+theorem compiles_or {n : ℕ} {φ ψ : SmallD0 n} (hφ : Compiles.{u} φ) (hψ : Compiles.{u} ψ) :
+    Compiles.{u} (.or φ ψ)
+```
+
+```lean
+theorem compiles_bex {n : ℕ} (t : ArithTerm n) {φ : SmallD0 (n + 1)} (hφ : Compiles.{u} φ) :
+    Compiles.{u} (.bex t φ)
+```
+
+```lean
+/-- `∀ x < #0, φ`, with the bound a variable. -/
+def ballVar {n : ℕ} (φ : SmallD0 (n + 1)) : SmallD0 (n + 1)
+```
+
+```lean
+omit [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] in
+```
+
+```lean
+lemma eval_ballVar {n : ℕ} (φ : SmallD0 (n + 1)) (k : V) (e : Fin n → V) :
+    V ⊧/(k :> e) (ballVar φ).toForm ↔ ∀ x < k, V ⊧/(x :> e) φ.toForm
+```
+
+```lean
+lemma def_le_box (T : V) {f g : V → V} (hf : 𝚺ᴬ₁-Function₁ f) (hg : 𝚺ᴬ₁-Function₁ g) :
+    𝚺ᴬ₁-Predicate (fun x : V => x ≤ T → BoxCoreV true (f x) (g x))
+```
+
+```lean
+lemma def_cost_lin (Q : V) : 𝚺ᴬ₁-Function₁ (fun k : V => Q * (k + 1))
+```
+
+```lean
+/-- A statement about `k` that holds at `0` and passes from `j` to `j + 1` below `T`, at a cost
+of `Q` a step, holds up to `T`. -/
+lemma ball_loop {n : ℕ} (A : SmallD0 (n + 1)) (e : Fin n → V) (T Q q0 : V)
+    (h0 : BoxCoreV true q0 (sb A ((0 : V) :> e))) (hq : q0 ≤ Q)
+    (hstep : ∀ j < T, ∀ a, BoxCoreV true a (sb A (j :> e)) →
+      BoxCoreV true (a + Q) (sb A ((j + 1) :> e))) :
+    ∀ k ≤ T, BoxCoreV true (Q * (k + 1)) (sb A (k :> e))
+```
+
+```lean
+lemma loop_cost (q0 cc a x y : V) : cc + (a + x + y) ≤ a + (q0 + (cc + (x + y)))
+```
+
+```lean
+theorem compiles_ball {n : ℕ} (t : ArithTerm n) {φ : SmallD0 (n + 1)} (hφ : Compiles.{u} φ) :
+    Compiles.{u} (.ballSmall t φ)
+```
+
+```lean
+theorem compiles_of_noNestedBall {n : ℕ} (φ : SmallD0 n) :
+    φ.noNestedBall = true → Compiles.{u} φ
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/ConclBlock.lean`
+
+```lean
+/-- The rewriting that keeps the `d` innermost bound variables and turns the parameter
+`#(d + i)` into the free variable `&(f i)`. -/
+def skelF {n : ℕ} (f : Fin n → ℕ) : (d : ℕ) → Rew ℒₒᵣ Empty (n + d) ℕ d
+  | 0 => Rew.bind (fun i : Fin n => (&(f i) : Semiterm ℒₒᵣ ℕ 0)) Empty.elim
+  | d + 1 => (skelF f d).q
+```
+
+```lean
+lemma skelF_bvar {n : ℕ} (f : Fin n → ℕ) : ∀ (d : ℕ) (x : Fin (n + d)),
+    skelF f d (#x : ClosedSemiterm ℒₒᵣ (n + d)) =
+      if h : x.val < d then #⟨x.val, h⟩ else &(f ⟨x.val - d, by omega⟩)
+  | 0, x => by simp [skelF]
+  | d + 1, x => by
+    simp only [skelF]
+    cases x using Fin.cases with
+    | zero => simp [Rew.q]
+    | succ j =>
+      have ih
+```
+
+```lean
+/-- Renaming of the parameter holes of a chunk. -/
+def reparam {n n' : ℕ} (g : Fin n → Fin n') : SubstChunk n → SubstChunk n'
+  | .const t => .const t
+  | .param i => .param (g i)
+```
+
+```lean
+/-- Token chunks of a term with free variables: `&p` is the hole `p`. -/
+def chunksT (n : ℕ) {k : ℕ} : Semiterm ℒₒᵣ ℕ k → List (SubstChunk n)
+  | #x => (toksOfBvar x.val).map SubstChunk.const
+  | &p => if h : p < n then [.param ⟨p, h⟩] else [.const TOK_ZERO]
+  | .func (arity := 0) .zero _ => [.const TOK_ZERO]
+  | .func (arity := 0) .one _ => [.const TOK_ONE]
+  | .func (arity := 2) .add v => .const TOK_ADD :: (chunksT n (v 0) ++ chunksT n (v 1))
+  | .func (arity := 2) .mul v => .const TOK_MUL :: (chunksT n (v 0) ++ chunksT n (v 1))
+```
+
+```lean
+/-- Token chunks of a formula with free variables. -/
+def chunksF (n : ℕ) : {k : ℕ} → ArithmeticSemiformula ℕ k → List (SubstChunk n)
+  | _, ⊤ => [.const TOK_VERUM]
+  | _, ⊥ => [.const TOK_FALSUM]
+  | _, .rel (arity := 2) .eq v => .const TOK_EQ :: (chunksT n (v 0) ++ chunksT n (v 1))
+  | _, .nrel (arity := 2) .eq v => .const TOK_NEQ :: (chunksT n (v 0) ++ chunksT n (v 1))
+  | _, .rel (arity := 2) .lt v => .const TOK_LT :: (chunksT n (v 0) ++ chunksT n (v 1))
+  | _, .nrel (arity := 2) .lt v => .const TOK_NLT :: (chunksT n (v 0) ++ chunksT n (v 1))
+  | _, φ ⋏ ψ => .const TOK_AND :: (chunksF n φ ++ chunksF n ψ)
+  | _, φ ⋎ ψ => .const TOK_OR :: (chunksF n φ ++ chunksF n ψ)
+  | _, ∀¹ φ => .const TOK_ALL :: chunksF n φ
+  | _, ∃¹ φ => .const TOK_EXS :: chunksF n φ
+```
+
+```lean
+lemma chunksT_bvar (x : Fin k) :
+    chunksT n (#x : Semiterm ℒₒᵣ ℕ k) = (toksOfBvar x.val).map SubstChunk.const
+```
+
+```lean
+lemma chunksT_fvar (p : ℕ) :
+    chunksT n (&p : Semiterm ℒₒᵣ ℕ k) =
+      if h : p < n then [.param ⟨p, h⟩] else [.const TOK_ZERO]
+```
+
+```lean
+lemma chunksT_zero :
+    chunksT n (Semiterm.func Language.Zero.zero ![] : Semiterm ℒₒᵣ ℕ k) = [.const TOK_ZERO]
+```
+
+```lean
+lemma chunksT_one :
+    chunksT n (Semiterm.func Language.One.one ![] : Semiterm ℒₒᵣ ℕ k) = [.const TOK_ONE]
+```
+
+```lean
+lemma chunksT_add (a b : Semiterm ℒₒᵣ ℕ k) :
+    chunksT n (Semiterm.func Language.Add.add ![a, b]) =
+      .const TOK_ADD :: (chunksT n a ++ chunksT n b)
+```
+
+```lean
+lemma chunksT_mul (a b : Semiterm ℒₒᵣ ℕ k) :
+    chunksT n (Semiterm.func Language.Mul.mul ![a, b]) =
+      .const TOK_MUL :: (chunksT n a ++ chunksT n b)
+```
+
+```lean
+lemma chunksF_verum : chunksF n (⊤ : ArithmeticSemiformula ℕ k) = [.const TOK_VERUM]
+```
+
+```lean
+lemma chunksF_falsum : chunksF n (⊥ : ArithmeticSemiformula ℕ k) = [.const TOK_FALSUM]
+```
+
+```lean
+lemma chunksF_eq (a b : Semiterm ℒₒᵣ ℕ k) :
+    chunksF n (Semiformula.rel Language.ORing.Rel.eq ![a, b]) =
+      .const TOK_EQ :: (chunksT n a ++ chunksT n b)
+```
+
+```lean
+lemma chunksF_neq (a b : Semiterm ℒₒᵣ ℕ k) :
+    chunksF n (Semiformula.nrel Language.ORing.Rel.eq ![a, b]) =
+      .const TOK_NEQ :: (chunksT n a ++ chunksT n b)
+```
+
+```lean
+lemma chunksF_lt (a b : Semiterm ℒₒᵣ ℕ k) :
+    chunksF n (Semiformula.rel Language.ORing.Rel.lt ![a, b]) =
+      .const TOK_LT :: (chunksT n a ++ chunksT n b)
+```
+
+```lean
+lemma chunksF_nlt (a b : Semiterm ℒₒᵣ ℕ k) :
+    chunksF n (Semiformula.nrel Language.ORing.Rel.lt ![a, b]) =
+      .const TOK_NLT :: (chunksT n a ++ chunksT n b)
+```
+
+```lean
+lemma chunksF_and (φ ψ : ArithmeticSemiformula ℕ k) :
+    chunksF n (φ ⋏ ψ) = .const TOK_AND :: (chunksF n φ ++ chunksF n ψ)
+```
+
+```lean
+lemma chunksF_or (φ ψ : ArithmeticSemiformula ℕ k) :
+    chunksF n (φ ⋎ ψ) = .const TOK_OR :: (chunksF n φ ++ chunksF n ψ)
+```
+
+```lean
+lemma chunksF_all (φ : ArithmeticSemiformula ℕ (k + 1)) :
+    chunksF n (∀¹ φ) = .const TOK_ALL :: chunksF n φ
+```
+
+```lean
+lemma chunksF_ex (φ : ArithmeticSemiformula ℕ (k + 1)) :
+    chunksF n (∃¹ φ) = .const TOK_EXS :: chunksF n φ
+```
+
+```lean
+lemma chunksT_skelF {n n' : ℕ} (f : Fin n → ℕ) (g : Fin n → Fin n')
+    (hfg : ∀ i, f i = (g i).val) (d : ℕ) (t : ClosedSemiterm ℒₒᵣ (n + d)) :
+    chunksT n' (skelF f d t) = (chunksOfTerm n d t).map (reparam g)
+```
+
+```lean
+lemma chunksF_skelF {n n' : ℕ} (f : Fin n → ℕ) (g : Fin n → Fin n')
+    (hfg : ∀ i, f i = (g i).val) : ∀ (d : ℕ) (φ : ArithmeticSemisentence (n + d)),
+    chunksF n' (skelF f d ▹ φ) = (chunksOfForm n d φ).map (reparam g)
+  | _, ⊤ => rfl
+  | _, ⊥ => rfl
+  | d, .rel (arity := 2) .eq v => by
+      simp only [chunksOfForm, chunksF, Semiformula.rew_rel, chunksT_skelF f g hfg, List.map_cons,
+        List.map_append, reparam]
+  | d, .nrel (arity := 2) .eq v => by
+      simp only [chunksOfForm, chunksF, Semiformula.rew_nrel, chunksT_skelF f g hfg, List.map_cons,
+        List.map_append, reparam]
+  | d, .rel (arity := 2) .lt v => by
+      simp only [chunksOfForm, chunksF, Semiformula.rew_rel, chunksT_skelF f g hfg, List.map_cons,
+        List.map_append, reparam]
+  | d, .nrel (arity := 2) .lt v => by
+      simp only [chunksOfForm, chunksF, Semiformula.rew_nrel, chunksT_skelF f g hfg, List.map_cons,
+        List.map_append, reparam]
+  | d, φ ⋏ ψ => by
+      have h1
+```
+
+```lean
+lemma evalChunksPairV_reparam {n n' : ℕ} (g : Fin n → Fin n') (cs : List (SubstChunk n))
+    (e : Fin n' → V) :
+    evalChunksPairV (cs.map (reparam g)) e = evalChunksPairV cs (fun i => e (g i))
+```
+
+```lean
+lemma evalChunks_one {n : ℕ} (t : ℕ) (e : Fin n → V) :
+    evalChunksPairV [SubstChunk.const t] e = ((t : V), 1)
+```
+
+```lean
+lemma evalChunks_un {n : ℕ} (t : ℕ) (cs : List (SubstChunk n)) (e : Fin n → V) :
+    evalChunksPairV (SubstChunk.const t :: cs) e =
+      ((t : V) + 32 * (evalChunksPairV cs e).1, 1 + (evalChunksPairV cs e).2)
+```
+
+```lean
+lemma evalChunks_bin {n : ℕ} (t : ℕ) (xs ys : List (SubstChunk n)) (e : Fin n → V) :
+    evalChunksPairV (SubstChunk.const t :: (xs ++ ys)) e =
+      ((t : V) + 32 * ((evalChunksPairV xs e).1 +
+          Exp.exp (5 * (evalChunksPairV xs e).2) * (evalChunksPairV ys e).1),
+        1 + (evalChunksPairV xs e).2 + (evalChunksPairV ys e).2)
+```
+
+```lean
+/-- The arrays `tF`, `fF` hold the records of the builder `B`, its term records moved by `N`, and
+every free-variable record has a parse block for the numeral `e p` in its place. -/
+structure SkelCtx (B : DAGBuilder) {n : ℕ} (e : Fin n → V) (tF fF : V → V → V) (nT nF N : V) :
+    Prop where
+  nT_le : N + ((B.terms.length : ℕ) : V) ≤ nT
+  nF_le : ((B.forms.length : ℕ) : V) ≤ nF
+  tT : ∀ j (hj : j < B.terms.length), B.terms[j].tag ≠ 3 →
+    tF (N + (j : V)) 0 = ((B.terms[j].tag : ℕ) : V)
+  tBv : ∀ j (hj : j < B.terms.length), B.terms[j].tag = 2 →
+    tF (N + (j : V)) 1 = ((B.terms[j].a1 : ℕ) : V)
+  tBin : ∀ j (hj : j < B.terms.length), B.terms[j].tag = 4 ∨ B.terms[j].tag = 5 →
+    tF (N + (j : V)) 1 = N + ((B.terms[j].a1 : ℕ) : V) ∧
+    tF (N + (j : V)) 2 = N + ((B.terms[j].a2 : ℕ) : V)
+  leaf : ∀ j (hj : j < B.terms.length), B.terms[j].tag = 3 →
+    ∃ cb db ch dh : V, PBlockV tF fF nT nF cb db ch dh
+      (evalChunksPairV (if hp : B.terms[j].a1 < n then [SubstChunk.param ⟨B.terms[j].a1, hp⟩]
+        else [SubstChunk.const TOK_ZERO]) e).2
+      (evalChunksPairV (if hp : B.terms[j].a1 < n then [SubstChunk.param ⟨B.terms[j].a1, hp⟩]
+        else [SubstChunk.const TOK_ZERO]) e).1 (N + (j : V)) 0
+  fT : ∀ i (hi : i < B.forms.length), fF (i : V) 0 = ((B.forms[i].tag : ℕ) : V)
+  fAtom : ∀ i (hi : i < B.forms.length), 2 ≤ B.forms[i].tag → B.forms[i].tag ≤ 5 →
+    fF (i : V) 1 = N + ((B.forms[i].a1 : ℕ) : V) ∧ fF (i : V) 2 = N + ((B.forms[i].a2 : ℕ) : V)
+  fOther : ∀ i (hi : i < B.forms.length), 6 ≤ B.forms[i].tag →
+    fF (i : V) 1 = ((B.forms[i].a1 : ℕ) : V) ∧ fF (i : V) 2 = ((B.forms[i].a2 : ℕ) : V)
+```
+
+```lean
+lemma SkelCtx.tnode (h : SkelCtx B e tF fF nT nF N) {j : ℕ} (hj : j < B.terms.length) :
+    N + (j : V) < nT
+```
+
+```lean
+lemma SkelCtx.fnode (h : SkelCtx B e tF fF nT nF N) {i : ℕ} (hi : i < B.forms.length) :
+    (i : V) < nF
+```
+
+```lean
+/-- The block of a bound variable. -/
+theorem SkelCtx.bvar_block (h : SkelCtx B e tF fF nT nF N) {K : ℕ}
+    (hchain : ∀ x ≤ K, ∃ j, ∃ hj : j < B.terms.length,
+      B.terms[j].tag = 2 ∧ B.terms[j].a1 = x) :
+    ∀ (x : ℕ), x ≤ K → ∀ (j : ℕ) (hj : j < B.terms.length),
+      B.terms[j].tag = 2 → B.terms[j].a1 = x →
+      ∃ cb db ch dh : V, PBlockV tF fF nT nF cb db ch dh
+        (evalChunksPairV ((toksOfBvar x).map (SubstChunk.const (n := n))) e).2
+        (evalChunksPairV ((toksOfBvar x).map (SubstChunk.const (n := n))) e).1 (N + (j : V)) 0
+  | 0, _, j, hj, ht, ha => by
+    have h0 : tF (N + (j : V)) 0 = 2
+```
+
+```lean
+/-- Every term record has a parse block whose code is the value of its chunk list. -/
+theorem SkelCtx.term_block {restrict : Bool} (h : SkelCtx B e tF fF nT nF N)
+    (hV : B.Valid restrict) {K : ℕ}
+    (hchain : ∀ x ≤ K, ∃ j, ∃ hj : j < B.terms.length,
+      B.terms[j].tag = 2 ∧ B.terms[j].a1 = x) :
+    ∀ (i : ℕ) (hi : i < B.terms.length) (bv : ℕ), bv ≤ K → B.terms[i].minBv ≤ bv →
+      ∃ cb db ch dh : V, PBlockV tF fF nT nF cb db ch dh
+        (evalChunksPairV (chunksT n (decodeTerm B.terms bv i)) e).2
+        (evalChunksPairV (chunksT n (decodeTerm B.terms bv i)) e).1 (N + (i : V)) 0
+```
+
+```lean
+/-- Every formula record has a parse block whose code is the value of its chunk list. -/
+theorem SkelCtx.form_block {restrict : Bool} (h : SkelCtx B e tF fF nT nF N)
+    (hV : B.Valid restrict) (hbvB : B.bvBound 0)
+    (hchain : ∀ x ≤ B.forms.length, ∃ j, ∃ hj : j < B.terms.length,
+      B.terms[j].tag = 2 ∧ B.terms[j].a1 = x) :
+    ∀ (i : ℕ) (hi : i < B.forms.length),
+      ∃ cb db ch dh : V, PBlockV tF fF nT nF cb db ch dh
+        (evalChunksPairV (chunksF n (decodeForm B.terms B.forms i B.forms[i].bv)) e).2
+        (evalChunksPairV (chunksF n (decodeForm B.terms B.forms i B.forms[i].bv)) e).1
+        (i : V) 1
+```
+
+```lean
+/-- The chunk value of the skeleton of `∀¹ θ 🡒 θ`, with `v` for the instantiated variable and
+`e` for the parameters, is the code of the instance. -/
+theorem concl_code {m : ℕ} (θ : ArithmeticSemisentence (m + 1)) (v : V) (e : Fin m → V) :
+    (evalChunksPairV (chunksF (m + 1) (skelQ (m + 1) 0 ▹ ((Rew.bShift ▹ (∀¹ θ)) 🡒 θ)))
+        (v :> e)).1 =
+      codeImpV (substBnumVecV (∀¹ θ) e) (substBnumVecV θ (v :> e))
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/InnerNec.lean`
+
+```lean
+lemma beta_le_code (c d i : V) : beta c d i ≤ c
+```
+
+```lean
+/-- A valid proof either ends in falsity, and then proves everything, or its conclusion is
+bounded by its code. -/
+lemma validDAGV_concl {r : Bool} {c d a x : V} (h : ValidDAGV r c d a x) :
+    (∀ y, ValidDAGV r c d a y) ∨ x ≤ c
+```
+
+```lean
+lemma codeBoxV_eq_substVec (r : Bool) (a x : V) : codeBoxV r a x = substBnumVecV (boxSemiOf r) ![a, x]
+```
+
+```lean
+/-- A bound, in `N = a + 1`, on everything the compilation of a small proof code needs. -/
+noncomputable def necL (N : V) : V
+```
+
+```lean
+lemma necL_PL {N : V} (h1 : 1 ≤ N) : PL N (necL N)
+    ((340 * 1 + 340 + 1) * (1 + ((250 * 1 + 250 + 1) * 1 + (250 * 1 + 250 + 1) + 1 + 20)) +
+        (340 * 1 + 340 + 1) + (1 + ((250 * 1 + 250 + 1) * 1 + (250 * 1 + 250 + 1) + 1 + 20)) + 1 +
+      (33 * 1 + 33 + 1) + 22 + ((250 * 1 + 250 + 1) * 1 + (250 * 1 + 250 + 1) + 1 + 20))
+```
+
+```lean
+lemma nec_len {c d a x : V} (hd : ‖d‖ ≤ 250 * (a + 1) * (‖a‖ + 1) + 20)
+    (hc : ‖c‖ ≤ 340 * (a + 1) * (‖a‖ + ‖d‖ + 1) + 1) (hx : x ≤ c) :
+    ‖c‖ ≤ necL (a + 1) ∧ ‖d‖ ≤ necL (a + 1) ∧ ‖a‖ ≤ necL (a + 1) ∧ ‖x‖ ≤ necL (a + 1) ∧
+      ‖c + 33 * a + 20‖ ≤ necL (a + 1) ∧ a + 1 ≤ necL (a + 1) ∧ 1 ≤ necL (a + 1)
+```
+
+```lean
+theorem nec_normal (r : Bool) :
+    ∃ k : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (c d a x : V),
+      ValidDAGV r c d a x → x ≤ c → ‖d‖ ≤ 250 * (a + 1) * (‖a‖ + 1) + 20 →
+      ‖c‖ ≤ 340 * (a + 1) * (‖a‖ + ‖d‖ + 1) + 1 →
+      BoxCoreV true ((k : V) * (a + 1) ^ k) (codeBoxV r a x)
+```
+
+```lean
+/-- **Polynomial inner necessitation**, for `𝗣𝗔` (`false`) and `𝗜𝚺₁` (`true`), in every model of
+`𝗜𝚺₁`. -/
+theorem boxCoreV_inner_nec (r : Bool) :
+    ∃ C d : ℕ, ∀ {V : Type u} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (a x : V),
+      BoxCoreV r a x → BoxCoreV r ((C : V) * (a + 1) ^ d) (codeBoxV r a x)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/InnerNecHyp.lean`
+
+```lean
+theorem innerNecHyp : InnerNecHyp
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Inst.lean`
+
+```lean
+/-- `a` is at most `k * L ^ k`. -/
+def PL (L a : V) (k : ℕ) : Prop
+```
+
+```lean
+lemma one_le_pow' {L : V} (hL : 1 ≤ L) (k : ℕ) : 1 ≤ L ^ k
+```
+
+```lean
+lemma pow_le_pow_add {L : V} (hL : 1 ≤ L) (j k : ℕ) : L ^ j ≤ L ^ (j + k)
+```
+
+```lean
+lemma pow_le_pow_of_le' {L : V} (hL : 1 ≤ L) {j k : ℕ} (h : j ≤ k) : L ^ j ≤ L ^ k
+```
+
+```lean
+lemma pow_le_pow_base {L L' : V} (h : L ≤ L') (k : ℕ) : L ^ k ≤ L' ^ k
+```
+
+```lean
+lemma le (h : PL L b k) (hab : a ≤ b) : PL L a k
+```
+
+```lean
+lemma mono (hL : 1 ≤ L) (h : PL L a j) (hjk : j ≤ k) : PL L a k
+```
+
+```lean
+lemma add (hL : 1 ≤ L) (ha : PL L a j) (hb : PL L b k) : PL L (a + b) (j + k)
+```
+
+```lean
+lemma mul (hL : 1 ≤ L) (ha : PL L a j) (hb : PL L b k) : PL L (a * b) (j * k + j + k)
+```
+
+```lean
+lemma nat (hL : 1 ≤ L) (c : ℕ) : PL L (c : V) c
+```
+
+```lean
+lemma self : PL L L 1
+```
+
+```lean
+lemma base {L' : V} (h : PL L a k) (hLL : L ≤ L') : PL L' a k
+```
+
+```lean
+lemma sum_len_le : ∀ {m : ℕ} (e : Fin m → V) (M : V), (∀ i, ‖e i‖ ≤ M) →
+    (∑ i, ‖e i‖) ≤ (m : V) * M
+  | 0, _, _, _ => by simp
+  | m + 1, e, M, h => by
+    rw [Fin.sum_univ_succ]
+    have
+```
+
+```lean
+lemma def_box (r : Bool) {f g : V → V} (hf : 𝚺ᴬ₁-Function₁ f) (hg : 𝚺ᴬ₁-Function₁ g) :
+    𝚺ᴬ₁-Predicate (fun x : V => BoxCoreV r (f x) (g x))
+```
+
+```lean
+/-- At the numerals of `e`, the term `t` is the numeral of `a`. -/
+def TermIs {n : ℕ} (t : ArithTerm n) (e : Fin n → V) (a : V) : Prop
+```
+
+```lean
+/-- `(1 + 1) * t`. -/
+def tDbl {n : ℕ} (t : ArithTerm n) : ArithTerm n
+```
+
+```lean
+/-- `(1 + 1) * t + 1`. -/
+def tOdd {n : ℕ} (t : ArithTerm n) : ArithTerm n
+```
+
+```lean
+lemma chunksOfTerm_bvar_zero {n : ℕ} (x : Fin n) :
+    chunksOfTerm n 0 (#x : ArithTerm n) = [.param x]
+```
+
+```lean
+lemma TermIs.bvar {n : ℕ} (e : Fin n → V) (x : Fin n) : TermIs (#x) e (e x)
+```
+
+```lean
+lemma TermIs.zero {n : ℕ} (e : Fin n → V) : TermIs (tZero : ArithTerm n) e 0
+```
+
+```lean
+lemma TermIs.one {n : ℕ} (e : Fin n → V) : TermIs (tOne : ArithTerm n) e 1
+```
+
+```lean
+lemma TermIs.dbl {n : ℕ} {t : ArithTerm n} {e : Fin n → V} {a : V} (h : TermIs t e a)
+    (ha : 0 < a) : TermIs (tDbl t) e (2 * a)
+```
+
+```lean
+lemma TermIs.odd {n : ℕ} {t : ArithTerm n} {e : Fin n → V} {a : V} (h : TermIs t e a)
+    (ha : 0 < a) : TermIs (tOdd t) e (2 * a + 1)
+```
+
+```lean
+lemma termIs_nil {n : ℕ} {e : Fin n → V} {w : Fin 0 → ArithTerm n} {e' : Fin 0 → V} :
+    ∀ i, TermIs (w i) e (e' i)
+```
+
+```lean
+lemma termIs_cons {n m : ℕ} {e : Fin n → V} {t : ArithTerm n} {a : V} {w : Fin m → ArithTerm n}
+    {e' : Fin m → V} (h0 : TermIs t e a) (h : ∀ i, TermIs (w i) e (e' i)) :
+    ∀ i, TermIs ((t :> w) i) e ((a :> e') i)
+```
+
+```lean
+/-- The chunks of a term substituted for a parameter. -/
+def substChunk {m n : ℕ} (w : Fin m → ArithTerm n) : SubstChunk m → List (SubstChunk n)
+  | .const t => [.const t]
+  | .param i => chunksOfTerm n 0 (w i)
+```
+
+```lean
+lemma flatMap_substChunk_const {m n : ℕ} (w : Fin m → ArithTerm n) (l : List ℕ) :
+    (l.map SubstChunk.const).flatMap (substChunk w) = l.map SubstChunk.const
+```
+
+```lean
+/-- A term shifted under `d` binders. -/
+def shiftN {n : ℕ} : (d : ℕ) → ArithTerm n → ArithTerm (n + d)
+  | 0, t => t
+  | d + 1, t => Rew.bShift (shiftN d t)
+```
+
+```lean
+lemma shiftN_bvar {n : ℕ} (d : ℕ) (x : Fin n) :
+    shiftN d (#x : ArithTerm n) = #⟨x.val + d, by omega⟩
+```
+
+```lean
+lemma shiftN_func {n : ℕ} (d : ℕ) {ar : ℕ} (f : (ℒₒᵣ).Func ar) (v : Fin ar → ArithTerm n) :
+    shiftN d (Semiterm.func f v) = Semiterm.func f (fun i => shiftN d (v i))
+```
+
+```lean
+lemma chunksOfTerm_shiftN {n : ℕ} (d : ℕ) (t : ArithTerm n) :
+    chunksOfTerm n d (shiftN d t) = chunksOfTerm n 0 t
+```
+
+```lean
+/-- Under `d` binders, `ω` fixes the bound variables and substitutes `w` for the parameters. -/
+def SubstOk {m n k : ℕ} (w : Fin m → ArithTerm n) (d : ℕ)
+    (ω : Rew ℒₒᵣ Empty k Empty (n + d)) : Prop
+```
+
+```lean
+lemma SubstOk.zero {m n : ℕ} (w : Fin m → ArithTerm n) :
+    SubstOk w 0 (Rew.subst w : Rew ℒₒᵣ Empty m Empty (n + 0))
+```
+
+```lean
+lemma SubstOk.q {m n k d : ℕ} {w : Fin m → ArithTerm n} {ω : Rew ℒₒᵣ Empty k Empty (n + d)}
+    (h : SubstOk w d ω) : SubstOk w (d + 1) (ω.q : Rew ℒₒᵣ Empty (k + 1) Empty (n + (d + 1)))
+```
+
+```lean
+lemma chunksOfTerm_substOk {m n k d : ℕ} {w : Fin m → ArithTerm n}
+    {ω : Rew ℒₒᵣ Empty k Empty (n + d)} (h : SubstOk w d ω) (t : ArithTerm k) :
+    chunksOfTerm n d (ω t) = (chunksOfTerm m d t).flatMap (substChunk w)
+```
+
+```lean
+lemma chunksOfForm_substOk {m n : ℕ} (w : Fin m → ArithTerm n) :
+    ∀ {k : ℕ} (φ : ArithmeticSemisentence k) (d : ℕ) (ω : Rew ℒₒᵣ Empty k Empty (n + d)),
+      SubstOk w d ω →
+      chunksOfForm n d (ω ▹ φ) = (chunksOfForm m d φ).flatMap (substChunk w)
+  | _, ⊤, _, _, _ => by simp [chunksOfForm, substChunk]
+  | _, ⊥, _, _, _ => by simp [chunksOfForm, substChunk]
+  | _, .rel (arity := 2) .eq v, d, ω, h => by
+      rw [Semiformula.rew_rel]
+      simp [chunksOfForm, substChunk, chunksOfTerm_substOk h]
+  | _, .nrel (arity := 2) .eq v, d, ω, h => by
+      rw [Semiformula.rew_nrel]
+      simp [chunksOfForm, substChunk, chunksOfTerm_substOk h]
+  | _, .rel (arity := 2) .lt v, d, ω, h => by
+      rw [Semiformula.rew_rel]
+      simp [chunksOfForm, substChunk, chunksOfTerm_substOk h]
+  | _, .nrel (arity := 2) .lt v, d, ω, h => by
+      rw [Semiformula.rew_nrel]
+      simp [chunksOfForm, substChunk, chunksOfTerm_substOk h]
+  | _, φ ⋏ ψ, d, ω, h => by
+      have e : ω ▹ (φ ⋏ ψ) = (ω ▹ φ) ⋏ (ω ▹ ψ)
+```
+
+```lean
+lemma evalChunks_flatMap {m n : ℕ} {w : Fin m → ArithTerm n} {e : Fin n → V} {e' : Fin m → V}
+    (h : ∀ i, TermIs (w i) e (e' i)) (cs : List (SubstChunk m)) :
+    evalChunksPairV (cs.flatMap (substChunk w)) e = evalChunksPairV cs e'
+```
+
+```lean
+/-- Substituting terms that are numerals for the variables of `φ`. -/
+theorem subst_termIs {m n : ℕ} (φ : ArithmeticSemisentence m) {w : Fin m → ArithTerm n}
+    {e : Fin n → V} {e' : Fin m → V} (h : ∀ i, TermIs (w i) e (e' i)) :
+    substBnumVecV (Semiformula.subst φ w) e = substBnumVecV φ e'
+```
+
+```lean
+/-- A semisentence of ranks at most `(8, 7)` that holds in every model of `𝗜𝚺₁` is boxed, in every
+model, at every tuple of numerals, at a length linear in their bit lengths. -/
+theorem inst_box : ∀ {m : ℕ} (φ : ArithmeticSemisentence m), sigRank φ ≤ 8 → piRank φ ≤ 7 →
+    (∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V), V ⊧/e φ) →
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V),
+      BoxCoreV true ((c : V) * ((∑ i, ‖e i‖) + 1)) (substBnumVecV φ e)
+  | 0, φ, hs, hp, h => by
+    have hprov : 𝗜𝚺₁ ⊢ φ
+```
+
+```lean
+/-- A valid rule with one premise. -/
+theorem box_rule1 {m : ℕ} {A B : ArithmeticSemisentence m} (hA : LowRank A) (hB : LowRank B)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V),
+      V ⊧/e A → V ⊧/e B) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V) (a : V),
+      BoxCoreV true a (substBnumVecV A e) →
+      BoxCoreV true ((c : V) * ((∑ i, ‖e i‖) + 1) + a + 1) (substBnumVecV B e)
+```
+
+```lean
+/-- A valid rule with two premises. -/
+theorem box_rule2 {m : ℕ} {A₁ A₂ B : ArithmeticSemisentence m} (h₁ : LowRank A₁)
+    (h₂ : LowRank A₂) (hB : LowRank B)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V),
+      V ⊧/e A₁ → V ⊧/e A₂ → V ⊧/e B) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V) (a₁ a₂ : V),
+      BoxCoreV true a₁ (substBnumVecV A₁ e) → BoxCoreV true a₂ (substBnumVecV A₂ e) →
+      BoxCoreV true ((c : V) * ((∑ i, ‖e i‖) + 1) + a₁ + 1 + a₂ + 1) (substBnumVecV B e)
+```
+
+```lean
+/-- A valid rule with three premises. -/
+theorem box_rule3 {m : ℕ} {A₁ A₂ A₃ B : ArithmeticSemisentence m} (h₁ : LowRank A₁)
+    (h₂ : LowRank A₂) (h₃ : LowRank A₃) (hB : LowRank B)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V),
+      V ⊧/e A₁ → V ⊧/e A₂ → V ⊧/e A₃ → V ⊧/e B) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V) (a₁ a₂ a₃ : V),
+      BoxCoreV true a₁ (substBnumVecV A₁ e) → BoxCoreV true a₂ (substBnumVecV A₂ e) →
+      BoxCoreV true a₃ (substBnumVecV A₃ e) →
+      BoxCoreV true ((c : V) * ((∑ i, ‖e i‖) + 1) + a₁ + 1 + a₂ + 1 + a₃ + 1)
+        (substBnumVecV B e)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Lift.lean`
+
+```lean
+/-- Gödel's `β` commutes with the embedding of the standard numbers. -/
+lemma beta_cast (c d i : ℕ) : beta (c : V) (d : V) (i : V) = ((beta c d i : ℕ) : V)
+```
+
+```lean
+lemma dagOffF_cast (nT : ℕ) : ((dagOffF nT : ℕ) : V) = dagOffF (nT : V)
+```
+
+```lean
+lemma dagOffR_cast (nT nF : ℕ) : ((dagOffR nT nF : ℕ) : V) = dagOffR (nT : V) (nF : V)
+```
+
+```lean
+/-- **Lifting a builder.** The term, formula and rewrite records of a valid standard builder,
+read in any model of `𝗜𝚺₁` through one standard pair `(c, d)`. -/
+theorem builder_lift {restrict : Bool} (B : DAGBuilder) (hV : B.Valid restrict)
+    (hbv : B.bvBound 0) (hdepth : B.depthBound) :
+    ∃ c d : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁],
+      let nT : V
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/NumArith.lean`
+
+```lean
+/-- The code of a bounded formula at the numerals of `e`. -/
+noncomputable abbrev sb {n : ℕ} (φ : SmallD0 n) (e : Fin n → V) : V
+```
+
+```lean
+lemma lowRank_toForm {n : ℕ} (φ : SmallD0 n) : LowRank φ.toForm
+```
+
+```lean
+lemma sb_subst {m n : ℕ} (φ : SmallD0 m) {w : Fin m → ArithTerm n} {e : Fin n → V}
+    {e' : Fin m → V} (h : ∀ i, TermIs (w i) e (e' i)) : sb (φ.subst w) e = sb φ e'
+```
+
+```lean
+lemma box_of_PL {r : Bool} {L a x : V} {k : ℕ} (hp : PL L a k) (h : BoxCoreV r a x) :
+    BoxCoreV r ((k : V) * L ^ k) x
+```
+
+```lean
+lemma len_vnil {M : V} : ∀ i : Fin 0, ‖(![] : Fin 0 → V) i‖ ≤ M
+```
+
+```lean
+lemma len_vcons {m : ℕ} {a M : V} {e : Fin m → V} (h0 : ‖a‖ ≤ M) (h : ∀ i, ‖e i‖ ≤ M) :
+    ∀ i, ‖(a :> e) i‖ ≤ M
+```
+
+```lean
+lemma rule_cost {m : ℕ} (c k : ℕ) (e : Fin m → V) (M a : V) (h : ∀ i, ‖e i‖ ≤ M) :
+    (c : V) * ((∑ i, ‖e i‖) + 1) + a + (k : V) ≤ ((c * (m + 1) + k : ℕ) : V) * (M + 1) + a
+```
+
+```lean
+/-- A valid bounded formula at numerals of length at most `M`. -/
+theorem d0_inst {m : ℕ} (A : SmallD0 m)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V), V ⊧/e A.toForm) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V) (M : V),
+      (∀ i, ‖e i‖ ≤ M) → BoxCoreV true ((c : V) * (M + 1)) (sb A e)
+```
+
+```lean
+/-- A valid rule with one premise, on bounded formulas. -/
+theorem d0_rule1 {m : ℕ} (A B : SmallD0 m)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V),
+      V ⊧/e A.toForm → V ⊧/e B.toForm) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V) (M a : V),
+      (∀ i, ‖e i‖ ≤ M) → BoxCoreV true a (sb A e) →
+      BoxCoreV true ((c : V) * (M + 1) + a) (sb B e)
+```
+
+```lean
+/-- A valid rule with two premises, on bounded formulas. -/
+theorem d0_rule2 {m : ℕ} (A₁ A₂ B : SmallD0 m)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V),
+      V ⊧/e A₁.toForm → V ⊧/e A₂.toForm → V ⊧/e B.toForm) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V) (M a₁ a₂ : V),
+      (∀ i, ‖e i‖ ≤ M) → BoxCoreV true a₁ (sb A₁ e) → BoxCoreV true a₂ (sb A₂ e) →
+      BoxCoreV true ((c : V) * (M + 1) + (a₁ + a₂)) (sb B e)
+```
+
+```lean
+/-- A valid rule with three premises, on bounded formulas. -/
+theorem d0_rule3 {m : ℕ} (A₁ A₂ A₃ B : SmallD0 m)
+    (h : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V),
+      V ⊧/e A₁.toForm → V ⊧/e A₂.toForm → V ⊧/e A₃.toForm → V ⊧/e B.toForm) :
+    ∃ c : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Fin m → V) (M a₁ a₂ a₃ : V),
+      (∀ i, ‖e i‖ ≤ M) → BoxCoreV true a₁ (sb A₁ e) → BoxCoreV true a₂ (sb A₂ e) →
+      BoxCoreV true a₃ (sb A₃ e) →
+      BoxCoreV true ((c : V) * (M + 1) + (a₁ + a₂ + a₃)) (sb B e)
+```
+
+```lean
+lemma def_mul' {f g : V → V} (hf : 𝚺ᴬ₁-Function₁ f) (hg : 𝚺ᴬ₁-Function₁ g) :
+    𝚺ᴬ₁-Function₁ (fun x : V => f x * g x)
+```
+
+```lean
+lemma def_chunks {m : ℕ} (cs : List (SubstChunk m)) {e : V → Fin m → V}
+    (he : ∀ i, 𝚺ᴬ₁-Function₁ (fun x : V => e x i)) :
+    𝚺ᴬ₁-Function₁ (fun x : V => (evalChunksPairV cs (e x)).1)
+```
+
+```lean
+lemma def_sb {m : ℕ} (φ : SmallD0 m) {e : V → Fin m → V}
+    (he : ∀ i, 𝚺ᴬ₁-Function₁ (fun x : V => e x i)) : 𝚺ᴬ₁-Function₁ (fun x : V => sb φ (e x))
+```
+
+```lean
+omit [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] in
+```
+
+```lean
+lemma def_vnil : ∀ i : Fin 0, 𝚺ᴬ₁-Function₁ (fun _ : V => (![] : Fin 0 → V) i)
+```
+
+```lean
+omit [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] in
+```
+
+```lean
+lemma def_vcons {m : ℕ} {f : V → V} {e : V → Fin m → V} (h0 : 𝚺ᴬ₁-Function₁ f)
+    (h : ∀ i, 𝚺ᴬ₁-Function₁ (fun x : V => e x i)) :
+    ∀ i, 𝚺ᴬ₁-Function₁ (fun x : V => (f x :> e x) i)
+```
+
+```lean
+lemma num_cases (y : V) : y = 0 ∨ y = 1 ∨ ∃ b, 0 < b ∧ (y = 2 * b ∨ y = 2 * b + 1)
+```
+
+```lean
+lemma lt_two_mul_of_pos {b : V} (hb : 0 < b) : b < 2 * b
+```
+
+```lean
+lemma lt_two_mul_add_one (b : V) : b < 2 * b + 1
+```
+
+```lean
+lemma length_add_le' (x y : V) : ‖x + y‖ ≤ ‖x‖ + ‖y‖ + 1
+```
+
+```lean
+lemma le_KQ {K l Q s : V} (h : s ≤ K * Q) : s ≤ K * (l + 1) * Q
+```
+
+```lean
+lemma cK {c K M Q : V} (hc : c ≤ K) (hM : M ≤ Q) : c * M ≤ K * Q
+```
+
+```lean
+lemma step_le {K l Q Q' a s : V} (hs : s ≤ K * Q) (hQ : Q' ≤ Q) (ha : a ≤ K * l * Q') :
+    s + a ≤ K * (l + 1) * Q
+```
+
+```lean
+lemma le_sq {a N : V} (h : a ≤ N) (h1 : 1 ≤ N) : a ≤ N * N
+```
+
+```lean
+lemma sum2_le {c₁ c₂ K u v Q : V} (hK : c₁ + c₂ ≤ K) (hu : u ≤ Q) (hv : v ≤ Q) :
+    c₁ * u + c₂ * v ≤ K * Q
+```
+
+```lean
+/-- `#0 + 1 = #1`. -/
+def succEq : SmallD0 2
+```
+
+```lean
+/-- `#0 + #1 = #2`. -/
+def addEq : SmallD0 3
+```
+
+```lean
+/-- `#0 * #1 = #2`. -/
+def mulEq : SmallD0 3
+```
+
+```lean
+lemma def_succ : 𝚺ᴬ₁-Function₁ (fun y : V => y + 1)
+```
+
+```lean
+lemma def_cost_succ (K : V) : 𝚺ᴬ₁-Function₁ (fun y : V => K * (‖y‖ + 1) * (‖y‖ + 1))
+```
+
+```lean
+theorem box_succ_aux : ∃ K : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (y : V),
+    BoxCoreV true ((K : V) * (‖y‖ + 1) * (‖y‖ + 1)) (sb succEq ![y, y + 1])
+```
+
+```lean
+lemma def_cost_add (K : V) : 𝚺ᴬ₁-Function₁ (fun p : V =>
+    K * (‖π₁ p‖ + 1) * ((‖π₁ p‖ + ‖π₂ p‖ + 2) * (‖π₁ p‖ + ‖π₂ p‖ + 2)))
+```
+
+```lean
+lemma def_pi1 : 𝚺ᴬ₁-Function₁ (fun p : V => π₁ p)
+```
+
+```lean
+lemma def_pi2 : 𝚺ᴬ₁-Function₁ (fun p : V => π₂ p)
+```
+
+```lean
+lemma def_pisum : 𝚺ᴬ₁-Function₁ (fun p : V => π₁ p + π₂ p)
+```
+
+```lean
+/-- The parity step of the addition proof. -/
+lemma add_step {K c : V} {a b x' y' z' : V} {w : Fin 3 → ArithTerm 3} (hc : c ≤ K)
+    (hrule : ∀ (e : Fin 3 → V) (M u : V), (∀ i, ‖e i‖ ≤ M) → BoxCoreV true u (sb addEq e) →
+      BoxCoreV true (c * (M + 1) + u) (sb (addEq.subst w) e))
+    (hw : ∀ i, TermIs (w i) ![a, b, a + b] (![x', y', z'] i))
+    (hx : ‖x'‖ = ‖a‖ + 1) (hy : ‖y'‖ = ‖b‖ + 1)
+    (ih : BoxCoreV true (K * (‖a‖ + 1) * ((‖a‖ + ‖b‖ + 2) * (‖a‖ + ‖b‖ + 2)))
+      (sb addEq ![a, b, a + b])) :
+    BoxCoreV true (K * (‖x'‖ + 1) * ((‖x'‖ + ‖y'‖ + 2) * (‖x'‖ + ‖y'‖ + 2)))
+      (sb addEq ![x', y', z'])
+```
+
+```lean
+/-- The carry step of the addition proof. -/
+lemma add_step_oo {K Ks coo : V} {a b : V} (hc : coo + Ks ≤ K) (ha : 0 < a) (hb : 0 < b)
+    (hoo : ∀ (e : Fin 4 → V) (M u₁ u₂ : V), (∀ i, ‖e i‖ ≤ M) →
+      BoxCoreV true u₁ (sb (addEq.subst (![#0, #1, #2] : Fin 3 → ArithTerm 4)) e) →
+      BoxCoreV true u₂ (sb (succEq.subst (![#2, #3] : Fin 2 → ArithTerm 4)) e) →
+      BoxCoreV true (coo * (M + 1) + (u₁ + u₂))
+        (sb (addEq.subst (![tOdd #0, tOdd #1, tDbl #3] : Fin 3 → ArithTerm 4)) e))
+    (hsucc : BoxCoreV true (Ks * (‖a + b‖ + 1) * (‖a + b‖ + 1)) (sb succEq ![a + b, a + b + 1]))
+    (ih : BoxCoreV true (K * (‖a‖ + 1) * ((‖a‖ + ‖b‖ + 2) * (‖a‖ + ‖b‖ + 2)))
+      (sb addEq ![a, b, a + b])) :
+    BoxCoreV true (K * (‖a‖ + 1 + 1) * ((‖a‖ + 1 + (‖b‖ + 1) + 2) * (‖a‖ + 1 + (‖b‖ + 1) + 2)))
+      (sb addEq ![2 * a + 1, 2 * b + 1, 2 * (a + b + 1)])
+```
+
+```lean
+theorem box_add_aux : ∃ K : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y : V),
+    BoxCoreV true ((K : V) * (‖x‖ + 1) * ((‖x‖ + ‖y‖ + 2) * (‖x‖ + ‖y‖ + 2)))
+      (sb addEq ![x, y, x + y])
+```
+
+```lean
+/-- The cost of one step of the multiplication proof. -/
+noncomputable def mulQ (x y : V) : V
+```
+
+```lean
+lemma def_cost_mul (K x : V) : 𝚺ᴬ₁-Function₁ (fun y : V => K * (‖y‖ + 1) * mulQ x y)
+```
+
+```lean
+lemma le_mulQ {u x y : V} (h : u ≤ ‖x‖ + ‖y‖ + 2) : u ≤ mulQ x y
+```
+
+```lean
+lemma mulQ_mono {x q y : V} (h : ‖q‖ ≤ ‖y‖) : mulQ x q ≤ mulQ x y
+```
+
+```lean
+lemma mul_step_even {K ce x q : V} (hc : ce ≤ K) (hq : 0 < q) (hp : 0 < x * q)
+    (hce : ∀ (e : Fin 3 → V) (M u : V), (∀ i, ‖e i‖ ≤ M) → BoxCoreV true u (sb mulEq e) →
+      BoxCoreV true (ce * (M + 1) + u)
+        (sb (mulEq.subst (![#0, tDbl #1, tDbl #2] : Fin 3 → ArithTerm 3)) e))
+    (ih : BoxCoreV true (K * (‖q‖ + 1) * mulQ x q) (sb mulEq ![x, q, x * q])) :
+    BoxCoreV true (K * (‖2 * q‖ + 1) * mulQ x (2 * q)) (sb mulEq ![x, 2 * q, x * (2 * q)])
+```
+
+```lean
+lemma mul_step_odd {K Ka cod x q : V} (hc : cod + Ka ≤ K) (hq : 0 < q) (hp : 0 < x * q)
+    (hcod : ∀ (e : Fin 4 → V) (M u₁ u₂ : V), (∀ i, ‖e i‖ ≤ M) →
+      BoxCoreV true u₁ (sb (mulEq.subst (![#0, #1, #2] : Fin 3 → ArithTerm 4)) e) →
+      BoxCoreV true u₂ (sb (addEq.subst (![tDbl #2, #0, #3] : Fin 3 → ArithTerm 4)) e) →
+      BoxCoreV true (cod * (M + 1) + (u₁ + u₂))
+        (sb (mulEq.subst (![#0, tOdd #1, #3] : Fin 3 → ArithTerm 4)) e))
+    (hadd : BoxCoreV true (Ka * (‖2 * (x * q)‖ + 1) *
+        ((‖2 * (x * q)‖ + ‖x‖ + 2) * (‖2 * (x * q)‖ + ‖x‖ + 2)))
+      (sb addEq ![2 * (x * q), x, 2 * (x * q) + x]))
+    (ih : BoxCoreV true (K * (‖q‖ + 1) * mulQ x q) (sb mulEq ![x, q, x * q])) :
+    BoxCoreV true (K * (‖2 * q + 1‖ + 1) * mulQ x (2 * q + 1))
+      (sb mulEq ![x, 2 * q + 1, x * (2 * q + 1)])
+```
+
+```lean
+theorem box_mul_aux : ∃ K : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y : V),
+    BoxCoreV true ((K : V) * (‖y‖ + 1) * mulQ x y) (sb mulEq ![x, y, x * y])
+```
+
+```lean
+theorem box_succ : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (y L : V),
+    ‖y‖ + 1 ≤ L → BoxCoreV true ((k : V) * L ^ k) (sb succEq ![y, y + 1])
+```
+
+```lean
+theorem box_add : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y L : V),
+    ‖x‖ + ‖y‖ + 2 ≤ L → BoxCoreV true ((k : V) * L ^ k) (sb addEq ![x, y, x + y])
+```
+
+```lean
+theorem box_mul : ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x y L : V),
+    ‖x‖ + ‖y‖ + 2 ≤ L → BoxCoreV true ((k : V) * L ^ k) (sb mulEq ![x, y, x * y])
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Numeral.lean`
+
+```lean
+/-- The function taking the values of `l` at `s, s + 1, …` (the last one from there on). -/
+noncomputable def listFn : List V → V → V → V
+  | [], _, _ => 0
+  | a :: l, s, i => if i < s + 1 then a else listFn l (s + 1) i
+```
+
+```lean
+lemma listFn_definable (l : List V) (s : V) : 𝚺ᴬ₁-Function₁ (listFn l s)
+```
+
+```lean
+lemma listFn_get (l : List V) (s : V) (k : ℕ) (v : V) (hk : l[k]? = some v) :
+    listFn l s (s + (k : V)) = v
+```
+
+```lean
+/-- A `β`-array consisting of the list `pre`, then `n` values of a definable function, then the
+list `post`. -/
+theorem beta_splice (pre : List V) {g : V → V} (hg : 𝚺ᴬ₁-Function₁ g) (n : V) (post : List V) :
+    ∃ c d : V,
+      (∀ (k : ℕ) (v : V), pre[k]? = some v → beta c d (k : V) = v) ∧
+      (∀ i < n, beta c d ((pre.length : V) + i) = g i) ∧
+      (∀ (k : ℕ) (v : V), post[k]? = some v → beta c d ((pre.length : V) + n + (k : V)) = v)
+```
+
+```lean
+/-- A `β`-array with the given finite list of values. -/
+lemma beta_list (l : List V) :
+    ∃ c d : V, ∀ (k : ℕ) (v : V), l[k]? = some v → beta c d (k : V) = v
+```
+
+```lean
+/-- A `β`-array extending the first `n` entries of another by a list. -/
+lemma beta_append (c d n : V) (post : List V) :
+    ∃ c' d' : V, (∀ i < n, beta c' d' i = beta c d i) ∧
+      ∀ (k : ℕ) (v : V), post[k]? = some v → beta c' d' (n + (k : V)) = v
+```
+
+```lean
+lemma exp_five_eq : Exp.exp (5 : V) = 32
+```
+
+```lean
+lemma lt_succ_cases {x n : V} (h : x < n + 1) : x < n ∨ x = n
+```
+
+```lean
+lemma lt_three_cases {x : V} (h : x < 3) : x = 0 ∨ x = 1 ∨ x = 2
+```
+
+```lean
+lemma lt_four_cases {x : V} (h : x < 4) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3
+```
+
+```lean
+lemma lt_five_cases {x : V} (h : x < 5) : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4
+```
+
+```lean
+lemma num_lt_add {a b L : V} (h : a < b) : a < b + L
+```
+
+```lean
+lemma num_le_add {a b L : V} (h : a ≤ b) : a ≤ b + L
+```
+
+```lean
+/-- A closed term record: `0`, `1`, a sum or a product of earlier records. -/
+def NumTermOkV (c d i : V) : Prop
+```
+
+```lean
+/-- A bank: `nT` closed term records, the first three being `0`, `1` and `1 + 1`. -/
+def NumBaseV (c d nT : V) : Prop
+```
+
+```lean
+lemma NumTermOkV.congr {c d c' d' i : V} (h : NumTermOkV c d i)
+    (hk : ∀ k < 5, dagT c' d' i k = dagT c d i k) : NumTermOkV c' d' i
+```
+
+```lean
+lemma NumBaseV.termRecOk {c d nT : V} (h : NumBaseV c d nT) {i : V} (hi : i < nT) :
+    TermRecOkV c d i
+```
+
+```lean
+lemma NumBaseV.minBv {c d nT : V} (h : NumBaseV c d nT) {i : V} (hi : i < nT) :
+    dagT c d i 3 = 0
+```
+
+```lean
+lemma NumBaseV.pos {c d nT : V} (h : NumBaseV c d nT) {i : V} (hi : i < nT) :
+    dagT c d i 4 = 1
+```
+
+```lean
+/-- The bank holding only `0`, `1` and `1 + 1`. -/
+theorem numBase_exists : ∃ c d : V, NumBaseV c d 3
+```
+
+```lean
+/-- Field `k` (token, subterm length, term record) of entry `x` of a parse block. -/
+noncomputable def blkF (cb db x k : V) : V
+```
+
+```lean
+/-- Entry `x` of a parse block of length `L` is a correct term-parse entry, positions being
+relative to the start of the block. -/
+def BlkRecOkV (c d nT cb db L x : V) : Prop
+```
+
+```lean
+/-- A parse block of length `L` for one term, with a Horner array `(ch, dh)` over its tokens
+whose first entry is `code`. -/
+def NumBlockV (c d nT cb db ch dh L code : V) : Prop
+```
+
+```lean
+lemma BlkRecOkV.tok_le {c d nT cb db L x : V} (h : BlkRecOkV c d nT cb db L x) :
+    1 ≤ blkF cb db x 0 ∧ blkF cb db x 0 ≤ 4
+```
+
+```lean
+/-- A parse block entry stays correct when the block is moved by `s` inside a longer block and
+the term array is extended. -/
+lemma BlkRecOkV.shift {c d nT cb db L c' d' nT' cb' db' L' s y : V}
+    (h : BlkRecOkV c d nT cb db L y)
+    (hT : ∀ i < nT, ∀ k < 3, dagT c' d' i k = dagT c d i k) (hnT : nT ≤ nT')
+    (hB : ∀ z < L, ∀ k < 3, blkF cb' db' (s + z) k = blkF cb db z k)
+    (hL : s + L ≤ L') (hy : y < L) :
+    BlkRecOkV c' d' nT' cb' db' L' (s + y)
+```
+
+```lean
+/-- A parse block stays correct when the term array is extended. -/
+lemma NumBlockV.ext {c d nT cb db ch dh L code c' d' nT' : V}
+    (h : NumBlockV c d nT cb db ch dh L code)
+    (hT : ∀ i < nT, ∀ k < 3, dagT c' d' i k = dagT c d i k) (hnT : nT ≤ nT') :
+    NumBlockV c' d' nT' cb db ch dh L code
+```
+
+```lean
+lemma BlkRecOkV.one {c d nT cb db L x : V}
+    (htok : blkF cb db x 0 = 2) (hsp : blkF cb db x 1 = 1) (hx : x + 1 ≤ L)
+    (hn : blkF cb db x 2 < nT) (htag : dagT c d (blkF cb db x 2) 0 = 1) :
+    BlkRecOkV c d nT cb db L x
+```
+
+```lean
+lemma BlkRecOkV.bin {c d nT cb db L x p sp : V}
+    (htok : blkF cb db x 0 = 3 ∨ blkF cb db x 0 = 4) (hsp : blkF cb db x 1 = sp)
+    (hpos : 0 < sp) (hle : x + sp ≤ L) (hn : blkF cb db x 2 < nT) (hx1 : x + 1 < L)
+    (hp : x + 1 + blkF cb db (x + 1) 1 = p) (hpL : p < L)
+    (hend : x + sp = p + blkF cb db p 1)
+    (htag : dagT c d (blkF cb db x 2) 0 = blkF cb db x 0 + 1)
+    (ha1 : dagT c d (blkF cb db x 2) 1 = blkF cb db (x + 1) 2)
+    (ha2 : dagT c d (blkF cb db x 2) 2 = blkF cb db p 2) :
+    BlkRecOkV c d nT cb db L x
+```
+
+```lean
+/-- Field `k` of term record `n`, as a function. -/
+noncomputable def termF (c d n k : V) : V
+```
+
+```lean
+/-- The position after the subterm starting at `x + 1`. -/
+noncomputable def blkNext (cb db x : V) : V
+```
+
+```lean
+lemma blkRecOkV_definable :
+    Bounding.HierarchySymbol.Definable 𝚺ᴬ₁ (fun v : Fin 7 → V =>
+      BlkRecOkV (v 0) (v 1) (v 2) (v 3) (v 4) (v 5) (v 6))
+```
+
+```lean
+@[definability] lemma BlkRecOkV.definable_comp {k : ℕ} {f₁ f₂ f₃ f₄ f₅ f₆ f₇ : (Fin k → V) → V}
+    (h₁ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₁) (h₂ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₂)
+    (h₃ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₃) (h₄ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₄)
+    (h₅ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₅) (h₆ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₆)
+    (h₇ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₇) :
+    Bounding.HierarchySymbol.Definable 𝚺ᴬ₁ (fun v : Fin k → V =>
+      BlkRecOkV (f₁ v) (f₂ v) (f₃ v) (f₄ v) (f₅ v) (f₆ v) (f₇ v))
+```
+
+```lean
+lemma numBlockV_definable :
+    Bounding.HierarchySymbol.Definable 𝚺ᴬ₁ (fun v : Fin 9 → V =>
+      NumBlockV (v 0) (v 1) (v 2) (v 3) (v 4) (v 5) (v 6) (v 7) (v 8))
+```
+
+```lean
+@[definability] lemma NumBlockV.definable_comp {k : ℕ}
+    {f₁ f₂ f₃ f₄ f₅ f₆ f₇ f₈ f₉ : (Fin k → V) → V}
+    (h₁ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₁) (h₂ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₂)
+    (h₃ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₃) (h₄ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₄)
+    (h₅ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₅) (h₆ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₆)
+    (h₇ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₇) (h₈ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₈)
+    (h₉ : Bounding.HierarchySymbol.DefinableFunction 𝚺ᴬ₁ f₉) :
+    Bounding.HierarchySymbol.Definable 𝚺ᴬ₁ (fun v : Fin k → V =>
+      NumBlockV (f₁ v) (f₂ v) (f₃ v) (f₄ v) (f₅ v) (f₆ v) (f₇ v) (f₈ v) (f₉ v))
+```
+
+```lean
+/-- From the numeral of `q` to the numeral `(1 + 1) * q` of `2 * q`. -/
+lemma numBlock_even {c d nT cb db ch dh L code : V} (hb : NumBaseV c d nT)
+    (h : NumBlockV c d nT cb db ch dh L code) :
+    ∃ c' d' cb' db' ch' dh' : V,
+      (∀ i < 5 * nT, beta c' d' i = beta c d i) ∧ NumBaseV c' d' (nT + 1) ∧
+      NumBlockV c' d' (nT + 1) cb' db' ch' dh' (4 + L)
+        (4 + 32 * (3 + 32 * (2 + 32 * (2 + 32 * code))))
+```
+
+```lean
+/-- From the numeral of `q` to the numeral `(1 + 1) * q + 1` of `2 * q + 1`. -/
+lemma numBlock_odd {c d nT cb db ch dh L code : V} (hb : NumBaseV c d nT)
+    (h : NumBlockV c d nT cb db ch dh L code) :
+    ∃ c' d' cb' db' ch' dh' : V,
+      (∀ i < 5 * nT, beta c' d' i = beta c d i) ∧ NumBaseV c' d' (nT + 2) ∧
+      NumBlockV c' d' (nT + 2) cb' db' ch' dh' (6 + L)
+        (3 + 32 * (4 + 32 * (3 + 32 * (2 + 32 * (2 + 32 * (code + Exp.exp (5 * L) * 2))))))
+```
+
+```lean
+/-- **One more numeral.** A bank can be extended by at most `2 * ‖e‖` records so that it holds
+the binary numeral of `e`, with its parse block. -/
+theorem numBank_extend {c d nT : V} (hb : NumBaseV c d nT) (e : V) :
+    ∃ c' d' nT' cb db ch dh : V,
+      nT ≤ nT' ∧ nT' ≤ nT + 2 * ‖e‖ ∧ (∀ i < 5 * nT, beta c' d' i = beta c d i) ∧
+      NumBaseV c' d' nT' ∧ NumBlockV c' d' nT' cb db ch dh (bnumLenV e) (bnumCodeV e)
+```
+
+```lean
+/-- **A bank for finitely many numerals.** Its size is linear in the total length of the
+numbers, and every numeral has a parse block in it. -/
+theorem numBank_vec : ∀ {k : ℕ} (es : Fin k → V),
+    ∃ c d nT : V, NumBaseV c d nT ∧ nT ≤ 3 + 2 * ∑ i, ‖es i‖ ∧
+      ∀ i, ∃ cb db ch dh : V,
+        NumBlockV c d nT cb db ch dh (bnumLenV (es i)) (bnumCodeV (es i))
+  | 0, _ => by
+    obtain ⟨c, d, h⟩
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Pack.lean`
+
+```lean
+/-- A function defined by cases on `x < L` from two `𝚺₁`-definable functions is `𝚺₁`-definable. -/
+lemma definable_ite_lt {f g : V → V} (L : V)
+    (hf : 𝚺ᴬ₁-Function₁ f) (hg : 𝚺ᴬ₁-Function₁ g) :
+    𝚺ᴬ₁-Function₁ (fun x : V => if x < L then f x else g x)
+```
+
+```lean
+/-- Every `𝚺₁`-definable function is the `β`-decoding of some pair on any initial segment. -/
+theorem beta_realize {f : V → V} (hf : 𝚺ᴬ₁-Function₁ f) (L : V) :
+    ∃ c d : V, ∀ i < L, beta c d i = f i
+```
+
+```lean
+/-- Every `𝚺₁`-definable one-step recurrence `a (i + 1) = G i (a i)` with `a 0 = a₀` has a
+`β`-array solution of any length. -/
+theorem rec_band {G : V → V → V} (hG : 𝚺ᴬ₁-Function₂ G) (a₀ n : V) :
+    ∃ c d : V, beta c d 0 = a₀ ∧ ∀ i < n, beta c d (i + 1) = G i (beta c d i)
+```
+
+```lean
+lemma dagOffF_eq (nT : V) : dagOffF nT = 5 * nT + (nT + 1)
+```
+
+```lean
+lemma mul_add_lt_mul' {K i n f : V} (hi : i < n) (hf : f < K) : K * i + f < K * n
+```
+
+```lean
+/-- The flat array whose nine bands are the given accessor functions. -/
+noncomputable def bandFn (T F R S P : V → V → V) (C H DH P32 : V → V) (nT nF nR nS nP : V)
+    (idx : V) : V
+```
+
+```lean
+lemma bandFn_definable {T F R S P : V → V → V} {C H DH P32 : V → V}
+    (hT : 𝚺ᴬ₁-Function₂ T) (hF : 𝚺ᴬ₁-Function₂ F) (hR : 𝚺ᴬ₁-Function₂ R)
+    (hS : 𝚺ᴬ₁-Function₂ S) (hP : 𝚺ᴬ₁-Function₂ P)
+    (hC : 𝚺ᴬ₁-Function₁ C) (hH : 𝚺ᴬ₁-Function₁ H) (hDH : 𝚺ᴬ₁-Function₁ DH)
+    (hP32 : 𝚺ᴬ₁-Function₁ P32) (nT nF nR nS nP : V) :
+    𝚺ᴬ₁-Function₁ (bandFn T F R S P C H DH P32 nT nF nR nS nP)
+```
+
+```lean
+/-- **Packing.** Nine `𝚺₁`-definable bands are the record accessors of one `β`-array in the flat
+layout of `ValidDAGVAt`. -/
+theorem pack_bands {T F R S P : V → V → V} {C H DH P32 : V → V}
+    (hT : 𝚺ᴬ₁-Function₂ T) (hF : 𝚺ᴬ₁-Function₂ F) (hR : 𝚺ᴬ₁-Function₂ R)
+    (hS : 𝚺ᴬ₁-Function₂ S) (hP : 𝚺ᴬ₁-Function₂ P)
+    (hC : 𝚺ᴬ₁-Function₁ C) (hH : 𝚺ᴬ₁-Function₁ H) (hDH : 𝚺ᴬ₁-Function₁ DH)
+    (hP32 : 𝚺ᴬ₁-Function₁ P32) (nT nF nR nS nP : V) :
+    ∃ c d : V,
+      (∀ i < nT, ∀ k < 5, dagT c d i k = T i k) ∧
+      (∀ k ≤ nT, dagC c d nT k = C k) ∧
+      (∀ i < nF, ∀ k < 7, dagF c d (dagOffF nT) i k = F i k) ∧
+      (∀ e < nR, ∀ k < 8, dagR c d (dagOffR nT nF) e k = R e k) ∧
+      (∀ i < nS, ∀ k < 6, dagS c d (dagOffS nT nF nR) i k = S i k) ∧
+      (∀ j < nP, ∀ k < 4, dagP c d (dagOffP nT nF nR nS) j k = P j k) ∧
+      (∀ j ≤ nP, dagH c d (dagOffH nT nF nR nS nP) j = H j) ∧
+      (∀ j ≤ nP, dagDH c d (dagOffD nT nF nR nS nP) j = DH j) ∧
+      (∀ k ≤ nP, dagP32 c d (dagOffPow nT nF nR nS nP) k = P32 k)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/ParseOk.lean`
+
+```lean
+/-- A block entry, read with absolute end positions in an array holding the same term and formula
+records, is a valid parse record. -/
+theorem ParseRecOkV_of_PRecOkV
+    (hT : ∀ i < nT, ∀ k < 3, dagT c d i k = tF i k)
+    (hF : ∀ i < nF, ∀ k < 3, dagF c d offF i k = fF i k)
+    (hP : ∀ j < nP, dagP c d offP j 0 = pbF cb db j 0 ∧ dagP c d offP j 1 = j + pbF cb db j 1 ∧
+      dagP c d offP j 2 = pbF cb db j 2 ∧ dagP c d offP j 3 = pbF cb db j 3)
+    {j : V} (hj : j < nP) (h : PRecOkV tF fF nT nF cb db nP j) :
+    ParseRecOkV c d nT nF nP offF offP j
+```
+
+```lean
+/-- The polarity flip of a token is a token. -/
+lemma flipTokV_lt {t : V} (h : t ≤ 16) : flipTokV t < 17
+```
+
+```lean
+/-- The Horner array of the polarity-flipped tokens of a block. -/
+theorem dual_horner (cb db L : V) :
+    ∃ cD dD : V, beta cD dD L = 0 ∧
+      ∀ j < L, beta cD dD j = flipTokV (pbF cb db j 0) + 32 * beta cD dD (j + 1)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/RwShift.lean`
+
+```lean
+/-- Record `Rf + e` of the new rewrite band is record `e` of the old one, with its term indices
+moved by `N` and its child pointers by `Rf`. -/
+def RwShiftAt (c₀ d₀ offF₀ offR₀ c d offR N Rf e : V) : Prop
+```
+
+```lean
+/-- **Congruence for `RwRecOkV`.** A rewrite record with kind `0` and instantiation term `t0`
+stays valid under the shift, unless its source is a free-variable leaf. -/
+theorem RwRecOkV_shift (hT : TermShift c₀ d₀ c d N nT₀ nT)
+    (hF : FormShift c₀ d₀ offF₀ c d offF N nF)
+    (hTag : ∀ j < nT₀, dagT c₀ d₀ j 0 ≠ 3 → dagT c d (N + j) 0 = dagT c₀ d₀ j 0)
+    (hBin : ∀ j < nT₀, dagT c₀ d₀ j 0 = 4 ∨ dagT c₀ d₀ j 0 = 5 →
+      dagT c d (N + j) 1 = N + dagT c₀ d₀ j 1 ∧ dagT c d (N + j) 2 = N + dagT c₀ d₀ j 2)
+    (hR : ∀ x < nR₀, dagR c₀ d₀ offR₀ x 1 = 0 → dagR c₀ d₀ offR₀ x 2 = t0 →
+      RwShiftAt c₀ d₀ offF₀ offR₀ c d offR N Rf x)
+    {e : V} (he : e < nR₀) (hk1 : dagR c₀ d₀ offR₀ e 1 = 0) (hk2 : dagR c₀ d₀ offR₀ e 2 = t0)
+    (hleaf : dagR c₀ d₀ offR₀ e 0 = 0 → dagT c₀ d₀ (dagR c₀ d₀ offR₀ e 4) 0 = 3 →
+      RwRecOkV c d nT nF offF offR (Rf + e))
+    (h : RwRecOkV c₀ d₀ nT₀ nF offF₀ offR₀ e) : RwRecOkV c d nT nF offF offR (Rf + e)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Shift.lean`
+
+```lean
+/-- The tags of atomic formula records, the only ones whose arguments are term indices. -/
+def IsAtomTag (t : V) : Prop
+```
+
+```lean
+/-- The term band of `(c, d)` is that of `(c₀, d₀)` moved up by `N`, as far as formula records
+can tell: `minBv`, `pos`, and being the bound variable with a given index are preserved. -/
+structure TermShift (c₀ d₀ c d N nT₀ nT : V) : Prop where
+  nT_eq : nT = N + nT₀
+  minBv : ∀ j < nT₀, dagT c d (N + j) 3 = dagT c₀ d₀ j 3
+  pos : ∀ j < nT₀, dagT c d (N + j) 4 = dagT c₀ d₀ j 4
+  bvar_iff : ∀ j < nT₀, (dagT c d (N + j) 0 = 2 ↔ dagT c₀ d₀ j 0 = 2)
+  bvar_idx : ∀ j < nT₀, dagT c₀ d₀ j 0 = 2 → dagT c d (N + j) 1 = dagT c₀ d₀ j 1
+```
+
+```lean
+/-- The formula band of `(c, d)` is that of `(c₀, d₀)` with the term arguments of atomic records
+moved up by `N`. -/
+structure FormShift (c₀ d₀ offF₀ c d offF N nF : V) : Prop where
+  tag : ∀ i < nF, dagF c d offF i 0 = dagF c₀ d₀ offF₀ i 0
+  bv : ∀ i < nF, dagF c d offF i 3 = dagF c₀ d₀ offF₀ i 3
+  neg : ∀ i < nF, dagF c d offF i 4 = dagF c₀ d₀ offF₀ i 4
+  sr : ∀ i < nF, dagF c d offF i 5 = dagF c₀ d₀ offF₀ i 5
+  pr : ∀ i < nF, dagF c d offF i 6 = dagF c₀ d₀ offF₀ i 6
+  atom_a1 : ∀ i < nF, IsAtomTag (dagF c₀ d₀ offF₀ i 0) →
+    dagF c d offF i 1 = N + dagF c₀ d₀ offF₀ i 1
+  atom_a2 : ∀ i < nF, IsAtomTag (dagF c₀ d₀ offF₀ i 0) →
+    dagF c d offF i 2 = N + dagF c₀ d₀ offF₀ i 2
+  other_a1 : ∀ i < nF, ¬IsAtomTag (dagF c₀ d₀ offF₀ i 0) →
+    dagF c d offF i 1 = dagF c₀ d₀ offF₀ i 1
+  other_a2 : ∀ i < nF, ¬IsAtomTag (dagF c₀ d₀ offF₀ i 0) →
+    dagF c d offF i 2 = dagF c₀ d₀ offF₀ i 2
+```
+
+```lean
+/-- Bounded-universal bodies are recognised identically before and after a term shift. -/
+lemma IsBallBodyV_shift (hT : TermShift c₀ d₀ c d N nT₀ nT)
+    (hF : FormShift c₀ d₀ offF₀ c d offF N nF) {body : V} (hb : body < nF) :
+    IsBallBodyV c d nT nF offF body ↔ IsBallBodyV c₀ d₀ nT₀ nF offF₀ body
+```
+
+```lean
+/-- Bounded-existential bodies are recognised identically before and after a term shift. -/
+lemma IsBexBodyV_shift (hT : TermShift c₀ d₀ c d N nT₀ nT)
+    (hF : FormShift c₀ d₀ offF₀ c d offF N nF) {body : V} (hb : body < nF) :
+    IsBexBodyV c d nT nF offF body ↔ IsBexBodyV c₀ d₀ nT₀ nF offF₀ body
+```
+
+```lean
+/-- **Congruence for `FormStructOkV`.** Structural validity of a formula record survives a term
+shift. -/
+theorem FormStructOkV_shift (hT : TermShift c₀ d₀ c d N nT₀ nT)
+    (hF : FormShift c₀ d₀ offF₀ c d offF N nF) {i : V} (hi : i < nF)
+    (h : FormStructOkV c₀ d₀ nT₀ nF offF₀ i) : FormStructOkV c d nT nF offF i
+```
+
+```lean
+/-- **Congruence for `FormNegOkV`.** De Morgan consistency of a formula record survives a term
+shift. -/
+theorem FormNegOkV_shift (hF : FormShift c₀ d₀ offF₀ c d offF N nF) {i : V} (hi : i < nF)
+    (h : FormNegOkV c₀ d₀ nF offF₀ i) : FormNegOkV c d nF offF i
+```
+
+```lean
+/-- **Congruence for `TermRecOkV`.** A term record moved up by `N`, with the arguments of a
+sum or product moved with it, stays valid. -/
+theorem TermRecOkV_shift (hT : TermShift c₀ d₀ c d N nT₀ nT) {j : V} (hj : j < nT₀)
+    (h0 : dagT c d (N + j) 0 = dagT c₀ d₀ j 0)
+    (hbin : dagT c₀ d₀ j 0 = 4 ∨ dagT c₀ d₀ j 0 = 5 →
+      dagT c d (N + j) 1 = N + dagT c₀ d₀ j 1 ∧ dagT c d (N + j) 2 = N + dagT c₀ d₀ j 2)
+    (hleaf : ¬(dagT c₀ d₀ j 0 = 4 ∨ dagT c₀ d₀ j 0 = 5) →
+      dagT c d (N + j) 1 = dagT c₀ d₀ j 1 ∧ dagT c d (N + j) 2 = dagT c₀ d₀ j 2)
+    (h : TermRecOkV c₀ d₀ j) : TermRecOkV c d (N + j)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1/Skeleton.lean`
+
+```lean
+/-- The rewriting that keeps the `d` innermost bound variables and turns the parameter
+`#(d + i)` into the free variable `&i`. -/
+def skelQ (n : ℕ) : (d : ℕ) → Rew ℒₒᵣ Empty (n + d) ℕ d
+  | 0 => Rew.bind (fun i : Fin n => (&i.val : Semiterm ℒₒᵣ ℕ 0)) Empty.elim
+  | d + 1 => (skelQ n d).q
+```
+
+```lean
+lemma skelQ_bvar (n : ℕ) : ∀ (d : ℕ) (x : Fin (n + d)),
+    skelQ n d (#x : ClosedSemiterm ℒₒᵣ (n + d)) =
+      if h : x.val < d then #⟨x.val, h⟩ else &(x.val - d)
+  | 0, x => by simp [skelQ]
+  | d + 1, x => by
+    simp only [skelQ]
+    cases x using Fin.cases with
+    | zero => simp [Rew.q]
+    | succ j =>
+      have ih
+```
+
+```lean
+/-- Instantiating the bound variable of the skeleton of `∀¹ θ` by `&0` gives the skeleton of
+`θ`. -/
+lemma skelQ_inst {m : ℕ} (θ : ArithmeticSemisentence (m + 1)) :
+    (Rew.subst ![(&0 : Semiterm ℒₒᵣ ℕ 0)]) ▹
+        ((skelQ (m + 1) 0).q ▹ ((Rew.bShift : Rew ℒₒᵣ Empty m Empty (m + 1)).q ▹ θ)) =
+      skelQ (m + 1) 0 ▹ θ
+```
+
+```lean
+/-- **The skeleton builder.** A well-formed standard builder containing the skeleton of
+`∀¹ θ 🡒 θ` at `iImp`, its two sides, and the rewrite record `rwIdx` instantiating the body of
+the universal formula by the term record `t0`. -/
+theorem skeleton_exists {m : ℕ} (θ : ArithmeticSemisentence (m + 1))
+    (hr : bpRank (∀¹ θ) ≤ ISIGMA1_RANK_BOUND) :
+    ∃ (B : DAGBuilder) (iAll iInst iImp iNeg t0 rwIdx : ℕ),
+      B.WellFormed true ∧
+      (∃ h : iImp < B.forms.length,
+        B.forms[iImp].bv = 0 ∧ B.forms[iImp].tag = 7 ∧ B.forms[iImp].a1 = iNeg ∧
+        B.forms[iImp].a2 = iInst ∧
+        decodeForm B.terms B.forms iImp 0 =
+          skelQ (m + 1) 0 ▹ ((Rew.bShift ▹ (∀¹ θ)) 🡒 θ)) ∧
+      (∃ h : iNeg < B.forms.length, B.forms[iNeg].neg = iAll) ∧
+      (∃ h : iAll < B.forms.length, B.forms[iAll].tag = 8 ∧
+        ∃ h' : rwIdx < B.rws.length,
+          B.rws[rwIdx].isForm = 1 ∧ B.rws[rwIdx].kind = 0 ∧ B.rws[rwIdx].tIdx = t0 ∧
+          B.rws[rwIdx].depth = 0 ∧ B.rws[rwIdx].src = B.forms[iAll].a1 ∧
+          B.rws[rwIdx].dst = iInst) ∧
+      (∃ h : t0 < B.terms.length, B.terms[t0].minBv = 0)
+```
+
+```lean
+/-- **The skeleton builder with bound-variable nodes.** The builder of `skeleton_exists`, extended
+by a term record for every bound variable `#x` with `x ≤ B.forms.length`. -/
+theorem skeleton_chain_exists {m : ℕ} (θ : ArithmeticSemisentence (m + 1))
+    (hr : bpRank (∀¹ θ) ≤ ISIGMA1_RANK_BOUND) :
+    ∃ (B : DAGBuilder) (iAll iInst iImp iNeg t0 rwIdx : ℕ),
+      B.WellFormed true ∧
+      (∃ h : iImp < B.forms.length,
+        B.forms[iImp].bv = 0 ∧ B.forms[iImp].tag = 7 ∧ B.forms[iImp].a1 = iNeg ∧
+        B.forms[iImp].a2 = iInst ∧
+        decodeForm B.terms B.forms iImp 0 =
+          skelQ (m + 1) 0 ▹ ((Rew.bShift ▹ (∀¹ θ)) 🡒 θ)) ∧
+      (∃ h : iNeg < B.forms.length, B.forms[iNeg].neg = iAll) ∧
+      (∃ h : iAll < B.forms.length, B.forms[iAll].tag = 8 ∧
+        ∃ h' : rwIdx < B.rws.length,
+          B.rws[rwIdx].isForm = 1 ∧ B.rws[rwIdx].kind = 0 ∧ B.rws[rwIdx].tIdx = t0 ∧
+          B.rws[rwIdx].depth = 0 ∧ B.rws[rwIdx].src = B.forms[iAll].a1 ∧
+          B.rws[rwIdx].dst = iInst) ∧
+      (∃ h : t0 < B.terms.length, B.terms[t0].minBv = 0) ∧
+      (∀ x ≤ B.forms.length, ∃ j, ∃ hj : j < B.terms.length,
+        B.terms[j].tag = 2 ∧ B.terms[j].a1 = x)
+```
+
+
+## `SOA/Logic/ArithPA/PolySigma1.lean`
+
+```lean
+/-- An `𝗜𝚺₁`-provable sentence of rank at most `8` is boxed, at a standard length, in every model
+of `𝗜𝚺₁`. -/
+theorem boxCoreV_of_provable {σ : ArithmeticSentence} (hr : bpRank σ ≤ 8) (h : 𝗜𝚺₁ ⊢ σ) :
+    ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁],
+      BoxCoreV true (k : V) (sentCode σ : V)
+```
+
+```lean
+def schEqRefl : ArithmeticSentence
+```
+
+```lean
+def schEqSymm : ArithmeticSentence
+```
+
+```lean
+def schEqTrans : ArithmeticSentence
+```
+
+```lean
+def schAddCong : ArithmeticSentence
+```
+
+```lean
+def schMulCong : ArithmeticSentence
+```
+
+```lean
+def schEqCong : ArithmeticSentence
+```
+
+```lean
+def schNeqCong : ArithmeticSentence
+```
+
+```lean
+def schLtCongRev : ArithmeticSentence
+```
+
+```lean
+def schNltCong : ArithmeticSentence
+```
+
+```lean
+def schNltCongR : ArithmeticSentence
+```
+
+```lean
+def schAddZeroL : ArithmeticSentence
+```
+
+```lean
+def schAddZeroR : ArithmeticSentence
+```
+
+```lean
+def schAddComm : ArithmeticSentence
+```
+
+```lean
+def schOnePlusOne : ArithmeticSentence
+```
+
+```lean
+def schSuccOdd : ArithmeticSentence
+```
+
+```lean
+def schAddEE : ArithmeticSentence
+```
+
+```lean
+def schAddEO : ArithmeticSentence
+```
+
+```lean
+def schAddOE : ArithmeticSentence
+```
+
+```lean
+def schAddOO : ArithmeticSentence
+```
+
+```lean
+def schMulZeroL : ArithmeticSentence
+```
+
+```lean
+def schMulZeroR : ArithmeticSentence
+```
+
+```lean
+def schMulOneR : ArithmeticSentence
+```
+
+```lean
+def schMulEven : ArithmeticSentence
+```
+
+```lean
+def schMulOdd : ArithmeticSentence
+```
+
+```lean
+def schLtOfAddSucc : ArithmeticSentence
+```
+
+```lean
+def schNeqOfLt : ArithmeticSentence
+```
+
+```lean
+def schNeqOfGt : ArithmeticSentence
+```
+
+```lean
+def schNltOfAdd : ArithmeticSentence
+```
+
+```lean
+def schNltZero : ArithmeticSentence
+```
+
+```lean
+def schLtSuccSplit : ArithmeticSentence
+```
+
+```lean
+/-- Finite list of all constant `𝗣𝗔⁻`-provable universal schemas required for polynomial
+binary-numeral arithmetic and bounded `SmallD0` compilation. -/
+def stdSchemas : List ArithmeticSentence
+```
+
+```lean
+/-- Every schema `Θ ∈ stdSchemas` is provable in `𝗜𝚺₁` (in fact `𝗣𝗔⁻`) and has `bpRank Θ ≤ 4`. -/
+theorem stdSchema_provable_isigma1 :
+    ∀ Θ ∈ stdSchemas, 𝗜𝚺₁ ⊢ Θ ∧ bpRank Θ ≤ 4
+```
+
+```lean
+/-- Every schema in `stdSchemas` is boxed, at a standard length, in every model of `𝗜𝚺₁`. -/
+theorem stdSchema_box {Θ : ArithmeticSentence} (hΘ : Θ ∈ stdSchemas) :
+    ∃ k : ℕ, ∀ {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁],
+      BoxCoreV true (k : V) (sentCode Θ : V)
+```
+
+
+## `SOA/Logic/ArithPA/SyntaxCode.lean`
+
+```lean
+/-- Auxiliary binary numeral term builder (at any bound-variable arity `n`).
+Uses `0`, `1`, `(1 + 1) * bnum m`, and `(1 + 1) * bnum m + 1` so `bnum k` has `O(log₂ k)` tokens. -/
+def bnumAux {ξ : Type*} {n : ℕ} : ℕ → Semiterm ℒₒᵣ ξ n
+  | 0 => Semiterm.func Language.Zero.zero ![]
+  | 1 => Semiterm.func Language.One.one ![]
+  | k + 2 =>
+    let q
+```
+
+```lean
+/-- Closed binary numeral term in `ℒₒᵣ` representing `k : ℕ`. -/
+def bnum (k : ℕ) : ClosedSemiterm ℒₒᵣ 0
+```
+
+```lean
+/-- Binary numeral term with `n` bound variables (closed: no bound or free vars occur). -/
+abbrev bnumAt {ξ : Type*} (n : ℕ) (k : ℕ) : Semiterm ℒₒᵣ ξ n
+```
+
+```lean
+lemma bnumAux_zero {ξ : Type*} {n : ℕ} :
+    (bnumAux 0 : Semiterm ℒₒᵣ ξ n) = Semiterm.func Language.Zero.zero ![]
+```
+
+```lean
+lemma bnumAux_one {ξ : Type*} {n : ℕ} :
+    (bnumAux 1 : Semiterm ℒₒᵣ ξ n) = Semiterm.func Language.One.one ![]
+```
+
+```lean
+lemma bnumAux_eq_even {ξ : Type*} {n : ℕ} {m : ℕ} (hm : 0 < m) :
+    (bnumAux (2 * m) : Semiterm ℒₒᵣ ξ n) =
+      Semiterm.func Language.Mul.mul
+        ![Semiterm.func Language.Add.add
+            ![Semiterm.func Language.One.one ![], Semiterm.func Language.One.one ![]],
+          bnumAux m]
+```
+
+```lean
+lemma bnumAux_eq_odd {ξ : Type*} {n : ℕ} {m : ℕ} (hm : 0 < m) :
+    (bnumAux (2 * m + 1) : Semiterm ℒₒᵣ ξ n) =
+      Semiterm.func Language.Add.add
+        ![Semiterm.func Language.Mul.mul
+            ![Semiterm.func Language.Add.add
+                ![Semiterm.func Language.One.one ![], Semiterm.func Language.One.one ![]],
+              bnumAux m],
+          Semiterm.func Language.One.one ![]]
+```
+
+```lean
+/-- Rewriting any closed `bnumAux` leaves it invariant. -/
+lemma rew_bnumAux {ξ₁ ξ₂ : Type*} {n₁ n₂ : ℕ} (ω : Rew ℒₒᵣ ξ₁ n₁ ξ₂ n₂) (k : ℕ) :
+    ω (bnumAux k : Semiterm ℒₒᵣ ξ₁ n₁) = (bnumAux k : Semiterm ℒₒᵣ ξ₂ n₂)
+```
+
+```lean
+/-- Evaluation of `bnumAux k` in any model of `𝗣𝗔⁻` equals `(k : V)` (which on `ℕ` is `k`). -/
+theorem bnumAux_val {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {ξ : Type*} {n : ℕ}
+    (k : ℕ) (e : Fin n → V) (ε : ξ → V) :
+    (bnumAux k : Semiterm ℒₒᵣ ξ n).val e ε = (k : V)
+```
+
+```lean
+/-- Headline evaluation lemma for `bnum` on any model of `𝗣𝗔⁻`. -/
+theorem bnum_val (k : ℕ) (V : Type*) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] :
+    (bnum k).valb (M := V) ![] = (k : V)
+```
+
+```lean
+@[simp] theorem bnum_val_nat (k : ℕ) :
+    (bnum k).valb (M := ℕ) ![] = k
+```
+
+```lean
+/-- Token alphabet `{1..16}` for prefix-free Polish serialization of closed `ℒₒᵣ` terms and
+formulas. Notice the formula tokens are arranged in negation-partner pairs:
+`7 ↔ 8` (`⊤ ↔ ⊥`), `9 ↔ 10` (`= ↔ ≠`), `11 ↔ 12` (`< ↔ ≮`), `13 ↔ 14` (`⋏ ↔ ⋎`),
+`15 ↔ 16` (`∀ ↔ ∃`). -/
+def TOK_ZERO  : ℕ
+```
+
+```lean
+def TOK_ONE   : ℕ
+```
+
+```lean
+def TOK_ADD   : ℕ
+```
+
+```lean
+def TOK_MUL   : ℕ
+```
+
+```lean
+def TOK_BVAR0 : ℕ
+```
+
+```lean
+def TOK_BVARS : ℕ
+```
+
+```lean
+def TOK_VERUM : ℕ
+```
+
+```lean
+def TOK_FALSUM : ℕ
+```
+
+```lean
+def TOK_EQ    : ℕ
+```
+
+```lean
+def TOK_NEQ   : ℕ
+```
+
+```lean
+def TOK_LT    : ℕ
+```
+
+```lean
+def TOK_NLT   : ℕ
+```
+
+```lean
+def TOK_AND   : ℕ
+```
+
+```lean
+def TOK_OR    : ℕ
+```
+
+```lean
+def TOK_ALL   : ℕ
+```
+
+```lean
+def TOK_EXS   : ℕ
+```
+
+```lean
+/-- Base used for numeric encoding of token lists (`32 = 2^5`, strictly above `16`). -/
+def TOK_BASE : ℕ
+```
+
+```lean
+/-- Flip formula polarity token (`7↔8`, `9↔10`, `11↔12`, `13↔14`, `15↔16`), fixing term tokens. -/
+def flipTok : ℕ → ℕ
+  | 7 => 8
+  | 8 => 7
+  | 9 => 10
+  | 10 => 9
+  | 11 => 12
+  | 12 => 11
+  | 13 => 14
+  | 14 => 13
+  | 15 => 16
+  | 16 => 15
+  | t => t
+```
+
+```lean
+lemma flipTok_term {t : ℕ} (ht : t ≤ 6) : flipTok t = t
+```
+
+```lean
+lemma flipTok_involutive (t : ℕ) : flipTok (flipTok t) = t
+```
+
+```lean
+/-- Unary Polish token list for a bound variable index `k : ℕ`: `k` copies of `TOK_BVARS`
+followed by `TOK_BVAR0`. -/
+def toksOfBvar : ℕ → List ℕ
+  | 0 => [TOK_BVAR0]
+  | k + 1 => TOK_BVARS :: toksOfBvar k
+```
+
+```lean
+/-- Prefix-free Polish token list for a closed `ℒₒᵣ`-semiterm (`ξ = Empty`). -/
+def toksOfTerm {n : ℕ} : ClosedSemiterm ℒₒᵣ n → List ℕ
+  | #x => toksOfBvar x.val
+  | &x => Empty.elim x
+  | .func (arity := 0) .zero _ => [TOK_ZERO]
+  | .func (arity := 0) .one _ => [TOK_ONE]
+  | .func (arity := 2) .add v => TOK_ADD :: (toksOfTerm (v 0) ++ toksOfTerm (v 1))
+  | .func (arity := 2) .mul v => TOK_MUL :: (toksOfTerm (v 0) ++ toksOfTerm (v 1))
+```
+
+```lean
+/-- Prefix-free Polish token list for a closed `ℒₒᵣ`-semiformula (`ξ = Empty`). -/
+def toksOfForm : {n : ℕ} → ArithmeticSemisentence n → List ℕ
+  | _, ⊤ => [TOK_VERUM]
+  | _, ⊥ => [TOK_FALSUM]
+  | _, .rel (arity := 2) .eq v => TOK_EQ :: (toksOfTerm (v 0) ++ toksOfTerm (v 1))
+  | _, .rel (arity := 2) .lt v => TOK_LT :: (toksOfTerm (v 0) ++ toksOfTerm (v 1))
+  | _, .nrel (arity := 2) .eq v => TOK_NEQ :: (toksOfTerm (v 0) ++ toksOfTerm (v 1))
+  | _, .nrel (arity := 2) .lt v => TOK_NLT :: (toksOfTerm (v 0) ++ toksOfTerm (v 1))
+  | _, φ ⋏ ψ => TOK_AND :: (toksOfForm φ ++ toksOfForm ψ)
+  | _, φ ⋎ ψ => TOK_OR :: (toksOfForm φ ++ toksOfForm ψ)
+  | _, ∀¹ φ => TOK_ALL :: toksOfForm φ
+  | _, ∃¹ φ => TOK_EXS :: toksOfForm φ
+```
+
+```lean
+/-- Token length of a closed `ℒₒᵣ`-sentence. -/
+def sentTokLen (σ : ArithmeticSentence) : ℕ
+```
+
+```lean
+/-- Base-32 little-endian Horner encoding of a token list. -/
+def encodeTokens : List ℕ → ℕ
+  | [] => 0
+  | t :: ts => t + TOK_BASE * encodeTokens ts
+```
+
+```lean
+/-- Base-32 Gödel number of a closed `ℒₒᵣ`-term. -/
+def termCode {n : ℕ} (t : ClosedSemiterm ℒₒᵣ n) : ℕ
+```
+
+```lean
+/-- Base-32 Gödel number of a closed `ℒₒᵣ`-sentence. -/
+def sentCode (σ : ArithmeticSentence) : ℕ
+```
+
+```lean
+lemma toksOfBvar_mem {k t : ℕ} (ht : t ∈ toksOfBvar k) : 1 ≤ t ∧ t ≤ 6
+```
+
+```lean
+lemma toksOfTerm_mem {n : ℕ} (u : ClosedSemiterm ℒₒᵣ n) {t : ℕ} (ht : t ∈ toksOfTerm u) :
+    1 ≤ t ∧ t ≤ 6
+```
+
+```lean
+lemma toksOfForm_mem {n : ℕ} (φ : ArithmeticSemisentence n) {t : ℕ} (ht : t ∈ toksOfForm φ) :
+    1 ≤ t ∧ t ≤ 16
+```
+
+```lean
+lemma map_flipTok_toksOfTerm {n : ℕ} (u : ClosedSemiterm ℒₒᵣ n) :
+    (toksOfTerm u).map flipTok = toksOfTerm u
+```
+
+```lean
+/-- Negating an `ℒₒᵣ`-formula flips each token in its Polish serialization pointwise. -/
+theorem toksOfForm_neg {n : ℕ} (φ : ArithmeticSemisentence n) :
+    toksOfForm (∼φ) = (toksOfForm φ).map flipTok
+```
+
+```lean
+theorem toksOfForm_imp {n : ℕ} (φ ψ : ArithmeticSemisentence n) :
+    toksOfForm (φ 🡒 ψ) = TOK_OR :: ((toksOfForm φ).map flipTok ++ toksOfForm ψ)
+```
+
+```lean
+lemma encodeTokens_append (xs ys : List ℕ) :
+    encodeTokens (xs ++ ys) = encodeTokens xs + TOK_BASE ^ xs.length * encodeTokens ys
+```
+
+```lean
+lemma encodeTokens_lt {xs : List ℕ} (h : ∀ t ∈ xs, t < TOK_BASE) :
+    encodeTokens xs < TOK_BASE ^ xs.length
+```
+
+```lean
+lemma encodeTokens_inj {xs ys : List ℕ}
+    (hx : ∀ t ∈ xs, 1 ≤ t ∧ t < TOK_BASE) (hy : ∀ t ∈ ys, 1 ≤ t ∧ t < TOK_BASE)
+    (heq : encodeTokens xs = encodeTokens ys) : xs = ys
+```
+
+```lean
+/-- Prefix-free injectivity of `toksOfBvar`. -/
+lemma toksOfBvar_prefix_inj : ∀ {k₁ k₂ : ℕ} {r₁ r₂ : List ℕ},
+    toksOfBvar k₁ ++ r₁ = toksOfBvar k₂ ++ r₂ → k₁ = k₂ ∧ r₁ = r₂
+  | 0, 0, _, _, h => by simpa [toksOfBvar] using h
+  | 0, _ + 1, _, _, h => by simp [toksOfBvar, TOK_BVAR0, TOK_BVARS] at h
+  | _ + 1, 0, _, _, h => by simp [toksOfBvar, TOK_BVAR0, TOK_BVARS] at h
+  | k₁ + 1, k₂ + 1, r₁, r₂, h => by
+    simp only [toksOfBvar, List.cons_append, List.cons.injEq, true_and] at h
+    obtain ⟨hk, hr⟩
+```
+
+```lean
+/-- Prefix-free injectivity of `toksOfTerm`. -/
+lemma toksOfTerm_prefix_inj {n : ℕ} : ∀ {t₁ t₂ : ClosedSemiterm ℒₒᵣ n} {r₁ r₂ : List ℕ},
+    toksOfTerm t₁ ++ r₁ = toksOfTerm t₂ ++ r₂ → t₁ = t₂ ∧ r₁ = r₂
+  | #x, #y, r₁, r₂, h => by
+    obtain ⟨hxy, hr⟩
+```
+
+```lean
+/-- Prefix-free injectivity of `toksOfForm`. -/
+lemma toksOfForm_prefix_inj : ∀ {n : ℕ} {φ₁ φ₂ : ArithmeticSemisentence n} {r₁ r₂ : List ℕ},
+    toksOfForm φ₁ ++ r₁ = toksOfForm φ₂ ++ r₂ → φ₁ = φ₂ ∧ r₁ = r₂
+```
+
+```lean
+theorem sentCode_injective : Function.Injective sentCode
+```
+
+```lean
+/-- Linear bit-length bound: `Nat.log2 (sentCode σ) ≤ 5 * sentTokLen σ`. -/
+theorem log2_sentCode_le (σ : ArithmeticSentence) :
+    Nat.log2 (sentCode σ) ≤ 5 * sentTokLen σ
+```
+
+```lean
+/-- Binary numeral token length is strictly `O(log₂ k)`. -/
+theorem bnumAux_tokLen_le {n : ℕ} (k : ℕ) :
+    (toksOfTerm (bnumAux k : ClosedSemiterm ℒₒᵣ n)).length ≤ 6 * Nat.log2 k + 1
+```
+
+```lean
+theorem bnum_tokLen_le (k : ℕ) :
+    (toksOfTerm (bnum k)).length ≤ 6 * Nat.log2 k + 1
+```
+
+```lean
+/-- Base-32 code length of `bnum k` is `O(log₂ k)`. -/
+theorem log2_termCode_bnum_le (k : ℕ) :
+    Nat.log2 (termCode (bnum k)) ≤ 30 * Nat.log2 k + 5
+```
+
+```lean
+/-- Wrap a 1-ary semisentence `θ` so `#0` occurs literally once (`∃ u, u = #0 ∧ θ(u)`). -/
+def wrapParams1 (θ : ArithmeticSemisentence 1) : ArithmeticSemisentence 1
+```
+
+```lean
+/-- Wrap a 2-ary semisentence `θ` so `#0` and `#1` each occur literally once. -/
+def wrapParams2 (θ : ArithmeticSemisentence 2) : ArithmeticSemisentence 2
+```
+
+```lean
+/-- Wrap a 3-ary semisentence `θ` so `#0`, `#1`, `#2` each occur literally once. -/
+def wrapParams3 (θ : ArithmeticSemisentence 3) : ArithmeticSemisentence 3
+```
+
+```lean
+lemma eval_wrapParams1 {V : Type*} [ORingStructure V] (θ : ArithmeticSemisentence 1)
+    (v : Fin 1 → V) :
+    V ⊧/v (wrapParams1 θ) ↔ V ⊧/v θ
+```
+
+```lean
+lemma eval_wrapParams2 {V : Type*} [ORingStructure V] (θ : ArithmeticSemisentence 2)
+    (v : Fin 2 → V) :
+    V ⊧/v (wrapParams2 θ) ↔ V ⊧/v θ
+```
+
+```lean
+lemma eval_wrapParams3 {V : Type*} [ORingStructure V] (θ : ArithmeticSemisentence 3)
+    (v : Fin 3 → V) :
+    V ⊧/v (wrapParams3 θ) ↔ V ⊧/v θ
+```
+
+```lean
+/-- Decidable syntactic check for `t.Positive` (i.e. `#0` does not occur in `t`). -/
+def isPosTerm {ξ : Type*} {n : ℕ} : Semiterm ℒₒᵣ ξ (n + 1) → Bool
+  | #x => decide (0 < x.val)
+  | &_ => true
+  | .func (arity := 0) .zero _ => true
+  | .func (arity := 0) .one _ => true
+  | .func (arity := 2) .add v => isPosTerm (v 0) && isPosTerm (v 1)
+  | .func (arity := 2) .mul v => isPosTerm (v 0) && isPosTerm (v 1)
+```
+
+```lean
+lemma isPosTerm_iff {ξ : Type*} {n : ℕ} (t : Semiterm ℒₒᵣ ξ (n + 1)) :
+    isPosTerm t = true ↔ t.Positive
+```
+
+```lean
+/-- Decidable check for `ℬ[<, ℒₒᵣ].Closure` (`Δ₀` bounded formulas). -/
+def isDelta0 {ξ : Type*} : {n : ℕ} → ArithmeticSemiformula ξ n → Bool
+  | _, ⊤ => true
+  | _, ⊥ => true
+  | _, .rel _ _ => true
+  | _, .nrel _ _ => true
+  | _, φ ⋏ ψ => isDelta0 φ && isDelta0 ψ
+  | _, φ ⋎ ψ => isDelta0 φ && isDelta0 ψ
+  | _, ∀¹ ((.nrel (arity := 2) .lt v) ⋎ ψ) =>
+      match v 0 with
+      | #⟨0, _⟩ => isPosTerm (v 1) && isDelta0 ψ
+      | _ => false
+  | _, ∀¹ _ => false
+  | _, ∃¹ ((.rel (arity := 2) .lt v) ⋏ ψ) =>
+      match v 0 with
+      | #⟨0, _⟩ => isPosTerm (v 1) && isDelta0 ψ
+      | _ => false
+  | _, ∃¹ _ => false
+```
+
+```lean
+/-- Joint `(sigRank, piRank)` in the strict boolean-prenex hierarchy:
+* `(0, 0)` iff `isDelta0 φ` (`Δ₀` with arbitrary bounded quantifiers);
+* `and`/`or` take pointwise `max`;
+* unbounded `∀¹ φ` has `pr = max 1 pr(φ), sr = pr + 1`;
+* unbounded `∃¹ φ` has `sr = max 1 sr(φ), pr = sr + 1`. -/
+def bpRanks {ξ : Type*} : {n : ℕ} → ArithmeticSemiformula ξ n → ℕ × ℕ
+  | _, ⊤ => (0, 0)
+  | _, ⊥ => (0, 0)
+  | _, .rel _ _ => (0, 0)
+  | _, .nrel _ _ => (0, 0)
+  | _, φ ⋏ ψ =>
+      let a
+```
+
+```lean
+def sigRank {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) : ℕ
+```
+
+```lean
+def piRank {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) : ℕ
+```
+
+```lean
+def bpRank {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) : ℕ
+```
+
+```lean
+lemma isDelta0_iff_closure {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) :
+    isDelta0 φ = true ↔ ℬ[<, ℒₒᵣ].Closure φ
+```
+
+```lean
+lemma isDelta0_neg {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) :
+    isDelta0 (∼φ) = isDelta0 φ
+```
+
+```lean
+lemma bpRanks_neg {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) :
+    bpRanks (∼φ) = ((bpRanks φ).2, (bpRanks φ).1)
+```
+
+```lean
+lemma bpRank_neg {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) :
+    bpRank (∼φ) = bpRank φ
+```
+
+```lean
+lemma bpRanks_zero_iff_isDelta0 {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n) :
+    bpRanks φ = (0, 0) ↔ isDelta0 φ = true
+```
+
+```lean
+/-- Every formula with `sigRank φ ≤ 1` lies in `Foundation`'s broad `Σ₁` hierarchy `Hierarchy 𝚺 1`. -/
+theorem hierarchy_sigma1_of_sigRank_le_one {ξ : Type*} {n : ℕ} (φ : ArithmeticSemiformula ξ n)
+    (h : sigRank φ ≤ 1) : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ
+```
+
+```lean
+/-- Every `PrenexHierarchy 𝚺 1` formula has `sigRank ≤ 1` and `piRank ≤ 2`. -/
+theorem bpRanks_of_prenexSigma1 {ξ : Type*} {n : ℕ} {φ : ArithmeticSemiformula ξ n}
+    (h : ℬ[<, ℒₒᵣ].PrenexHierarchy 𝚺 1 φ) : sigRank φ ≤ 1 ∧ piRank φ ≤ 2
+```
+
+
+## `SOA/Logic/BoundedLob.lean`
+
+```lean
+theorem lt_two_pow_log2_succ (n : ℕ) : n < 2 ^ (Nat.log2 n + 1)
+```
+
+```lean
+theorem log2_mono {a b : ℕ} (h : a ≤ b) : Nat.log2 a ≤ Nat.log2 b
+```
+
+```lean
+theorem log2_le_self (n : ℕ) : Nat.log2 n ≤ n
+```
+
+```lean
+theorem size_le_log2_succ (n : ℕ) : Nat.size n ≤ Nat.log2 n + 1
+```
+
+```lean
+theorem log2_le_size (n : ℕ) : Nat.log2 n ≤ Nat.size n
+```
+
+```lean
+theorem log2_eq_size_sub_one (n : ℕ) : Nat.log2 n = Nat.size n - 1
+```
+
+```lean
+theorem primrec_log2 : Primrec Nat.log2
+```
+
+```lean
+/-- Canonical uniform primitive-recursive polylogarithmic monomial schedule `(Nat.log2 k + 1) ^ D`
+used for single-theory subpolynomial budget staggering (`lob_subpoly`, `staggered_cde`). -/
+def staggeredPolyBudget (D k : ℕ) : ℕ
+```
+
+```lean
+theorem primrec₂_staggeredPolyBudget : Primrec₂ staggeredPolyBudget
+```
+
+```lean
+theorem primrec_staggeredPolyBudget (D : ℕ) : Primrec (staggeredPolyBudget D)
+```
+
+```lean
+theorem log2_two_pow (k : ℕ) : Nat.log2 (2 ^ k) = k
+```
+
+```lean
+theorem log2_add_le (a b : ℕ) : Nat.log2 (a + b) ≤ Nat.log2 a + Nat.log2 b + 1
+```
+
+```lean
+theorem log2_mul_le (a b : ℕ) : Nat.log2 (a * b) ≤ Nat.log2 a + Nat.log2 b + 1
+```
+
+```lean
+theorem log2_pow_le (a d : ℕ) : Nat.log2 (a ^ d) ≤ d * (Nat.log2 a + 1)
+```
+
+```lean
+theorem succ_le_two_pow (n : ℕ) : n + 1 ≤ 2 ^ n
+```
+
+```lean
+/-- Explicit closed-form threshold above which `C * (n + 1)^d ≤ 2^n`. -/
+def polyTwoPowThreshold (C d : ℕ) : ℕ
+```
+
+```lean
+/-- For all `n ≥ polyTwoPowThreshold C d`, `C * (n + 1)^d ≤ 2^n`. -/
+theorem poly_le_two_pow (C d n : ℕ) (hn : polyTwoPowThreshold C d ≤ n) :
+    C * (n + 1) ^ d ≤ 2 ^ n
+```
+
+```lean
+/-- Explicit closed-form threshold above which `C * (Nat.log2 x + 1)^d ≤ x`. -/
+def polyLogThreshold (C d : ℕ) : ℕ
+```
+
+```lean
+/-- For all `x ≥ polyLogThreshold C d`, `C * (Nat.log2 x + 1)^d ≤ x`. -/
+theorem polyLog_le_linear (C d x : ℕ) (hx : polyLogThreshold C d ≤ x) :
+    C * (Nat.log2 x + 1) ^ d ≤ x
+```
+
+```lean
+/-- `g` is bounded by a polynomial in `n + 1`. -/
+def PolyBdd (n g : ι → ℕ) : Prop
+```
+
+```lean
+theorem PolyBdd.mono (hh : PolyBdd n h) (hgh : ∀ i, g i ≤ h i) : PolyBdd n g
+```
+
+```lean
+theorem PolyBdd.const (c : ℕ) : PolyBdd n fun _ => c
+```
+
+```lean
+theorem PolyBdd.scale : PolyBdd n n
+```
+
+```lean
+theorem PolyBdd.add (hg : PolyBdd n g) (hh : PolyBdd n h) : PolyBdd n fun i => g i + h i
+```
+
+```lean
+theorem PolyBdd.mul (hg : PolyBdd n g) (hh : PolyBdd n h) : PolyBdd n fun i => g i * h i
+```
+
+```lean
+theorem PolyBdd.pow (hg : PolyBdd n g) (e : ℕ) : PolyBdd n fun i => g i ^ e
+```
+
+```lean
+/-- A polynomial of a polynomially bounded function is polynomially bounded. -/
+theorem PolyBdd.poly (hg : PolyBdd n g) (c d : ℕ) : PolyBdd n fun i => c * (g i + 1) ^ d
+```
+
+```lean
+/-- Transitivity under polynomial change of scale. -/
+theorem PolyBdd.comp {n₁ n₂ g : ι → ℕ} (hg : PolyBdd n₁ g) (hn : PolyBdd n₂ n₁) :
+    PolyBdd n₂ g
+```
+
+```lean
+theorem PolyBdd.comap {κ : Type} {n' : κ → ℕ} (u : κ → ι) (hu : ∀ j, n (u j) ≤ n' j)
+    (hg : PolyBdd n g) : PolyBdd n' fun j => g (u j)
+```
+
+```lean
+/-- A function polynomially bounded in `Nat.log2 (M i)` is eventually below `M i` whenever `M`
+tends to `∞` along `l`. -/
+theorem PolyBdd.eventually_le_of_unbounded {l : Filter ι} {M g : ι → ℕ}
+    (hM : ∀ K : ℕ, ∀ᶠ i in l, K ≤ M i) (hg : PolyBdd (fun i => Nat.log2 (M i)) g) :
+    ∀ᶠ i in l, g i ≤ M i
+```
+
+```lean
+/-- A polylogarithmic function is eventually below the identity. -/
+theorem PolyBdd.eventually_le {g : ℕ → ℕ} (hg : PolyBdd Nat.log2 g) :
+    ∀ᶠ k in atTop, g k ≤ k
+```
+
+```lean
+/-- The bit length of `b` is polynomially bounded. -/
+def LogBdd (n b : ι → ℕ) : Prop
+```
+
+```lean
+theorem PolyBdd.logBdd (hg : PolyBdd n g) : LogBdd n g
+```
+
+```lean
+theorem LogBdd.mono (hb : LogBdd n b) (h : ∀ i, a i ≤ b i) : LogBdd n a
+```
+
+```lean
+theorem LogBdd.const (c : ℕ) : LogBdd n fun _ => c
+```
+
+```lean
+theorem LogBdd.add (ha : LogBdd n a) (hb : LogBdd n b) : LogBdd n fun i => a i + b i
+```
+
+```lean
+theorem LogBdd.mul (ha : LogBdd n a) (hb : LogBdd n b) : LogBdd n fun i => a i * b i
+```
+
+```lean
+theorem LogBdd.pow (ha : LogBdd n a) (e : ℕ) : LogBdd n fun i => a i ^ e
+```
+
+```lean
+theorem LogBdd.poly (ha : LogBdd n a) (c d : ℕ) : LogBdd n fun i => c * (a i + 1) ^ d
+```
+
+```lean
+theorem LogBdd.comp {n₁ n₂ b : ι → ℕ} (hb : LogBdd n₁ b) (hn : PolyBdd n₂ n₁) : LogBdd n₂ b
+```
+
+```lean
+theorem LogBdd.comap {κ : Type} {n' : κ → ℕ} (u : κ → ι) (hu : ∀ j, n (u j) ≤ n' j)
+    (hb : LogBdd n b) : LogBdd n' fun j => b (u j)
+```
+
+```lean
+theorem logBdd_id : LogBdd Nat.log2 fun k => k
+```
+
+```lean
+/-- Joint logarithmic scale `Nat.log2 x.1 + Nat.log2 x.2` on pairs `(x.1, x.2) : ℕ × ℕ`. -/
+abbrev pairLogScale (x : ℕ × ℕ) : ℕ
+```
+
+```lean
+/-- A shared propositional sentence language (`bot`, `imp`) with standard derived connectives. -/
+structure PropLang where
+  Sent : Type
+  bot : Sent
+  imp : Sent → Sent → Sent
+```
+
+```lean
+def neg (φ : L.Sent) : L.Sent
+```
+
+```lean
+def top : L.Sent
+```
+
+```lean
+def conj (φ ψ : L.Sent) : L.Sent
+```
+
+```lean
+def disj (φ ψ : L.Sent) : L.Sent
+```
+
+```lean
+def iff (φ ψ : L.Sent) : L.Sent
+```
+
+```lean
+/-- Provability closed under modus ponens and containing the axioms K, S, and double-negation
+elimination. -/
+structure Hilbert (L : PropLang) where
+  Thm : L.Sent → Prop
+  ax_k : ∀ φ ψ, Thm (L.imp φ (L.imp ψ φ))
+  ax_s : ∀ φ ψ χ, Thm (L.imp (L.imp φ (L.imp ψ χ)) (L.imp (L.imp φ ψ) (L.imp φ χ)))
+  ax_dne : ∀ φ, Thm (L.imp (L.neg (L.neg φ)) φ)
+  mp : ∀ {φ ψ}, Thm (L.imp φ ψ) → Thm φ → Thm ψ
+```
+
+```lean
+theorem id (φ : L.Sent) : H.Thm (L.imp φ φ)
+```
+
+```lean
+theorem mp_under (h1 : H.Thm (L.imp φ (L.imp ψ χ))) (h2 : H.Thm (L.imp φ ψ)) :
+    H.Thm (L.imp φ χ)
+```
+
+```lean
+theorem comp (h1 : H.Thm (L.imp φ ψ)) (h2 : H.Thm (L.imp ψ χ)) : H.Thm (L.imp φ χ)
+```
+
+```lean
+theorem flip (h : H.Thm (L.imp φ (L.imp ψ χ))) : H.Thm (L.imp ψ (L.imp φ χ))
+```
+
+```lean
+theorem comp_thm (φ ψ χ : L.Sent) :
+    H.Thm (L.imp (L.imp φ ψ) (L.imp (L.imp ψ χ) (L.imp φ χ)))
+```
+
+```lean
+theorem flip_thm (φ ψ χ : L.Sent) :
+    H.Thm (L.imp (L.imp φ (L.imp ψ χ)) (L.imp ψ (L.imp φ χ)))
+```
+
+```lean
+theorem efq (φ : L.Sent) : H.Thm (L.imp L.bot φ)
+```
+
+```lean
+theorem imp_of_neg (φ ψ : L.Sent) : H.Thm (L.imp (L.neg φ) (L.imp φ ψ))
+```
+
+```lean
+theorem conj_left (φ ψ : L.Sent) : H.Thm (L.imp (L.conj φ ψ) φ)
+```
+
+```lean
+theorem conj_right (φ ψ : L.Sent) : H.Thm (L.imp (L.conj φ ψ) ψ)
+```
+
+```lean
+theorem conj_intro (φ ψ : L.Sent) : H.Thm (L.imp φ (L.imp ψ (L.conj φ ψ)))
+```
+
+```lean
+theorem conj_under (h1 : H.Thm (L.imp γ φ)) (h2 : H.Thm (L.imp γ ψ)) :
+    H.Thm (L.imp γ (L.conj φ ψ))
+```
+
+```lean
+/-- Discharge a list of proven premises into an iterated implication `xs.foldr L.imp β`. -/
+theorem foldr_imp :
+    ∀ (xs : List L.Sent) {β : L.Sent},
+      (∀ x ∈ xs, H.Thm x) → H.Thm (xs.foldr L.imp β) → H.Thm β
+  | [], _, _, hb => hb
+  | x :: xs, _, hx, hb =>
+    foldr_imp xs (fun y hy => hx y (List.mem_cons_of_mem x hy))
+      (H.mp hb (hx x (List.mem_cons_self ..)))
+```
+
+```lean
+/-- A propositional language equipped with a syntactic size on sentences. -/
+structure SizedLang extends PropLang where
+  size : Sent → ℕ
+  c_size : ℕ
+  size_bot : size bot ≤ c_size
+  size_imp : ∀ φ ψ, size (imp φ ψ) ≤ size φ + size ψ + c_size
+```
+
+```lean
+/-- Embed any `PropLang` as a `SizedLang` in which every sentence has size `0` (for proof systems
+with formula-size-independent axiom costs). -/
+def PropLang.zeroSized (L : PropLang) : SizedLang where
+  toPropLang
+```
+
+```lean
+/-- A family of sentences of polynomially bounded size. -/
+def Small {ι : Type} (L : SizedLang) (n : ι → ℕ) (φ : ι → L.Sent) : Prop
+```
+
+```lean
+theorem Small.zeroSized {ι : Type} (L : PropLang) (n : ι → ℕ) (φ : ι → L.Sent) :
+    Small L.zeroSized n φ
+```
+
+```lean
+/-- The language of polynomially sized families of sentences, with pointwise connectives. -/
+def famLang {ι : Type} (L : SizedLang) (n : ι → ℕ) : PropLang where
+  Sent
+```
+
+```lean
+/-- Lift any sentence family over `L : PropLang` into `(famLang L.zeroSized n).Sent`. -/
+def PropLang.zeroFam {ι : Type} (L : PropLang) {n : ι → ℕ} (φ : ι → L.Sent) :
+    (famLang L.zeroSized n).Sent
+```
+
+```lean
+/-- Families of sentences indexed by a budget `k : ℕ`, of size polylogarithmic in `k`. -/
+abbrev SizedLang.logFam (L : SizedLang) : PropLang
+```
+
+```lean
+/-- Families of sentences indexed by `(k, b) : ℕ × ℕ`, of size polynomial in
+`Nat.log2 k + Nat.log2 b`. -/
+abbrev SizedLang.pairFam (L : SizedLang) : PropLang
+```
+
+```lean
+/-- A resource-bounded Hilbert system: `ThmAt k φ` says that `φ` has a proof of length at most
+`k`, and each axiom has a proof of length polynomial in the sizes of the sentences involved. -/
+structure SizedProp (L : SizedLang) where
+  ThmAt : ℕ → L.Sent → Prop
+  c_mp : ℕ
+  thm_mono : ∀ {a b φ}, a ≤ b → ThmAt a φ → ThmAt b φ
+  ax_k : ∃ c d : ℕ, ∀ φ ψ,
+    ThmAt (c * (L.size φ + L.size ψ + 1) ^ d) (L.imp φ (L.imp ψ φ))
+  ax_s : ∃ c d : ℕ, ∀ φ ψ χ, ThmAt (c * (L.size φ + L.size ψ + L.size χ + 1) ^ d)
+    (L.imp (L.imp φ (L.imp ψ χ)) (L.imp (L.imp φ ψ) (L.imp φ χ)))
+  ax_dne : ∃ c d : ℕ, ∀ φ, ThmAt (c * (L.size φ + 1) ^ d) (L.imp (L.neg (L.neg φ)) φ)
+  mp : ∀ {a b φ ψ}, ThmAt a (L.imp φ ψ) → ThmAt b φ → ThmAt (a + b + c_mp) ψ
+```
+
+```lean
+/-- A resource-bounded proof system with an internal provability predicate `Box k φ`, in which the
+length of every law is polynomial in the sizes of the sentences and the bit lengths of the budgets
+involved, and `E` bounds the length of external necessitation. -/
+structure SizedSystem (L : SizedLang) extends SizedProp L where
+  Box : ℕ → L.Sent → L.Sent
+  E : ℕ → ℕ
+  E_le : ∃ c d : ℕ, ∀ a, E a ≤ c * (a + 1) ^ d
+  size_box : ∃ c d : ℕ, ∀ a φ, L.size (Box a φ) ≤ c * (Nat.log2 a + L.size φ + 1) ^ d
+  box_mono : ∃ c d : ℕ, ∀ a b φ, a ≤ b →
+    ThmAt (c * (Nat.log2 b + L.size φ + 1) ^ d) (L.imp (Box a φ) (Box b φ))
+  box_dist : ∃ c d : ℕ, ∀ a b φ ψ,
+    ThmAt (c * (Nat.log2 a + Nat.log2 b + L.size φ + L.size ψ + 1) ^ d)
+      (L.imp (Box a (L.imp φ ψ)) (L.imp (Box b φ) (Box (a + b + c_mp) ψ)))
+  ext_nec : ∀ {a φ}, ThmAt a φ → ThmAt (E a) (Box a φ)
+  inner_nec : ∃ c d : ℕ, ∀ a φ,
+    ThmAt (c * (Nat.log2 a + L.size φ + 1) ^ d) (L.imp (Box a φ) (Box (E a) (Box a φ)))
+  /-- Parametric `Box`-guarded diagonalization: `ψ` equivalent to `Box b ψ → p`. -/
+  diag : ∃ c d : ℕ, ∀ b p, ∃ ψ, L.size ψ ≤ c * (Nat.log2 b + L.size p + 1) ^ d ∧
+    ThmAt (c * (Nat.log2 b + L.size p + 1) ^ d) (L.imp ψ (L.imp (Box b ψ) p)) ∧
+    ThmAt (c * (Nat.log2 b + L.size p + 1) ^ d) (L.imp (L.imp (Box b ψ) p) ψ)
+```
+
+```lean
+/-- A sound truth interpretation for `S : SizedProp L`, guaranteeing consistency and faithful
+propositional semantics of `bot` and `imp`. -/
+structure SoundInterp {L : SizedLang} (S : SizedProp L) where
+  Holds : L.Sent → Prop
+  sound : ∀ {k φ}, S.ThmAt k φ → Holds φ
+  not_bot : ¬ Holds L.bot
+  holds_imp : ∀ {φ ψ}, Holds (L.imp φ ψ) ↔ (Holds φ → Holds ψ)
+```
+
+```lean
+theorem SoundInterp.consistent {L : SizedLang} {S : SizedProp L} (I : SoundInterp S) :
+    ∀ k, ¬ S.ThmAt k L.bot
+```
+
+```lean
+theorem SoundInterp.holds_neg {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    {φ : L.Sent} : I.Holds (L.neg φ) ↔ ¬ I.Holds φ
+```
+
+```lean
+theorem SoundInterp.holds_conj {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    {φ ψ : L.Sent} : I.Holds (L.conj φ ψ) ↔ (I.Holds φ ∧ I.Holds ψ)
+```
+
+```lean
+/-- `φ` has proofs of length polynomial in the scale `n`, eventually along `l`. -/
+def Short (l : Filter ι) (n : ι → ℕ) (φ : ι → L.Sent) : Prop
+```
+
+```lean
+/-- Short provability of polynomially sized families is a Hilbert system. -/
+def hilbert (l : Filter ι) (n : ι → ℕ) : Hilbert (famLang L n) where
+  Thm φ
+```
+
+```lean
+theorem thm_of {g : ι → ℕ} (hg : PolyBdd n g) {φ : (famLang L n).Sent}
+    (h : ∀ᶠ i in l, S.ThmAt (g i) (φ.1 i)) : (S.hilbert l n).Thm φ
+```
+
+```lean
+theorem thm_filter_mono {l' : Filter ι} (hl : l' ≤ l) {φ : (famLang L n).Sent}
+    (h : (S.hilbert l n).Thm φ) : (S.hilbert l' n).Thm φ
+```
+
+```lean
+/-- The box of a polynomially sized family at budgets of polynomial bit length. -/
+def box (b : ι → ℕ) (hb : LogBdd n b) (φ : (famLang L n).Sent) : (famLang L n).Sent
+```
+
+```lean
+theorem polyBdd_E {g : ι → ℕ} (hg : PolyBdd n g) : PolyBdd n fun i => S.E (g i)
+```
+
+```lean
+theorem logBdd_E {b : ι → ℕ} (hb : LogBdd n b) : LogBdd n fun i => S.E (b i)
+```
+
+```lean
+theorem short_box_mono {a b : ι → ℕ} (ha : LogBdd n a) (hb : LogBdd n b)
+    (hab : ∀ᶠ i in l, a i ≤ b i) (φ : (famLang L n).Sent) :
+    (S.hilbert l n).Thm ((famLang L n).imp (S.box a ha φ) (S.box b hb φ))
+```
+
+```lean
+theorem short_box_dist {a b : ι → ℕ} (ha : LogBdd n a) (hb : LogBdd n b)
+    (φ ψ : (famLang L n).Sent) :
+    (S.hilbert l n).Thm ((famLang L n).imp (S.box a ha ((famLang L n).imp φ ψ))
+      ((famLang L n).imp (S.box b hb φ)
+        (S.box (fun i => a i + b i + S.c_mp) ((ha.add hb).add (LogBdd.const _)) ψ)))
+```
+
+```lean
+/-- A proof of `φ → ψ` of length `g` turns a box of `φ` into a box of `ψ` at a budget larger
+by `g + c_mp`. -/
+theorem short_box_map {g : ι → ℕ} (hg : PolyBdd n g) {φ ψ : (famLang L n).Sent}
+    (h : ∀ᶠ i in l, S.ThmAt (g i) (L.imp (φ.1 i) (ψ.1 i))) {b : ι → ℕ} (hb : LogBdd n b) :
+    (S.hilbert l n).Thm ((famLang L n).imp (S.box b hb φ)
+      (S.box (fun i => g i + b i + S.c_mp) ((hg.logBdd.add hb).add (LogBdd.const _)) ψ))
+```
+
+```lean
+/-- **Parametric Bounded Löb, fit form.** If `Box (f i) (p i) → p i` has short proofs, there is
+a polynomially bounded `g` such that `p i` has a proof of length `b i + E (b i) + c_mp` for every
+budget `b i` that is at least `g i` and for which `2 * b i + E (b i) + 2 * c_mp ≤ f i`. -/
+theorem lob (p : (famLang L n).Sent) {b f : ι → ℕ} (hb : LogBdd n b) (hf : LogBdd n f)
+    (h : (S.hilbert l n).Thm ((famLang L n).imp (S.box f hf p) p)) :
+    ∃ g : ι → ℕ, PolyBdd n g ∧ ∀ᶠ i in l, g i ≤ b i →
+      2 * b i + S.E (b i) + 2 * S.c_mp ≤ f i → S.ThmAt (b i + S.E (b i) + S.c_mp) (p.1 i)
+```
+
+```lean
+/-- **Parametric Bounded Löb along an unbounded scale `M : ι → ℕ`.** For families indexed by `ι`
+with scale `Nat.log2 (M i)` where `M` grows without bound along `l`: if `Box (f i) (p i) → p i`
+has proofs of length polynomial in `Nat.log2 (M i)` and `f` eventually dominates every such
+polynomial, then `p i` eventually has a proof of polynomial length in `Nat.log2 (M i)` below
+`f i`. -/
+theorem lob_unbounded {M : ι → ℕ} (hM : ∀ K : ℕ, ∀ᶠ i in l, K ≤ M i)
+    (p : (famLang L (fun i => Nat.log2 (M i))).Sent)
+    {f : ι → ℕ} (hf : LogBdd (fun i => Nat.log2 (M i)) f)
+    (hdom : ∀ g, PolyBdd (fun i => Nat.log2 (M i)) g → ∀ᶠ i in l, g i ≤ f i)
+    (h : (S.hilbert l (fun i => Nat.log2 (M i))).Thm
+      ((famLang L (fun i => Nat.log2 (M i))).imp (S.box f hf p) p)) :
+    ∃ g : ι → ℕ, PolyBdd (fun i => Nat.log2 (M i)) g ∧
+      ∀ᶠ i in l, g i ≤ f i ∧ S.ThmAt (g i) (p.1 i)
+```
+
+```lean
+/-- **Parametric Bounded Löb (`lob_atTop`).** For families indexed by `k : ℕ` with polylogarithmic
+sizes: if `Box (f k) (p k) → p k` has proofs of polylogarithmic length and `f` eventually exceeds
+every polylogarithmic function, then `p k` eventually has a proof of polylogarithmic length below
+`f k`. -/
+theorem lob_atTop (p : L.logFam.Sent) {f : ℕ → ℕ} (hf : LogBdd Nat.log2 f)
+    (hdom : ∀ g, PolyBdd Nat.log2 g → ∀ᶠ k in atTop, g k ≤ f k)
+    (h : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box f hf p) p)) :
+    ∃ g : ℕ → ℕ, PolyBdd Nat.log2 g ∧ ∀ᶠ k in atTop, g k ≤ f k ∧ S.ThmAt (g k) (p.1 k)
+```
+
+```lean
+/-- **Löb at the identity budget.** If `Box k (A k) → A k` has proofs of polylogarithmic
+length, then `A k` eventually has a proof of length at most `k`. -/
+theorem lob_self (A : L.logFam.Sent)
+    (h : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id A) A)) :
+    ∀ᶠ k in atTop, S.ThmAt k (A.1 k)
+```
+
+```lean
+/-- **Mutual Löb.** If `A k` follows from `Box k (B k)` and `B k` from `Box k (A k)`, both with
+proofs of polylogarithmic length, then `A k` and `B k` eventually have proofs of length at most
+`k`. -/
+theorem mutual_lob (A B : L.logFam.Sent)
+    (hA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id B) A))
+    (hB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id A) B)) :
+    ∀ᶠ k in atTop, S.ThmAt k (A.1 k) ∧ S.ThmAt k (B.1 k)
+```
+
+```lean
+/-- **Löb for a joint statement.** Let `X k` be a statement that implies `A k` and follows from
+`A k` and `B k` together. If `A k` follows from `Box k (X k)` and `B k` from `Box k (A k)`, all
+with proofs of polylogarithmic length, then `X k` and `A k` eventually have proofs of length at
+most `k`. -/
+theorem joint_lob (A B X : L.logFam.Sent)
+    (hXA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp X A))
+    (hAX : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp A (L.logFam.imp B X)))
+    (hA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id X) A))
+    (hB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id A) B)) :
+    ∀ᶠ k in atTop, S.ThmAt k (X.1 k) ∧ S.ThmAt k (A.1 k)
+```
+
+```lean
+/-- **Subpolynomial Budget Selection via Parametric Bounded Löb (`lob_subpoly`).**
+Given a family `W : L.pairFam.Sent` indexed by `(k, b) : ℕ × ℕ` (where `b` is a candidate
+Branch-1 budget that may appear inside `W (k, b)` itself) and a polylogarithmic slack `π`, if
+`Box (b - π (k, b)) (W (k, b)) → W (k, b)` has short proofs whenever `b ≤ k` and `π (k, b) ≤ b`,
+then there exists a uniform primitive-recursive polylogarithmic monomial schedule `b1 : ℕ → ℕ`
+(`∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D`, hence `PolyBdd Nat.log2 b1`) such that eventually
+`b1 k ≤ k`, `π (k, b1 k) ≤ b1 k`, and `W (k, b1 k)` is provable at budget `b1 k - π (k, b1 k)`. -/
+theorem lob_subpoly (W : L.pairFam.Sent) {π : ℕ × ℕ → ℕ} (hπ : PolyBdd pairLogScale π)
+    (hf : LogBdd pairLogScale fun x => x.2 - π x)
+    (h : (S.hilbert (comap Prod.fst atTop ⊓ 𝓟 {x : ℕ × ℕ | x.2 ≤ x.1 ∧ π x ≤ x.2})
+      pairLogScale).Thm (L.pairFam.imp (S.box (fun x => x.2 - π x) hf W) W)) :
+    ∃ b1 : ℕ → ℕ, (∃ D : ℕ, b1 = fun k => (Nat.log2 k + 1) ^ D) ∧ PolyBdd Nat.log2 b1 ∧
+      ∀ᶠ k in atTop,
+        b1 k ≤ k ∧ π (k, b1 k) ≤ b1 k ∧ S.ThmAt (b1 k - π (k, b1 k)) (W.1 (k, b1 k))
+```
+
+```lean
+/-- Two-action Prisoner's Dilemma action space. -/
+inductive Action2 : Type
+  | C
+  | D
+  deriving DecidableEq, Repr, Inhabited
+```
+
+```lean
+/-- Standard Prisoner's Dilemma payoff matrix (`(C,C)=(2,2)`, `(C,D)=(0,3)`, `(D,C)=(3,0)`,
+`(D,D)=(1,1)`). -/
+def pdPayoff : Action2 → Action2 → ℤ × ℤ
+  | .C, .C => (2, 2)
+  | .C, .D => (0, 3)
+  | .D, .C => (3, 0)
+  | .D, .D => (1, 1)
+```
+
+```lean
+/-- Semantic execution of `DUPOC(k)` against an opponent represented by `oppCoop k`:
+cooperates iff `S` proves `oppCoop k` within budget `k`. -/
+noncomputable def dupocAction {L : SizedLang} (S : SizedProp L)
+    (oppCoop : ℕ → L.Sent) (k : ℕ) : Action2
+```
+
+```lean
+/-- Semantic execution of `CUPOD(k)` against an opponent represented by `oppDef k`:
+defects iff `S` proves `oppDef k` within budget `k`. -/
+noncomputable def cupodAction {L : SizedLang} (S : SizedProp L)
+    (oppDef : ℕ → L.Sent) (k : ℕ) : Action2
+```
+
+```lean
+/-- **Proposition 3.2 of Critch–Dennis–Russell (2022):** `DUPOC(k)` is unexploitable under any
+sound interpretation — it never plays `C` when the opponent plays `D`. -/
+theorem dupoc_unexploitable {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    (oppAct : ℕ → Action2) (oppCoop : ℕ → L.Sent)
+    (hrep : ∀ k, I.Holds (oppCoop k) ↔ oppAct k = .C) (k : ℕ) :
+    ¬ (dupocAction S oppCoop k = .C ∧ oppAct k = .D)
+```
+
+```lean
+/-- **Proposition 3.1 of Critch–Dennis–Russell (2022):** `CUPOD(k)` never exploits its opponent
+under any sound interpretation — it never plays `D` when the opponent plays `C`. -/
+theorem cupod_never_exploits {L : SizedLang} {S : SizedProp L} (I : SoundInterp S)
+    (oppAct : ℕ → Action2) (oppDef : ℕ → L.Sent)
+    (hrep : ∀ k, I.Holds (oppDef k) ↔ oppAct k = .D) (k : ℕ) :
+    ¬ (cupodAction S oppDef k = .D ∧ oppAct k = .C)
+```
+
+```lean
+/-- **Critch Theorem 4 (`gfair_bounded_cooperation`):**
+Let `A_m` and `B_n` be any two `G`-fair bounded agents over a sized proof system `S` with sound
+interpretation `I`, where `G` satisfies `2^ℓ ≤ G ℓ` and `LogBdd id G` (e.g. Critch's
+`G ℓ = 6 * 2^ℓ`), and the `G`-fairness implications
+* `Box (m + G (log₂ n)) (pB (m, n)) ⟶ pA (m, n)`,
+* `Box (n + G (log₂ m)) (pA (m, n)) ⟶ pB (m, n)`
+have short proofs in `Nat.log2 m + Nat.log2 n`. Then there exists a threshold `k_hat` such that
+for ALL `m ≥ k_hat` and ALL `n ≥ k_hat` (asymmetric budgets!), both `A_m(B_n) = C` and
+`B_n(A_m) = C`. -/
+theorem gfair_bounded_cooperation {L : SizedLang} (S : SizedSystem L)
+    (I : SoundInterp S.toSizedProp)
+    (G : ℕ → ℕ) (hG_lo : ∀ ℓ, 2 ^ ℓ ≤ G ℓ) (hG_hi : LogBdd (fun ℓ => ℓ) G)
+    (actA actB : ℕ → ℕ → Action2)
+    (pA pB : L.pairFam.Sent)
+    (hrepA : ∀ m n, I.Holds (pA.1 (m, n)) ↔ actA m n = .C)
+    (hrepB : ∀ m n, I.Holds (pB.1 (m, n)) ↔ actB m n = .C)
+    (hbA : LogBdd pairLogScale (fun x => x.1 + G (Nat.log2 x.2)) :=
+      LogBdd.add (PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_right _ _)
+        (hG_hi.comap (fun x : ℕ × ℕ => Nat.log2 x.2) fun _ => Nat.le_add_left _ _))
+    (hbB : LogBdd pairLogScale (fun x => x.2 + G (Nat.log2 x.1)) :=
+      LogBdd.add (PolyBdd.mono PolyBdd.scale fun _ => Nat.le_add_left _ _)
+        (hG_hi.comap (fun x : ℕ × ℕ => Nat.log2 x.1) fun _ => Nat.le_add_right _ _))
+    (hfairA : (S.hilbert (comap (fun x : ℕ × ℕ => min x.1 x.2) atTop) pairLogScale).Thm
+      (L.pairFam.imp (S.box (fun x => x.1 + G (Nat.log2 x.2)) hbA pB) pA))
+    (hfairB : (S.hilbert (comap (fun x : ℕ × ℕ => min x.1 x.2) atTop) pairLogScale).Thm
+      (L.pairFam.imp (S.box (fun x => x.2 + G (Nat.log2 x.1)) hbB pA) pB)) :
+    ∃ k_hat : ℕ, ∀ m n, k_hat ≤ m → k_hat ≤ n → actA m n = .C ∧ actB m n = .C
+```
+
+```lean
+/-- **Critch–Dennis–Russell (2022) Theorem 3.7 (`dupoc_self_cooperates`):**
+Two `DUPOC(k)` agents with polylogarithmic specifications `Box k (pB k) ⟶ pA k` and
+`Box k (pA k) ⟶ pB k` mutually cooperate `(C, C)` for all `k ≥ k_hat`. -/
+theorem dupoc_self_cooperates {L : SizedLang} (S : SizedSystem L)
+    (pA pB : L.logFam.Sent)
+    (hspecA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pB) pA))
+    (hspecB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pA) pB)) :
+    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+      dupocAction S.toSizedProp pB.1 k = .C ∧ dupocAction S.toSizedProp pA.1 k = .C
+```
+
+```lean
+/-- **Critch–Dennis–Russell (2022) Theorem 3.4 (`cupod_self_defects`):**
+Two `CUPOD(k)` ("Cooperate Unless Proof of Defection") agents mutually **defect** `(D, D)` for
+all `k ≥ k_hat`, refuting the intuitive no-proof conjecture. -/
+theorem cupod_self_defects {L : SizedLang} (S : SizedSystem L)
+    (pA pB : L.logFam.Sent)
+    (hspecA : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pB) pA))
+    (hspecB : (S.hilbert atTop Nat.log2).Thm (L.logFam.imp (S.box _ logBdd_id pA) pB)) :
+    ∃ k_hat : ℕ, ∀ k, k_hat ≤ k →
+      cupodAction S.toSizedProp pB.1 k = .D ∧ cupodAction S.toSizedProp pA.1 k = .D
+```
+
+```lean
+/-- Concrete syntactic sentences for the slice-DAG proof system, including resource-bounded
+provability `box k p`, syntactic Löb fixed-point sentences `lobFix b p`, and Henkin self-play
+fixed points `henkinFix b` (`H_b ↔ Box b H_b`). -/
+inductive DAGSent : Type
+  | atom (n : ℕ)
+  | bot
+  | imp (p q : DAGSent)
+  | box (k : ℕ) (p : DAGSent)
+  | lobFix (b : ℕ) (p : DAGSent)
+  | henkinFix (b : ℕ)
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+/-- The concrete propositional language of `DAGSent`. -/
+def dagLang : PropLang where
+  Sent
+```
+
+```lean
+def toCode : DAGSent → Code
+  | .bot => .zero
+  | .atom n => .rfind' (ofNat Code (Nat.pair 0 n))
+  | .imp p q => .pair p.toCode q.toCode
+  | .box k p => .comp (ofNat Code k) p.toCode
+  | .lobFix b p => .prec (ofNat Code b) p.toCode
+  | .henkinFix b => .rfind' (ofNat Code (Nat.pair 1 b))
+```
+
+```lean
+def ofCode (c : Code) : DAGSent
+```
+
+```lean
+@[simp] theorem ofCode_toCode (s : DAGSent) : ofCode s.toCode = s
+```
+
+```lean
+theorem primrec_toCode : Primrec toCode
+```
+
+```lean
+theorem primrec_atom : Primrec atom
+```
+
+```lean
+theorem primrec_henkinFix : Primrec henkinFix
+```
+
+```lean
+theorem primrec_imp : Primrec₂ imp
+```
+
+```lean
+theorem primrec_box : Primrec₂ box
+```
+
+```lean
+theorem primrec_lobFix : Primrec₂ lobFix
+```
+
+```lean
+/-- Flat justifications for lines in a slice-DAG proof. -/
+inductive DAGJust : Type
+  | axK (p q : DAGSent)
+  | axS (p q r : DAGSent)
+  | axDNE (p : DAGSent)
+  | axMono (a b : ℕ) (p : DAGSent)
+  | axDist (a b : ℕ) (p q : DAGSent)
+  | axInnerNec (a : ℕ) (p : DAGSent)
+  | axDiagFwd (b : ℕ) (p : DAGSent)
+  | axDiagBwd (b : ℕ) (p : DAGSent)
+  | axHenkinFwd (b : ℕ)
+  | axHenkinBwd (b : ℕ)
+  | mp (i j : ℕ)
+  | nec (a lo hi : ℕ)
+  deriving DecidableEq, Inhabited
+```
+
+```lean
+theorem primrec_toRaw : Primrec toRaw
+```
+
+```lean
+/-- Cost (length contribution) of a single proof line, charging `Nat.size` for binary numerals. -/
+def cost : DAGJust → ℕ
+  | .axK _ _ => 1
+  | .axS _ _ _ => 1
+  | .axDNE _ => 1
+  | .axMono a b _ => 1 + Nat.size a + Nat.size b
+  | .axDist a b _ _ => 1 + Nat.size a + Nat.size b
+  | .axInnerNec a _ => 1 + Nat.size a
+  | .axDiagFwd b _ => 1 + Nat.size b
+  | .axDiagBwd b _ => 1 + Nat.size b
+  | .axHenkinFwd b => 1 + Nat.size b
+  | .axHenkinBwd b => 1 + Nat.size b
+  | .mp _ _ => 1
+  | .nec a _ _ => 1 + Nat.size a
+```
+
+```lean
+theorem cost_pos (j : DAGJust) : 1 ≤ j.cost
+```
+
+```lean
+theorem primrec_cost : Primrec cost
+```
+
+```lean
+/-- Whether a line's backward references stay inside `[lo, ∞)`. -/
+def closedFrom (lo : ℕ) : DAGJust → Bool
+  | .mp i j => decide (lo ≤ i) && decide (lo ≤ j)
+  | .nec _ lo' _ => decide (lo ≤ lo')
+  | _ => true
+```
+
+```lean
+theorem primrec_closedFrom : Primrec₂ closedFrom
+```
+
+```lean
+/-- Shift all line references up by `d`. -/
+def shiftUp (d : ℕ) : DAGJust → DAGJust
+  | .mp i j => .mp (i + d) (j + d)
+  | .nec a lo hi => .nec a (lo + d) (hi + d)
+  | j => j
+```
+
+```lean
+/-- Shift all line references down by `d`. -/
+def shiftDown (d : ℕ) : DAGJust → DAGJust
+  | .mp i j => .mp (i - d) (j - d)
+  | .nec a lo hi => .nec a (lo - d) (hi - d)
+  | j => j
+```
+
+```lean
+@[simp] theorem cost_shiftUp (d : ℕ) (j : DAGJust) : (j.shiftUp d).cost = j.cost
+```
+
+```lean
+@[simp] theorem cost_shiftDown (d : ℕ) (j : DAGJust) : (j.shiftDown d).cost = j.cost
+```
+
+```lean
+/-- A concrete DAG proof is a list of `(sentence, justification)` lines. -/
+abbrev DAGProof
+```
+
+```lean
+/-- Total length of a DAG proof. -/
+def dagProofLen (π : DAGProof) : ℕ
+```
+
+```lean
+/-- Total length of slice `[lo, hi]` (inclusive) inside a DAG proof. -/
+def dagSliceLen (π : DAGProof) (lo hi : ℕ) : ℕ
+```
+
+```lean
+/-- Check validity of line `idx` in proof `π`. -/
+def dagLineOk (π : DAGProof) (idx : ℕ) : Bool
+```
+
+```lean
+/-- Executable validity checker for a DAG proof. -/
+def dagValidProof (π : DAGProof) : Bool
+```
+
+```lean
+/-- Executable bounded proof verifier `dagCheckProof π k φ`: verifies that `π` is a valid DAG
+proof of `φ` of total length at most `k`. -/
+def dagCheckProof (π : DAGProof) (k : ℕ) (φ : DAGSent) : Bool
+```
+
+```lean
+/-- **Primitive recursiveness of the concrete DAG proof verifier (`primrec_dagCheckProof`).** -/
+theorem primrec_dagCheckProof :
+    Primrec fun q : DAGProof × ℕ × DAGSent => dagCheckProof q.1 q.2.1 q.2.2
+```
+
+```lean
+/-- Concrete length-indexed provability in `concreteDAGSystem`. -/
+def dagThmAt (k : ℕ) (φ : DAGSent) : Prop
+```
+
+```lean
+/-- Standard sound truth interpretation of `DAGSent` (parametrized by an atom valuation `val`). -/
+def dagEval (val : ℕ → Prop) : DAGSent → Prop
+  | .atom n => val n
+  | .bot => False
+  | .imp p q => dagEval val p → dagEval val q
+  | .box k p => dagThmAt k p
+  | .lobFix b p => dagThmAt b (.lobFix b p) → dagEval val p
+  | .henkinFix b => dagThmAt b (.henkinFix b)
+```
+
+```lean
+/-- Modus ponens rule on `dagThmAt` (overhead `c_mp = 1`). -/
+theorem dagThmAt_mp {a b : ℕ} {φ ψ : DAGSent}
+    (h1 : dagThmAt a (.imp φ ψ)) (h2 : dagThmAt b φ) : dagThmAt (a + b + 1) ψ
+```
+
+```lean
+/-- External bounded necessitation on `dagThmAt` with linear expansion `E a = 2 * a + 2`. -/
+theorem dagThmAt_ext_nec {a : ℕ} {φ : DAGSent} (h : dagThmAt a φ) :
+    dagThmAt (2 * a + 2) (.box a φ)
+```
+
+```lean
+/-- **Soundness of `concreteDAGSystem`:** every valid DAG proof proves a true sentence under
+`dagEval val`. -/
+theorem dag_sound (val : ℕ → Prop) : ∀ {k φ}, dagThmAt k φ → dagEval val φ
+```
+
+```lean
+/-- **Concrete Inhabitation of `SizedSystem` (`concreteDAGSystem`):** a primitive-recursively
+checkable, provably consistent sized proof system over `dagLang.zeroSized` with linear expansion
+`E a = 2 * a + 2`. -/
+def concreteDAGSystem : SizedSystem dagLang.zeroSized where
+  ThmAt
+```
+
+```lean
+/-- Sound standard interpretation for `concreteDAGSystem` (for any atom valuation `val`). -/
+def dagSoundInterp (val : ℕ → Prop) : SoundInterp concreteDAGSystem.toSizedProp where
+  Holds
+```
+
+```lean
+/-- **Consistency of `concreteDAGSystem`:** `⊥` is not provable at any proof-length budget `k`. -/
+theorem concreteDAGSystem_consistent : ∀ k, ¬ concreteDAGSystem.ThmAt k .bot
+```
+
+```lean
+theorem concreteDAGSystem_no_bounded_con (m n : ℕ) :
+    ¬ concreteDAGSystem.ThmAt m (dagLang.neg (.box n .bot))
+```
+
+```lean
+/-- No sentence is provable in `concreteDAGSystem` at budget `0` (every proof has length `≥ 1`). -/
+theorem concreteDAGSystem_not_thmAt_zero (φ : DAGSent) : ¬ concreteDAGSystem.ThmAt 0 φ
+```
+
+```lean
+/-- **Concrete Inhabitation & Phase Transition for `DUPOC` and `CUPOD` in `concreteDAGSystem`:**
+Using the concrete Henkin fixed-point family `p k := DAGSent.henkinFix k`:
+1. At budget `k = 0`: `DUPOC(0)` vs `DUPOC(0)` returns `(D, D)` and `CUPOD(0)` vs `CUPOD(0)`
+   returns `(C, C)`;
+2. Above `k_hat`: `DUPOC(k)` vs `DUPOC(k)` flips to `(C, C)` and `CUPOD(k)` vs `CUPOD(k)` flips
+   to `(D, D)`. -/
+theorem concreteDAG_dupoc_cupod_phase_transition :
+    let p : ℕ → DAGSent
+```
+
+
+## `SOA/Logic/ModalAgents.lean`
+
+```lean
+/-- **First Payorian substitution identity (`gl_box_lob_iff_box`):**
+Löb's axiom and modal monotonicity collapse `□(□q ⟶ q)` to `□q` in `GL`, turning Bárász's
+`FairBot` (`p ⟷ □q`) into Payor's first cooperation condition (`p ⟷ □(p ⟶ q)`). -/
+theorem gl_box_lob_iff_box (q : ModalForm α) : ⊢_GL (□(□q ⟶ q) ⟷ □q)
+```
+
+```lean
+/-- **Second Payorian substitution identity (`gl_box_two_lob_iff_box`):**
+`□(□□q ⟶ q)` is `GL`-equivalent to `□q`, turning Bárász's `FairBot` (`p ⟷ □q`) into Payor's
+second cooperation condition (`p ⟷ □(□p ⟶ q)`). -/
+theorem gl_box_two_lob_iff_box (q : ModalForm α) : ⊢_GL (□(□□q ⟶ q) ⟷ □q)
+```
+
+```lean
+/-- **Contrapositive of Löb's axiom (`gl_dia_neg_imp_last_world`):**
+If `∼p` is possible (`◇∼p`), there is an accessible "last defecting world" where `p` fails
+while `□p` holds (`◇(□p ⋀ ∼p)`). -/
+theorem gl_dia_neg_imp_last_world (p : ModalForm α) : ⊢_GL (◇(∼p) ⟶ ◇(□p ⋀ ∼p))
+```
+
+```lean
+/-- **Refutation of the depth-2 Payorian betrayal regress (`gl_not_dia_box_and_dia_neg`):**
+One substitution in Payor's `∼p ⟷ ◇(□p ⋀ ∼q)` against `∼q ⟷ ◇∼p` yields `◇(□p ⋀ ◇∼p)`, whose
+negation is derivable directly in `GL`: `□p` at depth 1 refutes `∼p` at depth 2. -/
+theorem gl_not_dia_box_and_dia_neg (p : ModalForm α) : ⊢_GL ∼(◇(□p ⋀ ◇(∼p)))
+```
+
+```lean
+/-- **Refutation of the depth-3 Löbian substitution regress (`gl_not_dia_box_and_dia_dia_neg`):**
+`□q` at depth 1 implies `□□q` (via `gl_four`), refuting `∼q` two steps further down (`◇◇∼q`). -/
+theorem gl_not_dia_box_and_dia_dia_neg (q : ModalForm α) : ⊢_GL ∼(◇(□q ⋀ ◇(◇(∼q))))
+```
+
+```lean
+/-- Explicit constructive Payorian self-cooperation sentence computed via `modalFixedPoint` on
+`□(□x ⟶ x)` (with zero auxiliary Löb diagonalization). -/
+def payorFixedPoint [DecidableEq α] (x : α) : ModalForm α
+```
+
+```lean
+/-- `payorFixedPoint x` is free of `x` and satisfies the Payorian fixed-point equation
+`⊢_GL (p ⟷ □(□p ⟶ p))`. -/
+theorem gl_payorFixedPoint_iff [DecidableEq α] (x : α) :
+    (payorFixedPoint x).HasAtom x = false ∧
+    (⊢_GL (payorFixedPoint x ⟷ □(□(payorFixedPoint x) ⟶ payorFixedPoint x)))
+```
+
+```lean
+/-- **Payorian Self-Cooperation Without Auxiliary Diagonalization (`gl_payor_self_cooperation`):**
+For any `p` satisfying `⊢_GL (p ⟷ □(□p ⟶ p))`, `p` and `□p` follow directly in four Hilbert
+steps using only `.ax_k_imp`, `gl_box_mono` (`.ax_K` + `.nec`), `.mp`, and `.nec` — neither
+Löb's axiom `.ax_L` nor an auxiliary Löb sentence is used. -/
+theorem gl_payor_self_cooperation {p : ModalForm α} (hp : ⊢_GL (p ⟷ □(□p ⟶ p))) :
+    ⊢_GL (p ⋀ □p)
+```
+
+```lean
+/-- Instantiating `gl_payor_self_cooperation` on `payorFixedPoint x`. -/
+theorem gl_payorFixedPoint_cooperates [DecidableEq α] (x : α) :
+    ⊢_GL (payorFixedPoint x ⋀ □(payorFixedPoint x))
+```
+
+```lean
+/-- **Two-Player Payorian Mutual Cooperation Without Löb's Axiom (`gl_payor_mutual_cooperation`):**
+Any `p, q` satisfying `⊢_GL (p ⟷ □(□p ⟶ q))` and `⊢_GL (q ⟷ □(□q ⟶ p))` satisfy
+`⊢_GL ((p ⋀ q) ⋀ (□p ⋀ □q))` purely from `K`, `mp`, and `nec` (without `.ax_L`). -/
+theorem gl_payor_mutual_cooperation {p q : ModalForm α}
+    (hp : ⊢_GL (p ⟷ □(□p ⟶ q))) (hq : ⊢_GL (q ⟷ □(□q ⟶ p))) :
+    ⊢_GL ((p ⋀ q) ⋀ (□p ⋀ □q))
+```
+
+```lean
+/-- General Kripke frame `(W, R)` with no finiteness, transitivity, or irreflexivity assumptions,
+used to isolate the exact frame hypotheses needed by Payorian vs. Löbian cooperation. -/
+structure GenKripkeFrame.{u} where
+  W : Type u
+  R : W → W → Prop
+```
+
+```lean
+/-- General Kripke model over an arbitrary `GenKripkeFrame`. -/
+structure GenKripkeModel.{u, v} (α : Type u) where
+  frame : GenKripkeFrame.{v}
+  val : frame.W → α → Prop
+```
+
+```lean
+/-- Kripke forcing on a `GenKripkeModel`. -/
+def genForces {α : Type*} (M : GenKripkeModel α) : M.frame.W → ModalForm α → Prop
+  | w, .atom a => M.val w a
+  | _, .bot => False
+  | w, .imp p q => genForces M w p → genForces M w q
+  | w, .box p => ∀ v, M.frame.R w v → genForces M v p
+```
+
+```lean
+@[simp] theorem genForces_neg (M : GenKripkeModel α) (w : M.frame.W) (p : ModalForm α) :
+    genForces M w (∼p) ↔ ¬ genForces M w p
+```
+
+```lean
+@[simp] theorem genForces_conj (M : GenKripkeModel α) (w : M.frame.W) (p q : ModalForm α) :
+    genForces M w (p ⋀ q) ↔ genForces M w p ∧ genForces M w q
+```
+
+```lean
+@[simp] theorem genForces_iff (M : GenKripkeModel α) (w : M.frame.W) (p q : ModalForm α) :
+    genForces M w (p ⟷ q) ↔ (genForces M w p ↔ genForces M w q)
+```
+
+```lean
+@[simp] theorem genForces_boxPlus (M : GenKripkeModel α) (w : M.frame.W) (p : ModalForm α) :
+    genForces M w (□⁺p) ↔ genForces M w p ∧ ∀ v, M.frame.R w v → genForces M v p
+```
+
+```lean
+/-- Embed any `FiniteGLModel` as a `GenKripkeModel` with identical forcing relation. -/
+def toGenModel (M : FiniteGLModel α) : GenKripkeModel α where
+  frame
+```
+
+```lean
+theorem genForces_toGenModel_iff (M : FiniteGLModel α) (w : M.frame.W) (φ : ModalForm α) :
+    genForces (toGenModel M) w φ ↔ forces M w φ
+```
+
+```lean
+/-- **Exact Depth-2 Kripke Step (`payor_kripke_depth_two_step`):**
+On *any* Kripke model `M` (requiring neither finiteness, irreflexivity, nor even transitivity!),
+if `w₀ ⊨ p ⟷ □(□p ⟶ q)` at depth 0 and `w₁ ⊨ q ⟷ □(□q ⟶ p)` at every depth-1 child `w₁` of
+`w₀`, then `w₀ ⊨ p`: assuming `¬p` at `w₀` produces `w₁` (`R w₀ w₁`) with `w₁ ⊨ □p` and
+`w₁ ⊨ ¬q`, which produces a depth-2 world `w₂` (`R w₁ w₂`) with `w₂ ⊨ ¬p`, contradicting
+`w₁ ⊨ □p`. -/
+theorem payor_kripke_depth_two_step (M : GenKripkeModel α) (w₀ : M.frame.W)
+    {p q : ModalForm α}
+    (hp₀ : genForces M w₀ (p ⟷ □(□p ⟶ q)))
+    (hq₁ : genForces M w₀ (□(q ⟷ □(□q ⟶ p)))) :
+    genForces M w₀ p
+```
+
+```lean
+/-- **General Depth-2 Payorian Cooperation (`payor_kripke_depth_two_gen`):**
+On *any* Kripke frame `(W, R)` whatsoever, `□⁺(p ⟷ □(□p ⟶ q))` and `□⁺(q ⟷ □(□q ⟶ p))` at
+`w₀` force mutual cooperation `p ⋀ q` at `w₀` in depth ≤ 2; if `R` is transitive (`K4`), they
+also force `□p ⋀ □q` at `w₀`. -/
+theorem payor_kripke_depth_two_gen (M : GenKripkeModel α) (w₀ : M.frame.W)
+    {p q : ModalForm α}
+    (hp : genForces M w₀ (□⁺(p ⟷ □(□p ⟶ q))))
+    (hq : genForces M w₀ (□⁺(q ⟷ □(□q ⟶ p)))) :
+    genForces M w₀ (p ⋀ q)
+```
+
+```lean
+/-- Transitive (`K4`) strengthening of `payor_kripke_depth_two_gen` on arbitrary frames without
+Löb's irreflexivity/converse-well-foundedness condition. -/
+theorem payor_kripke_depth_two_transitive (M : GenKripkeModel α)
+    (htrans : ∀ u v w, M.frame.R u v → M.frame.R v w → M.frame.R u w)
+    (w₀ : M.frame.W) {p q : ModalForm α}
+    (hp : genForces M w₀ (□⁺(p ⟷ □(□p ⟶ q))))
+    (hq : genForces M w₀ (□⁺(q ⟷ □(□q ⟶ p)))) :
+    genForces M w₀ ((p ⋀ q) ⋀ (□p ⋀ □q))
+```
+
+```lean
+/-- **Depth-2 Kripke Characterization on `FiniteGLModel` (`payor_kripke_depth_two`):**
+On any finite irreflexive transitive frame, `□⁺(p ⟷ □(□p ⟶ q))` and `□⁺(q ⟷ □(□q ⟶ p))`
+at `w₀` force `(p ⋀ q) ⋀ (□p ⋀ □q)` via depth-2 simulation without well-founded induction. -/
+theorem payor_kripke_depth_two (M : FiniteGLModel α) (w₀ : M.frame.W)
+    {p q : ModalForm α}
+    (hp : forces M w₀ (□⁺(p ⟷ □(□p ⟶ q))))
+    (hq : forces M w₀ (□⁺(q ⟷ □(□q ⟶ p)))) :
+    forces M w₀ ((p ⋀ q) ⋀ (□p ⋀ □q))
+```
+
+```lean
+/-- Concrete 2-world transitive (`K4`) frame `0 → 1 ↺` where root `0` is irreflexive and
+consistent (`0` sees `1`), while top world `1` is reflexive (`R 1 1`), dropping Löb's axiom at
+the top world while preserving strict transitivity everywhere. -/
+abbrev nonLobianTopFrame : GenKripkeFrame.{0} where
+  W
+```
+
+```lean
+theorem nonLobianTopFrame_trans :
+    ∀ u v w : nonLobianTopFrame.W,
+      nonLobianTopFrame.R u v → nonLobianTopFrame.R v w → nonLobianTopFrame.R u w
+```
+
+```lean
+theorem nonLobianTopFrame_root_irrefl : ¬ nonLobianTopFrame.R (0 : Fin 2) (0 : Fin 2)
+```
+
+```lean
+/-- Explicit model on `nonLobianTopFrame` setting all atoms to `False`. -/
+abbrev nonLobianTopModel : GenKripkeModel ℕ where
+  frame
+```
+
+```lean
+/-- **Non-Löbian Transitive Separation (`barasz_vs_payor_non_lobian_separation`):**
+On the 2-world transitive (`K4`) frame `nonLobianTopFrame` (`0 → 1 ↺`), where root `0` is
+consistent (`0 ⊨ ∼□⊥`) and Löb's axiom is dropped at top world `1`:
+1. **Bárász's `FairBot` fails:** `nonLobianTopModel` satisfies `□⁺(p ⟷ □q)` and `□⁺(q ⟷ □p)`
+   at root `0` (indeed at every world) together with `0 ⊨ ∼□⊥`, yet both players defect
+   (`0 ⊨ ∼p ⋀ ∼q`).
+2. **Payorian `FairBot` still cooperates:** for *every* valuation `V` on `nonLobianTopFrame`
+   and *every* pair of formulas `p, q` satisfying `0 ⊨ □⁺(p ⟷ □(□p ⟶ q))` and
+   `0 ⊨ □⁺(q ⟷ □(□q ⟶ p))`, mutual cooperation `0 ⊨ (p ⋀ q) ⋀ (□p ⋀ □q)` holds! -/
+theorem barasz_vs_payor_non_lobian_separation :
+    (genForces nonLobianTopModel (0 : Fin 2) (∼(□.bot)) ∧
+     genForces nonLobianTopModel (0 : Fin 2) (□⁺(.atom 0 ⟷ □(.atom 1))) ∧
+     genForces nonLobianTopModel (0 : Fin 2) (□⁺(.atom 1 ⟷ □(.atom 0))) ∧
+     genForces nonLobianTopModel (0 : Fin 2) (∼(.atom 0) ⋀ ∼(.atom 1))) ∧
+    (∀ (V : Fin 2 → α → Prop) (p q : ModalForm α),
+      let M : GenKripkeModel α := ⟨nonLobianTopFrame, V⟩
+      genForces M (0 : Fin 2) (□⁺(p ⟷ □(□p ⟶ q))) →
+      genForces M (0 : Fin 2) (□⁺(q ⟷ □(□q ⟶ p))) →
+      genForces M (0 : Fin 2) ((p ⋀ q) ⋀ (□p ⋀ □q)))
+```
+
+```lean
+/-- Explosion under `□`: if `⊥` is provable (`□⊥`), every formula `ψ` is provable (`□ψ`). -/
+theorem gl_box_bot_imp_box (ψ : ModalForm α) : ⊢_GL (□.bot ⟶ □ψ)
+```
+
+```lean
+/-- Modalized Gödel's Second Incompleteness Theorem in `GL`: `⊢_GL (□(∼□⊥) ⟶ □⊥)`. -/
+theorem gl_box_con_imp_box_bot : ⊢_GL (□(∼(□(.bot : ModalForm α))) ⟶ □.bot)
+```
+
+```lean
+/-- Contrapositive form of Gödel's Second Incompleteness Theorem in `GL`:
+`⊢_GL (∼□⊥ ⟶ ∼□(∼□⊥))`. -/
+theorem gl_goedel_second : ⊢_GL (∼(□(.bot : ModalForm α)) ⟶ ∼(□(∼(□.bot))))
+```
+
+```lean
+/-- Consistency `∼□⊥` is unprovable in `GL` over any atom type `α`. -/
+theorem gl_not_derivable_neg_box_bot : ¬ (⊢_GL (∼(□(.bot : ModalForm α))))
+```
+
+```lean
+/-- `□⊥` is also unprovable in `GL` over any atom type `α` (witnessed on the 2-world chain). -/
+theorem gl_not_derivable_box_bot : ¬ (⊢_GL (□(.bot : ModalForm α)))
+```
+
+```lean
+/-- Simultaneous substitution replacing every atom `a : α` by `σ a : ModalForm β`. -/
+def ModalForm_bind (σ : α → ModalForm β) : ModalForm α → ModalForm β
+  | .atom a => σ a
+  | .bot => .bot
+  | .imp p q => .imp (ModalForm_bind σ p) (ModalForm_bind σ q)
+  | .box p => .box (ModalForm_bind σ p)
+```
+
+```lean
+/-- `GL` derivability is closed under arbitrary simultaneous substitution `ModalForm_bind`. -/
+theorem gl_bind {φ : ModalForm α} (h : ⊢_GL φ) (σ : α → ModalForm β) :
+    ⊢_GL (ModalForm_bind σ φ)
+```
+
+```lean
+/-- A formula is **purely modal** (equivalently, fully modalized in all atoms) when no atom
+occurs outside the scope of a `□` operator. Every closed formula (`φ.atoms = []`) and every
+modal agent template that inspects itself and its opponent solely via proof search `□(...)`
+satisfies `IsPurelyModal φ = true`. -/
+def IsPurelyModal : ModalForm α → Bool
+  | .atom _ => false
+  | .bot => true
+  | .imp p q => IsPurelyModal p && IsPurelyModal q
+  | .box _ => true
+```
+
+```lean
+/-- `IsPurelyModal φ` holds iff `φ` is modalized in every atom `x : α`. -/
+theorem isPurelyModal_iff_forall_isModalizedIn [DecidableEq α] (φ : ModalForm α) :
+    IsPurelyModal φ = true ↔ ∀ x : α, φ.IsModalizedIn x = true
+```
+
+```lean
+/-- Every atom-free (closed) formula is purely modal. -/
+theorem isPurelyModal_of_atoms_nil {φ : ModalForm α} (h : φ.atoms = []) :
+    IsPurelyModal φ = true
+```
+
+```lean
+/-- Constant Boolean evaluation of a modal formula under inconsistency (`□⊥`), where every
+boxed subformula `□ψ` evaluates to `true`. -/
+def evalAtInconsistent : ModalForm α → Bool
+  | .atom _ => false
+  | .bot => false
+  | .imp p q => !(evalAtInconsistent p) || evalAtInconsistent q
+  | .box _ => true
+```
+
+```lean
+@[simp] theorem evalAtInconsistent_neg (p : ModalForm α) :
+    evalAtInconsistent (∼p) = !evalAtInconsistent p
+```
+
+```lean
+@[simp] theorem evalAtInconsistent_top :
+    evalAtInconsistent (ModalForm.top : ModalForm α) = true
+```
+
+```lean
+@[simp] theorem evalAtInconsistent_conj (p q : ModalForm α) :
+    evalAtInconsistent (p ⋀ q) = (evalAtInconsistent p && evalAtInconsistent q)
+```
+
+```lean
+@[simp] theorem evalAtInconsistent_iff (p q : ModalForm α) :
+    evalAtInconsistent (p ⟷ q) = (evalAtInconsistent p == evalAtInconsistent q)
+```
+
+```lean
+/-- Purely modal formulas remain purely modal under any substitution `ModalForm_bind`. -/
+theorem isPurelyModal_bind {φ : ModalForm α} (hmod : IsPurelyModal φ = true)
+    (σ : α → ModalForm β) : IsPurelyModal (ModalForm_bind σ φ) = true
+```
+
+```lean
+/-- Purely modal formulas have the **exact same** `evalAtInconsistent` value under every
+substitution `σ`, because every atom sits strictly inside `□` where `evalAtInconsistent` is
+constantly `true`. -/
+theorem evalAtInconsistent_bind {φ : ModalForm α} (hmod : IsPurelyModal φ = true)
+    (σ : α → ModalForm β) :
+    evalAtInconsistent (ModalForm_bind σ φ) = evalAtInconsistent φ
+```
+
+```lean
+/-- **First-Action Evaluation Theorem (`gl_box_bot_eval`):**
+For any purely modal formula `φ : ModalForm α`:
+* if `evalAtInconsistent φ = true`, then `⊢_GL (□⊥ ⟶ φ)`;
+* if `evalAtInconsistent φ = false`, then `⊢_GL (□⊥ ⟶ ∼φ)`. -/
+theorem gl_box_bot_eval {φ : ModalForm α} (hmod : IsPurelyModal φ = true) :
+    if evalAtInconsistent φ then ⊢_GL (□.bot ⟶ φ) else ⊢_GL (□.bot ⟶ ∼φ)
+```
+
+```lean
+theorem gl_box_bot_eval_true {φ : ModalForm α} (hmod : IsPurelyModal φ = true)
+    (ht : evalAtInconsistent φ = true) : ⊢_GL (□.bot ⟶ φ)
+```
+
+```lean
+theorem gl_box_bot_eval_false {φ : ModalForm α} (hmod : IsPurelyModal φ = true)
+    (hf : evalAtInconsistent φ = false) : ⊢_GL (□.bot ⟶ ∼φ)
+```
+
+```lean
+/-- **Modalized Collapse Under `□⊥` (`gl_modalized_first_action`):**
+Every purely modal formula `φ` is `GL`-provably equivalent under `□⊥` to the constant truth
+value `⊤` or `⊥` determined by `evalAtInconsistent φ`. -/
+theorem gl_modalized_first_action {φ : ModalForm α} (hmod : IsPurelyModal φ = true) :
+    ⊢_GL (□.bot ⟶ (φ ⟷ if evalAtInconsistent φ then ModalForm.top else .bot))
+```
+
+```lean
+/-- **Opponent-Blindness Under `□⊥` (`gl_pure_modal_opponent_blind_at_box_bot`):**
+For any purely modal agent template `φ` and any two opponent/matchup substitutions `σ₁, σ₂`,
+`GL` proves `□⊥ ⟶ (φ[σ₁] ⟷ φ[σ₂])` (and hence `□(□⊥ ⟶ (φ[σ₁] ⟷ φ[σ₂]))`). -/
+theorem gl_pure_modal_opponent_blind_at_box_bot {φ : ModalForm α}
+    (hmod : IsPurelyModal φ = true) (σ₁ σ₂ : α → ModalForm β) :
+    ⊢_GL (□.bot ⟶ (ModalForm_bind σ₁ φ ⟷ ModalForm_bind σ₂ φ))
+```
+
+```lean
+/-- **Uniqueness of the First Action (`gl_pure_modal_unique_first_action`):**
+If `cSelf, dSelf` are purely modal action formulas that are `GL`-provably mutually exclusive
+(`⊢_GL ∼(cSelf ⋀ dSelf)`), they cannot both evaluate to `true` under `□⊥`; consequently,
+either `⊢_GL (□⊥ ⟶ ∼cSelf)` or `⊢_GL (□⊥ ⟶ ∼dSelf)`. -/
+theorem gl_pure_modal_unique_first_action {cSelf dSelf : ModalForm α}
+    (hc : IsPurelyModal cSelf = true) (hd : IsPurelyModal dSelf = true)
+    (hexcl : ⊢_GL ∼(cSelf ⋀ dSelf)) :
+    ¬ (evalAtInconsistent cSelf = true ∧ evalAtInconsistent dSelf = true) ∧
+    ((⊢_GL (□.bot ⟶ ∼cSelf)) ∨ (⊢_GL (□.bot ⟶ ∼dSelf)))
+```
+
+```lean
+/-- **The Critch–`orthonormal` First-Action Obstruction (`gl_orthonormal_obstruction`):**
+Exact theorem of `transhumanist_atom_understander` (Dec 2, 2026):
+if `p` ("`X(Y₁) = 1`") and `q` ("`X(Y₂) = 1`") provably agree under `□⊥` (`□(□⊥ ⟶ (p ⟷ q))`),
+then under consistency `∼□⊥`, `Y₁` (`□p`) and `Y₂` (`□∼q`) cannot both cooperate
+(`∼(□p ⋀ □∼q)`). -/
+theorem gl_orthonormal_obstruction (p q : ModalForm α) :
+    ⊢_GL ((□(□.bot ⟶ (p ⟷ q)) ⋀ ∼(□.bot)) ⟶ ∼(□p ⋀ □(∼q)))
+```
+
+```lean
+/-- **Escape When Opponents Condition on Consistency (`gl_pa_plus_con_escapes_orthonormal`):**
+Exact non-derivability observation from `transhumanist_atom_understander` (Dec 2, 2026):
+replacing `□p` and `□∼q` by `□(∼□⊥ ⟶ p)` and `□(∼□⊥ ⟶ ∼q)` (searching in `PA + Con(PA)`)
+is **not** blocked in `GL`, witnessed on the 3-world strict chain `0 < 1 < 2`. -/
+theorem gl_pa_plus_con_escapes_orthonormal :
+    ¬ (⊢_GL ((□(□.bot ⟶ (.atom 0 ⟷ .atom 1)) ⋀ ∼(□.bot)) ⟶
+      ∼(□(∼(□.bot) ⟶ .atom 0) ⋀ □(∼(□.bot) ⟶ ∼(.atom 1)))))
+```
+
+```lean
+/-- **Core First-Action Obstruction Lemma (`gl_first_action_obstruction`):**
+Whenever two formulas `p` and `q` cannot simultaneously hold under `□⊥`
+(`⊢_GL (□⊥ ⟶ ∼(p ⋀ q))`):
+1. `⊢_GL ((□p ⋀ □q) ⟶ □⊥)` (by Löb's axiom `.ax_L ⊥`);
+2. `⊢_GL (∼□⊥ ⟶ ∼(□p ⋀ □q))` (in every consistent world, `□p` and `□q` are incompatible);
+3. `¬ (⊢_GL p ∧ ⊢_GL q)` (`p` and `q` cannot both be `GL`-theorems);
+4. `¬ (⊢_GL (□p) ∧ ⊢_GL (□q))` (`□p` and `□q` cannot both be `GL`-theorems). -/
+theorem gl_first_action_obstruction {p q : ModalForm α}
+    (h : ⊢_GL (□.bot ⟶ ∼(p ⋀ q))) :
+    (⊢_GL ((□p ⋀ □q) ⟶ □.bot)) ∧
+    (⊢_GL (∼(□.bot) ⟶ ∼(□p ⋀ □q))) ∧
+    ¬ ((⊢_GL p) ∧ (⊢_GL q)) ∧
+    ¬ ((⊢_GL (□p)) ∧ (⊢_GL (□q)))
+```
+
+```lean
+/-- **Strengthened Single-Modal `CDEBot` Impossibility (`gl_single_modal_cdeBot_impossibility_of_modD`):**
+Requires `IsPurelyModal` **only on the `.D` guard `actD`** — **no** modalization assumption on
+`actC` is needed! Even if `actC` had unboxed oracle access to its opponent, mutual exclusivity
+`⊢_GL ∼(actC ⋀ actD)` together with `actD`'s opponent-blindness under `□⊥` still implies
+`⊢_GL (□⊥ ⟶ ∼(c₁ ⋀ d₂))`, blocking `(C, C)` with `DUPOC` and `(D, D)` with `EUPOD`:
+1. `⊢_GL (∼□⊥ ⟶ ∼(dupocC ⋀ eupodD))`: in every consistent world, `DUPOC = C` and `EUPOD = D`
+   cannot both occur;
+2. `¬ (⊢_GL c₁ ∧ ⊢_GL d₂)`: `GL` cannot prove both `c₁` and `d₂`;
+3. `¬ (⊢_GL dupocC ∧ ⊢_GL eupodD)`: `GL` cannot prove both `dupocC` and `eupodD`;
+4. `¬ (⊢_GL (∼□⊥ ⟶ (dupocC ⋀ eupodD)))`: even assuming consistency `∼□⊥`, `GL` cannot derive
+   `dupocC ⋀ eupodD`. -/
+theorem gl_single_modal_cdeBot_impossibility_of_modD
+    {actC actD : ModalForm α}
+    (hmodD : IsPurelyModal actD = true)
+    (hexcl : ⊢_GL ∼(actC ⋀ actD))
+    (σ₁ σ₂ : α → ModalForm β)
+    {c₁ d₂ dupocC eupodD : ModalForm β}
+    (hc₁ : ⊢_GL (c₁ ⟷ ModalForm_bind σ₁ actC))
+    (hd₂ : ⊢_GL (d₂ ⟷ ModalForm_bind σ₂ actD))
+    (hdup : ⊢_GL (dupocC ⟷ □c₁))
+    (heup : ⊢_GL (eupodD ⟷ □d₂)) :
+    (⊢_GL (∼(□.bot) ⟶ ∼(dupocC ⋀ eupodD))) ∧
+    ¬ ((⊢_GL c₁) ∧ (⊢_GL d₂)) ∧
+    ¬ ((⊢_GL dupocC) ∧ (⊢_GL eupodD)) ∧
+    ¬ (⊢_GL (∼(□.bot) ⟶ (dupocC ⋀ eupodD)))
+```
+
+```lean
+/-- **The Single-Modal `CDEBot` Impossibility Theorem (`gl_single_modal_cdeBot_impossibility`):**
+Specialization of `gl_single_modal_cdeBot_impossibility_of_modD` when both `actC` and `actD` are
+purely modal. -/
+theorem gl_single_modal_cdeBot_impossibility
+    {actC actD : ModalForm α}
+    (_ : IsPurelyModal actC = true)
+    (hmodD : IsPurelyModal actD = true)
+    (hexcl : ⊢_GL ∼(actC ⋀ actD))
+    (σ₁ σ₂ : α → ModalForm β)
+    {c₁ d₂ dupocC eupodD : ModalForm β}
+    (hc₁ : ⊢_GL (c₁ ⟷ ModalForm_bind σ₁ actC))
+    (hd₂ : ⊢_GL (d₂ ⟷ ModalForm_bind σ₂ actD))
+    (hdup : ⊢_GL (dupocC ⟷ □c₁))
+    (heup : ⊢_GL (eupodD ⟷ □d₂)) :
+    (⊢_GL (∼(□.bot) ⟶ ∼(dupocC ⋀ eupodD))) ∧
+    ¬ ((⊢_GL c₁) ∧ (⊢_GL d₂)) ∧
+    ¬ ((⊢_GL dupocC) ∧ (⊢_GL eupodD)) ∧
+    ¬ (⊢_GL (∼(□.bot) ⟶ (dupocC ⋀ eupodD)))
+```
+
+```lean
+/-- **Naive Single-Modal `CDEBot` Stalls Against `EUPOD` (`gl_naive_cdeBot_stalls_vs_eupod`):**
+For the canonical single-modal `CDEBot` (`cdeC ⟷ □oppC`, `cdeD ⟷ (∼□oppC ⋀ □oppD)`):
+* against `DUPOC` (`dupocC ⟷ □cdeC₁`), it cooperates (`⊢_GL (cdeC₁ ⋀ dupocC)`) because `C` is
+  its first action;
+* against `EUPOD` (`⊢_GL ∼eupodC`, `eupodD ⟷ □cdeD₂`), consistency `∼□⊥` refutes `eupodD`, and
+  1-consistency `∼□□⊥` forces both players into `(E, E)` (`∼cdeC₂ ⋀ ∼cdeD₂ ⋀ ∼eupodD`). -/
+theorem gl_naive_cdeBot_stalls_vs_eupod
+    {cdeC₁ dupocC cdeC₂ cdeD₂ eupodC eupodD : ModalForm α}
+    (hcde₁ : ⊢_GL (cdeC₁ ⟷ □dupocC))
+    (hdup : ⊢_GL (dupocC ⟷ □cdeC₁))
+    (hnoC : ⊢_GL (∼eupodC))
+    (hcdeC₂ : ⊢_GL (cdeC₂ ⟷ □eupodC))
+    (hcdeD₂ : ⊢_GL (cdeD₂ ⟷ (∼(□eupodC) ⋀ □eupodD)))
+    (heupD : ⊢_GL (eupodD ⟷ □cdeD₂)) :
+    (⊢_GL (cdeC₁ ⋀ dupocC)) ∧
+    (⊢_GL (∼(□.bot) ⟶ ∼eupodD)) ∧
+    (⊢_GL (∼(□□.bot) ⟶ (∼cdeC₂ ⋀ ∼cdeD₂ ⋀ ∼eupodD)))
+```
+
+```lean
+/-- Propositional bimodal formulas with a weak provability operator `box0` (`□₀`, modeling `IΣ₁`)
+and a strong provability operator `box1` (`□₁`, modeling `PA`). -/
+inductive BiModalForm (α : Type*) where
+  | atom (a : α) : BiModalForm α
+  | bot : BiModalForm α
+  | imp (p q : BiModalForm α) : BiModalForm α
+  | box0 (p : BiModalForm α) : BiModalForm α
+  | box1 (p : BiModalForm α) : BiModalForm α
+  deriving DecidableEq, Repr
+```
+
+```lean
+/-- Negation `∼p := p ⟶ ⊥`. -/
+def neg (p : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Truth `⊤ := ⊥ ⟶ ⊥`. -/
+def top : BiModalForm α
+```
+
+```lean
+/-- Conjunction `p ⋀ q := ∼(p ⟶ ∼q)`. -/
+def conj (p q : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Disjunction `p ⋁ q := ∼p ⟶ q`. -/
+def disj (p q : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Biconditional `p ⟷ q := (p ⟶ q) ⋀ (q ⟶ p)`. -/
+def iff (p q : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Weak dual diamond `◇₀p := ∼□₀∼p`. -/
+def dia0 (p : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Strong dual diamond `◇₁p := ∼□₁∼p`. -/
+def dia1 (p : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Reflexive weak box `□₀⁺p := p ⋀ □₀p`. -/
+def box0Plus (p : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Reflexive strong box `□₁⁺p := p ⋀ □₁p`. -/
+def box1Plus (p : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Whether atom `x` occurs anywhere in a bimodal formula. -/
+def HasAtom [DecidableEq α] (φ : BiModalForm α) (x : α) : Bool
+```
+
+```lean
+/-- Every occurrence of atom `x` lies strictly inside `□₀` or `□₁`. -/
+def IsModalizedIn [DecidableEq α] (φ : BiModalForm α) (x : α) : Bool
+```
+
+```lean
+/-- Every occurrence of `x` lies inside some outer `□₀` (arbitrary `□₁`s containing `x` are
+allowed *inside* `□₀`, and `x`-free `□₁`s are allowed anywhere). -/
+def IsBox0ModalizedIn [DecidableEq α] (φ : BiModalForm α) (x : α) : Bool
+```
+
+```lean
+/-- No `□₀` subformula anywhere in `φ` contains `x` (`x`-free `□₀` subformulas such as `∼□₀⊥`
+are permitted anywhere). -/
+def NoBox0With [DecidableEq α] (φ : BiModalForm α) (x : α) : Bool
+```
+
+```lean
+/-- Every occurrence of `x` lies inside `□₁` and no `□₀` subformula contains `x` (`x`-free `□₀`
+subformulas such as `∼□₀⊥` or `∼□₀(eupodC)` are permitted anywhere). -/
+def IsBox1ModalizedIn [DecidableEq α] (φ : BiModalForm α) (x : α) : Bool
+```
+
+```lean
+/-- Uniform substitution `φ.subst x ψ` replacing atom `x` with `ψ` throughout `φ`. -/
+def subst [DecidableEq α] (φ : BiModalForm α) (x : α) (ψ : BiModalForm α) : BiModalForm α
+```
+
+```lean
+theorem subst_of_not_hasAtom [DecidableEq α] {x : α} {ψ φ : BiModalForm α}
+    (h : φ.HasAtom x = false) : φ.subst x ψ = φ
+```
+
+```lean
+theorem hasAtom_subst_of_not_hasAtom [DecidableEq α] {x : α} {ψ φ : BiModalForm α}
+    (hψ : ψ.HasAtom x = false) : (φ.subst x ψ).HasAtom x = false
+```
+
+```lean
+theorem isModalizedIn_of_isBox0ModalizedIn [DecidableEq α] {x : α} {φ : BiModalForm α}
+    (h : φ.IsBox0ModalizedIn x = true) : φ.IsModalizedIn x = true
+```
+
+```lean
+theorem isModalizedIn_of_isBox1ModalizedIn [DecidableEq α] {x : α} {φ : BiModalForm α}
+    (h : φ.IsBox1ModalizedIn x = true) : φ.IsModalizedIn x = true
+```
+
+```lean
+theorem noBox0With_of_isBox1ModalizedIn [DecidableEq α] {x : α} {φ : BiModalForm α}
+    (h : φ.IsBox1ModalizedIn x = true) : φ.NoBox0With x = true
+```
+
+```lean
+/-- **Hilbert System for Consistency-Stratified Bimodal Logic `CS₂`:**
+Combines `GL` for `□₀` (`IΣ₁`) and `□₁` (`PA`) with subtheory inclusion `□₀p ⟶ □₁p` (`ax_sub`)
+and `PA`'s proof of `IΣ₁`'s consistency `□₁(∼□₀⊥)` (`ax_con0`). -/
+inductive CS2Derivable {α : Type*} : BiModalForm α → Prop where
+  | ax_k_imp (p q : BiModalForm α) : CS2Derivable (p ⟶ q ⟶ p)
+  | ax_s_imp (p q r : BiModalForm α) : CS2Derivable ((p ⟶ q ⟶ r) ⟶ (p ⟶ q) ⟶ (p ⟶ r))
+  | ax_dne (p : BiModalForm α) : CS2Derivable ((∼∼p) ⟶ p)
+  | ax_K0 (p q : BiModalForm α) : CS2Derivable (□₀(p ⟶ q) ⟶ □₀p ⟶ □₀q)
+  | ax_L0 (p : BiModalForm α) : CS2Derivable (□₀(□₀p ⟶ p) ⟶ □₀p)
+  | ax_K1 (p q : BiModalForm α) : CS2Derivable (□₁(p ⟶ q) ⟶ □₁p ⟶ □₁q)
+  | ax_L1 (p : BiModalForm α) : CS2Derivable (□₁(□₁p ⟶ p) ⟶ □₁p)
+  | ax_sub (p : BiModalForm α) : CS2Derivable (□₀p ⟶ □₁p)
+  | ax_con0 : CS2Derivable (□₁(∼(□₀ .bot)))
+  | mp {p q : BiModalForm α} : CS2Derivable (p ⟶ q) → CS2Derivable p → CS2Derivable q
+  | nec0 {p : BiModalForm α} : CS2Derivable p → CS2Derivable (□₀p)
+  | nec1 {p : BiModalForm α} : CS2Derivable p → CS2Derivable (□₁p)
+
+scoped prefix:15 "⊢_CS2 " => CS2Derivable
+```
+
+```lean
+theorem cs2_id (p : BiModalForm α) : ⊢_CS2 (p ⟶ p)
+```
+
+```lean
+theorem cs2_mp_under {a b c : BiModalForm α} (h1 : ⊢_CS2 (a ⟶ b ⟶ c)) (h2 : ⊢_CS2 (a ⟶ b)) :
+    ⊢_CS2 (a ⟶ c)
+```
+
+```lean
+theorem cs2_comp {a b c : BiModalForm α} (hab : ⊢_CS2 (a ⟶ b)) (hbc : ⊢_CS2 (b ⟶ c)) :
+    ⊢_CS2 (a ⟶ c)
+```
+
+```lean
+theorem cs2_flip {a b c : BiModalForm α} (h : ⊢_CS2 (a ⟶ b ⟶ c)) : ⊢_CS2 (b ⟶ a ⟶ c)
+```
+
+```lean
+theorem cs2_comp_thm (a b c : BiModalForm α) : ⊢_CS2 ((a ⟶ b) ⟶ (b ⟶ c) ⟶ (a ⟶ c))
+```
+
+```lean
+theorem cs2_efq (p : BiModalForm α) : ⊢_CS2 (.bot ⟶ p)
+```
+
+```lean
+theorem cs2_contra_rev (a b : BiModalForm α) : ⊢_CS2 ((a ⟶ b) ⟶ (∼b ⟶ ∼a))
+```
+
+```lean
+theorem cs2_clavius (p : BiModalForm α) : ⊢_CS2 ((∼p ⟶ p) ⟶ p)
+```
+
+```lean
+theorem cs2_case_split (a p : BiModalForm α) : ⊢_CS2 ((a ⟶ p) ⟶ (∼a ⟶ p) ⟶ p)
+```
+
+```lean
+/-- Boolean propositional evaluation on `BiModalForm`, treating atoms, `□₀`, and `□₁` as
+propositional primitives. -/
+def biPropEval (v : BiModalForm α → Bool) : BiModalForm α → Bool
+  | .atom a => v (.atom a)
+  | .bot => false
+  | .imp p q => !(biPropEval v p) || biPropEval v q
+  | .box0 p => v (.box0 p)
+  | .box1 p => v (.box1 p)
+```
+
+```lean
+/-- **Classical propositional completeness inside `CS₂`.** -/
+theorem cs2_of_propTaut (p : BiModalForm α)
+    (htaut : ∀ v : BiModalForm α → Bool, biPropEval v p = true) : ⊢_CS2 p
+```
+
+```lean
+@[simp] theorem biPropEval_neg (v : BiModalForm α → Bool) (p : BiModalForm α) :
+    biPropEval v (∼p) = !biPropEval v p
+```
+
+```lean
+@[simp] theorem biPropEval_top (v : BiModalForm α → Bool) :
+    biPropEval v BiModalForm.top = true
+```
+
+```lean
+@[simp] theorem biPropEval_conj (v : BiModalForm α → Bool) (p q : BiModalForm α) :
+    biPropEval v (p ⋀ q) = (biPropEval v p && biPropEval v q)
+```
+
+```lean
+@[simp] theorem biPropEval_disj (v : BiModalForm α → Bool) (p q : BiModalForm α) :
+    biPropEval v (p ⋁ q) = (biPropEval v p || biPropEval v q)
+```
+
+```lean
+@[simp] theorem biPropEval_iff (v : BiModalForm α → Bool) (p q : BiModalForm α) :
+    biPropEval v (p ⟷ q) = (biPropEval v p == biPropEval v q)
+```
+
+```lean
+theorem biPropEval_bot_eq_true (v : BiModalForm α → Bool) :
+    (biPropEval v .bot = true) ↔ False
+```
+
+```lean
+theorem biPropEval_imp_eq_true (v : BiModalForm α → Bool) (p q : BiModalForm α) :
+    (biPropEval v (p ⟶ q) = true) ↔ (biPropEval v p = true → biPropEval v q = true)
+```
+
+```lean
+theorem biPropEval_neg_eq_true (v : BiModalForm α → Bool) (p : BiModalForm α) :
+    (biPropEval v (∼p) = true) ↔ ¬ (biPropEval v p = true)
+```
+
+```lean
+theorem biPropEval_top_eq_true (v : BiModalForm α → Bool) :
+    (biPropEval v BiModalForm.top = true) ↔ True
+```
+
+```lean
+theorem biPropEval_conj_eq_true (v : BiModalForm α → Bool) (p q : BiModalForm α) :
+    (biPropEval v (p ⋀ q) = true) ↔ (biPropEval v p = true ∧ biPropEval v q = true)
+```
+
+```lean
+theorem biPropEval_disj_eq_true (v : BiModalForm α → Bool) (p q : BiModalForm α) :
+    (biPropEval v (p ⋁ q) = true) ↔ (biPropEval v p = true ∨ biPropEval v q = true)
+```
+
+```lean
+theorem biPropEval_iff_eq_true (v : BiModalForm α → Bool) (p q : BiModalForm α) :
+    (biPropEval v (p ⟷ q) = true) ↔ (biPropEval v p = true ↔ biPropEval v q = true)
+```
+
+```lean
+@[simp] theorem biPropEval_box0Plus (v : BiModalForm α → Bool) (p : BiModalForm α) :
+    biPropEval v (□₀⁺p) = (biPropEval v p && biPropEval v (□₀p))
+```
+
+```lean
+theorem biPropEval_box0Plus_eq_true (v : BiModalForm α → Bool) (p : BiModalForm α) :
+    (biPropEval v (□₀⁺p) = true) ↔ (biPropEval v p = true ∧ biPropEval v (□₀p) = true)
+```
+
+```lean
+theorem cs2_box0_mono {p q : BiModalForm α} (h : ⊢_CS2 (p ⟶ q)) : ⊢_CS2 (□₀p ⟶ □₀q)
+```
+
+```lean
+theorem cs2_box1_mono {p q : BiModalForm α} (h : ⊢_CS2 (p ⟶ q)) : ⊢_CS2 (□₁p ⟶ □₁q)
+```
+
+```lean
+theorem cs2_conj_intro {p q : BiModalForm α} (hp : ⊢_CS2 p) (hq : ⊢_CS2 q) : ⊢_CS2 (p ⋀ q)
+```
+
+```lean
+theorem cs2_iff_intro {p q : BiModalForm α} (h1 : ⊢_CS2 (p ⟶ q)) (h2 : ⊢_CS2 (q ⟶ p)) :
+    ⊢_CS2 (p ⟷ q)
+```
+
+```lean
+theorem cs2_iff_mp {p q : BiModalForm α} (h : ⊢_CS2 (p ⟷ q)) : ⊢_CS2 (p ⟶ q)
+```
+
+```lean
+theorem cs2_iff_mpr {p q : BiModalForm α} (h : ⊢_CS2 (p ⟷ q)) : ⊢_CS2 (q ⟶ p)
+```
+
+```lean
+theorem cs2_iff_refl (p : BiModalForm α) : ⊢_CS2 (p ⟷ p)
+```
+
+```lean
+theorem cs2_box0_conj (p q : BiModalForm α) : ⊢_CS2 ((□₀p ⋀ □₀q) ⟶ □₀(p ⋀ q))
+```
+
+```lean
+theorem cs2_box1_conj (p q : BiModalForm α) : ⊢_CS2 ((□₁p ⋀ □₁q) ⟶ □₁(p ⋀ q))
+```
+
+```lean
+/-- Embedding `GL` into the weak modality `□₀` of `CS₂`. -/
+def toCS2Box0 : SOA.Logic.ProvabilityLogic.ModalForm α → BiModalForm α
+  | .atom a => .atom a
+  | .bot => .bot
+  | .imp p q => .imp (toCS2Box0 p) (toCS2Box0 q)
+  | .box p => .box0 (toCS2Box0 p)
+```
+
+```lean
+/-- Embedding `GL` into the strong modality `□₁` of `CS₂`. -/
+def toCS2Box1 : SOA.Logic.ProvabilityLogic.ModalForm α → BiModalForm α
+  | .atom a => .atom a
+  | .bot => .bot
+  | .imp p q => .imp (toCS2Box1 p) (toCS2Box1 q)
+  | .box p => .box1 (toCS2Box1 p)
+```
+
+```lean
+theorem cs2_of_gl_box0 {φ : SOA.Logic.ProvabilityLogic.ModalForm α}
+    (h : SOA.Logic.ProvabilityLogic.GLDerivable φ) : ⊢_CS2 (toCS2Box0 φ)
+```
+
+```lean
+theorem cs2_of_gl_box1 {φ : SOA.Logic.ProvabilityLogic.ModalForm α}
+    (h : SOA.Logic.ProvabilityLogic.GLDerivable φ) : ⊢_CS2 (toCS2Box1 φ)
+```
+
+```lean
+/-- Derived Axiom `4` for `□₀`: `⊢_CS2 (□₀p ⟶ □₀□₀p)`. -/
+theorem cs2_four0 (p : BiModalForm α) : ⊢_CS2 (□₀p ⟶ □₀(□₀p))
+```
+
+```lean
+/-- Derived Axiom `4` for `□₁`: `⊢_CS2 (□₁p ⟶ □₁□₁p)`. -/
+theorem cs2_four1 (p : BiModalForm α) : ⊢_CS2 (□₁p ⟶ □₁(□₁p))
+```
+
+```lean
+/-- Admissible Löb's rule for `□₀`. -/
+theorem cs2_lob0 {p : BiModalForm α} (h : ⊢_CS2 (□₀p ⟶ p)) : ⊢_CS2 p
+```
+
+```lean
+/-- Admissible Löb's rule for `□₁`. -/
+theorem cs2_lob1 {p : BiModalForm α} (h : ⊢_CS2 (□₁p ⟶ p)) : ⊢_CS2 p
+```
+
+```lean
+/-- Positive `Σ₁`-introspection of `□₀` into `□₁` (`⊢_CS2 (□₀p ⟶ □₁□₀p)`), derived from
+`cs2_four0` and `ax_sub`. -/
+theorem cs2_sigma1_pos (p : BiModalForm α) : ⊢_CS2 (□₀p ⟶ □₁(□₀p))
+```
+
+```lean
+/-- Formalized subtheory embedding inside `□₀` (`⊢_CS2 □₀(□₀p ⟶ □₁p)`): the weak theory knows
+every `□₀`-proof is a `□₁`-proof, derived immediately via `nec0` on `ax_sub`. -/
+theorem cs2_box0_sub (p : BiModalForm α) : ⊢_CS2 (□₀(□₀p ⟶ □₁p))
+```
+
+```lean
+theorem cs2_iff_symm {p q : BiModalForm α} (h : ⊢_CS2 (p ⟷ q)) : ⊢_CS2 (q ⟷ p)
+```
+
+```lean
+theorem cs2_iff_trans {p q r : BiModalForm α} (h1 : ⊢_CS2 (p ⟷ q)) (h2 : ⊢_CS2 (q ⟷ r)) :
+    ⊢_CS2 (p ⟷ r)
+```
+
+```lean
+theorem cs2_box0_iff (p q : BiModalForm α) : ⊢_CS2 (□₀(p ⟷ q) ⟶ (□₀p ⟷ □₀q))
+```
+
+```lean
+theorem cs2_box1_iff (p q : BiModalForm α) : ⊢_CS2 (□₁(p ⟷ q) ⟶ (□₁p ⟷ □₁q))
+```
+
+```lean
+theorem cs2_box0_box0Plus (p : BiModalForm α) : ⊢_CS2 (□₀p ⟶ □₀(□₀⁺p))
+```
+
+```lean
+theorem cs2_box0Plus_box0 (p : BiModalForm α) : ⊢_CS2 (□₀⁺p ⟶ □₀(□₀⁺p))
+```
+
+```lean
+/-- Cross-modal lift: `□₀p` implies `□₁(□₀⁺p)` by combining `ax_sub` (`□₀p ⟶ □₁p`) and
+`cs2_sigma1_pos` (`□₀p ⟶ □₁□₀p`). -/
+theorem cs2_box0_box1_box0Plus (p : BiModalForm α) : ⊢_CS2 (□₀p ⟶ □₁(□₀⁺p))
+```
+
+```lean
+theorem cs2_box0Plus_box1_box0Plus (p : BiModalForm α) : ⊢_CS2 (□₀⁺p ⟶ □₁(□₀⁺p))
+```
+
+```lean
+/-- **Full Bimodal Substitution Congruence (`cs2_subst_iff`):**
+Because `□₀⁺(a ⟷ b)` implies both `□₀(□₀⁺(a ⟷ b))` and `□₁(□₀⁺(a ⟷ b))`, `□₀⁺(a ⟷ b)`
+substitutes equivalence through *arbitrary* bimodal formulas `γ` (including any nesting of `□₀`
+and `□₁`). -/
+theorem cs2_subst_iff (x : α) (a b γ : BiModalForm α) :
+    ⊢_CS2 (□₀⁺(a ⟷ b) ⟶ (γ.subst x a ⟷ γ.subst x b))
+```
+
+```lean
+/-- **Modalized Bimodal Congruence (`cs2_subst_iff_modalized`):**
+Whenever every occurrence of `x` in `γ` lies inside `□₀` or `□₁`, `□₀(a ⟷ b)` alone suffices to
+derive `γ[x := a] ⟷ γ[x := b]`. -/
+theorem cs2_subst_iff_modalized (x : α) (a b γ : BiModalForm α)
+    (hmod : γ.IsModalizedIn x = true) :
+    ⊢_CS2 (□₀(a ⟷ b) ⟶ (γ.subst x a ⟷ γ.subst x b))
+```
+
+```lean
+/-- **Object-Level Uniqueness of Bimodal Fixed Points (`cs2_modal_fixed_point_unique_box0Plus`):**
+For *any* bimodal formula `φ` modalized in `x` (under arbitrary combinations of `□₀` and `□₁`),
+any two `□₀⁺`-fixed points of `φ` are provably equivalent in `CS₂`. -/
+theorem cs2_modal_fixed_point_unique_box0Plus {x : α} {φ p q : BiModalForm α}
+    (hmod : φ.IsModalizedIn x = true) :
+    ⊢_CS2 (□₀⁺(p ⟷ φ.subst x p) ⟶ □₀⁺(q ⟷ φ.subst x q) ⟶ □₀⁺(p ⟷ q))
+```
+
+```lean
+theorem cs2_modal_fixed_point_unique {x : α} {φ p q : BiModalForm α}
+    (hmod : φ.IsModalizedIn x = true) :
+    ⊢_CS2 (□₀⁺(p ⟷ φ.subst x p) ⟶ □₀⁺(q ⟷ φ.subst x q) ⟶ (p ⟷ q))
+```
+
+```lean
+/-- **Admissible-Rule Uniqueness of Bimodal Fixed Points (`cs2_modal_fixed_point_unique_rule`):**
+Any two `CS₂`-fixed points of a modalized bimodal formula `φ` are `CS₂`-provably equivalent. -/
+theorem cs2_modal_fixed_point_unique_rule {x : α} {φ p q : BiModalForm α}
+    (hmod : φ.IsModalizedIn x = true)
+    (hp : ⊢_CS2 (p ⟷ φ.subst x p)) (hq : ⊢_CS2 (q ⟷ φ.subst x q)) :
+    ⊢_CS2 (p ⟷ q)
+```
+
+```lean
+/-- **Constructive `CS₂` de Jongh–Sambin Operator for `□₀`-Guarded Bimodal Formulas:**
+given `φ` with `φ.IsBox0ModalizedIn x = true` (including mixed formulas such as `□₀(□₁ x)`),
+computes an explicit `x`-free bimodal formula `ψ` satisfying `⊢_CS2 (ψ ⟷ φ.subst x ψ)`. -/
+def cs2ModalFixedPoint0 (x : α) (φ : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- **Bimodal Fixed-Point Theorem I (`cs2_modal_fixed_point0`):**
+if `φ.IsBox0ModalizedIn x = true`, then `ψ := cs2ModalFixedPoint0 x φ` is `x`-free and satisfies
+`⊢_CS2 (ψ ⟷ φ.subst x ψ)`. -/
+theorem cs2_modal_fixed_point0 {x : α} {φ : BiModalForm α}
+    (hmod : φ.IsBox0ModalizedIn x = true) :
+    (cs2ModalFixedPoint0 x φ).HasAtom x = false ∧
+    (⊢_CS2 (cs2ModalFixedPoint0 x φ ⟷ φ.subst x (cs2ModalFixedPoint0 x φ)))
+```
+
+```lean
+/-- **Constructive `CS₂` de Jongh–Sambin Operator for `□₁`-Modalized Formulas (`cs2ModalFixedPoint1`):**
+given `φ` with `φ.IsBox1ModalizedIn x = true` (such as `∼□₀(eupodC) ⋀ □₁(□₁ x)`), computes an
+explicit `x`-free bimodal formula `ψ` satisfying `⊢_CS2 (ψ ⟷ φ.subst x ψ)` purely inside the
+`GL(□₁)` fragment of `CS₂` (using neither `ax_sub` nor `ax_con0`!). -/
+def cs2ModalFixedPoint1 (x : α) (φ : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- **Bimodal Fixed-Point Theorem II (`cs2_modal_fixed_point1`):**
+if `φ.IsBox1ModalizedIn x = true`, then `ψ := cs2ModalFixedPoint1 x φ` is `x`-free and satisfies
+`⊢_CS2 (ψ ⟷ φ.subst x ψ)`. -/
+theorem cs2_modal_fixed_point1 {x : α} {φ : BiModalForm α}
+    (hmod : φ.IsBox1ModalizedIn x = true) :
+    (cs2ModalFixedPoint1 x φ).HasAtom x = false ∧
+    (⊢_CS2 (cs2ModalFixedPoint1 x φ ⟷ φ.subst x (cs2ModalFixedPoint1 x φ)))
+```
+
+```lean
+/-- Unified constructive bimodal fixed-point operator (`cs2ModalFixedPoint`): dispatches to
+`cs2ModalFixedPoint0` when `φ.IsBox0ModalizedIn x` holds and to `cs2ModalFixedPoint1` otherwise. -/
+def cs2ModalFixedPoint (x : α) (φ : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- **Combined Constructive Bimodal Fixed-Point Existence & Uniqueness (`cs2_modal_fixed_point`):**
+whenever `φ.IsBox0ModalizedIn x = true ∨ φ.IsBox1ModalizedIn x = true`, `ψ := cs2ModalFixedPoint x φ`
+is `x`-free, satisfies `⊢_CS2 (ψ ⟷ φ.subst x ψ)`, and is `CS₂`-provably unique among *all*
+solutions (`∀ χ, ⊢_CS2 (χ ⟷ φ.subst x χ) → ⊢_CS2 (χ ⟷ ψ)`). -/
+theorem cs2_modal_fixed_point {x : α} {φ : BiModalForm α}
+    (hmod : φ.IsBox0ModalizedIn x = true ∨ φ.IsBox1ModalizedIn x = true) :
+    let ψ
+```
+
+```lean
+/-- A finite bimodal Kripke frame for `CS₂`:
+* `(W, R0)` and `(W, R1)` are finite irreflexive transitive frames;
+* `R1 ⊆ R0` (contravariantly validating `□₀p ⟶ □₁p`);
+* every `R1`-accessible world `u` has an `R0`-successor `v` (validating `□₁(∼□₀⊥)`). -/
+structure FiniteCS2Frame.{u} where
+  W : Type u
+  [fintype : Fintype W]
+  R0 : W → W → Prop
+  R1 : W → W → Prop
+  irrefl0 : ∀ w, ¬ R0 w w
+  trans0 : ∀ u v w, R0 u v → R0 v w → R0 u w
+  irrefl1 : ∀ w, ¬ R1 w w
+  trans1 : ∀ u v w, R1 u v → R1 v w → R1 u w
+  sub_rel : ∀ u v, R1 u v → R0 u v
+  con0_rel : ∀ w u, R1 w u → ∃ v, R0 u v
+
+attribute [instance] FiniteCS2Frame.fintype
+```
+
+```lean
+/-- Finite bimodal `CS₂` Kripke model. -/
+structure FiniteCS2Model.{u, v} (α : Type u) where
+  frame : FiniteCS2Frame.{v}
+  val : frame.W → α → Prop
+```
+
+```lean
+/-- Bimodal Kripke forcing relation `M, w ⊨ φ`. -/
+def cs2Forces {α : Type*} (M : FiniteCS2Model α) : M.frame.W → BiModalForm α → Prop
+  | w, .atom a => M.val w a
+  | _, .bot => False
+  | w, .imp p q => cs2Forces M w p → cs2Forces M w q
+  | w, .box0 p => ∀ v, M.frame.R0 w v → cs2Forces M v p
+  | w, .box1 p => ∀ v, M.frame.R1 w v → cs2Forces M v p
+```
+
+```lean
+theorem FiniteCS2Frame.converse_wf0 (F : FiniteCS2Frame) : WellFounded (flip F.R0)
+```
+
+```lean
+theorem FiniteCS2Frame.converse_wf1 (F : FiniteCS2Frame) : WellFounded (flip F.R1)
+```
+
+```lean
+/-- **Soundness of `CS₂`** with respect to all `FiniteCS2Frame` models. -/
+theorem cs2_sound {α : Type*} {φ : BiModalForm α} (h : ⊢_CS2 φ) :
+    ∀ (M : FiniteCS2Model α) (w : M.frame.W), cs2Forces M w φ
+```
+
+```lean
+/-- **Canonical 3-World `CS₂` Frame (`threeWorldCS2Frame` on `Fin 3`):**
+* `R0` is the strict order `<` on `Fin 3` (`{(0, 1), (0, 2), (1, 2)}`);
+* `R1` is the single edge `{(0, 1)}`.
+Every `R1`-successor of `0` is `1`, which still sees `2` via `R0` (`1 ⊨ ∼□₀⊥`), while `1` and
+`2` have no `R1`-successors (validating `□₁(∼□₀⊥)` everywhere) and `0` sees `1` under both `R1`
+and `R0` (refuting both `□₁⊥` and `□₀⊥` at root `0`). -/
+abbrev threeWorldCS2Frame : FiniteCS2Frame.{0} where
+  W
+```
+
+```lean
+/-- **`CS₂` is consistent:** `⊥` is not derivable in `CS₂`. -/
+theorem cs2_consistent : ¬ (⊢_CS2 (.bot : BiModalForm α))
+```
+
+```lean
+/-- `□₁⊥` is not derivable in `CS₂` (the strong system `S₁` can be consistent). -/
+theorem cs2_not_derivable_box1_bot : ¬ (⊢_CS2 (□₁ (.bot : BiModalForm α)))
+```
+
+```lean
+/-- `□₀⊥` is not derivable in `CS₂` (the weak system `S₀` can be consistent). -/
+theorem cs2_not_derivable_box0_bot : ¬ (⊢_CS2 (□₀ (.bot : BiModalForm α)))
+```
+
+```lean
+/-- Unboxed weak consistency `∼□₀⊥` is not unconditionally derivable in `CS₂` (at world `2` of
+`threeWorldCS2Frame`, `□₀⊥` holds while all axioms of `CS₂` remain valid). -/
+theorem cs2_not_derivable_con0_unboxed : ¬ (⊢_CS2 (∼(□₀ (.bot : BiModalForm α))))
+```
+
+```lean
+/-- Gödel's Second Incompleteness for the strong theory `S₁` in `CS₂`: `□₁(∼□₁⊥)` is not
+derivable (`S₁` proves `Con(S₀)`, not `Con(S₁)`). -/
+theorem cs2_not_derivable_box1_con1 : ¬ (⊢_CS2 (□₁ (∼(□₁ (.bot : BiModalForm α)))))
+```
+
+```lean
+/-- **Refutation of Unsound Negative Introspection (`cs2_not_derivable_neg_introspect`):**
+`∼□₀p ⟶ □₁(∼□₀p)` is *not* derivable in `CS₂` (reflecting the arithmetic fact that `∼Prov_{IΣ₁}`
+is `Π₁`, not `Σ₁`), witnessed on `threeWorldCS2Frame` by setting atom `0` true only at world `2`. -/
+theorem cs2_not_derivable_neg_introspect :
+    ¬ (⊢_CS2 (∼(□₀ (.atom 0 : BiModalForm ℕ)) ⟶ □₁ (∼(□₀ (.atom 0)))))
+```
+
+```lean
+/-- Uniform `StratifiedCDEBot` Branch-1 template (`C`): searches in the weak system `□₀` (`IΣ₁`)
+for a proof that the opponent plays `C`. -/
+def stratifiedActC (oppC _oppD : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- Uniform `StratifiedCDEBot` Branch-2 template (`D`): checks that `□₀` did *not* prove
+`opp = C`, and searches in the strong system `□₁` (`PA`) for a proof that `opp = D`. -/
+def stratifiedActD (oppC oppD : BiModalForm α) : BiModalForm α
+```
+
+```lean
+/-- `StratifiedCDEBot`'s `C` and `D` branches are provably mutually exclusive for every opponent. -/
+theorem cs2_stratified_actions_exclusive (oppC oppD : BiModalForm α) :
+    ⊢_CS2 ∼(stratifiedActC oppC oppD ⋀ stratifiedActD oppC oppD)
+```
+
+```lean
+/-- **Matchup 1 (`cs2_stratified_vs_dupoc`):**
+Against `DUPOC` (`dupocC ⟷ □₁ cdeC`), `StratifiedCDEBot` (`cdeC ⟷ □₀ dupocC`) achieves mutual
+cooperation `(C, C)` unconditionally in `CS₂`: `□₀ cdeC ⟶ □₁ cdeC ⟶ dupocC` is necessitated
+inside `□₀`, triggering `□₀`-Löb without any consistency hypothesis. -/
+theorem cs2_stratified_vs_dupoc {cdeC dupocC : BiModalForm α}
+    (hcde : ⊢_CS2 (cdeC ⟷ □₀ dupocC))
+    (hdup : ⊢_CS2 (dupocC ⟷ □₁ cdeC)) :
+    ⊢_CS2 ((cdeC ⋀ dupocC) ⋀ (□₀ cdeC ⋀ □₁ dupocC))
+```
+
+```lean
+/-- Key stratification lemma: whenever `⊢_CS2 ∼ce`, `CS₂` proves `∼□₀⊥ ⟶ ∼□₀ ce` and therefore
+(via `ax_con0 : ⊢_CS2 □₁(∼□₀⊥)`) unconditionally proves **`□₁(∼□₀ ce)`**! -/
+theorem cs2_stratified_not_box0_of_neg {ce : BiModalForm α} (hnoC : ⊢_CS2 (∼ce)) :
+    (⊢_CS2 (∼(□₀ .bot) ⟶ ∼(□₀ ce))) ∧ (⊢_CS2 (□₁(∼(□₀ ce))))
+```
+
+```lean
+/-- **Matchup 2 (`cs2_stratified_vs_eupod`):**
+Against `EUPOD` (`⊢_CS2 ∼eupodC`, `eupodD ⟷ □₁ cdeD`), `StratifiedCDEBot`
+(`cdeC ⟷ □₀ eupodC`, `cdeD ⟷ (∼□₀ eupodC ⋀ □₁ eupodD)`) escapes the single-modal stall:
+1. `⊢_CS2 (eupodD ⋀ □₁ eupodD)`: `EUPOD` unconditionally outputs `D` (and `S₁` proves it);
+2. `⊢_CS2 (□₁ (∼cdeC ⋀ cdeD))`: `S₁` unconditionally proves `StratifiedCDEBot` outputs `D`;
+3. `⊢_CS2 (∼□₀⊥ ⟶ (∼cdeC ⋀ cdeD ⋀ eupodD))`: in every model where the weak subsystem `S₀` is
+   consistent, both players output `(D, D)`. -/
+theorem cs2_stratified_vs_eupod {cdeC cdeD eupodC eupodD : BiModalForm α}
+    (hnoC : ⊢_CS2 (∼eupodC))
+    (hcdeC : ⊢_CS2 (cdeC ⟷ □₀ eupodC))
+    (hcdeD : ⊢_CS2 (cdeD ⟷ (∼(□₀ eupodC) ⋀ □₁ eupodD)))
+    (heupD : ⊢_CS2 (eupodD ⟷ □₁ cdeD)) :
+    (⊢_CS2 (eupodD ⋀ □₁ eupodD)) ∧
+    (⊢_CS2 (□₁ (∼cdeC ⋀ cdeD))) ∧
+    (⊢_CS2 (∼(□₀ .bot) ⟶ (∼cdeC ⋀ cdeD ⋀ eupodD)))
+```
+
+```lean
+/-- **Matchup 3 (`cs2_stratified_self_play`):**
+In self-play (`cdeSelfC ⟷ □₀ cdeSelfC`), `StratifiedCDEBot` achieves mutual cooperation `(C, C)`
+unconditionally via `□₀`-Löb. -/
+theorem cs2_stratified_self_play {cdeSelfC : BiModalForm α}
+    (hself : ⊢_CS2 (cdeSelfC ⟷ □₀ cdeSelfC)) :
+    ⊢_CS2 (cdeSelfC ⋀ □₀ cdeSelfC)
+```
+
+```lean
+/-- Polymorphic embedding of atom-free `Unit`-indexed bimodal formulas into `BiModalForm α`. -/
+def elimUnit {α : Type*} : BiModalForm Unit → BiModalForm α
+  | .atom () => .bot
+  | .bot => .bot
+  | .imp p q => .imp (elimUnit p) (elimUnit q)
+  | .box0 p => .box0 (elimUnit p)
+  | .box1 p => .box1 (elimUnit p)
+```
+
+```lean
+theorem cs2_elimUnit {α : Type*} {φ : BiModalForm Unit} (h : ⊢_CS2 φ) :
+    ⊢_CS2 (elimUnit (α := α) φ)
+```
+
+```lean
+/-- **Canonical Sambin Fixed Point for `StratifiedCDEBot` vs `DUPOC` (`canonicalCDEvsDupocC`):**
+computed by `cs2ModalFixedPoint0` on `□₀(□₁ x)` (rather than trivial `(⊤, ⊥)`!). -/
+def canonicalCDEvsDupocC {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- Canonical `DUPOC` cooperation sentence `□₁ canonicalCDEvsDupocC`. -/
+def canonicalDupocC {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- Canonical `DUPOC` defection sentence `∼canonicalDupocC`. -/
+def canonicalDupocD {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- Canonical `StratifiedCDEBot` Branch-2 sentence against `DUPOC`. -/
+def canonicalCDEvsDupocD {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- Canonical `EUPOD` cooperation sentence (never plays `C`). -/
+def canonicalEupodC {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- Canonical `StratifiedCDEBot` Branch-1 sentence against `EUPOD` (`□₀ canonicalEupodC`). -/
+def canonicalCDEvsEupodC {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- **Canonical Sambin Fixed Point for `StratifiedCDEBot` vs `EUPOD` (`canonicalCDEvsEupodD`):**
+computed mechanically by `cs2ModalFixedPoint1` on `∼(□₀ canonicalEupodC) ⋀ □₁(□₁ x)`, with zero
+use of `ax_con0` in the fixed-point construction itself! -/
+def canonicalCDEvsEupodD {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- Canonical `EUPOD` defection sentence `□₁ canonicalCDEvsEupodD`. -/
+def canonicalEupodD {α : Type*} : BiModalForm α
+```
+
+```lean
+/-- **Canonical Sambin Fixed Point for `StratifiedCDEBot` Self-Play (`canonicalCDESelfC`):**
+computed by `cs2ModalFixedPoint0` on `□₀ x`. -/
+def canonicalCDESelfC {α : Type*} : BiModalForm α
+```
+
+```lean
+theorem cs2_canonical_m1_fixed_points :
+    (⊢_CS2 ((canonicalCDEvsDupocC : BiModalForm α) ⟷
+      stratifiedActC canonicalDupocC canonicalDupocD)) ∧
+    (⊢_CS2 ((canonicalCDEvsDupocD : BiModalForm α) ⟷
+      stratifiedActD canonicalDupocC canonicalDupocD)) ∧
+    (⊢_CS2 ((canonicalDupocC : BiModalForm α) ⟷ □₁ canonicalCDEvsDupocC))
+```
+
+```lean
+theorem cs2_canonical_m2_fixed_points :
+    (⊢_CS2 (∼(canonicalEupodC : BiModalForm α))) ∧
+    (⊢_CS2 ((canonicalCDEvsEupodC : BiModalForm α) ⟷
+      stratifiedActC canonicalEupodC canonicalEupodD)) ∧
+    (⊢_CS2 ((canonicalCDEvsEupodD : BiModalForm α) ⟷
+      stratifiedActD canonicalEupodC canonicalEupodD)) ∧
+    (⊢_CS2 ((canonicalEupodD : BiModalForm α) ⟷ □₁ canonicalCDEvsEupodD))
+```
+
+```lean
+theorem cs2_canonical_self_fixed_point :
+    ⊢_CS2 ((canonicalCDESelfC : BiModalForm α) ⟷ stratifiedActC canonicalCDESelfC .bot)
+```
+
+```lean
+/-- **Master Bimodal Escape & Non-Vacuity Theorem (`cs2_stratified_cdeBot_escape`):**
+Realizes all three matchups (`DUPOC`, `EUPOD`, and self-play) using the genuine de Jongh–Sambin
+fixed points `canonicalCDEvsDupocC`, `canonicalCDEvsEupodD`, `canonicalEupodD`, and
+`canonicalCDESelfC`, derives all cooperation outcomes in `CS₂`, and verifies that at the
+consistent root world `0 : Fin 3` of `threeWorldCS2Frame`, `∼□₁⊥`, `∼□₀⊥`, `(C, C)` with `DUPOC`,
+`(D, D)` with `EUPOD`, and `(C, C)` in self-play **all hold simultaneously**. -/
+theorem cs2_stratified_cdeBot_escape :
+    ∃ (cdeC₁ cdeD₁ dupocC₁ dupocD₁ cdeC₂ cdeD₂ eupodC₂ eupodD₂ cdeSelfC : BiModalForm α),
+      -- Matchup 1 fixed-point equations (`StratifiedCDEBot` vs `DUPOC`)
+      (⊢_CS2 (cdeC₁ ⟷ stratifiedActC dupocC₁ dupocD₁)) ∧
+      (⊢_CS2 (cdeD₁ ⟷ stratifiedActD dupocC₁ dupocD₁)) ∧
+      (⊢_CS2 (dupocC₁ ⟷ □₁ cdeC₁)) ∧
+      -- Matchup 2 fixed-point equations (`StratifiedCDEBot` vs `EUPOD`)
+      (⊢_CS2 (∼eupodC₂)) ∧
+      (⊢_CS2 (cdeC₂ ⟷ stratifiedActC eupodC₂ eupodD₂)) ∧
+      (⊢_CS2 (cdeD₂ ⟷ stratifiedActD eupodC₂ eupodD₂)) ∧
+      (⊢_CS2 (eupodD₂ ⟷ □₁ cdeD₂)) ∧
+      -- Matchup 3 fixed-point equation (`StratifiedCDEBot` self-play)
+      (⊢_CS2 (cdeSelfC ⟷ stratifiedActC cdeSelfC .bot)) ∧
+      -- Derived `CS₂` outcomes
+      (⊢_CS2 (cdeC₁ ⋀ dupocC₁)) ∧
+      (⊢_CS2 (eupodD₂ ⋀ □₁ (∼cdeC₂ ⋀ cdeD₂))) ∧
+      (⊢_CS2 (∼(□₀ .bot) ⟶ (∼cdeC₂ ⋀ cdeD₂ ⋀ eupodD₂))) ∧
+      (⊢_CS2 cdeSelfC) ∧
+      -- Simultaneous semantic satisfaction at consistent root world `0` of `threeWorldCS2Frame`
+      (∀ V : Fin 3 → α → Prop,
+        let M : FiniteCS2Model α := ⟨threeWorldCS2Frame, V⟩
+        cs2Forces M (0 : Fin 3) (∼(□₁ .bot)) ∧
+        cs2Forces M (0 : Fin 3) (∼(□₀ .bot)) ∧
+        cs2Forces M (0 : Fin 3) (cdeC₁ ⋀ dupocC₁) ∧
+        cs2Forces M (0 : Fin 3) (∼cdeC₂ ⋀ cdeD₂ ⋀ eupodD₂) ∧
+        cs2Forces M (0 : Fin 3) cdeSelfC)
+```
+
+```lean
+/-- General bimodal Kripke model (without `ax_con0`'s `con0_rel` condition), used to prove that
+the constructed canonical fixed points genuinely depend on `ax_con0` and are **not** `(⊤, ⊥)`! -/
+structure GenBiModalModel.{u, v} (α : Type u) where
+  W : Type v
+  R0 : W → W → Prop
+  R1 : W → W → Prop
+  val : W → α → Prop
+```
+
+```lean
+def genBiForces {α : Type*} (M : GenBiModalModel α) : M.W → BiModalForm α → Prop
+  | w, .atom a => M.val w a
+  | _, .bot => False
+  | w, .imp p q => genBiForces M w p → genBiForces M w q
+  | w, .box0 p => ∀ v, M.R0 w v → genBiForces M v p
+  | w, .box1 p => ∀ v, M.R1 w v → genBiForces M v p
+```
+
+```lean
+/-- Unstratified 3-world bimodal model (`R0 = R1 = (<)` on `Fin 3`), validating `GL(□₀)`,
+`GL(□₁)`, and `ax_sub : □₀p ⟶ □₁p`, while dropping **only** `ax_con0 : □₁(∼□₀⊥)`. -/
+abbrev unstratifiedThreeChain (V : Fin 3 → α → Prop) : GenBiModalModel α where
+  W
+```
+
+```lean
+/-- **Semantic Non-Triviality of the Canonical Sambin Fixed Points
+(`canonical_stratified_fixedPoints_nontrivial`):**
+The *exact same* Sambin fixed-point sentences `canonicalCDEvsEupodC`, `canonicalCDEvsEupodD`, and
+`canonicalEupodD` used in `cs2_stratified_cdeBot_escape`:
+1. **Stall to `(E, E)` without `ax_con0`:** at the consistent root world `0 : Fin 3` of
+   `unstratifiedThreeChain` (`R₀ = R₁ = (<)`), `∼□₁⊥` and `∼□₀⊥` both hold, yet
+   `canonicalCDEvsEupodC`, `canonicalCDEvsEupodD`, and `canonicalEupodD` are **all false**
+   (proving in particular that neither `canonicalCDEvsEupodD` nor `canonicalEupodD` is `⊤`, and
+   neither is derivable in `GL(□₀) + GL(□₁) + ax_sub` without `ax_con0`!);
+2. **Escape to `(D, D)` with `ax_con0`:** on `threeWorldCS2Frame` (`R₀ = (<)`, `R₁ = {(0, 1)}`),
+   at root world `0 : Fin 3`, `∼canonicalCDEvsEupodC`, `canonicalCDEvsEupodD`, and
+   `canonicalEupodD` all hold! -/
+theorem canonical_stratified_fixedPoints_nontrivial (V : Fin 3 → α → Prop) :
+    let U
+```
+
+
+## `SOA/Logic/ProvabilityLogic.lean`
+
+```lean
+/-- Propositional modal formulas over an atom type `α`. -/
+inductive ModalForm (α : Type*) where
+  | atom (a : α) : ModalForm α
+  | bot : ModalForm α
+  | imp (p q : ModalForm α) : ModalForm α
+  | box (p : ModalForm α) : ModalForm α
+  deriving DecidableEq, Repr
+```
+
+```lean
+/-- Negation `∼p := p ⟶ ⊥`. -/
+def neg (p : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- Truth `⊤ := ⊥ ⟶ ⊥`. -/
+def top : ModalForm α
+```
+
+```lean
+/-- Conjunction `p ⋀ q := ∼(p ⟶ ∼q)`. -/
+def conj (p q : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- Disjunction `p ⋁ q := ∼p ⟶ q`. -/
+def disj (p q : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- Biconditional `p ⟷ q := (p ⟶ q) ⋀ (q ⟶ p)`. -/
+def iff (p q : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- Dual diamond `◇p := ∼□∼p`. -/
+def dia (p : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- Reflexive box `□⁺p := p ⋀ □p`. -/
+def boxPlus (p : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- Every occurrence of atom `x` lies strictly inside the scope of some `box`. -/
+def IsModalizedIn [DecidableEq α] (φ : ModalForm α) (x : α) : Bool
+```
+
+```lean
+/-- Whether atom `x` occurs anywhere in the formula. -/
+def HasAtom [DecidableEq α] (φ : ModalForm α) (x : α) : Bool
+```
+
+```lean
+/-- Uniform substitution `φ.subst x ψ` replacing atom `x` with `ψ` throughout `φ`. -/
+def subst [DecidableEq α] (φ : ModalForm α) (x : α) (ψ : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- List of atoms occurring in a formula. -/
+def atoms : ModalForm α → List α
+  | atom a => [a]
+  | bot => []
+  | imp p q => p.atoms ++ q.atoms
+  | box p => p.atoms
+```
+
+```lean
+/-- Finite set of all subformulas of a formula. -/
+def subformulas [DecidableEq α] : ModalForm α → Finset (ModalForm α)
+  | atom a => {atom a}
+  | bot => {bot}
+  | imp p q => insert (imp p q) (p.subformulas ∪ q.subformulas)
+  | box p => insert (box p) p.subformulas
+```
+
+```lean
+theorem mem_subformulas_self [DecidableEq α] (φ : ModalForm α) : φ ∈ φ.subformulas
+```
+
+```lean
+theorem subformulas_trans [DecidableEq α] {ψ φ : ModalForm α}
+    (h : ψ ∈ φ.subformulas) : ψ.subformulas ⊆ φ.subformulas
+```
+
+```lean
+theorem imp_left_mem_subformulas [DecidableEq α] {p q φ : ModalForm α}
+    (h : imp p q ∈ φ.subformulas) : p ∈ φ.subformulas
+```
+
+```lean
+theorem imp_right_mem_subformulas [DecidableEq α] {p q φ : ModalForm α}
+    (h : imp p q ∈ φ.subformulas) : q ∈ φ.subformulas
+```
+
+```lean
+theorem box_inner_mem_subformulas [DecidableEq α] {p φ : ModalForm α}
+    (h : box p ∈ φ.subformulas) : p ∈ φ.subformulas
+```
+
+```lean
+theorem subst_of_not_hasAtom [DecidableEq α] {x : α} {ψ φ : ModalForm α}
+    (h : φ.HasAtom x = false) : φ.subst x ψ = φ
+```
+
+```lean
+theorem hasAtom_subst_of_not_hasAtom [DecidableEq α] {x : α} {ψ φ : ModalForm α}
+    (hψ : ψ.HasAtom x = false) : (φ.subst x ψ).HasAtom x = false
+```
+
+```lean
+/-- Hilbert-style derivability in Gödel–Löb provability logic `GL`. Note that transitivity `4`
+(`□p ⟶ □□p`) is intentionally omitted as a primitive axiom and derived from Löb's axiom in
+`gl_four`. -/
+inductive GLDerivable {α : Type*} : ModalForm α → Prop where
+  | ax_k_imp (p q : ModalForm α) : GLDerivable (p ⟶ q ⟶ p)
+  | ax_s_imp (p q r : ModalForm α) : GLDerivable ((p ⟶ q ⟶ r) ⟶ (p ⟶ q) ⟶ (p ⟶ r))
+  | ax_dne (p : ModalForm α) : GLDerivable ((∼∼p) ⟶ p)
+  | ax_K (p q : ModalForm α) : GLDerivable (□(p ⟶ q) ⟶ □p ⟶ □q)
+  | ax_L (p : ModalForm α) : GLDerivable (□(□p ⟶ p) ⟶ □p)
+  | mp {p q : ModalForm α} : GLDerivable (p ⟶ q) → GLDerivable p → GLDerivable q
+  | nec {p : ModalForm α} : GLDerivable p → GLDerivable (□p)
+
+scoped prefix:15 "⊢_GL " => GLDerivable
+```
+
+```lean
+theorem gl_id (p : ModalForm α) : ⊢_GL (p ⟶ p)
+```
+
+```lean
+theorem gl_mp_under {a b c : ModalForm α} (h1 : ⊢_GL (a ⟶ b ⟶ c)) (h2 : ⊢_GL (a ⟶ b)) :
+    ⊢_GL (a ⟶ c)
+```
+
+```lean
+theorem gl_comp {a b c : ModalForm α} (hab : ⊢_GL (a ⟶ b)) (hbc : ⊢_GL (b ⟶ c)) :
+    ⊢_GL (a ⟶ c)
+```
+
+```lean
+theorem gl_flip {a b c : ModalForm α} (h : ⊢_GL (a ⟶ b ⟶ c)) : ⊢_GL (b ⟶ a ⟶ c)
+```
+
+```lean
+theorem gl_comp_thm (a b c : ModalForm α) : ⊢_GL ((a ⟶ b) ⟶ (b ⟶ c) ⟶ (a ⟶ c))
+```
+
+```lean
+theorem gl_efq (p : ModalForm α) : ⊢_GL (.bot ⟶ p)
+```
+
+```lean
+theorem gl_contra_rev (a b : ModalForm α) : ⊢_GL ((a ⟶ b) ⟶ (∼b ⟶ ∼a))
+```
+
+```lean
+theorem gl_clavius (p : ModalForm α) : ⊢_GL ((∼p ⟶ p) ⟶ p)
+```
+
+```lean
+theorem gl_case_split (a p : ModalForm α) : ⊢_GL ((a ⟶ p) ⟶ (∼a ⟶ p) ⟶ p)
+```
+
+```lean
+theorem gl_foldr_of_gl (Γ : List (ModalForm α)) {p : ModalForm α} (hp : ⊢_GL p) :
+    ⊢_GL (Γ.foldr ModalForm.imp p)
+```
+
+```lean
+theorem gl_foldr_mp_thm (Γ : List (ModalForm α)) (p q : ModalForm α) :
+    ⊢_GL (Γ.foldr ModalForm.imp (p ⟶ q) ⟶ Γ.foldr ModalForm.imp p ⟶ Γ.foldr ModalForm.imp q)
+```
+
+```lean
+theorem gl_foldr_mp {Γ : List (ModalForm α)} {p q : ModalForm α}
+    (hpq : ⊢_GL (Γ.foldr ModalForm.imp (p ⟶ q))) (hp : ⊢_GL (Γ.foldr ModalForm.imp p)) :
+    ⊢_GL (Γ.foldr ModalForm.imp q)
+```
+
+```lean
+theorem gl_foldr_mem {Γ : List (ModalForm α)} {p : ModalForm α} (hp : p ∈ Γ) :
+    ⊢_GL (Γ.foldr ModalForm.imp p)
+```
+
+```lean
+/-- Boolean propositional evaluation treating atoms and `box` subformulas as propositional
+primitives. -/
+def propEval (v : ModalForm α → Bool) : ModalForm α → Bool
+  | .atom a => v (.atom a)
+  | .bot => false
+  | .imp p q => !(propEval v p) || propEval v q
+  | .box p => v (.box p)
+```
+
+```lean
+/-- Propositional primitives (atoms and top-level boxes) occurring in a formula. -/
+def propPrimes : ModalForm α → List (ModalForm α)
+  | .atom a => [.atom a]
+  | .bot => []
+  | .imp p q => propPrimes p ++ propPrimes q
+  | .box p => [.box p]
+```
+
+```lean
+/-- **Classical propositional completeness inside `GL`:** every formula evaluating to `true`
+under all truth assignments to its atoms and top-level boxes is derivable in `GL`. -/
+theorem gl_of_propTaut (p : ModalForm α) (htaut : ∀ v : ModalForm α → Bool, propEval v p = true) :
+    ⊢_GL p
+```
+
+```lean
+@[simp] theorem propEval_neg (v : ModalForm α → Bool) (p : ModalForm α) :
+    propEval v (∼p) = !propEval v p
+```
+
+```lean
+@[simp] theorem propEval_top (v : ModalForm α → Bool) :
+    propEval v ModalForm.top = true
+```
+
+```lean
+@[simp] theorem propEval_conj (v : ModalForm α → Bool) (p q : ModalForm α) :
+    propEval v (p ⋀ q) = (propEval v p && propEval v q)
+```
+
+```lean
+@[simp] theorem propEval_disj (v : ModalForm α → Bool) (p q : ModalForm α) :
+    propEval v (p ⋁ q) = (propEval v p || propEval v q)
+```
+
+```lean
+@[simp] theorem propEval_iff (v : ModalForm α → Bool) (p q : ModalForm α) :
+    propEval v (p ⟷ q) = (propEval v p == propEval v q)
+```
+
+```lean
+@[simp] theorem propEval_boxPlus (v : ModalForm α → Bool) (p : ModalForm α) :
+    propEval v (□⁺p) = (propEval v p && propEval v (□p))
+```
+
+```lean
+theorem propEval_bot_eq_true (v : ModalForm α → Bool) :
+    (propEval v .bot = true) ↔ False
+```
+
+```lean
+theorem propEval_imp_eq_true (v : ModalForm α → Bool) (p q : ModalForm α) :
+    (propEval v (p ⟶ q) = true) ↔ (propEval v p = true → propEval v q = true)
+```
+
+```lean
+theorem propEval_neg_eq_true (v : ModalForm α → Bool) (p : ModalForm α) :
+    (propEval v (∼p) = true) ↔ ¬ (propEval v p = true)
+```
+
+```lean
+theorem propEval_top_eq_true (v : ModalForm α → Bool) :
+    (propEval v ModalForm.top = true) ↔ True
+```
+
+```lean
+theorem propEval_conj_eq_true (v : ModalForm α → Bool) (p q : ModalForm α) :
+    (propEval v (p ⋀ q) = true) ↔ (propEval v p = true ∧ propEval v q = true)
+```
+
+```lean
+theorem propEval_disj_eq_true (v : ModalForm α → Bool) (p q : ModalForm α) :
+    (propEval v (p ⋁ q) = true) ↔ (propEval v p = true ∨ propEval v q = true)
+```
+
+```lean
+theorem propEval_iff_eq_true (v : ModalForm α → Bool) (p q : ModalForm α) :
+    (propEval v (p ⟷ q) = true) ↔ (propEval v p = true ↔ propEval v q = true)
+```
+
+```lean
+theorem propEval_boxPlus_eq_true (v : ModalForm α → Bool) (p : ModalForm α) :
+    (propEval v (□⁺p) = true) ↔ (propEval v p = true ∧ propEval v (□p) = true)
+```
+
+```lean
+/-- Modal monotonicity (regularity): `⊢_GL (p ⟶ q)` implies `⊢_GL (□p ⟶ □q)`. -/
+theorem gl_box_mono {p q : ModalForm α} (h : ⊢_GL (p ⟶ q)) : ⊢_GL (□p ⟶ □q)
+```
+
+```lean
+theorem gl_conj_intro {p q : ModalForm α} (hp : ⊢_GL p) (hq : ⊢_GL q) : ⊢_GL (p ⋀ q)
+```
+
+```lean
+theorem gl_conj_left {p q : ModalForm α} (h : ⊢_GL (p ⋀ q)) : ⊢_GL p
+```
+
+```lean
+theorem gl_conj_right {p q : ModalForm α} (h : ⊢_GL (p ⋀ q)) : ⊢_GL q
+```
+
+```lean
+theorem gl_iff_intro {p q : ModalForm α} (h1 : ⊢_GL (p ⟶ q)) (h2 : ⊢_GL (q ⟶ p)) :
+    ⊢_GL (p ⟷ q)
+```
+
+```lean
+theorem gl_iff_mp {p q : ModalForm α} (h : ⊢_GL (p ⟷ q)) : ⊢_GL (p ⟶ q)
+```
+
+```lean
+theorem gl_iff_mpr {p q : ModalForm α} (h : ⊢_GL (p ⟷ q)) : ⊢_GL (q ⟶ p)
+```
+
+```lean
+theorem gl_iff_refl (p : ModalForm α) : ⊢_GL (p ⟷ p)
+```
+
+```lean
+theorem gl_iff_symm {p q : ModalForm α} (h : ⊢_GL (p ⟷ q)) : ⊢_GL (q ⟷ p)
+```
+
+```lean
+theorem gl_iff_trans {p q r : ModalForm α} (h1 : ⊢_GL (p ⟷ q)) (h2 : ⊢_GL (q ⟷ r)) :
+    ⊢_GL (p ⟷ r)
+```
+
+```lean
+theorem gl_box_conj (p q : ModalForm α) : ⊢_GL ((□p ⋀ □q) ⟶ □(p ⋀ q))
+```
+
+```lean
+theorem gl_box_iff (p q : ModalForm α) : ⊢_GL (□(p ⟷ q) ⟶ (□p ⟷ □q))
+```
+
+```lean
+/-- **Derivation of Axiom `4` (`□p ⟶ □□p`) inside `GL`:** proved purely from `ax_K`, `ax_L`,
+`mp`, `nec`, and classical propositional logic (de Jongh / Boolos proof). -/
+theorem gl_four (p : ModalForm α) : ⊢_GL (□p ⟶ □□p)
+```
+
+```lean
+/-- Löb's rule (admissible form of `ax_L`). -/
+theorem gl_lob_rule {p : ModalForm α} (h : ⊢_GL (□p ⟶ p)) : ⊢_GL p
+```
+
+```lean
+/-- `□p` implies `□(□⁺p)` via `gl_four`. -/
+theorem gl_box_boxPlus (p : ModalForm α) : ⊢_GL (□p ⟶ □(□⁺p))
+```
+
+```lean
+/-- `□⁺p` implies `□(□⁺p)`. -/
+theorem gl_boxPlus_box (p : ModalForm α) : ⊢_GL (□⁺p ⟶ □(□⁺p))
+```
+
+```lean
+/-- Distributing `□` over a list of antecedents `Γ.foldr imp ψ`. -/
+theorem gl_nec_foldr (Γ : List (ModalForm α)) (ψ : ModalForm α)
+    (h : ⊢_GL (Γ.foldr ModalForm.imp ψ)) :
+    ⊢_GL ((Γ.map ModalForm.box).foldr ModalForm.imp (□ψ))
+```
+
+```lean
+/-- A finite irreflexive transitive Kripke frame (equivalently, finite converse well-founded
+transitive frame), the characteristic finite frame class of `GL`. -/
+structure FiniteGLFrame.{u} where
+  W : Type u
+  [fintype : Fintype W]
+  R : W → W → Prop
+  irrefl : ∀ w, ¬ R w w
+  trans : ∀ u v w, R u v → R v w → R u w
+
+attribute [instance] FiniteGLFrame.fintype
+```
+
+```lean
+/-- A finite `GL` Kripke model over atom type `α`. -/
+structure FiniteGLModel.{u, v} (α : Type u) where
+  frame : FiniteGLFrame.{v}
+  val : frame.W → α → Prop
+```
+
+```lean
+/-- Kripke forcing relation `M, w ⊨ φ`. -/
+def forces {α : Type*} (M : FiniteGLModel α) : M.frame.W → ModalForm α → Prop
+  | w, .atom a => M.val w a
+  | _, .bot => False
+  | w, .imp p q => forces M w p → forces M w q
+  | w, .box p => ∀ v, M.frame.R w v → forces M v p
+```
+
+```lean
+/-- Every finite irreflexive transitive relation is converse well-founded (`WellFounded (flip R)`). -/
+theorem FiniteGLFrame.converse_wf (F : FiniteGLFrame) : WellFounded (flip F.R)
+```
+
+```lean
+/-- **Soundness of `GL`** with respect to all finite irreflexive transitive Kripke models. -/
+theorem gl_sound {α : Type*} {φ : ModalForm α} (h : ⊢_GL φ) :
+    ∀ (M : FiniteGLModel α) (w : M.frame.W), forces M w φ
+```
+
+```lean
+/-- **Finite-frame completeness of `GL`:** if `¬ ⊢_GL φ`, there exists a finite irreflexive
+transitive Kripke model `M` with at most `2 ^ φ.subformulas.card` worlds and a world `w`
+refuting `φ`. -/
+theorem gl_complete_finite (φ : ModalForm α) (hnot : ¬ (⊢_GL φ)) :
+    ∃ (M : FiniteGLModel.{u, u} α) (w : M.frame.W),
+      Fintype.card M.frame.W ≤ 2 ^ φ.subformulas.card ∧ ¬ forces M w φ
+```
+
+```lean
+/-- Executable Kripke evaluation on a concrete finite model over `Fin n`. -/
+def evalFinModel {n : ℕ} (R : Fin n → Fin n → Bool) (V : Fin n → α → Bool) :
+    Fin n → ModalForm α → Bool
+  | w, .atom a => V w a
+  | _, .bot => false
+  | w, .imp p q => !(evalFinModel R V w p) || evalFinModel R V w q
+  | w, .box p => (List.finRange n).all fun v => !(R w v) || evalFinModel R V v p
+```
+
+```lean
+/-- Computable decision procedure for Gödel–Löb provability logic `GL`: returns `true` iff
+no finite irreflexive transitive Kripke model up to the canonical size bound `2^|subformulas φ|`
+falsifies `φ`. -/
+def decideGL (φ : ModalForm α) : Bool
+```
+
+```lean
+/-- **Decidability of `GL`:** `decideGL φ = true` if and only if `⊢_GL φ`. -/
+theorem decideGL_iff_derivable (φ : ModalForm α) : decideGL φ = true ↔ (⊢_GL φ)
+```
+
+```lean
+/-- Congruence of `□⁺(a ⟷ b)` under arbitrary substitution into any formula `γ`. -/
+theorem gl_subst_iff (x : α) (a b : ModalForm α) (γ : ModalForm α) :
+    ⊢_GL (□⁺(a ⟷ b) ⟶ (γ.subst x a ⟷ γ.subst x b))
+```
+
+```lean
+/-- Strengthened congruence when `γ` is modalized in `x`: `□(a ⟷ b)` alone suffices. -/
+theorem gl_subst_iff_modalized (x : α) (a b : ModalForm α) (γ : ModalForm α)
+    (hmod : γ.IsModalizedIn x = true) :
+    ⊢_GL (□(a ⟷ b) ⟶ (γ.subst x a ⟷ γ.subst x b))
+```
+
+```lean
+/-- **Object-level Uniqueness of Modal Fixed Points (`□⁺` form, Boolos Ch. 8 / Bárász et al.
+Thm 4.3):** for any formula `φ` modalized in `x`, any two `□⁺`-fixed points of `φ` are
+`GL`-provably equivalent (even under `□⁺`). Note that `□⁺` is sharp and cannot be dropped
+(see `gl_modal_fixed_point_unique_needs_boxPlus`). -/
+theorem gl_modal_fixed_point_unique_boxPlus {x : α} {φ p q : ModalForm α}
+    (hmod : φ.IsModalizedIn x = true) :
+    ⊢_GL (□⁺(p ⟷ φ.subst x p) ⟶ □⁺(q ⟷ φ.subst x q) ⟶ □⁺(p ⟷ q))
+```
+
+```lean
+/-- **Uniqueness of Modal Fixed Points (`gl_modal_fixed_point_unique`):** object-level `GL`
+uniqueness under `□⁺`. -/
+theorem gl_modal_fixed_point_unique {x : α} {φ p q : ModalForm α}
+    (hmod : φ.IsModalizedIn x = true) :
+    ⊢_GL (□⁺(p ⟷ φ.subst x p) ⟶ □⁺(q ⟷ φ.subst x q) ⟶ (p ⟷ q))
+```
+
+```lean
+/-- **Admissible-rule Uniqueness of Modal Fixed Points:** if `⊢_GL (p ⟷ φ[x := p])` and
+`⊢_GL (q ⟷ φ[x := q])` for `φ` modalized in `x`, then `⊢_GL (p ⟷ q)`. -/
+theorem gl_modal_fixed_point_unique_rule {x : α} {φ p q : ModalForm α}
+    (hmod : φ.IsModalizedIn x = true)
+    (hp : ⊢_GL (p ⟷ φ.subst x p)) (hq : ⊢_GL (q ⟷ φ.subst x q)) :
+    ⊢_GL (p ⟷ q)
+```
+
+```lean
+/-- **Constructive de Jongh–Sambin Modal Fixed-Point Operator:** given an atom `x` and a formula
+`φ` modalized in `x`, computes an explicit `x`-free formula `ψ` satisfying
+`⊢_GL (ψ ⟷ φ.subst x ψ)`. -/
+def modalFixedPoint (x : α) (φ : ModalForm α) : ModalForm α
+```
+
+```lean
+/-- **de Jongh–Sambin Modal Fixed-Point Theorem (Existence):** if `φ` is modalized in `x`,
+then `ψ := modalFixedPoint x φ` is free of `x` and satisfies `⊢_GL (ψ ⟷ φ.subst x ψ)`. -/
+theorem gl_modal_fixed_point {x : α} {φ : ModalForm α} (hmod : φ.IsModalizedIn x = true) :
+    (modalFixedPoint x φ).HasAtom x = false ∧
+    (⊢_GL (modalFixedPoint x φ ⟷ φ.subst x (modalFixedPoint x φ)))
+```
+
+```lean
+/-- **Sharpness countermodel 1:** reflection `□p ⟶ p` is NOT derivable in `GL`. -/
+theorem gl_not_derivable_reflection (a : ℕ) : ¬ (⊢_GL (□(.atom a) ⟶ .atom a))
+```
+
+```lean
+/-- **Sharpness countermodel 2:** consistency `◇⊤` is NOT derivable in `GL` (modal G2). -/
+theorem gl_not_derivable_consistency : ¬ (⊢_GL (◇(ModalForm.top : ModalForm ℕ)))
+```
+
+```lean
+/-- **Sharpness countermodel 3:** `□⁺` cannot be dropped from object-level modal fixed-point
+uniqueness (`((p ⟷ □p) ⟶ (q ⟷ □q) ⟶ (p ⟷ q))` is NOT a theorem of `GL`). -/
+theorem gl_modal_fixed_point_unique_needs_boxPlus :
+    ¬ (⊢_GL ((.atom 0 ⟷ □(.atom 0)) ⟶ (.atom 1 ⟷ □(.atom 1)) ⟶ (.atom 0 ⟷ .atom 1)))
+```
+
+```lean
+/-- **Bárász et al. (2014) Theorem 3.1 in `GL`:** two `FairBot` modal equations `a ⟷ □b` and
+`b ⟷ □a` yield mutual cooperation `⊢_GL (a ⋀ b)`. -/
+theorem fairBot_self_coop_gl {α : Type*} {a b : ModalForm α}
+    (ha : ⊢_GL (a ⟷ □b)) (hb : ⊢_GL (b ⟷ □a)) :
+    ⊢_GL (a ⋀ b)
+```
+
+```lean
+/-- `□q` solves Slepnev's fixed-point equation `p ⟷ □(p ⟷ q)` in `GL`. -/
+theorem gl_box_solves_slepnev {α : Type*} (q : ModalForm α) :
+    ⊢_GL (□q ⟷ □(□q ⟷ q))
+```
+
+```lean
+/-- `□q` solves Payor's first fixed-point equation `p ⟷ □(p ⟶ q)` in `GL`. -/
+theorem gl_box_solves_payor1 {α : Type*} (q : ModalForm α) :
+    ⊢_GL (□q ⟷ □(□q ⟶ q))
+```
+
+```lean
+/-- `□q` solves Payor's second fixed-point equation `p ⟷ □(□p ⟶ q)` in `GL`. -/
+theorem gl_box_solves_payor2 {α : Type*} (q : ModalForm α) :
+    ⊢_GL (□q ⟷ □(□□q ⟶ q))
+```
+
+```lean
+/-- **2026 `FairBot` Equivalence Theorem (`fairBot_variants_gl_equiv`):**
+Using `gl_modal_fixed_point_unique_rule`, Bárász et al.'s `FairBot` (`p₁ ⟷ □q`),
+Slepnev's `p₂ ⟷ □(p₂ ⟷ q)`, and Payor's `p₃ ⟷ □(p₃ ⟶ q)` and `p₄ ⟷ □(□p₄ ⟶ q)` are all
+provably equivalent in `GL` (each being uniquely `GL`-equivalent to `□q`). -/
+theorem fairBot_variants_gl_equiv {α : Type*} [DecidableEq α]
+    {q p₁ p₂ p₃ p₄ : ModalForm α}
+    (h₁ : ⊢_GL (p₁ ⟷ □q))
+    (h₂ : ⊢_GL (p₂ ⟷ □(p₂ ⟷ q)))
+    (h₃ : ⊢_GL (p₃ ⟷ □(p₃ ⟶ q)))
+    (h₄ : ⊢_GL (p₄ ⟷ □(□p₄ ⟶ q))) :
+    (⊢_GL (p₁ ⟷ p₂)) ∧ (⊢_GL (p₂ ⟷ p₃)) ∧ (⊢_GL (p₃ ⟷ p₄)) ∧ (⊢_GL (p₁ ⟷ □q))
 ```
 
 
